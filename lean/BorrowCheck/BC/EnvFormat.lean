@@ -23,8 +23,10 @@ def envPrettyParser : Parser := leading_parser
 
 scoped syntax:max (name := bcEnvPretty) envPrettyParser : term
 scoped syntax:lead "&" term " mut " "(" term " | " term ")" : term
+scoped syntax:lead "&" term " res " term:arg term:arg term:arg : term
 scoped syntax:lead (name := bcShrBorrow) "&" term ppSpace term : term
 scoped syntax:lead "⌊" term " mut " term "⌋" : term
+scoped syntax:lead "⌊" term " res " "(" term " | " term ")" term:arg term "⌋" : term
 scoped syntax:lead (name := bcShrLoan) "⌊" term ppSpace term "⌋" : term
 scoped syntax:lead "⊥" "(" term ")" : term
 
@@ -100,6 +102,23 @@ def delabValueShrBorrow : Delab := do
   let τ ← delabArg 1
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrBorrow
     #[.atom .none "&", α.raw, τ.raw]⟩
+
+@[app_delab BorrowCheck.BC.Value.resBorrow]
+def delabValueResBorrow : Delab := do
+  let α ← delabOptionalLifetimeArg 0
+  let τ_p ← delabArg 1
+  let β ← delabOptionalLifetimeArg 2
+  let τ_f ← delabArg 3
+  `(& $α res $τ_p $β $τ_f)
+
+@[app_delab BorrowCheck.BC.Value.resLoan]
+def delabValueResLoan : Delab := do
+  let α ← delabOptionalLifetimeArg 0
+  let τ_p ← delabArg 1
+  let τ_c ← delabArg 2
+  let β ← delabOptionalLifetimeArg 3
+  let τ_f ← delabArg 4
+  `(⌊$α res ($τ_p | $τ_c) $β $τ_f⌋)
 
 @[app_delab BorrowCheck.BC.Value.box]
 def delabValueBox : Delab := do
@@ -252,11 +271,15 @@ def Value.fmt : Value → String
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
   | .mutLoan α v => s!"⌊{optionalLifetimeFmt α} mut {v.fmt}⌋"
   | .shrLoan α v => s!"⌊{optionalLifetimeFmt α} {v.fmt}⌋"
+  | .resBorrow α τ_p β τ_f =>
+      s!"&{optionalLifetimeFmt α} res ({τ_p.fmt}) {optionalLifetimeFmt β} ({τ_f.fmt})"
+  | .resLoan α τ_p τ_c β τ_f =>
+      s!"⌊{optionalLifetimeFmt α} res ({τ_p.fmt} | {τ_c.fmt}) {optionalLifetimeFmt β} {τ_f.fmt}⌋"
   | .adt T αs τs =>
       let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
       s!"{T}⟨{String.intercalate ", " args}⟩"
-  | .cons T n αs τs υs =>
-      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
+  | .cons T n τs υs =>
+      let args := τs.map Value.fmt
       let fields := υs.map Value.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"

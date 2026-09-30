@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.State
+public import BorrowCheck.LLBC.Proofs.Sim.Reorganization
 
 @[expose] public section
 
@@ -11,7 +12,9 @@ def Value.borrowWeight : Value → Nat
   | .mutBorrow _ v => v.borrowWeight + 2
   | .cyclicMutBorrow _ _ v => v.borrowWeight + 1
   | .shrBorrow .. => 1
-  | .shrLoan _ v | .box v => v.borrowWeight
+  | .resBorrow .. => 4
+  | .cyclicResBorrow .. => 3
+  | .shrLoan _ v | .box v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.borrowWeight
   | .tuple vs | .adt _ _ _ vs => (vs.map Value.borrowWeight).sum
   | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan .. => 0
 
@@ -26,6 +29,7 @@ def Value.readPath : Value → PathElems → Option Value
   | .box v, .deref :: P | .mutBorrow _ v, .deref :: P
   | .shrLoan _ v, .loan :: P | .cyclicMutBorrow _ _ v, .cycle :: P =>
       v.readPath P
+  | .resLoan _ v _, .loan :: P | .cyclicResLoan _ _ v, .loan :: P => v.readPath P
   | .tuple vs, .field i :: P | .adt _ _ _ vs, .field i :: P =>
       vs[i]?.bind (fun v => v.readPath P)
   | _, _ => none
@@ -35,7 +39,7 @@ theorem Read.readPath {v w : Value} {P : PathElems} (h : Read v P w) :
   induction h with
   | base hp he => subst hp; subst he; rfl
   | derefBox he hp h ih | mutBorrow he hp h ih | shrLoan he hp h ih
-  | cyclicMutBorrow he hp h ih =>
+  | cyclicMutBorrow he hp h ih | resLoan he hp h ih | cyclicResLoan he hp h ih =>
       subst he; subst hp
       exact ih
   | fieldTuple he hg hp h ih | fieldAdt he hg hp h ih =>
@@ -87,6 +91,14 @@ theorem Write.borrowWeight {v out new : Value} {P : PathElems}
       obtain ⟨old, hr, heq⟩ := ih
       refine ⟨old, .shrLoan rfl hp hr, ?_⟩
       simpa only [Value.borrowWeight] using heq
+  | resLoan he hp ho h ih =>
+      subst he; subst ho
+      obtain ⟨old, hr, heq⟩ := ih
+      exact ⟨old, .resLoan rfl hp hr, by simpa only [Value.borrowWeight] using heq⟩
+  | cyclicResLoan he hp ho h ih =>
+      subst he; subst ho
+      obtain ⟨old, hr, heq⟩ := ih
+      exact ⟨old, .cyclicResLoan rfl hp hr, by simpa only [Value.borrowWeight] using heq⟩
   | cyclicMutBorrow he hp ho h ih =>
       subst he; subst ho
       obtain ⟨old, hr, heq⟩ := ih
@@ -169,7 +181,7 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
       have he := hw.borrowWeight_eq hr
       simp only [Value.borrowWeight] at he
       omega
-  | mutBorrow hr hl hd ht hw hw' | cyclicMutBorrow hr hl hd hw hw' =>
+  | mutBorrow hr hl hd ht hw hw' | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have he := hw.borrowWeight_eq hr
       obtain ⟨old, hr', he'⟩ := hw'.borrowWeight
       simp only [Value.borrowWeight] at he
@@ -179,6 +191,22 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
       have heq := he.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv heq
       omega
+  | resBorrow hl hb hd hwl hwb | cyclicResBorrowBreakCycle hl hb hd hwl hwb =>
+      have hb₁ := BorrowCheck.LLBCA.ReorganizationSimulation.target_env_read_frame hwl hb hd
+      have h₁ := hwl.borrowWeight_eq hl
+      have h₂ := hwb.borrowWeight_eq hb₁
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
+  | resBorrowCyclic hl hb hcut hw =>
+      have h₁ := hcut.borrowWeight_eq hb
+      have h₂ := hw.borrowWeight_eq hl
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
+  | cyclicResBorrowEnd hl hb ht hcut hw =>
+      have h₁ := hcut.borrowWeight_eq hb
+      have h₂ := hw.borrowWeight_eq hl
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
 
 /-- A target-only observation used to distinguish value movement from loan wrappers. -/
 def Value.stripSharedLoans : Value → Value
@@ -186,6 +214,8 @@ def Value.stripSharedLoans : Value → Value
   | .box v => .box v.stripSharedLoans
   | .mutBorrow ℓ v => .mutBorrow ℓ v.stripSharedLoans
   | .cyclicMutBorrow ℓ τ v => .cyclicMutBorrow ℓ τ v.stripSharedLoans
+  | .resLoan ℓ v τ => .resLoan ℓ v.stripSharedLoans τ
+  | .cyclicResLoan ℓ τ v => .cyclicResLoan ℓ τ v.stripSharedLoans
   | .tuple vs => .tuple (vs.map Value.stripSharedLoans)
   | .adt T n ts vs => .adt T n ts (vs.map Value.stripSharedLoans)
   | v => v
@@ -222,7 +252,8 @@ theorem Write.stripSharedLoans_of_readPath {v out new old : Value} {P : PathElem
       subst old
       exact he
   | derefBox hv hp ho h ih | mutBorrow hv hp ho h ih
-  | shrLoan hv hp ho h ih | cyclicMutBorrow hv hp ho h ih =>
+  | shrLoan hv hp ho h ih | cyclicMutBorrow hv hp ho h ih
+  | resLoan hv hp ho h ih | cyclicResLoan hv hp ho h ih =>
       subst hv; subst hp; subst ho
       simp only [Value.readPath] at hr
       simp only [Value.stripSharedLoans, ih hr he]
@@ -278,7 +309,7 @@ theorem Reorg.stripSharedLoans_of_weight_eq {D : BC.DeclCtx} {Ω Ω' : Env}
       have hv := he.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv
       omega
-  | mutBorrow hr hl hd ht he he' | cyclicMutBorrow hr hl hd he he' =>
+  | mutBorrow hr hl hd ht he he' | cyclicMutBorrowEnd hr hl hd he he' =>
       intro hw
       have hv := he.borrowWeight_eq hr
       obtain ⟨old, hr', hv'⟩ := he'.borrowWeight
@@ -290,67 +321,118 @@ theorem Reorg.stripSharedLoans_of_weight_eq {D : BC.DeclCtx} {Ω Ω' : Env}
       have hv' := he'.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv hv'
       omega
+  | resBorrow hl hb hd hwl hwb | cyclicResBorrowBreakCycle hl hb hd hwl hwb =>
+      intro hw
+      have hb₁ := BorrowCheck.LLBCA.ReorganizationSimulation.target_env_read_frame hwl hb hd
+      have h₁ := hwl.borrowWeight_eq hl
+      have h₂ := hwb.borrowWeight_eq hb₁
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
+  | resBorrowCyclic hl hb hcut hwrite =>
+      intro hw
+      have h₁ := hcut.borrowWeight_eq hb
+      have h₂ := hwrite.borrowWeight_eq hl
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
+  | cyclicResBorrowEnd hl hb ht hcut hwrite =>
+      intro hw
+      have h₁ := hcut.borrowWeight_eq hb
+      have h₂ := hwrite.borrowWeight_eq hl
+      simp only [Value.borrowWeight] at h₁ h₂
+      omega
+
+def Value.stripSharedPath (v : Value) (P : PathElems) : PathElems :=
+  match P with
+  | [] => []
+  | e :: P =>
+      match v, e with
+      | .shrLoan _ child, .loan => child.stripSharedPath P
+      | .box child, .deref | .mutBorrow _ child, .deref
+      | .resLoan _ child _, .loan | .cyclicResLoan _ _ child, .loan
+      | .cyclicMutBorrow _ _ child, .cycle => e :: child.stripSharedPath P
+      | .tuple vs, .field i | .adt _ _ _ vs, .field i =>
+          e :: ((vs[i]?).map (fun v => v.stripSharedPath P)).getD P
+      | _, _ => e :: P
+termination_by P.length
 
 theorem Read.stripSharedLoans {v w : Value} {P : PathElems} (h : Read v P w) :
-    Read v.stripSharedLoans (P.filter (· != .loan)) w.stripSharedLoans := by
+    Read v.stripSharedLoans (v.stripSharedPath P) w.stripSharedLoans := by
   induction h with
-  | base hp he => subst he; subst hp; exact .base rfl rfl
+  | base hp he => subst he; subst hp; simp only [Value.stripSharedPath]; exact .base rfl rfl
   | derefBox he hp h ih =>
       subst he; subst hp
-      simp only [Value.stripSharedLoans]
-      exact .derefBox rfl (by simp) ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .derefBox rfl rfl ih
   | mutBorrow he hp h ih =>
       subst he; subst hp
-      simp only [Value.stripSharedLoans]
-      exact .mutBorrow rfl (by simp) ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .mutBorrow rfl rfl ih
   | shrLoan he hp h ih =>
       subst he; subst hp
-      simpa [Value.stripSharedLoans] using ih
+      simpa only [Value.stripSharedLoans, Value.stripSharedPath] using ih
   | cyclicMutBorrow he hp h ih =>
       subst he; subst hp
-      simp only [Value.stripSharedLoans]
-      exact .cyclicMutBorrow rfl (by simp) ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .cyclicMutBorrow rfl rfl ih
+  | resLoan he hp h ih =>
+      subst he; subst hp
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .resLoan rfl rfl ih
+  | cyclicResLoan he hp h ih =>
+      subst he; subst hp
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .cyclicResLoan rfl rfl ih
   | fieldTuple he hg hp h ih =>
       subst he; subst hp
       rename_i result field fields index rest
       simp only [Value.stripSharedLoans]
-      exact .fieldTuple (f := index) rfl (by simp [List.getElem?_map, hg]) (by simp) ih
+      exact .fieldTuple (f := index) rfl (by simp [List.getElem?_map, hg])
+        (by simp [Value.stripSharedPath, hg]) ih
   | fieldAdt he hg hp h ih =>
       subst he; subst hp
       rename_i result field typeName tag types fields index rest
       simp only [Value.stripSharedLoans]
-      exact .fieldAdt (f := index) rfl (by simp [List.getElem?_map, hg]) (by simp) ih
+      exact .fieldAdt (f := index) rfl (by simp [List.getElem?_map, hg])
+        (by simp [Value.stripSharedPath, hg]) ih
 
 theorem Write.stripSharedLoans {v w out : Value} {P : PathElems}
     (h : Write v P w out) :
-    Write v.stripSharedLoans (P.filter (· != .loan))
+    Write v.stripSharedLoans (v.stripSharedPath P)
       w.stripSharedLoans out.stripSharedLoans := by
   induction h with
-  | base hp he => subst he; subst hp; exact .base rfl rfl
+  | base hp he => subst he; subst hp; simp only [Value.stripSharedPath]; exact .base rfl rfl
   | derefBox he hp ho h ih =>
       subst he; subst hp; subst ho
-      simp only [Value.stripSharedLoans]
-      exact .derefBox rfl (by simp) rfl ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .derefBox rfl rfl rfl ih
   | mutBorrow he hp ho h ih =>
       subst he; subst hp; subst ho
-      simp only [Value.stripSharedLoans]
-      exact .mutBorrow rfl (by simp) rfl ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .mutBorrow rfl rfl rfl ih
   | shrLoan he hp ho h ih =>
       subst he; subst hp; subst ho
-      simpa [Value.stripSharedLoans] using ih
+      simpa only [Value.stripSharedLoans, Value.stripSharedPath] using ih
   | cyclicMutBorrow he hp ho h ih =>
       subst he; subst hp; subst ho
-      simp only [Value.stripSharedLoans]
-      exact .cyclicMutBorrow rfl (by simp) rfl ih
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .cyclicMutBorrow rfl rfl rfl ih
+  | resLoan he hp ho h ih =>
+      subst he; subst hp; subst ho
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .resLoan rfl rfl rfl ih
+  | cyclicResLoan he hp ho h ih =>
+      subst he; subst hp; subst ho
+      simp only [Value.stripSharedLoans, Value.stripSharedPath]
+      exact .cyclicResLoan rfl rfl rfl ih
   | fieldTuple he hg hp ho h ih =>
       subst he; subst hp; subst ho
       simp only [Value.stripSharedLoans, List.map_set]
-      exact .fieldTuple rfl (by simp [List.getElem?_map, hg]) (by simp)
+      exact .fieldTuple rfl (by simp [List.getElem?_map, hg]) (by simp [Value.stripSharedPath, hg])
         rfl ih
   | fieldAdt he hg hp ho h ih =>
       subst he; subst hp; subst ho
       simp only [Value.stripSharedLoans, List.map_set]
-      exact .fieldAdt rfl (by simp [List.getElem?_map, hg]) (by simp)
+      exact .fieldAdt rfl (by simp [List.getElem?_map, hg]) (by simp [Value.stripSharedPath, hg])
         rfl ih
 
 theorem Env.lookup_stripSharedLoans (Ω : Env) (i : Nat) :
@@ -376,20 +458,25 @@ theorem Env.update_stripSharedLoans (Ω : Env) (i : Nat) (v : Value) :
           simp [Env.update, Env.stripSharedLoans, List.getElem?_map, hg,
             EnvElem.stripSharedLoans, List.map_set]
 
+def Env.stripSharedPath (Ω : Env) (π : Path) : Path :=
+  ⟨π.pos, ((Ω.lookup π.pos).map (fun v => v.stripSharedPath π.projs)).getD π.projs⟩
+
 theorem EnvRead.stripSharedLoans {Ω : Env} {π : Path} {v : Value}
     (h : EnvRead Ω π v) :
-    EnvRead Ω.stripSharedLoans ⟨π.pos, π.projs.filter (· != .loan)⟩ v.stripSharedLoans := by
+    EnvRead Ω.stripSharedLoans (Ω.stripSharedPath π) v.stripSharedLoans := by
   cases h with
   | base hl hr =>
+      simp only [Env.stripSharedPath, hl, Option.map_some, Option.getD_some]
       exact .base (by simp [Env.lookup_stripSharedLoans, hl]) hr.stripSharedLoans
 
 theorem EnvWrite.stripSharedLoans_write {Ω Ω' : Env} {π : Path} {v : Value}
     (h : EnvWrite Ω π v Ω') :
-    EnvWrite Ω.stripSharedLoans ⟨π.pos, π.projs.filter (· != .loan)⟩
+    EnvWrite Ω.stripSharedLoans (Ω.stripSharedPath π)
       v.stripSharedLoans Ω'.stripSharedLoans := by
   cases h with
   | base hl hw he =>
       subst Ω'
+      simp only [Env.stripSharedPath, hl, Option.map_some, Option.getD_some]
       exact .base (by simp [Env.lookup_stripSharedLoans, hl]) hw.stripSharedLoans
         (Env.update_stripSharedLoans _ _ _)
 
@@ -413,6 +500,8 @@ theorem Moveable.stripSharedLoans {Ω : Env} {v : Value} (h : Moveable Ω v) :
       exact ih v hv
   | mutBorrow he => subst he; simp only [Value.stripSharedLoans]; exact .mutBorrow rfl
   | cyclicMutBorrow he => subst he; simp only [Value.stripSharedLoans]; exact .cyclicMutBorrow rfl
+  | resBorrow he => subst he; simp only [Value.stripSharedLoans]; exact .resBorrow rfl
+  | cyclicResBorrow he => subst he; simp only [Value.stripSharedLoans]; exact .cyclicResBorrow rfl
   | shrBorrow he => subst he; simp only [Value.stripSharedLoans]; exact .shrBorrow rfl
   | box he => subst he; simp only [Value.stripSharedLoans]; exact .box rfl
   | bot he => subst he; simp only [Value.stripSharedLoans]; exact .bot rfl
@@ -426,22 +515,6 @@ theorem Moveable.stripSharedLoans {Ω : Env} {v : Value} (h : Moveable Ω v) :
       have hb' := hb.stripSharedLoans
       simp only [Value.stripSharedLoans] at hl' hw' hb' ⊢
       exact .cyclicMutLoan rfl hl' hw' hb' ih
-
-theorem Read.append {v u w : Value} {P Q : PathElems}
-    (h : Read v P u) (h' : Read u Q w) : Read v (P ++ Q) w := by
-  induction h with
-  | base hp he => subst he; subst hp; exact h'
-  | derefBox he hp h ih => exact .derefBox he (by rw [hp]; rfl) (ih h')
-  | mutBorrow he hp h ih => exact .mutBorrow he (by rw [hp]; rfl) (ih h')
-  | shrLoan he hp h ih => exact .shrLoan he (by rw [hp]; rfl) (ih h')
-  | cyclicMutBorrow he hp h ih => exact .cyclicMutBorrow he (by rw [hp]; rfl) (ih h')
-  | fieldTuple he hg hp h ih => exact .fieldTuple he hg (by rw [hp]; rfl) (ih h')
-  | fieldAdt he hg hp h ih => exact .fieldAdt he hg (by rw [hp]; rfl) (ih h')
-
-theorem EnvRead.append {Ω : Env} {π : Path} {v w : Value} {Q : PathElems}
-    (h : EnvRead Ω π v) (h' : Read v Q w) : EnvRead Ω (π ++ Q) w := by
-  cases h with
-  | base hl hr => exact .base hl (hr.append h')
 
 theorem PlaceEval.read_at_output {Ω : Env} {π π' : Path} {v w : Value}
     {P : Projs} {k : Capa} (h : PlaceEval Ω π v P k w π')
@@ -461,6 +534,11 @@ theorem PlaceEval.read_at_output {Ω : Env} {π π' : Path} {v w : Value}
       exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
   | cyclicMutLoan he hb h ih =>
       exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+  | cyclicResBorrow he hp hl h ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+  | enterReservedLoan he h ih =>
+      subst he
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
   | fieldTuple he hg hp h ih =>
       subst he
       exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl)))

@@ -48,8 +48,7 @@ theorem snapshot_binding_provenance
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
       (∀ Ξ, p.2.AllValidLifetimes Ξ → (p.2.cyclicSnapshot bases false).AllValidLifetimes Ξ) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
@@ -57,13 +56,13 @@ theorem snapshot_binding_provenance
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
     have hl : Ω.lookup i = some p.2 := by simp [Env.lookup, hi]
     have hv := hwf.bindingsWf p hp
-    have hb := hwf.toWellFormed.snapshot_bounds htable hl
+    have hb := hwf.snapshot_bounds htable hl
     have hpairs := hclosed.snapshot_partners htable hl
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
     · intro Ξ hvalid
       exact p.2.cyclicSnapshot_allValid false hvalid
-        (Value.snapshot_lives_of_partners hv hvalid hpairs)
+        (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
     · exact snapshot_var_frozen hrel (hvars p hp)
   constructor
   · rw [snapshot_bindings_map]
@@ -106,17 +105,16 @@ theorem cyclic_snapshot_root_support
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
   obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
   have hv := hwf.bindingsWf (b, v) hb
-  have hbound := hwf.toWellFormed.snapshot_bounds htable hl
+  have hbound := hwf.snapshot_bounds htable hl
   have hpairs := hclosed.snapshot_partners htable hl
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_
   · intro Ξ hvalid
     exact v.cyclicSnapshot_allValid false hvalid
-      (Value.snapshot_lives_of_partners hv hvalid hpairs)
+      (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
   · intro Γ₀ hvars
     exact snapshot_var_frozen hrel hvars
 

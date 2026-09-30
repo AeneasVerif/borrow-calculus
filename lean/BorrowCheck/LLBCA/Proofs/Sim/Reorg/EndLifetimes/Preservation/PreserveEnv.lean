@@ -34,6 +34,32 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
+  | enterReservedLoan hv hk hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.resLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
+      exact ⟨out', π', .enterReservedLoan rfl hk he, ht⟩
+  | enterActivatedResLoan hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
+      exact ⟨out', π', .enterActivatedResLoan rfl he, ht⟩
+  | enterActivatedResBorrow hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
+      exact ⟨out', π', .enterActivatedResBorrow rfl he, ht⟩
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      obtain ⟨π_l, vis, β_l, ts, c, hl', hcur, hpos, htrace⟩ :=
+        htransform.reservedRecordsRel.cyclicResLoan_target hl
+      obtain ⟨mid, π_mid, hmid, ht₀⟩ := ih
+        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hcap (π_l ++ [PathElem.loan])
+      obtain ⟨out', π', he, ht₁⟩ := hcur.placeEval hmid hcap
+      refine ⟨out', π', .cyclicResBorrow hv hp hk hl' he, ?_⟩
+      intro Α hw
+      obtain ⟨⟨Α_m, hw_m⟩, hs₀⟩ := ht₀ hw
+      obtain ⟨hw_out, hs₁⟩ := ht₁ hw_m
+      exact ⟨hw_out, fun hs => hs₁ (hs₀ hs)⟩
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
         fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
@@ -271,6 +297,10 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
   mbToMl := h.mbToMl hwf
   cmlToCmb := h.cmlToCmb hwf
   cmbToCml := h.cmbToCml hwf
+  rlToRb := h.rlToRb hwf
+  rbToRl := h.rbToRl hwf
+  crlToCrb := h.crlToCrb hwf
+  crbToCrl := h.crbToCrl hwf
   loanUnique := h.loanUnique hwf
   borrowUnique := h.borrowUnique hwf
   sbToSl := h.sbToSl hwf hnosb

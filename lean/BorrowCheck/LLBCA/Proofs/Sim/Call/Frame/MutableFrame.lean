@@ -44,6 +44,15 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | enterSharedLoan hs hcap h ih =>
       subst_vars
       exact (hcap rfl).elim
+  | enterReservedLoan hs hcap h ih =>
+      subst_vars
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) rfl
+  | enterActivatedResLoan hs h ih =>
+      subst_vars
+      exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) rfl
+  | enterActivatedResBorrow hs h ih =>
+      subst_vars
+      exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) rfl
   | enterVirtualMutLoan hs hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he⟩
@@ -54,9 +63,16 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) rfl
   | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β τ_p τ_bc τ_f τs P k hs hb h ih =>
       subst v
-      obtain ⟨π₀, β₀, τ_p₀, τ_c₀, v₀, hb₀, hp⟩ := hc hr
+      obtain ⟨π₀, β₀, τ_p₀, τ_c₀, v₀, hb₀, hp⟩ := hc.1 hr
       have he : π_b = π₀ := hw.borrowUnique hb₀ hb rfl rfl
       have hi := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hk
+      exact hi.trans ((congrArg Path.pos he).trans hp.1)
+  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
+      hs hP hcap hl h ih =>
+      subst v
+      obtain ⟨π₀, vis₀, β_l₀, f₀, ts₀, c₀, hl₀, hp⟩ := hc.2 hr
+      have he : π_l = π₀ := hw.loanUnique hl₀ hl rfl rfl
+      have hi := ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hk
       exact hi.trans ((congrArg Path.pos he).trans hp.1)
   | enterVirtualBottom hs h ih =>
       subst_vars
@@ -101,7 +117,7 @@ theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   cases h with
-  | move hop hp hm ht hcompat he => exact mutable_write_outer_bindings hw hc hp he
+  | move hop hp hm hcompat he => exact mutable_write_outer_bindings hw hc hp he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop

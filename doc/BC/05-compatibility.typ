@@ -94,6 +94,20 @@ end(x);
       $jcompat(cal(D), tau, tau')$,
       $jcompat(cal(D), #tbot($tau$), tau')$,
     ) $,
+    $ #nrule(
+      name: [Compat-ReservedBorrow],
+      $#jcompat($cal(D)$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$, $tau$)$,
+      $#jcompat($cal(D)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Compat-ReservedLoan],
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jcompat($cal(D)$, $tau_c$, $tau$)$,
+      $#jcompat($cal(D)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Adt],
@@ -106,8 +120,9 @@ end(x);
     $ #nrule(
       name: [Compat-Cons-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$],
-        #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+      $#ov($alpha'^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+        quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
@@ -115,7 +130,7 @@ end(x);
       $forall k. quad jcompat(cal(D), upsilon_k,
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
       $jcompat(cal(D),
-        #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
         #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
     ) $),
     ),

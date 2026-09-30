@@ -92,25 +92,14 @@ structure Constructor where
   fields : List Value
   deriving Inhabited
 
-/-- The forgettability clause of a type declaration: the declaration-level
-    `inside` boolean together with one optional `inside` boolean per type
-    parameter (`none` is `a : ∅`). -/
-structure ForgetClause where
-  /-- Whether the type may only be forgotten behind a borrow indirection. -/
-  inside : Bool
-  /-- One entry per type parameter: `some inside_j` is `a : Forget_inside_j`. -/
-  vars : List (Option Bool)
-  deriving DecidableEq, Inhabited
-
 /-- A type declaration
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability, forgettability and
-    endability clauses as sets of constraints on named parameters (`a : Move`,
-    `a : Forget_inside`, `a : ∅`); here each clause is a *list* with one entry
-    per type parameter, identified by its index — a boolean for moveability and
-    endability, an `Option Bool` for forgettability, with `none` for `a : ∅`.
+    content. The reference writes the moveability and forgettability clauses
+    as sets of constraints on named parameters (`a : Move`,
+    `a : Forget`, `a : ∅`); here each clause is a *list* with one boolean entry
+    per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
     `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
     name and its variance together. -/
@@ -124,11 +113,9 @@ structure TypeDecl where
   /-- The optional moveability clause: one boolean per type parameter. Its
       absence means the type is *not* moveable. -/
   move : Option (List Bool)
-  /-- The optional forgettability clause. Its absence means the type is *not*
-      forgettable. -/
-  forget : Option ForgetClause
-  /-- The endability clause: one boolean per type parameter. It is mandatory. -/
-  «end» : List Bool
+  /-- Mandatory forget constraints: one boolean per type parameter, requiring
+      forgettability outside an indirection when true. -/
+  forget : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
 
@@ -162,8 +149,8 @@ def outPlace : Place := ⟨outVar, []⟩
     content, and both matching what `TypeDecl` already does. The moveability and
     forgettability clauses are *lists* with one entry per type parameter,
     identified by its index, rather than sets of constraints on named parameters
-    (`a : Move`, `a : Forget_inside`, `a : ∅`): a `Bool` for moveability, an
-    `Option Bool` for forgettability, with `none` for `a : ∅`. And the binders
+    (`a : Move`, `a : Forget`, `a : ∅`): a `Bool` for each capability,
+    with `false` for `a : ∅`. And the binders
     carry no variance, since a function is not a type. -/
 structure FunDecl where
   /-- The lifetimes bound by the declaration. -/
@@ -181,9 +168,9 @@ structure FunDecl where
   body : Block
   /-- The moveability clauses: one boolean per type parameter. -/
   move : List Bool
-  /-- The forgettability clauses: one optional `inside` boolean per type
-      parameter, `none` for `a : ∅`. -/
-  forget : List (Option Bool)
+  /-- Forget constraints: one boolean per type parameter, requiring
+      forgettability outside an indirection when true. -/
+  forget : List Bool
   /-- The lifetime constraints declared by the function. -/
   lifetimeConstraints : Set LftConstraint
 
@@ -196,11 +183,11 @@ structure FunDecl where
 def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
   (f_d.move[j]?).getD false
 
-/-- `f_d.forget[j]`: the optional `inside` boolean of the `j`-th type parameter.
+/-- `f_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     Total, as `FunDecl.moveClause`. -/
 @[typst "dforgetclause" [true, true] false]
-def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Option Bool :=
-  (f_d.forget[j]?).getD none
+def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
+  (f_d.forget[j]?).getD false
 
 /-- A declaration context `𝒟`: the type declarations and the function
     declarations. -/
@@ -219,8 +206,7 @@ def TypeDecl.default : TypeDecl where
   typeVars := []
   constructors := []
   move := none
-  forget := none
-  «end» := []
+  forget := []
   lifetimeConstraints := ∅
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
@@ -295,17 +281,6 @@ def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
   | some j => τs[j]?
   | none => none
 
-/-- `T_d.end` selects the type parameter named `a`: reaching `a` in a position
-    that lifetime-ending has to explore is only legitimate when the declaration
-    promises the parameter is endable.
-
-    An unbound name is *not* endable; `TypeDecl.Consistent` rules that case out
-    for the declared field types, where this is used. -/
-def TypeDecl.tyVarEndable (T_d : TypeDecl) (a : String) : Prop :=
-  match T_d.typeVars.findIdx? (fun b => b.name = a) with
-  | some i => T_d.«end»[i]? = some true
-  | none => False
-
 /-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type. -/
 @[typst "tsubst" [true, true] false]
 def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
@@ -322,12 +297,19 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
       .mutLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
   | .shrLoan α τ =>
       .shrLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
+  | .resBorrow α τ_p β τ_f =>
+      .resBorrow (α.bind (T_d.lftArg αs)) (τ_p.substDecl T_d αs τs)
+        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (α.bind (T_d.lftArg αs))
+        (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
+        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
   | .box τ => .box (τ.substDecl T_d αs τs)
   | .adt U βs υs =>
       .adt U (βs.map (fun β => β.bind (T_d.lftArg αs)))
         (υs.map (Value.substDecl T_d αs τs))
-  | .cons U n βs υs ws =>
-      .cons U n (βs.map (fun β => β.bind (T_d.lftArg αs)))
+  | .cons U n υs ws =>
+      .cons U n
         (υs.map (Value.substDecl T_d αs τs))
         (ws.map (Value.substDecl T_d αs τs))
   | .bot τ => .bot (τ.substDecl T_d αs τs)
@@ -421,9 +403,9 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
       { c |
         (∃ i, ∃ _ : i < f_d.typeVars.length,
             f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
-        (∃ i, ∃ _ : i < f_d.typeVars.length, ∃ inside,
-            f_d.forget[i]? = some (some inside) ∧
-            c = ⟨f_d.typeVars[i], .forget inside⟩) } }
+        (∃ i, ∃ _ : i < f_d.typeVars.length,
+            f_d.forget[i]? = some true ∧
+            c = ⟨f_d.typeVars[i], .forget⟩) } }
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
     signature lifetimes are live *and frozen*: they must outlive the body.

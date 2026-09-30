@@ -59,7 +59,6 @@ theorem subtype_step_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Ξ [] (Ω_c.pushCallFrame Ω))
-    (ha : (Ω_c.pushCallFrame Ω).BorrowDepAcyclic)
     (hs : BC.EnvSubtype D Δ.toBC Ξ (Ω_c.pushCallFrame Ω).toBC Ω_t)
     (hv : BC.Env.AllValidLifetimes Ξ Ω_t)
     (hf : ∀ p ∈ (Ω_c.pushCallFrame Ω).bindings,
@@ -68,7 +67,6 @@ theorem subtype_step_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
       EnvElem.frame ∉ Ω'_c.elems ∧
       Reorg D Δ Ξ (Ω_c.pushCallFrame Ω) Ξ (Ω'_c.pushCallFrame Ω) ∧
       Env.SimInvariant D Δ Ξ [] (Ω'_c.pushCallFrame Ω) ∧
-      (Ω'_c.pushCallFrame Ω).BorrowDepAcyclic ∧
       (Ω'_c.pushCallFrame Ω).toBC = Ω_t ∧
       ∀ p ∈ (Ω'_c.pushCallFrame Ω).bindings,
         ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
@@ -76,15 +74,13 @@ theorem subtype_step_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
-  have hac : ((Ω_c.pushCallFrame Ω).withCurFrame bs).BorrowDepAcyclic :=
-    hr.borrowDepAcyclic hw.declsWf hw.toWellFormed hi.core.wellFormedAndLive.toWellFormed ha
   have hf' := envSubtype_preserves_var_frozen hsub hf
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
   have hreorg : Reorg D Δ Ξ (Ω_c.pushCallFrame Ω) Ξ
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
     Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive)
-  rw [he] at hreorg hi hac ht hf'
-  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, hac, ht, hf'⟩
+  rw [he] at hreorg hi ht hf'
+  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht, hf'⟩
   simp only [List.mem_map]
   rintro ⟨p, hp, he⟩
   cases he
@@ -97,7 +93,6 @@ theorem subtype_chain_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {Ω_c Ω : Env} {states : Nat → BC.Env} (k n : Nat)
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Ξ [] (Ω_c.pushCallFrame Ω))
-    (ha : (Ω_c.pushCallFrame Ω).BorrowDepAcyclic)
     (himage : (Ω_c.pushCallFrame Ω).toBC = states 0)
     (hsteps : ∀ i < k, BC.EnvSubtype D Δ.toBC Ξ (states i) (states (i + 1)))
     (hvalid : ∀ i < k, BC.Env.AllValidLifetimes Ξ (states (i + 1)))
@@ -109,29 +104,28 @@ theorem subtype_chain_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
         (List.replicate k BC.Statement.nop ++ [.return])
         (.state .return Ξ (Ω'_c.pushCallFrame Ω)) ∧
       Env.SimInvariant D Δ Ξ [] (Ω'_c.pushCallFrame Ω) ∧
-      (Ω'_c.pushCallFrame Ω).BorrowDepAcyclic ∧
       (Ω'_c.pushCallFrame Ω).toBC = states k ∧
       ∀ p ∈ (Ω'_c.pushCallFrame Ω).bindings,
         ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
   induction k generalizing Ω_c states with
   | zero =>
-      refine ⟨Ω_c, hframe, ?_, hinv, ha, himage, hf⟩
+      refine ⟨Ω_c, hframe, ?_, hinv, himage, hf⟩
       exact .seqExit rfl .refl (.return rfl rfl) (by simp [Outcome.isUnit])
   | succ k ih =>
       have hs : BC.EnvSubtype D Δ.toBC Ξ (Ω_c.pushCallFrame Ω).toBC (states 1) := by
         rw [himage]
         exact hsteps 0 (Nat.zero_lt_succ _)
-      obtain ⟨Ω₁, hframe₁, hreorg, hinv₁, ha₁, himage₁, hf₁⟩ :=
-        subtype_step_framed hframe hinv ha hs (hvalid 0 (Nat.zero_lt_succ _)) hf
+      obtain ⟨Ω₁, hframe₁, hreorg, hinv₁, himage₁, hf₁⟩ :=
+        subtype_step_framed hframe hinv hs (hvalid 0 (Nat.zero_lt_succ _)) hf
       have hsteps₁ : ∀ i < k,
           BC.EnvSubtype D Δ.toBC Ξ (states (i + 1)) (states (i + 1 + 1)) :=
         fun i hi => hsteps (i + 1) (Nat.succ_lt_succ hi)
       have hvalid₁ : ∀ i < k, BC.Env.AllValidLifetimes Ξ (states (i + 1 + 1)) :=
         fun i hi => hvalid (i + 1) (Nat.succ_lt_succ hi)
-      obtain ⟨Ω₂, hframe₂, hbody, hinv₂, ha₂, himage₂, hf₂⟩ :=
-        ih (states := fun i => states (i + 1)) hframe₁ hinv₁ ha₁ himage₁
+      obtain ⟨Ω₂, hframe₂, hbody, hinv₂, himage₂, hf₂⟩ :=
+        ih (states := fun i => states (i + 1)) hframe₁ hinv₁ himage₁
           hsteps₁ hvalid₁ hf₁
-      refine ⟨Ω₂, hframe₂, ?_, hinv₂, ha₂, himage₂, hf₂⟩
+      refine ⟨Ω₂, hframe₂, ?_, hinv₂, himage₂, hf₂⟩
       exact .seqContinue (by simp [List.replicate_succ])
         hreorg (.nop rfl rfl) hbody
 
@@ -171,17 +165,15 @@ theorem framed_pop_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held (Ω_c.pushCallFrame Ω).popFrame).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ Ω)
-    (hinv : Env.SimInvariant D Δ Γ_b held (Ω_c.pushCallFrame Ω).popFrame)
-    (ha : (Env.consAnonList held (Ω_c.pushCallFrame Ω).popFrame).BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ_b held (Ω_c.pushCallFrame Ω).popFrame) :
     Env.SimInvariant D Δ Γ held (Ω_c.pushCallFrame Ω).popFrame ∧
-      (Env.consAnonList held (Ω_c.pushCallFrame Ω).popFrame).BorrowDepAcyclic ∧
       (Ω_c.pushCallFrame Ω).popFrame.toBC = Ω.toBC := by
   have hf : Env.OuterFramesFrozen Γ (Ω_c.pushCallFrame Ω).popFrame := by
     unfold Env.OuterFramesFrozen
     rw [popFrame_pushCallFrame_outFrames hframe]
     exact houter
-  have hi := return_restore_held hΓ hty hvars hf hinv ha
-  exact ⟨hi.1, hi.2, popFrame_pushCallFrame_image hframe⟩
+  have hi := return_restore_held hΓ hty hvars hf hinv
+  exact ⟨hi, popFrame_pushCallFrame_image hframe⟩
 
 end BorrowCheck.LLBCA.Call
 

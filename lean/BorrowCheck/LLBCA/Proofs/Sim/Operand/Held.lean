@@ -9,6 +9,8 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
+
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 
 @[expose] public section
@@ -92,6 +94,7 @@ private theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : Lis
     (fun _ _ => rfl)
     (fun hread => consAnonList_envRead_add.mpr hread)
     (fun hread => consAnonList_envRead_add.mpr hread)
+    (fun hread => consAnonList_envRead_add.mpr hread)
 
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/
@@ -109,6 +112,13 @@ theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}
     {i : Nat} {Pi : PathElems}
     (h : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
     Env.UnfoldedPath (Env.consAnonList held Ω) ⟨held.length + i, Pi⟩ := by
+  intro root hroot
+  exact h root ((lookup_consAnonList held Ω i).symm.trans hroot)
+
+theorem Env.MutablePath.consAnonList {Ω : Env} {held : List Value}
+    {i : Nat} {Pi : PathElems} {v : Value}
+    (h : Env.MutablePath Ω ⟨i, Pi⟩ v) :
+    Env.MutablePath (Env.consAnonList held Ω) ⟨held.length + i, Pi⟩ v := by
   intro root hroot
   exact h root ((lookup_consAnonList held Ω i).symm.trans hroot)
 

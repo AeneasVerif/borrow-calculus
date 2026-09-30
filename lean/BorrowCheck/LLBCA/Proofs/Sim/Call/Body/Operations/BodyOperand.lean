@@ -26,7 +26,6 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hwf : ∀ υ : BC.Value, υ.WellFormed D Δ_d → (υ.subst σ).WellFormed D Δ)
-    (hvalid : ∀ υ : BC.Value, υ.AllValidLifetimes Ξ → (υ.subst σ).AllValidLifetimes Γ)
     (hmove : ∀ υ : BC.Value, υ.isMoveable D Δ_d → (υ.subst σ).isMoveable D Δ)
     (hcopy : ∀ υ υ', BC.Copy Δ_d υ υ' → BC.Copy Δ (υ.subst σ) (υ'.subst σ))
     (h : BC.EvalOp D Δ_d Ξ Ω op τ Ω') :
@@ -42,14 +41,14 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       refine ⟨?_, hτ, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
         (.bot rfl (.refl rfl))⟩
       simp only [BC.Operand.subst]
-      exact .move rfl (by simpa only [substCapa] using envAccess_subst hm ha)
+      exact .move rfl (by simpa only [substCapa] using envAccess_subst hm hlive ha)
         (hmove _ hmv) (by simpa only [BC.Value.subst] using envWrite_subst hwrite)
   | copy hop ha hc he =>
       subst hop; subst he
       intro hw
       refine ⟨?_, copy_wellFormed hc (envAccess_wellFormed hw ha), hw⟩
       simp only [BC.Operand.subst]
-      exact .copy rfl (by simpa only [substCapa] using envAccess_subst hm ha)
+      exact .copy rfl (by simpa only [substCapa] using envAccess_subst hm hlive ha)
         (hcopy _ _ hc) rfl
   | lit hop hτ he =>
       subst hop; subst hτ; subst he
@@ -78,7 +77,7 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       · intro k hk
         simpa only [List.getElem_map] using
           (ih k (by simpa using hk) (hstates k (by simpa using Nat.le_of_lt hk))).1
-  | cons hop hτ hd hn hα hty hαlive hargsLive hargsWF
+  | cons hop hτ hd hn hα hty hαlive hargsWF
       henv hzero hlast htypes hs hf hlenf hcompat ih =>
       subst hop; subst hτ
       rename_i Ω Ω' T n αs τargs ops υs τf Ωs T_d
@@ -95,20 +94,16 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
           ((BC.Compat.wellFormed_iff hD (hcompat k hk)).mpr
             (hvals _ (List.getElem_mem hk)))
       refine ⟨?_, ?_, hlast ▸ hstates ops.length (by omega)⟩
-      · simp only [BC.Operand.subst, BC.Value.subst, List.map_map, Function.comp_def,
-          Option.map_some, hL]
+      · simp only [BC.Operand.subst, BC.Value.subst, hL]
         refine .cons (Ωs := Ωs.map (substEnv σ)) (τf := τf.map (BC.Value.subst σ))
           (υs := υs.map (BC.Value.subst σ))
-          rfl (by simp only [List.map_map, Function.comp_def])
-          hd hn (by simpa using hα) (by simpa using hty) ?_ ?_ ?_
+          rfl rfl
+          hd hn (by simpa using hα) (by simpa using hty) ?_ ?_
           (by simpa using henv) ?_ ?_ (by simpa using htypes) ?_ ?_
           (by simpa using hlenf) ?_
         · intro α ha
           obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
           exact hlive β (hαlive β hb)
-        · intro υ hυ
-          obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
-          exact hvalid v (hargsLive v hv)
         · intro υ hυ
           obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
           exact hwf v (hargsWF v hv)
@@ -123,13 +118,13 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         · intro k hk
           simpa only [List.getElem_map] using
             compat_subst hD (hfields k (by simpa using hk)) (hcompat k (by simpa using hk))
-      · simp only [BC.Value.WellFormed]
-        refine ⟨⟨⟨T_d, hd, by simpa using hα, hty⟩, hargsWF⟩,
-          ⟨T_d, hd, hn, ?_, ?_⟩, hvals⟩
-        · rw [hf]
-          exact hlenf.symm
-        · intro k hk hk'
-          simpa only [hf] using hcompat k hk'
+      · have hfold : BC.Compat D (.cons T n τargs υs)
+            (.adt T (αs.map some) τargs) := by
+          exact .consAdt rfl rfl hd (by simpa using hα.symm) rfl
+            (fun j hj => .refl rfl) hn hf hlenf (fun k hk => (hcompat k hk).symm)
+        apply (hfold.wellFormed_iff hD).mpr
+        exact BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨T_d, hd, by simpa using hα, hty⟩, hargsWF⟩
 
 end BorrowCheck.LLBCA.Call
 

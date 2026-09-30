@@ -1,0 +1,93 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
+    {p f promise current : BC.Value} {ts : List BC.Value}
+    (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
+    (hγ : BC.LftLive Γ γ)
+    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
+      (.mutBorrow (some γ) promise current)) : False := by
+  cases h with
+  | resBorrow he hα hβ hm hf hs =>
+      cases he
+      exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
+  | mutBorrowDeadRight he hd hc =>
+      cases he
+      exact hd.not_live hγ
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
+  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
+  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
+  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
+  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | adt he | cons he => cases he
+
+theorem SharedSubtypeVT.pendingBorrow_initial_current
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β reservation : Option Lifetime}
+    {p f promise future : BC.Value} {ts : List BC.Value}
+    (hD : D.WellFormed)
+    (hw : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).WellFormed D Δ Γ Α allow)
+    (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
+    (hγ : BC.LftLive Γ γ)
+    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
+      (.resBorrow reservation promise (some γ) future)) :
+    BC.SharedSubtype D Δ.toBC Γ p promise := by
+  cases h with
+  | resBorrow he hα hβ hm hf hs =>
+      cases he
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
+      exact .transRule hp (hs.resBorrow_components hγ).2.2.2
+  | resBorrowDeadRight he hi =>
+      cases he
+      exact (hi.pendingBorrow_not_live_mutBorrow hv hγ).elim
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
+  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
+  | activatedResBorrow he | activatedResBorrowSkip he | mutBorrowDeadRight he
+  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
+  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | adt he | cons he => cases he
+
+theorem SharedSubtypeVT.cyclicBorrow_live_current
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {ℓ : LoanId} {β₀ γ : Lifetime} {β : Option Lifetime}
+    {p f promise current : BC.Value} {ts : List BC.Value}
+    (hD : D.WellFormed)
+    (hw : (Value.cyclicResBorrow ℓ β₀ β f p ts).WellFormed D Δ Γ Α allow)
+    (hγ : BC.LftLive Γ γ)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ β₀ β f p ts)
+      (.mutBorrow (some γ) promise current)) :
+    BC.SharedSubtype D Δ.toBC Γ p current := by
+  cases h with
+  | cyclicResBorrow he ht hβ hm hf hs =>
+      cases he; cases ht
+      exact .transRule ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hs
+  | mutBorrowDeadRight he hd hc =>
+      cases he
+      exact (hd.not_live hγ).elim
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
+  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
+  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
+  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
+  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | adt he | cons he => cases he
+
+end BorrowCheck.LLBCA
+
+end

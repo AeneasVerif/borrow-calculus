@@ -138,9 +138,9 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match-Cons: select the known constructor's branch without a write. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p π T n αs τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
+      {p π T n τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut (.cons T n αs τs υs) π →
+      EnvAccess Γ Ω p .immut (.cons T n τs υs) π →
       branches[l]? = some (n, b_l) →
       EvalBlock D Δ Γ Ω b_l Out_l →
       Out_l ⊆ Out →
@@ -155,7 +155,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
       (∀ k br, branches[k]? = some br →
-        EnvWrite Ω π (.cons T br.1 αs τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
+        EnvWrite Ω π (.cons T br.1 τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
       (∀ k br, branches[k]? = some br →
         EvalBlock D Δ Γ (Ωs k) br.2 (outs k)) →
       (∀ k br, branches[k]? = some br → outs k ⊆ Out) →
@@ -185,13 +185,13 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) →
       (∀ τ ∈ τs, Value.WellFormed D Δ τ) →
-      (∀ τ ∈ τs, τ.Endable D Δ Γ ∅) →
+      (∀ τ ∈ τs, τ.Endable D Δ Γ) →
       (∀ c ∈ f_d.lifetimeConstraints,
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
-      (∀ j τ_j inside, τs[j]? = some τ_j → f_d.forgetClause j = some inside →
-        Forgettable D Δ Γ ∅ inside τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+        Forgettable D Δ Γ ∅ false τ_j) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →

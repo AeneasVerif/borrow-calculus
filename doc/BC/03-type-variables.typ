@@ -5,14 +5,11 @@ A type-variable context $Delta$ contains a set of type variable
 names and a set of constraints:
 $
   Delta = { #kw("names") ; #kw("constraints") } \
-  delta ::= a : #kw("Copy") | a : #kw("Move") | a : #kw("Forget")_#kw("inside").
+  delta ::= a : #kw("Copy") | a : #kw("Move") | a : #kw("Forget").
 $
 
-The forgettability constraint is indexed by a boolean $#kw("inside")$: indicating
-whether the type variable should be forgettable in all situations or only behind
-an indirection (see the forgettable judgement in @sec-subtyping). The constraint
-$a : #kw("Forget")_#kw("false")$ is therefore stronger than
-$a : #kw("Forget")_#kw("true")$.
+The constraint $a : #kw("Forget")$ requires the type variable to be forgettable
+(with $#kw("inside") = #kw("false")$) (see @sec-subtyping).
 
 The empty type-variable context, written $emptyset$, has no names and no
 constraints.
@@ -36,8 +33,8 @@ We define the copyable, moveable, and forgettable judgements for type variables 
     ) $,
     $ #nrule(
       name: [TyVar-Forget],
-      $(a : #kw("Forget")_#kw("inside")) in Delta.#kw("constraints")$,
-      $#jtyforget($Delta$, $a$, $#kw("inside")$)$,
+      $(a : #kw("Forget")) in Delta.#kw("constraints")$,
+      $#jtyforget($Delta$, $a$)$,
     ) $,
   ),
   caption: [Type-variable constraint rules],

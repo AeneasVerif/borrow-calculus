@@ -39,6 +39,7 @@ private theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (
   | derefShrBorrow he0 hp _ ih => subst he0; subst hp; exact Read.derefShrBorrow rfl rfl (ih h₁)
   | mutLoan he0 hp _ ih => subst he0; subst hp; exact Read.mutLoan rfl rfl (ih h₁)
   | shrLoan he0 hp _ ih => subst he0; subst hp; exact Read.shrLoan rfl rfl (ih h₁)
+  | resLoan he0 hp _ ih => subst he0; subst hp; exact Read.resLoan rfl rfl (ih h₁)
   | fieldTuple he0 hlookup hp _ ih =>
       subst he0
       subst hp
@@ -75,6 +76,10 @@ private theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Re
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
           exact ⟨v₁, Read.shrLoan he0 rfl h1, h2⟩
+      | resLoan he0 hp hr =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, h1, h2⟩ := ih hr
+          exact ⟨v₁, Read.resLoan he0 rfl h1, h2⟩
       | fieldTuple he0 hlookup hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
@@ -113,6 +118,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow _ hp' _ _ => simp at hp'
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | derefBox he0 hp _ ih =>
@@ -126,6 +132,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow he0' _ _ _ => simp at he0'
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | derefMutBorrow he0 hp _ ih =>
@@ -139,6 +146,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow he0' _ _ _ => simp at he0'
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | derefShrBorrow he0 hp _ ih =>
@@ -152,6 +160,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
           exact Write.derefShrBorrow rfl rfl rfl (ih hw₁ hw₀')
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | mutLoan he0 hp _ ih =>
@@ -165,6 +174,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
           injection he0' with hα ht; injection hp' with _ hP; subst_vars
           exact Write.mutLoan rfl rfl rfl (ih hw₁ hw₀')
       | shrLoan he0' _ _ _ => simp at he0'
+      | resLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | shrLoan he0 hp _ ih =>
@@ -178,6 +188,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | shrLoan he0' hp' ho hw₀' =>
           injection he0' with hα ht; injection hp' with _ hP; subst_vars
           exact Write.shrLoan rfl rfl rfl (ih hw₁ hw₀')
+      | resLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldCons _ _ hp' _ _ => simp at hp'
   | fieldTuple he0 hlookup hp _ ih =>
@@ -190,6 +201,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow _ hp' _ _ => simp at hp'
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple he0' hlookup' hp' ho hw₀' =>
           injection hp' with hhead hP
           injection hhead
@@ -211,17 +223,35 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow _ hp' _ _ => simp at hp'
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
+      | resLoan _ hp' _ _ => simp at hp'
       | fieldTuple he0' _ _ _ _ => simp at he0'
       | fieldCons he0' hlookup' hp' ho hw₀' =>
           injection hp' with hhead hP
           injection hhead
           subst_vars
-          injection he0' with _ _ _ _ hlist
+          injection he0' with _ _ _ hlist
           subst hlist
           rw [hlookup] at hlookup'
           injection hlookup'
           subst_vars
           exact Write.fieldCons rfl hlookup rfl rfl (ih hw₁ hw₀')
+  | resLoan he0 hp _ ih =>
+      subst he0
+      subst hp
+      cases hw₀ with
+      | base hp' _ => simp at hp'
+      | derefBox _ hp' _ _ => simp at hp'
+      | derefMutBorrow _ hp' _ _ => simp at hp'
+      | derefShrBorrow _ hp' _ _ => simp at hp'
+      | mutLoan he0' _ _ _ => simp at he0'
+      | shrLoan he0' _ _ _ => simp at he0'
+      | resLoan he0' hp' ho hw₀' =>
+          injection he0'
+          injection hp' with _ hP
+          subst_vars
+          exact Write.resLoan rfl rfl rfl (ih hw₁ hw₀')
+      | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldCons _ _ hp' _ _ => simp at hp'
 
 private theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
     ∃ v₁ v₁', Read v₀ π₀ v₁ ∧ Write v₁ π₁ nt v₁' ∧ Write v₀ π₀ v₁' out := by
@@ -250,6 +280,10 @@ private theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h :
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
           exact ⟨v₁, v₁', Read.shrLoan he0 rfl hread, hw1, Write.shrLoan he0 rfl ho hw0⟩
+      | resLoan he0 hp ho hw =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
+          exact ⟨v₁, v₁', Read.resLoan he0 rfl hread, hw1, Write.resLoan he0 rfl ho hw0⟩
       | fieldTuple he0 hlookup hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
@@ -294,6 +328,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | derefShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | derefBox he0 hp _ ih =>
@@ -307,6 +342,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | derefShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | derefMutBorrow he0 hp _ ih =>
@@ -320,6 +356,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | derefShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | derefShrBorrow he0 hp _ ih =>
@@ -333,6 +370,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
         exact ih hread'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | mutLoan he0 hp _ ih =>
@@ -346,6 +384,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | resLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | shrLoan he0 hp _ ih =>
@@ -359,6 +398,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
         rw [he0] at he0'; injection he0' with _ ht; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
+    | resLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | fieldTuple he0 hlookup hp _ ih =>
@@ -369,6 +409,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | derefShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple he0' hlookup' hp' hread' =>
         rw [he0] at he0'
         injection he0' with hlist
@@ -390,10 +431,11 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | derefShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldCons he0' hlookup' hp' hread' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ hlist
+        injection he0' with _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -403,6 +445,23 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
         injection hlookup'
         subst_vars
         exact ih hread'
+  | resLoan he0 hp _ ih =>
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
+    | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
+    | derefShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
+    | mutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | resLoan he0' hp' hread' =>
+        rw [he0] at he0'
+        injection he0'
+        rw [hp] at hp'
+        injection hp' with _ hP
+        subst_vars
+        exact ih hread'
+    | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldCons _ _ hp' _ => rw [hp] at hp'; simp at hp'
 
 theorem Read.eq_of_nil {v r : Value} (h : Read v [] r) : r = v :=
   h.det (.base rfl rfl)
@@ -425,6 +484,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | derefBox he0 hp ho _ ih =>
@@ -439,6 +499,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | derefMutBorrow he0 hp ho _ ih =>
@@ -453,6 +514,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | derefShrBorrow he0 hp ho _ ih =>
@@ -467,6 +529,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
         subst_vars; rw [ih hw']
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | mutLoan he0 hp ho _ ih =>
@@ -481,6 +544,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
         injection he0' with hα ht; injection hp' with _ hP
         subst_vars; rw [ih hw']
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | resLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | shrLoan he0 hp ho _ ih =>
@@ -495,6 +559,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα ht; injection hp' with _ hP
         subst_vars; rw [ih hw']
+    | resLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | fieldTuple he0 hlookup hp ho _ ih =>
@@ -506,6 +571,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple he0' hlookup' hp' ho' hw' =>
         rw [he0] at he0'
         injection he0' with hlist
@@ -528,10 +594,11 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | resLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldCons he0' hlookup' hp' ho' hw' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ hlist
+        injection he0' with _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -541,6 +608,24 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
         injection hlookup'
         subst_vars
         rw [ih hw']
+  | resLoan he0 hp ho _ ih =>
+    subst ho
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | derefShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | mutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | resLoan he0' hp' ho' hw' =>
+        rw [he0] at he0'
+        injection he0'
+        rw [hp] at hp'
+        injection hp' with _ hP
+        subst_vars
+        rw [ih hw']
+    | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
 
 private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
     (h : EnvRead env ⟨pos, π⟩ r) (h' : EnvRead env ⟨pos, π⟩ r') : r = r' := by
@@ -573,6 +658,7 @@ private theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v 
   | derefShrBorrow _ hp ho _ ih => subst ho; exact Read.derefShrBorrow rfl hp ih
   | mutLoan _ hp ho _ ih => subst ho; exact Read.mutLoan rfl hp ih
   | shrLoan _ hp ho _ ih => subst ho; exact Read.shrLoan rfl hp ih
+  | resLoan _ hp ho _ ih => subst ho; exact Read.resLoan rfl hp ih
   | fieldTuple _ hlookup hp ho _ ih =>
       subst ho
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
@@ -630,8 +716,9 @@ def Value.childAt : Value → PathElem → Option Value
   | .shrBorrow _ c, .deref => some c
   | .mutLoan _ t, .loan => some t
   | .shrLoan _ t, .loan => some t
+  | .resLoan _ _ τ_c _ _, .loan => some τ_c
   | .tuple τs, .field i => τs[i]?
-  | .cons _ _ _ _ υs, .field f => υs[f]?
+  | .cons _ _ _ υs, .field f => υs[f]?
   | _, _ => none
 
 /-- Disjointness is preserved by dropping a shared head element. -/
@@ -653,6 +740,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | derefShrBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | mutLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | shrLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
+    | resLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | fieldTuple he0 hlookup hp hr =>
         subst he0
         injection hp with he hQ
@@ -683,13 +771,20 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | tuple _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
+        | resLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | resBorrow _ _ _ _ => simp [Value.childAt] at hc
         | adt _ _ _ => simp [Value.childAt] at hc
-        | cons _ _ _ _ _ => simp [Value.childAt] at hc
+        | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
         | mutLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.mutLoan rfl rfl hr
         | shrLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
+        | resLoan _ _ _ _ _ =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            exact Read.resLoan rfl rfl hr
+        | resBorrow _ _ _ _ => simp [Value.childAt] at hc
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
@@ -697,12 +792,12 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ => simp [Value.childAt] at hc
         | adt _ _ _ => simp [Value.childAt] at hc
-        | cons _ _ _ _ _ => simp [Value.childAt] at hc
+        | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple τs => exact Read.fieldTuple rfl hc rfl hr
-        | cons _ _ _ _ υs => exact Read.fieldCons rfl hc rfl hr
+        | cons _ _ _ υs => exact Read.fieldCons rfl hc rfl hr
         | adt _ _ _ => simp [Value.childAt] at hc
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc
@@ -711,6 +806,8 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrBorrow _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
+        | resLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | resBorrow _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
@@ -825,6 +922,21 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
                 rw [hget]
                 exact ih hd2
               · simp [Value.childAt, hij]
+  | resLoan he0 hp ho hw' ih =>
+      subst he0
+      subst hp
+      subst ho
+      cases π' with
+      | nil => exact absurd List.nil_prefix hd.2
+      | cons e' P' =>
+          rw [Read.cons_iff, Read.cons_iff]
+          cases e' with
+          | loan =>
+              have hd2 := PathElems.disjoint_cons hd
+              simp only [Value.childAt, Option.some.injEq, exists_eq_left']
+              exact ih hd2
+          | deref => simp [Value.childAt]
+          | field _ => simp [Value.childAt]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
 private theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')

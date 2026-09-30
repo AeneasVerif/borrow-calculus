@@ -116,7 +116,7 @@ theorem CurrentViews.borrowRecognizer {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {v w : Value} (h : CurrentViews D Γ_s v w) :
     Option.Rel (fun x y : LoanId × Value =>
       x.1 = y.1 ∧ CurrentViews D Γ_s x.2 y.2)
-      v.toMutOrCyclicBorrow w.toMutOrCyclicBorrow := by
+      v.toBorrowCurrent w.toBorrowCurrent := by
   unfold CurrentViews at h
   split at h
   case h_3 =>
@@ -125,17 +125,17 @@ theorem CurrentViews.borrowRecognizer {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 => exact .none
   case h_8 =>
       cases h
-      cases v.toMutOrCyclicBorrow with
+      cases v.toBorrowCurrent with
       | none => exact .none
       | some p => exact .some ⟨rfl, CurrentViews.refl p.2⟩
 
 theorem CurrentViews.borrow_back {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CurrentViews D Γ_s v w)
-    (hw : w.toMutOrCyclicBorrow = some (ℓ, w_c)) :
-    ∃ v_c, v.toMutOrCyclicBorrow = some (ℓ, v_c) ∧ CurrentViews D Γ_s v_c w_c := by
+    (hw : w.toBorrowCurrent = some (ℓ, w_c)) :
+    ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ CurrentViews D Γ_s v_c w_c := by
   have hp := h.borrowRecognizer
   rw [hw] at hp
-  cases hv : v.toMutOrCyclicBorrow with
+  cases hv : v.toBorrowCurrent with
   | none =>
       rw [hv] at hp
       cases hp
@@ -168,8 +168,7 @@ theorem Env.CurrentViews.directBorrowDep_back
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow
       obtain ⟨target, hread₀, ht⟩ := hv.read_back hread
-      obtain ⟨v_c, htarget₀, hc⟩ := ht.borrow_back htarget
-      exact .borrow hroot₀ hborrow₀ hread₀ htarget₀ hn
+      exact .borrow hroot₀ hborrow₀ hread₀ ((congrArg Prod.snd ht.ids).symm.trans htarget) hn
   | loan hroot hborrow hread htarget hn =>
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow
@@ -214,6 +213,25 @@ theorem Env.CurrentViews.placeEval
     (h : PlaceEval Γ Ω π v P k out π') :
     ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧ LLBCA.CurrentViews D Γ_s out out' := by
   induction h generalizing w with
+  | enterReservedLoan hv hk hi ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterReservedLoan rfl hk he, ho⟩
+  | enterActivatedResLoan hv hi ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
+  | enterActivatedResBorrow hv hi ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .enterActivatedResBorrow rfl he, ho⟩
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      subst_vars
+      obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+      have heq := hloan.invert
+      subst loan
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .cyclicResBorrow rfl rfl hk hl' he, ho⟩
   | base hp hv =>
       subst_vars
       exact ⟨w, .base rfl rfl, hrel⟩

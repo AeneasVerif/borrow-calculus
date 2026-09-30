@@ -1,0 +1,162 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForget
+public import BorrowCheck.BC.Proofs.KillLifetimes
+public import BorrowCheck.BC.Proofs.StrongEnd.Transport
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.FrozenForget
+
+theorem killOpt_eq_endLifetime (Ξ : BC.LftCtx) (α : Option Lifetime) :
+    Ξ.killOpt α = BC.endLifetime Ξ α := by
+  cases α with
+  | none => simp only [BC.LftCtx.killOpt_none, BC.endLifetime_none]
+  | some α =>
+      by_cases hl : BC.LftLive Ξ α
+      · rw [BC.LftCtx.killOpt, if_pos hl, BC.endLifetime,
+          if_neg (fun hd => hd.not_live hl)]
+      · rw [BC.LftCtx.killOpt, if_neg hl, BC.endLifetime, if_pos (BC.LftDead.mem hl)]
+
+theorem LftMorphism.endCtx {Ξ Γ Γ' : BC.LftCtx}
+    (hm : LftMorphism Ξ.killOpt Γ Γ') : BC.EndCtx Γ Γ' Ξ where
+  lftLe := fun h => by simpa only [killOpt_eq_endLifetime] using hm.le h
+  lftDead := fun h => by simpa only [killOpt_eq_endLifetime] using hm.dead h
+
+/-- A well-formed relational lifetime normalization is an ordinary ending.
+    Opaque bottom/constructor layout positions use actual endpoint WF to
+    turn the relation's shape equality into compatibility. -/
+theorem killRel_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx}
+    {a b : BC.Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+    (hr : BC.KillRel Ξ a b) : BC.Value.EndLifetimes D Ξ a b := by
+  induction a using BC.Value.induct generalizing b with
+  | lit l =>
+      match b with
+      | .lit l' =>
+          simp only [BC.KillRel] at hr
+          subst l'
+          exact .lit rfl rfl
+  | var name =>
+      match b with
+      | .var name' =>
+          simp only [BC.KillRel] at hr
+          subst name'
+          exact .var rfl rfl
+  | tuple ts ih =>
+      match b with
+      | .tuple ss =>
+          simp only [BC.KillRel] at hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          refine .tuple rfl rfl hr.length ?_
+          intro i hi
+          exact ih _ (List.getElem_mem hi)
+            (hwa _ (List.getElem_mem hi))
+            (hwb _ (List.getElem_mem (by simpa only [← hr.length] using hi)))
+            (hr.get i hi (by simpa only [← hr.length] using hi))
+  | mutBorrow α p c ihp ihc =>
+      match b with
+      | .mutBorrow β p' c' =>
+          obtain ⟨rfl, hp, hc⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have hep := ihp hwa.2.1 hwb.2.1 hp
+          have hec := ihc hwa.2.2 hwb.2.2 hc
+          rw [killOpt_eq_endLifetime]
+          by_cases hd : BC.LftDead Ξ α
+          · simpa only [BC.endLifetime, if_pos hd] using
+              BC.Value.EndLifetimes.mutBorrowDead rfl rfl hd hep hec
+          · simpa only [BC.endLifetime, if_neg hd] using
+              BC.Value.EndLifetimes.mutBorrowLive rfl rfl (BC.LftLiveNonempty.of_not_dead hd) hep hec
+  | shrBorrow α τ ih =>
+      match b with
+      | .shrBorrow β τ' =>
+          obtain ⟨rfl, hτ⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have he := ih hwa hwb hτ
+          rw [killOpt_eq_endLifetime]
+          by_cases hd : BC.LftDead Ξ α
+          · simpa only [BC.endLifetime, if_pos hd] using BC.Value.EndLifetimes.shrBorrowDead rfl rfl hd he
+          · simpa only [BC.endLifetime, if_neg hd] using
+              BC.Value.EndLifetimes.shrBorrowLive rfl rfl (BC.LftLiveNonempty.of_not_dead hd) he
+  | mutLoan α τ ih =>
+      match b with
+      | .mutLoan β τ' =>
+          obtain ⟨rfl, hτ⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have he := ih hwa hwb hτ
+          rw [killOpt_eq_endLifetime]
+          by_cases hd : BC.LftDead Ξ α
+          · simpa only [BC.endLifetime, if_pos hd] using BC.Value.EndLifetimes.mutLoanDead rfl rfl hd he
+          · simpa only [BC.endLifetime, if_neg hd] using
+              BC.Value.EndLifetimes.mutLoanLive rfl rfl (BC.LftLiveNonempty.of_not_dead hd) he
+  | shrLoan α τ ih =>
+      match b with
+      | .shrLoan β τ' =>
+          obtain ⟨rfl, hτ⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have he := ih hwa hwb hτ
+          rw [killOpt_eq_endLifetime]
+          by_cases hd : BC.LftDead Ξ α
+          · simpa only [BC.endLifetime, if_pos hd] using BC.Value.EndLifetimes.shrLoanDead rfl rfl hd he
+          · simpa only [BC.endLifetime, if_neg hd] using
+              BC.Value.EndLifetimes.shrLoanLive rfl rfl (BC.LftLiveNonempty.of_not_dead hd) he
+  | resLoan α p c β f ihp ihc ihf =>
+      match b with
+      | .resLoan α' p' c' β' f' =>
+          obtain ⟨rfl, rfl, hp, hc, hf⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          exact .resLoan rfl rfl (killOpt_eq_endLifetime Ξ α) (killOpt_eq_endLifetime Ξ β)
+            (ihp hwa.2.2.1 hwb.2.2.1 hp)
+            (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc)
+            (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf)
+  | resBorrow α p β f ihp ihf =>
+      match b with
+      | .resBorrow α' p' β' f' =>
+          obtain ⟨rfl, rfl, hp, hf⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          exact .resBorrow rfl rfl (killOpt_eq_endLifetime Ξ α) (killOpt_eq_endLifetime Ξ β)
+            (ihp hwa.2.1 hwb.2.1 hp) (ihf hwa.2.2 hwb.2.2 hf)
+  | box τ ih =>
+      match b with
+      | .box τ' =>
+          simp only [BC.KillRel] at hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          exact .box rfl rfl (ih hwa hwb hr)
+  | adt T αs ts ih =>
+      match b with
+      | .adt U βs ss =>
+          obtain ⟨rfl, rfl, hrs⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have hargs : αs.map Ξ.killOpt = BC.endLftArgs Ξ αs := by
+            apply List.map_congr_left
+            intro α hα
+            exact killOpt_eq_endLifetime Ξ α
+          refine .adt rfl (by rw [hargs]) hrs.length ?_
+          intro i hi
+          exact ih _ (List.getElem_mem hi) (hwa.2 _ (List.getElem_mem hi))
+            (hwb.2 _ (List.getElem_mem (by simpa only [← hrs.length] using hi)))
+            (hrs.get i hi (by simpa only [← hrs.length] using hi))
+  | cons T n ts vs iht ihv =>
+      match b with
+      | .cons U m ss ws =>
+          obtain ⟨rfl, rfl, hshapes, hfields⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          have hlen := BC.Values.shape_map_length hshapes
+          refine .cons rfl rfl hlen ?_ hfields.length ?_
+          · intro i hi
+            exact BC.Compat.ofShape (hwa.1 _ (List.getElem_mem hi))
+              (hwb.1 _ (List.getElem_mem (by omega)))
+              (BC.Values.shape_map_getElem hshapes i hi (by omega))
+          · intro i hi
+            exact ihv _ (List.getElem_mem hi) (hwa.2.2 _ (List.getElem_mem hi))
+              (hwb.2.2 _ (List.getElem_mem (by simpa only [← hfields.length] using hi)))
+              (hfields.get i hi (by simpa only [← hfields.length] using hi))
+  | bot τ ih =>
+      match b with
+      | .bot τ' =>
+          simp only [BC.KillRel] at hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          exact .bot rfl rfl (BC.Compat.ofShape hwa hwb hr)
+
+end BorrowCheck.LLBCA.FrozenForget
+
+end

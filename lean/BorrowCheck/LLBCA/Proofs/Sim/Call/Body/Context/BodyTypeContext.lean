@@ -6,22 +6,20 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem forget_clause_index {f_d : BC.FunDecl} {a : String} {inside : Bool}
-    (h : BC.TyVarForget f_d.tyVarCtx a inside) :
+private theorem forget_clause_index {f_d : BC.FunDecl} {a : String}
+    (h : BC.TyVarForget f_d.tyVarCtx a) :
     ∃ i, ∃ hi : i < f_d.typeVars.length,
-      f_d.typeVars[i] = a ∧ f_d.forget[i]? = some (some inside) := by
+      f_d.typeVars[i] = a ∧ f_d.forget[i]? = some true := by
   simp only [BC.TyVarForget, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, inside', hf, he⟩
+  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
   · have hc := congrArg BC.TyVarConstraint.capability he
     cases hc
   · injection he with hn hc
-    injection hc with hb
-    subst hb
     exact ⟨i, hi, hn.symm, hf⟩
 
 theorem type_variable_forget_support (f_d : BC.FunDecl) :
-    ∀ a inside, BC.TyVarForget f_d.tyVarCtx a inside → a ∈ f_d.typeVars.toFinset := by
-  intro a inside ha
+    ∀ a, BC.TyVarForget f_d.tyVarCtx a → a ∈ f_d.typeVars.toFinset := by
+  intro a ha
   obtain ⟨i, hi, hn, _⟩ := forget_clause_index ha
   exact List.mem_toFinset.mpr (hn ▸ List.getElem_mem hi)
 
@@ -33,28 +31,28 @@ theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer)) :
-    ∀ a inside, BC.TyVarForget f_d.tyVarCtx a inside →
-      BC.Forgettable D Δ Ξ ∅ inside (σ.applyTy a) := by
-  intro a inside ha
+    ∀ a, BC.TyVarForget f_d.tyVarCtx a →
+      BC.Forgettable D Δ Ξ ∅ false (σ.applyTy a) := by
+  intro a ha
   obtain ⟨i, hi, hn, hclauseRaw⟩ := forget_clause_index ha
   have hget := hσ i f_d.typeVars[i] (List.getElem?_eq_getElem hi)
   rw [hn] at hget
   have hmem := List.mem_of_getElem? hget
-  have hclause : f_d.forgetClause i = some inside := by
+  have hclause : f_d.forgetClause i = true := by
     simp [BC.FunDecl.forgetClause, hclauseRaw]
   exact type_argument_forgettable hD horder (hw _ hmem) (hl _ hmem)
-    (hf i _ inside hget hclause)
+    (hf i _ hget hclause)
 
 theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hargs : ∀ τ ∈ τs, τ.Endable D Δ Ξ Alpha) :
-    ∀ a, (σ.applyTy a).Endable D Δ Ξ Alpha := by
+    (hargs : ∀ τ ∈ τs, τ.Endable D Δ (Ξ.killSet Alpha)) :
+    ∀ a, (σ.applyTy a).Endable D Δ (Ξ.killSet Alpha) := by
   intro a
   by_cases ha : a ∈ f_d.typeVars
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
@@ -88,8 +86,8 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (ha : a.ArityOk D) (hb : b.ArityOk D)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)

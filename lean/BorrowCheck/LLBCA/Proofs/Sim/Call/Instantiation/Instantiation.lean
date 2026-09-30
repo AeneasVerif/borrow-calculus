@@ -21,6 +21,14 @@ private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       intro h
       simp only [BC.Value.WellFormed.mutBorrow_iff] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro h
+      simp only [BC.Value.WellFormed] at h ⊢
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro h
+      simp only [BC.Value.WellFormed] at h ⊢
+      exact ⟨h.1, ihp h.2.1, ihf h.2.2⟩
   | shrBorrow α τ ih => simpa only [BC.Value.WellFormed.shrBorrow_iff] using ih
   | mutLoan α τ ih => simpa only [BC.Value.WellFormed.mutLoan_iff] using ih
   | shrLoan α τ ih => simpa only [BC.Value.WellFormed.shrLoan_iff] using ih
@@ -30,10 +38,10 @@ private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       intro h
       simp only [BC.Value.WellFormed.adt_iff] at h ⊢
       exact ⟨h.1, fun v hv => ih v hv (h.2 v hv)⟩
-  | cons T n αs τs υs iht ihv =>
+  | cons T n τs υs iht ihv =>
       intro h
-      simp only [BC.Value.WellFormed.cons_iff, BC.Value.WellFormed.adt_iff] at h ⊢
-      exact ⟨⟨h.1.1, fun v hv => iht v hv (h.1.2 v hv)⟩, h.2.1,
+      simp only [BC.Value.WellFormed.cons_iff] at h ⊢
+      exact ⟨fun v hv => iht v hv (h.1 v hv), h.2.1,
         fun v hv => ihv v hv (h.2.2 v hv)⟩
 
 private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

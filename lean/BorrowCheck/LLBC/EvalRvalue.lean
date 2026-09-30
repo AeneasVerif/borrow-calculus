@@ -30,13 +30,17 @@ inductive Moveable : Env → Value → Prop where
       v = .lit lv → Moveable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
       v = .tuple vs → (∀ w ∈ vs, Moveable Ω w) → Moveable Ω v
-  | adt : ∀ {Ω : Env} {v : Value} {T : String} {n : Option Nat}
+  | adt : ∀ {Ω : Env} {v : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value},
       v = .adt T n τs vs → (∀ w ∈ vs, Moveable Ω w) → Moveable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → Moveable Ω v
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {τ : BC.Value},
       v = .cyclicMutBorrow ℓ τ v₀ → Moveable Ω v
+  | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .resBorrow ℓ τ → Moveable Ω v
+  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .cyclicResBorrow ℓ τ → Moveable Ω v
   | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
       v = .shrBorrow ℓ P τ → Moveable Ω v
   | box : ∀ {Ω : Env} {v v₀ : Value},
@@ -92,7 +96,7 @@ inductive EvalOp (D : BC.DeclCtx) : Env → BC.Operand → Value → Env → Pro
       T_d.fieldTypes n (αs.map Option.some) τs = τ_f →
       (hlen : vs.length = τ_f.length) →
       (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
-      v = .adt T (some n) τs vs →
+      v = .adt T n τs vs →
       EvalOp D Ω op v Ω'
 
 /-- Earlier results remain unchanged in anonymous bindings while later
@@ -136,6 +140,14 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       v_c.Compatible D τ →
       EnvWrite Ω π (.shrLoan ℓ v_c) Ω' →
       v = .shrBorrow ℓ [] τ →
+      EvalRv D Ω rv v Ω'
+  | resBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
+      {v v_c : Value} {π : Path} {ℓ : LoanId} {τ : BC.Value},
+      rv = .resBorrow p →
+      Place Ω p .mut v_c π → Ω.FreshLoan ℓ →
+      v_c.Compatible D τ →
+      EnvWrite Ω π (.resLoan ℓ v_c τ) Ω' →
+      v = .resBorrow ℓ τ →
       EvalRv D Ω rv v Ω'
   | shrBorrowBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
       {v v_l v_c : Value} {π_b π_l π : Path} {ℓ : LoanId}
@@ -181,6 +193,8 @@ attribute [docRule "Tuple"] Moveable.tuple
 attribute [docRule "Adt"] Moveable.adt
 attribute [docRule "MutableBorrow"] Moveable.mutBorrow
 attribute [docRule "CyclicMutableBorrow"] Moveable.cyclicMutBorrow
+attribute [docRule "ReservedBorrow"] Moveable.resBorrow
+attribute [docRule "CyclicReservedBorrow"] Moveable.cyclicResBorrow
 attribute [docRule "SharedBorrow"] Moveable.shrBorrow
 attribute [docRule "Box"] Moveable.box
 attribute [docRule "Bottom"] Moveable.bot
@@ -194,6 +208,7 @@ attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
+attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan

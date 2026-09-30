@@ -97,34 +97,17 @@
 /// Shared borrow
 #let tshrb(l, t) = $\&#l thin #t$
 
-/// Reserved loan: RL l tau
-#let tresl(l, t) = $#kw("RL") thin #l thin #t$
+/// Reserved loan: activation lifetime, promised/current types, future lifetime/type.
+#let tresl(a, promise, current, b, future) = $floor.l #a thin #kw("res") (#promise | #current) thin #b thin #future floor.r$
 
-/// Reserved borrow.
-///
-/// With one argument — `tresb(ℓ)` — this is the LLBCα *value* form `RB ℓ`, which
-/// carries no payload: the borrowed value lives in the matching reserved loan.
-/// With two arguments — `tresb(ℓ, τ)` — this is the BC *type* form `RB ℓ τ`,
-/// which carries the borrowed type.
-#let tresb(l, ..rest) = {
-  if rest.pos().len() == 0 {
-    $#kw("RB") thin #l$
-  } else {
-    $#kw("RB") thin #l thin #(rest.pos().at(0))$
-  }
-}
+/// Reserved borrow: activation lifetime/type and future lifetime/type.
+#let tresb(a, promise, b, future) = $\&#a thin #kw("res") thin #promise thin #b thin #future$
 
 /// Mutable loan: ⌊α mut τ⌋
 #let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
 
 /// Shared loan: ⌊α τ⌋
 #let tshrl(l, t) = $floor.l #l thin #t floor.r$
-
-/// Shared loan with a unique identifier (for reserved borrows): ⌊α τ⌋_l
-#let tshrresl(l, t) = $floor.l #l thin #t floor.r_ell$
-
-/// Guarded reserved loan: ⌊α τ⌋ᵣ
-#let tresl_guarded(l, t) = $floor.l #l thin #t floor.r_r$
 
 /// ADT type: T⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
@@ -133,8 +116,8 @@
 /// (shorthand for T.constructors[n])
 #let dcons(adt, n) = $#adt.#math.attach($C$, br: n)$
 
-/// Constructor application: T.C_n⟨α⃗, τ⃗⟩ υ⃗
-#let tcons(adt, n, l, t, fs) = $#dcons(adt, n) chevron.l #l, #t chevron.r #fs$
+/// Constructor application: T.C_n⟨τ⃗⟩ υ⃗; type arguments record layout only.
+#let tcons(adt, n, t, fs) = $#dcons(adt, n) chevron.l #t chevron.r #fs$
 
 /// Boxed type: Box τ
 #let tbox(t) = $#kw("Box") #t$
@@ -152,14 +135,12 @@
 #let jtyvar(delta, name, capability) = $#delta tack.r #name : #capability$
 #let jtycopy(delta, name) = jtyvar(delta, name, kw("Copy"))
 #let jtymove(delta, name) = jtyvar(delta, name, kw("Move"))
-/// Forgettability constraint: Δ ⊢ a : Forget_inside
-#let jtyforget(delta, name, inside) = jtyvar(delta, name, $#kw("Forget")_#inside$)
+/// Forgettability constraint: Δ ⊢ a : Forget
+#let jtyforget(delta, name) = jtyvar(delta, name, kw("Forget"))
 
 #let tyvarempty = $emptyset$
 
 #let tyvarcontains(delta, name) = $#name in #delta$
-
-#let tyvartobc(delta) = $#delta _"BC"$
 
 /// Optional-lifetime deadness notation: dead(α?)
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
@@ -237,6 +218,7 @@
 #let borelse(a, b) = $#a or #b$
 #let bandalso(a, b) = $#a and #b$
 #let oissome(x) = $#x != emptyset$
+#let oisnone(x) = $#x = emptyset$
 #let ogetd(x, d) = $#x.#kw("getD") thin #d$
 #let iffprop(a, b) = $#a arrow.l.r.double #b$
 
@@ -254,9 +236,6 @@
 
 /// wf_variance(𝒟, shared, polarity, T_d, τ)
 #let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
-
-/// wf_endable(𝒟, Δ, Γ, τ)
-#let pwfendable(dctx, delta, gamma, decl, t) = $#box[#raw("wf_endable")$(#dctx, #delta, #gamma, #decl, #t)$]$
 
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
@@ -294,7 +273,7 @@
 #let eswitch(op, branches, fallback) = $#kw("switch") thin #op thin
   \{ #branches thin #fallback \}$
 
-/// Case analysis: match p { branches }, without a fallback. Eval-Match-Adt
+/// Case analysis: match p { branches }, without a fallback. In BC, Eval-Match-Adt
 /// requires every constructor; Eval-Match-Cons requires the selected branch.
 #let ematch(p, branches) = $#kw("match") thin #p thin \{ #branches \}$
 
@@ -471,6 +450,7 @@
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
 #let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
+#let poverwritable(o, v) = $#kw("overwritable") (#o, #v)$
 
 /// Reorganization judgement: 𝒟, Δ ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(dctx, delta, gamma, omega, gamma2, omega2) = $#dctx, #delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
@@ -478,7 +458,7 @@
 /// Apply a lifetime substitution.
 #let lsubst(sigma, value) = $#sigma \(#value\)$
 
-/// Compatibility judgement: 𝒟 ⊢ τ₀ ≈ τ₁
+/// Compatibility judgement: 𝒟 ⊢ τ₀ ∼ τ₁
 #let jcompat(dctx, t0, t1) = $#dctx tack.r #t0 ~ #t1$
 
 /// Copy judgement: Δ ⊢ copy(τ) = τ'
@@ -498,20 +478,17 @@
 /// no_constraint_for(α, Γ): no constraint about α in Γ
 #let pno_constraint(l, gamma) = $#box[#raw("no_constraint")$(#l, #gamma)$]$
 
-/// is_borrow_for(Γ, τ): τ is a borrow whose lifetime is dead in Γ
-#let pisborrowfor(gamma, t) = $#box[#raw("is_borrow_for")$(#gamma, #t)$]$
-
 /// adt_lft_pending(Γ, α⃗?): at least one of the lifetime arguments an ADT is applied
-/// to has to end. Shared guard of adt_lft_ok and of the forgettability conjunct of
-/// the endable predicate.
+/// to is dead. Selects whole-ADT forgettability versus recursive type-argument
+/// endability; also guards adt_lft_ok for strong endability.
 #let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
 
-/// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead after killing A
+/// adt_lft_ok(𝒟, Γ, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead in Γ
 /// is compatible with the lifetime constraints declared by the ADT.
-#let padtlftok(dctx, gamma, a, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #a, #tadt(adt, l, t))$]$
+#let padtlftok(dctx, gamma, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #tadt(adt, l, t))$]$
 
 /// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
-/// lifetime constraint declared by T, read at the instantiated arguments.
+/// lifetime constraint declared by T, read at variance-compatible witness arguments.
 #let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
 /// endable_lifetime_ctx(Γ, A): killing the seeds A leaves every frozen lifetime live
@@ -522,14 +499,14 @@
 /// variable is bound by Δ
 #let pwellformed(dctx, dvarctx, x) = $#box[#raw("well_formed")$(#dctx, #dvarctx, #x)$]$
 
-/// endable(𝒟, Δ, Γ, A, Ω): every borrow dead after killing A can be ended
-#let pendable(dctx, delta, gamma, a, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
+/// endable(𝒟, Δ, Γ, Ω): every borrow dead in Γ can be ended
+#let pendable(dctx, delta, gamma, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #omega)$]$
 
-/// strong_endable(𝒟, Δ, Γ, A, p, τ): polarity-sensitive strong endability
-#let pstrongendable(dctx, delta, gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #a, #polar, #ty)$]$
+/// strong_endable(𝒟, Δ, Γ, p, τ): polarity-sensitive strong endability
+#let pstrongendable(dctx, delta, gamma, polar, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #polar, #ty)$]$
 
-/// strong_endable(𝒟, Δ, Γ, A, Ω): pointwise positive strong endability
-#let pstrongendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
+/// strong_endable(𝒟, Δ, Γ, Ω): pointwise positive strong endability
+#let pstrongendableenv(dctx, delta, gamma, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #omega)$]$
 
 /// polarity_ok(variance, p, q): the polarities at which a `variance` position
 /// sitting inside a `p` position has to be checked
@@ -562,7 +539,7 @@
 #let tlit(l) = $#l$
 
 /// Current-frame conversion from LLBCα to BC.
-#let envtobc(omega) = $#omega.#kw("toBC")$
+#let tobc(value) = $#value.#kw("toBC")$
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -574,7 +551,7 @@
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
 
-#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v arrow.r.double_"repr" #v2$
+#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v approx #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
 #let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$
@@ -642,9 +619,17 @@
 
 #let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
 
-#let avrl(l, v) = $#kw("RL") #l thin #v$
+#let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
-#let avrb(l) = $#kw("RB") #l$
+#let avrb(res, l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #res thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
+
+#let avarl(a, tp, tc, b, tf, v) = $#kw("ARL") thin #a thin (#tp | #tc) thin #b thin #tf thin #v$
+
+#let avarb(a, tp, b, tf, v) = $#kw("ARB") thin #a thin #tp thin #b thin #tf thin #v$
+
+#let avcrl(vis, l, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin (#b0, #b) thin #tf thin #ts thin #vc$
+
+#let avcrb(l, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin (#b0, #b) thin #tf thin #tp thin #ts$
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
@@ -670,7 +655,6 @@
 
 #let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
-#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 
 #let javsubtype(dctx, g, loans, ..args) = {
   let values = args.pos()
@@ -862,9 +846,9 @@
 /// Runtime cleanup checks all premises in the supplied target context Γ.
 #let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
 
-#let pendablev(dctx, delta, gamma, a, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #v)$
+#let pendablev(dctx, delta, gamma, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #v)$
 
-#let pendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #omega)$
+#let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
 
 /// The value contains only concrete, non-optional frozen lifetimes.
@@ -901,9 +885,9 @@
 /// Ω_(f_d): the environment a function body starts from
 #let denv(fd) = $Omega_(#fd)$
 
-/// Ω_(f_d)(σ, v⃗): the callee frame a function body starts from — the locals and
+/// init_stack(f_d, σ, v⃗): the callee frame a function body starts from — the locals and
 /// the output variable at ⊥, the inputs at the argument values
-#let denvcall(fd, sigma, vs) = $Omega(#fd, #sigma, #vs)$
+#let denvcall(fd, sigma, vs) = $#kw("init_stack") (#fd, #sigma, #vs)$
 
 /// freeze(Γ): Γ with all its lifetimes frozen
 #let lfreezeall(g) = $#kw("freeze") (#g)$
@@ -959,15 +943,19 @@
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
-/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not
+/// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
-#let jallvalid(g, t) = $#g tack.r #t$
+#let jallvalid(g, t) = $#g tack.r #kw("valid") (#t)$
 
 // LLBC notation, shared by the reference and generated rules.
 #let vml(l, t) = $#kw("ML") thin #l thin (#t)$
 #let vmb(l, v) = $#kw("MB") thin #l thin #v$
 #let vcml(l, t) = $#kw("CML") thin #l thin (#t)$
 #let vcmb(l, t, v) = $#kw("CMB") thin #l thin (#t) thin #v$
+#let vrl(l, v, t) = $#kw("RL") thin #l thin #v thin (#t)$
+#let vrb(l, t) = $#kw("RB") thin #l thin (#t)$
+#let vcrl(l, t, v) = $#kw("CRL") thin #l thin (#t) thin #v$
+#let vcrb(l, t) = $#kw("CRB") thin #l thin (#t)$
 #let vsl(l, v) = $#kw("SL") thin #l thin #v$
 #let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
 #let vbox(v) = $#kw("Box") thin #v$
@@ -979,7 +967,7 @@
 #let llbcCompatible(d, v, t) = jcompat(d, llbcLayout(d, v), t)
 #let llbcValuesCompatible(d, v, w) = jcompat(d, llbcLayout(d, v), llbcLayout(d, w))
 #let llbcTyVarSubst(delta) = $sigma_#delta$
-#let jtollbc(d, delta, v, w) = $#d, #delta tack.r #v ↝_"toLLBC" #w$
+#let jtollbc(d, delta, v, w) = $#d, #delta tack.r #v arrow.r.squiggly_"toLLBC" #w$
 #let llbcEnv(es) = $#es$
 #let llbcCons(b, v, o) = $(#b |-> #v) :: #o$
 #let llbcConsAnonList(vs, o) = $#kw("consAnonList") (#vs, #o)$
@@ -989,6 +977,7 @@
 #let llbcNoSharedBorrow(o, l) = $#kw("no_shared_borrow_for") (#o, #l)$
 #let llbcCopy(d, v, w) = $#d tack.r #kw("copy") (#v) = #w$
 #let llbcMoveable(o, v) = $#o tack.r #kw("moveable") (#v)$
+#let llbcSubtype(ls, v, w) = $#ls tack.r #v <= #w$
 #let llbcReorg(d, o, o2) = $#d tack.r #o arrow.r.triple #o2$
 #let llbcEval(d, o, e, v, o2) = $#d, #o tack.r #e arrow.b.double #v, #o2$
 #let llbcEvalOps(d, o, ops, vs, o2) = $#d, #o tack.r #ops arrow.b.double_"ops" #vs, #o2$
@@ -1022,4 +1011,3 @@
   {#lparams [i] |-> #ls [i], #tparams [j] |-> #ts [j]}$
 #let plCtorSubst(td, ls, ts) = signatureSubst(
   dfield(td, "lifetimes"), dfield(td, "typeVars"), ls, ts)
-#let llbcSimInv(d, delta, g, o) = $#kw("SimInv") (#d, #delta, #g, #o)$

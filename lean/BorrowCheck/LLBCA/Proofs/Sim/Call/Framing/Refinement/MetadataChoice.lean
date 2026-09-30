@@ -38,7 +38,7 @@ theorem select_metadata_outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
                       | frame =>
                           have hall : Env.AllValidLifetimes Γ ⟨.frame :: es⟩ := by
                             simpa [Env.AllValidLifetimes, Env.outFrames] using hv
-                          exact ⟨⟨.frame :: es⟩, env_ending_refl_of_valid hall, rfl, rfl⟩
+                          exact ⟨⟨.frame :: es⟩, env_ending_refl_of_valid hall h, rfl, rfl⟩
                       | binding b₁ v₁ =>
                           have hf := h.1
                           simp [Env.frames] at hf
@@ -104,7 +104,7 @@ theorem reorganization_endLifetimes_caller_framed
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -114,9 +114,7 @@ theorem reorganization_endLifetimes_caller_framed
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Ω'.outFrames = Ω.outFrames.dropDeadHidden := by
   have hi := hinv.toReorgInvariant hgroup hall hend
-  have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+  have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hi hclosed hvars
   obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hnone hclosedf
@@ -128,7 +126,9 @@ theorem reorganization_endLifetimes_caller_framed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
-  obtain ⟨hdrop, hout, hbc, hvout⟩ := dropDeadHidden_framed hw' hd' hc' hf' hv'
+  obtain ⟨hdrop, hout, hbc, hvout⟩ :=
+    dropDeadHidden_framed hw' hd' hc'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hi.endable rfl hsteps hnone hclosedf hmetadata)
   have hcaller : Ω'.dropDeadHidden.outFrames = Ω.outFrames.dropDeadHidden := by

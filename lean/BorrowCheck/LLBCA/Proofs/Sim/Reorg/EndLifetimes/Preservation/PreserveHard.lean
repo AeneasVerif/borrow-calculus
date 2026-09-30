@@ -14,6 +14,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
+    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
     (htransform :
       old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
       Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
@@ -30,14 +31,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
-    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r) :
+    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
+    (hnoVar : PathElem.var ∉ π.projs)
+    (hpayloads : Call.varPayloads new = Call.varPayloads old) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
@@ -87,7 +90,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite⟩,
+      hinv.wellFormed hwf' hwrite,
+    Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
+      hread hwrite hnoVar hpayloads,
+    hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

@@ -57,10 +57,10 @@ private theorem pending_argument_back {Γ Ξ : BC.LftCtx} {Alpha : Finset Lifeti
   exact .empty
 
 private theorem endable_selected_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {τs : List BC.Value} {bs : List Bool}
-    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅ → τ.Endable D Δ Ξ Alpha)
-    (he : BC.Values.EndableSel D Δ Γ ∅ τs bs) :
-    BC.Values.EndableSel D Δ Ξ Alpha τs bs := by
+    {Γ Ξ : BC.LftCtx} {τs : List BC.Value} {bs : List Bool}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ → τ.Endable D Δ Ξ)
+    (he : BC.Values.EndableSel D Δ Γ τs bs) :
+    BC.Values.EndableSel D Δ Ξ τs bs := by
   induction τs generalizing bs with
   | nil => trivial
   | cons τ τs ih =>
@@ -70,7 +70,7 @@ private theorem endable_selected_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           exact ⟨fun hb => h τ (List.mem_cons_self ..) (he.1 hb),
             ih (fun υ hυ => h υ (List.mem_cons_of_mem _ hυ)) he.2⟩
 
-/-- Empty-seed caller endability remains valid during callee-local ending:
+/-- Caller-context endability remains valid during callee-local ending:
 the caller's live lifetimes stay frozen, and its constraints remain entailed.
 No new give-back obligation is imposed on a live caller borrow. -/
 theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -79,13 +79,40 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer))
     (hfrozen : Γ.live ⊆ Ξ.frozen) (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
     ∀ {τ : BC.Value}, τ.WellFormed D Δ → τ.AllValidLifetimes Γ →
-      τ.Endable D Δ Γ ∅ → τ.Endable D Δ Ξ Alpha := by
-  have hm := caller_lifetime_morphism horder
+      τ.Endable D Δ Γ → τ.Endable D Δ (Ξ.killSet Alpha) := by
   have hmk : FrozenForget.LftMorphism Γ.killOpt Γ (Ξ.killSet Alpha) :=
     caller_lifetime_morphism
       (fun c hc => (BC.Ctx.Le.killSet_self Ξ Alpha).lftLe (horder c hc))
   intro τ
   induction τ using BC.Value.induct with
+  | resLoan α p c β f ihp ihc ihf =>
+      intro hw hl he
+      simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
+      refine ⟨ihc hw.2.2.2.1 hl.2.2.2.1 he.1,
+        ihf hw.2.2.2.2 hl.2.2.2.2 he.2.1, ?_⟩
+      intro hd
+      have hnone := dead_argument_lifetime hfrozen hgroup hl.1 hd
+      have hd' : BC.LftDead Γ α := by rw [hnone]; exact .empty
+      have hmb : (BC.Value.mutBorrow α p c).WellFormed D Δ :=
+        BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
+      have hbot : (BC.Value.bot (.mutBorrow α p c)).WellFormed D Δ :=
+        BC.Value.WellFormed.bot_iff.mpr hmb
+      have hmbLive : (BC.Value.mutBorrow α p c).AllValidLifetimes Γ :=
+        ⟨hl.1, hl.2.2.1, hl.2.2.2.1⟩
+      have hbotLive : (BC.Value.bot (.mutBorrow α p c)).AllValidLifetimes Γ := trivial
+      simpa only [Finset.image_empty] using
+        FrozenForget.subtype_morphism hD (he.2.2 hd') _ hmk hmb hbot hmb hbot
+          (BC.KillRel.of_allLive hmbLive) (BC.KillRel.of_allLive hbotLive)
+  | resBorrow α p β f ihp ihf =>
+      intro hw hl he
+      simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
+      refine ⟨ihp hw.2.1 hl.2.2.1 he.1, ?_⟩
+      intro hd
+      have hnone := dead_argument_lifetime hfrozen hgroup hl.2.1 hd
+      have hd' : BC.LftDead Γ β := by rw [hnone]; exact .empty
+      simpa only [Finset.image_empty] using
+        FrozenForget.subtype_morphism hD (he.2 hd') _ hmk hw.2.1 hw.2.2 hw.2.1 hw.2.2
+          (BC.KillRel.of_allLive hl.2.2.1) (BC.KillRel.of_allLive hl.2.2.2)
   | lit l => intro hw hl he; trivial
   | var a => intro hw hl he; trivial
   | tuple τs ih =>
@@ -102,11 +129,10 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       refine ⟨?_, ihc hw.2.2 hl.2.2 he.2⟩
       intro hd
       have hnone := dead_argument_lifetime hfrozen hgroup hl.1 hd
-      have hd' : BC.LftDead (Γ.killSet ∅) α := by
+      have hd' : BC.LftDead Γ α := by
         rw [hnone]
         exact .empty
-      have hs : BC.Subtype D Δ Γ ∅ τ_c τ_p := by
-        simpa only [killSet_empty] using he.1 hd'
+      have hs : BC.Subtype D Δ Γ ∅ τ_c τ_p := he.1 hd'
       simpa only [Finset.image_empty] using
         FrozenForget.subtype_morphism hD hs _ hmk hw.2.2 hw.2.1 hw.2.2 hw.2.1
           (BC.KillRel.of_allLive hl.2.2) (BC.KillRel.of_allLive hl.2.1)
@@ -126,48 +152,55 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | adt T αs τs ih =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
-      have hmap : αs.map Γ.killOpt = αs := by
-        apply List.ext_getElem
-        · simp
-        · intro i hi hi'
-          simp only [List.getElem_map]
-          exact killOpt_fixed (hl.1 _ (List.getElem_mem hi'))
-      obtain ⟨T_c, hc, hconstraints⟩ := he.1
-      obtain ⟨T_d, hd, hselected, hforget⟩ := he.2
-      refine ⟨⟨T_c, hc, ?_⟩, T_d, hd, ?_, ?_⟩
-      · intro hp c hc
-        have hs := hconstraints (pending_argument_back hfrozen hgroup hl.1 hp) c hc
-        have ht := hm.le hs
-        simpa only [BC.TypeDecl.lftArg_map (f := Γ.killOpt) rfl, hmap] using ht
-      · apply endable_selected_transport ?_ hselected
+      obtain ⟨T_d, hd, he⟩ := he
+      refine ⟨T_d, hd, ?_⟩
+      by_cases hp : BC.AdtLftPending (Ξ.killSet Alpha) αs
+      · rw [if_pos hp]
+        have hp' : BC.AdtLftPending Γ αs := by
+          simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
+        rw [if_pos hp'] at he
+        have hw' := BC.Value.WellFormed.adt_iff.mpr hw
+        simpa only [Finset.image_empty] using
+          FrozenForget.forgettable_morphism hD he _ hmk hw' hw'
+            (BC.KillRel.of_allLive hl)
+      · rw [if_neg hp]
+        have hp' : ¬ BC.AdtLftPending Γ αs := by
+          rintro ⟨i, hi, hd⟩
+          have hnone : αs[i] = none := by
+            cases hα : αs[i] with
+            | none => rfl
+            | some α =>
+                rw [hα] at hd
+                have hαlive : BC.LftLive Γ α := by
+                  simpa only [hα, BC.LftLiveOpt] using hl.1 _ (List.getElem_mem hi)
+                exact (hd.not_live hαlive).elim
+          apply hp
+          refine ⟨i, hi, ?_⟩
+          rw [hnone]
+          exact .empty
+        rw [if_neg hp'] at he
+        apply endable_selected_transport ?_ he
         intro τ hτ
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
         exact ih _ (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi))
           (BC.Values.AllValidLifetimes.get hl.2 i hi)
-      · intro hp C hC j hj inside hvar
-        have hs : BC.Forgettable D Δ Γ ∅ inside τs[j] := by
-          simpa only [killSet_empty] using
-            hforget (pending_argument_back hfrozen hgroup hl.1 hp) C hC j hj inside hvar
-        have hwτ := hw.2 _ (List.getElem_mem hj)
-        have hlτ := BC.Values.AllValidLifetimes.get hl.2 j hj
-        simpa only [Finset.image_empty] using
-          FrozenForget.forgettable_morphism hD hs _ hmk hwτ hwτ (BC.KillRel.of_allLive hlτ)
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
       apply BC.Values.EndableAll.of_mem
       intro υ hυ
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
       exact ihυ _ (List.getElem_mem hi) (hw.2.2 _ (List.getElem_mem hi))
-        (BC.Values.AllValidLifetimes.get hl.2.2 i hi) (BC.Values.EndableAll.get he i hi)
+        (BC.Values.AllValidLifetimes.get hl i hi) (BC.Values.EndableAll.get he i hi)
   | bot τ ih => intro hw hl he; trivial
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ : BC.Value} (hD : D.WellFormed)
-    (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ ∅) :
-    τ.Endable D Δ Γ.freeze ∅ :=
-  type_argument_endable (Γ := Γ) (Ξ := Γ.freeze) hD (fun _ hc => .assum hc)
-    (fun _ hα => Finset.mem_union_left _ hα) (endable_empty Γ.freeze) hw hl he
+    (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ) :
+    τ.Endable D Δ Γ.freeze := by
+  simpa only [killSet_empty] using
+    type_argument_endable (Γ := Γ) (Ξ := Γ.freeze) hD (fun _ hc => .assum hc)
+      (fun _ hα => Finset.mem_union_left _ hα) (endable_empty Γ.freeze) hw hl he
 
 theorem type_argument_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {τ : BC.Value} {inside : Bool} (hD : D.WellFormed)

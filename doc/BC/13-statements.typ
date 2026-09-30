@@ -122,7 +122,7 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Match-Cons],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+        tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
         quad n_l = n$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$, $b_l$, $#kw("Out")_l$)
         quad #kw("Out")_l subset.eq #kw("Out")$,
@@ -140,7 +140,7 @@ We give the rules for statement evaluation below.
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
       $forall k, thin #jwrite($Omega$, $pi$,
-        tcons($Tau$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$,
+        tcons($Tau$, $n_k$, $#ov($tau$)$,
           $(#dfieldtypes($T_d$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$))$),
         $Omega_k$)
         and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
@@ -176,15 +176,15 @@ We give the rules for statement evaluation below.
       $forall i, thin #jlftlive($Gamma$, $alpha_i$)
         quad forall j, thin #jallvalid($Gamma$, $tau_j$)$,
       $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_j$)$,
+      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $forall (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints"), thin
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)$,
-      $forall j thin #kw("inside"), thin
-        #dat($f_d$, "forget", $j$) = #psome($#kw("inside")$) arrow.r.double
+      $forall j, thin
+        #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-          $#kw("inside")$, $tau_j$)$,
+          $#kw("false")$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
       $forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
@@ -225,7 +225,7 @@ Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
 
 #info[
-We require that all types used in the call instantiation are endable ($forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_j$)$).
+We require that all types used in the call instantiation are endable ($forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$).
 Note that we could replace it with: the types do not use the $emptyset$ lifetime (this implies endability).]
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*

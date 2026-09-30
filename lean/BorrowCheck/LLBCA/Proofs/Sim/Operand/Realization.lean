@@ -14,16 +14,15 @@ def OpSimHeldWith (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ∃ Ω' v,
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
-    (Env.consAnonList (v :: held) Ω').BorrowDepAcyclic ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ P (Env.consAnonList (v :: held) Ω')
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnonList (v :: held) Ω')
 
 theorem OpSimHeldWith.sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {P : Env → Prop} {held : List Value} {Ω : Env} {op : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (h : OpSimHeldWith D Δ Γ P held Ω op τ Ω_r') :
     OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
-  obtain ⟨Ω', v, he, hi, ha, hb, ht, hp⟩ := h
-  exact ⟨Ω', v, he, hi, ha, hb, ht⟩
+  obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := h
+  exact ⟨Ω', v, he, hi, hb, ht⟩
 
 /-- Construction choices for the three primitive operands, and preservation
 under the actual held-stack packing operations. No composite operand witness
@@ -32,7 +31,6 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (P : Env → Prop) : Prop where
   move : ∀ {held Ω p τ π Ω_r'},
     Env.SimInvariant D Δ Γ held Ω →
-    (Env.consAnonList held Ω).BorrowDepAcyclic →
     P (Env.consAnonList held Ω) →
     BC.EnvAccess Γ Ω.toBC p .mut τ π →
     τ.isMoveable D Δ.toBC →
@@ -40,19 +38,17 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     OpSimHeldWith D Δ Γ P held Ω (.move p) τ Ω_r'
   copy : ∀ {held Ω p τ τ' π},
     Env.SimInvariant D Δ Γ held Ω →
-    (Env.consAnonList held Ω).BorrowDepAcyclic →
     P (Env.consAnonList held Ω) →
     BC.EnvAccess Γ Ω.toBC p .immut τ π →
     BC.Copy Δ.toBC τ τ' →
     OpSimHeldWith D Δ Γ P held Ω (.copy p) τ' Ω.toBC
   lit : ∀ {held Ω lv},
     Env.SimInvariant D Δ Γ held Ω →
-    (Env.consAnonList held Ω).BorrowDepAcyclic →
     P (Env.consAnonList held Ω) →
     OpSimHeldWith D Δ Γ P held Ω (.lit lv) lv.toType Ω.toBC
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
   cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →
-    P (Env.consAnon (.adt T (some n) true αs τargs vals) Ω)
+    P (Env.consAnon (.adt T n true αs τargs vals) Ω)
 
 end BorrowCheck.LLBCA

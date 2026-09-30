@@ -1,15 +1,18 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
+public import BorrowCheck.LLBCA.Reorganization
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
 mutual
-/-- Runtime lifetime occurrences inspected during cleanup, retaining multiplicity.
-    Hard cleanup omits optional fields that simple cleanup can clear. Embedded
-    BC metadata belongs to subsequent normalization, not runtime cleanup. -/
+/-- Runtime cleanup support with multiplicity. The hard variant reserves a
+    pending RL's future-head charge at its initial β₀; the soft variant keeps
+    its actual optional observer. Other optional fields that simple cleanup
+    can clear are omitted by hard cleanup. Embedded BC metadata is normalized
+    separately. -/
 def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .lit _ => []
   | .var _ v => v.endingLifetimes hard
@@ -32,6 +35,14 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .deadShrBorrow α _ none => if hard then [] else α.toList
   | .deadShrBorrow α _ (some v) =>
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
+  | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
+      [α₀, β₀] ++ (if hard then [β₀] else β.toList ++ α.toList) ++ v.endingLifetimes hard
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
+      [α₀, α, β₀] ++ (if hard then [] else β.toList)
+  | .activatedResLoan α _ _ β _ v | .activatedResBorrow α _ β _ v =>
+      (if hard then [] else α.toList ++ β.toList) ++ v.endingLifetimes hard
+  | .cyclicResLoan _ _ β₀ β _ _ v => [β₀, β] ++ v.endingLifetimes hard
+  | .cyclicResBorrow _ β₀ β _ _ _ => β₀ :: (if hard then [] else β.toList)
   | .box v => v.endingLifetimes hard
   | .adt _ _ _ _ _ vs => Values.endingLifetimes hard vs
   | .bot none _ => []
@@ -68,6 +79,14 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
+  | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β₀ ∧ v.NoHardPendingIn Γ
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
+  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPendingIn Γ
+  | .cyclicResLoan _ _ β₀ β _ _ v =>
+      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
+  | .cyclicResBorrow _ β₀ _ _ _ _ => BC.LftLive Γ β₀
   | .box v => v.NoHardPendingIn Γ
   | .adt _ _ _ _ _ vs => Values.NoHardPendingIn Γ vs
   | .bot none _ => True
@@ -105,6 +124,18 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
   | h n ih =>
       cases v with
       | lit => rfl
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
+          have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
+          simp [Value.hardCount, Value.endingLifetimes, hw, List.countP_cons,
+            Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+      | cyclicResLoan vis ℓ β₀ β f ts w
+      | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
+          have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
+          simp [Value.hardCount, Value.endingLifetimes, hw, List.countP_cons,
+            Nat.add_comm, Nat.add_assoc]
+      | resBorrow | cyclicResBorrow =>
+          simp [Value.hardCount, Value.endingLifetimes, List.countP_cons,
+            Nat.add_comm, Nat.add_left_comm]
       | var name w =>
           exact ih (sizeOf w) (by
             simp only [Value.var.sizeOf_spec] at hsize
@@ -262,6 +293,14 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
+      | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
+          have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
+          simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
+            hw.1, hw.2, or_imp, forall_and, optional_eq_all_live, and_left_comm]
+      | resBorrow | cyclicResBorrow =>
+          simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
+            or_imp, forall_and, optional_eq_all_live]
       | lit =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
       | var name w =>
@@ -425,11 +464,28 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .shrBorrow _ _ α₀ _ _ _ => if ¬ BC.LftLive Γ α₀ then 1 else 0
       | .deadShrBorrow _ _ none => 0
       | .deadShrBorrow _ _ (some w) => w.hardCountIn Γ
+      | .resLoan _ _ α₀ _ _ w _ β₀ _ _ _ =>
+          (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
+            (if ¬ BC.LftLive Γ β₀ then 1 else 0) + w.hardCountIn Γ
+      | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
+          (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ α then 1 else 0) +
+            (if ¬ BC.LftLive Γ β₀ then 1 else 0)
+      | .activatedResLoan _ _ _ _ _ w | .activatedResBorrow _ _ _ _ w => w.hardCountIn Γ
+      | .cyclicResLoan _ _ β₀ β _ _ w =>
+          (if ¬ BC.LftLive Γ β₀ then 1 else 0) + (if ¬ BC.LftLive Γ β then 1 else 0) +
+            w.hardCountIn Γ
+      | .cyclicResBorrow _ β₀ _ _ _ _ => if ¬ BC.LftLive Γ β₀ then 1 else 0
       | .box w => w.hardCountIn Γ
       | .adt _ _ _ _ _ vs => Values.hardCountIn Γ vs
       | .bot none _ => 0
       | .bot (some w) _ => w.hardCountIn Γ := by
   cases v with
+  | resLoan =>
+      simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
+        Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
+        Nat.add_comm, Nat.add_assoc]
   | lit => rfl
   | var => rfl
   | tuple vs => exact (Values.hardCountIn_eq_countP Γ vs).symm
@@ -548,26 +604,6 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 end HardCountEquations
-
-theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed)
-    (hΛ₀ : Λ₀ ⊆ Λ)
-    (hΛ : v.loanSet ⊆ Λ)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hto : ToBC v τ)
-    (hvalid : v.AllValidLifetimes Γ')
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
-    (hseq : subtypeSequence D Δ Γ Α τ τs) :
-    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
-      ToBC v' (latestFuture τ τs) ∧
-      v'.WellFormed D Δ Γ Α true ∧
-      v'.AllValidLifetimes Γ' ∧
-      v'.hardCountIn Γ ≤ v.hardCountIn Γ := by
-  obtain ⟨v', hsub, hto', hwf', hvalid', hcount⟩ :=
-    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq
-  exact ⟨v', hsub, hto', hwf', hvalid', Value.hardCountIn_le_of_forall hcount⟩
 
 end BorrowCheck.LLBCA
 

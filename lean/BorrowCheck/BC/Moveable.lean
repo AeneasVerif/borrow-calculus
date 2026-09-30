@@ -25,19 +25,22 @@ def Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .tuple vs => Values.isMoveable D Δ vs
   | .mutBorrow .. => True
   | .shrBorrow .. => True
+  | .resBorrow .. => True
   | .box _ => True
   -- A loan is moveable exactly when its lifetime is empty: a loan for a non-empty
   -- lifetime records an outstanding borrow, but a loan for `∅` can never be claimed,
   -- so the place simply holds `τ`.
   | .mutLoan α τ => α = none ∧ τ.isMoveable D Δ
   | .shrLoan α τ => α = none ∧ τ.isMoveable D Δ
+  | .resLoan α _ _ β τ_f =>
+      α = none ∧ β = none ∧ τ_f.isMoveable D Δ
   -- An ADT is moveable only if it declares a move clause, and then only the
   -- type parameters that the clause selects have to be moveable.
   | .adt T _ τs =>
       ∃ T_d C, D.HasTypeDecl T T_d ∧ T_d.move = some C ∧
         Values.isMoveableSel D Δ τs C
   -- A constructor application is moveable when all its fields are.
-  | .cons _ _ _ _ υs => Values.isMoveable D Δ υs
+  | .cons _ _ _ υs => Values.isMoveable D Δ υs
   | .bot _ => True
 
 def Values.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : List Value → Prop

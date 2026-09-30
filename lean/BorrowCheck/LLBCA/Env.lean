@@ -22,15 +22,8 @@ abbrev Literal := BC.Literal.Val
     statements share BC's surface syntax; only the *values* differ. -/
 abbrev Projs := BC.Projs
 
-/-- LLBC^α values.
-
-    This mechanization covers the **BC-supported subset**. The following LLBC^α value forms
-    from the hand-written reference (`doc/Proofs/llbca.typ`) are **out of scope** because the
-    Borrow Calculus target (`BC.Value`, which LLBC^α converts to via `ToBC`) cannot represent
-    them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, and symbolic values `x, y, …`.
-    They are intentionally omitted. Constructor applications are *not* omitted: LLBC^α writes
-    them `Adt T n? cons (α?⃗) (τ⃗) (υ⃗)` with `cons = true` (`Value.adt` below), and they are
-    mechanized (`ToBc-Cons`). -/
+/-- LLBC^α values, including pending, activated-view, and cyclic reservations.
+    Symbolic values are not part of the BC-supported fragment. -/
 inductive Value where
   | lit : Literal → Value
   | var : String → Value → Value
@@ -80,13 +73,33 @@ inductive Value where
       LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
+  /-- `res` selects the reserved BC view; otherwise BC sees a mutable borrow.
+      The mutable view requires a dead current reservation lifetime. -/
+  | resBorrow : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value →
+      Lifetime → Option Lifetime → BC.Value → Value
+  | activatedResBorrow :
+      Option Lifetime → BC.Value → Option Lifetime → BC.Value → Value → Value
+  | cyclicResBorrow :
+      LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → List BC.Value → Value
+  /-- `res` selects the reserved BC view; otherwise `vis` selects a mutable
+      loan or its bare latest future. Both flags leave the payload in place.
+      The initial future lifetime is concrete; the current future is optional. -/
+  | resLoan : Bool → LoanId → Lifetime → Option Lifetime → BC.Value → Value →
+      Bool → Lifetime → Option Lifetime → BC.Value → List BC.Value → Value
+  | activatedResLoan :
+      Option Lifetime → BC.Value → BC.Value → Option Lifetime → BC.Value → Value → Value
+  /-- A CRL/CRB pair uses one identifier; CRL retains the whole borrow's current value. -/
+  | cyclicResLoan :
+      Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n? cons α?⃗ τ⃗ υ⃗`: the constructor index `n?` (`none` when
-      the ADT has no constructor), the `cons` boolean recording whether BC should
+  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗`: the constructor index `n`, retained even
+      when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
-      lifetime and type arguments, and the field values. -/
-  | adt : String → Option Nat → Bool →
-      List (Option Lifetime) → List BC.Value →
+      optional lifetime list, type arguments, and field values.
+      Well-formedness requires `cons = true ↔ αs? = none`; unfolded type
+      arguments record layout only. -/
+  | adt : String → Nat → Bool →
+      Option (List (Option Lifetime)) → List BC.Value →
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
@@ -110,6 +123,12 @@ def Value.loans : Value → List LoanId
   | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ => [ℓ]
+  | .activatedResBorrow _ _ _ _ v => v.loans
+  | .cyclicResBorrow ℓ _ _ _ _ _ => [ℓ]
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ => ℓ :: v.loans
+  | .activatedResLoan _ _ _ _ _ v => v.loans
+  | .cyclicResLoan _ ℓ _ _ _ _ v => ℓ :: v.loans
   | .box v => v.loans
   | .adt _ _ _ _ _ vs => Values.loans vs
   | .bot none _ => []
@@ -126,17 +145,19 @@ def Value.loanSet (v : Value) : Finset LoanId :=
 
 /-- The identifier of the *loan* a value is, if it is one.
 
-    Mutable loans, cyclic mutable loans and shared loans all live in the same
+    Mutable, shared, reserved, and cyclic loans all live in the same
     namespace: an identifier designates at most one loan, of one kind. -/
 def Value.loanId : Value → Option LoanId
   | .mutLoan _ ℓ _ _ _ _ => some ℓ
   | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
   | .shrLoan _ ℓ _ _ => some ℓ
+  | .resLoan _ ℓ _ _ _ _ _ _ _ _ _ => some ℓ
+  | .cyclicResLoan _ ℓ _ _ _ _ _ => some ℓ
   | _ => none
 
 /-- The identifier of the *mutable borrow* a value is, if it is one.
 
-    Ordinary and cyclic mutable borrows share one namespace. Shared borrows are
+    Ordinary, reserved, and cyclic borrows share one namespace. Shared borrows are
     deliberately excluded: several shared borrows may name the same shared loan.
     A shared borrow can still not share its identifier with a mutable borrow,
     because both would have to designate a loan of their own kind and
@@ -144,6 +165,8 @@ def Value.loanId : Value → Option LoanId
 def Value.mutBorrowId : Value → Option LoanId
   | .mutBorrow ℓ _ _ _ _ => some ℓ
   | .cyclicMutBorrow ℓ _ _ _ _ => some ℓ
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ => some ℓ
+  | .cyclicResBorrow ℓ _ _ _ _ _ => some ℓ
   | _ => none
 
 /-- The singleton set of an optional lifetime, or the empty set for `none`. -/
@@ -151,7 +174,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
   | none => ∅
   | some α => {α}
 
-/-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
+/-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ v => v.lifetimes
@@ -178,13 +201,33 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
-  | .adt _ _ _ αs τs vs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
-        vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
+  | .adt _ _ cons αs? τs vs =>
+      (if cons then ∅ else
+        (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
+          τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) ∪
+      vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
+      {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
+        τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
+        τ_p.lifetimes ∪ τ_f.lifetimes ∪ v_b.lifetimes
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      {β₀} ∪ optionalLifetimeSet β ∪ τ_f.lifetimes ∪ τ_p.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
+      {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
+        v_c.lifetimes ∪ τ_f.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
+        τ_p.lifetimes ∪ τ_c.lifetimes ∪ τ_f.lifetimes ∪ v_l.lifetimes
+  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+      {β₀, β} ∪ τ_f.lifetimes ∪ v_c.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .box v => v.lifetimes
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes
@@ -220,13 +263,32 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
-  | .adt _ _ _ αs τs vs =>
-      (αs.flatMap Option.toList).toFinset ∪
+  | .adt _ _ _ αs? τs vs =>
+      (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.allLifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.allLifetimes ∪ v.allLifetimes
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
+      {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
+        τ_f.allLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
+        τ_p.allLifetimes ∪ τ_f.allLifetimes ∪ v_b.allLifetimes
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      {β₀} ∪ optionalLifetimeSet β ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
+      {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
+        v_c.allLifetimes ∪ τ_f.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
+        τ_p.allLifetimes ∪ τ_c.allLifetimes ∪ τ_f.allLifetimes ∪ v_l.allLifetimes
+  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+      {β₀, β} ∪ τ_f.allLifetimes ∪ v_c.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .box v => v.allLifetimes
   | .bot none τ => τ.allLifetimes
   | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
@@ -411,6 +473,13 @@ attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
+attribute [typst "avrb" [true, true, true, true, true, true, true, true, true]] Value.resBorrow
+attribute [typst "avarb" [true, true, true, true, true]] Value.activatedResBorrow
+attribute [typst "avcrb" [true, true, true, true, true, true]] Value.cyclicResBorrow
+attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, true, true]]
+  Value.resLoan
+attribute [typst "avarl" [true, true, true, true, true, true]] Value.activatedResLoan
+attribute [typst "avcrl" [true, true, true, true, true, true, true]] Value.cyclicResLoan
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot

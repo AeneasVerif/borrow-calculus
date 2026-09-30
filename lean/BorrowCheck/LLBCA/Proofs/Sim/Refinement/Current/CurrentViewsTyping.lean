@@ -15,13 +15,9 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, hto, hc⟩ := hc
-  have hold : BC.Compat D v.toBC τ := by
-    rw [hto.toBC_eq]
-    exact hc
+  have hold : BC.Compat D v.toBC τ := hc
   have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
-  exact ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw),
-    BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)⟩
+  exact BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
@@ -33,6 +29,42 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
+  | resBorrowDeadRight ht hi ih =>
+      exact .resBorrowDeadRight ht (ih hrel hsrc hw)
+  | resLoan hv ha hb hp hc hm hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resLoan rfl ha hb hp hc hm hs
+  | resBorrow hv ha hb hm hf hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resBorrow rfl ha hb hm hf hs
+  | cyclicResLoan hv hb hm hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResLoan rfl hb hm hs
+  | cyclicResBorrow hv ht hb hm hf hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResBorrow rfl ht hb hm hf hc
+  | activatedResLoan hv ht hd hp hc hl ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResLoan rfl ht hd hp hc hl
+  | activatedResBorrow hv ht hb ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResBorrow rfl ht hb
+  | activatedResLoanSkip hv hi ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResLoanSkip rfl hi
+  | activatedResBorrowSkip hv hi ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResBorrowSkip rfl hi
   | lit hv hσ =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -118,21 +150,21 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hc hn hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hc hn hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hc hlen hs ih =>
+  | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .cons rfl hσ hc (hlen'.symm.trans hlen) ?_
+      refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri

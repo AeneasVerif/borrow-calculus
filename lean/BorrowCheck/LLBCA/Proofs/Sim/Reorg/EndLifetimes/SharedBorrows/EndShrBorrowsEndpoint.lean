@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
 
 @[expose] public section
 
@@ -48,6 +48,31 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       generalizing v target Α with
   | h n ih =>
     cases v with
+    | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+        simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | cyclicResLoan vis =>
+        cases vis with
+        | false | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
+        cases res with
+        | false =>
+            cases vis with
+            | false => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+            | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+        | true =>
+            cases hend with
+            | resLoan hs ht ha hb hp hc hf =>
+                simp only [Value.toBC, BC.Value.resLoan.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hs
+                subst target
+                have hc' := ih (sizeOf current) (by simp at hsize ⊢; omega)
+                  hvalid.2.2.2.2.1 hwf.2.2.2.1 hc rfl
+                exact .resLoan (by simp only [Value.endHardShrBorrows, Value.toBC])
+                  rfl ha hb hp hc' hf
+            | lit | var | tuple | adt | cons | mutBorrowLive | mutBorrowDead
+            | shrBorrowLive | shrBorrowDead | mutLoanLive | mutLoanDead
+            | shrLoanLive | shrLoanDead | resBorrow | box | bot =>
+                simp_all only [Value.toBC, reduceCtorEq]
     | lit =>
         exact hend
     | cyclicMutLoan =>
@@ -87,7 +112,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                 ih (sizeOf vs[i]) (by
                   have hlt := Value.getElem_size_lt vs i hiSource
                   omega)
-                  (Values.AllValidLifetimes.get hvalid i hiSource)
+                  (LLBCA.Values.AllValidLifetimes.get hvalid i hiSource)
                   (Values.WellFormed.get hwf i hiSource)
                   hcomponent rfl
               convert hresult using 1
@@ -146,7 +171,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | shrLoan vis ℓ α current =>
         cases vis with
         | false =>
-            /- `ToBc-SharedLoan-Hidden` erases the wrapper on both sides, so the
+            /- `toBC`'s hidden-SL case erases the wrapper on both sides, so the
                BC derivation is the payload's verbatim and the index is
                unchanged. -/
             have hend' :
@@ -215,50 +240,42 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         | none => exact hend
         | some current =>
             simpa [Value.endHardShrBorrows, Value.toBC] using hend
-    | adt T n? cons αs τs vs =>
+    | adt T index cons αs τs vs =>
         have hsmaller : ∀ k (hk : k < vs.length), sizeOf vs[k] < n := by
           intro k hk
           have hlt := Values.getElem_sizeOf_lt vs k hk
           simp at hsize
           omega
-        cases hn : n? with
-        | none =>
-            /- `ToBc-Adt` ignores the fields, so ending hard shared borrows
-               inside them does not change the BC value. -/
-            subst hn
-            simpa [Value.endHardShrBorrows, Value.toBC] using hend
-        | some n =>
-            cases hcons : cons with
-            | false =>
-                subst hn
-                subst hcons
-                simpa [Value.endHardShrBorrows, Value.toBC] using hend
-            | true =>
-                subst hn
-                subst hcons
-                cases hend with
-                | cons hsource htarget hlenτ hcomponentsτ hlenυ
-                    hcomponentsυ =>
-                    rename_i targetTypes targetFields
-                    simp only [Value.toBC] at hsource
-                    injection hsource with _ _ hβs hτs' hvs
-                    subst_vars
-                    rw [Value.endHardShrBorrows,
-                      Values.endHardShrBorrows_eq_map]
-                    simp only [Value.toBC]
-                    refine BC.Value.EndLifetimes.cons rfl rfl hlenτ
-                      hcomponentsτ (by simpa using hlenυ)
-                      (fun k hk => ?_)
-                    have hkSource : k < vs.length := by simpa using hk
-                    have hcomponent :=
-                      hcomponentsυ k (by simpa using hkSource)
-                    simp only [List.getElem_map] at hcomponent ⊢
-                    exact ih (sizeOf vs[k]) (hsmaller k hkSource)
-                      (Values.AllValidLifetimes.get hvalid.2.2 k
-                        hkSource)
-                      (Values.WellFormed.get hwf.2.1 k hkSource)
-                      hcomponent rfl
-                | _ => simp_all [Value.toBC]
+        cases cons with
+        | false =>
+            /- A folded ADT's image ignores its fields. -/
+            cases αs with
+            | none => simpa [Value.endHardShrBorrows, Value.toBC] using hend
+            | some lfts => simpa [Value.endHardShrBorrows, Value.toBC] using hend
+        | true =>
+            cases hend with
+            | cons hsource htarget hlenτ hcomponentsτ hlenυ
+                hcomponentsυ =>
+                rename_i targetTypes targetFields
+                simp only [Value.toBC] at hsource
+                injection hsource with _ _ hτs' hvs
+                subst_vars
+                rw [Value.endHardShrBorrows,
+                  Values.endHardShrBorrows_eq_map]
+                simp only [Value.toBC]
+                refine BC.Value.EndLifetimes.cons rfl rfl hlenτ
+                  hcomponentsτ (by simpa using hlenυ)
+                  (fun k hk => ?_)
+                have hkSource : k < vs.length := by simpa using hk
+                have hcomponent :=
+                  hcomponentsυ k (by simpa using hkSource)
+                simp only [List.getElem_map] at hcomponent ⊢
+                exact ih (sizeOf vs[k]) (hsmaller k hkSource)
+                  (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hkSource)
+                    rfl (.base rfl rfl)))
+                  (Values.WellFormed.get hwf.2.1 k hkSource)
+                  hcomponent rfl
+            | _ => simp_all [Value.toBC]
 
 private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}

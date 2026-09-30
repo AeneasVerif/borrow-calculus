@@ -90,15 +90,13 @@ theorem reorganization_rename_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinj : Function.Injective σ) (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hsavedFixed : saved.substLifetimes σ = saved)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed) :
+    (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
   have hi := hinv.substLifetimes σ (LftSubstCompat.of_injective hinj) hfixed
   have hb := Env.toBC_substLifetimes σ Ω
-    (fun p hp => Value.WellFormed.consIndexed _ (hinv.core.wellFormedAndLive.bindingsWf p hp))
   exact ⟨Ω.substLifetimes σ, Reorg.single (.substLifetimes hinj hfixed rfl rfl), hi, hb,
     rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hvars,
-    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed hciSaved⟩
+    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed⟩
 
 theorem reorganization_collapse_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
@@ -109,16 +107,14 @@ theorem reorganization_collapse_frameTransport
     (hσ : σ α = β) (heq : BC.LftEq Γ (some α) (some β))
     (hn : α ∉ Γ.frozen) (hfix : ∀ γ ≠ α, σ γ = γ)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hsavedFixed : saved.substLifetimes σ = saved)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed) :
+    (hsavedFixed : saved.substLifetimes σ = saved) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
   have hfixed : ∀ γ ∈ Γ.frozen, σ γ = γ :=
     fun γ hγ => hfix γ (fun he => hn (he ▸ hγ))
   have hi := hinv.substLifetimes σ (LftSubstCompat.of_collapse hσ heq hfix) hfixed
   have hb := Env.toBC_substLifetimes σ Ω
-    (fun p hp => Value.WellFormed.consIndexed _ (hinv.core.wellFormedAndLive.bindingsWf p hp))
   exact ⟨Ω.substLifetimes σ, Reorg.single (.collapseLifetimes hσ heq hn hfix rfl rfl), hi, hb,
     rename_env_var_frozen (fun γ hγ => hfixed γ (hf hγ)) hvars,
-    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed hciSaved⟩
+    rename_caller_frameTransport hinv hfixed hsaved hsavedFixed⟩
 
 end BorrowCheck.LLBCA.Call

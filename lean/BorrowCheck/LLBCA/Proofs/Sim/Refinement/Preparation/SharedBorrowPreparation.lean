@@ -12,6 +12,14 @@ theorem PlaceEval.read_endpoint
     (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
     EnvRead Ω π out := by
   induction hp with
+  | enterReservedLoan hv hk hp ih =>
+      exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hp ih =>
+      exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hp ih =>
+      exact ih (hr.append (.activatedResBorrow hv rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hP hk hl hp ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   | base hP hv => cases hv; exact hr
   | derefBox hv hP hp ih =>
       exact ih (hr.append (Read.derefBox hv rfl (.base rfl rfl)))
@@ -45,22 +53,23 @@ theorem PlaceEval.shared_link_suffix
     {pre π : Path} {ℓ : LoanId} {P Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)
-      (.deref :: Q) .immut (.adt T (some c) cons αs τs values) π) :
+      (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
     ∃ π_l π_p vis β loan child,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P (.deref α₀) child π_p ∧
       EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ child initial ∧
-      PlaceEval Γ Ω π_p child Q .immut (.adt T (some c) cons αs τs values) π := by
+      PlaceEval Γ Ω π_p child Q .immut (.adt T c cons αs τs values) π := by
   obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hs⟩ := hwf.sbToSl hr
   have hchild := hpref.read_endpoint (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
   have hfull :
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan (P ++ Q) .immut
-        (.adt T (some c) cons αs τs values) π := by
+        (.adt T c cons αs τs values) π := by
     cases hp with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | derefShrBorrow hv hl hP hk hp =>
         cases hv
         cases hP
@@ -104,7 +113,7 @@ theorem MatchPreparation.read_sharedBorrow
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ P α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
@@ -119,10 +128,10 @@ theorem MatchPreparation.read_sharedBorrow
       obtain ⟨current', rfl, hc⟩ := hv.invert
       exact ⟨initial, current', hr', .refl rfl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
-      obtain ⟨hi₁, ha₁⟩ := h₁.refinement.preserves hinv hacyc
-      obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hacyc hr
-      obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ ha₁ hr₁
-      obtain ⟨hi₂, ha₂⟩ := h₂.refinement.preserves hi₁ ha₁
+      have hi₁ := h₁.refinement.preserves hinv
+      obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
+      obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
+      have hi₂ := h₂.refinement.preserves hi₁
       have hwf : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi₂.core.wellFormedAndLive
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr₂

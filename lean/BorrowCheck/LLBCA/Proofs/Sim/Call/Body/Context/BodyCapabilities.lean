@@ -46,6 +46,12 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       exact moveable_map ih h
   | mutBorrow α p c ihp ihc => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
   | shrBorrow α τ ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  | resBorrow α p β f ihp ihf => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h
+      obtain ⟨rfl, rfl, hf⟩ := h
+      simp only [BC.Value.subst, BC.Value.isMoveable, Option.map_none, true_and]
+      exact ihf hf
   | mutLoan α τ ih =>
       intro h
       obtain ⟨rfl, hm⟩ := h
@@ -62,7 +68,7 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       obtain ⟨T_d, C, hd, hm, hs⟩ := h
       simp only [BC.Value.subst, BC.Value.isMoveable]
       exact ⟨T_d, C, hd, hm, moveableSel_map ih C hs⟩
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.subst, BC.Value.isMoveable]
       exact moveable_map ihυ h
@@ -76,7 +82,7 @@ theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   apply moveable_subst ?_ h
   intro a ha
   simp only [BC.TyVarMove, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, inside, hf, he⟩
+  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
   · injection he with hn hc
     have hget := hσ i _ (List.getElem?_eq_getElem hi)
     rw [← hn] at hget
@@ -88,7 +94,7 @@ theorem funDecl_not_copy (f_d : BC.FunDecl) (a : String) :
     ¬ BC.TyVarCopy f_d.tyVarCtx a := by
   intro h
   simp only [BC.TyVarCopy, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, inside, hf, he⟩
+  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
   · have hc := congrArg BC.TyVarConstraint.capability he
     cases hc
   · have hc := congrArg BC.TyVarConstraint.capability he

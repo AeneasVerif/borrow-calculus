@@ -41,6 +41,15 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       intro h
       simp only [BC.Value.subst, hL]
       exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h
+      simp only [BC.Value.subst, hL]
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1,
+        ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro h
+      simp only [BC.Value.subst, hL]
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | shrBorrow α τ ih =>
       intro h
       simp only [BC.Value.subst, hL]
@@ -61,13 +70,10 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       intro α ha
       obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
       exact hopt (h.1 β hb)
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
-      simp only [BC.Value.subst, hL]
-      refine ⟨?_, allValid_list_subst ihτ h.2.1, allValid_list_subst ihυ h.2.2⟩
-      intro α ha
-      obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
-      exact hopt (h.1 β hb)
+      simp only [BC.Value.subst]
+      exact allValid_list_subst ihυ h
   | bot τ ih => intro h; simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
 
 private theorem fold_union_forall {A B : Type*} [DecidableEq B] {P : B → Prop}
@@ -106,6 +112,21 @@ theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
       rcases Finset.mem_union.mp ha with ha | ha
       · exact ihp h.2.1 a ha
       · exact ihc h.2.2 a ha
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h a ha
+      simp only [BC.Value.WellFormed] at h
+      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rcases ha with (ha | ha) | ha
+      · exact ihp h.2.2.1 a ha
+      · exact ihc h.2.2.2.1 a ha
+      · exact ihf h.2.2.2.2 a ha
+  | resBorrow α p β f ihp ihf =>
+      intro h a ha
+      simp only [BC.Value.WellFormed] at h
+      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rcases ha with ha | ha
+      · exact ihp h.2.1 a ha
+      · exact ihf h.2.2 a ha
   | shrBorrow α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih
   | mutLoan α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih
   | shrLoan α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih
@@ -115,13 +136,13 @@ theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
       simp only [BC.Value.WellFormed] at h
       simp only [BC.Value.typeVars]
       exact fold_union_forall (by simp) (fun τ hτ => ih τ hτ (h.2 τ hτ))
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h a ha
       simp only [BC.Value.WellFormed] at h
       simp only [BC.Value.typeVars] at ha
       rcases Finset.mem_union.mp ha with ha | ha
       · exact fold_union_forall (by simp)
-          (fun τ hτ => ihτ τ hτ (h.1.2 τ hτ)) a ha
+          (fun τ hτ => ihτ τ hτ (h.1 τ hτ)) a ha
       · exact fold_union_forall (by simp)
           (fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)) a ha
   | bot τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih

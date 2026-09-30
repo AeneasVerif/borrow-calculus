@@ -32,14 +32,14 @@ theorem call_simulation_framed
     (hs : s = .call p f αs τs ops)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf : Γ₀.frozen ⊆ Γ.frozen) (hc : Γ₀.constraints ⊆ Γ.constraints)
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
     ∃ out, EvalStmt D Δ Γ Ω n s out ∧
       Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out :=
   call_realization_step hD hbchk
     (fun m _ => callee_body_simulation hD hbchk m)
-    hs hty hf hc hi ha hv hbc
+    hs hty hf hc hi hv hbc
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
@@ -50,13 +50,13 @@ theorem call_simulation
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     StmtSim D Δ Γ n Ω s := by
-  intro hi ha Out hbc
+  intro hi Out hbc
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
     intro q hq P name w hr
     exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
   obtain ⟨out, he, ho, hf⟩ :=
     call_simulation_framed hD hbchk hs hi.core.wellFormedAndLive.tyVarsWf
-      (fun _ h => h) (fun _ h => h) hi ha hv hbc
+      (fun _ h => h) (fun _ h => h) hi hv hbc
   exact ⟨out, he, ho⟩
 
 end BorrowCheck.LLBCA.Call

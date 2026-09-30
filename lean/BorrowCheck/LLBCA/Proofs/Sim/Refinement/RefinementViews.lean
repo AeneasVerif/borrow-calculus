@@ -34,6 +34,8 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
   | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
       subst_vars
       simp only [Value.toBC]
@@ -49,6 +51,20 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       cases vis with
       | false => simpa only [Value.toBC] using hb
       | true => simp only [Value.toBC, hb]
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.toBC]
+          | true => simp only [Value.toBC]
+      | true => simp only [Value.toBC, hb]
+  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      cases vis with
+      | false => simp only [Value.toBC]
+      | true => simp only [Value.toBC]
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
@@ -58,11 +74,11 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       cases cons with
-      | false => simp only [Value.toBC]
-      | true =>
-          cases n with
+      | false =>
+          cases αs with
           | none => simp only [Value.toBC]
-          | some c => simp only [Value.toBC, toBC_set_eq hget hb]
+          | some αs => simp only [Value.toBC]
+      | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}
@@ -70,12 +86,8 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
     (hcurrent : BC.Compat D τ' τ)
     (h : CompatType D (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
     CompatType D (.shrBorrow ℓ P α₀ τ'₀ α τ') σ := by
-  obtain ⟨τ_b, hto, hc⟩ := h
-  have heq := hto.toBC_eq
-  simp only [Value.toBC] at heq
-  subst τ_b
-  exact ⟨_, .shrBorrow rfl rfl,
-    .trans (.shrBorrow rfl rfl hcurrent) hc⟩
+  simp only [CompatType, Value.toBC] at h ⊢
+  exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}
@@ -99,6 +111,12 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | shrLoanRight hσ h ih =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .shrLoanRight hσ (ih heq hwf hsub hcurrent)
+  | resLoanDeadRight hσ hd hpc hcf h ih =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
+  | resBorrowDeadRight hσ h ih =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      exact .resBorrowDeadRight hσ (ih heq hwf hsub hcurrent)
   | bot hσ hc =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
@@ -116,6 +134,12 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      rw [hv] at heq
+      cases heq
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq

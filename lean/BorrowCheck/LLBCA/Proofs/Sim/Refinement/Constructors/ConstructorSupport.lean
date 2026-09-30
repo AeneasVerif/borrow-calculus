@@ -82,29 +82,43 @@ theorem ConstructorRefines.initial_support
           (h i hi hi').initial_support hD
             ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi')))
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
         (h i hi hi').initial_support hD
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi')))
-      refine ⟨fun Γ h => ⟨h.1, h.2.1, hl Γ h.2.2⟩, ?_⟩
+      refine ⟨fun Γ h => hl Γ h, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨h.1, h.2.1, hf Γ h.2.2⟩
+      exact hf Γ h
   case h_8 =>
-      obtain ⟨rfl, rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
         (h i hi hi').initial_support hD (TypeDecl.fieldTypes_wellFormed hD hT hw i hi'))
       refine ⟨?_, ?_⟩
       · intro Γ hv
-        refine ⟨hv.1, hv.2, hl Γ ?_⟩
+        apply hl Γ
         apply live_of_getElem
         intro i hi
         exact TypeDecl.fieldTypes_allLive hv.1 hv.2 _ (List.getElem_mem hi)
       · intro Γ hfr
         have hfr' := hfr.constructor hD hT hc hw
         simp only [BCValueAllFrozenDeep] at hfr' ⊢
-        exact ⟨hfr'.1, hfr'.2.1, hf Γ hfr'.2.2⟩
+        exact hf Γ hfr'
   case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
+      refine ⟨fun Γ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hl Γ h.2.2.2.2⟩, ?_⟩
+      intro Γ h
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hf Γ h.2.2.2.2⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.resBorrow_iff.mp hw).2.1
+      refine ⟨fun Γ h => ⟨h.1, h.2.1, hl Γ h.2.2.1, h.2.2.2⟩, ?_⟩
+      intro Γ h
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨h.1, h.2.1, hf Γ h.2.2.1, h.2.2.2⟩
+  case h_11 =>
       cases h
       exact ⟨fun Γ h => h, fun Γ h => h⟩
 termination_by sizeOf new

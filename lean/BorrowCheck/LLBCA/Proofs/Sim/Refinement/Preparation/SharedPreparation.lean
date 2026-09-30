@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 public import BorrowCheck.LLBCA.Refinement
+public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
+public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 
 @[expose] public section
 
@@ -55,33 +57,60 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field => cases h
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+          cases e with
+          | var | deref | loan | cycle | bot | field => cases h
 
-/-- Checked refinement supplies an actual lightweight refinement at identical endpoints. -/
+/-- A checked binding step embeds into whole-environment refinement. -/
 theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
-    RawDirectRefine D Δ Γ Ω Ω' := by
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
+    RawRefine D Δ Γ Ω Ω' := by
   cases h with
-  | physical hlook hsub _ hwrite => exact .physical hlook hsub hwrite
+  | physical hlook hsub hcheck hwrite =>
+      have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .subtype (EnvSubtype.update_lookup hlook hsub)
   | initial hlook hread hs hsupport hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
       simp only [Value.WellFormed] at hsb
-      exact .initial hlook hread (hs.toCompat hD hsb.2.2.1).symm hwrite henv
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      have hrepr := hwrite.raw_repr (hw _ hb₀) hread
+        (.shrBorrow rfl (hs.toCompat hD hsb.2.2.1).symm (.refl rfl) rfl)
+      have he := henv.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
   | current hlook hspine hlive hsupport hs hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
       simp only [Value.WellFormed] at hsb
-      exact .current hlook hspine.read (hs.toCompat hD hsb.2.2.2).symm hwrite henv
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      have hrepr := hwrite.raw_repr (hw _ hb₀) hspine.read
+        (.shrBorrow rfl (.refl rfl) (hs.toCompat hD hsb.2.2.2).symm rfl)
+      have he := henv.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
   | cyclic hlook hrepr hcheck hpairs hwrite =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
-      exact .cyclic hlook (hrepr.toRaw hD hnew) hwrite
+      have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD (hw _ hb₀) hnew))
 
 theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     RawRefine D Δ Γ Ω Ω' := by
+  revert hinv
   induction h with
-  | refl he => exact .refl he
-  | step hd _ ih => exact .step (hd.toRaw hD) ih
+  | refl he => intro hinv; exact .refl he
+  | step hd ht ih =>
+      intro hinv
+      have hwf := hinv.core.1
+      simp only [Env.consAnonList_nil] at hwf
+      exact .trans (hd.toRaw hD (fun p hp => (hwf.bindingsWf p hp).weak hD))
+        (ih (hd.preserves hinv))
 
 theorem Env.InitialViews.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
@@ -194,10 +223,10 @@ theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem InitialPreparation.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (h : InitialPreparation D Δ Γ Ω Ω₁) (h' : InitialPreparation D Δ Γ Ω₁ Ω₂)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     InitialPreparation D Δ Γ Ω Ω₂ := by
   have href := h.refinement.trans h'.refinement
-  obtain ⟨hinv₂, hacyc₂⟩ := href.preserves hinv hacyc
+  have hinv₂ := href.preserves hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω₂ := by
     simpa only [Env.consAnonList_nil] using hinv₂.core.wellFormedAndLive
   exact ⟨href, h.views.trans hwf.declsWf h'.views hwf.bindingsWf,
@@ -219,10 +248,10 @@ theorem InitialPreparation.findVarPos_eq
 theorem InitialPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
-    (hp : Place Γ Ω p k (.adt T (some c) cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T (some c) cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
       InitialViewsList D Δ Γ vs ws :=
   h.views.place_adt h.frameLength hp
 
@@ -261,7 +290,7 @@ theorem InitialPreparation.finish_constructor
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : InitialPreparation D Δ Γ Ω Ω₁)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
@@ -269,7 +298,7 @@ theorem InitialPreparation.finish_constructor
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
@@ -277,7 +306,7 @@ theorem InitialPreparation.finish_constructor
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c := by
+      Ω_l.toBC = Ω_c := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
@@ -285,15 +314,15 @@ theorem InitialPreparation.finish_constructor
   obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
     h.views.write (InitialViews.refl (.shrBorrow ℓ P α₀ η α τ')) hwselected
-  obtain ⟨hinv₁, hacyc₁⟩ := h.refinement.preserves hinv hacyc
+  have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
-  obtain ⟨href, hinv_l, hacyc_l⟩ :=
-    hwfinal.current_constructor_refines hinv₁ hacyc₁ hfind₁ hr₁ hs₁ hnonempty
+  obtain ⟨href, hinv_l⟩ :=
+    hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
       hready hacc hT hc hwr
   have hframe : Ω_l.curFrame.bindings.length = selected.curFrame.bindings.length :=
     (hwfinal.curFrame_bindings_length.trans h.frameLength).trans
       hwselected.curFrame_bindings_length.symm
-  exact ⟨Ω_l, h.refinement.trans href, hinv_l, hacyc_l,
+  exact ⟨Ω_l, h.refinement.trans href, hinv_l,
     (houtputs.toBC_eq hframe).trans hbc⟩
 
 /-- The folded-ADT base of inside-out preparation works at any actual shared
@@ -303,38 +332,39 @@ theorem EnvRead.prepare_constructor_initial
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_b pre π : Path} {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {T_d : BC.TypeDecl}
-    {c : Nat} {cons : Bool} {αs αs_a : List (Option Lifetime)}
+    {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {αs_a : Option (List (Option Lifetime))}
     {τs τs_a : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hread : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ))
     (hselected : PlaceEval Γ Ω pre (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ)
-      [.deref] .immut (.adt T (some c) cons αs_a τs_a vs) π) :
+      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     ∃ Ω', InitialPreparation D Δ Γ Ω Ω' ∧
       EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+        (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) ∧
+      Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
   have hrefl : BC.SharedSubtype D Δ.toBC Γ (.adt T αs τs) (.adt T αs τs) := .refl rfl
   obtain ⟨hbelow, hcommon, hlive⟩ :=
-    hrefl.constructor_common_refinement hwf.declsWf hT hc hlocal.2.2.1
+    hrefl.constructor_common_refinement_of_subtype hwf.declsWf hT hc hlocal.2.2.1
   have hfrozen := BCValueAllFrozenDeep.constructor
     (Γ := Γ) hwf.declsWf hT hc hlocal.2.2.1
   have hlink : (Value.shrBorrow ℓ P_b α₀
-      (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω :=
-    hwf.shared_borrow_constructor_link hacyc hT hread hselected
+      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω :=
+    hwf.shared_borrow_constructor_link hinv.borrowDepAcyclic hT hread hselected
   obtain ⟨Ω', hwrite⟩ := hread.write_exists
-    (new := .shrBorrow ℓ P_b α₀ (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ)
+    (new := .shrBorrow ℓ P_b α₀ (.cons T c τs (T_d.fieldTypes c αs τs)) α σ)
   have href := hwrite.initialRefine hinv hread hbelow hlive hfrozen hlink
   have hprep : InitialPreparation D Δ Γ Ω Ω' :=
     ⟨href, hwrite.initialViews_at hread hbelow, hwrite.curFrame_bindings_length⟩
   have hread' : EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-      (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) := by
+      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) := by
     simpa only [List.append_nil] using
       hwrite.read_append.mpr (Read.base rfl rfl)
-  exact ⟨Ω', hprep, hread', href.preserves hinv hacyc⟩
+  exact ⟨Ω', hprep, hread', href.preserves hinv⟩
 
 end BorrowCheck.LLBCA
 

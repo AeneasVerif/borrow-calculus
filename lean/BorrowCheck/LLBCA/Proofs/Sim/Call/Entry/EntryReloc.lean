@@ -12,7 +12,10 @@ def rootPath (ρ : Nat → Nat) (π : Path) : Path := ⟨ρ π.pos, π.projs⟩
 private theorem loan_nonempty {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
   rcases Value.loanId_eq_some_iff.mp h with
-    ⟨vis, α₀, α, τ, τs, rfl⟩ | ⟨vis, α, τ, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+    ⟨vis, α₀, α, τ, τs, rfl⟩ | ⟨vis, α, τ, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
+    ⟨res, α₀, α, p, c, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -20,16 +23,20 @@ private theorem loan_nonempty {v : Value} {ℓ : LoanId}
 private theorem borrow_nonempty {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨α₀, α, τ, w, rfl⟩ | ⟨α, τ_p, τ_c, w, rfl⟩
+    ⟨α₀, α, τ, w, rfl⟩ | ⟨α, τ_p, τ_c, w, rfl⟩ |
+    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
 
 private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
-    (h : v.toMutOrCyclicBorrow = some (ℓ, w)) : v.loans ≠ [] := by
+    (h : v.toBorrowCurrent = some (ℓ, w)) : v.loans ≠ [] := by
   cases v with
   | mutBorrow => simp [Value.loans]
   | cyclicMutBorrow => simp [Value.loans]
-  | _ => simp [Value.toMutOrCyclicBorrow] at h
+  | resLoan | cyclicResLoan => simp [Value.loans]
+  | _ => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
 /-- Relocate physical roots without changing their values. Extra roots may
     be loan-free, as are the callee's actual local/output bottoms. -/
@@ -42,6 +49,19 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
       ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
+  have hpairs : Ω'.ReservedPairs D Δ Γ := by
+    apply h.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      have hn : v.loans ≠ [] := by
+        rcases ho with hl | hb
+        · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hl
+          exact loan_nonempty hℓ
+        · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hb
+          exact borrow_nonempty hℓ
+      obtain ⟨π₀, hr₀, he⟩ := hback hn hr
+      exact ⟨π₀, hr₀⟩
+    · intro π v ho hr
+      exact ⟨rootPath ρ π, hfwd hr⟩
   refine
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf
@@ -50,6 +70,10 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -82,7 +106,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
     obtain ⟨π_l, π_r, vis, β, v_l, v_r, hloan, hle, hpe, hsub⟩ := h.sbToSl hr₀
     refine ⟨rootPath ρ π_l, rootPath ρ π_r, vis, β, v_l, v_r, hfwd hloan, hle, ?_, hsub⟩
-    exact hpe.mapEnv (rootPath ρ) (fun _ _ => rfl) hfwd hfwd
+    exact hpe.mapEnv (rootPath ρ) (fun _ _ => rfl) hfwd hfwd hfwd
 
 theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Ω.ClosedCycles)
@@ -90,11 +114,17 @@ theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
       ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π) :
     Ω'.ClosedCycles := by
-  intro π vis ℓ α τ τs hr
-  obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-  obtain ⟨π_b, β, τ_p, τ_c, v, hb, hp⟩ := h hr₀
-  refine ⟨rootPath ρ π_b, β, τ_p, τ_c, v, hfwd hb, ?_⟩
-  exact ⟨congrArg ρ hp.1, hp.2⟩
+  constructor
+  · intro π vis ℓ α τ τs hr
+    obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+    obtain ⟨π_b, β, τ_p, τ_c, v, hb, hp⟩ := h.1 hr₀
+    refine ⟨rootPath ρ π_b, β, τ_p, τ_c, v, hfwd hb, ?_⟩
+    exact ⟨congrArg ρ hp.1, hp.2⟩
+  · intro π ℓ β₀ β f p ts hr
+    obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, v, hl, hp⟩ := h.2 hr₀
+    refine ⟨rootPath ρ π_l, vis, β_l, f_l, ts_l, v, hfwd hl, ?_⟩
+    exact ⟨congrArg ρ hp.1, hp.2⟩
 
 theorem acyclic_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Ω.BorrowDepAcyclic)

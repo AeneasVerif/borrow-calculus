@@ -75,11 +75,11 @@ theorem Env.InitialViews.place
 theorem Env.InitialViews.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T (some c) cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T (some c) cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
       InitialViewsList D Δ Γ vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert
@@ -99,6 +99,9 @@ theorem InitialViews.currentViewSpine
       exact ⟨w, rfl, h⟩
   | cons e Pi ih =>
       cases v with
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+          cases e with
+          | var | deref | loan | cycle | bot | field => cases hs
       | box v =>
           cases e with
           | deref =>

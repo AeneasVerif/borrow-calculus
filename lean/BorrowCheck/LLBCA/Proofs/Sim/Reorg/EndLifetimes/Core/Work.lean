@@ -46,15 +46,12 @@ private theorem tuple_size_le_transportWork
           have hlenTail : vs.length = τs.length := by
             simpa using hlen
           have hhead : sizeOf τ ≤ v.transportWork := by
-            convert hcomponents 0 (by simp) using 1 <;>
-              simp only [List.getElem_cons_zero]
+            exact hcomponents 0 (by simp)
           have htail : ∀ i (hi : i < vs.length)
               (hiτ : i < τs.length),
               sizeOf (τs.get ⟨i, hiτ⟩) ≤ vs[i].transportWork := by
             intro i hi hiτ
-            convert hcomponents (i + 1)
-              (by simpa using Nat.succ_lt_succ hi) using 1 <;>
-              simp only [List.get_eq_getElem, List.getElem_cons_succ]
+            exact hcomponents (i + 1) (by simpa using Nat.succ_lt_succ hi)
           have hrest := ih hlenTail
             (fun i hi => htail i hi (by omega))
           simp only [Value.transportWork,
@@ -65,195 +62,178 @@ private theorem tuple_size_le_transportWork
           omega
 
 private theorem ToBC.sizeOf_le_transportWork
-    {v : Value} {τ : BC.Value} (h : ToBC v τ) :
+    {v : Value} {τ : BC.Value} (h : v.toBC = τ) :
     sizeOf τ ≤ v.transportWork := by
-  induction h with
-  | lit hv hτ =>
-      subst hv
-      subst hτ
-      rename_i lv
-      cases lv with
-      | bool b =>
-          simp [Value.transportWork, BC.Literal.Val.toType,
-            BC.Literal.Val.ty]
-      | u32 n =>
-          simp [Value.transportWork, BC.Literal.Val.toType,
-            BC.Literal.Val.ty]
+  subst τ
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | lit lv =>
+          cases lv with
+          | bool b => simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
+          | u32 k =>
+              simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
+              omega
+          | i32 k =>
+              simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
+              omega
+      | var name inner =>
+          simp [Value.toBC, Value.transportWork, BC.Value.var.sizeOf_spec]
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+          have hc := ih (sizeOf c) (by simp at hsize; omega) (v := c) rfl
+          have hf := latestFuture_size_le_work f ts
+          simp only [bcValueWork] at hf
+          have hpos : 0 < sizeOf β₀ := by cases β₀; simp; omega
+          cases res with
+          | false =>
+              cases vis with
+              | false =>
+                  simp only [Value.toBC, Value.transportWork, bcValueWork]
+                  omega
+              | true =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
+                    bcValueWork]
+                  omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec,
+                bcValueWork]
+              omega
+      | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+          have hp := latestFuture_size_le_work p ts
+          simp only [bcValueWork] at hp
+          cases res_b with
+          | false =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec,
+                bcValueWork]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.resBorrow.sizeOf_spec,
+                Option.some.sizeOf_spec, bcValueWork]
+              omega
+      | activatedResLoan | activatedResBorrow =>
+          simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec,
+            BC.Value.resBorrow.sizeOf_spec]
           omega
-      | i32 n =>
-          simp [Value.transportWork, BC.Literal.Val.toType,
-            BC.Literal.Val.ty]
+      | cyclicResLoan vis ℓ β₀ β f ts c =>
+          have hf := latestFuture_size_le_work f ts
+          have hpos : 0 < sizeOf β₀ := by cases β₀; simp; omega
+          cases vis with
+          | false => simp only [Value.toBC, Value.transportWork]; omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
+                Option.some.sizeOf_spec]
+              omega
+      | cyclicResBorrow ℓ β₀ β f p ts =>
+          have hp := latestFuture_size_le_work p ts
+          simp only [bcValueWork] at hp
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec, bcValueWork]
           omega
-  | var hv hτ =>
-      subst hv
-      subst hτ
-      simp [Value.transportWork, BC.Value.var.sizeOf_spec]
-  | tuple hv hτ hlen htos ih =>
-      subst hv
-      subst hτ
-      exact tuple_size_le_transportWork hlen ih
-  | adt hv hτ =>
-      subst hv
-      subst hτ
-      rename_i T n? αs τs vs
-      have hτs := bcList_size_le_work τs
-      simp only [Value.transportWork, BC.Value.adt.sizeOf_spec]
-      omega
-  | cons hv hlen htos hτ ih =>
-      subst hv
-      subst hτ
-      rename_i T n αs τs vs μs
-      have hτs := bcList_size_le_work τs
-      have hfields := tuple_size_le_transportWork hlen ih
-      simp only [Value.transportWork,
-        BC.Value.tuple.sizeOf_spec] at hfields
-      simp only [Value.transportWork, BC.Value.cons.sizeOf_spec,
-        Option.some.sizeOf_spec]
-      omega
-  | mutLoanVisible hv hτ =>
-      /- ToBc-MutLoan-Visible: the BC image is the latest future view wrapped in a
-         BC mutable loan, so it costs two units more than the view itself. -/
-      subst hv
-      subst hτ
-      rename_i ℓ α₀ α τ_f τs
-      have hlatest :=
-        latestFuture_size_le_work τ_f τs
-      have hα₀pos : 0 < sizeOf α₀ := by
-        cases α₀
-        simp
-        omega
-      simp only [bcValueWork] at hlatest
-      simp only [Value.transportWork, bcValueWork,
-        BC.Value.mutLoan.sizeOf_spec]
-      simp
-      omega
-  | mutLoanHidden hv hτ =>
-      /- ToBc-MutLoan-Hidden: the BC image is the latest future view itself, with
-         no loan wrapper, so the bound is immediate. -/
-      subst hv
-      subst hτ
-      rename_i ℓ α₀ α τ_f τs
-      have hlatest :=
-        latestFuture_size_le_work τ_f τs
-      simp only [bcValueWork] at hlatest
-      simp only [Value.transportWork, bcValueWork]
-      omega
-  | mutBorrow hv hto hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.transportWork,
-        BC.Value.mutBorrow.sizeOf_spec]
-      omega
-  | deadMutBorrow hv hτ =>
-      subst hv
-      subst hτ
-      rename_i α τ_p τ_c inner
-      cases inner with
-      | none =>
-          simp [Value.transportWork,
-            BC.Value.mutBorrow.sizeOf_spec]
-      | some v =>
-          simp [Value.transportWork,
-            BC.Value.mutBorrow.sizeOf_spec]
-  | cyclicMutLoanVisible hv hτ =>
-      /- ToBc-CyclicMutLoan-Visible mirrors the concrete visible case, but a
-         cyclic loan's current lifetime is already optional, so no extra unit is
-         needed for the `some` wrapper. -/
-      subst hv
-      subst hτ
-      rename_i ℓ α τ_f τs
-      have hlatest := latestFuture_size_le_work τ_f τs
-      simp only [bcValueWork] at hlatest
-      simp only [Value.transportWork, bcValueWork,
-        BC.Value.mutLoan.sizeOf_spec]
-      omega
-  | cyclicMutLoanHidden hv hτ =>
-      /- ToBc-CyclicMutLoan-Hidden: the BC image is the latest future view
-         itself, so the bound is immediate. -/
-      subst hv
-      subst hτ
-      rename_i ℓ α τ_f τs
-      have hlatest := latestFuture_size_le_work τ_f τs
-      simp only [bcValueWork] at hlatest
-      simp only [Value.transportWork, bcValueWork]
-      omega
-  | cyclicMutBorrow hv hτ =>
-      /- ToBc-CyclicMutBorrow: BC sees the stored lifetime and the two stored
-         types, all of which the cyclic borrow charges for directly. -/
-      subst hv
-      subst hτ
-      rename_i ℓ β τ_p τ_c v_c
-      simp only [Value.transportWork,
-        BC.Value.mutBorrow.sizeOf_spec]
-      omega
-  | virtualMutLoan hv hτ =>
-      subst hv
-      subst hτ
-      rename_i α₀ α v τ_f τs
-      have hlatest :=
-        latestFuture_size_le_work τ_f τs
-      have hα₀pos : 0 < sizeOf α₀ := by
-        cases α₀
-        simp
-        omega
-      simp only [bcValueWork] at hlatest
-      simp only [Value.transportWork, bcValueWork,
-        BC.Value.mutLoan.sizeOf_spec]
-      simp
-      omega
-  | fakeMutLoan hv hto hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.transportWork,
-        BC.Value.mutLoan.sizeOf_spec]
-      omega
-  | shrLoanVisible hv hto hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.transportWork,
-        BC.Value.shrLoan.sizeOf_spec]
-      omega
-  | shrLoanHidden hv hto hτ ih =>
-      /- ToBc-SharedLoan-Hidden: the BC image is that of the inner value, so it
-         costs strictly less than the loan itself. -/
-      subst hv
-      subst hτ
-      simp only [Value.transportWork]
-      omega
-  | shrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      simp [Value.transportWork,
-        BC.Value.shrBorrow.sizeOf_spec]
-      omega
-  | deadShrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      rename_i α τ_b inner
-      cases inner with
-      | none =>
-          simp [Value.transportWork,
-            BC.Value.shrBorrow.sizeOf_spec]
-      | some v =>
-          simp [Value.transportWork,
-            BC.Value.shrBorrow.sizeOf_spec]
-  | box hv hto hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.transportWork,
-        BC.Value.box.sizeOf_spec]
-      omega
-  | bot hv hτ =>
-      subst hv
-      subst hτ
-      rename_i inner τ
-      cases inner with
-      | none =>
-          simp [Value.transportWork,
-            BC.Value.bot.sizeOf_spec]
-      | some v =>
-          simp [Value.transportWork,
-            BC.Value.bot.sizeOf_spec]
+      | tuple vs =>
+          simp only [Value.toBC]
+          apply tuple_size_le_transportWork (by simp)
+          intro i hi
+          rw [List.getElem_map]
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) rfl
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          have hf := latestFuture_size_le_work τ_f τs
+          have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.transportWork]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork,
+                BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+              omega
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+          omega
+      | deadMutBorrow α τ_p τ_c inner =>
+          cases inner with
+          | none => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+          | some inner => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+      | cyclicMutLoan vis ℓ α τ_f τs =>
+          have hf := latestFuture_size_le_work τ_f τs
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.transportWork]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec]
+              omega
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          have hf := latestFuture_size_le_work τ_f τs
+          have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
+            Option.some.sizeOf_spec]
+          omega
+      | fakeMutLoan α inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec]
+          omega
+      | shrLoan vis ℓ α inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) rfl
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.transportWork]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.transportWork, BC.Value.shrLoan.sizeOf_spec]
+              omega
+      | shrBorrow ℓ P α₀ τ₀ α τ =>
+          simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+          omega
+      | deadShrBorrow α τ inner =>
+          cases inner with
+          | none => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+          | some inner => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+      | box inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.toBC, Value.transportWork, BC.Value.box.sizeOf_spec]
+          omega
+      | adt T index flag αs τs vs =>
+          have htypes := bcList_size_le_work τs
+          cases flag with
+          | false =>
+              cases αs with
+              | none =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
+                    Option.none.sizeOf_spec, List.nil.sizeOf_spec]
+                  omega
+              | some αs =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
+                    Option.some.sizeOf_spec]
+                  omega
+          | true =>
+              have hfields : sizeOf (BC.Value.tuple (vs.map Value.toBC)) ≤
+                  (Value.tuple vs).transportWork := by
+                apply tuple_size_le_transportWork (by simp)
+                intro i hi
+                rw [List.getElem_map]
+                exact ih (sizeOf vs[i]) (by
+                  have hlt := Values.getElem_sizeOf_lt vs i hi
+                  simp only [Value.adt.sizeOf_spec] at hsize
+                  omega) rfl
+              simp only [Value.transportWork, BC.Value.tuple.sizeOf_spec] at hfields
+              simp only [Value.toBC, Value.transportWork, BC.Value.cons.sizeOf_spec]
+              omega
+      | bot inner τ =>
+          cases inner with
+          | none => simp [Value.toBC, Value.transportWork, BC.Value.bot.sizeOf_spec]
+          | some inner => simp [Value.toBC, Value.transportWork, BC.Value.bot.sizeOf_spec]
 
 noncomputable def Value.endingWork (v : Value) : Nat :=
   v.transportWork + sizeOf v.toBC
@@ -279,6 +259,10 @@ private noncomputable def Value.transportWorkAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.transportWorkAt P
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.transportWorkAt P
+      | .activatedResLoan _ _ _ _ _ v, .loan => v.transportWorkAt P
+      | .activatedResBorrow _ _ _ _ v, .loan => v.transportWorkAt P
+      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.transportWorkAt P
       | .bot (some v) _, .bot => v.transportWorkAt P
       | .shrLoan _ _ _ v, .loan => v.transportWorkAt P
       | .tuple vs, .field i =>
@@ -332,6 +316,10 @@ private theorem Read.transportWorkAt
       subst hv
       subst hP
       exact ih
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+      subst hv; subst hP
+      exact ih
   | bot hv hP hinner ih =>
       subst hv
       subst hP
@@ -382,6 +370,11 @@ private theorem Write.transportWork_balance
     out.transportWork + (v.transportWorkAt P).getD 0 =
       v.transportWork + new.transportWork := by
   induction h with
+  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
+  | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      simp only [Value.transportWork, Value.transportWorkAt]
+      omega
   | base hP hout =>
       subst hP
       subst hout

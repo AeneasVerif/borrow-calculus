@@ -8,7 +8,6 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.ViewUpdate
 public import BorrowCheck.LLBCA.EvalStatement
 
 @[expose] public section
@@ -75,12 +74,12 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .continue hs ho
   case assign =>
       intros
-      rename_i hs hrv hplace hforget hto hcompat hwrite hΩ' ho _ _ _
-      exact .assign hs hrv hplace hforget hto hcompat hwrite hΩ' ho
+      rename_i hs hrv hplace hforget hover hcompat hwrite hΩ' ho _ _ _
+      exact .assign hs hrv hplace hforget hover hcompat hwrite hΩ' ho
   case free =>
       intros
-      rename_i hs hplace hto hforget hcompat hwrite hΩ' ho _ _ _
-      exact .free hs hplace hto hforget hcompat hwrite hΩ' ho
+      rename_i hs hplace hforget hover hcompat hwrite hΩ' ho _ _ _
+      exact .free hs hplace hforget hover hcompat hwrite hΩ' ho
   case switchBranch =>
       intros
       rename_i hs hop hbranch _ ih m hle hne
@@ -89,14 +88,10 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       rename_i hs hop hother _ ih m hle hne
       exact .switchFallback hs hop hother (ih m hle hne)
-  case matchCons =>
+  case «match» =>
       intros
-      rename_i hs haccess hbranch _ ih m hle hne
-      exact .matchCons hs haccess hbranch (ih m hle hne)
-  case matchAdt =>
-      intros
-      rename_i hs hplace hbranch hrefine _ ih m hle hne
-      exact .matchAdt hs hplace hbranch hrefine (ih m hle hne)
+      rename_i hs hplace hbranch hrefine hbody ih m hle hne
+      exact .match hs hplace hbranch hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne
@@ -129,7 +124,7 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts htys hΩs_zero
         hops hinputs hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o hmove
-        hforget_frame hΩ'₄ hplace_dest hto_dest hcompat hforget_dest
+        hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
         hwrite_dest hΩ'' ho ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
@@ -138,7 +133,7 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
             htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
             hΓ'le hplace_o hsub_out hwrite_o hmove hforget_frame hΩ'₄
-            hplace_dest hto_dest hcompat hforget_dest hwrite_dest hΩ'' ho
+            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'' ho
   case callBodyStop =>
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts htys hΩs_zero
@@ -185,8 +180,7 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial
-  case matchCons => intros; trivial
-  case matchAdt => intros; trivial
+  case «match» => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial
   case loopExit => intros; trivial

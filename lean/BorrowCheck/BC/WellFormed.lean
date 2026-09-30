@@ -15,10 +15,10 @@ namespace BorrowCheck.BC
 
 /-- `well_formed(𝒟, Δ, τ)`: every type variable mentioned by `τ` is bound by `Δ`,
     the promised and current types of every mutable borrow are compatible, every
-    ADT type (folded or unfolded) refers to a declared type with the arity
-    declared for it, and every constructor application selects a declared
+    ADT type has its declared type-argument arity, folded ADTs have their declared
+    lifetime-argument arity, and every constructor application selects a declared
     constructor whose fields are compatible with the field types that constructor
-    declares (at the constructor's own arguments). The predicate recursively
+    declares (with empty lifetimes for layout comparison). The predicate recursively
     checks both sides of mutable borrows, the type recorded by a bottom
     annotation, and all other type payloads. -/
 @[typst "pwellformed" [true, true, true] false]
@@ -31,16 +31,23 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .shrBorrow _ τ => τ.WellFormed D Δ
   | .mutLoan _ τ => τ.WellFormed D Δ
   | .shrLoan _ τ => τ.WellFormed D Δ
+  | .resBorrow _ τ_p _ τ_f =>
+      Compat D τ_p τ_f ∧ τ_p.WellFormed D Δ ∧ τ_f.WellFormed D Δ
+  | .resLoan _ τ_p τ_c _ τ_f =>
+      Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
+        τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ τ_f.WellFormed D Δ
   | .box τ => τ.WellFormed D Δ
   | .adt T αs τs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
       ∀ τ ∈ τs, τ.WellFormed D Δ
-  | .cons T n αs τs υs =>
-      (Value.adt T αs τs).WellFormed D Δ ∧
+  | .cons T n τs υs =>
+      (∀ τ ∈ τs, τ.WellFormed D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
+        T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
+        let αs := List.replicate T_d.lifetimes.length none
         (T_d.fieldTypes n αs τs).length = υs.length ∧
         ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
           Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
@@ -51,14 +58,13 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
     all_goals
       simp only [Value.tuple.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
         Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+        Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
         Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
         Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec]
     all_goals
       first
         | omega
         | (have := List.sizeOf_lt_of_mem ‹_ ∈ _›; omega)
-        | (have : 0 < sizeOf υs := by cases υs <;> simp +arith
-           omega)
 
 abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop :=
   ∀ τ ∈ τs, τ.WellFormed D Δ

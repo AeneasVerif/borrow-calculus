@@ -17,9 +17,11 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
   | shrBorrow _ _ => exact h.elim
   | mutLoan _ _ => exact h.elim
   | shrLoan _ _ => exact h.elim
+  | resLoan _ _ _ _ _ => exact h.elim
+  | resBorrow _ _ _ _ => exact h.elim
   | box _ => exact h.elim
   | adt _ _ _ => exact h.elim
-  | cons _ _ _ _ _ => exact h.elim
+  | cons _ _ _ _ => exact h.elim
   | bot _ => exact h.elim
 
 /-- Moveability of a tuple is pointwise moveability of its components. -/

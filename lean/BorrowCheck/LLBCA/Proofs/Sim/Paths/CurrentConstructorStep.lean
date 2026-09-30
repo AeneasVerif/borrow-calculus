@@ -1,0 +1,45 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- A constructor replacement at an actual immutable access of this initial.
+    The selected path and declaration arguments are part of the witness. -/
+def CurrentConstructorStep (D : DeclCtx) (Γ : LftCtx) (source target : Value) : Prop :=
+  ∃ T T_d c αs τs Q Pi,
+    D.HasTypeDecl T T_d ∧ c < T_d.constructors.length ∧
+    Access Γ source Q .immut (.adt T αs τs) Pi ∧
+    Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target
+
+theorem CurrentConstructorStep.sharedSubtype
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (h : CurrentConstructorStep D Γ source target) (hD : D.WellFormed)
+    (hw : source.WellFormed D Δ) (hl : source.AllValidLifetimes Γ) :
+    SharedSubtype D Δ Γ target source := by
+  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
+  have hleaf := ha.wellFormed hw
+  obtain ⟨hb, ht, hvalid⟩ :=
+    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+      (Γ := Γ) hD hT hc hleaf
+  exact (ha.write_shared_refinement hb (hvalid Γ) hwrite hl).1
+
+theorem CurrentConstructorStep.initial_support
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (h : CurrentConstructorStep D Γ source target) (hD : D.WellFormed)
+    (hw : source.WellFormed D Δ) :
+    (∀ Ξ, source.AllValidLifetimes Ξ → target.AllValidLifetimes Ξ) ∧
+    (∀ Ξ, LLBCA.BCValueAllFrozenDeep Ξ source → LLBCA.BCValueAllFrozenDeep Ξ target) := by
+  obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
+  have hleaf := ha.wellFormed hw
+  obtain ⟨hb, ht, hvalid⟩ :=
+    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+      (Γ := Γ) hD hT hc hleaf
+  exact ha.write_initial_support hwrite hvalid
+    (fun Ξ h => h.constructor hD hT hc hleaf)
+
+end BorrowCheck.BC
+
+end

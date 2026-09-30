@@ -26,8 +26,6 @@ ReorgEnd-Trans
 EndValue-Symbolic
 EndValue-ReservedLoan
 EndValue-ReservedBorrow
-ToBc-ReservedLoan
-ToBc-ReservedBorrow
 Write-ReservedLoan
 #
 # --- Judgement splits with no reference counterpart --------------------------
@@ -38,3 +36,34 @@ Write-ReservedLoan
 # doc/Proofs/llbca.typ, whose
 # prose explains the correspondence.
 Rv-Op
+#
+# --- Recursive predicate presentation ---------------------------------------
+# LLBC and LLBCa present overwritable as constructor-recursive equations in
+# the reference. The equivalent Lean inductives still generate constructor
+# rules; the explicit false ML/CML equations correspond to absent constructors.
+Overwritable-Literal
+Overwritable-Bottom
+Overwritable-Tuple
+Overwritable-Adt
+Overwritable-Box
+Overwritable-MutableBorrow
+Overwritable-SharedBorrow
+Overwritable-CyclicMutableBorrow
+Overwritable-SharedLoan
+Overwritable-Var
+Overwritable-DeadMutableBorrow-None
+Overwritable-DeadMutableBorrow-Some
+Overwritable-DeadSharedBorrow-None
+Overwritable-DeadSharedBorrow-Some
+Overwritable-Bottom-None
+Overwritable-Bottom-Some
+Overwritable-VirtualMutableLoan
+Overwritable-FakeMutableLoan
+# Reserved and cyclic reserved borrows are true equations in both references
+# (doc/Proofs/llbc.typ and doc/Proofs/llbca.typ, "Overwritable values").
+# LLBCa's activated reserved borrow/loan equations recurse into the retained
+# value. Their equivalent Lean constructors generate these additional names.
+Overwritable-ReservedBorrow
+Overwritable-CyclicReservedBorrow
+Overwritable-ActivatedReservedBorrow
+Overwritable-ActivatedReservedLoan

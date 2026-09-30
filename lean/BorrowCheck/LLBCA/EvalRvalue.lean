@@ -3,16 +3,13 @@
 
   Unlike BC (whose evaluation produces *types*), LLBC^α evaluation produces *values*: the
   environment `Ω` holds LLBC^α values, and operand/rvalue evaluation yields an LLBC^α value.
-  Where the hand-written reference relates a promise *type* `τ_p` (or a target type `τ_c`) to
-  an evaluated *value* `v` — e.g. `compat(τ_p, τ_c)` or `Γ ⊢ v ≤ˢ τ_c` — we mechanize it by
-  converting the value with `ToBC` and using the corresponding BC relation on the resulting
-  type.
-
-  Out of scope (see `Env.lean`): reserved borrows/loans.
+  Explicit BC comparisons use the total conversion `v.toBC`. Shared subtyping
+  remains its own judgement and need not coincide with conversion-based typing.
 -/
 module
 
 public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Typing
@@ -37,8 +34,10 @@ def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
 
 /-! ### Structural value predicates
 
-`moveable` inspects the shape of a value: it holds exactly when every loan sits behind a
-borrow or a box, or carries the empty lifetime. It is the LLBC^α counterpart of BC's
+`moveable` inspects concrete and retained payloads while keeping mutable-borrow,
+shared-borrow, reserved-borrow, cyclic-borrow, and box boundaries opaque.
+A shared loan must have an empty lifetime and no shared
+borrowers in the environment. It is the LLBC^α counterpart of BC's
 `Value.isMoveable`, but it reads a type variable value through the concrete value it
 carries rather than through the `Move` constraint, which BC has no access to. -/
 
@@ -62,9 +61,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
-      {n? : Option Nat} {cons : Bool} {αs : List (Option Lifetime)}
+      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
       {τs : List BC.Value} {vs : List Value},
-      v = .adt T n? cons αs τs vs →
+      v = .adt T n cons αs? τs vs →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
@@ -74,9 +73,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {v? : Option Value},
-      v = .deadMutBorrow α τ_p τ_c v? → Moveable D Δ Ω v
-  /-- Moveable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow, so
-      it is moveable for the same reason as a dead mutable borrow. -/
+      v = .deadMutBorrow α τ_p τ_c v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
+  /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c → Moveable D Δ Ω v
@@ -88,28 +88,39 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ : BC.Value} {v? : Option Value},
-      v = .deadShrBorrow α τ v? → Moveable D Δ Ω v
+      v = .deadShrBorrow α τ v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
+      {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f → Moveable D Δ Ω v
+  | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
+      {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      Moveable D Δ Ω v_b → Moveable D Δ Ω v
+  | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
+      {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f τ_p : BC.Value} {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs → Moveable D Δ Ω v
+  | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
+      {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      Moveable D Δ Ω v_l → Moveable D Δ Ω v
   /-- Moveable-Box -/
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value},
       v = .box v_inner → Moveable D Δ Ω v
   /-- Moveable-Bottom -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {v? : Option Value} {τ : BC.Value},
-      v = .bot v? τ → Moveable D Δ Ω v
-  /-- Moveable-FakeMutableLoan: a loan is moveable exactly when its lifetime is
-      empty — a loan for a non-empty lifetime records an outstanding borrow,
-      while a loan for `∅` can never be claimed, so the place simply holds the
-      value under it. -/
+      v = .bot v? τ →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
+  /-- Moveable-FakeMutableLoan: the lifetime must be empty and the retained
+      payload must itself be moveable. -/
   | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value}
       {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
-      α = none →
-      Moveable D Δ Ω v_inner →
-      Moveable D Δ Ω v
-  /-- Moveable-SharedLoan -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value}
-      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan vis ℓ α v_inner →
       α = none →
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
@@ -130,6 +141,14 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ β_b τ_p τ_c v_c) →
       Moveable D Δ Ω' v_c →
       Moveable D Δ Ω v
+  /-- Moveable-SharedLoan -/
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value}
+      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan vis ℓ α v_inner →
+      α = none →
+      Ω.NoSharedBorrowFor ℓ →
+      Moveable D Δ Ω v_inner →
+      Moveable D Δ Ω v
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
     former always carries a non-empty lifetime, the latter hides a value that is
@@ -141,10 +160,6 @@ abbrev valuesMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (vs : List Val
 
 @[rules "Copy rules", "Copy", typst "jacopy" [true, true, true, true, true]]
 inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop where
-  /-- Copy-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {lv : Literal},
-      v = .lit lv → v' = .lit lv → Copy D Δ Γ v v'
   /-- Copy-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v' v_inner v'_inner : Value}
@@ -154,6 +169,10 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       TyVarCopy Δ name →
       Copy D Δ Γ v_inner v'_inner →
       Copy D Δ Γ v v'
+  /-- Copy-Literal -/
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' : Value} {lv : Literal},
+      v = .lit lv → v' = .lit lv → Copy D Δ Γ v v'
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {ℓ : LoanId} {P : Projs} {α₀ β : Lifetime}
@@ -192,6 +211,14 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {α : Option Lifetime} {τ : BC.Value},
       v = .deadShrBorrow α τ (some v_inner) →
       Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
+  | activatedResBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      Copy D Δ Γ v_b v' → Copy D Δ Γ v v'
+  | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      Copy D Δ Γ v_l v' → Copy D Δ Γ v v'
   | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
@@ -203,12 +230,11 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_v τ_bot},
+  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_bot},
       op = .move p →
       Place Γ Ω p .mut v π →
       Moveable D Δ Ω v →
-      ToBC v τ_v →
-      BC.Compat D τ_v τ_bot →
+      BC.Compat D v.toBC τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
@@ -250,7 +276,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
       {T_d : BC.TypeDecl},
       op = .cons T n αs τargs ops →
-      v = .adt T (some n) true (αs.map Option.some) τargs υs →
+      v = .adt T n true none τargs υs →
       D.HasTypeDecl T T_d →
       -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
       -- below does not imply on its own
@@ -259,9 +285,8 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       -- instantiation `σ` below really substitutes every binder
       T_d.lifetimes.length = αs.length →
       T_d.typeVars.length = τargs.length →
-      -- and they only mention live lifetimes, as for the borrow rules
+      -- Explicit lifetime arguments are live; type arguments record layout only.
       (∀ α ∈ αs, LftLive Γ α) →
-      (∀ τ ∈ τargs, BC.Value.AllValidLifetimes Γ τ) →
       -- and they are well formed: nothing else in this rule constrains a type
       -- argument that the selected constructor never mentions, so without this
       -- premise the value built here need not be well formed
@@ -303,11 +328,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p τ_c π ℓ} {α β : Lifetime},
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
-      ToBC v_c τ_c →
-      BC.Compat D τ_p τ_c →
+      BC.Compat D τ_p v_c.toBC →
       BC.Value.AllValidLifetimes Γ τ_p →
       LftLive Γ β →
       LftGe Γ α β →
@@ -361,6 +385,17 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       BC.Value.AllValidLifetimes Γ τ_c →
       v = .shrBorrow ℓ P β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
+      {Γ Ω rv v Ω' p v_c τ_p τ_f π ℓ} {α β : Lifetime},
+      rv = .resBorrow p →
+      Place Γ Ω p .mut v_c π →
+      Ω.FreshLoan ℓ →
+      LftLive Γ α → LftLive Γ β → BC.LftLe Γ (some α) (some β) →
+      BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
+      τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
+      EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
+      v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
   | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},
       rv = .unOp .neg o →
@@ -391,13 +426,17 @@ attribute [docRule "DeadMutableBorrow"] Moveable.deadMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Moveable.cyclicMutBorrow
 attribute [docRule "SharedBorrow"] Moveable.shrBorrow
 attribute [docRule "DeadSharedBorrow"] Moveable.deadShrBorrow
+attribute [docRule "ReservedBorrow"] Moveable.resBorrow
+attribute [docRule "ActivatedReservedBorrow"] Moveable.activatedResBorrow
+attribute [docRule "CyclicReservedBorrow"] Moveable.cyclicResBorrow
+attribute [docRule "ActivatedReservedLoan"] Moveable.activatedResLoan
 attribute [docRule "Box"] Moveable.box
 attribute [docRule "Bottom"] Moveable.bot
 attribute [docRule "FakeMutableLoan"] Moveable.fakeMutLoan
-attribute [docRule "SharedLoan"] Moveable.shrLoan
 attribute [docRule "CyclicMutableLoan"] Moveable.cyclicMutLoan
-attribute [docRule "Literal"] Copy.lit
+attribute [docRule "SharedLoan"] Moveable.shrLoan
 attribute [docRule "Var"] Copy.var
+attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
@@ -405,6 +444,8 @@ attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
 attribute [docRule "DeadMutableBorrow-Skip"] Copy.deadMutBorrowSkip
 attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
+attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
+attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
@@ -416,6 +457,7 @@ attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
+attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new

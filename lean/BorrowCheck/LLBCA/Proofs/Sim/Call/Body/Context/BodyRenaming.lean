@@ -247,9 +247,9 @@ theorem callee_directReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D)
     (h : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)

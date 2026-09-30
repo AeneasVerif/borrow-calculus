@@ -65,6 +65,20 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       v₀ = .shrLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
+  /-- Compat-ReservedBorrow -/
+  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+      {τ_p τ_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      Compat D (.mutBorrow β τ_f τ_p) τ →
+      Compat D v₀ τ
+  /-- Compat-ReservedLoan -/
+  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      Compat D τ_p τ_c →
+      Compat D τ_c τ_f →
+      Compat D τ_c τ →
+      Compat D v₀ τ
   /-- Compat-Bot: a bottom value is compatible with any type compatible with its inner type -/
   | bot : ∀ {D : DeclCtx} {v₀ τ' : Value} {τ : Value},
       v₀ = .bot τ →
@@ -81,11 +95,13 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D v₀ v₁
   /-- Compat-Cons-Adt: a constructor application is compatible with the folded ADT -/
   | consAdt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n αs τs υs →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      Compat D (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
@@ -102,6 +118,8 @@ attribute [docRule "SharedBorrow"] Compat.shrBorrow
 attribute [docRule "Box"] Compat.box
 attribute [docRule "MutableLoan"] Compat.mutLoan
 attribute [docRule "SharedLoan"] Compat.shrLoan
+attribute [docRule "ReservedBorrow"] Compat.resBorrow
+attribute [docRule "ReservedLoan"] Compat.resLoan
 attribute [docRule "Bot"] Compat.bot
 attribute [docRule "Adt"] Compat.adt
 attribute [docRule "Cons-Adt"] Compat.consAdt

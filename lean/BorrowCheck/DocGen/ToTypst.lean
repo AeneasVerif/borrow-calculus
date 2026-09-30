@@ -179,13 +179,16 @@ partial def mappedArgs
     if ← isProof arg then
       continue
     let (argFn, argArgs) := arg.getAppFnArgs
+    let optionalAdtLifetimes := entry.name == "avadt" && i == 3
     let explicitOptionalArgument :=
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
       (entry.name == "avbot" && i == 0) ||
-      (entry.name == "vadt" && i == 1)
+      optionalAdtLifetimes ||
+      (entry.name == "prawcyclicrepr" && i > 0)
     let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
-      pure s!"#psome(${← ppArg argArgs[1]!}$)"
+      let someArg := s!"#psome(${← ppArg argArgs[1]!}$)"
+      pure (if optionalAdtLifetimes then s!"({someArg})" else someArg)
     else if explicitOptionalArgument && argFn == ``Option.none then
       pure "#pnone"
     else if entry.argGrouped[i]?.getD false then
@@ -202,12 +205,21 @@ partial def ppTypst (e : Expr) : TypstM String := do
   | .fvar fid =>
     let decl ← fid.getDecl
     let ty ← whnf (← inferType e)
+    let uname := decl.userName.eraseMacroScopes.toString
+    let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
+    let listTy ← whnf (if ty.isAppOf ``Option then ty.getAppArgs[0]! else ty)
+    if listTy.isAppOf ``List then
+      if (← whnf listTy.getAppArgs[0]!).isAppOf ``Option then
+        let itemName :=
+          if base.endsWith "s'" then (base.dropEnd 2).toString ++ "'"
+          else if base.endsWith "s" then (base.dropEnd 1).toString
+          else base
+        let vector := s!"#ov(${translateName (Name.mkSimple itemName)}^?$)"
+        return if ty.isAppOf ``Option then s!"{vector}^?" else vector
     if ty.isAppOf ``Option then
       -- Optional values carry a `?` decoration in the reference. A binder that
       -- is *already* spelled with a trailing `?` (such as `n?`) must not gain a
       -- second one: strip it and let the decoration supply it.
-      let uname := decl.userName.eraseMacroScopes.toString
-      let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
       return s!"{translateName (Name.mkSimple base)}^?"
     return translateNameAux decl.userName (!ty.isAppOf ``List)
   | .lit (.natVal n) => return toString n
@@ -239,7 +251,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
         if xs.size == 2 then
           let constraintTy ← inferType xs[1]!
           let (constraintFn, constraintArgs) := constraintTy.getAppFnArgs
-          let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+          let name ← ppTypst xs[0]!
           if constraintFn == ``LT.lt &&
               constraintArgs[constraintArgs.size - 2]! == xs[0]! then
             let upper := constraintArgs[constraintArgs.size - 1]!
@@ -266,7 +278,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
          dropping the hypotheses they stand for; recursing lets each of those be
          picked up by the `isArrow` case above and rendered as an implication. -/
       return ← forallBoundedTelescope e (some 1) fun xs body => do
-        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        let name ← ppTypst xs[0]!
         return s!"forall {name}, {← ppTypst body}"
     let appFn := e.getAppFn
     if let .fvar _ := appFn then
@@ -397,7 +409,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- Set-builder `{x | p x}`: open the predicate's binder and render the body.
     if fn == ``Set.ofPred && args.size ≥ 2 && args[args.size - 1]!.isLambda then
       return ← lambdaBoundedTelescope args[args.size - 1]! 1 fun xs body => do
-        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        let name ← ppTypst xs[0]!
         return "{" ++ name ++ " | " ++ (← ppTypst body) ++ "}"
     -- Explicit notation takes precedence over the generic `s.field` display.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
@@ -418,12 +430,17 @@ partial def ppTypst (e : Expr) : TypstM String := do
       /- `some` is normally invisible: the reference writes lookup notation such
          as `Ω[x] = τ`, not `Ω[x] = some τ`. That only reads correctly when the
          left-hand side is itself reference notation (a `@[typst]` mapping or an
-         indexing). A bare structure projection such as `𝒟[Τ].forget` is
+         indexing). A bare structure projection such as `𝒟[Τ].move` is
          `Option`-valued in the reference too, so there the `some` must stay
-         (`Forgettable-Adt`). -/
+         (the moveability clause). -/
       let (rhsFn, rhsArgs) := rhs.getAppFnArgs
       if rhsFn == ``Option.some && !(← rendersAsNotation lhs) then
         return s!"{← ppTypst lhs} = #psome(${← ppTypst rhsArgs[1]!}$)"
+      if rhsFn == ``Option.none && !(← rendersAsNotation lhs) then
+        let listTy ← whnf rhsArgs[0]!
+        if listTy.isAppOf ``List then
+          if (← whnf listTy.getAppArgs[0]!).isAppOf ``Option then
+            return s!"{← ppTypst lhs} = #pnone"
       return s!"{← ppTypst lhs} = {← ppTypst rhs}"
     if fn == ``Ne then
       return s!"{← ppTypst args[1]!} != {← ppTypst args[2]!}"
@@ -434,7 +451,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
        `expandRuleRhs` for equation definitions), so a surviving `∧` must not be
        printed as the premise separator `quad`. -/
     if fn == ``And then
-      return s!"{← ppTypst args[0]!} and {← ppTypst args[1]!}"
+      return s!"{← ppGrouped args[0]!} and {← ppGrouped args[1]!}"
     if fn == ``Not then
       match args[0]!.eq? with
       | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
@@ -448,9 +465,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
       -- `∃ x, body`: open the binder(s) and render as `exists x, body`.
       if args.size ≥ 2 then
         return ← Lean.Meta.lambdaTelescope args[1]! fun xs body => do
-          let names ← xs.mapM fun x => do
-            return translateName (← x.fvarId!.getDecl).userName
+          let names ← xs.mapM ppTypst
           return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
+    -- A bare conversion function is passed to `List.map` in its equations.
+    if fn == `BorrowCheck.LLBCA.Value.toBC && args.isEmpty then
+      return "#kw(\"toBC\")"
     -- Mapped constant application
     if !fn.isAnonymous then
       match typstEntry? (← getEnv) fn with
@@ -471,12 +490,13 @@ partial def ppArg (e : Expr) : TypstM String := do
   let s ← ppTypst e
   if (← needsParens e) then return s!"({s})" else return s
 
-/-- Render `e` as an operand of a connective: a quantified body is parenthesized
-    so that its scope is unambiguous, as the reference writes it. -/
+/-- Group quantifiers, implications, and disjunctions used as connective operands
+    so that their scope is unambiguous. -/
 partial def ppGrouped (e : Expr) : TypstM String := do
+  let e := e.cleanupAnnotations
   let s ← ppTypst e
   let (fn, _) := e.getAppFnArgs
-  if fn == ``Exists then return s!"({s})" else return s
+  if e.isForall || fn == ``Exists || fn == ``Or then return s!"({s})" else return s
 
 end
 
@@ -571,10 +591,13 @@ def estWidth (s : String) : Nat :=
     ("#llbcValuesCompatible(", "layoutlayout"),
     ("#llbcCopy(", "copy"),
     ("#llbcMoveable(", "moveable"),
+    ("#poverwritable(", "overwritable"),
+    ("#loansOf(", "loans_of"),
     ("#llbcNoSharedBorrow(", "no_shared_borrow_for"),
     ("#llbcConsAnonList(", "consAnonList"),
     ("#jtollbc(", "toLLBC"),
     ("#llbcCallInit(", "init"),
+    ("#denvcall(", "init_stack"),
     ("#llbcDisjoint(", "disjoint")]
   textMacros.foldl (fun width (macroName, label) =>
     width + (s.splitOn macroName).length.pred * (label.length - 2))
@@ -585,6 +608,8 @@ def estWidth (s : String) : Nat :=
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
+#guard estWidth "#denvcall($f_d$, $sigma$, $vs$)" =
+  estWidth "#opaque($f_d$, $sigma$, $vs$)" + 8
 
 /-- Break only at top-level logical separators, preserving their order and scope. -/
 private def splitRhs (s : String) : Array String := Id.run do
@@ -658,8 +683,15 @@ structure RuleBody where
   premiseSlot : String
   conclSlot : String
 
-def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := do
-  let premiseContents ← premises.mapM ppTypst
+def renderRuleBody (premises : Array Expr) (concl : Expr)
+    (preserveEqualities : Bool := false) : TypstM RuleBody := do
+  let premiseContents ← premises.mapM fun premise => do
+    if preserveEqualities then
+      if let some (ty, lhs, rhs) := premise.eq? then
+        if ty.isConstOf ``Bool &&
+            (rhs.isAppOf ``Bool.and || rhs.isAppOf ``Bool.or) then
+          return s!"{← ppTypst lhs} = ({← ppTypst rhs})"
+    ppTypst premise
   let conclContent ← ppTypst concl
   let halfBudget := 32
   let fullBudget := 66
@@ -691,12 +723,13 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
   let info ← getConstInfo ctor
   forallTelescopeReducing info.type fun xs concl => do
     let (vars, premises) ← classifyBinders xs
+    let preserveEqualities := keepEqualities (← getEnv) ctor
     let (premises, concl) :=
-      if keepEqualities (← getEnv) ctor then
+      if preserveEqualities then
         (premises, concl)
       else
         substitutePass vars premises concl
-    return renderRuleTree ruleName (← renderRuleBody premises concl)
+    return renderRuleTree ruleName (← renderRuleBody premises concl preserveEqualities)
 
 /-- Choose which form of a leaf premise to render. `whnf` is needed to expose
     `∧`, `∃`, `ite` and `Decidable.rec` structure, but it also unfolds notations
@@ -978,8 +1011,8 @@ def renderEquationBlock (entry : EquationsEntry) : TypstM String := do
   return "#figure(\n[\n  #grid(columns: 1, align: left, row-gutter: 0.6em,\n" ++
     s!"{body},\n  )\n],\n  caption: [{entry.title}],\n)"
 
-/-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
-    judgement names to emit; each name must carry a `@[rules ...]` annotation. -/
+/-- Render the ordered judgements and definitions of each section.
+    Each name carries a `@[rules ...]` or `@[equations ...]` annotation. -/
 def renderBody (sections : List (String × List Name)) : TypstM String := do
   let entries := rulesExt.getState (← getEnv)
   let equations := equationsExt.getState (← getEnv)

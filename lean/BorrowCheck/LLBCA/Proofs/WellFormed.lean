@@ -52,45 +52,6 @@ theorem hiddenJustify {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
   · exact Or.inl ⟨hmode, hd⟩
   · exact (hiddenJustifyLive hex).imp (fun hd => ⟨hmode, hd⟩) id
 
-mutual
-/-- Well-formed values are convertible to BC: in particular they never carry the
-    degenerate ADT shape `Adt T ∅ true …`, which has no conversion rule. -/
-theorem Value.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} :
-    ∀ (v : Value), v.WellFormed D Δ Γ Α allowDead → v.ConsIndexed
-  | .lit _, _ => trivial
-  | .var _ _, _ => trivial
-  | .tuple vs, h => Values.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) vs h
-  | .mutLoan .., _ => trivial
-  | .mutBorrow _ _ _ _ v, h =>
-      Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h.2.2.1
-  | .deadMutBorrow .., _ => trivial
-  | .cyclicMutLoan .., _ => trivial
-  | .cyclicMutBorrow .., _ => trivial
-  | .virtualMutLoan .., _ => trivial
-  | .fakeMutLoan _ v, h =>
-      Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h
-  | .shrLoan _ _ _ v, h =>
-      Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h.2
-  | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
-  | .box v, h => Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h
-  | .adt _ _ _ _ _ vs, h => by
-      intro _
-      obtain ⟨_, _, _, _, _, hn, _⟩ := h.1
-      exact ⟨by simp [hn],
-        Values.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) vs h.2.1⟩
-  | .bot .., _ => trivial
-
-private theorem Values.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} :
-    ∀ (vs : List Value), Values.WellFormed D Δ Γ Α vs allowDead → Values.ConsIndexed vs
-  | [], _ => trivial
-  | v :: vs, h =>
-      ⟨Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h.1,
-        Values.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) vs h.2⟩
-end
-
 theorem Values.AllValidLifetimes.get {Γ : LftCtx} {vs : List Value}
     (h : Values.AllValidLifetimes Γ vs) (i : Nat)
     (hi : i < vs.length) :
@@ -172,6 +133,10 @@ def Value.alphaAt : BC.LftSet → Value → PathElems → BC.LftSet
   | Α, .bot (some v) _, .bot :: P => Value.alphaAt Α v P
   | Α, .virtualMutLoan _ _ v _ _, .loan :: P => Value.alphaAt Α v P
   | Α, .fakeMutLoan _ v, .loan :: P => Value.alphaAt Α v P
+  | _, .resLoan _ _ _ _ _ v _ _ _ _ _, .loan :: P => Value.alphaAt ∅ v P
+  | Α, .activatedResLoan _ _ _ _ _ v, .loan :: P => Value.alphaAt Α v P
+  | Α, .activatedResBorrow _ _ _ _ v, .loan :: P => Value.alphaAt Α v P
+  | _, .cyclicResLoan _ _ _ _ _ _ v, .loan :: P => Value.alphaAt ∅ v P
   | Α, .shrLoan vis _ α v, .loan :: P =>
       Value.alphaAt (if vis then insert α Α else Α) v P
   | Α, .tuple vs, .field i :: P =>
@@ -260,6 +225,18 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
             · exact Or.inl ⟨rfl, hdead.2⟩
             · exact Or.inr hex
         | shrBorrow _ _ _ _ _ _ => exact hwf
+        | resLoan =>
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            exact ⟨ha, hb, hab, ih hc (by simp at hsize; omega),
+              hcp, hpf, hs, hh, hvis, hp, hf, hts⟩
+        | resBorrow => exact hwf
+        | activatedResLoan =>
+            exact ⟨hwf.1, hwf.2.1, ih hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.1, ih hwf.2.1 (by simp at hsize; omega), hwf.2.2⟩
+        | cyclicResLoan =>
+            exact hwf
+        | cyclicResBorrow => exact hwf
         | deadShrBorrow _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -280,7 +257,7 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
             | some w =>
                 exact ⟨hwf.1, hwf.2.1, ih hwf.2.2.1 (by simp_all; omega),
                   hwf.2.2.2⟩
-        | adt T n? cons αs τs vs =>
+        | adt T index cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
             obtain ⟨hshape, hvs, hwfa⟩ := hwf
             have listKey : ∀ vs : List Value,
@@ -385,6 +362,15 @@ private theorem Value.WellFormed.read_at_true {Δ : TyVarCtx} {Γ : LftCtx}
       subst hP
       simp only [Value.WellFormed] at hwf
       simpa only [Value.alphaAt] using ih hwf
+  | resLoan hv hP _ ih | cyclicResLoan hv hP _ ih =>
+      subst hv; subst hP
+      simpa only [Value.alphaAt] using ih hwf.2.2.2.1
+  | activatedResLoan hv hP _ ih =>
+      subst hv; subst hP
+      simpa only [Value.alphaAt] using ih hwf.2.2.1
+  | activatedResBorrow hv hP _ ih =>
+      subst hv; subst hP
+      simpa only [Value.alphaAt] using ih hwf.2.1
   | bot hv hP _ ih =>
       subst hv
       subst hP
@@ -496,6 +482,11 @@ theorem Value.alphaAt_append {v r : Value} {P : PathElems}
       subst hv
       subst hP
       exact ih
+  | resLoan hv hP _ ih | activatedResLoan hv hP _ ih
+  | activatedResBorrow hv hP _ ih | cyclicResLoan hv hP _ ih =>
+      intro Α Q
+      subst hv; subst hP
+      exact ih
   | bot hv hP _ ih =>
       intro Α Q
       subst hv
@@ -562,6 +553,12 @@ theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
   | fakeMutLoan hv _ _ ih =>
       subst hv
       exact ih (by simpa only [Value.Frozen] using hfrozen.2)
+  | resLoan hv _ _ ih =>
+      subst hv
+      exact ih hfrozen.2.2.2.2.1
+  | activatedResLoan hv _ _ ih | activatedResBorrow hv _ _ ih | cyclicResLoan hv _ _ ih =>
+      subst hv
+      exact ih hfrozen.2.2.1
   | bot hv _ _ ih =>
       subst hv
       exact ih (by simpa only [Value.Frozen] using hfrozen)
@@ -579,7 +576,7 @@ theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
       exact ih
-        (Values.Frozen.get (by simpa only [Value.Frozen] using hfrozen.2.2) _ hi)
+        (Values.Frozen.get (by simpa only [Value.Frozen] using hfrozen.1) _ hi)
 
 /-- The environment-level descent index: the index `Value.alphaAt` reaches at
     `π.projs` inside the binding `π.pos` names, started from `∅` — the index at
@@ -653,6 +650,12 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
       subst he0
       simp only [Value.AllValidLifetimes] at hal
       exact ih hal.2
+  | resLoan hv _ _ ih =>
+      subst hv
+      exact ih hal.2.2.2.2.1
+  | activatedResLoan hv _ _ ih | activatedResBorrow hv _ _ ih | cyclicResLoan hv _ _ ih =>
+      subst hv
+      exact ih hal.2.2.1
   | bot he0 _ _ ih =>
       subst he0
       simp only [Value.AllValidLifetimes] at hal
@@ -667,12 +670,13 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
       exact ih (Values.AllValidLifetimes.get hal _ hi)
-  | fieldAdt he0 hlookup _ _ ih =>
+  | @fieldAdt v v' child T n cons αs? τs vs i projs tail he0 hlookup hprojs hread ih =>
       subst he0
-      simp only [Value.AllValidLifetimes] at hal
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
-      exact ih (Values.AllValidLifetimes.get hal.2.2 _ hi)
+      cases αs? with
+      | none => exact ih (Values.AllValidLifetimes.get hal _ hi)
+      | some αs => exact ih (Values.AllValidLifetimes.get hal.2.2 _ hi)
 
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
@@ -730,8 +734,7 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet} {v : Val
     {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ' Α v τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v, hto, hsub.mono hΓΓ'⟩
+  exact BC.Subtype.mono hΓΓ' h
 
 /-- **Retargeting the enclosing shared-loan set of a typing.** `HasType` is a
     single BC subtyping derivation at `Α`, so it retargets with it. -/
@@ -740,8 +743,7 @@ theorem HasType.retarget_alpha {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.LftSet
     (h : HasType D Δ Γ Α v τ)
     (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
     HasType D Δ Γ Α' v τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v, hto, BC.Subtype.retarget_alpha hsub hΑ⟩
+  exact BC.Subtype.retarget_alpha h hΑ
 
 /-- **Relaxing the enclosing shared-loan set of a typing upwards.** The special
     case of `HasType.retarget_alpha` in which no lifetime is dropped. -/
@@ -757,17 +759,12 @@ theorem HasType.relax_alpha {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.LftSet}
     `target`. This is the shape every end-transform takes — the rewritten value
     is a BC subtype of the value it replaces — so it is what carries
     `Value.WellFormed`'s `HasType` conjuncts through a write. -/
-theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α Α₀ : BC.LftSet}
-    {allowDead : Bool} {source target : Value} {τ : BC.Value}
-    (hwfTarget : target.WellFormed D Δ Γ Α₀ allowDead)
+theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {source target : Value} {τ : BC.Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
     (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨target.toBC,
-    ToBC.total (v := target)
-      (Value.WellFormed.consIndexed _ hwfTarget),
-    BC.Subtype.trans (by simpa [hto.toBC_eq] using hback.of_empty_alpha) hsub⟩
+    HasType D Δ Γ Α target τ :=
+  BC.Subtype.trans hback.of_empty_alpha h
 
 /-- **Retargeting the enclosing shared-loan set** for LLBCα forgettability: the
     exact counterpart of `BC.Forgettable.change_alpha`, and the primitive from
@@ -817,14 +814,24 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case adt => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoanLeft => intros; trivial
+  case activatedResBorrowLeft => intros; trivial
+  case activatedResLoanRight => intros; trivial
+  case activatedResBorrowRight => intros; trivial
   case lit =>
     intros
     rename_i hv _ _
     exact .lit hv
   case var =>
     intros
-    rename_i hv hconstraint hmono _ _
-    exact .var hv hconstraint hmono
+    rename_i hv hconstraint _ _
+    exact .var hv hconstraint
   case tuple =>
     intros
     rename_i hv _ ih Α'' hΑ''
@@ -832,8 +839,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case mutBorrow =>
     -- `Forgettable-MutableBorrow` resets the index, so its premises are reused
     intros
-    rename_i hv hto hsub hinner _ _ _
-    exact .mutBorrow hv hto hsub hinner
+    rename_i hv hsub hinner _ _ _
+    exact .mutBorrow hv hsub hinner
   case deadMutBorrow =>
     intros
     rename_i hv hbc _ hΑ''
@@ -878,15 +885,41 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intros
     rename_i hv _ _
     exact .deadShrBorrow hv
+  case resLoan =>
+    intros
+    rename_i hv ht hf hbc ih Α'' hΑ''
+    exact .resLoan hv ht hf (hbc.change_alpha hΑ'')
+  case resBorrow =>
+    intros
+    rename_i hv hf Α'' hΑ''
+    exact .resBorrow hv (hf.change_alpha hΑ'')
+  case activatedResLoan =>
+    intros
+    rename_i hv hf hi ih Α'' hΑ''
+    exact .activatedResLoan hv (hf.change_alpha hΑ'') (ih Α'' hΑ'')
+  case activatedResBorrow =>
+    intros
+    rename_i hv hf hi ih Α'' hΑ''
+    exact .activatedResBorrow hv (hf.change_alpha hΑ'') (ih Α'' hΑ'')
+  case cyclicResLoan =>
+    intros
+    rename_i hv hf Α'' hΑ''
+    exact .cyclicResLoan hv (hf.change_alpha hΑ'')
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hf Α'' hΑ''
+    exact .cyclicResBorrow hv (hf.change_alpha hΑ'')
   case box =>
     intros
-    rename_i hv _ ih Α'' hΑ''
-    exact .box hv (ih Α'' hΑ'')
+    rename_i hv _ ih Α'' _
+    exact .box hv (ih Α'' (fun _ _ => Or.inl rfl))
   case adt =>
     intros
-    rename_i hv hd hlenα hlenτ hidx hm hlenvs hclause _ ih Α'' hΑ''
-    exact .adt hv hd hlenα hlenτ hidx hm hlenvs
-      (fun hc => (hclause hc).change_alpha hΑ'')
+    rename_i hv hd hshape hlenτ hm hlenvs hclause _ ih Α'' hΑ''
+    exact .adt hv hd hshape hlenτ hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.change_alpha hΑ''⟩)
       (fun k hk => ih k hk Α'' hΑ'')
   case bot =>
     intros
@@ -974,6 +1007,20 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ',
               hwf.2.2.2.1, hwf.2.2.2.2⟩
         | mutBorrow _ _ _ _ w => exact hwf
+        | resLoan =>
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            exact ⟨ha, hb, hab, hc, hcp, hpf, hs.retarget_alpha hΑ',
+              hh, hvis, hp, hf, hts⟩
+        | resBorrow => exact hwf
+        | activatedResLoan =>
+            exact ⟨hwf.1, hwf.2.1,
+              ih hwf.2.2.1 hΑ (by simp at hsize; omega), hwf.2.2.2.retarget_alpha hΑ'⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.1, ih hwf.2.1 hΑ (by simp at hsize; omega),
+              hwf.2.2.retarget_alpha hΑ'⟩
+        | cyclicResLoan =>
+            exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ', hwf.2.2.2⟩
+        | cyclicResBorrow => exact hwf
         | deadMutBorrow _ _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -1048,7 +1095,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   ih hwf.2.2.1 hΑ (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
-            obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
                 sizeOf vs < n + 1 →
@@ -1063,9 +1110,9 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            refine ⟨⟨T_d, hd, hα, hτ, ?_⟩, listKey vs hvs hvsSize, hwfa⟩
-            obtain ⟨m, hm, hmlt, hrest⟩ := hmatch
-            refine ⟨m, hm, hmlt, fun τf hτf => ?_⟩
+            refine ⟨⟨T_d, hd, hshape, hα, hτ, ?_⟩, listKey vs hvs hvsSize, hwfa⟩
+            obtain ⟨hmlt, hrest⟩ := hmatch
+            refine ⟨hmlt, fun τf hτf => ?_⟩
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
             exact ⟨hlen, hcompat,
               fun hc k hk hk' => (htype hc k hk hk').retarget_alpha hΑ'⟩
@@ -1183,18 +1230,28 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case adt => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoanLeft => intros; trivial
+  case activatedResBorrowLeft => intros; trivial
+  case activatedResLoanRight => intros; trivial
+  case activatedResBorrowRight => intros; trivial
   case lit =>
     intros
     exact .lit (by assumption)
   case var =>
     intros
-    exact .var (by assumption) (by assumption) (by assumption)
+    exact .var (by assumption) (by assumption)
   case tuple =>
     intros
     exact .tuple (by assumption) (by aesop)
   case mutBorrow =>
     intros
-    exact .mutBorrow (by assumption) (by assumption)
+    exact .mutBorrow (by assumption)
       ((by assumption : BC.Subtype _ _ _ _ _ _).mono (hΓΓ'.kill _))
       (by assumption)
   case deadMutBorrow =>
@@ -1243,12 +1300,38 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .box (by assumption) (by assumption)
   case adt =>
     intros
-    rename_i he hd hlenβ hlenτ' hidx hm hlenvs hclause _ ih
-    exact .adt he hd hlenβ hlenτ' hidx hm hlenvs
-      (fun hc => (hclause hc).mono hΓΓ') ih
+    rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih
+    exact .adt he hd hshape hlenτ' hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.mono hΓΓ'⟩) ih
   case bot =>
     intros
     exact .bot (by assumption)
+  case resLoan =>
+    intros
+    rename_i hv ht hi hf ih
+    exact .resLoan hv (ht.mono (hΓΓ'.kill _)) ih (hf.mono hΓΓ')
+  case resBorrow =>
+    intros
+    rename_i hv hf
+    exact .resBorrow hv (hf.mono hΓΓ')
+  case activatedResLoan =>
+    intros
+    rename_i hv hf hi ih
+    exact .activatedResLoan hv (hf.mono hΓΓ') ih
+  case activatedResBorrow =>
+    intros
+    rename_i hv hf hi ih
+    exact .activatedResBorrow hv (hf.mono hΓΓ') ih
+  case cyclicResLoan =>
+    intros
+    rename_i hv hf
+    exact .cyclicResLoan hv (hf.mono hΓΓ')
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hf
+    exact .cyclicResBorrow hv (hf.mono hΓΓ')
 
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
 private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
@@ -1271,6 +1354,12 @@ private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
   | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | shrBorrow α τ ih
   | mutLoan α τ ih
   | shrLoan α τ ih =>
@@ -1284,10 +1373,9 @@ private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
   | adt _ αs τs ihs =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihs τ hτ (h.2 τ hτ)⟩
-  | cons _ _ αs τs υs ihτ ihυ =>
+  | cons _ _ τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihτ τ hτ (h.2.1 τ hτ),
-        fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)⟩
+      exact fun υ hυ => ihυ υ hυ (h υ hυ)
 
 /-- Frozen LLBCα values remain frozen when the frozen set grows. -/
 theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
@@ -1371,6 +1459,36 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
         | fakeMutLoan _ v
         | shrLoan _ _ v =>
             exact ⟨hopt h.1, ih h.2 (by simp_all; omega)⟩
+        | resLoan =>
+            obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
+            exact ⟨hΓΓ' ha₀, hopt ha, hΓΓ' hb₀, hopt hb,
+              ih hc (by simp at hsize; omega),
+              BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hf,
+              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+        | resBorrow =>
+            obtain ⟨ha₀, ha, hb₀, hb, hp, hf, hs⟩ := h
+            exact ⟨hΓΓ' ha₀, hΓΓ' ha, hΓΓ' hb₀, hopt hb,
+              BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hf,
+              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+        | activatedResLoan =>
+            obtain ⟨ha, hb, hv, hp, hc, hf⟩ := h
+            exact ⟨hopt ha, hopt hb, ih hv (by simp at hsize; omega),
+              BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hc,
+              BCValueAllFrozenDeep.mono hΓΓ' hf⟩
+        | activatedResBorrow =>
+            obtain ⟨ha, hb, hv, hp, hf⟩ := h
+            exact ⟨hopt ha, hopt hb, ih hv (by simp at hsize; omega),
+              BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hf⟩
+        | cyclicResLoan =>
+            obtain ⟨hb₀, hb, hc, hf, hs⟩ := h
+            exact ⟨hΓΓ' hb₀, hΓΓ' hb, ih hc (by simp at hsize; omega),
+              BCValueAllFrozenDeep.mono hΓΓ' hf,
+              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
+        | cyclicResBorrow =>
+            obtain ⟨hb₀, hb, hf, hp, hs⟩ := h
+            exact ⟨hΓΓ' hb₀, hopt hb,
+              BCValueAllFrozenDeep.mono hΓΓ' hf, BCValueAllFrozenDeep.mono hΓΓ' hp,
+              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
         | shrBorrow _ _ _ _ _ _ =>
             exact ⟨hΓΓ' h.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
@@ -1418,11 +1536,13 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
                   intro h hsize
                   exact ⟨ih h.1 (by simp at hsize; omega),
                     ihTail h.2 (by simp at hsize ⊢; omega)⟩
-            refine ⟨fun α hα => hopt (h.1 α hα),
-              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.2.1 τ hτ),
-              listKey vs h.2.2 ?_⟩
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega
+            refine ⟨listKey vs h.1 ?_, ?_⟩
+            · simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            · intro hc
+              obtain ⟨αs, hsome, hlfts, htypes⟩ := h.2 hc
+              exact ⟨αs, hsome, fun α hα => hopt (hlfts α hα),
+                fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ)⟩
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- Value well-formedness is preserved by lifetime-context weakening.
@@ -1462,7 +1582,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨τ, hlookup,
               ih (fun h => absurd h (by simp)) hwfInner (by simp_all; omega),
               htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
-              fun inside hinside => (hforget inside hinside).mono hΓΓ'⟩
+              fun hconstraint => (hforget hconstraint).mono hΓΓ'⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
@@ -1486,6 +1606,29 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
         | mutBorrow _ _ _ _ v =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1,
               ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
+        | resLoan =>
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
+              ih hDeadBack hc (by simp at hsize; omega), hcp, hpf, hs.mono hΓΓ',
+              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
+                (hh hv).2.2.mono hΓΓ'⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+        | resBorrow =>
+            obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
+            exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
+              fun hr => hΓΓ'.lftDead (hres hr), hs.mono hΓΓ', hc, hp, hf, hts⟩
+        | activatedResLoan =>
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
+              ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.mono hΓΓ'⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.1, ih hDeadBack hwf.2.1 (by simp at hsize; omega),
+              hwf.2.2.mono hΓΓ'⟩
+        | cyclicResLoan =>
+            exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
+              hwf.2.2.1.mono hΓΓ',
+              ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
+              hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2⟩
+        | cyclicResBorrow =>
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ', hwf.2.2.2⟩
         | deadMutBorrow _ _ _ vopt =>
             cases vopt with
             | none =>
@@ -1564,7 +1707,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                   ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
-            obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
                 sizeOf vs < n + 1 →
@@ -1581,10 +1724,10 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            refine ⟨⟨T_d, hd, hα, hτ, ?_⟩,
+            refine ⟨⟨T_d, hd, hshape, hα, hτ, ?_⟩,
               listKey vs hvs hvsSize, hwfa⟩
-            obtain ⟨m, hm, hmlt, hrest⟩ := hmatch
-            refine ⟨m, hm, hmlt, fun τf hτf => ?_⟩
+            obtain ⟨hmlt, hrest⟩ := hmatch
+            refine ⟨hmlt, fun τf hτf => ?_⟩
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
             exact ⟨hlen, hcompat,
               fun hc k hk hk' => (htype hc k hk hk').mono hΓΓ'⟩
@@ -1678,6 +1821,21 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .mutLoan hv (hΓΓ'.lftLe hα) hmem (hshared.mono hΓΓ')
   | cyclicMutLoan hv hmem hshared =>
       exact .cyclicMutLoan hv hmem (hshared.mono hΓΓ')
+  | resLoan hv ha hb hp hi hmem hs ih =>
+      exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
+        (ih hΓΓ') hmem (hs.mono hΓΓ')
+  | resBorrow hv ha hb hmem hf hs =>
+      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem hf (hs.mono hΓΓ')
+  | cyclicResLoan hv hb hmem hs =>
+      exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hs.mono hΓΓ')
+  | cyclicResBorrow hv ht hb hmem hf hc =>
+      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem hf (hc.mono hΓΓ')
+  | activatedResLoan hv ht hd hp hc hi ih =>
+      exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp (hc.mono hΓΓ') (ih hΓΓ')
+  | activatedResBorrow hv ht hi ih =>
+      exact .activatedResBorrow hv ht (ih hΓΓ')
+  | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hΓΓ')
+  | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hΓΓ')
   | virtualMutLoan hv hα hmem hshared =>
       exact .virtualMutLoan hv (hΓΓ'.lftLe hα) hmem (hshared.mono hΓΓ')
   | fakeMutLoan hv hτ hα _ ih =>
@@ -1701,106 +1859,15 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .mutBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
   | shrBorrowDeadRight hτ hdead hcompat =>
       exact .shrBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
-  | adt hv hτ hd hcompat hidx hm hfield hlen _ ih =>
-      exact .adt hv hτ hd hcompat hidx hm hfield hlen
+  | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
+      exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf (ih hΓΓ')
+  | resBorrowDeadRight hτ hinner ih =>
+      exact .resBorrowDeadRight hτ (ih hΓΓ')
+  | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
+      exact .adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen
         (fun k hk hk' => ih k hk hk' hΓΓ')
-  | cons hv hτ hcompat hlen _ ih =>
-      exact .cons hv hτ hcompat hlen (fun k hk => ih k hk hΓΓ')
-
-mutual
-/-- A well-formed value satisfies the deep convertibility invariant: the fields of an
-    ADT are well formed whatever its `cons` flag. -/
-theorem Value.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead : Bool} :
-    ∀ (v : Value), v.WellFormed D Δ Γ Α allowDead → v.ConsIndexedDeep
-  | .lit _, _ => trivial
-  | .var _ _, _ => trivial
-  | .tuple vs, h => Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h
-  | .mutLoan .., _ => trivial
-  | .mutBorrow _ _ _ _ v, h =>
-      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.2.2.1
-  | .deadMutBorrow .., _ => trivial
-  | .cyclicMutLoan .., _ => trivial
-  | .cyclicMutBorrow _ _ _ _ v, h =>
-      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.2.2.2.1
-  | .virtualMutLoan _ _ v _ _, h =>
-      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.1
-  | .fakeMutLoan _ v, h =>
-      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
-  | .shrLoan _ _ _ v, h =>
-      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.2
-  | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
-  | .box v, h => Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
-  | .adt _ _ _ _ _ vs, h => by
-      show (_ = true → _) ∧ Values.ConsIndexedDeep vs
-      obtain ⟨_, _, _, _, _, hn, _⟩ := h.1
-      exact ⟨fun _ => by simp [hn],
-        Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2.1⟩
-  | .bot .., _ => trivial
-
-private theorem Values.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} :
-    ∀ (vs : List Value), Values.WellFormed D Δ Γ Α vs allowDead → Values.ConsIndexedDeep vs
-  | [], _ => trivial
-  | v :: vs, h =>
-      ⟨Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.1,
-        Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2⟩
-end
-
-/-- Ordinary subtyping preserves the deep convertibility invariant.
-
-    The interesting case is `Subtype-Adt`: its `cons' ⇒ isSome(n^?)` premise supplies
-    the target's constructor index, and its field premises supply the fields by
-    induction. Because `Value.ConsIndexedDeep` constrains the fields whatever the
-    `cons` flag, the induction hypothesis applies even across a fold/unfold step, which
-    is what lets the statement pass through `Subtype-Trans`. -/
-theorem Subtype.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype D Δ Γ Α Λ v v') (hv : v.ConsIndexedDeep) : v'.ConsIndexedDeep := by
-  revert hv
-  apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ v v' _ => v.ConsIndexedDeep → v'.ConsIndexedDeep)
-    (motive_2 := fun _ _ _ _ => True)
-  case adt =>
-    intro _ Λ' v v' T n? cons cons' αs αs' τs τs' vs vs'
-      hv hv' hsub hlen hsubs htyped hcons ih hdeep
-    subst v
-    subst v'
-    exact ⟨hcons, Values.ConsIndexedDeep.of_get vs' (fun k hk =>
-      ih k (by omega) (Values.ConsIndexedDeep.get hdeep.2 k (by omega)))⟩
-  case tuple =>
-    intro _ _ v v' vs vs' hv hv' hlen _ ih hdeep
-    subst v; subst v'
-    exact Values.ConsIndexedDeep.of_get vs' (fun k hk =>
-      ih k (by omega) (Values.ConsIndexedDeep.get hdeep k (by omega)))
-  case virtualMutLoanDeadLeft =>
-    intro _ Λ' v v' v_inner α₀ α τ_f τ_seq vl
-      hv hdead hlen hfirst hlast _ _ ih hdeep
-    subst v
-    subst hlast
-    -- walk the chain from its first element, which is the payload
-    have hc : (τ_f :: τ_seq).length = τ_seq.length + 1 := rfl
-    have key : ∀ i (hi : i < vl.length), vl[i].ConsIndexedDeep := by
-      intro i
-      induction i with
-      | zero => intro _; rw [hfirst]; exact hdeep
-      | succ i ihi =>
-          intro hi
-          exact ih i (by omega) (ihi (by omega))
-    exact key (τ_seq.length + 1) (by omega)
-  all_goals (intros; subst_vars; first
-    | trivial
-    | assumption
-    | simp_all [Value.ConsIndexedDeep])
-
-/-- Ordinary subtyping keeps a well-formed value convertible to BC. -/
-private theorem Subtype.consIndexed {Δ : TyVarCtx} {Γ : LftCtx} {Α Α₀ : BC.LftSet}
-    {Λ : Finset LoanId} {allowDead : Bool} {v v' : Value}
-    (hsub : Subtype D Δ Γ Α Λ v v') (hwf : v.WellFormed D Δ Γ Α₀ allowDead) :
-    v'.ConsIndexed :=
-  Value.ConsIndexedDeep.toConsIndexed _
-    (hsub.consIndexedDeep (Value.WellFormed.consIndexedDeep _ hwf))
+  | cons hv hτ hlenτ hcompat hlen _ ih =>
+      exact .cons hv hτ hlenτ hcompat hlen (fun k hk => ih k hk hΓΓ')
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
@@ -1885,8 +1952,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst_vars
     trivial
   case virtualMutLoan =>
-    intro _ Λ v v' v_inner v'_inner α₀ α β τ_f τ_v
-      τs τs' hv hv' hα hprefix hinner hseq hto hbase
+    intro _ Λ v v' v_inner v'_inner α₀ α β τ_f
+      τs τs' hv hv' hα hprefix hinner hseq hbase
       hforget ih _ h
     subst v
     subst v'
@@ -1943,7 +2010,7 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
   case adt =>
     intros
-    rename_i hv hv' _ hlen _ _ _ ih h
+    rename_i hv hv' _ _ _ _ _ hlen _ _ ih h
     subst hv
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h
@@ -1972,8 +2039,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst v'
     exact h
   case virtualMutLoanRight =>
-    intro _ Λ v v' v_inner v'_inner α τ_f τ_v τs
-      hv hv' hlive hinner hforget hto hbase hseq ih _ h
+    intro _ Λ v v' v_inner v'_inner α τ_f τs
+      hv hv' hlive hinner hforget hbase hseq ih _ h
     subst v
     subst v'
     exact ih h
@@ -1989,6 +2056,51 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst v'
     exact ih h
   case lit => intros; trivial
+  case resLoan =>
+    intros
+    subst_vars
+    apply_assumption
+    assumption
+  case resBorrow => intros; subst_vars; trivial
+  case cyclicResLoan =>
+    intros
+    subst_vars
+    assumption
+  case cyclicResBorrow => intros; subst_vars; trivial
+  case activatedResLoan =>
+    intros
+    subst_vars
+    apply_assumption
+    assumption
+  case activatedResBorrow =>
+    intros
+    subst_vars
+    apply_assumption
+    assumption
+  case activatedResLoanLeft =>
+    intros
+    subst_vars
+    apply_assumption
+    assumption
+  case activatedResBorrowLeft =>
+    intros
+    subst_vars
+    apply_assumption
+    assumption
+  case activatedResLoanRight =>
+    intros
+    subst_vars
+    assumption
+  case activatedResBorrowRight =>
+    intros
+    subst_vars
+    assumption
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
@@ -2060,8 +2172,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible wraps the loan's latest future view in a BC
-               mutable loan; ToBc-MutLoan-Hidden exposes that view directly. Both
+            /- `toBC`'s visible-ML case wraps the loan's latest future view in a BC
+               mutable loan; `toBC`'s hidden-ML case exposes that view directly. Both
                images are well formed for the same reason. -/
             have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
@@ -2075,10 +2187,9 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
                 exact hlatest
         | mutBorrow ℓ α₀ α τ_p v =>
-            obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.1
+            have hcompat := hwf.2.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
             refine ⟨?_, hwf.2.2.2, ih hwf.2.2.1 (by simp_all; omega)⟩
-            rw [hto.toBC_eq]
             exact hcompat.symm
         | deadMutBorrow α τ_p τ_c v_inner =>
             cases v_inner with
@@ -2120,8 +2231,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
               omega)
         | shrLoan vis ℓ α v =>
-            /- ToBc-SharedLoan-Visible wraps the converted content in a BC shared
-               loan; ToBc-SharedLoan-Hidden exposes that content directly. Both
+            /- `toBC`'s visible-SL case wraps the converted content in a BC shared
+               loan; `toBC`'s hidden-SL case exposes that content directly. Both
                images are well formed for the same reason. -/
             have hinner : BC.Value.WellFormed D Δ.toBC v.toBC :=
               ih hwf.2 (by
@@ -2137,6 +2248,52 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
             exact hwf.2.2.2
+        | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            have hlatest : (latestFuture τ_f τs).WellFormed D Δ.toBC := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+              · rw [heq]; exact hf
+              · exact hts _ hmem
+            cases res with
+            | false =>
+                cases vis with
+                | false => simpa only [Value.toBC] using hlatest
+                | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlatest
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed]
+                have hfl := BC.Compat.ofShape hf hlatest hs.latestFuture_shape.symm
+                exact ⟨hcp.symm, hpf.trans hfl, hp, ih hc (by simp at hsize; omega), hlatest⟩
+        | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+            obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
+            have hlatest : (latestFuture τ_p τs).WellFormed D Δ.toBC := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
+              · rw [heq]; exact hp
+              · exact hts _ hmem
+            cases res with
+            | false =>
+                simp only [Value.toBC, BC.Value.WellFormed]
+                exact ⟨hc.symm, hf, hlatest⟩
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed]
+                exact ⟨hc, hlatest, hf⟩
+        | activatedResLoan =>
+            simpa only [Value.toBC] using hwf.2.1
+        | activatedResBorrow =>
+            simpa only [Value.toBC] using hwf.1
+        | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+            have hlatest : (latestFuture τ_f τs).WellFormed D Δ.toBC := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+              · rw [heq]; exact hwf.2.2.2.2.2.1
+              · exact hwf.2.2.2.2.2.2 _ hmem
+            cases vis with
+            | false => simpa only [Value.toBC] using hlatest
+            | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlatest
+        | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+            simp only [Value.toBC, BC.Value.WellFormed]
+            refine ⟨hwf.2.1, hwf.2.2.2.1, ?_⟩
+            rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
+            · rw [heq]; exact hwf.2.2.2.2.1
+            · exact hwf.2.2.2.2.2 _ hmem
         | deadShrBorrow α τ v_inner =>
             cases v_inner with
             | none =>
@@ -2160,7 +2317,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.bot_iff]
                 exact hwf.2.2.2
         | adt T n? cons αs τs vs =>
-            obtain ⟨⟨T_d, hd, hlenα, hlenτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have hfields : ∀ k (hk : k < vs.length),
                 BC.Value.WellFormed D Δ.toBC vs[k].toBC := by
               intro k hk
@@ -2168,31 +2325,31 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            match hn : n?, hc : cons with
-            | some m, true =>
-                subst hn; subst hc
-                obtain ⟨m', hm', hmlt, hrest⟩ := hmatch
-                injection hm' with hm'
-                subst hm'
+            cases cons with
+            | true =>
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hmatch
+                obtain ⟨hmlt, hrest⟩ := hmatch
                 obtain ⟨hlenf, hcompat, _⟩ := hrest _ rfl
                 simp only [Value.toBC]
                 refine BC.Value.WellFormed.cons_iff.mpr
-                  ⟨hwfa, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
+                  ⟨hwfa, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
-                  obtain ⟨τ_v, hto, hc⟩ := hcompat k hk' (by omega)
-                  simpa only [List.getElem_map, hto.toBC_eq] using hc.symm
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map] using hc.symm
                 · intro υ hυ
                   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
                   exact hfields k hk
-            | some m, false =>
-                subst hn; subst hc
-                simpa only [Value.toBC] using hwfa
-            | none, _ =>
-                subst hn
-                simpa only [Value.toBC] using hwfa
+            | false =>
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormed.adt_iff]
+                    exact ⟨⟨T_d, hd, (hlenα αs rfl).symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 
@@ -2203,8 +2360,7 @@ theorem CompatType.wellFormed_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hcompat : CompatType D v τ) :
     BC.Value.WellFormed D Δ.toBC τ := by
-  obtain ⟨τ_v, hto, hc⟩ := hcompat
-  exact (BC.Compat.wellFormed_iff hD hc).mp (hto.toBC_eq ▸ hwf.toBC)
+  exact (BC.Compat.wellFormed_iff hD hcompat).mp hwf.toBC
 
 /-! ### Inversion of `Value.WellFormed` at the value shapes carrying an optional
 hidden value, where the predicate branches on that option. -/
@@ -2286,7 +2442,9 @@ this projection instead. -/
 
 mutual
 
-/-- Every BC type embedded in an LLBCα value is well formed. -/
+/-- Lifetime-context-independent structural information from value WF:
+    embedded BC types are well formed, and ADTs retain their cons/list shape,
+    declared arities, and layout compatibility. -/
 def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .lit _ => True
   | .var name v =>
@@ -2324,15 +2482,38 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .deadShrBorrow _ τ none => BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow _ τ (some v) =>
       BC.Value.WellFormed D Δ.toBC τ ∧ v.BCWellFormed D Δ
+  | v@(.resLoan _ _ _ _ τ_p v_c _ _ _ τ_f τs) =>
+      v.toBC.WellFormed D Δ.toBC ∧ v_c.BCWellFormed D Δ ∧
+      CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
+      τ_p.WellFormed D Δ.toBC ∧ τ_f.WellFormed D Δ.toBC ∧
+      ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
+  | v@(.resBorrow _ _ _ _ τ_p τs _ _ τ_f) =>
+      v.toBC.WellFormed D Δ.toBC ∧
+      τ_p.WellFormed D Δ.toBC ∧ τ_f.WellFormed D Δ.toBC ∧
+      ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
+  | v@(.activatedResLoan _ _ _ _ _ v_l) =>
+      v.toBC.WellFormed D Δ.toBC ∧ v_l.BCWellFormed D Δ
+  | v@(.activatedResBorrow _ _ _ _ v_b) =>
+      v.toBC.WellFormed D Δ.toBC ∧ v_b.BCWellFormed D Δ
+  | v@(.cyclicResLoan _ _ _ _ τ_f τs v_c) =>
+      v.toBC.WellFormed D Δ.toBC ∧ v_c.BCWellFormed D Δ ∧
+      τ_f.WellFormed D Δ.toBC ∧ ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
+  | v@(.cyclicResBorrow _ _ _ τ_f τ_p τs) =>
+      v.toBC.WellFormed D Δ.toBC ∧
+      τ_f.WellFormed D Δ.toBC ∧ τ_p.WellFormed D Δ.toBC ∧
+      ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
   | .box v => v.BCWellFormed D Δ
-  | .adt T n? _ αs τs vs =>
-      (∃ T_d, D.HasTypeDecl T T_d ∧ ∃ n, n? = some n ∧
+  | .adt T n cons αs? τs vs =>
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        (cons = true ↔ αs? = none) ∧
+        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
+        τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
-        ∀ τf, T_d.fieldTypes n αs τs = τf →
+        ∀ τf, T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length none)) τs = τf →
           vs.length = τf.length ∧
           ∀ k (hk : k < vs.length) (hk' : k < τf.length),
             CompatType D vs[k] τf[k]) ∧
-      BC.Value.WellFormed D Δ.toBC (.adt T αs τs) ∧
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) ∧
       Values.BCWellFormed D Δ vs
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
@@ -2433,6 +2614,21 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp only [Value.BCWellFormed]
             exact ⟨hwf.2.2.1, hwf.2.2.2⟩
+        | resLoan =>
+            have hbc := hwf.toBC
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            simp only [Value.BCWellFormed]
+            exact ⟨hbc, ih hc (by simp at hsize; omega), hcp, hpf, hp, hf, hts⟩
+        | resBorrow =>
+            exact ⟨hwf.toBC, hwf.2.2.2.2.2.2⟩
+        | activatedResLoan =>
+            exact ⟨hwf.toBC, ih hwf.2.2.1 (by simp at hsize; omega)⟩
+        | activatedResBorrow =>
+            exact ⟨hwf.toBC, ih hwf.2.1 (by simp at hsize; omega)⟩
+        | cyclicResLoan =>
+            exact ⟨hwf.toBC, ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2.2⟩
+        | cyclicResBorrow =>
+            exact ⟨hwf.toBC, hwf.2.2.2⟩
         | deadShrBorrow α τ inner =>
             cases inner with
             | none => simp only [Value.BCWellFormed]; exact hwf.2
@@ -2447,10 +2643,10 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             simp only [Value.BCWellFormed]
             exact ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize; omega)
-        | adt T n? cns αs τs vs =>
-            obtain ⟨⟨T_d, hd, _, _, n, hn, hnlt, hrest⟩, hvs, hwfa⟩ := hwf
+        | adt T n cns αs τs vs =>
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, hrest⟩, hvs, hwfa⟩ := hwf
             simp only [Value.BCWellFormed]
-            refine ⟨⟨T_d, hd, n, hn, hnlt, fun τf hτf =>
+            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, fun τf hτf =>
                 ⟨(hrest τf hτf).1, (hrest τf hτf).2.1⟩⟩, hwfa,
               listKey vs hvs (by
                 simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
@@ -2508,7 +2704,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible and ToBc-MutLoan-Hidden differ only by the
+            /- `toBC`'s visible-ML case and `toBC`'s hidden-ML case differ only by the
                BC mutable-loan wrapper, which carries no BC type of its own. -/
             have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
@@ -2522,11 +2718,10 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
                 exact hlatest
         | mutBorrow ℓ α₀ α τ_p w =>
-            obtain ⟨τ_v, hto, hcompat⟩ := hwf.1
+            have hcompat := hwf.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
             refine ⟨?_, hwf.2.1, ih hwf.2.2 (by
               simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
-            rw [hto.toBC_eq]
             exact hcompat.symm
         | deadMutBorrow α τ_p τ_c inner =>
             cases inner with
@@ -2579,6 +2774,9 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
             exact hwf.2
+        | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+        | cyclicResLoan | cyclicResBorrow =>
+            exact hwf.1
         | deadShrBorrow α τ inner =>
             cases inner with
             | none =>
@@ -2600,8 +2798,9 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | some w =>
                 simp only [Value.toBC, BC.Value.WellFormed.bot_iff]
                 exact hwf.1
-        | adt T n? cns αs τs vs =>
+        | adt T n cns αs τs vs =>
             obtain ⟨hmatch, hwfa, hvs⟩ := hwf
+            obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hmlt, hrest⟩ := hmatch
             have hfields : ∀ k (hk : k < vs.length),
                 BC.Value.WellFormed D Δ.toBC vs[k].toBC := by
               intro k hk
@@ -2609,32 +2808,166 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            match hn : n?, hc : cns with
-            | some m, true =>
-                subst hn; subst hc
-                obtain ⟨T_d, hd, m', hm', hmlt, hrest⟩ := hmatch
-                injection hm' with hm'
-                subst hm'
+            cases cns with
+            | true =>
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hrest
                 obtain ⟨hlenf, hcompat⟩ := hrest _ rfl
                 simp only [Value.toBC]
                 refine BC.Value.WellFormed.cons_iff.mpr
-                  ⟨hwfa, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
+                  ⟨hwfa, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
-                  obtain ⟨τ_v, hto, hc⟩ := hcompat k hk' (by omega)
-                  simpa only [List.getElem_map, hto.toBC_eq] using hc.symm
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map] using hc.symm
                 · intro υ hυ
                   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
                   exact hfields k hk
-            | some m, false =>
-                subst hn; subst hc
-                simpa only [Value.toBC] using hwfa
-            | none, _ =>
-                subst hn
-                simpa only [Value.toBC] using hwfa
+            | false =>
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormed.adt_iff]
+                    exact ⟨⟨T_d, hd, (hlenα αs rfl).symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
+
+private theorem latestFuture_allFrozenDeep
+    {Γ : LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (hbase : BCValueAllFrozenDeep Γ τ_f)
+    (hrest : ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) :
+    BCValueAllFrozenDeep Γ (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact hbase
+  | cons τ τs ih =>
+      exact ih (hrest τ (by simp))
+        (fun τ' hmem => hrest τ' (by simp [hmem]))
+
+theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
+    (hfrozen : v.Frozen Γ) : BCValueAllFrozenDeep Γ v.toBC := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
+          cases res with
+          | false =>
+              cases vis with
+              | false => simpa only [Value.toBC] using hf
+              | true =>
+                  simpa only [Value.toBC, BCValueAllFrozenDeep] using
+                    And.intro hfrozen.2.2.2.1 hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1,
+                ih (sizeOf c) (by simp at hsize; omega) hfrozen.2.2.2.2.1 rfl, hf⟩
+      | resBorrow res =>
+          have hs := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
+          cases res with
+          | false =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1, hs⟩
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hs, hfrozen.2.2.2.2.2.1⟩
+      | activatedResLoan =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.1, hfrozen.2.2.2.2.2⟩
+      | activatedResBorrow =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2⟩
+      | cyclicResLoan vis =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true => simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using And.intro hfrozen.2.1 hf
+      | cyclicResBorrow =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.1, hfrozen.2.2.1,
+            latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
+      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BCValueAllFrozenDeep]
+      | var name inner => simp only [Value.toBC, BCValueAllFrozenDeep]
+      | tuple vs =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          intro image hmem
+          obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
+          obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) (Values.Frozen.get hfrozen i hi) rfl
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.1 hfrozen.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hf⟩
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          refine ⟨hfrozen.2.1, hfrozen.2.2.1, ?_⟩
+          exact ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hfrozen.2.2.2 rfl
+      | deadMutBorrow α τ_p τ_c inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          cases inner with
+          | none => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
+          | some inner => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+      | cyclicMutLoan vis ℓ α τ_f τs => exact hfrozen.elim
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.1,
+            latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
+      | fakeMutLoan α inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          refine ⟨hfrozen.1, ?_⟩
+          exact ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hfrozen.2 rfl
+      | shrLoan vis ℓ α inner =>
+          have hf := ih (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) hfrozen.2 rfl
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.1, hf⟩
+      | shrBorrow ℓ P α₀ τ₀ α τ =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
+      | deadShrBorrow α τ inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          cases inner with
+          | none => exact ⟨hfrozen.1, hfrozen.2⟩
+          | some inner => exact ⟨hfrozen.1, hfrozen.2.1⟩
+      | box inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hfrozen rfl
+      | adt T index flag αs τs vs =>
+          cases flag with
+          | false =>
+              obtain ⟨lfts, he, hlfts, htypes⟩ := hfrozen.2 rfl
+              subst αs
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hlfts, htypes⟩
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              intro image hmem
+              obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+              exact ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.Frozen.get hfrozen.1 i hi) rfl
+      | bot inner τ => simp only [Value.toBC, BCValueAllFrozenDeep]
 
 end BorrowCheck.LLBCA
 

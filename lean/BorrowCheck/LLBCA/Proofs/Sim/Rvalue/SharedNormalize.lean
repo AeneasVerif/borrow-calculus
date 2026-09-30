@@ -21,6 +21,10 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
     PlaceEval Γ Ω π v P k out π'' := by
   induction h with
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
+  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
+  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
+  | cyclicResBorrow hv hp hc hr hi ih => exact .cyclicResBorrow hv hp hc hr (ih hnext)
   | base hP hv =>
       subst hP; subst hv
       exact hnext
@@ -124,6 +128,22 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
           (PlaceEval.enterFakeMutLoan rfl
             (PlaceEval.base rfl rfl)))
 
+theorem Place.enter_output_activatedResLoan {Ω : Env} {p : BC.Place} {π : Path}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v : Value}
+    (h : Place Γ Ω p .immut (.activatedResLoan α τ_p τ_c β τ_f v) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
+  cases h with
+  | base hf hl hp =>
+      exact .base hf hl (hp.then_empty (.enterActivatedResLoan rfl (.base rfl rfl)))
+
+theorem Place.enter_output_activatedResBorrow {Ω : Env} {p : BC.Place} {π : Path}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v : Value}
+    (h : Place Γ Ω p .immut (.activatedResBorrow α τ_p β τ_f v) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
+  cases h with
+  | base hf hl hp =>
+      exact .base hf hl (hp.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl)))
+
 /-- `PlaceProj-CyclicMutableLoan` as an output extension: place evaluation sees
     *through* a cyclic mutable loan and continues from the retained value of the
     matching cyclic mutable borrow, so the output path moves to
@@ -181,6 +201,35 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   intro Γ Ω V p v π β τ hwf hacyc hVsub hVcard hpl hrel hal hβlive hzr
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
+  | resLoan hv ha hb hp hc hm hs ih =>
+      subst hv
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
+      rw [← htarget] at hs
+      exact (hs.resLoan_future_not_liveShrBorrow hnotDead hβlive).elim
+  | resBorrow hv ha hb hm hf hs =>
+      have he := hs.toShape
+      rw [← htarget] at he
+      simp only [BC.Value.shape] at he
+      cases he
+  | cyclicResLoan hv hb hm hs =>
+      subst hv
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
+      rw [← htarget] at hs
+      exact (hs.usableMutLoan_not_liveShrBorrow hnotDead hβlive).elim
+  | cyclicResBorrow hv ht hb hm hf hc | activatedResLoan hv ht hd hp hc hl ih
+  | activatedResBorrow hv ht hb ih =>
+      have he := htarget.trans ht
+      cases he
+  | activatedResLoanSkip hv hi ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_activatedResLoan hal.2.2.1 hβlive
+        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+  | activatedResBorrowSkip hv hi ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_activatedResBorrow hal.2.2.1 hβlive
+        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
   | @shrBorrow _ _ _ ℓ P α₀ τ₀ α targetα τ_b τ'
       hv hτ hge hinner =>
       subst hv
@@ -264,7 +313,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       subst hv
       rcases hshared.mutLoan_source_inv with
         ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |
-        ⟨_, _, _, hσ, _⟩ | ⟨_, _, hσ, hdeadb⟩ | ⟨hdeadβ, hsub⟩
+        ⟨_, _, _, hσ, _⟩ | ⟨_, _, hσ, hdeadb⟩ | ⟨hdeadβ, hsub⟩ |
+        ⟨_, _, _, _, _, hσ, _⟩ | ⟨_, _, _, _, hσ, _⟩
       · exact absurd (htarget.trans hσ) (by simp)
       · exact absurd (htarget.trans hσ) (by simp)
       · exact absurd (htarget.trans hσ) (by simp)
@@ -303,6 +353,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           (le_refl _) (hpl.enter_output_cyclicMutLoan hborrow)
           (htarget ▸ hrelC) halC hβlive
           (Env.ZeroReach.jump hzr hborrow rfl hloanId)
+      · exact absurd (htarget.trans hσ) (by simp)
+      · exact absurd (htarget.trans hσ) (by simp)
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

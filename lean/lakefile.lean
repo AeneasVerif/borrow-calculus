@@ -11,6 +11,7 @@ require mathlib from git
 
 @[default_target]
 lean_lib «BorrowCheck» where
+  globs := #[.one `BorrowCheck]
 
 /-- Convenience target: `lake build BC` builds only `BorrowCheck.BC` and its transitive
 imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` library

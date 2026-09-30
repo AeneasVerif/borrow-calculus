@@ -9,9 +9,10 @@ namespace BorrowCheck.LLBC
 /-- Absence of runtime ADTs, independently of constructors in stored BC types. -/
 def Value.NoAdt : Value → Prop
   | .adt .. => False
-  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v => v.NoAdt
+  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
+  | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoAdt
   | .tuple vs => ∀ v ∈ vs, v.NoAdt
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow .. => True
 
 def Env.NoAdt (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.NoAdt
@@ -29,7 +30,7 @@ theorem Read.noAdt {v w : Value} {π : PathElems}
   | shrLoan he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.NoAdt] using hv)
-  | cyclicMutBorrow he hp hr ih =>
+  | cyclicMutBorrow he hp hr ih | resLoan he hp hr ih | cyclicResLoan he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.NoAdt] using hv)
   | fieldTuple he hg hp hr ih =>
@@ -56,7 +57,7 @@ theorem Write.noAdt {v w v' : Value} {π : PathElems} (hw : Write v π w v')
       subst he; subst ho
       simp only [Value.NoAdt] at hv ⊢
       exact ih hv hn
-  | cyclicMutBorrow he hp ho hw ih =>
+  | cyclicMutBorrow he hp ho hw ih | resLoan he hp ho hw ih | cyclicResLoan he hp ho hw ih =>
       subst he; subst ho
       simp only [Value.NoAdt] at hv ⊢
       exact ih hv hn
@@ -131,10 +132,24 @@ theorem Reorg.noAdt {D : BC.DeclCtx} {Ω Ω' : Env}
       apply he.noAdt hΩ
       simp only [Value.NoAdt]
       exact hw.noAdt hv (by simp [Value.NoAdt])
-  | cyclicMutBorrow hr hl hd hw hw' =>
+  | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have hv := hr.noAdt hΩ
       simp only [Value.NoAdt] at hv
       exact hw'.noAdt (hw.noAdt hΩ (by simp [Value.NoAdt])) hv
+  | resBorrow hl hb hd hw hw' | cyclicResBorrowBreakCycle hl hb hd hw hw' =>
+      have hv := hl.noAdt hΩ
+      simp only [Value.NoAdt] at hv
+      exact hw'.noAdt (hw.noAdt hΩ (by simp [Value.NoAdt])) (by simpa only [Value.NoAdt] using hv)
+  | resBorrowCyclic hl hb hcut hw =>
+      have hv := hl.noAdt hΩ
+      simp only [Value.NoAdt] at hv
+      apply hw.noAdt hΩ
+      simp only [Value.NoAdt]
+      exact hcut.noAdt hv (by simp [Value.NoAdt])
+  | cyclicResBorrowEnd hl hb ht hcut hw =>
+      have hv := hl.noAdt hΩ
+      simp only [Value.NoAdt] at hv
+      exact hw.noAdt hΩ (hcut.noAdt hv (by simp [Value.NoAdt]))
 
 theorem PlaceEval.noAdt {Ω : Env} {π π' : Path} {v w : Value}
     {P : Projs} {k : Capa} (h : PlaceEval Ω π v P k w π')
@@ -158,6 +173,13 @@ theorem PlaceEval.noAdt {Ω : Env} {π π' : Path} {v w : Value}
       have hc := hr.noAdt hΩ
       simp only [Value.NoAdt] at hc
       exact ih hc
+  | cyclicResBorrow he hp hr h ih =>
+      have hc := hr.noAdt hΩ
+      simp only [Value.NoAdt] at hc
+      exact ih hc
+  | enterReservedLoan he h ih =>
+      subst he
+      exact ih (by simpa only [Value.NoAdt] using hv)
   | fieldTuple he hg hp h ih =>
       subst he
       simp only [Value.NoAdt] at hv

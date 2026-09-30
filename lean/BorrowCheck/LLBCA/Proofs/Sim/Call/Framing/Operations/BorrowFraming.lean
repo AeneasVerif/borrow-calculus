@@ -36,22 +36,45 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   cases h with
-  | mutBorrow he hp ht hcompat hav hl hle hf hwrite hv =>
+  | mutBorrow he hp hcompat hav hl hle hf hwrite hv =>
       subst out
       have hr := place_envRead hp
-      have hn := place_no_var hw hp (by simp) (by simp)
+      have hn := place_no_var hw hc hp (by simp) (by simp)
       refine ⟨write_outFrames_current (mutable_place_current hw hc hp) hwrite, ?_⟩
       exact consAnon_var_frozen
         (read_payloads_var_frozen hvars hr (by simp [varPayloads]))
         (write_var_frozen_no_var hvars hwrite hn
           (empty_payloads_var_frozen (by simp [varPayloads])))
   | op he => cases he
+  | resBorrow he => cases he
   | shrBorrowFresh he => cases he
   | shrBorrowBorrow he => cases he
   | shrBorrowLoan he => cases he
   | boolNeg he => cases he
   | u32Add he => cases he
   | new he => cases he
+
+theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
+    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (h : EvalRv D Δ Γ Ω (.resBorrow p) out Ω') :
+    Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  cases h with
+  | resBorrow he hp hf hα hβ hab hpc hpf halp half hwrite hv =>
+      subst out
+      have hr := place_envRead hp
+      have hn := place_no_var hw hc hp (by simp) (by simp)
+      refine ⟨write_outFrames_current (mutable_place_current hw hc hp) hwrite, ?_⟩
+      exact consAnon_var_frozen
+        (empty_payloads_var_frozen (by simp [varPayloads]))
+        (write_var_frozen_no_var hvars hwrite hn
+          (read_payloads_var_frozen hvars hr (by simp [varPayloads])))
+  | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
+  | boolNeg he | u32Add he | new he => cases he
 
 /-- All actual shared-borrow rules retain original opaque provenance. Fresh
 creation writes the accessed payload itself; reuse only produces a leaf.
@@ -69,7 +92,7 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
       subst out
       have hr := place_noShrDeref_envRead hc hp
-      have hn := place_no_var hw hp (by simp) (by simp)
+      have hn := place_no_var hw hc hp (by simp) (by simp)
       refine ⟨write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite, ?_⟩
       exact consAnon_var_frozen
         (empty_payloads_var_frozen (by simp [varPayloads]))
@@ -84,6 +107,7 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨rfl, consAnon_var_frozen
         (empty_payloads_var_frozen (by simp [varPayloads])) hvars⟩
   | op he => cases he
+  | resBorrow he => cases he
   | mutBorrow he => cases he
   | boolNeg he => cases he
   | u32Add he => cases he

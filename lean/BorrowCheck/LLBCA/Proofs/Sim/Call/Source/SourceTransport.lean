@@ -64,12 +64,11 @@ theorem callee_sourceTransport
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hmove : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true → τ.isMoveable D Δ.toBC)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ.toBC Γ ∅ inside τ)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed) :
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
   have hsourceLive (Ξ : BC.LftCtx)
       (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) :
@@ -93,7 +92,7 @@ theorem callee_sourceTransport
     intro Ξ Ω Ω' op τ hs hwΩ he
     exact evalOp_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
-      hwv (hlv Ξ) (fun υ hu => callee_moveable_subst hσty hmove hu)
+      hwv (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ υ' hc => callee_copy_subst hc) he hwΩ
   have hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -139,9 +138,9 @@ theorem callee_sourceTransport
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.arityOk hf'
     · intro a ha he
-      simpa only [Finset.image_empty] using
+      simpa only [Finset.image_empty, killSet_empty] using
         callee_endable_subst hD hσlft hσty hfallback hfresh hs (endable_empty Ξ)
-          hw hl heargs hf ha.arityOk he
+          hw hl heargs hf ha.arityOk (by simpa only [killSet_empty] using he)
   have hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
@@ -170,6 +169,6 @@ theorem callee_sourceTransport
       he hs hwΩ
   · intro Ξ Ξ' Ω_s Ω_s' E hs hwΩ hi hb hv hframe he
     exact callee_reorg_realization hD hσlft hσty hfallback hfresh hs hw hl heargs hf
-      hwΩ hΓ₀ hi hb hv hframe hciSaved he
+      hwΩ hΓ₀ hi hb hv hframe he
 
 end BorrowCheck.LLBCA.Call

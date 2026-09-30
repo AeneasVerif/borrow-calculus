@@ -20,6 +20,10 @@ private theorem Values.endHardShrBorrows_eq_map
     (v.endHardShrBorrows Γ).childAt e =
       Option.map (Value.endHardShrBorrows Γ) (v.childAt e) := by
   cases v with
+  | resBorrow | cyclicResBorrow => rfl
+  | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
+      cases e with
+      | var | deref | loan | bot | cycle | field => rfl
   | lit => rfl
   | var =>
       cases e with
@@ -144,6 +148,18 @@ private theorem Read.endHardShrBorrows
     Read (v.endHardShrBorrows Γ) Q
       (r.endHardShrBorrows Γ) := by
   induction hread with
+  | resLoan hs hp hi ih =>
+      subst hs
+      exact .resLoan rfl hp ih
+  | activatedResLoan hs hp hi ih =>
+      subst hs
+      exact .activatedResLoan rfl hp ih
+  | activatedResBorrow hs hp hi ih =>
+      subst hs
+      exact .activatedResBorrow rfl hp ih
+  | cyclicResLoan hs hp hi ih =>
+      subst hs
+      exact .cyclicResLoan rfl hp ih
   | base hQ hr =>
       subst hr
       exact .base hQ rfl

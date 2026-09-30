@@ -142,15 +142,25 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | shrBorrowKill hr hd hw => exact scope_write hw
   | shrLoan hr hd hw => exact scope_write hw
   | mutBorrowKeep hr hd hl hw => exact scope_write hw
-  | mutBorrowKill hr hl hp hd ha ht hw₁ hs ho hv hw₂ =>
+  | mutBorrowKill hr hl hp hd ha hw₁ hs ho hv hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
-  | mutBorrowCyclic hr hl hd ha hw ht he => exact scope_write he
+  | mutBorrowCyclic hr hl hd ha hw he => exact scope_write he
   | cyclicMutBorrow hr hl hp hw₁ hs ho hv hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | cyclicMutBorrowKeep hr hw => exact scope_write hw
   | cyclicMutLoan hr hd hw => exact scope_write hw
   | virtualMutLoan hr hd ha hs ho hv hw => exact scope_write hw
   | fakeMutLoan hr hd hw => exact scope_write hw
+  | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw
+  | cyclicResBorrowKeep hr hd hl hw | activatedResLoan hr ha hb hw
+  | activatedResBorrow hr ha hb hw => exact scope_write hw
+  | resBorrowActivate hr hb hd hdis hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
+      exact (scope_write hw₂).trans (scope_write hw₁)
+  | resBorrowCyclic hr hb hd hvb hvbb hw hβ hvis hvl hvFuture hvll he => exact scope_write he
+  | cyclicResBorrow hr hb hdis hs hw₁ hw₂ =>
+      exact (scope_write hw₂).trans (scope_write hw₁)
+  | cyclicResBorrowMutReturn hr hb hd hw hs hsrc ho hsf hβ hv he =>
+      exact scope_write he
 
 theorem scope_reorgEnd (h : ReorgEnd D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
@@ -199,20 +209,26 @@ theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
   | refl he => exact congrArg envScope he
   | step hd hr ih => exact ih.trans (scope_directRefine hd)
 
-/-- Lightweight refinement still consists solely of value writes. -/
-theorem scope_rawDirectRefine (h : RawDirectRefine D Δ Γ Ω Ω') :
+theorem scope_rawEnvRepr (h : EnvEqModComp D Ω Ω') :
     envScope Ω' = envScope Ω := by
-  cases h with
-  | physical _ _ hw => exact scope_write hw
-  | initial _ _ _ _ hw => exact scope_write hw
-  | current _ _ _ _ hw => exact scope_write hw
-  | cyclic _ _ hw => exact scope_write hw
+  induction h with
+  | empty hΩ hΩ' => subst hΩ; subst hΩ'; rfl
+  | frame hΩ hr hΩ' ih =>
+      subst hΩ; subst hΩ'
+      simpa only [envScope, Env.pushFrame, List.filterMap_cons, elementScope] using
+        congrArg (List.cons none) ih
+  | @binding Ω Ω' Ω₀ Ω'₀ b v v' hΩ hv hr hΩ' ih =>
+      subst hΩ; subst hΩ'
+      rw [scope_cons_binding, scope_cons_binding]
+      exact congrArg (fun xs => (binderScope b).toList ++ xs) ih
 
 theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
+  | subtype hsub => exact scope_subtype hsub
+  | eqModComp hr => exact scope_rawEnvRepr hr
   | refl he => exact congrArg envScope he
-  | step hd _ ih => exact ih.trans (scope_rawDirectRefine hd)
+  | trans h₁ h₂ ih₁ ih₂ => exact ih₂.trans ih₁
 
 def scopeTail : List (Option String) → List (Option String)
   | [] => []
@@ -274,13 +290,13 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
 
 theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
-  | move hop hp hm ht hc hw => exact scope_write hw
+  | move hop hp hm hc hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
-  | cons hop hv hd hn ha ht hal htl htw hlen hstart hend hvs hsteps hf hlf hc ih =>
+  | cons hop hv hd hn ha ht hal htw hlen hstart hend hvs hsteps hf hlf hc ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
 
@@ -300,7 +316,8 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
 theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
-  | mutBorrow he hp ht hc hv hb hg hf hw ho => exact scope_write hw
+  | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
+  | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
   | shrBorrowBorrow he hp hr hl hg hpe hs hv ho => rfl
   | shrBorrowLoan he hp hl hg hpe hs hv ho => rfl
@@ -358,12 +375,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rw [ho] at hout
       cases hout
       rfl
-  | assign hs hrv hp hf ht hc hw he ho =>
+  | assign hs hrv hp hf hover hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
       exact (scope_write hw).trans (scope_rv hrv)
-  | free hs hp ht hf hc hw he ho =>
+  | free hs hp hf hover hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
@@ -372,8 +389,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block heval hout).trans (scope_op hop)
   | switchFallback hs hop hb heval =>
       exact (scope_block heval hout).trans (scope_op hop)
-  | matchCons hs ha hb heval => exact scope_block heval hout
-  | matchAdt hs hp hb hr heval =>
+  | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
@@ -384,7 +400,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hmove hdrop hpop hpDest htDest hcDest hfDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

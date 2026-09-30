@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformPair
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformSharedLoan
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReservedEndShell
 
 @[expose] public section
 
@@ -47,21 +48,28 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       CompatType D (Value.box source) σ →
       CompatType D (Value.box target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' : BC.Compat D (Value.box source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'), by
-      have hsub :
-          BC.Subtype D Δ.toBC Γ' Α (Value.box target).toBC
-            (Value.box source).toBC := by
+    have hsub :
+        BC.Subtype D Δ.toBC Γ' Α (Value.box target).toBC
+          (Value.box source).toBC := by
+      simpa only [Value.toBC] using
+        BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
+    exact BC.Compat.trans
+      (hsub.toCompat hD (by
         simpa only [Value.toBC] using
-          BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
-      exact BC.Compat.trans
-        (hsub.toCompat hD (by
-          simpa only [Value.toBC] using
-            BC.Value.WellFormed.box_iff.mpr h.targetWf.toBC)) hc'⟩
+          BC.Value.WellFormed.box_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf (h.box_sharedView hD hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl (h.box_sharedView hD hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | var hv hτ hcontains => cases hv
@@ -128,14 +136,32 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.deref)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -312,14 +338,20 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.deadShrBorrow α τ_b (some target)) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.deadShrBorrow α τ_b (some source)).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf (h.deadShrBorrow_sharedView α τ_b hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl (h.deadShrBorrow_sharedView α τ_b hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | var hv hτ hcontains => cases hv
@@ -398,14 +430,32 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.bot)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -596,24 +646,29 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.fakeMutLoan α source) σ →
       CompatType D (Value.fakeMutLoan α target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D (Value.fakeMutLoan α source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
     have hsub :
         BC.Subtype D Δ.toBC Γ' Α (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
         BC.Subtype.mutLoan rfl rfl (.refl rfl)
           (h.subtypeBack.mono hΓΓ')
-    exact ⟨_, ToBC.total (v := _) (by
-        have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-      BC.Compat.trans
-        (hsub.toCompat hD (by
-          simpa only [Value.toBC] using
-            BC.Value.WellFormed.mutLoan_iff.mpr h.targetWf.toBC)) hc'⟩
+    exact BC.Compat.trans
+      (hsub.toCompat hD (by
+        simpa only [Value.toBC] using
+          BC.Value.WellFormed.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf (h.fakeMutLoan_sharedView hD α hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl (h.fakeMutLoan_sharedView hD α hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | var hv hτ hcontains => cases hv
@@ -687,14 +742,32 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -872,14 +945,20 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.virtualMutLoan α₀ α target τ_f τs) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.virtualMutLoan α₀ α source τ_f τs).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | var hv hτ hcontains => cases hv
@@ -949,14 +1028,32 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -1128,13 +1225,20 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       CompatType D (Value.bot (some source) τ_b) σ →
       CompatType D (Value.bot (some target) τ_b) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D (Value.bot (some source) τ_b).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf (h.bot_sharedView τ_b hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | var hv hτ hcontains => cases hv
@@ -1202,14 +1306,32 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.bot)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -1375,14 +1497,32 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.var)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp_all [Value.childAt]
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp_all [Value.childAt]
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
         subst out
@@ -1537,19 +1677,26 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.cyclicMutBorrow ℓ β τ_p τ_c target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.cyclicMutBorrow ℓ β τ_p τ_c source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) trivial, by
-      simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc =>
       injection hv
       subst_vars
       exact .cyclicMutBorrow rfl rfl hle hp hc
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ β τ_p τ_c hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl
+        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ β τ_p τ_c hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
@@ -1630,11 +1777,13 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     sharedBorrowOrigins := ?_
     cyclicLinks :=
       Value.CyclicLinksR.cyclicMutBorrow h.toRetainedTransform h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.cyclicMutBorrow ℓ β τ_p τ_c target, π,
@@ -1821,6 +1970,52 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old Α with
+  | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst target
+      subst P
+      have hinnerLoans : current.loanSet ⊆ Λ := by
+        intro k hk
+        apply hsourceLoans
+        have hk' : k ∈ current.loans := by simpa [Value.loanSet] using hk
+        simp [Value.loanSet, Value.loans, hk']
+      have hi := ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+        (hread.after_child rfl) hlocal
+      exact hi.reservedShell (s := .loan res ℓ a₀ α p vis b₀ β f ts) hD hsourceWf htargetWf
+  | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hw ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst target
+      subst P
+      have hinnerLoans : current.loanSet ⊆ Λ := by
+        intro k hk
+        apply hsourceLoans
+        have hk' : k ∈ current.loans := by simpa [Value.loanSet] using hk
+        simp [Value.loanSet, Value.loans, hk']
+      have hi := ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+        (hread.after_child rfl) hlocal
+      exact hi.reservedShell (s := .cyclicLoan vis ℓ b₀ β f ts) hD hsourceWf htargetWf
+  | @activatedResLoan source new target current out α β p c f P Q hs hp ht hw ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst target
+      subst P
+      have hinnerLoans : current.loanSet ⊆ Λ := by
+        simpa only [Value.loanSet, Value.loans] using hsourceLoans
+      have hi := ih hsourceWf.2.2.1 htargetWf.2.2.1 hinnerLoans
+        (hread.after_child rfl) hlocal
+      exact hi.reservedShell (s := .activatedLoan α p c β f) hD hsourceWf htargetWf
+  | @activatedResBorrow source new target current out α β p f P Q hs hp ht hw ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst target
+      subst P
+      have hinnerLoans : current.loanSet ⊆ Λ := by
+        simpa only [Value.loanSet, Value.loans] using hsourceLoans
+      have hi := ih hsourceWf.2.1 htargetWf.2.1 hinnerLoans
+        (hread.after_child rfl) hlocal
+      exact hi.reservedShell (s := .activatedBorrow α p β f) hD hsourceWf htargetWf
   | @base value replacement out projs hP hout =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst_vars

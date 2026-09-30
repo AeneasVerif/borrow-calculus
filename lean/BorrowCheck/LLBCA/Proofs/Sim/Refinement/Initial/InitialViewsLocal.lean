@@ -8,74 +8,22 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-mutual
-theorem InitialViews.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : InitialViews D Δ Γ v w) (hv : v.ConsIndexed) :
-    w.ConsIndexed := by
-  cases v with
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
-      rw [h.invert]
-      trivial
-  | var x c | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      trivial
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
-      obtain ⟨σ₀, rfl, hs⟩ := h.invert
-      trivial
-  | box c | mutBorrow ℓ α₀ α τ c | fakeMutLoan α c | shrLoan vis ℓ α c =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      exact hr.consIndexed hv
-  | tuple cs =>
-      obtain ⟨ds, rfl, hr⟩ := h.invert
-      exact hr.consIndexed hv
-  | adt T n cons αs τs cs =>
-      obtain ⟨ds, rfl, hr⟩ := h.invert
-      intro hc
-      exact ⟨(hv hc).1, hr.consIndexed (hv hc).2⟩
-  | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
-      cases c with
-      | none =>
-          rw [h.invert]
-          trivial
-      | some c =>
-          obtain ⟨d, rfl, hr⟩ := h.invert
-          trivial
-termination_by sizeOf v
-
-theorem InitialViewsList.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) (hv : Values.ConsIndexed vs) :
-    Values.ConsIndexed ws := by
-  cases vs with
-  | nil =>
-      cases ws with
-      | nil => trivial
-      | cons w ws => cases h
-  | cons v vs =>
-      cases ws with
-      | nil => cases h
-      | cons w ws => exact ⟨h.1.consIndexed hv.1, h.2.consIndexed hv.2⟩
-termination_by sizeOf vs
-end
-
 theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : ToBC v τ) : ToBC w τ := by
-  have hw := ToBC.total (h.consIndexed ht.consIndexed)
-  rwa [h.toBC_eq, ht.toBC_eq] at hw
+    (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
+  h.toBC_eq.trans ht
 
 theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, hto, hc⟩ := ht
-  exact ⟨σ, h.toBC hto, hc⟩
+  simpa only [CompatType, h.toBC_eq] using ht
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
 theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
-  obtain ⟨σ, hto, hs⟩ := ht
-  exact ⟨σ, h.toBC hto, hs⟩
+  simpa only [HasType, h.toBC_eq] using ht
 
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
@@ -84,10 +32,34 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
-  | var hv hx hi =>
+  | resLoan hv ht hc hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .var rfl hx hi
+      exact .resLoan rfl (hr.hasType_exact ht) (hr.forgettable hc) hf
+  | resBorrow hv hf =>
+      subst v
+      rw [h.invert]
+      exact .resBorrow rfl hf
+  | cyclicResLoan hv hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .cyclicResLoan rfl hf
+  | cyclicResBorrow hv hf =>
+      subst v
+      rw [h.invert]
+      exact .cyclicResBorrow rfl hf
+  | activatedResLoan hv hf hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResLoan rfl hf (hr.forgettable hc)
+  | activatedResBorrow hv hf hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResBorrow rfl hf (hr.forgettable hc)
+  | var hv hx =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .var rfl hx
   | lit hv =>
       subst v
       rw [h.invert]
@@ -100,10 +72,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | mutBorrow hv ht hs hf =>
+  | mutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .mutBorrow rfl (hr.toBC ht) hs (hr.forgettable hf)
+      exact .mutBorrow rfl (by simpa only [hr.toBC_eq] using hs) (hr.forgettable hf)
   | @deadMutBorrow Α inside v β τ_p τ_c c hv hf =>
       subst v
       cases c with
@@ -154,11 +126,11 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt Α inside v T T_d n m cons αs τs vs hv hT hα hτ hn hc hlen hfold hf =>
+  | @adt Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hn hc (hlen'.symm.trans hlen) hfold ?_
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold ?_
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
@@ -187,6 +159,25 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
     InitialViews D Δ Γ v w := by
   cases v with
+  | resBorrow | cyclicResBorrow =>
+      rw [h.invert] at h'
+      exact h'
+  | resLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
+  | cyclicResLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
+  | activatedResLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.1⟩
+  | activatedResBorrow =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
       have heq := h.invert
       subst mid
@@ -315,6 +306,26 @@ theorem InitialViews.write
     (hw : Write source Pi new target) :
     ∃ target', Write source' Pi new' target' ∧ InitialViews D Δ Γ target target' := by
   induction hw generalizing source' with
+  | resLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .resLoan rfl rfl rfl hw', rfl, hr⟩
+  | cyclicResLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .cyclicResLoan rfl rfl rfl hw', rfl, hr⟩
+  | activatedResLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .activatedResLoan rfl rfl rfl hw', rfl, hr⟩
+  | activatedResBorrow hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .activatedResBorrow rfl rfl rfl hw', rfl, hr⟩
   | base hPi hout =>
       subst_vars
       exact ⟨new', .base rfl rfl, hnew⟩

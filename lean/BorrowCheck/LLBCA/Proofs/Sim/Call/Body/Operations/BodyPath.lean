@@ -46,6 +46,10 @@ theorem read_subst {σ : BC.Subst} {τ τ' : BC.Value} {Pi : BC.PathElems}
       subst hv; subst hp
       simp only [BC.Value.subst]
       exact .shrLoan rfl rfl ih
+  | resLoan hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .resLoan rfl rfl ih
   | fieldTuple hv hg hp hs ih =>
       subst hv; subst hp
       simp only [BC.Value.subst]
@@ -80,6 +84,10 @@ theorem write_subst {σ : BC.Subst} {τ τ_n τ' : BC.Value} {Pi : BC.PathElems}
       subst hv; subst hp; subst ho
       simp only [BC.Value.subst]
       exact .shrLoan rfl rfl rfl ih
+  | resLoan hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .resLoan rfl rfl rfl ih
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       simp only [BC.Value.subst, List.map_set]
@@ -124,6 +132,7 @@ private theorem substCapa_ne_mut {σ : BC.Subst} {k : BC.Capa} (hk : k ≠ .mut)
 theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
     {τ τ' : BC.Value} {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (h : BC.Access Ξ τ P k τ' Pi) :
     BC.Access Γ (τ.subst σ) P (substCapa σ k) (τ'.subst σ) Pi := by
   have hL : σ.lft = σ.applyLft := by rfl
@@ -159,6 +168,18 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]
       exact .enterSharedLoan rfl (substCapa_ne_mut hk) rfl rfl ih
+  | @enterReservedLoan v target p c f α β ps P ps' Pi k hv hl hk hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst, hL]
+      refine .enterReservedLoan rfl ?_ ?_ rfl rfl ih
+      · cases α with
+        | none => exact hl.elim
+        | some α => exact hlive α hl
+      · rcases hk with rfl | rfl | rfl | ⟨γ, rfl, hγ⟩
+        · exact .inl rfl
+        · exact .inr (.inl rfl)
+        · exact .inr (.inr (.inl rfl))
+        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, hm.le hγ⟩))
   | fieldTuple hv hg hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]
@@ -171,14 +192,24 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
 theorem envAccess_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (h : BC.EnvAccess Ξ Ω p k τ π) :
     BC.EnvAccess Γ (substEnv σ Ω) p (substCapa σ k) (τ.subst σ) π := by
   cases h with
   | base hf hl ha hπ =>
-      refine .base ?_ ?_ (access_subst hm ha) hπ
+      refine .base ?_ ?_ (access_subst hm hlive ha) hπ
       · rwa [substEnv_findVarPos]
       · rw [substEnv_lookup, hl]
         rfl
+
+theorem envAccess_subst_lift {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
+    (h : BC.EnvAccess Ξ Ω p k τ π) :
+    BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) p
+      (substCapa σ k) (τ.subst σ) π :=
+  envAccess_subst hm
+    (fun α hα => (liftContext_live Γ Ξ σ.applyLft _).mpr (Or.inr ⟨α, hα, rfl⟩)) h
 
 end BorrowCheck.LLBCA.Call
 

@@ -21,7 +21,7 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames = Ω.outFrames := by
   cases h with
-  | move hop hp hm ht hcompat he =>
+  | move hop hp hm hcompat he =>
       exact write_outFrames_current (mutable_place_current hw hc hp) he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
@@ -59,18 +59,18 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω.outFrames = saved ∧
       ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   constructor
-  · intro held Ω p τ π Ω_r' hinv ha hP hacc hm hw
-    obtain ⟨Ω', v, he, hi, ha', hb, ht⟩ := opMove_sim_held hinv ha hacc hm hw
+  · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
+    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opMove_sim_held hinv hacc hm hw
     have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
       hinv.closedCycles he
     have hv := move_operand_var_frozen hP.2 he
-    exact ⟨Ω', v, he, hi, ha', hb, ht, hout.trans hP.1, hv⟩
-  · intro held Ω p τ τ' π hinv ha hP hacc hc
-    obtain ⟨v, he, hi, ha', ht, hv⟩ :=
-      opCopy_sim_held_framed hf hcs hty hinv ha hP.2 hacc hc
-    exact ⟨Ω, v, he, hi, ha', rfl, ht, hP.1, hv⟩
-  · intro held Ω lv hinv ha hP
-    obtain ⟨Ω', v, he, hi, ha', hb, ht⟩ := opLit_sim_held (lv := lv) hinv ha
+    exact ⟨Ω', v, he, hi, hb, ht, hout.trans hP.1, hv⟩
+  · intro held Ω p τ τ' π hinv hP hacc hc
+    obtain ⟨v, he, hi, ht, hv⟩ :=
+      opCopy_sim_held_framed hf hcs hty hinv hP.2 hacc hc
+    exact ⟨Ω, v, he, hi, rfl, ht, hP.1, hv⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held (lv := lv) hinv
     have hv : ∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀ := by
       cases he with
@@ -96,7 +96,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       | copy hop => cases hop
       | tuple hop => cases hop
       | cons hop => cases hop
-    exact ⟨Ω', v, he, hi, ha', hb, ht, hout, hv⟩
+    exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
@@ -112,20 +112,18 @@ theorem operand_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hbc : BC.EvalOp D Δ.toBC Γ Ω.toBC op τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ held Ω)
-    (ha : (Env.consAnonList held Ω).BorrowDepAcyclic)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v,
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
-      (Env.consAnonList (v :: held) Ω').BorrowDepAcyclic ∧
-      Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ Ω'.outFrames = Ω.outFrames ∧
+      Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨Ω', v, he, hi, ha', hb, ht, hout, hv⟩ :=
+  obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
     operand_sim_held_realization (operand_choices_framed Ω.outFrames hf hcs hty)
-      hbc hinv ha rfl ⟨outFrames_consAnonList held Ω, hvars⟩
-  exact ⟨Ω', v, he, hi, ha', hb, ht,
+      hbc hinv rfl ⟨outFrames_consAnonList held Ω, hvars⟩
+  exact ⟨Ω', v, he, hi, hb, ht,
     (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv⟩
 
 end BorrowCheck.LLBCA.Call

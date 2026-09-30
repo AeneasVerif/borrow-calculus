@@ -32,8 +32,8 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
       BC.Subtype D Δ_d Ξ ∅ a b → BC.Subtype D Δ Γ ∅ (a.subst σ) (b.subst σ))
     (hforget : ∀ (a : BC.Value) inside, a.WellFormed D Δ_d →
       BC.Forgettable D Δ_d Ξ ∅ inside a → BC.Forgettable D Δ Γ ∅ inside (a.subst σ))
-    (hend : ∀ a : BC.Value, a.WellFormed D Δ_d → a.Endable D Δ_d Ξ ∅ →
-      (a.subst σ).Endable D Δ Γ ∅)
+    (hend : ∀ a : BC.Value, a.WellFormed D Δ_d → a.Endable D Δ_d Ξ →
+      (a.subst σ).Endable D Δ Γ)
     (h : BC.EvalStmt D Δ_d Ξ Ω (.call p f αs τs ops) Out)
     (hw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ_d) :
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
@@ -55,7 +55,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
           (υs k).WellFormed D Δ_d ∧
           ∀ q ∈ (Ωs (k + 1)).bindings, q.2.WellFormed D Δ_d := by
         intro k hk op hget hprev
-        exact evalOp_subst hD hm hlive hwf hvalid hmove hcopy (hops k hk op hget) hprev
+        exact evalOp_subst hD hm hlive hwf hmove hcopy (hops k hk op hget) hprev
       have hstates : ∀ k, k ≤ m → ∀ q ∈ (Ωs k).bindings, q.2.WellFormed D Δ_d := by
         intro k
         induction k with
@@ -79,7 +79,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
           f_d.output.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) := by
         rw [hout]
         exact substFunDecl_subst_of_wellFormed (Nat.le_of_eq hty.symm) houtput
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       refine ⟨Ω', hOut, ?_, envWrite_wellFormed hD hwrite (envAccess_read ha)
         (hstates m (by omega)) hc⟩
@@ -107,9 +107,9 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
       · intro j τ hj hmj
         obtain ⟨υ, hυ, rfl⟩ := mapped_getElem hj
         exact hmove υ (hmv j υ hυ hmj)
-      · intro j τ inside hj hfj
+      · intro j τ hj hfj
         obtain ⟨υ, hυ, rfl⟩ := mapped_getElem hj
-        exact hforget υ inside (hargsWF υ (List.mem_of_getElem? hυ)) (hfg j υ inside hυ hfj)
+        exact hforget υ false (hargsWF υ (List.mem_of_getElem? hυ)) (hfg j υ hυ hfj)
       · intro k hk op hget
         obtain ⟨op₀, hget₀, rfl⟩ := mapped_getElem hget
         exact (hsteps k hk op₀ hget₀ (hstates k (by omega))).1

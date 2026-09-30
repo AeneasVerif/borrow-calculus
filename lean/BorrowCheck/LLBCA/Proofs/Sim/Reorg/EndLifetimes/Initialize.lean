@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 
 @[expose] public section
 
@@ -40,15 +41,15 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
-    Endable D Δ Γ Alpha Ω := by
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
+    Endable D Δ (Γ.killSet Alpha) Ω := by
   intro x v hp
-  have hvalueEnd : v.toBC.Endable D Δ.toBC Γ Alpha :=
+  have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.killSet Alpha) :=
     hall (x, v.toBC) (bindingsToBC_mem_named hp)
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
-    (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
+    rfl
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
@@ -59,11 +60,11 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (hTyForget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+    (hTyForget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
-          Γ'.frozenOnly ∅ inside τ)
+          Γ'.frozenOnly ∅ false τ)
     (h : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
   refine
@@ -74,6 +75,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := ?_
+      rbToRl := ?_
+      crlToCrb := ?_
+      crbToCrl := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_ }
@@ -97,17 +102,30 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
+  · intro π res vis ℓ α₀ β₀ β α p f ts c hr
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π res_b ℓ α₀ α β₀ β p f ts hr
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π vis ℓ β₀ β f ts c hr
+    obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
+    exact ⟨π_b, β_b, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π ℓ β₀ β f p ts hr
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', vis, β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, π', vis, β, v_l, v', hloan,
-      hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
+    refine ⟨π_l, π', vis, β, v_l, v', hloan,
+      hΓΓ'.lftLe hle, ?_, hsub.mono hΓΓ'⟩
+    exact hpe.mono hΓΓ'
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -140,6 +158,12 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     | shrLoan β τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ih hτ.2⟩
+    | resLoan α p c β f ihp ihc ihf =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihc hτ.2.2.2.1, ihf hτ.2.2.2.2⟩
+    | resBorrow α p β f ihp ihf =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihf hτ.2.2.2⟩
     | box τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ih hτ
@@ -147,11 +171,9 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),
           fun τ' hτ' => ihs τ' hτ' (hτ.2 τ' hτ')⟩
-    | cons T n αs τs υs ihτ ihυ =>
+    | cons T n τs υs ihτ ihυ =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
-        exact ⟨fun β hβ => hopt (hτ.1 β hβ),
-          fun τ' hτ' => ihτ τ' hτ' (hτ.2.1 τ' hτ'),
-          fun υ hυ => ihυ υ hυ (hτ.2.2 υ hυ)⟩
+        exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
     | bot => simp only [BC.Value.AllFrozen]
   have hfrozenCtx :
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
@@ -164,6 +186,18 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
+  have hsame : Env.CyclicPairsSameFrame Ω := by
+    constructor
+    · intro π_l π_b vis ℓ α β p c f ts v hloan hborrow
+      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
+      have hpath : π_b₀ = π_b := hwf.toWellFormed.cmbUnique hborrow hborrow₀
+      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
+      rw [hpos]
+    · intro π_l π_b vis ℓ β_l₀ β_l β_b₀ β_b f_l f_b p ts_l ts_b c hloan hborrow
+      obtain ⟨π_l₀, _, _, _, _, _, hloan₀, hprefix⟩ := hclosed.2 hborrow
+      have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
+      have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
+      rw [hpos]
   exact ⟨hgroup,
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
@@ -188,17 +222,9 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
-    /- **Phase entry: `Env.ClosedCycles` puts the pair in the same binding.**
-       `closed_cycles(Ω)` produces a matching cyclic mutable borrow whose path,
-       extended by `cycle`, is a prefix of the loan's; `Path.IsPrefix` requires
-       equal binding positions, and UNICITY of cyclic mutable borrows identifies
-       that borrow with the given one. Same position, a fortiori same frame. -/
-    fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
-      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed hloan
-      have hpath : π_b₀ = π_b :=
-        hwf.toWellFormed.cmbUnique hborrow hborrow₀
-      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
-      rw [hpos]⟩
+    hsame,
+    hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
+    hinv.borrowDepAcyclic⟩
 
 end BorrowCheck.LLBCA
 

@@ -9,9 +9,9 @@ import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.LLBCA.EvalRvalue
 import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.ViewUpdate
 import BorrowCheck.LLBCA.Frozen
 import BorrowCheck.LLBCA.WellFormed
+import BorrowCheck.LLBCA.WeakWellFormed
 import BorrowCheck.LLBCA.Linkage
 import BorrowCheck.LLBCA.CyclicRefinement
 import BorrowCheck.LLBCA.Refinement

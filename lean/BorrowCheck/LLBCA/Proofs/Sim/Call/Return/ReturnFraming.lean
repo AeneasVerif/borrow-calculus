@@ -50,15 +50,13 @@ theorem restore_call_return_framed
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (ha : (Env.consAnonList held Ω_r).BorrowDepAcyclic)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
-      (Env.consAnonList held Ω_r.popFrame).BorrowDepAcyclic ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨hi, ha'⟩ := popFrame_invariant_held hinv ha hd
+  have hi := popFrame_invariant_held hinv hd
   have hv := popFrame_var_frozen_held hvars
   have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ := by
@@ -68,8 +66,8 @@ theorem restore_call_return_framed
     unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]
     exact hframe.outerFramesFrozen houter
-  obtain ⟨hi', ha''⟩ := return_restore_held hΓ hty hvΓ ho hi ha'
-  refine ⟨hi', ha'', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
+  have hi' := return_restore_held hΓ hty hvΓ ho hi
+  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames
 

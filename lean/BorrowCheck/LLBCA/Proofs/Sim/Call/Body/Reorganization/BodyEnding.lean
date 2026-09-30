@@ -22,6 +22,14 @@ theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
       intro h
       simp only [BC.Value.noLifetimeFor]
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | shrBorrow α τ ih =>
       intro h
       simp only [BC.Value.noLifetimeFor]
@@ -42,16 +50,12 @@ theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
       exact ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2 i hi)
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.noLifetimeFor]
-      refine ⟨h.1, ?_, ?_⟩
-      · intro τ hτ
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-        exact ihτ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.1 i hi)
-      · intro υ hυ
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
-        exact ihυ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.2 i hi)
+      intro υ hυ
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact ihυ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi)
   | bot τ ih => intro h; simp only [BC.Value.noLifetimeFor]
 
 private theorem live_nonempty_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
@@ -96,6 +100,12 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     τ.ArityOk D → (τ.subst σ).EndLifetimes D Γ (τ'.subst σ) := by
   have hL : σ.lft = σ.applyLft := by rfl
   have hT : σ.ty = σ.applyTy := by rfl
+  have hnormalize (α : Option Lifetime) :
+      (if BC.LftDead Ξ α then none else α).map σ.applyLft =
+        (if BC.LftDead Γ (α.map σ.applyLft) then none else α.map σ.applyLft) := by
+    classical
+    simpa only [BC.endLftArgs, List.map_cons, List.map_nil, List.cons.injEq,
+      and_true] using (endLftArgs_subst hdead hlive [α]).symm
   induction h with
   | lit hτ hτ' =>
       intro ha
@@ -126,18 +136,17 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ih i hi' (ha.get i hi')
-  | @cons τ τ' T n αs τs τs' υs υs' hτ hτ' hlenτ hsτ hlenυ hsυ ihτ ihυ =>
+  | @cons τ τ' T n τs τs' υs υs' hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
       intro ha
       subst hτ; subst hτ'
       obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
-      simp only [BC.Value.subst, hL]
+      simp only [BC.Value.subst]
       refine .cons (τs' := τs'.map (BC.Value.subst σ)) (υs' := υs'.map (BC.Value.subst σ))
-        rfl ?_ (by simpa only [List.length_map] using hlenτ) ?_
+        rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
         (by simpa only [List.length_map] using hlenυ) ?_
-      · rw [endLftArgs_subst hdead hlive]
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ihτ i hi' (haτ.get i hi')
+        simpa only [List.getElem_map] using compat_subst hD (haτ.get i hi') (hsτ i hi')
       · intro i hi
         have hi' : i < υs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ihυ i hi' (haυ.get i hi')
@@ -181,6 +190,22 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       subst hτ; subst hτ'
       simp only [BC.Value.subst, hL]
       exact .shrLoanLive rfl rfl (live_nonempty_subst hlive hl) (ih ha)
+  | resLoan hτ hτ' hα hβ hp hc hf ihp ihc ihf =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, hL]
+      exact .resLoan rfl rfl
+        ((congrArg (Option.map σ.applyLft) hα).trans (hnormalize _))
+        ((congrArg (Option.map σ.applyLft) hβ).trans (hnormalize _))
+        (ihp ha.1) (ihc ha.2.1) (ihf ha.2.2)
+  | resBorrow hτ hτ' hα hβ hp hf ihp ihf =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, hL]
+      exact .resBorrow rfl rfl
+        ((congrArg (Option.map σ.applyLft) hα).trans (hnormalize _))
+        ((congrArg (Option.map σ.applyLft) hβ).trans (hnormalize _))
+        (ihp ha.1) (ihf ha.2)
   | box hτ hτ' hs ih =>
       intro ha
       subst hτ; subst hτ'

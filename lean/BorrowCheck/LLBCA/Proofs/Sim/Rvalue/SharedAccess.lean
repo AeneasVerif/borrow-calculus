@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
 @[expose] public section
 
@@ -14,7 +15,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private theorem BC.Values.AllValidLifetimes.get {Γ : LftCtx}
+private theorem bc_valid_get {Γ : LftCtx}
     {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
     BC.Value.AllValidLifetimes Γ τs[i] := by
@@ -67,6 +68,133 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     simp
   have hwhole := hrel
   induction hrel generalizing τ Pi pre ρ P₀ with
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      subst ht
+      cases hacc with
+      | base hP hτ hPi =>
+          subst P₀; subst τ
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | enterReservedLoan hs hl =>
+          cases hs
+          cases hd with
+          | empty => cases hl
+          | mem hn => exact (hn hl).elim
+      | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
+      | enterSharedLoan hs | fieldTuple hs | fieldCons hs => cases hs
+  | resBorrowDeadRight ht hi ih =>
+      subst ht
+      cases hacc with
+      | base hP hτ hPi =>
+          subst P₀; subst τ
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
+      | enterSharedLoan hs | enterReservedLoan hs | fieldTuple hs | fieldCons hs => cases hs
+  | resLoan hv ha hb hp hc hm hs ih =>
+      subst hv
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
+      have hroot := SharedReservedRoot.resLoan hnotDead hs
+      rcases hroot.access halσ hacc with ⟨hP, ht⟩ |
+          ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
+          ⟨m', inner, Q, hm', hac, hali, ho, hsi, hbound⟩
+      · subst P₀; subst τ
+        exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
+        have hs' := SharedSubtypeVT.trans hwf.declsWf hwr hwhole hsi
+        exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ hs'
+          P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
+      · have hrc := hread.append (.resLoan rfl rfl (.base rfl rfl))
+        obtain ⟨Α, hwc⟩ := hwf.wellFormed_of_envRead hrc
+        have hc' := SharedSubtypeVT.trans hwf.declsWf hwc hc hsi
+        obtain ⟨va, π', he, ht, hl⟩ := decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty
+          hac hcap _ hc' P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
+          Env.ZeroReach.empty
+        refine ⟨va, π', .enterReservedLoan rfl ?_ he, ht, hl⟩
+        cases hcap with
+        | immut hk hk' => exact .inr (.inl hk')
+        | deref δ hk hk' => exact .inr (.inr (.inr ⟨δ, hk', .trans (hbound δ hk) ha⟩))
+  | resBorrow hv ha hb hm hf hs =>
+      subst hv
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
+      have hroot := SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hs
+      rcases hroot.access halσ hacc with ⟨hP, ht⟩ |
+          ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
+          ⟨m', inner, Q, hm', hac, hali, ho, hsi⟩
+      · subst P₀; subst τ
+        exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
+        have hs' := SharedSubtypeVT.trans hwf.declsWf hwr hwhole hsi
+        exact decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty hac hcap _ hs'
+          P₀ rfl inner rfl pre ρ hal hali hread Env.ZeroReach.empty
+      · cases ho
+  | cyclicResLoan hv hb hm hs =>
+      subst hv
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
+      obtain ⟨hP, hfinal⟩ := hs.access_usableMutLoan_base hnotDead halσ hacc.toAccess
+      subst P₀
+      exact ⟨_, pre, .base rfl rfl, .cyclicResLoan rfl hb hm hfinal, hal⟩
+  | activatedResLoanSkip hv hi ih =>
+      subst hv
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf _ hσ₀ (pre ++ [PathElem.loan]) _
+        hal.2.2.1 halσ (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hacc hi
+      exact ⟨va, π', .enterActivatedResLoan rfl he, ht, hl⟩
+  | activatedResBorrowSkip hv hi ih =>
+      subst hv
+      obtain ⟨va, π', he, ht, hl⟩ := ih hwf _ hσ₀ (pre ++ [PathElem.loan]) _
+        hal.2.2.1 halσ (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hacc hi
+      exact ⟨va, π', .enterActivatedResBorrow rfl he, ht, hl⟩
+  | activatedResLoan hv ht hd hp hc hl ih =>
+      subst hv; subst ht; subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst P₀; subst τ
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | enterReservedLoan hv hl hk hp hPi hi =>
+          cases hv
+          exact (BC.LftDead.iff_not_liveNonempty.mp hd hl).elim
+      | _ => simp only [reduceCtorEq] at *
+  | activatedResBorrow hv ht hl ih =>
+      subst hv; subst ht; subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst P₀; subst τ
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | _ => simp only [reduceCtorEq] at *
+  | @cyclicResBorrow Γ₀ source target f f' p c' view ts ℓ b₀ β β' hv ht hb hm hf hc =>
+      subst hv; subst ht; subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst P₀; subst τ
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefMutBorrow hv hp hPi hk hi =>
+          cases hv
+          obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hty, hf⟩ := hwf.crbToCrl hread
+          obtain ⟨Α, hwb⟩ := hwf.wellFormed_of_envRead hread
+          have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
+          obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
+          have hview := HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.1 hwb.2.2.1 hm hty
+          have hview' := SharedSubtypeVT.trans hwf.declsWf hwc hview hc
+          obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+            hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
+            (π_l ++ [PathElem.loan]) _ (hwf.allLive_read hrc) halσ.2.2 hrc Env.ZeroReach.empty
+          have hk' : k' = .mut ∨ k' = .immut ∨ k' = .noShrDeref ∨
+              ∃ γ, k' = .deref γ ∧ BC.LftLe Γ₀ (some γ) (some b₀) := by
+            cases hcap with
+            | immut hk hk' => subst k'; exact Or.inr (Or.inl rfl)
+            | deref γ he he' =>
+                subst k; subst k'
+                rcases hk with hm | hi | hn | ⟨γ', he, hle⟩
+                · cases hm
+                · cases hi
+                · cases hn
+                · cases he
+                  exact Or.inr (Or.inr (Or.inr ⟨γ, rfl, .trans hle hb⟩))
+          exact ⟨va, π', .cyclicResBorrow rfl hp hk' hl he, ht, hla⟩
+      | _ => simp only [reduceCtorEq] at *
   | @lit _ _ _ lv hv hσ =>
       subst_vars
       cases hacc with
@@ -111,7 +239,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               _ rfl targetTypes[tupleIndex] rfl
               (pre ++ [PathElem.field tupleIndex]) _
               (Values.AllValidLifetimes.get hal tupleIndex hiValue)
-              (BC.Values.AllValidLifetimes.get halσ tupleIndex hiTarget)
+              (bc_valid_get halσ tupleIndex hiTarget)
               (hread.append
                 (Read.fieldTuple rfl
                   (List.getElem?_eq_getElem hiValue) rfl
@@ -403,7 +531,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       rcases hshared.mutLoan_source_inv with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |
-        ⟨hdeadβ, hsub⟩
+        ⟨hdeadβ, hsub⟩ | ⟨α_b, p_b, c_b, β_b, f_b, hσ, hdeadb⟩ |
+        ⟨α_b, p_b, β_b, f_b, hσ, hdeadb⟩
       · -- BC sees a mutable loan: only `PlaceProj-Enter-MutableLoan` gets past it
         subst hσ
         cases hacc with
@@ -526,6 +655,21 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             (π_b ++ [PathElem.cycle]) (π_b ++ [PathElem.cycle])
             halC halσ hreadC (Env.ZeroReach.jump hzr hborrow rfl hloanId)
         exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
+      · subst hσ
+        cases hacc with
+        | base hP hτ hPi =>
+            subst P₀; subst τ
+            exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+        | enterReservedLoan hv hl hk hp hPi hi =>
+            cases hv
+            exact (BC.LftDead.iff_not_liveNonempty.mp hdeadb hl).elim
+        | _ => simp only [reduceCtorEq] at *
+      · subst hσ
+        cases hacc with
+        | base hP hτ hPi =>
+            subst P₀; subst τ
+            exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+        | _ => simp only [reduceCtorEq] at *
   | deadShrBorrow hv hσ hge hshared =>
       subst hv
       subst hσ
@@ -746,16 +890,20 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cons _ _ _ T n consFlag βs τs' αs' τs'' vs μs
-      hv hσ hcompat hlen hcomponents ih =>
+  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs
+      hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
+      have hvals : Values.AllValidLifetimes Γ₁ vs := by
+        cases βs with
+        | none => exact hal
+        | some βs => exact hal.2.2
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
-      | @fieldCons nInner _ _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
+      | @fieldCons nInner _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
           hv hlookup hP hPi hinner =>
           injection hv
           subst_vars
@@ -769,8 +917,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               (hcomponents fieldIndex hiValue)
               _ rfl fieldValues[fieldIndex] rfl
               (pre ++ [PathElem.field fieldIndex]) _
-              (Values.AllValidLifetimes.get hal.2.2 fieldIndex hiValue)
-              (BC.Values.AllValidLifetimes.get halσ.2.2 fieldIndex hiTarget)
+              (Values.AllValidLifetimes.get hvals fieldIndex hiValue)
+              (bc_valid_get halσ fieldIndex hiTarget)
               (hread.append
                 (Read.fieldAdt rfl
                   (List.getElem?_eq_getElem hiValue) rfl
@@ -809,17 +957,18 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value) :
-    k = .immut → ∀ (pre ρ : Path), ToBC v σ →
+    k = .immut → ∀ (pre ρ : Path), v.toBC = σ →
       Value.AllValidLifetimes Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
+  obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
     (hwf.sharedSubtype_refl hread hto)
     _ rfl _ rfl pre ρ hal
-    (toBC_allLive hal hto) hread
+    (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 
 theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
@@ -834,12 +983,7 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
-        obtain ⟨_, hwfb⟩ :=
-          hwf.wellFormed_of_envRead
-            (EnvRead.base (π := ⟨i_l, []⟩) hl_l (Read.base rfl rfl))
-        exact Value.WellFormed.consIndexed _ hwfb)
-      rw [hto_eq] at hto
+      have hto := hto_eq
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)
       obtain ⟨v, π', hpe, hrel, hal_v⟩ :=

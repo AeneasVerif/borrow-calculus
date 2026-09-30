@@ -44,14 +44,14 @@ theorem Env.BorrowDepAcyclic.of_envRead_origin {Ω Ω' : Env}
   apply hacyc.of_direct_origin
   intro ℓ ℓ' n hdep
   cases hdep with
-  | @borrow π P v_b v v' v'_c houter hborrow hinner htarget hn =>
+  | borrow houter hborrow hinner htarget hn =>
       subst hn
       obtain ⟨π₀, houter₀⟩ := hmap houter
-      exact BorrowDep.borrow houter₀ hborrow hinner htarget
+      exact BorrowDep.borrow_current houter₀ hborrow hinner htarget
   | @loan π P v_b v v_l houter hborrow hinner hloan hn =>
       subst hn
       obtain ⟨π₀, houter₀⟩ := hmap houter
-      exact BorrowDep.loan houter₀ hborrow hinner hloan
+      exact BorrowDep.loan_current houter₀ hborrow hinner hloan
 
 /-! ### `Env.consAnon` versus `Env.pushAnon`
 
@@ -97,17 +97,16 @@ is overwritten with `⊥(none, τ_b)` and the *content* `v` of the box — not t
 box — is pushed as an anonymous binding. -/
 
 /-- **`Eval-Free` preserves the counted invariant.** -/
-theorem Env.BorrowDepAcyclic.free_relocate {Γ : LftCtx} {Ω Ω₁ : Env}
-    {p : BC.Place} {v : Value} {i : Nat} {Pi : PathElems}
+theorem Env.BorrowDepAcyclic.free_relocate {Ω Ω₁ : Env}
+    {v : Value} {i : Nat} {Pi : PathElems}
     {τ_b : BC.Value}
     (hacyc : Ω.BorrowDepAcyclic)
-    (hpl : Place Γ Ω p .mut (.box v) ⟨i, Pi⟩)
-    (hnc : PathElem.cycle ∉ Pi)
+    (hmut : Env.MutablePath Ω ⟨i, Pi⟩ (.box v))
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_b) Ω₁) :
     (Ω₁.pushAnon v).BorrowDepAcyclic :=
   Env.BorrowDepAcyclic.pushAnon_of_consAnon
     (Env.BorrowDepAcyclic.consAnon_unbox
-      (Env.BorrowDepAcyclic.move_relocate hacyc hpl hnc hwrite))
+      (Env.BorrowDepAcyclic.move_relocate hacyc hmut hwrite))
 
 /-! ### The statement-level preservation obligations
 
@@ -117,9 +116,9 @@ There is no remaining CALL-specific admission. -/
 
 /-- **`Eval-Assign` preserves the counted invariant.**
 
-    Actual rvalue evaluation first preserves counted acyclicity while holding
-    its result. Fresh mutable borrowing inserts a cut into the old zero-edge
-    relation; endpoint uniqueness excludes a second source at the fresh id.
+    The held post-rvalue simulation invariant supplies counted acyclicity.
+    The actual evaluation witness is still needed to establish absence of
+    zero-distance loan targets in its result.
 
     The held result has no zero-distance mutable-loan target: moveability
     excludes live loans and closed cycles keep every cyclic loan behind its
@@ -130,8 +129,6 @@ There is no remaining CALL-specific admission. -/
 theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
-    (hD : D.WellFormed)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
     (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
@@ -140,10 +137,10 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
   have hwf := hinv₁.core.wellFormedAndLive
   have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
     simp [Env.consAnonList, Env.bindings_consAnon]
-  have hzero := hrv.zeroLoans hD (hwf.bindingsWf _ hmem).to_allowDead
+  have hzero := hrv.zeroLoans (hwf.bindingsWf _ hmem).to_allowDead
     (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
   have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
-    hrv.borrowDepAcyclic hacyc hwf.toWellFormed
+    hinv₁.borrowDepAcyclic
   have hb : (Env.consAnon v_rv Ω₁).BorrowBound
       (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) :=
     (Env.consAnon v_rv Ω₁).borrowBound_self

@@ -22,7 +22,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
   cases h with
   | op he hop =>
       subst he
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, hτ, hout⟩
       simp only [BC.Rvalue.subst]
       exact .op rfl hop'
@@ -30,7 +30,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       subst he; subst hτ
       have hwc := envAccess_wellFormed hw ha
       have hwp := (BC.Compat.wellFormed_iff hD hc).mpr hwc
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       refine ⟨?_, ?_, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
         (.mutLoan rfl hc)⟩
@@ -41,12 +41,28 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
           envWrite_subst (σ := σ) hwrite
       · simp only [BC.Value.WellFormed]
         exact ⟨hc, hwp, hwc⟩
+  | resBorrow he hτ ha hα hβ hge hpc hpf hpLive hfLive hwrite =>
+      subst he; subst hτ
+      have hwc := envAccess_wellFormed hw ha
+      have hwp := (BC.Compat.wellFormed_iff hD hpc).mpr hwc
+      have hwf' := (BC.Compat.wellFormed_iff hD hpf).mp hwp
+      have ha' := envAccess_subst hm hlive ha
+      simp only [substCapa] at ha'
+      refine ⟨?_, ?_, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
+        (.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl))⟩
+      · simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
+        refine .resBorrow rfl rfl ha' (hlive _ hα) (hlive _ hβ) (hm.le hge)
+          (compat_subst hD hwp.arityOk hpc) (compat_subst hD hwp.arityOk hpf)
+          (hvalid _ hpLive) (hvalid _ hfLive) ?_
+        simpa only [BC.Value.subst, Option.map_some, hL] using
+          envWrite_subst (σ := σ) hwrite
+      · exact BC.Value.WellFormed.resBorrow_iff.mpr ⟨hpf, hwp, hwf'⟩
   | shrBorrowFresh he ha hb hge hss hvalidC hwrite hτ =>
       subst he; subst hτ
       have hwa := envAccess_wellFormed hw ha
       have hc := hss.toCompat hD hwa
       have hwc := (BC.Compat.wellFormed_iff hD hc).mp hwa
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       refine ⟨?_, ?_, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
         (.shrLoan rfl (.refl rfl))⟩
@@ -62,9 +78,9 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       simp only [BC.Value.WellFormed] at hwl
       have hwa := read_wellFormed (access_read hproj) hwl
       have hwc := (BC.Compat.wellFormed_iff hD (hss.toCompat hD hwa)).mp hwa
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa, BC.Value.subst, Option.map_some, hL] at ha'
-      have hp' := access_subst hm hproj
+      have hp' := access_subst hm hlive hproj
       simp only [substCapa] at hp'
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
@@ -77,9 +93,9 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       simp only [BC.Value.WellFormed] at hwl
       have hwa := read_wellFormed (access_read hproj) hwl
       have hwc := (BC.Compat.wellFormed_iff hD (hss.toCompat hD hwa)).mp hwa
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa, BC.Value.subst, Option.map_some, hL] at ha'
-      have hp' := access_subst hm hproj
+      have hp' := access_subst hm hlive hproj
       simp only [substCapa] at hp'
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Rvalue.subst, BC.Value.subst, Option.map_some, hL]
@@ -88,21 +104,21 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       · simpa only [BC.Value.WellFormed] using hwc
   | boolNeg he hop hτ =>
       subst he; subst hτ
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, hτ, hout⟩
       simp only [BC.Rvalue.subst, BC.Value.subst]
       exact .boolNeg rfl (by simpa only [BC.Value.subst] using hop') rfl
   | u32Add he hop₀ hop₁ hτ =>
       subst he; subst hτ
-      obtain ⟨hop₀', hτ₀, hw₀⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop₀ hw
-      obtain ⟨hop₁', hτ₁, hw₁⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop₁ hw₀
+      obtain ⟨hop₀', hτ₀, hw₀⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop₀ hw
+      obtain ⟨hop₁', hτ₁, hw₁⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop₁ hw₀
       refine ⟨?_, hτ₁, hw₁⟩
       simp only [BC.Rvalue.subst, BC.Value.subst]
       exact .u32Add rfl (by simpa only [BC.Value.subst] using hop₀')
         (by simpa only [BC.Value.subst] using hop₁') rfl
   | new he hop hτ =>
       subst he; subst hτ
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, ?_, hout⟩
       · simp only [BC.Rvalue.subst, BC.Value.subst]
         exact .new rfl hop' rfl

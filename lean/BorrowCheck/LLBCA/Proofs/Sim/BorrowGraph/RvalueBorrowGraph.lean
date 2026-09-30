@@ -12,6 +12,17 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' v' := by
   induction hp with
+  | enterReservedLoan hv hk hp ih =>
+      subst hv
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hp ih =>
+      subst hv
+      exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   | base hP hv => subst hv; exact hr
   | derefBox hv hP hp ih =>
       subst hv
@@ -103,7 +114,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he : EvalOp D Δ Γ Ω op v Ω') (hb : Ω.BorrowBound R) :
     (Env.consAnon v Ω').BorrowBound R := by
   induction he with
-  | move hop hp hm ht hc hw =>
+  | move hop hp hm hc hw =>
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨hb.read hp.read_at_output,
         hb.write hw hp.read_at_output
@@ -121,7 +132,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨hvs, hlast ▸ henv⟩
-  | cons hop hv hdecl hn hlfts htys hlive hvalid hwf henvs hfirst hlast
+  | cons hop hv hdecl hn hlfts htys hlive hwf henvs hfirst hlast
       hvalues hsteps hfields hlenf hcompat ih =>
       subst hv
       obtain ⟨hvs, henv⟩ := evalFields_borrowBound hvalues henvs ih (hfirst ▸ hb)

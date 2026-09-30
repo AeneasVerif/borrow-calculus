@@ -13,6 +13,7 @@ theorem Write.nil_inv {source new out : Value}
   | derefBox hv hP hout hw | derefMutBorrow hv hP hout hw
   | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw
   | shrLoan hv hP hout hw | fieldTuple hv hi hP hout hw
+  | resLoan hv hP hout hw
   | fieldCons hv hi hP hout hw => cases hP
 
 /-- Invert the actual first write element without identifying it with a
@@ -30,16 +31,19 @@ theorem Write.cons_inv {source new out : Value} {e : PathElem} {Pi : PathElems}
         ∃ σ', out = .mutLoan α σ' ∧ Write σ Pi new σ'
     | .shrLoan α σ, .loan =>
         ∃ σ', out = .shrLoan α σ' ∧ Write σ Pi new σ'
+    | .resLoan α p σ β f, .loan =>
+        ∃ σ', out = .resLoan α p σ' β f ∧ Write σ Pi new σ'
     | .tuple vs, .field i =>
         ∃ σ σ', vs[i]? = some σ ∧ out = .tuple (vs.set i σ') ∧ Write σ Pi new σ'
-    | .cons T n αs τs vs, .field i =>
+    | .cons T n τs vs, .field i =>
         ∃ σ σ', vs[i]? = some σ ∧
-          out = .cons T n αs τs (vs.set i σ') ∧ Write σ Pi new σ'
+          out = .cons T n τs (vs.set i σ') ∧ Write σ Pi new σ'
     | _, _ => False := by
   cases h with
   | base hP hout => cases hP
   | derefBox hv hP hout hw | derefMutBorrow hv hP hout hw
-  | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw | shrLoan hv hP hout hw =>
+  | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw | shrLoan hv hP hout hw
+  | resLoan hv hP hout hw =>
       subst source
       cases hP
       exact ⟨_, hout, hw⟩
@@ -107,6 +111,10 @@ theorem Write.same_path_shared
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       exact .shrLoan rfl rfl (ih hw' hs)
+  | resLoan hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ih hw' hs) (.refl rfl)
   | fieldTuple hv hi hP hout hw ih =>
       subst hv
       subst hP
@@ -125,35 +133,8 @@ theorem Write.same_path_shared
       have heq := Option.some.inj (hi.symm.trans hget)
       subst old
       have hs' := ih hw' hs
-      exact .cons rfl rfl (.refl rfl) (by simp)
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
-
-/-- At zero remaining program projections, a current write only restores
-    transparent loans around the replacement. A lower view of the replacement
-    therefore remains below the complete output. -/
-theorem Access.empty_write_right
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source old new lower out : Value} {Q : Projs} {Pi : PathElems} {k : Capa}
-    (ha : Access Γ source Q k old Pi) (hQ : Q = [])
-    (hw : Write source Pi new out) (hs : SharedSubtype D Δ Γ lower new) :
-    SharedSubtype D Δ Γ lower out := by
-  induction ha generalizing out with
-  | base hP ht hPi => subst hPi; rw [hw.nil_inv]; exact hs
-  | derefBox hv hP hPi ha ih | derefMutBorrow hv hP hPi hk ha ih
-  | derefSharedBorrow hv hP hPi hk ha ih | fieldTuple hv hi hP hPi ha ih
-  | fieldCons hv hi hP hPi ha ih => rw [hQ] at hP; cases hP
-  | enterMutableLoan hv hd hP hPi ha ih =>
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨inner, rfl, hw'⟩ := hw.cons_inv
-      exact .mutLoanRight rfl rfl ((ih hQ hw').mono (Ctx.Le.kill_self _ _))
-  | enterSharedLoan hv hk hP hPi ha ih =>
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨inner, rfl, hw'⟩ := hw.cons_inv
-      exact .shrLoanRight rfl rfl (ih hQ hw')
 
 /-- Relate writes at independently constructed initial/current paths. -/
 def WriteRelated (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -200,6 +181,21 @@ theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
   exact .shrBorrow rfl rfl hle (h hwInner hwInner' hs)
+
+/-- Read-only reserved descent preserves both wrappers rather than treating
+    a live reservation as an erasable or freely introducible loan. -/
+theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source current p p' f f' : Value} {α α' β β' : Option Lifetime}
+    {Pi Pi' : PathElems}
+    (ha : LftGe Γ α α') (hb : LftLe Γ β β')
+    (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f')
+    (h : WriteRelated D Δ Γ source Pi current Pi') :
+    WriteRelated D Δ Γ (.resLoan α p source β f) (.loan :: Pi)
+      (.resLoan α' p' current β' f') (.loan :: Pi') := by
+  intro new new' out out' hw hw' hs
+  obtain ⟨inner, rfl, hi⟩ := hw.cons_inv
+  obtain ⟨inner', rfl, hi'⟩ := hw'.cons_inv
+  exact .resLoan rfl rfl ha hb hp (h hi hi' hs) hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
@@ -255,14 +251,15 @@ theorem WriteRelated.replace_tuple
 
 theorem WriteRelated.replace_cons
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {n i : Nat}
-    {αs βs : List (Option Lifetime)} {τs σs vs ws : List Value}
+    {τs σs vs ws : List Value}
     {e : Value} {Pi Pi' : PathElems}
-    (hh : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T βs σs))
+    (hlenτ : τs.length = σs.length)
+    (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
     (hlen : vs.length = ws.length) (hi : i < vs.length)
     (hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j])
     (h : WriteRelated D Δ Γ e Pi (ws[i]'(by omega)) Pi') :
-    WriteRelated D Δ Γ (.cons T n αs τs (vs.set i e)) (.field i :: Pi)
-      (.cons T n βs σs ws) (.field i :: Pi') := by
+    WriteRelated D Δ Γ (.cons T n τs (vs.set i e)) (.field i :: Pi)
+      (.cons T n σs ws) (.field i :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨old, inner, hget, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨old', inner', hget', rfl, hwInner'⟩ := hw'.cons_inv
@@ -273,7 +270,8 @@ theorem WriteRelated.replace_cons
   rw [← heq'] at hwInner'
   have hinner := h hwInner hwInner' hs
   simp only [List.set_set]
-  exact .cons rfl rfl hh (by simpa using hlen) (SharedSubtype.set_pair hlen hfields hinner)
+  exact .cons rfl rfl hlenτ hcompat (by simpa using hlen)
+    (SharedSubtype.set_pair hlen hfields hinner)
 
 end BorrowCheck.BC
 

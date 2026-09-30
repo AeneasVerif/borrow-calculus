@@ -6,6 +6,8 @@ open Lean Elab Command BorrowCheck.DocGen
 run_cmd liftTermElabM do
   let cases ← #[
     (← `(∀ x : Nat, x ∈ ([1, 2] : List Nat) → x ≠ 0)),
+    (← `(∀ n : Option Nat, n ∈ ([none] : List (Option Nat)) → True)),
+    (← `(∀ x : Nat, x + 1 ∈ ([1, 2] : List Nat) → x ≠ 0)),
     (← `(∀ x : Nat, x + 1 ∉ ([1, 2] : List Nat))),
     (← `(∀ x : Nat, x + 1 < 3 → x ≠ 0)),
     (← `(([1, 2] : List Nat).zip [3, 4])),
@@ -16,6 +18,8 @@ run_cmd liftTermElabM do
   ].mapM fun stx => Term.elabTerm stx none
   let expected := #[
     "forall x in [1, 2], x != 0",
+    "forall n^? in [emptyset], #lltrue",
+    "forall x, (x + 1) in [1, 2] arrow.r.double x != 0",
     "forall x, (x + 1) in.not [1, 2]",
     "forall x, (x + 1) < 3 arrow.r.double x != 0",
     "#kw(\"zip\")\\([1, 2], [3, 4]\\)",

@@ -4,7 +4,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ReservedBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowGraphCut
 
 @[expose] public section
 
@@ -45,102 +47,120 @@ theorem Env.SimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
     · exact Bool.false_ne_true hmode
     · simp at hγ
 
-/-- §2.4: the hidden-shared-loan disjunct is forced — `ToBc-SharedLoan-Hidden`
+/-- §2.4: the hidden-shared-loan disjunct is forced — `toBC`'s hidden-SL case
     erases the wrapper, so a literal's LLBCα witness may be a stack of hidden
     shared loans around it. -/
 theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
-    (h : ToBC v (.lit τ_lit)) :
+    (h : v.toBC = .lit τ_lit) :
     (∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit) ∨
     v.HiddenMutLoan (.lit τ_lit) ∨
     v.HiddenCyclicMutLoan (.lit τ_lit) ∨
-    v.HiddenShrLoan (.lit τ_lit) := by
-  cases h with
-  | lit hv hτ => exact Or.inl ⟨_, hv, hτ.symm⟩
-  | mutLoanHidden hv hτ =>
+    v.HiddenShrLoan (.lit τ_lit) ∨ v.ReservedImage (.lit τ_lit) := by
+  apply Value.toBC_cases h
+  case lit =>
+      intro lv hv hτ
+      exact Or.inl ⟨lv, hv, hτ.symm⟩
+  case mutLoanHidden =>
+      intros
+      rename_i hv hτ
       exact Or.inr (Or.inl ⟨_, _, _, _, _, hv, hτ.symm⟩)
-  | cyclicMutLoanHidden hv hτ =>
+  case cyclicMutLoanHidden =>
+      intros
+      rename_i hv hτ
       exact Or.inr (Or.inr (Or.inl ⟨_, _, _, _, hv, hτ.symm⟩))
-  | shrLoanHidden hv hto hτ =>
+  case shrLoanHidden =>
+      intros
+      rename_i hv hto hτ
       subst hτ
-      exact Or.inr (Or.inr (Or.inr ⟨_, _, _, hv, hto⟩))
-  | shrLoanVisible _ _ hτ => simp at hτ
-  | cyclicMutLoanVisible _ hτ => simp at hτ
-  | cyclicMutBorrow _ hτ => simp at hτ
-  | var _ hτ => simp at hτ
-  | tuple _ hτ _ _ => simp at hτ
-  | mutLoanVisible _ hτ => simp at hτ
-  | mutBorrow _ _ hτ => simp at hτ
-  | deadMutBorrow _ hτ => simp at hτ
-  | virtualMutLoan _ hτ => simp at hτ
-  | fakeMutLoan _ _ hτ => simp at hτ
-  | shrBorrow _ hτ => simp at hτ
-  | deadShrBorrow _ hτ => simp at hτ
-  | box _ _ hτ => simp at hτ
-  | bot _ hτ => simp at hτ
-  | adt =>
+      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, hv, hto⟩)))
+  case cyclicResLoanHidden | resLoanHidden =>
+      intros
+      rename_i hv ht
+      subst hv
+      refine Or.inr (Or.inr (Or.inr (Or.inr ?_)))
+      exact ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
+  case resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable | activatedResLoan
+      | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+      intros
       simp only [reduceCtorEq] at *
-  | cons =>
+  case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+      | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+      intros
       simp only [reduceCtorEq] at *
+
+theorem Env.SimInvariant.head_lit_inv {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Literal.Ty}
+    (h : Env.SimInvariant D Δ Γ [v] Ω) (hto : v.toBC = .lit τ) :
+    ∃ lv, v = .lit lv ∧ lv.toType = .lit τ := by
+  apply (toBC_lit_inv hto).resolve_right
+  intro hh
+  rcases hh with hm | hc | hs | hr
+  · exact h.head_hiddenMutLoan_elim (Or.inl hm)
+  · exact h.head_hiddenMutLoan_elim (Or.inr (Or.inl hc))
+  · exact h.head_hiddenMutLoan_elim (Or.inr (Or.inr hs))
+  · have hw := h.core.wellFormedAndLive.bindingsWf (.anon, v)
+      (by simp [Env.consAnonList, Env.consAnon])
+    have hl := h.core.wellFormedAndLive.allLive (.anon, v)
+      (by simp [Env.consAnonList, Env.consAnon])
+    exact hr.not_plain hw hl trivial
 
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {lv : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit lv] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := h
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
-  · intro π_l vis ℓ α τ_f τs hread
-    exact (Env.ClosedCycles.tail_consAnonList
-      (held := [Value.lit lv]) hclosed) hread
+  · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit lv]) hclosed
 
 theorem rvOp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (h : OpSim D Δ Γ Ω o τ Ω_r') :
     RvSim D Δ Γ Ω (.op o) τ Ω_r' := by
-  obtain ⟨Ω', v, he, hinv, _, hΩ, hto⟩ := h
+  obtain ⟨Ω', v, he, hinv, hΩ, hto⟩ := h
   exact ⟨Ω', v, EvalRv.op rfl he, hinv, hΩ, hto⟩
 
 theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o (.lit .bool) Ω_r') :
     RvSim D Δ Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
-  obtain ⟨Ω', v, he, hinv', _, hΩ, hto⟩ :=
-    operand_sim ho hinv hacyc
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
+    operand_sim ho hinv
   obtain ⟨lv, hv, hty⟩ :=
-    (toBC_lit_inv hto).resolve_right
-      (Env.SimInvariant.head_hiddenMutLoan_elim hinv')
+    hinv'.head_lit_inv hto
   subst hv
   obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
     cases lv with
     | bool b => exact ⟨b, rfl⟩
     | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed'⟩ := hinv'
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', hacyc'⟩ := hinv'
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω' := by
     simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl,
-    ?_, hΩ, ToBC.lit rfl rfl⟩
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
+    ?_, hΩ, (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
+    Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
+      hacyc'.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ rfl (by trivial) (by trivial)
-  · intro π_l vis ℓ α τ_f τs hread
-    exact Env.ClosedCycles.consAnon (w := Value.lit (.bool (!b)))
-      hclosed'.tail_consAnonList Value.ClosedCycles.lit hread
+  · exact Env.ClosedCycles.consAnon (w := Value.lit (.bool (!b)))
+      hclosed'.tail_consAnonList Value.ClosedCycles.lit
 
 theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit .u32) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
     RvSim D Δ Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
-  obtain ⟨Ω₁, v₁, he₁, hinv₁, hacyc₁, hΩ₁, hto₁⟩ :=
-    operand_sim ho₁ hinv hacyc
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
+    operand_sim ho₁ hinv
   obtain ⟨lv₁, hv₁, hty₁⟩ :=
-    (toBC_lit_inv hto₁).resolve_right
-      (Env.SimInvariant.head_hiddenMutLoan_elim hinv₁)
+    hinv₁.head_lit_inv hto₁
   subst hv₁
   obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
     cases lv₁ with
@@ -148,49 +168,49 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
   have hinv₁' := simInvariant_tail_lit hinv₁
-  have hacyc₁' : Ω₁.BorrowDepAcyclic :=
-    Env.BorrowDepAcyclic.tail_consAnonList (held := [Value.lit (.u32 n)])
-      hacyc₁
   rw [← hΩ₁] at ho₂
-  obtain ⟨Ω₂, v₂, he₂, hinv₂, _, hΩ₂, hto₂⟩ :=
-    operand_sim ho₂ hinv₁' hacyc₁'
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
+    operand_sim ho₂ hinv₁'
   obtain ⟨lv₂, hv₂, hty₂⟩ :=
-    (toBC_lit_inv hto₂).resolve_right
-      (Env.SimInvariant.head_hiddenMutLoan_elim hinv₂)
+    hinv₂.head_lit_inv hto₂
   subst hv₂
   obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
     cases lv₂ with
     | u32 m => exact ⟨m, rfl⟩
     | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
-  obtain ⟨⟨hwf₂, hanon₂, hfrozen₂⟩, hclosed₂⟩ := hinv₂
+  obtain ⟨⟨hwf₂, hanon₂, hfrozen₂⟩, hclosed₂, hacyc₂⟩ := hinv₂
   have hwfΩ₂ : Env.WellFormedAndLive D Δ Γ Ω₂ := by
     simpa [Env.consAnonList] using
       wf_tail_loanFree hwf₂ (by simp [Value.loans])
   refine ⟨Ω₂, .lit (.u32 (n + m)),
-    EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂, ToBC.lit rfl rfl⟩
-  refine ⟨⟨?_, hanon₂, hfrozen₂⟩, ?_⟩
+    EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂,
+    (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
+  refine ⟨⟨?_, hanon₂, hfrozen₂⟩, ?_,
+    Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
+      hacyc₂.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ₂ rfl (by trivial) (by trivial)
-  · intro π_l vis ℓ α τ_f τs hread
-    exact Env.ClosedCycles.consAnon (w := Value.lit (.u32 (n + m)))
-      hclosed₂.tail_consAnonList Value.ClosedCycles.lit hread
+  · exact Env.ClosedCycles.consAnon (w := Value.lit (.u32 (n + m)))
+      hclosed₂.tail_consAnonList Value.ClosedCycles.lit
 
 theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o τ Ω_r') :
     RvSim D Δ Γ Ω (.new o) (.box τ) Ω_r' := by
-  obtain ⟨Ω', v, he, hinv', _, hΩ, hto⟩ :=
-    operand_sim ho hinv hacyc
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed'⟩ := hinv'
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
+    operand_sim ho hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -⟩ := hinv'
+  have hwfResult := wf_consAnon_box hwf
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
-    ⟨⟨by simpa [Env.consAnonList] using wf_consAnon_box hwf, hanon, hfrozen⟩, ?_⟩,
-    hΩ, ToBC.box rfl hto rfl⟩
-  intro π_l vis ℓ α τ_f τs hread
+    ⟨⟨by simpa [Env.consAnonList] using hwfResult, hanon, hfrozen⟩, ?_,
+      EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
+        hwfResult.toWellFormed⟩,
+    hΩ, (by simp only [Value.toBC, hto])⟩
   exact Env.ClosedCycles.consAnon (w := Value.box v)
     hclosed'.tail_consAnonList
-    (Value.ClosedCycles.box hclosed'.head_consAnon) hread
+    (Value.ClosedCycles.box hclosed'.head_consAnon)
 
 theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
@@ -203,12 +223,12 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan (some α) τ_p) Ω_r') :
     RvSim D Δ Γ Ω (.mutBorrow p)
       (.mutBorrow (some β) τ_p τ_c) Ω_r' := by
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_c, i_l, hpl, hto, hal, hup⟩ :=
-    access_toBC_mut hwf hclosed hacc
+  obtain ⟨v_c, i_l, hpl, hto, hal, hup, hmut⟩ :=
+    access_toBC_mut_supported hwf hclosed hacc
   have hα : LftLive Γ α :=
     hαβ.live hβ
   obtain ⟨ℓ, hfreshSet⟩ :=
@@ -222,30 +242,91 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p v_c
   refine ⟨Ω', target,
-    EvalRv.mutBorrow rfl hpl hto hcompat hwfτ
+    EvalRv.mutBorrow rfl hpl (by simpa only [hto] using hcompat) hwfτ
       hβ hαβ hfresh hwrite rfl,
     ?_,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoanVisible rfl rfl)
-      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
-    ToBC.mutBorrow rfl hto rfl⟩
+      (by simp only [Value.toBC, latestFuture]) hclosed hmut hup,
+    (by simp only [target, Value.toBC, hto])⟩
   have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.cycle_not_mem_toLLBCA Pi
-  refine ⟨⟨?_, hanon.write_place hpl hnc hwrite,
-    hfrozen.write_place hpl hnc hwrite⟩, ?_⟩
-  · simpa [Env.consAnonList, target, WellFormedVal] using
-      BorrowCheck.LLBCA.wf_mutBorrow_relocate
-        hwf hpl hto hwfτ hcompat
-        hα hβ hαβ hfresh hwrite hup
-        (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc
-  · have hmove :
+  have hwfResult : Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω') := by
+    simpa [target, WellFormedVal] using
+      wf_mutBorrow_relocate
+        hwf hto hwfτ hcompat
+        hα hβ hαβ hfresh hwrite hup hmut
+        (BC.PathElems.bot_not_mem_toLLBCA Pi)
+  refine ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
+    hfrozen.write_place hpl hclosed hwrite⟩, ?_,
+    hacyc.borrow_mutable hpl.read_at_output hfresh hwrite hwfResult.toWellFormed⟩
+  have hmove :
         Env.ClosedCycles (Env.consAnon v_c Ω') :=
-      Env.ClosedCycles.movePlace hclosed hpl hnc hwrite
+      Env.ClosedCycles.movePlace hclosed hpl hwrite
         Value.ClosedCycles.mutLoan
-    intro π_l vis ℓ' α' τ_f τs hread
-    exact Env.ClosedCycles.consAnon (w := target)
-      hmove.tail_consAnon
-      (Value.ClosedCycles.mutBorrow hmove.head_consAnon) hread
+  exact Env.ClosedCycles.consAnon (w := target)
+    hmove.tail_consAnon
+    (Value.ClosedCycles.mutBorrow hmove.head_consAnon)
+
+theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ_p τ_c τ_f : BC.Value} {π : BC.Path} {α β : Lifetime} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
+    (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
+    (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
+    (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
+    (hwr : BC.EnvWrite Ω.toBC π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
+    RvSim D Δ Γ Ω (.resBorrow p) (.resBorrow (some α) τ_p (some β) τ_f) Ω_r' := by
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hwfHeld
+  obtain ⟨i, Pi⟩ := π
+  obtain ⟨current, i_l, hpl, hto, hal, hup, hmut⟩ :=
+    access_toBC_mut_supported hwf hclosed hacc
+  have hc : current.WellFormed D Δ Γ ∅ :=
+    hmut.wellFormed hwf.bindingsWf hpl.read_at_output
+  have hpc' : BC.Compat D τ_p current.toBC := by simpa only [hto] using hpc
+  have hwp := (BC.Compat.wellFormed_iff hwf.declsWf hpc').mpr hc.toBC
+  have hwfF := (BC.Compat.wellFormed_iff hwf.declsWf hpf).mp hwp
+  obtain ⟨ℓ, hfreshSet⟩ := exists_freshLoanSet Ω.loanSet
+  have hfresh : Ω.FreshLoan ℓ := by
+    simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfreshSet
+  let loan := Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []
+  let target := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f
+  have hloanWf : loan.WellFormed D Δ Γ ∅ := by
+    simp only [loan, Value.WellFormed]
+    exact ⟨.refl rfl, .refl rfl, hab, hc, hpc'.symm, hpf,
+      trivial, (by intro he; cases he), (by intro he; cases he), hwp, hwfF, by simp⟩
+  have htargetWf : target.WellFormed D Δ Γ ∅ := by
+    simp only [target, Value.WellFormed, latestFuture]
+    exact ⟨.refl rfl, .refl rfl, hab, (by simp), trivial, hpf, hwp, hwfF, by simp⟩
+  have hloanLive : loan.AllValidLifetimes Γ := by
+    simp only [loan, Value.AllValidLifetimes]
+    exact ⟨hα, hα, hβ, hβ, hal, halp, half, by simp⟩
+  have htargetLive : target.AllValidLifetimes Γ := by
+    simp only [target, Value.AllValidLifetimes]
+    exact ⟨hα, hα, hβ, hβ, halp, half, by simp⟩
+  obtain ⟨Ω', hwrite⟩ := writeExists_of_place hpl loan
+  obtain ⟨root, hlook⟩ : ∃ root, Ω.lookup i_l = some root := by
+    cases hpl.read_at_output with
+    | base hl hr => exact ⟨_, hl⟩
+  have hwfResult : Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω') :=
+    wf_reservedBorrow_relocate hwf hlook (hmut root hlook) hwrite
+      hloanWf htargetWf hloanLive htargetLive hfreshSet
+      (BC.PathElems.bot_not_mem_toLLBCA Pi) (hup root hlook)
+  have heval : EvalRv D Δ Γ Ω (.resBorrow p) target Ω' :=
+    .resBorrow rfl hpl hfresh hα hβ hab hpc' hpf halp half hwrite rfl
+  have hloanClosed : loan.ClosedCycles :=
+    Value.ClosedCycles.resLoan (hpl.closedCycles hclosed)
+  have hclosed' := hclosed.envWrite hwrite hloanClosed (hpl.cycleFreePath hclosed)
+  refine ⟨Ω', target, heval,
+    ⟨⟨hwfResult, hanon.write_place hpl hclosed hwrite,
+      hfrozen.write_place hpl hclosed hwrite⟩,
+      hclosed'.consAnon Value.ClosedCycles.resBorrow,
+      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩,
+    ?_, ?_⟩
+  · exact envWrite_toBC hpl hacc hwrite hwr
+      (by simp only [loan, Value.toBC, latestFuture, hto]) hclosed hmut hup
+  · simp only [target, Value.toBC, latestFuture]
 
 theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
@@ -258,7 +339,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan (some α) τ_a) Ω_r')
     (hD : D.WellFormed) :
     RvSim D Δ Γ Ω (.shrBorrow p) (.shrBorrow (some β) τ_c) Ω_r' := by
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
@@ -284,12 +365,12 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
      at the default mode. -/
   have hrel_a : SharedSubtypeVT D Δ Γ v_a τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_a τ_a := by
-      rw [← hto_a.toBC_eq]
+      rw [← hto_a]
       exact hwf_a.shared_toBC hD
     exact SharedSubtypeVT.trans hD hwf_a hrefl hss
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     (BC.SharedSubtype.wellFormed_compat hD hss).1.mp
-      (hto_a.toBC_eq ▸ hwf_a.toBC)
+      (hto_a ▸ hwf_a.toBC)
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_a.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -309,6 +390,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     sharedLoan_write_preserves
       hwf hclosed hpl hsub_a (fun h => h) hal_a hmut_a hshared_a
       hα hfreshΩ hfreshValue hwrite hup
+      (fun r hr => ⟨Pi, hreal r hr⟩)
       (hreal_root.bot_not_mem) (hreal_root.var_not_mem)
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
@@ -327,36 +409,35 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       true, some α, v_a, v_a,
       hwrite.read_written, hαβ,
       PlaceEval.base rfl rfl, hrel_a⟩
-  refine ⟨Ω', target,
-    EvalRv.shrBorrowFresh rfl hpl hβ hαβ
-      hrel_a hal_c hfreshΩ hwrite rfl,
+  have heval : EvalRv D Δ Γ Ω (.shrBorrow p) target Ω' :=
+    .shrBorrowFresh rfl hpl hβ hαβ hrel_a hal_c hfreshΩ hwrite rfl
+  refine ⟨Ω', target, heval,
     ?_,
     envWrite_toBC_noShrDeref
       hclosed hreal hpl hacc hwrite hwr
-      (ToBC.shrLoanVisible rfl hto_a rfl)
-      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
-    ToBC.shrBorrow rfl rfl⟩
+      (by simp only [Value.toBC, hto_a]),
+    (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
     simpa [Env.consAnonList, target] using hwfResult,
     hanon.write_place_shared hclosed hpl hwrite,
-    Env.OuterFramesFrozen.write_place_shared hfrozen hclosed hpl hwrite⟩, ?_⟩
+    Env.OuterFramesFrozen.write_place_shared hfrozen hclosed hpl hwrite⟩, ?_,
+    heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩
   have hreadPl : EnvRead Ω ⟨i_l, Pi_l⟩ v_a :=
     place_noShrDeref_envRead hclosed hpl
   have hccA : Value.ClosedCycles v_a :=
     Env.ClosedCycles.envRead hclosed hreadPl
-      hreal_root.cycle_not_mem
+      (hpl.noShrDeref_cycleFreePath hclosed)
   have hclosed' : Env.ClosedCycles Ω' :=
     Env.ClosedCycles.envWrite hclosed hwrite
       (Value.ClosedCycles.shrLoan hccA)
-      hreal_root.cycle_not_mem
-  intro π_l vis ℓ' α' τ_f τs hread
+      (hpl.noShrDeref_cycleFreePath hclosed)
   exact Env.ClosedCycles.consAnon (w := target) hclosed'
-    Value.ClosedCycles.shrBorrow hread
+    Value.ClosedCycles.shrBorrow
 
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π_b : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut
       (.shrBorrow (some α) τ_l) π_b)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -365,7 +446,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     (hal_c : BC.Value.AllValidLifetimes Γ τ_c) :
     RvSim D Δ Γ Ω (.shrBorrow (p ++ .deref :: P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
@@ -428,21 +509,20 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       hwf hwfTarget halTarget
       ⟨π_l, π', vis, γ, v_l, v_out,
         hloan, hγβ, hpeFull, hrel_c⟩
-  refine ⟨Ω, target,
-    EvalRv.shrBorrowBorrow rfl hpl hloan hβ hα₀β
-      hpeFull hrel_c hal_c rfl,
-    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+  have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target Ω :=
+    .shrBorrowBorrow rfl hpl hloan hβ hα₀β hpeFull hrel_c hal_c rfl
+  refine ⟨Ω, target, heval,
+    ?_, rfl, (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
     simpa [Env.consAnonList, target] using hwfResult,
-    hanon, hfrozen⟩, ?_⟩
-  intro π_l vis ℓ' α' τ_f τs hread
+    hanon, hfrozen⟩, ?_, heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
-    Value.ClosedCycles.shrBorrow hread
+    Value.ClosedCycles.shrBorrow
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref
       (.shrLoan (some α) τ_l) π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
@@ -451,7 +531,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     (hal_c : BC.Value.AllValidLifetimes Γ τ_c) :
     RvSim D Δ Γ Ω (.shrBorrow (p ++ P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
-  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwfHeld, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi_p⟩ := π
@@ -467,20 +547,21 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   obtain ⟨ℓ, v_l, rfl, hto_l⟩ :=
     (toBC_shrLoan_inv hto).resolve_right
       (fun hhidden => by
-        rcases hhidden with hmut | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩
+        rcases hhidden with hmut | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩ | hr
         · exact hiddenLoan_absurd hclosed hncl hEl
             hwf_v (hwf.allLive_of_envRead hEl) (Or.inl hmut)
         · exact hiddenLoan_absurd hclosed hncl hEl
             hwf_v (hwf.allLive_of_envRead hEl) (Or.inr hcyc)
-        · exact hnh ℓ_h α_h w_h hv_h)
+        · exact hnh ℓ_h α_h w_h hv_h
+        · exact hr.not_plain hwf_v (hwf.allLive_of_envRead hEl) trivial)
   have halAccess : BC.Value.AllValidLifetimes Γ (.shrLoan (some α) τ_l) :=
-    toBC_allLive hal hto
+    toBC_allLive (hwf_v.weak hwf.declsWf) hal hto
   have hread_l :
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨Α_l, hwf_vl⟩ := hwf.wellFormed_of_envRead hread_l
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
-    rw [← hto_l.toBC_eq]
+    rw [← hto_l]
     exact hwf_vl.shared_toBC hwf.declsWf
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
     placeEval_shared_subtype hwf hacyc hproj
@@ -510,26 +591,30 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       hwf hwtTarget halTarget
       ⟨⟨i_l, Pi_l⟩, π', true, some α, v_l, v_out, hEl,
         hαβ, hpe, hrel_c⟩
-  refine ⟨Ω, target,
-    EvalRv.shrBorrowLoan rfl hpl hβ hαβ hpe_eval
-      hrel_c hal_c rfl,
-    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+  have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target Ω :=
+    .shrBorrowLoan rfl hpl hβ hαβ hpe_eval hrel_c hal_c rfl
+  refine ⟨Ω, target, heval,
+    ?_, rfl, (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
-    simpa [target, Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_⟩
-  intro π_l vis ℓ' α' τ_f' τs' hread
+    simpa [target, Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_,
+    heval.borrowDepAcyclic hacyc hwfTarget.toWellFormed⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
-    Value.ClosedCycles.shrBorrow hread
+    Value.ClosedCycles.shrBorrow
 
 theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hD : D.WellFormed) :
     RvSim D Δ Γ Ω rv τ Ω_r' := by
   cases hbc with
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+      subst hrv
+      subst hτ
+      exact rvResBorrow_sim hinv hacc hα hβ hab hpc hpf halp half hwr
   | op hrv ho =>
       subst hrv
-      exact rvOp_sim (operand_sim ho hinv hacyc)
+      exact rvOp_sim (operand_sim ho hinv)
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
@@ -543,24 +628,24 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowBorrow_sim hinv hacyc hacc hβ hαβ hproj hss hal_c
+      exact rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowLoan_sim hinv hacyc hacc hβ hαβ hproj hss hal_c
+      exact rvShrBorrowLoan_sim hinv hacc hβ hαβ hproj hss hal_c
   | boolNeg hrv ho hτ =>
       subst hrv
       subst hτ
-      exact rvBoolNeg_sim hinv hacyc ho
+      exact rvBoolNeg_sim hinv ho
   | u32Add hrv ho₁ ho₂ hτ =>
       subst hrv
       subst hτ
-      exact rvU32Add_sim hinv hacyc ho₁ ho₂
+      exact rvU32Add_sim hinv ho₁ ho₂
   | new hrv ho hτ =>
       subst hrv
       subst hτ
-      exact rvNew_sim hinv hacyc ho
+      exact rvNew_sim hinv ho
 
 end BorrowCheck.LLBCA
 

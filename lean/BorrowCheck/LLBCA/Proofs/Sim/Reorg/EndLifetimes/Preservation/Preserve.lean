@@ -1,10 +1,13 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
+
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SequenceLinks
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
 @[expose] public section
 
@@ -23,15 +26,17 @@ instead. -/
 private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {name : String} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.var name v)) :
-    ∃ inside', TyVarForget Δ name inside' ∧ (inside' = true → inside = true) := by
+    TyVarForget Δ name := by
   cases h with
-  | var htarget hconstraint hmono =>
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | var htarget hconstraint =>
       injection htarget with hname _
       subst hname
-      exact ⟨_, hconstraint, hmono⟩
+      exact hconstraint
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -42,7 +47,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hd hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -50,13 +55,15 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : Forgettable D Δ Γ Α inside (.tuple vs)) :
     ∀ i (hi : i < vs.length), Forgettable D Δ Γ Α inside vs[i] := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | tuple htarget hcomponents =>
       injection htarget with hvs
       subst hvs
       exact hcomponents
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -67,24 +74,25 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p v)) :
-    ∃ τ_c, ToBC v τ_c ∧
-      BC.Subtype D Δ.toBC (Γ.kill β) ∅ τ_c τ_p ∧
+    BC.Subtype D Δ.toBC (Γ.kill β) ∅ v.toBC τ_p ∧
       Forgettable D Δ Γ ∅ true v := by
   cases h with
-  | mutBorrow htarget hto hsub hinner =>
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | mutBorrow htarget hsub hinner =>
       injection htarget with _ _ hβ hp hv
       subst hβ
       subst hp
       subst hv
-      exact ⟨_, hto, hsub, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+      exact ⟨hsub, hinner⟩
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
@@ -97,7 +105,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -106,16 +114,18 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : Forgettable D Δ Γ Α inside (.deadMutBorrow β τ_p τ_c v?)) :
     BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | deadMutBorrow htarget hbc =>
       injection htarget with hβ hp hc _
       subst hβ
       subst hp
       subst hc
       exact hbc
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
   | cyclicMutBorrow htarget hsub hbc => simp at htarget
@@ -125,7 +135,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -135,16 +145,18 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p ∧
       BC.Forgettable D Δ.toBC Γ Α true τ_c := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | cyclicMutBorrow htarget hsub hbc =>
       injection htarget with _ hβ hp hc _
       subst hβ
       subst hp
       subst hc
       exact ⟨hsub, hbc⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -154,7 +166,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -165,6 +177,8 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
       injection htarget with _ hβ hv hf hs
       subst hβ
@@ -172,10 +186,10 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hf
       subst hs
       exact ⟨hbc, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -185,7 +199,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -193,15 +207,17 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : Forgettable D Δ Γ Α inside (.fakeMutLoan β v)) :
     (inside = true ∨ BC.LftDead Γ β) ∧ Forgettable D Δ Γ Α inside v := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | fakeMutLoan htarget hallow hinner =>
       injection htarget with hβ hv
       subst hβ
       subst hv
       exact ⟨hallow, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -211,7 +227,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -222,16 +238,18 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | shrLoan htarget hallow hinner =>
       injection htarget with hvis _ hβ hv
       subst hvis
       subst hβ
       subst hv
       exact ⟨hallow, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -241,22 +259,24 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.box v)) :
-    Forgettable D Δ Γ Α inside v := by
+    Forgettable D Δ Γ Α true v := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | box htarget hinner =>
       injection htarget with hv
       subst hv
       exact hinner
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -266,24 +286,27 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan htarget hallow hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {T : String} {n? : Option Nat}
-    {cons : Bool} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat}
+    {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value}
-    (h : Forgettable D Δ Γ Α inside (.adt T n? cons αs τs vs)) :
-    ∃ m T_d, D.HasTypeDecl T T_d ∧
-      T_d.lifetimes.length = αs.length ∧
+    (h : Forgettable D Δ Γ Α inside (.adt T n cons αs τs vs)) :
+    ∃ T_d, D.HasTypeDecl T T_d ∧
+      (cons = true ↔ αs = none) ∧
       T_d.typeVars.length = τs.length ∧
-      n? = some m ∧ m < T_d.constructors.length ∧
-      vs.length = (T_d.ctor m).fields.length ∧
+      n < T_d.constructors.length ∧
+      vs.length = (T_d.ctor n).fields.length ∧
       (cons = false →
-        BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) ∧
+        ∃ lfts, αs = some lfts ∧ T_d.lifetimes.length = lfts.length ∧
+          BC.Forgettable D Δ.toBC Γ Α inside (.adt T lfts τs)) ∧
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
-  | adt htarget hd hlenα hlenτ hidx hm hlenvs hclause hfields =>
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields =>
       injection htarget with hT hn hc hαs hτs hvs
       subst hT
       subst hn
@@ -291,11 +314,11 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hαs
       subst hτs
       subst hvs
-      exact ⟨_, _, hd, hlenα, hlenτ, hidx, hm, hlenvs, hclause, hfields⟩
-  | var htarget hconstraint hmono => simp at htarget
+      exact ⟨_, hd, hlenα, hlenτ, hm, hlenvs, hclause, hfields⟩
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
-  | mutBorrow htarget hto hsub hinner => simp at htarget
+  | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
   | mutLoan htarget hbc => simp at htarget
   | cyclicMutLoan htarget hbc => simp at htarget
@@ -389,7 +412,7 @@ structure Value.EndWritePreserves
     (hidden : Bool) (source target : Value)
     (allowDead : Bool := false) : Prop where
   wellFormed : target.WellFormed D Δ (Γ.killSet Alpha) Α allowDead
-  endable : hidden = false → target.Endable D Δ Γ Alpha
+  endable : hidden = false → target.Endable D Δ (Γ.killSet Alpha)
   subtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α target.toBC source.toBC
   /-- Forgettability transfers to the written value at an index `Α'` unrelated
       to the write position's own index `Α`, under `ForgetSide`. The
@@ -408,32 +431,28 @@ structure Value.EndWritePreserves
     *ambient* index instead of `∅`: transitivity composes at whatever index the
     two steps share, and the descent here supplies the step at the ambient one. -/
 private theorem HasType.ofSubtypeBack_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α Α₀ : BC.LftSet} {allowDead : Bool} {source target : Value}
+    {Α : BC.LftSet} {source target : Value}
     {τ : BC.Value}
-    (hwfTarget : target.WellFormed D Δ Γ Α₀ allowDead)
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
     (h : HasType D Δ Γ Α source τ) :
     HasType D Δ Γ Α target τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨target.toBC,
-    ToBC.total (v := target) (Value.WellFormed.consIndexed _ hwfTarget),
-    BC.Subtype.trans (by simpa [hto.toBC_eq] using hback) hsub⟩
+  exact BC.Subtype.trans hback h
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {vs : List Value} (h : Values.Endable D Δ Γ Alpha vs)
+    {vs : List Value} (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ (Γ.killSet Alpha) := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.set {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value} {i : Nat} {v : Value}
-    (h : Values.Endable D Δ Γ Alpha vs)
+    (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (hi : i < vs.length)
-    (hv : v.Endable D Δ Γ Alpha) :
-    Values.Endable D Δ Γ Alpha (vs.set i v) := by
+    (hv : v.Endable D Δ (Γ.killSet Alpha)) :
+    Values.Endable D Δ (Γ.killSet Alpha) (vs.set i v) := by
   simp only [Values.Endable] at h ⊢
   intro component hcomponent
   obtain ⟨j, hj, hget⟩ :=
@@ -472,6 +491,14 @@ theorem Value.Frozen.write
     (hnew : old.Frozen Γ → new.Frozen Γ) :
     target.Frozen Γ := by
   induction hwrite generalizing old with
+  | resLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1,
+        ih hsource.2.2.2.2.1 (hread.after_child rfl) hnew, hsource.2.2.2.2.2⟩
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      exact ⟨hsource.1, hsource.2.1, ih hsource.2.2.1 (hread.after_child rfl) hnew, hsource.2.2.2⟩
   | base hP htarget =>
       subst htarget
       have hold := Read.det hread (.base hP rfl)
@@ -598,8 +625,8 @@ theorem Value.Frozen.write
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       simp only [Value.Frozen] at hsource ⊢
-      obtain ⟨hα, hτ, hvs⟩ := hsource
-      refine ⟨hα, hτ, Values.Frozen.set hvs hi ?_⟩
+      obtain ⟨hvs, hfolded⟩ := hsource
+      refine ⟨Values.Frozen.set hvs hi ?_, hfolded⟩
       refine ih ?_ hreadInner hnew
       have hcomponent := Values.Frozen.get hvs index hi
       rw [hget] at hcomponent
@@ -613,14 +640,14 @@ theorem Value.Frozen.write
     case where the replacement is well formed outright; it is unavailable when
     the write lands inside a live visible shared loan, since the replacement is
     then only well formed at the accumulated index. -/
-theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
+private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {hidden : Bool} {allowDead : Bool} {source target old new : Value}
     {P : PathElems}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
@@ -633,9 +660,10 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
+      PathElem.var ∈ P →
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
@@ -644,6 +672,99 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
   revert hsourceWf hsourceEndable hread hnewWf hnewForget
     hnewEndable hnewFrozen hnewSubtype
   induction hwrite generalizing old hidden Α allowDead with
+  | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
+      intro hwf hend hr hnw hnf hne hnfr hns
+      subst hs; subst hp; subst ht
+      have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
+      have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
+      have hpres := ih (hidden := true) (Α := ∅) hwf.2.2.2.1 (by intro he; cases he)
+        hread hnw hnf hne hnfr hns
+      have hsub := hpres.subtype
+      have hcompat := (hsub.toCompat hD hpres.wellFormed.toBC).trans hwf.2.2.2.2.1
+      refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed, hcompat,
+        hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_, ?_, ?_⟩
+      · intro hhidden
+        obtain ⟨hd, hty, hf⟩ := hwf.2.2.2.2.2.2.2.1 hhidden
+        exact ⟨hd, .transRule hsub hty, hpres.forgettable ForgetSide.inside hf⟩
+      · intro hvisible
+        have hsrc := hend hvisible
+        simp only [Value.Endable] at hsrc ⊢
+        refine ⟨hsrc.1, ?_⟩
+        intro hvis
+        have hc := hsrc.2 hvis
+        have hcurrent := ih (hidden := false) (Α := ∅) hwf.2.2.2.1 (fun _ => hc.1)
+          hread hnw hnf hne hnfr hns
+        refine ⟨hcurrent.endable rfl, ?_⟩
+        intro hd
+        have hmb : (BC.Value.mutBorrow α p out.toBC).WellFormed D Δ.toBC :=
+          BC.Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1, hpres.wellFormed.toBC⟩
+        exact BC.Subtype.selfBot_of_subtype hD hmb
+          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hsub) (hc.2 hd)
+      · cases res with
+        | false =>
+            cases vis with
+            | false => exact .refl (by simp only [Value.toBC])
+            | true => exact .refl (by simp only [Value.toBC])
+        | true =>
+            simpa only [Value.toBC] using
+              BC.Subtype.resLoan (Α := Α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hsub (.refl rfl)
+      · intro Α' inside hside hf
+        cases hf with
+        | resLoan hv hty hcurrent hfuture =>
+            cases hv
+            exact .resLoan rfl
+              (.transRule (hsub.mono (BC.Ctx.Le.kill_self _ α)) hty)
+              (hpres.forgettable ForgetSide.inside hcurrent) hfuture
+        | _ => simp only [reduceCtorEq] at *
+  | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hw ih =>
+      intro hwf hend hr hnw hnf hne hnfr hns
+      subst hs; subst hp; subst ht
+      have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
+      have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
+      have hpres := ih (hidden := true) (Α := ∅) hwf.2.2.2.1 (by intro he; cases he)
+        hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns
+      refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed,
+        hpres.forgettable ForgetSide.inside hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
+        (by simpa only [Value.Endable] using hend), ?_, ?_⟩
+      · cases vis with
+        | false | true => exact .refl (by simp only [Value.toBC])
+      · intro Α' inside hside hf
+        cases hf with
+        | cyclicResLoan hv hfuture => cases hv; exact .cyclicResLoan rfl hfuture
+        | _ => simp only [reduceCtorEq] at *
+  | @activatedResLoan source new target current out α β p c f P Q hs hp ht hw ih =>
+      intro hwf hend hr hnw hnf hne hnfr hns
+      subst hs; subst hp; subst ht
+      have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
+      have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
+      have hpres := ih (hidden := true) hwf.2.2.1 (by intro he; cases he)
+        hread hnw hnf hne hnfr hns
+      refine ⟨⟨hwf.1, hwf.2.1, hpres.wellFormed, .transRule hpres.subtype hwf.2.2.2⟩,
+        (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
+      intro Α' inside hside hf
+      cases hf with
+      | activatedResLoan hv htype hcurrent =>
+          cases hv
+          exact .activatedResLoan rfl htype (hpres.forgettable
+            (hside.descend fun h => h.2.2.1) hcurrent)
+      | _ => simp only [reduceCtorEq] at *
+  | @activatedResBorrow source new target current out α β p f P Q hs hp ht hw ih =>
+      intro hwf hend hr hnw hnf hne hnfr hns
+      subst hs; subst hp; subst ht
+      have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
+      have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
+      have hpres := ih (hidden := true) hwf.2.1 (by intro he; cases he)
+        hread hnw hnf hne hnfr hns
+      refine ⟨⟨hwf.1, hpres.wellFormed, .transRule hpres.subtype hwf.2.2⟩,
+        (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
+      intro Α' inside hside hf
+      cases hf with
+      | activatedResBorrow hv htype hcurrent =>
+          cases hv
+          exact .activatedResBorrow rfl htype (hpres.forgettable
+            (hside.descend fun h => h.2.2.1) hcurrent)
+      | _ => simp only [reduceCtorEq] at *
   | @base value replacement out projs hP htarget =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
         hnewEndable hnewFrozen hnewSubtype
@@ -665,6 +786,8 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozenRoot := hnewFrozen (List.mem_cons_self ..)
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -675,34 +798,25 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have hpres := ih (allowDead := true) hwfInner hsourceEndable
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget
         hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τInner, htoInner, hsubInner⟩ := htype
-      have hsubInner' :
-          BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α inner.toBC τ := by
-        simpa [htoInner.toBC_eq] using hsubInner
       have houtType :
           HasType D Δ (Γ.killSet Alpha) Α out τ :=
-        ⟨out.toBC,
-          ToBC.total (v := out)
-            (Value.WellFormed.consIndexed _ hpres.wellFormed),
-          BC.Subtype.trans
-            hpres.subtype hsubInner'⟩
+        BC.Subtype.trans hpres.subtype htype
       have houtFrozen :
           out.Frozen (Γ.killSet Alpha) :=
-        Value.Frozen.write hfrozen hreadInner hinner hnewFrozen
+        Value.Frozen.write hfrozen hreadInner hinner hnewFrozenRoot
       /- The obligation is at `∅` while the ambient index is `Α`, so it is
          transported structurally rather than through `Forgettable.of_toBC`. -/
-      have houtForget : ∀ inside : Bool, TyVarForget Δ name inside →
-          Forgettable D Δ (Γ.killSet Alpha) ∅ inside out := by
-        intro inside hinside
+      have houtForget : TyVarForget Δ name →
+          Forgettable D Δ (Γ.killSet Alpha) ∅ false out := by
+        intro hconstraint
         exact hpres.forgettable (ForgetSide.of_frozen hfrozen)
-          (hwfτ.2 inside hinside)
+          (hwfτ.2 hconstraint)
       refine ⟨⟨τ, hlookup, hpres.wellFormed, houtType, houtFrozen, hwfτ.1,
           houtForget⟩,
         by simpa only [Value.Endable] using hpres.endable,
         .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
-      obtain ⟨inside', hconstraint, hmono⟩ := Forgettable.var_inv hf
-      exact .var rfl hconstraint hmono
+      exact .var rfl (Forgettable.var_inv hf)
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -710,6 +824,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -721,10 +836,8 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         by simpa only [Value.Endable] using hpres.endable, by
         simpa only [Value.toBC] using
           BC.Subtype.box rfl rfl hpres.subtype, ?_⟩
-      intro Α' inside hside hf
-      exact .box rfl
-        (hpres.forgettable (hside.descend (fun h => h))
-          (Forgettable.box_inv hf))
+      intro Α' inside _ hf
+      exact .box rfl (hpres.forgettable ForgetSide.inside (Forgettable.box_inv hf))
   | @derefMutBorrow source new target ℓ α₀ α τ_p
       current out P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -732,6 +845,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -745,20 +859,16 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
             (.mutBorrow α τ_p current.toBC) :=
         .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
           hpres.subtype
-      obtain ⟨τ_c, hto_c, hcompat⟩ := hsourceWf.2.1
       have hshape :
           out.toBC.shape = τ_p.shape :=
         (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-          ((congrArg BC.Value.shape hto_c.toBC_eq).trans
-            hcompat.toShape)
+          hsourceWf.2.1.toShape
       have houtCompat : CompatType D out τ_p :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape⟩
+        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape
       have houtEndable :
           hidden = false →
             (Value.mutBorrow ℓ α₀ α τ_p out).Endable
-              D Δ Γ Alpha := by
+              D Δ (Γ.killSet Alpha) := by
         cases hidden with
         | true =>
             intro hhidden
@@ -770,32 +880,23 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
                unconditional recursion into the current value. -/
             have hsourceEnd := hsourceEndable rfl
             simp only [Value.Endable] at hsourceEnd
-            have houtInner : out.Endable D Δ Γ Alpha :=
+            have houtInner : out.Endable D Δ (Γ.killSet Alpha) :=
               (ih (hidden := false) (Α := ∅) hsourceWf.2.2.1
                 (fun _ => hsourceEnd.2) hreadInner hnewWf hnewForget
                 hnewEndable hnewFrozen hnewSubtype).endable rfl
             simp only [Value.Endable]
             refine ⟨fun hpending => ?_, houtInner⟩
-            obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceEnd.1 hpending
-            have hback :
-                BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-                  out.toBC τ_c := by
-              simpa [hto_c.toBC_eq] using hpres.subtype
-            exact ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-              BC.Subtype.trans hback hcurrent⟩
+            exact BC.Subtype.trans hpres.subtype (hsourceEnd.1 hpending)
       refine
         ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
           houtEndable, by simpa only [Value.toBC] using hsub, ?_⟩
       intro Α' inside hside hf
-      obtain ⟨τ_cf, hto_cf, hsub_cf, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
+      obtain ⟨hsub_cf, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
       refine .mutBorrow rfl
-        (ToBC.total (v := out)
-          (Value.WellFormed.consIndexed _ hpres.wellFormed))
         ?_ (hpres.forgettable ForgetSide.inside hinner_cf)
       exact BC.Subtype.trans
         (hpres.subtype.mono (BC.Ctx.Le.kill_self (Γ.killSet Alpha) α))
-        (by simpa [hto_cf.toBC_eq] using hsub_cf)
+        hsub_cf
   | @deadMutBorrow source new target inner out α τ_p τ_c
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
@@ -803,6 +904,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -813,15 +915,14 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen hnewSubtype
       have houtType :
           HasType D Δ (Γ.killSet Alpha) Α out (.mutBorrow α τ_p τ_c) :=
-        HasType.ofSubtypeBack_alpha hpres.wellFormed hpres.subtype
+        HasType.ofSubtypeBack_alpha hpres.subtype
           hsourceWf.2.2.1
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) Α false out :=
         transportForgettableBackward hD hpres.wellFormed
-          (ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
+          rfl
           (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
-            hsourceWf.2.2.2.1.toBC)
+            (hsourceWf.2.2.2.1.toBC hsourceWf.2.2.2.2.1))
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType,
             houtForget, hpres.wellFormed,
@@ -844,6 +945,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -853,7 +955,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         (fun hhidden => by simp at hhidden)
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen hnewSubtype
       have houtType : HasType D Δ (Γ.killSet Alpha) ∅ out τ_c :=
-        HasType.ofSubtypeBack hpres.wellFormed hpres.subtype hsourceWf.2.2.1
+        HasType.ofSubtypeBack hpres.subtype hsourceWf.2.2.1
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
             hsourceWf.2.2.2.2.1, hsourceWf.2.2.2.2.2⟩,
@@ -871,6 +973,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -879,26 +982,21 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have hpres := ih (hidden := true) (allowDead := true) hsourceWf.2.2.2.1
         (fun hhidden => by simp at hhidden)
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.1
       have hshape :
           out.toBC.shape =
             (BC.Value.shrBorrow α τ).shape :=
         (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-          ((congrArg BC.Value.shape hto_v.toBC_eq).trans
-            hcompat.toShape)
+          hsourceWf.2.1.toShape
       have houtCompat : CompatType D out (.shrBorrow α τ) :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Compat.ofShape hpres.wellFormed.toBC
+        BC.Compat.ofShape hpres.wellFormed.toBC
             (BC.Value.WellFormed.shrBorrow_iff.mpr hsourceWf.2.2.2.2)
-            hshape⟩
+            hshape
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) Α false out :=
         transportForgettableBackward hD hpres.wellFormed
-          (ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
+          rfl
           (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
-            hsourceWf.2.2.1.toBC)
+            (hsourceWf.2.2.1.toBC hsourceWf.2.2.2.1))
       refine
         ⟨⟨hsourceWf.1, houtCompat, houtForget,
             hpres.wellFormed, hsourceWf.2.2.2.2⟩,
@@ -913,6 +1011,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -921,27 +1020,22 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have hpres := ih (hidden := true) hsourceWf.1
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τ_v, hto_v, htyped⟩ := hsourceWf.2.2.1
-      rw [← hto_v.toBC_eq] at htyped
       have houtTyped :
           HasType D Δ ((Γ.killSet Alpha).kill (some α₀)) Α
             out τ_f :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Subtype.trans
+        BC.Subtype.trans
             (hpres.subtype.mono
               (BC.Ctx.Le.kill_self
                 (Γ.killSet Alpha) (some α₀)))
-            htyped⟩
+            hsourceWf.2.2.1
       /- `Forgettable`'s index is inert at `inside = true`, so the obligation is
          discharged at the ambient `Α` and then moved back down to `∅`. -/
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) ∅ true out :=
         (transportForgettableBackward hD hpres.wellFormed
-          (ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
+          rfl
           (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
-            hsourceWf.2.2.2.2.1.of_empty_alpha.toBC)).change_alpha
+            (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha
           (fun _ _ => Or.inl rfl)
       refine
         ⟨⟨hpres.wellFormed, hsourceWf.2.1, houtTyped,
@@ -961,6 +1055,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -983,6 +1078,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -991,22 +1087,17 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have hpres := ih (hidden := true) hsourceWf.2.2.1
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.1
       have hshape : out.toBC.shape = τ.shape :=
         (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-          ((congrArg BC.Value.shape hto_v.toBC_eq).trans
-            hcompat.toShape)
+          hsourceWf.2.1.toShape
       have houtCompat : CompatType D out τ :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape⟩
+        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) Α false out :=
         transportForgettableBackward hD hpres.wellFormed
-          (ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
+          rfl
           (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
-            hsourceWf.1.toBC)
+            (hsourceWf.1.toBC hsourceWf.2.2.1))
       refine
         ⟨⟨houtForget, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
           fun _ => by simp only [Value.Endable],
@@ -1023,6 +1114,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1066,6 +1158,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt] at hchild
@@ -1117,13 +1210,14 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       · have hjs : j < vs.length := by simpa using hj
         simpa [List.getElem_set_ne (fun h => hji h.symm)] using hcomp j hjs
 
-  | @fieldAdt source new target component out T n? cons αs τs vs index
+  | @fieldAdt source new target component out T nn cons αs τs vs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
         hnewEndable hnewFrozen hnewSubtype
       subst source
       subst P
       subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
       simp only [Value.childAt] at hchild
@@ -1132,14 +1226,14 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨⟨T_d, hd, hlenα, hlenτ,
-        nn, hnn, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
+      obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
+        hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
       let childHidden := if cons then hidden else true
       have hend_i :
           childHidden = false →
-            vs[index].Endable D Δ Γ Alpha := by
+            vs[index].Endable D Δ (Γ.killSet Alpha) := by
         intro hchildVisible
         cases cons with
         | false =>
@@ -1152,7 +1246,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       /- As in the tuple case: the descent index steps through an ADT field by
          the field lookup. -/
       have halpha :
-          Value.alphaAt Α (Value.adt T n? cons αs τs vs)
+          Value.alphaAt Α (Value.adt T nn cons αs τs vs)
               (PathElem.field index :: Q) =
             Value.alphaAt Α component Q := by
         simp only [Value.alphaAt, hlookup]
@@ -1163,17 +1257,21 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         Values.WellFormed.set hfieldsWf.1 hi hpres.wellFormed
       -- The declared-field obligations transfer along the subtyping the
       -- recursive call provides: `out.toBC ≤ vs[index].toBC`.
-      have houtToBC := ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed
-        exact h')
       have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
         simp
+      have hheaderWf : BC.Value.WellFormed D Δ.toBC
+          (.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) τs) := by
+        rw [BC.Value.WellFormed.adt_iff]
+        refine ⟨⟨T_d, hd, ?_, hlenτ.symm⟩, hfieldsWf.2⟩
+        cases αs with
+        | none => simp
+        | some lfts => exact (hlenα lfts rfl).symm
       have hwfTarget :
-          (Value.adt T n? cons αs τs
+          (Value.adt T nn cons αs τs
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) Α
             allowDead := by
         simp only [Value.WellFormed]
-        refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+        refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
           hfieldsWf', hfieldsWf.2⟩
         · intro τf hτf
           obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1181,37 +1279,30 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
             fun hconsFalse k hk hk' => ?_⟩
           · by_cases hki : k = index
             · subst k
-              obtain ⟨τ_v, hto_v, hcompat_v⟩ :=
+              have hcompat_v :=
                 hcompat index (by simpa using hi) hk'
-              rw [hget] at hto_v
+              rw [hget] at hcompat_v
               have hshape :
                   out.toBC.shape = τf[index].shape :=
                 (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-                  ((congrArg BC.Value.shape hto_v.toBC_eq).trans
-                    hcompat_v.toShape)
+                  hcompat_v.toShape
               rw [hsetIndex]
-              exact ⟨out.toBC, houtToBC,
-                BC.Compat.ofShape hpres.wellFormed.toBC
+              exact BC.Compat.ofShape hpres.wellFormed.toBC
                   (by
                     subst hτf
                     exact BC.TypeDecl.fieldTypes_wellFormed hD hd
-                      hfieldsWf.2 (n := nn) index hk')
-                  hshape⟩
+                      hheaderWf (n := nn) index hk')
+                  hshape
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
                 hcompat k (by simpa using hk) hk'
           · by_cases hki : k = index
             · subst k
-              obtain ⟨τ_v, hto_v, hsub_v⟩ :=
+              have hsub_v :=
                 htyped hconsFalse index (by simpa using hi) hk'
-              rw [hget] at hto_v
-              have hback :
-                  BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
-                    out.toBC τ_v := by
-                simpa [hto_v.toBC_eq] using hpres.subtype
+              rw [hget] at hsub_v
               rw [hsetIndex]
-              exact ⟨out.toBC, houtToBC,
-                BC.Subtype.trans hback hsub_v⟩
+              exact BC.Subtype.trans hpres.subtype hsub_v
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
                 htyped hconsFalse k (by simpa using hk) hk'
@@ -1225,44 +1316,66 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
                 Values.Endable.set (hsourceEndable hvisible) hi
                   (hpres.endable hvisible),
         ?_, ?hforget⟩
-      -- `ToBc-Adt` ignores the fields, so only the constructor-application
+      -- `toBC`'s folded-ADT case ignores the fields, so only the constructor-application
       -- conversion has anything to check.
       case hforget =>
           intro Α' inside hside hf
-          obtain ⟨m_cf, T_d_cf, hd_cf, hlenα_cf, hlenτ_cf, hidx_cf, hm_cf,
+          obtain ⟨T_d_cf, hd_cf, hlenα_cf, hlenτ_cf, hm_cf,
             hlenvs_cf, hclause_cf, hfields_cf⟩ := Forgettable.adtValue_inv hf
-          refine .adt rfl hd_cf hlenα_cf hlenτ_cf hidx_cf hm_cf
+          refine .adt rfl hd_cf hlenα_cf hlenτ_cf hm_cf
             (by simpa using hlenvs_cf) hclause_cf (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
             have hcur := hpres.forgettable
               (hside.descend
-                (fun h => hget ▸ Values.Frozen.get h.2.2 index hi))
+                (fun h => hget ▸ Values.Frozen.get h.1 index hi))
               (hget ▸ hfields_cf index hi)
             simpa [List.getElem_set, hi] using hcur
           · have hks : k < vs.length := by simpa using hk
             simpa [List.getElem_set_ne (fun h => hki h.symm)] using
               hfields_cf k hks
-      cases n? with
-      | none => exact .refl (by simp [Value.toBC])
-      | some n =>
-          cases cons with
-          | false => exact .refl (by simp [Value.toBC])
-          | true =>
-              simp only [Value.toBC]
-              refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
-                (fun k hk => ?_)
-              by_cases hki : k = index
-              · subst k
-                simpa [List.getElem_map, List.getElem_set, hi, hget] using
-                  hpres.subtype
-              · exact .refl (by
-                  simp [List.getElem_map,
-                    List.getElem_set_ne (fun h => hki h.symm)])
+      cases cons with
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some lfts => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+            (fun k hk => ?_)
+          by_cases hki : k = index
+          · subst k
+            simpa [List.getElem_map, List.getElem_set, hi, hget] using
+              hpres.subtype
+          · exact .refl (by
+              simp [List.getElem_map,
+                List.getElem_set_ne (fun h => hki h.symm)])
 
-/-- The old, `ForgetSide`-free form of `Value.endWrite_preserves_transport_side`:
-    a caller that can transport forgettability at *every* index needs no side
-    condition. Every pre-`z15` call site goes through this wrapper unchanged. -/
+/-- Preserve the existing unconditional-Frozen interface. The underlying
+    descent only uses that obligation after entering a variable payload. -/
+theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {hidden : Bool} {allowDead : Bool} {source target old new : Value}
+    {P : PathElems}
+    (hD : D.WellFormed)
+    (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    (hsourceEndable : hidden = false → source.Endable D Δ (Γ.killSet Alpha))
+    (hread : Read source P old) (hwrite : Write source P new target)
+    (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
+      old.WellFormed D Δ (Γ.killSet Alpha) (Value.alphaAt Α source P) mode →
+      new.WellFormed D Δ (Γ.killSet Alpha) (Value.alphaAt Α source P) mode)
+    (hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+      ForgetSide Γ Alpha (Value.alphaAt Α source P) Α' inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
+    (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
+    (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
+    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+    Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
+  Value.endWrite_preserves_transport_var hD hsourceWf hsourceEndable hread hwrite
+    hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype
+
+/-- The `ForgetSide`-free transport interface. -/
 theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {hidden : Bool} {allowDead : Bool} {source target old new : Value}
@@ -1270,7 +1383,7 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
@@ -1282,8 +1395,8 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1303,13 +1416,13 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1326,9 +1439,9 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           | true => exact absurd (hm hAD) (by simp))
     (fun {Α'} {_} _ hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha
-        (ToBC.total (Value.WellFormed.consIndexed _ hnewWf))
+        rfl
         (BC.Subtype.forgettable_left hD hnewWf.toBC
-          (hnewSubtype.of_empty_alpha (Α := Α')) hf.toBC))
+          (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (hsourceWf.read_at hread))))
     hnewEndable hnewFrozen hnewSubtype
 
 structure Env.EndWritePreserves
@@ -1336,20 +1449,21 @@ structure Env.EndWritePreserves
     (Ω : Env) (allowDead : Bool := false) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead
-  endable : Endable D Δ Γ Alpha Ω
+  endable : Endable D Δ (Γ.killSet Alpha) Ω
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
 /-- The transport form of `EnvWrite.endWrite_preserves`; see
-    `Value.endWrite_preserves_transport`. -/
-theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
+    `Value.endWrite_preserves_transport`. Frozen transport is needed only
+    when the actual written path crosses a variable payload. -/
+theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hD : D.WellFormed)
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1361,9 +1475,10 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
+      PathElem.var ∈ π.projs →
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
@@ -1396,7 +1511,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
                 | .anon => true
                 | .named _ => false) ||
                 !decide (π.pos < Ω.curFrame.bindings.length)) = false →
-                root.Endable D Δ Γ Alpha := by
+                root.Endable D Δ (Γ.killSet Alpha) := by
             intro hvisible
             have hlt : π.pos < Ω.curFrame.bindings.length := by
               by_contra hout
@@ -1410,7 +1525,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             | named x =>
                 exact hall (List.mem_of_getElem? hgetC)
           have hpres :=
-            Value.endWrite_preserves_transport_side hD
+            Value.endWrite_preserves_transport_var hD
               hsourceWf hsourceEndable hreadValue
               hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
               hnewSubtype
@@ -1450,14 +1565,53 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
                     false root :=
                 hdrop (List.mem_of_getElem? hget) hb
               exact transportForgettableBackward hD
-                hpres.wellFormed (ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
+                hpres.wellFormed rfl
                 (hpres.subtype.forgettable_left hD
-                  hpres.wellFormed.toBC hsourceForget.toBC)
+                  hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
 
-/-- The old, `ForgetSide`-free form of
-    `EnvWrite.endWrite_preserves_transport_side`. Every pre-`z15` call site goes
-    through this wrapper unchanged. -/
+/-- Preserve the existing unconditional-Frozen environment interface. -/
+theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hD : D.WellFormed)
+    (hbindingsWf : ∀ p ∈ Ω.bindings,
+      p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
+    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
+    (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode →
+      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode)
+    (hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+      ForgetSide Γ Alpha (Ω.alphaAt π) Α' inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
+    (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
+    (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
+    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+    Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
+  hwrite.endWrite_preserves_transport_var hD hbindingsWf hall hdrop hread
+    hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype
+
+theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+    (hvars : ∀ {π name inner}, EnvRead Ω π (.var name inner) → inner.Frozen Γ)
+    (hread : EnvRead Ω π v) (hvar : PathElem.var ∈ π.projs) : v.Frozen Γ := by
+  obtain ⟨P, Q, he⟩ := List.mem_iff_append.mp hvar
+  cases hread with
+  | base hlook hread =>
+      rw [he] at hread
+      obtain ⟨middle, hpre, hpost⟩ := Read.split hread
+      obtain ⟨child, hchild, hrest⟩ := Read.cons_iff.mp hpost
+      cases middle with
+      | var name inner =>
+          simp only [Value.childAt, Option.some.injEq] at hchild
+          subst child
+          exact (hvars (EnvRead.base (π := ⟨π.pos, P⟩) hlook hpre)).read hrest
+      | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+      | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+      | box | adt | bot => simp only [Value.childAt, reduceCtorEq] at hchild
+
 theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
     {Ω Ω' : Env} {π : Path} {old new : Value}
@@ -1465,7 +1619,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1476,8 +1630,8 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1495,14 +1649,14 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1519,9 +1673,9 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
           | true => exact absurd (hm hAD) (by simp))
     (fun {Α'} {_} hf =>
       transportForgettableBackward hD hnewWf.of_empty_alpha
-        (ToBC.total (Value.WellFormed.consIndexed _ hnewWf))
+        rfl
         (BC.Subtype.forgettable_left hD hnewWf.toBC
-          (hnewSubtype.of_empty_alpha (Α := Α')) hf.toBC))
+          (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread))))
     hnewEndable hnewFrozen hnewSubtype
 
 private theorem Read.virtualMutLoan_inner
@@ -1588,6 +1742,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
   refine {
+    reservedRecords := ReservedRecords.rel_prefix hlinks.reservedRecords .loan
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
     mutBorrowTargets := ?_
@@ -1596,8 +1751,24 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinks.wrap (e := PathElem.loan)
-      (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hchild
+        cases e' with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i => simp [Value.childAt] at hchild)
+      (by
+        intro e' u hchild
+        cases e' with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i => simp [Value.childAt] at hchild)
       rfl rfl trivial trivial hlinks.cyclicLinks
   }
   · constructor
@@ -1782,6 +1953,28 @@ theorem Value.RetainedTransform.refl {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ⟨_, _, hpe, fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
   hasType := fun htype => htype
 
+theorem Value.RetainedTransform.trans {Δ : TyVarCtx} {Γ : BC.LftCtx} {u v w : Value}
+    (h : Value.RetainedTransform D Δ Γ u v) (h' : Value.RetainedTransform D Δ Γ v w) :
+    Value.RetainedTransform D Δ Γ u w where
+  hasType := fun ht => h'.hasType (h.hasType ht)
+  placeEval := by
+    intro Ω π π_out P capa out he hc
+    obtain ⟨out₁, π₁, he₁, ht₁⟩ := h.placeEval he hc
+    obtain ⟨out₂, π₂, he₂, ht₂⟩ := h'.placeEval he₁ hc
+    refine ⟨out₂, π₂, he₂, ?_⟩
+    intro Α hw
+    obtain ⟨⟨Α₁, hw₁⟩, hs₁⟩ := ht₁ hw
+    obtain ⟨hw₂, hs₂⟩ := ht₂ hw₁
+    exact ⟨hw₂, fun hs => hs₂ (hs₁ hs)⟩
+
+theorem SubtypeSteps.reservedRecords {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
+    (h : SubtypeSteps D Δ Γ v w) :
+    Value.ReservedRecordsR (Value.RetainedTransform D Δ Γ) D Δ Γ v w := by
+  induction h with
+  | refl => exact Value.ReservedRecordsR.refl (fun _ => .refl) _
+  | step hs => exact Value.ReservedRecordsR.of_subtype (fun _ => .refl) hs
+  | trans h₀ h₁ ih₀ ih₁ => exact ih₀.trans (fun h h' => h.trans h') ih₁
+
 /-- `Α` is the enclosing target-side shared-loan index of the transformed
     position: `Value.EndTransform.shrLoan` grows it and
     `Value.EndTransform.mutBorrow` resets it, so it cannot be pinned.
@@ -1829,6 +2022,8 @@ structure Value.EndTransform
       borrow — so it is only related by `Value.RetainedTransform`. -/
   cyclicLinks :
     Value.CyclicLinksR (Value.RetainedTransform D Δ Γ) source target
+  reservedRecords :
+    Value.ReservedRecordsR (Value.RetainedTransform D Δ Γ) D Δ Γ source target
   sharedLoanUnique :
     source.SharedLoanUnique → target.SharedLoanUnique
   borrowEdgeOrigin :
@@ -1844,15 +2039,11 @@ private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     CompatType D target τ := by
   have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
     CompatType.wellFormed_target hD h.sourceWf hcompat
-  obtain ⟨σ, hto, hcompat⟩ := hcompat
   have hshape :
       target.toBC.shape = τ.shape :=
     (h.subtypeBack.toCompat hD h.targetWf.toBC).toShape.trans
-      ((congrArg BC.Value.shape hto.toBC_eq).trans
-        hcompat.toShape)
-  exact ⟨target.toBC, ToBC.total (v := target) (by
-        have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-    BC.Compat.ofShape h.targetWf.toBC hwfτ hshape⟩
+      hcompat.toShape
+  exact BC.Compat.ofShape h.targetWf.toBC hwfτ hshape
 
 /-- An end-transform preserves BC typing: `subtypeBack` gives
     `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/
@@ -1862,10 +2053,7 @@ private theorem Value.EndTransform.hasType {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     {τ : BC.Value} (htype : HasType D Δ Γ Α source τ) :
     HasType D Δ Γ Α target τ := by
-  obtain ⟨σ, hto, hsub⟩ := htype
-  refine ⟨target.toBC, ToBC.total (v := target)
-    (Value.WellFormed.consIndexed _ h.targetWf), ?_⟩
-  exact BC.Subtype.trans h.subtypeBack (hto.toBC_eq ▸ hsub)
+  exact BC.Subtype.trans h.subtypeBack htype
 
 /-- The retained-value relation carried by `Value.EndTransform.cyclicLinks` is
     weaker than `Value.EndTransform` itself. -/
@@ -1907,6 +2095,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       hsub.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hsub.sharedBorrowOrigins hD hsourceWf
     cyclicLinks := hsub.cyclicLinks.toR (fun _ => .refl)
+    reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => .refl) hsub
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
     borrowEdgeOrigin := ?_
@@ -2035,7 +2224,7 @@ private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     (hdead : BC.LftDead Γ (some α))
     (hsequence :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : ToBC target (latestFuture τ_f τs))
+    (hto : target.toBC = latestFuture τ_f τs)
     (hβ : BC.LftLe Γ β (some α)) :
     Value.EndTransform D Δ Γ Α Λ
       (.virtualMutLoan α₀ α source τ_f τs)
@@ -2061,7 +2250,7 @@ private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
         (Value.fakeMutLoan β target).toBC
         (Value.virtualMutLoan α₀ α source τ_f τs).toBC := by
     simp only [Value.toBC]
-    rw [hto.toBC_eq]
+    rw [hto]
     exact .mutLoan rfl rfl hβ (.refl rfl)
   exact hsub.toEndTransform hD hsourceWf hback
 
@@ -2108,17 +2297,26 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (.deadMutBorrow α τ_p τ_c (some target)) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.deadMutBorrow α τ_p τ_c
-            (some source)).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by
-        trivial), by
-      simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | @resLoanDeadRight Γ₀ v₀ τ₀ p c f a b ht hd hp hf hi =>
+      have hpos : 0 < sizeOf a := by
+        cases a with
+        | none => simp
+        | some a => simp; omega
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (h.deadMutBorrow_sharedView α τ_p τ_c hΓΓ' hi)
+  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hi =>
+      have hpos : 0 < sizeOf a := by
+        cases a with
+        | none => simp
+        | some a => simp; omega
+      subst ht
+      exact .resBorrowDeadRight rfl
+        (h.deadMutBorrow_sharedView α τ_p τ_c hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -2173,6 +2371,12 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    omega
 theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
@@ -2202,15 +2406,33 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap
       (e := PathElem.bot)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
   · exact h.deadMutBorrow_sharedView α τ_p τ_c
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.deadMutBorrow α τ_p τ_c (some target),
@@ -2420,6 +2642,20 @@ private theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
     Ω'.lookup pos = Ω.lookup pos := by
   rw [h.output]
   exact Env.lookup_update_ne hne.symm
+
+theorem Env.RootEndTransform.reservedRecordsRel {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target) :
+    Env.ReservedRecordsRelR (Value.RetainedTransform D Δ Γ) D Δ Γ Ω Ω' := by
+  intro i
+  by_cases hi : i = changed
+  · subst i
+    rw [h.sourceLookup, h.targetLookup]
+    exact .some h.transform.reservedRecords
+  · rw [h.lookup_ne hi]
+    cases Ω.lookup i with
+    | none => exact .none
+    | some v => exact .some (Value.ReservedRecordsR.refl (fun _ => .refl) v)
 
 private theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -3153,27 +3389,116 @@ theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
 
 /-! ### The merged UNICITY fields under a root end-transform -/
 
+theorem Env.RootEndTransform.rlToRb {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hl : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
+    ∃ π_b res_b α_b β_b p_b f_b ts_b, EnvRead Ω' π_b (.resBorrow res_b ℓ a₀ α_b p_b ts_b b₀ β_b f_b) ∧
+      BC.Subtype D Δ.toBC Γ ∅ p p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
+  have hr := h.reservedRecordsRel
+  obtain ⟨ρ_l, res₀, vis₀, α₀, p₀, c₀, β₀, ts₀, hl₀, hp₀, hpos, htrace⟩ := hr.resLoan_origin hl
+  obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+  obtain ⟨π_b, res_b', α_b', ts_b', β_b', f_b', hb', hf', hpos', htrace'⟩ := hr.resBorrow_target hb
+  exact ⟨π_b, res_b', α_b', β_b', p_b, f_b', ts_b', hb', .transRule hp₀ hp, .transRule hf' hf⟩
+
+theorem Env.RootEndTransform.rbToRl {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {res_b : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value}
+    (hb : EnvRead Ω' π (.resBorrow res_b ℓ a₀ α p ts b₀ β f)) :
+    ∃ π_l res vis α_l β_l p_l f_l ts_l c, EnvRead Ω' π_l (.resLoan res ℓ a₀ α_l p_l c vis b₀ β_l f_l ts_l) ∧
+      BC.Subtype D Δ.toBC Γ ∅ p_l p ∧ BC.Subtype D Δ.toBC Γ ∅ f f_l := by
+  have hr := h.reservedRecordsRel
+  obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
+  obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
+  obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
+  exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
+
+theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
+    {f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hl : EnvRead Ω' π (.cyclicResLoan vis ℓ b₀ β f ts c)) :
+    ∃ π_b β_b f_b p ts_b, EnvRead Ω' π_b (.cyclicResBorrow ℓ b₀ β_b f_b p ts_b) ∧
+      HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
+  have hr := h.reservedRecordsRel
+  obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hcur, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
+  obtain ⟨ρ_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
+  obtain ⟨π_b, β_b', ts_b', f_b', hb', hf', hpos', htrace'⟩ := hr.cyclicResBorrow_target hb
+  exact ⟨π_b, β_b', f_b', p, ts_b', hb', hcur.hasType ht, .transRule hf' hf⟩
+
+theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
+    (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
+    {f p : BC.Value} {ts : List BC.Value}
+    (hb : EnvRead Ω' π (.cyclicResBorrow ℓ b₀ β f p ts)) :
+    ∃ π_l vis β_l f_l ts_l c, EnvRead Ω' π_l (.cyclicResLoan vis ℓ b₀ β_l f_l ts_l c) ∧
+      HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f f_l := by
+  have hr := h.reservedRecordsRel
+  obtain ⟨ρ_b, β₀, ts₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
+  obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
+  obtain ⟨π_l, vis', β_l', ts_l', c', hl', hcur, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
+  exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl', hcur.hasType ht, .transRule hf₀ hf⟩
+
 /-- Which of the three loan constructors a value is, or `0`. -/
 private def Value.loanKindIdx : Value → Nat
   | .mutLoan .. => 1
   | .cyclicMutLoan .. => 2
   | .shrLoan .. => 3
+  | .resLoan .. => 4
+  | .cyclicResLoan .. => 5
   | _ => 0
 
 private def Value.borrowKindIdx : Value → Nat
   | .mutBorrow .. => 1
   | .cyclicMutBorrow .. => 2
+  | .resBorrow .. => 3
+  | .cyclicResBorrow .. => 4
   | _ => 0
 
 private theorem Value.loanKindIdx_eq_three {v : Value}
     (h : v.loanKindIdx = 3) : ∃ vis ℓ α w, v = .shrLoan vis ℓ α w := by
-  cases v <;> simp_all [Value.loanKindIdx]
+  cases v with
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.loanKindIdx] at h
+  | lit => simp [Value.loanKindIdx] at h
+  | var => simp [Value.loanKindIdx] at h
+  | tuple => simp [Value.loanKindIdx] at h
+  | adt => simp [Value.loanKindIdx] at h
+  | mutLoan => simp [Value.loanKindIdx] at h
+  | mutBorrow => simp [Value.loanKindIdx] at h
+  | deadMutBorrow => simp [Value.loanKindIdx] at h
+  | cyclicMutLoan => simp [Value.loanKindIdx] at h
+  | cyclicMutBorrow => simp [Value.loanKindIdx] at h
+  | virtualMutLoan => simp [Value.loanKindIdx] at h
+  | fakeMutLoan => simp [Value.loanKindIdx] at h
+  | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
+  | shrBorrow => simp [Value.loanKindIdx] at h
+  | deadShrBorrow => simp [Value.loanKindIdx] at h
+  | box => simp [Value.loanKindIdx] at h
+  | bot => simp [Value.loanKindIdx] at h
 
 private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
     ℓ ∈ Ω.loanSet := by
   refine hread.loanSet_subset ?_
-  cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
+    ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
 
 theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -3184,6 +3509,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.loanId = some ℓ → v'.loanId = some ℓ → π' = π := by
+  have hreserved := h.reservedRecordsRel
   have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.loanId = some ℓ →
       (∃ (π₀ : Path) (v₀ : Value),
@@ -3194,7 +3520,8 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
       (v.loanKindIdx = 3 ∧ ℓ ∉ Ω.loanSet) := by
     intro π ℓ v hread hid
     rcases Value.loanId_eq_some_iff.mp hid with
-      ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨visS, α, w, rfl⟩
+      ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨visS, α, w, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · obtain ⟨π₀, vis₀, β, τs₀, hsource, hpos, hbranches, _, _⟩ :=
         h.mutLoanOrigin hread
       exact Or.inl ⟨π₀, _, hsource, rfl, rfl, hpos, hbranches⟩
@@ -3205,6 +3532,10 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         ⟨π₀, vis₀, β, w₀, hsource, hpos, hbranches⟩ | hfresh
       · exact Or.inl ⟨π₀, _, hsource, rfl, rfl, hpos, hbranches⟩
       · exact Or.inr ⟨rfl, hfresh⟩
+    · obtain ⟨ρ, res, vis, α, p, c, β, ts, hr, hp, hpos, ht⟩ := hreserved.resLoan_origin hread
+      exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
+    · obtain ⟨ρ, vis, β, ts, c, hr, hcur, hpos, ht⟩ := hreserved.cyclicResLoan_origin hread
+      exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
   intro π π' ℓ v v' hread hread' hid hid'
   rcases pullback hread hid with
     ⟨π₀, v₀, hsource, hid₀, hkind, hpos, hbranches⟩ | ⟨hshared, hfresh⟩
@@ -3222,17 +3553,56 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         rw [← hbranches, ← hbranches']
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ |
-          ⟨visS, α, w, rfl⟩ <;>
-      rcases Value.loanId_eq_some_iff.mp hid' with
-        ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
-          ⟨visS', α', w', rfl⟩ <;>
-        first
-          | exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact h.slUnique hwf hread hread'
-          | exact absurd hsame (by simp [Value.loanKindIdx])
+          ⟨visS, α, w, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+        · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact h.slUnique hwf hread hread'
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+          ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+        · exact hreserved.unique true hwf.loanUnique hread hread' rfl rfl
+            (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+        · exact hreserved.unique true hwf.loanUnique hread hread' rfl rfl
+            (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+          ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+        · exact hreserved.unique true hwf.loanUnique hread hread' rfl rfl
+            (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+        · exact hreserved.unique true hwf.loanUnique hread hread' rfl rfl
+            (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
     · exact absurd (endTransform_loanId_mem hsource hid₀) hfresh'
   · rcases pullback hread' hid' with
       ⟨π₀', v₀', hsource', hid₀', hkind', hpos', hbranches'⟩ |
@@ -3256,6 +3626,7 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
+  have hreserved := h.reservedRecordsRel
   have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.mutBorrowId = some ℓ →
       ∃ (π₀ : Path) (v₀ : Value),
@@ -3265,13 +3636,18 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
         PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
     intro π ℓ v hread hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
-      ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩
+      ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         h.mutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, γ, σ_p, σ_c, w₀, hsource, _, hpos, htrace⟩ :=
         h.cyclicMutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
+    · obtain ⟨π₀, res₀, α₀, ts₀, β₀, f₀, hr, hf, hpos, ht⟩ := hreserved.resBorrow_origin hread
+      exact ⟨π₀, _, hr, rfl, rfl, hpos, ht⟩
+    · obtain ⟨π₀, β₀, ts₀, f₀, hr, hf, hpos, ht⟩ := hreserved.cyclicResBorrow_origin hread
+      exact ⟨π₀, _, hr, rfl, rfl, hpos, ht⟩
   intro π π' ℓ v v' hread hread' hid hid'
   obtain ⟨π₀, v₀, hsource, hid₀, hkind, hpos, htrace⟩ := pullback hread hid
   obtain ⟨π₀', v₀', hsource', hid₀', hkind', hpos', htrace'⟩ :=
@@ -3286,15 +3662,42 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
     rw [← htrace, ← htrace']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ <;>
-  rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-    ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩ <;>
-    first
-      | exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact absurd hsame (by simp [Value.borrowKindIdx])
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
+    ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    | ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    | ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+    · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    · simp [Value.borrowKindIdx] at hsame
+    · simp [Value.borrowKindIdx] at hsame
+    · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
+        (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+    · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
+        (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+    · simp [Value.borrowKindIdx] at hsame
+    · simp [Value.borrowKindIdx] at hsame
+    · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
+        (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+    · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
+        (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
 
 /-- Writing a value whose BC image is *below* the one it replaces lowers the BC
     image of the whole value, at every index.
@@ -3313,6 +3716,26 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   revert hread
   induction hwrite generalizing old Α with
+  | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hi ih =>
+      intro hr
+      subst hs; subst hp; subst ht
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
+            (.refl rfl) (ih hback (hr.after_child rfl)) (.refl rfl)
+  | activatedResLoan hs hp ht hi ih | activatedResBorrow hs hp ht hi ih =>
+      intro hr
+      subst hs; subst ht
+      exact .refl (by simp only [Value.toBC])
+  | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hi ih =>
+      intro hr
+      subst hs; subst ht
+      cases vis with
+      | false | true => exact .refl (by simp only [Value.toBC])
   | @base value replacement out projs hP hout =>
       intro hread
       subst_vars
@@ -3433,22 +3856,22 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hcomponent := Option.some.inj (hlookup.symm.trans hchild)
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      cases n? with
-      | none => exact .refl (by simp [Value.toBC])
-      | some n =>
-          cases cons with
-          | false => exact .refl (by simp [Value.toBC])
-          | true =>
-              simp only [Value.toBC]
-              refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
-                (fun k hk => ?_)
-              by_cases hki : k = index
-              · subst k
-                simpa [List.getElem_map, List.getElem_set, hi, hget] using
-                  ih hback hreadInner
-              · exact .refl (by
-                  simp [List.getElem_map,
-                    List.getElem_set_ne (fun h => hki h.symm)])
+      cases cons with
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some lfts => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+            (fun k hk => ?_)
+          by_cases hki : k = index
+          · subst k
+            simpa [List.getElem_map, List.getElem_set, hi, hget] using
+              ih hback hreadInner
+          · exact .refl (by
+              simp [List.getElem_map,
+                List.getElem_set_ne (fun h => hki h.symm)])
 
 
 /-- A write whose path is **not a prefix** of `R` leaves the descent index along
@@ -3458,6 +3881,15 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
     (hwrite : Write w P new out) (hnp : ¬ (P <+: R)) :
     Value.alphaAt Α out R = Value.alphaAt Α w R := by
   induction hwrite generalizing Α R with
+  | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
+  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      cases R with
+      | nil => rfl
+      | cons f R =>
+          cases f with
+          | loan => exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
+          | var | deref | cycle | bot | field => rfl
   | base hP _ =>
       subst hP
       exact absurd List.nil_prefix hnp

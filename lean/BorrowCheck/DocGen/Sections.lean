@@ -9,7 +9,8 @@ import BorrowCheck.PL.Defs
 # Document structure: ordered sections
 
 `documentSections` fixes the typst output structure: an ordered list of sections, each a
-title paired with the ordered list of `@[rules ...]`-annotated judgements to emit under it.
+title paired with the ordered list of `@[rules ...]` judgements or `@[equations ...]`
+definitions to emit under it.
 
 The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
@@ -39,19 +40,19 @@ def documentSections : List (String × List Lean.Name) :=
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
         ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
-        ``LLBC.Copy, ``LLBC.Moveable,
+        ``LLBC.Overwritable, ``LLBC.Subtype, ``LLBC.Copy, ``LLBC.Moveable,
         ``LLBC.EvalOp, ``LLBC.EvalRv, ``LLBC.Reorg,
         ``LLBC.CallInit, ``LLBC.EvalStmt, ``LLBC.EvalBlock ])
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,
         ``LLBCA.OuterSharedLoans,
-        ``LLBCA.ToBC,
+        ``LLBCA.Value.toBC,
         ``LLBCA.SharedSubtypeVT,
         ``LLBCA.Subtype,
-        ``LLBCA.Forgettable, ``LLBCA.Copy,
+        ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
-        ``LLBCA.RawDirectRefine, ``LLBCA.RawUpdateView,
+        ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])

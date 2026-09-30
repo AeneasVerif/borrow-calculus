@@ -15,7 +15,9 @@ accessed type $tau'$ and path projections $Pi$.
 Shared loans are transparent whenever the capability is not #kmut: we can
 silently enter the loan (recording $#ploan$ in $Pi$).
 Live mutable loans block evaluation while dead mutable loans are transparent.
-We can only project fields of constructors (not of a non-expanded ADT).
+It is always possible to enter reserved loans.
+Reserved borrows must be activated before being accessible.
+We can only project fields of constructors (we can not access the fields of a folded ADT).
 
 #figure(
   grid(
@@ -62,6 +64,17 @@ We can only project fields of constructors (not of a non-expanded ADT).
       $#jplacetyg($Gamma$, $#tshrl[$rho^?$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-ReservedLoan],
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $k in {#kmut, #kimmut, #knoshrderef}
+        or (exists gamma, k = #kderef($gamma$)
+          and Gamma tack.r gamma <= alpha^?)$,
+      $#jplacetyg($Gamma$, $tau_c$, $P$, $k$, $tau$, $Pi$)$,
+      $#jplacetyg($Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $P$, $k$, $tau$, $#ploan :: Pi$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-MutableLoan],
       $Gamma tack.r #ldead($alpha^?$)
         quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
@@ -76,7 +89,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [PlaceProj-Field-Cons],
       $#jplacetyg($Gamma$, $upsilon_f$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
+      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
     ) $,
   ),
   caption: [Place evaluation rules],

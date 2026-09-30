@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OpaquePayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 
 @[expose] public section
 
@@ -28,6 +29,8 @@ private theorem nonempty_write_var {source new w : Value}
     (hn : P ≠ []) (h : Write source P new (.var name w)) :
     ∃ old, source = .var name old := by
   cases h with
+  | resLoan hs hp ht hw | cyclicResLoan hs hp ht hw
+  | activatedResLoan hs hp ht hw | activatedResBorrow hs hp ht hw => cases ht
   | base hp ht => exact (hn hp).elim
   | var hs hp ht hw =>
       cases ht
@@ -47,13 +50,13 @@ private theorem nonempty_write_var {source new w : Value}
 /-- A write preserves original opaque provenance if it preserves frozenness
 when performed inside an opaque payload and introduces no unfrozen payload.
 Strict ancestors, descendants and disjoint reads are handled separately. -/
-theorem write_var_frozen {Γ : BC.LftCtx} {Ω Ω' : Env}
+theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hnew : ∀ {P name w}, Read new P (.var name w) → w.Frozen Γ)
-    (hf : old.Frozen Γ → new.Frozen Γ) :
+    (hf : PathElem.var ∈ π.projs → old.Frozen Γ → new.Frozen Γ) :
     ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ := by
   apply binding_var_frozen_iff.mpr
   have hsource : ∀ {π name w}, EnvRead Ω π (.var name w) → w.Frozen Γ :=
@@ -74,7 +77,29 @@ theorem write_var_frozen {Γ : BC.LftCtx} {Ω Ω' : Env}
       change payload.Frozen Γ
       exact hsource hs
     change (Value.var name w).Frozen Γ
-    exact Value.Frozen.write hrootFrozen hinner hwrite hf
+    have hvar : PathElem.var ∈ π.projs := by
+      rw [he]
+      cases hinner with
+      | base hp hv => exact (hn hp).elim
+      | var hs hp hi =>
+          rw [hp]
+          exact List.mem_append_right _ (List.mem_cons_self ..)
+      | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
+      | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
+      | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
+      | bot hs | fieldTuple hs | fieldAdt hs => cases hs
+    exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
+
+/-- Whole-value Frozen transport implies the path-conditional write premise. -/
+theorem write_var_frozen {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {old new : Value}
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
+    (hnew : ∀ {P name w}, Read new P (.var name w) → w.Frozen Γ)
+    (hf : old.Frozen Γ → new.Frozen Γ) :
+    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ :=
+  write_var_frozen_at hvars hr hw hnew (fun _ => hf)
 
 theorem consAnon_var_frozen {Γ : BC.LftCtx} {Ω : Env} {v : Value}
     (hv : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ)
@@ -98,8 +123,8 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ := by
   cases h with
-  | move hop hp hm ht hcompat hw =>
-      rename_i p' π τ τ_bot
+  | move hop hp hm hcompat hw =>
+      rename_i p' π τ_bot
       have hr := place_envRead hp
       have hnew : ∀ {P name w}, Read (Value.bot none τ_bot) P (.var name w) →
           w.Frozen Γ₀ := by

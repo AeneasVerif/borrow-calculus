@@ -1,48 +1,23 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinesDefs
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
-/-- Constructor information added to an initial annotation, preserving its own
-    arguments, lifetimes, and promises. Only empty mutable loans and nonempty
-    borrows admit changes underneath; the remaining opaque forms stay fixed. -/
-def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
-  match old, new with
-  | .box σ, .box η => ConstructorRefines D σ η
-  | .mutBorrow (some α) promise σ, .mutBorrow (some β) promise' η =>
-      β = α ∧ promise' = promise ∧ ConstructorRefines D σ η
-  | .shrBorrow (some α) σ, .shrBorrow (some β) η =>
-      β = α ∧ ConstructorRefines D σ η
-  | .mutLoan none σ, .mutLoan none η => ConstructorRefines D σ η
-  | .shrLoan α σ, .shrLoan β η => β = α ∧ ConstructorRefines D σ η
-  | .tuple σs, .tuple ηs =>
-      σs.length = ηs.length ∧
-      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ConstructorRefines D σs[i] ηs[i]
-  | .cons T c αs τs σs, .cons U n βs υs ηs =>
-      U = T ∧ n = c ∧ βs = αs ∧ υs = τs ∧
-      σs.length = ηs.length ∧
-      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ConstructorRefines D σs[i] ηs[i]
-  | .adt T αs τs, .cons U n βs υs ηs =>
-      U = T ∧ βs = αs ∧ υs = τs ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
-      n < T_d.constructors.length ∧
-      (T_d.fieldTypes n αs τs).length = ηs.length ∧
-      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n αs τs).length),
-        ConstructorRefines D (T_d.fieldTypes n αs τs)[i] ηs[i]
-  | _, _ => new = old
-termination_by sizeOf new
-decreasing_by
-  all_goals
-    simp_wf <;> first
-    | omega
-    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-      omega
-
 theorem ConstructorRefines.refl (D : DeclCtx) (v : Value) : ConstructorRefines D v v := by
   cases v with
   | lit l | var x | adt T αs τs | bot σ => simp [ConstructorRefines]
+  | resLoan α p c β f =>
+      cases β with
+      | none => rw [ConstructorRefines]; exact ⟨rfl, rfl, rfl, ConstructorRefines.refl D f⟩
+      | some β => simp [ConstructorRefines]
+  | resBorrow α p β f =>
+      cases β with
+      | none => simp [ConstructorRefines]
+      | some β => rw [ConstructorRefines]; exact ⟨rfl, rfl, rfl, ConstructorRefines.refl D p⟩
   | box σ => rw [ConstructorRefines]; exact ConstructorRefines.refl D σ
   | mutBorrow α promise σ =>
       cases α with
@@ -60,9 +35,9 @@ theorem ConstructorRefines.refl (D : DeclCtx) (v : Value) : ConstructorRefines D
   | tuple σs =>
       rw [ConstructorRefines]
       exact ⟨rfl, fun i hi hi' => ConstructorRefines.refl D σs[i]⟩
-  | cons T c αs τs σs =>
+  | cons T c τs σs =>
       rw [ConstructorRefines]
-      exact ⟨rfl, rfl, rfl, rfl, rfl, fun i hi hi' => ConstructorRefines.refl D σs[i]⟩
+      exact ⟨rfl, rfl, rfl, rfl, fun i hi hi' => ConstructorRefines.refl D σs[i]⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -76,34 +51,51 @@ decreasing_by
     from shared to ordinary subtyping. -/
 theorem ConstructorRefines.sharedSubtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
-    (h : ConstructorRefines D old new) : SharedSubtype D Δ Γ new old := by
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormed D Δ) : SharedSubtype D Δ Γ new old := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      exact .box rfl rfl h.sharedSubtype
+      exact .box rfl rfl (h.sharedSubtype hD (Value.WellFormed.box_iff.mp hw))
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) h.sharedSubtype
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (h.sharedSubtype hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2)
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      exact .shrBorrow rfl rfl (.refl rfl) h.sharedSubtype
+      exact .shrBorrow rfl rfl (.refl rfl)
+        (h.sharedSubtype hD (Value.WellFormed.shrBorrow_iff.mp hw))
   case h_4 =>
-      exact .mutLoan rfl rfl (.refl rfl) h.sharedSubtype
+      exact .mutLoan rfl rfl (.refl rfl)
+        (h.sharedSubtype hD (Value.WellFormed.mutLoan_iff.mp hw))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      exact .shrLoan rfl rfl h.sharedSubtype
+      exact .shrLoan rfl rfl (h.sharedSubtype hD (Value.WellFormed.shrLoan_iff.mp hw))
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
-      exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtype)
+      exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtype hD
+        (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hlen, h⟩ := h
-      exact .cons rfl rfl (.refl rfl) hlen.symm
-        (fun i hi => (h i hi (by omega)).sharedSubtype)
+      obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen.symm
+        (fun i hi => (h i hi (by omega)).sharedSubtype hD
+          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
-      obtain ⟨rfl, rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
-      exact .consAdt rfl rfl hT (.refl rfl) hc rfl hlen.symm
-        (fun i hi => (h i hi (by omega)).sharedSubtype)
+      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain rfl := hT.unique hd
+      exact .consAdt rfl rfl hT ha.symm rfl (fun _ _ => .refl rfl) hc rfl hlen.symm
+        (fun i hi => (h i hi (by omega)).sharedSubtype hD
+          (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
   case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
+        (h.sharedSubtype hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2)
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (h.sharedSubtype hD (Value.WellFormed.resBorrow_iff.mp hw).2.1) (.refl rfl)
+  case h_11 =>
       subst new
       exact .refl rfl
 termination_by sizeOf new
@@ -121,9 +113,9 @@ theorem ConstructorRefines.fold
     {αs : List (Option Lifetime)} {τs : List Value}
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length) :
     ConstructorRefines D (.adt T αs τs)
-      (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
+      (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   rw [ConstructorRefines]
-  exact ⟨rfl, rfl, rfl, T_d, hT, hc, rfl,
+  exact ⟨rfl, rfl, T_d, hT, hc, rfl,
     fun i hi hi' => ConstructorRefines.refl D _⟩
 
 theorem ConstructorRefines.tuple_set
@@ -140,12 +132,12 @@ theorem ConstructorRefines.tuple_set
     exact .refl D _
 
 theorem ConstructorRefines.cons_set
-    {D : DeclCtx} {T : String} {c i : Nat} {αs : List (Option Lifetime)}
+    {D : DeclCtx} {T : String} {c i : Nat}
     {τs vs : List Value} {new : Value} (hi : i < vs.length)
     (h : ConstructorRefines D vs[i] new) :
-    ConstructorRefines D (.cons T c αs τs vs) (.cons T c αs τs (vs.set i new)) := by
+    ConstructorRefines D (.cons T c τs vs) (.cons T c τs (vs.set i new)) := by
   rw [ConstructorRefines]
-  refine ⟨rfl, rfl, rfl, rfl, by simp, ?_⟩
+  refine ⟨rfl, rfl, rfl, by simp, ?_⟩
   intro j hj hj'
   by_cases heq : j = i
   · subst j
@@ -163,6 +155,20 @@ theorem ConstructorRefines.mutLoan
   | none => rw [ConstructorRefines]; exact h
   | some α => exact (hd.not_live hl.1).elim
 
+theorem ConstructorRefines.resLoan_future
+    {D : DeclCtx} {α : Option Lifetime} {p c old new : Value}
+    (h : ConstructorRefines D old new) :
+    ConstructorRefines D (.resLoan α p c none old) (.resLoan α p c none new) := by
+  rw [ConstructorRefines]
+  exact ⟨rfl, rfl, rfl, h⟩
+
+theorem ConstructorRefines.resBorrow_current
+    {D : DeclCtx} {α : Option Lifetime} {β : Lifetime} {f old new : Value}
+    (h : ConstructorRefines D old new) :
+    ConstructorRefines D (.resBorrow α old (some β) f) (.resBorrow α new (some β) f) := by
+  rw [ConstructorRefines]
+  exact ⟨rfl, rfl, rfl, h⟩
+
 set_option maxRecDepth 4096 in
 theorem ConstructorRefines.trans
     {D : DeclCtx} {old middle new : Value}
@@ -179,10 +185,10 @@ theorem ConstructorRefines.trans
           cases heq
           rw [ConstructorRefines]
           exact h₀.trans h₁
-      case h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 =>
+      case h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_2 =>
@@ -195,10 +201,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, rfl, h₀.trans h₁⟩
-      case h_1 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 =>
+      case h_1 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_3 =>
@@ -211,10 +217,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_8 =>
+      case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_4 =>
@@ -225,10 +231,10 @@ theorem ConstructorRefines.trans
           cases heq
           rw [ConstructorRefines]
           exact h₀.trans h₁
-      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 =>
+      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_5 =>
@@ -241,10 +247,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 =>
+      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_6 =>
@@ -259,48 +265,80 @@ theorem ConstructorRefines.trans
           refine ⟨hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hlen₁, h₁⟩ := h₁
+      obtain ⟨rfl, rfl, rfl, hlen₁, h₁⟩ := h₁
       unfold ConstructorRefines at h₀
       split at h₀
       case h_7 =>
           rename_i heq
           cases heq
-          obtain ⟨rfl, rfl, rfl, rfl, hlen₀, h₀⟩ := h₀
+          obtain ⟨rfl, rfl, rfl, hlen₀, h₀⟩ := h₀
           rw [ConstructorRefines]
-          refine ⟨rfl, rfl, rfl, rfl, hlen₀.trans hlen₁, ?_⟩
+          refine ⟨rfl, rfl, rfl, hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
       case h_8 =>
           rename_i heq
           cases heq
-          obtain ⟨rfl, rfl, rfl, T_d, hT, hc, hlen₀, h₀⟩ := h₀
+          obtain ⟨rfl, rfl, T_d, hT, hc, hlen₀, h₀⟩ := h₀
           rw [ConstructorRefines]
-          refine ⟨rfl, rfl, rfl, T_d, hT, hc, hlen₀.trans hlen₁, ?_⟩
+          refine ⟨rfl, rfl, T_d, hT, hc, hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_8 =>
       unfold ConstructorRefines at h₀
       split at h₀
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_9 =>
+      case h_11 =>
           subst h₀
           exact hwhole
   case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h₁⟩ := h₁
+      unfold ConstructorRefines at h₀
+      split at h₀
+      case h_9 =>
+          rename_i heq
+          cases heq
+          obtain ⟨rfl, rfl, rfl, h₀⟩ := h₀
+          rw [ConstructorRefines]
+          exact ⟨rfl, rfl, rfl, h₀.trans h₁⟩
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_10 =>
+          rename_i heq
+          cases heq
+      case h_11 =>
+          subst h₀
+          exact hwhole
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h₁⟩ := h₁
+      unfold ConstructorRefines at h₀
+      split at h₀
+      case h_10 =>
+          rename_i heq
+          cases heq
+          obtain ⟨rfl, rfl, rfl, h₀⟩ := h₀
+          rw [ConstructorRefines]
+          exact ⟨rfl, rfl, rfl, h₀.trans h₁⟩
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 =>
+          rename_i heq
+          cases heq
+      case h_11 =>
+          subst h₀
+          exact hwhole
+  case h_11 =>
       subst h₁
       exact h₀
 termination_by sizeOf new

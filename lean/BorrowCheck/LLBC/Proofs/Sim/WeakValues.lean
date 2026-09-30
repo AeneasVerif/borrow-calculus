@@ -1,0 +1,391 @@
+module
+
+public import BorrowCheck.LLBC.Proofs.Sim.Layout
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+private theorem compat_view {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
+    (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
+
+private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {τ t : BC.Value} {ts : List BC.Value}
+    (hτ : τ.WellFormed D Δ.toBC)
+    (hs : ∀ u ∈ ts, u.WellFormed D Δ.toBC ∧ BC.Compat D τ u)
+    (ht : t ∈ τ :: ts) : t.WellFormed D Δ.toBC ∧ BC.Compat D (latestFuture τ ts) t := by
+  have hlast := (weak_latestFuture hτ hs).2
+  rcases List.mem_cons.mp ht with rfl | ht
+  · exact ⟨hτ, hlast.symm⟩
+  · exact ⟨(hs t ht).1, hlast.symm.trans (hs t ht).2⟩
+
+private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
+    {ts : List BC.Value} {vs : List Value}
+    (h : (Value.adt T tag cons αs? ts vs).WeakWellFormed D Δ)
+    (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
+    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T αs ts) := by
+  have hbc := h.toBC
+  obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
+  cases hd'.unique hd
+  apply BC.Compat.ofShape hbc
+    (BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, ha.symm, ht.symm⟩, hargs⟩)
+  cases cons with
+  | false =>
+      cases αs? with
+      | none => cases hshape.mpr rfl
+      | some => simp only [Value.toBC, BC.Value.shape]
+  | true => simp [Value.toBC, BC.Value.shape]
+
+theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) : BC.Compat D v.toBC τ := by
+  induction h with
+  | lit hv ht | var hv ht hc =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .refl rfl
+  | tuple hv ht hlen hs ih =>
+      rename_i Γ v τ vs ts
+      subst hv; subst ht
+      simp only [Value.toBC]
+      refine .tuple rfl rfl (by simpa using hlen) ?_
+      intro i hi
+      have hiv : i < vs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using
+        ih i hiv (hw.get (List.getElem?_eq_getElem hiv))
+  | mutBorrow hv ht hl hp hs ih =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hp (ih hw.2.1)
+  | cyclicMutBorrow hv ht hl hp hs =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hp (hs.toCompat hD hw.2.2.2.2)
+  | deadMutBorrow hv ht hl hp hs =>
+      subst hv; subst ht
+      have hcur : _ := hw.toBC
+      simp only [Value.toBC, BC.Value.WellFormed] at hcur
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hp (hs.toCompat hD hcur.2.2)
+  | deadMutBorrowSkip hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact (compat_view hw.2.1).symm.trans (ih hw.2.2.1)
+  | shrBorrow hv ht hl hs =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompat hD hw.2.1))
+  | deadShrBorrow hv ht hl hs =>
+      subst hv; subst ht
+      have hcur := hw.toBC
+      simp only [Value.toBC, BC.Value.WellFormed] at hcur
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (hs.toCompat hD hcur)
+  | deadShrBorrowSkip hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact (compat_view hw.1).symm.trans (ih hw.2.1)
+  | mutLoan hv hl hm hs =>
+      rename_i Γ v τ vis ℓ α₀ α β base view ts
+      subst hv
+      obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
+      have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
+        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some α) rfl hc'
+  | cyclicMutLoan hv hm hs =>
+      rename_i Γ v τ vis ℓ α β base view ts
+      subst hv
+      obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
+      have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
+        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := α) rfl hc'
+  | virtualMutLoan hv hl hm hs =>
+      subst hv
+      obtain ⟨ht, hc⟩ := weak_future hw.2.2.1 hw.2.2.2 hm
+      simp only [Value.toBC]
+      exact .mutLoan rfl ((BC.Compat.mutLoan rfl hc.symm).symm.trans
+        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht)))
+  | fakeMutLoan hv ht hl hs ih =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .mutLoan rfl (BC.Compat.mutLoan rfl (ih hw).symm).symm
+  | virtualMutLoanSkip hv hs ih =>
+      subst hv
+      have hc := (weak_latestFuture hw.2.2.1 hw.2.2.2).2
+      simp only [Value.toBC]
+      exact .mutLoan rfl (hc.symm.trans ((compat_view hw.2.1).symm.trans (ih hw.1)))
+  | fakeMutLoanSkip hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact .mutLoan rfl (ih hw)
+  | shrLoan hv ht hs ih =>
+      rename_i Γ v τ vis ℓ α β body target
+      subst hv; subst ht
+      have hc := (BC.Compat.shrLoan (α := β) rfl (ih hw).symm).symm
+      cases vis with
+      | false => simpa only [Value.toBC] using hc
+      | true => simpa only [Value.toBC] using BC.Compat.shrLoan (α := α) rfl hc
+  | box hv ht hs ih =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .box rfl rfl (ih hw)
+  | botBot hv ht hc =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact .bot rfl (BC.Compat.bot rfl hc.symm).symm
+  | botEnter hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact .bot rfl ((compat_view hw.1).symm.trans (ih hw.2.1))
+  | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
+      subst hv; subst ht
+      exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)
+  | cons hv ht hlenτ hc hlen hs ih =>
+      subst hv; subst ht
+      rename_i Γ T n cons αs ts ts' vs fs
+      have hwhole := hw
+      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
+      have hα : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+          Td.lifetimes.length := by
+        cases αs with
+        | none => simp
+        | some as => exact ha as rfl
+      have hfold := weak_adt_fold hwhole hd hα
+      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      apply hfold.trans
+      apply BC.Compat.symm
+      refine .consAdt rfl rfl hd hα hlenτ.symm
+        (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_
+      intro i hi
+      have hiv : i < _ := lt_of_lt_of_eq hi hlen.symm
+      exact (ih i hiv (hvs.get (List.getElem?_eq_getElem hiv))).symm.trans
+        (compat_view (hfields i hiv (lt_of_lt_of_eq hiv hlenf)))
+  | bot ht hc =>
+      subst ht
+      exact (BC.Compat.bot rfl (compat_view hc).symm).symm
+  | shrLoanLeft hv hs ih =>
+      rename_i Γ v τ vis ℓ α body
+      subst hv
+      cases vis with
+      | false => simpa only [Value.toBC] using ih hw
+      | true => simpa only [Value.toBC] using BC.Compat.shrLoan (α := α) rfl (ih hw)
+  | mutLoanRight ht hs ih =>
+      subst ht
+      exact (BC.Compat.mutLoan rfl (ih hw).symm).symm
+  | shrLoanRight ht hs ih =>
+      subst ht
+      exact (BC.Compat.shrLoan rfl (ih hw).symm).symm
+  | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc =>
+      subst ht
+      exact compat_view hc
+  | @resBorrow Γ v τ p f f' view ts res ℓ α₀ α β₀ α' β β' hv hl hβ hm hf hs =>
+      subst hv
+      obtain ⟨hpf, hp, hwf, hts⟩ := hw
+      obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
+      have hbase := (weak_latestFuture hp hts).2
+      have hfv := (hbase.symm.trans hpf).trans hf
+      have hviewf := hlatest.symm.trans hfv
+      have hwf' := (hf.wellFormed_iff hD).mp hwf
+      have hwr : (BC.Value.resBorrow α' view β' f').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resBorrow_iff.mpr ⟨hviewf, hview, hwf'⟩
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact (BC.Compat.mutBorrow rfl rfl hf hlatest).trans
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
+      | true =>
+          simp only [Value.toBC]
+          exact (BC.Compat.resBorrow rfl
+            (.mutBorrow rfl rfl hf hlatest)).trans
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
+  | cyclicResBorrow hv ht hl hm hf hs =>
+      subst hv; subst ht
+      obtain ⟨hfp, hwf, hp, hts⟩ := hw
+      obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompat hD hview))
+  | activatedResBorrow hv ht hs ih =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact (BC.Compat.resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))).trans
+        (BC.Compat.resBorrow rfl (.refl rfl)).symm
+  | activatedResBorrowSkip hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact .resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))
+  | resBorrowDeadRight ht hs ih =>
+      subst ht
+      exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
+  | resLoan hv hl hβ hp hs hm hsub ih =>
+      rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ α α' β β'
+      subst hv
+      obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
+      have hcur := ih hwc
+      obtain ⟨hwview, hlatest⟩ := weak_future hwf hts hm
+      have hbase := (weak_latestFuture hwf hts).2
+      have hcf := (compat_view hcp).trans hpf
+      have hcv := hcf.trans (hbase.trans hlatest)
+      have hpc' := hp.symm.trans ((compat_view hcp).symm.trans hcur)
+      have hcf' := hcur.symm.trans hcv
+      have hwr : (BC.Value.resLoan α' outp outc β' view).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resLoan_iff.mpr
+        ⟨hpc', hpc'.trans hcf', (hp.wellFormed_iff hD).mp hwp,
+          (hcur.wellFormed_iff hD).mp hwc.toBC, hwview⟩
+      have htarget := (BC.Compat.resLoan rfl hpc' hcf' hcur.symm).symm.trans
+        (hsub.toCompat hD hwr)
+      cases res with
+      | false =>
+          cases vis with
+          | false =>
+              simpa only [Value.toBC] using (hbase.symm.trans hcf.symm).trans htarget
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan rfl ((hbase.symm.trans hcf.symm).trans htarget)
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl (compat_view hcp).symm (hcf.trans hbase) htarget
+  | @cyclicResLoan Γ v vc τ base view ts vis ℓ β₀ β β' hv hl hm hs =>
+      subst hv
+      obtain ⟨ht, hc⟩ := weak_future hw.2.1 hw.2.2 hm
+      have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
+        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some β) rfl hc'
+  | activatedResLoan hv ht hd hp hs hbody ih =>
+      subst hv; subst ht
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hcur := hs.toCompat hD hwc
+      have hbody := (compat_view hview).symm.trans (ih hwv)
+      have hfuture := hbody.mutLoan_left.symm.mutLoan_left.symm
+      have hpc' := hp.symm.trans (hpc.trans hcur)
+      have hcf' := hcur.symm.trans ((hpc.symm.trans hpf).trans hfuture)
+      simp only [Value.toBC]
+      exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) hcur).trans
+        (BC.Compat.resLoan rfl hpc' hcf' (.refl rfl)).symm
+  | activatedResLoanSkip hv hs ih =>
+      subst hv
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hcf := hpc.symm.trans hpf
+      simp only [Value.toBC]
+      exact .resLoan rfl hpc hcf
+        ((BC.Compat.mutLoan rfl hcf.symm).symm.trans
+          ((compat_view hview).symm.trans (ih hwv)))
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      subst ht
+      exact (ih hw).trans
+        (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
+
+theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γwf : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γwf)
+    (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ v τ)
+    (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
+  obtain ⟨μ, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
+  exact ⟨μ, hl, hc.trans (Call.compat_subst hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
+
+theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) :
+    v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
+  induction h with
+  | lit hv hv' =>
+      subst hv; subst hv'
+      exact ⟨trivial, .refl rfl⟩
+  | var hv hv' hcopy hc ih =>
+      subst hv; subst hv'
+      obtain ⟨τ, hl, ht, hcompat, hiw⟩ := hw
+      obtain ⟨hw', hc'⟩ := ih hiw
+      refine ⟨⟨τ, hl, ht, ?_, hw'⟩, ?_⟩
+      · exact hc'.symm.trans (compat_view hcompat)
+      · simp only [Value.toBC]
+        exact .refl rfl
+  | shrBorrow hv hv' hs hl =>
+      subst hv; subst hv'
+      have hτ := (BC.SharedSubtype.wellFormed_iff hD hs).mp hw.2.1
+      refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompat hD hw.2.1))
+  | @tuple v v' vs vs' hv hv' hlen hc ih =>
+      subst hv; subst hv'
+      simp only [Value.WeakWellFormed] at hw
+      constructor
+      · apply Values.WeakWellFormed.of_mem
+        intro u hu
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+        have hi' : i < vs.length := by omega
+        exact (ih i hi' (hw.get (List.getElem?_eq_getElem hi'))).1
+      · simp only [Value.toBC]
+        refine .tuple rfl rfl (by simpa using hlen) ?_
+        intro i hi
+        have hi' : i < vs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using
+          (ih i hi' (hw.get (List.getElem?_eq_getElem hi'))).2
+  | @shrLoan v v' inner vis ℓ α hv hc ih =>
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      obtain ⟨hw', hc'⟩ := ih hw
+      refine ⟨hw', ?_⟩
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true =>
+          simp only [Value.toBC]
+          exact .shrLoan rfl hc'
+  | virtualMutLoanSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.1
+      have hbase := compat_view hw.2.1
+      have hlast := (weak_latestFuture hw.2.2.1 hw.2.2.2).2
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .mutLoan rfl (hlast.symm.trans (hbase.symm.trans hc'))
+  | fakeMutLoanSkip hv hc ih =>
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      obtain ⟨hw', hc'⟩ := ih hw
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .mutLoan rfl hc'
+  | activatedResBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.2.1
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .resBorrow rfl ((compat_view hw.2.2).symm.trans hc')
+  | activatedResLoanSkip hv hc ih =>
+      subst hv
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      obtain ⟨hw', hc'⟩ := ih hwv
+      have hcf := hpc.symm.trans hpf
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .resLoan rfl hpc hcf
+        ((BC.Compat.mutLoan rfl hcf.symm).symm.trans ((compat_view hview).symm.trans hc'))
+  | deadMutBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.2.2.1
+      exact ⟨hw', by simpa only [Value.toBC] using (compat_view hw.2.1).symm.trans hc'⟩
+  | deadShrBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.2.1
+      exact ⟨hw', by simpa only [Value.toBC] using (compat_view hw.1).symm.trans hc'⟩
+  | botSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.2.1
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .bot rfl ((compat_view hw.1).symm.trans hc')
+
+end BorrowCheck.LLBCA
+
+end

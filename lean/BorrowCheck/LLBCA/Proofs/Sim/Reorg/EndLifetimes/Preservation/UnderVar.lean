@@ -1,0 +1,145 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
+    (hf : BC.LftFrozenOpt Γ α) : BC.LftLiveOpt Γ α := by
+  cases α with
+  | none => exact hf.elim
+  | some α => exact Γ.frozenLive hf
+
+theorem DirectSimpleEnd.lookup_varPayloads
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Ω Ω')
+    (hwf : Env.WellFormed D Δ Γ Ω true) :
+    ∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
+      (Ω.lookup i) (Ω'.lookup i) := by
+  have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
+      (¬ old.Frozen Γ) → Call.varPayloads new = Call.varPayloads old →
+      ∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
+        (Ω.lookup i) (Ω'.lookup i) := by
+    intro π old new hr hw hn he
+    exact Call.env_varPayloads_eq_of_write hr hw
+      (hwf.envRead_no_var_of_not_frozen hr hn) he
+  cases h with
+  | resLoanKeep hr hn hl hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.2.1)) (by simp only [Call.varPayloads])
+  | resBorrowKeep hr hn hl hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.2.2.2.1)) (by simp only [Call.varPayloads])
+  | cyclicResBorrowKeep hr hn hl hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.2.1)) (by simp only [Call.varPayloads])
+  | activatedResLoan hr hn hw | activatedResBorrow hr hn hw =>
+      exact step hr hw (fun hf => hn ⟨frozen_opt_live hf.1, frozen_opt_live hf.2.1⟩)
+        (by simp only [Call.varPayloads])
+  | deadMutBorrow hr hn hw =>
+      apply step hr hw
+      · intro hf
+        rename_i inner
+        cases inner with
+        | none => exact hn (frozen_opt_live hf.1)
+        | some v => exact hn (frozen_opt_live hf.1)
+      · rename_i inner
+        cases inner with
+        | none => simp only [Call.varPayloads]
+        | some v => simp only [Call.varPayloads]
+  | deadShrBorrow hr hn hw =>
+      apply step hr hw
+      · intro hf
+        rename_i inner
+        cases inner with
+        | none => exact hn (frozen_opt_live hf.1)
+        | some v => exact hn (frozen_opt_live hf.1)
+      · rename_i inner
+        cases inner with
+        | none => simp only [Call.varPayloads]
+        | some v => simp only [Call.varPayloads]
+  | shrBorrowKeep hr hn hd hl hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.2.2.1)) (by simp only [Call.varPayloads])
+  | shrLoan hr hn hd hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+  | mutBorrowKeep hr hn hd hl hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.2.1)) (by simp only [Call.varPayloads])
+  | cyclicMutBorrowKeep hr hn hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+  | fakeMutLoan hr hn hd hw =>
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+  | cyclicMutLoan hr hn hd hw =>
+      exact step hr hw (fun hf => hf) (by simp only [Call.varPayloads])
+
+theorem DirectSimpleEnd.cyclicResPairsUnderVar
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : DirectSimpleEnd Γ Ω Ω') (h : Ω.CyclicResPairsUnderVar)
+    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf' : Env.WellFormed D Δ Γ Ω' true) : Ω'.CyclicResPairsUnderVar :=
+  h.of_lookup_varPayloads hwf hwf' (hs.lookup_varPayloads hwf)
+
+theorem Env.CyclicResPairsUnderVar.reserved_resolution
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out : Value}
+    (h : Ω.CyclicResPairsUnderVar)
+    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf₂ : Env.WellFormed D Δ Γ Ω₂ true)
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hd : π_l.Disjoint π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
+    (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
+    Ω₂.CyclicResPairsUnderVar := by
+  by_cases hvar : PathElem.var ∈ π_l.projs
+  · have hbvar := (h hl hb).mp hvar
+    have origin : ∀ {π v d}, EnvRead Ω₂ π v → v.reservedDescriptor = some d →
+        ∃ ρ before d₀, EnvRead Ω ρ before ∧ before.reservedDescriptor = some d₀ ∧
+          ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧
+          (PathElem.var ∈ ρ.projs ↔ PathElem.var ∈ π.projs) := by
+      intro π v d hr hdesc
+      obtain ⟨ρ, before, d₀, hs, hdesc₀, hrel, hloc⟩ :=
+        Env.resolveReserved_reserved_origin_location hl hb hd hwl hwb hto hlinks hr hdesc
+      refine ⟨ρ, before, d₀, hs, hdesc₀, hrel, ?_⟩
+      rcases hloc with rfl | ⟨Q, R, rfl, rfl, hQ, hR⟩
+      · exact Iff.rfl
+      · constructor
+        · intro hm
+          exact List.mem_append_left _ hbvar
+        · intro hm
+          exact List.mem_append_left _ hvar
+    apply h.of_origin_status
+    · intro π visible k b₀ b f ts c hr
+      obtain ⟨ρ, before, d₀, hs, hdesc, hrel, hloc⟩ := origin hr rfl
+      have hk : d₀.stableKey = (2, k, [b₀], f) := hrel.1
+      have hcurRel := hrel.2.2
+      cases hc : d₀.fixedCurrent with
+      | none => rw [hc] at hcurRel; cases hcurRel
+      | some c₀ =>
+          rw [d₀.eq_of_stableKey hk, hc] at hdesc
+          obtain ⟨vis₀, β', ts₀, rfl, _⟩ := Value.reservedDescriptor_cyclicResLoan hdesc
+          exact ⟨ρ, vis₀, β', f, ts₀, c₀, hs, hloc⟩
+    · intro π k b₀ b f p ts hr
+      obtain ⟨ρ, before, d₀, hs, hdesc, hrel, hloc⟩ := origin hr rfl
+      have hk : d₀.stableKey = (3, k, [b₀], p) := hrel.1
+      have hcurRel := hrel.2.2
+      cases hc : d₀.fixedCurrent with
+      | some c₀ => rw [hc] at hcurRel; cases hcurRel
+      | none =>
+          rw [d₀.eq_of_stableKey hk, hc] at hdesc
+          obtain ⟨β', ts₀, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hdesc
+          exact ⟨ρ, β', d₀.contract, p, ts₀, hs, hloc⟩
+  · have hbvar : PathElem.var ∉ π_b.projs := fun hm => hvar ((h hl hb).mpr hm)
+    exact h.transfer_two_writes hwf hwf₂ hl hwl
+      ((hwl.read_disjoint hd).mpr hb) hwb hvar hbvar
+      (by simp only [Call.varPayloads]) (by simp only [Call.varPayloads])
+      (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hseq)
+
+end BorrowCheck.LLBCA
+
+end

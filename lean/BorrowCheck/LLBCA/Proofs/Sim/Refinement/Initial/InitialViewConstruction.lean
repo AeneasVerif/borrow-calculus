@@ -58,7 +58,7 @@ theorem Write.initial_wellFormed
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
-        fun inside hi => hrel.forgettable (hforget inside hi)⟩
+        fun hi => hrel.forgettable (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsrc rfl
@@ -81,6 +81,32 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
+  | resLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hrest⟩ := hsrc
+      refine ⟨ha, hb, hab, ih hr hc rfl, hrel.compatType_exact hcp, hpf, hs, ?_, hrest⟩
+      intro hvis
+      obtain ⟨hd, ht, hf⟩ := hh hvis
+      exact ⟨hd, hrel.hasType_exact ht, hrel.forgettable hf⟩
+  | cyclicResLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, hsrc.2.1, hsrc.2.2.1,
+        ih hr hsrc.2.2.2.1 rfl, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
+  | activatedResLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, hsrc.2.1, ih hr hsrc.2.2.1 rfl,
+        hrel.hasType_exact hsrc.2.2.2⟩
+  | activatedResBorrow hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, ih hr hsrc.2.1 rfl, hrel.hasType_exact hsrc.2.2⟩
   | virtualMutLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -115,11 +141,12 @@ theorem Write.initial_wellFormed
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hαs, hτs, c, hn, hbound, ?_⟩,
+      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
         Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
+      dsimp only
       intro τf hf
       obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
       refine ⟨by simpa using hlen, ?_, ?_⟩

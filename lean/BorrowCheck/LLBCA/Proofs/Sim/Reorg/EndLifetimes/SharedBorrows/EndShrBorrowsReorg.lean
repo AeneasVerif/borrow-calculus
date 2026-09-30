@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsLinks
 
 @[expose] public section
 
@@ -213,13 +213,13 @@ private theorem ShrValueEnd.tuple
           rfl (by simp) hwrite)
   have hself : vs.set i source = vs := by
     rw [← hget]
-    exact List.set_getElem_self vs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx}
-    {source target : Value} {T : String} {n? : Option Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {source target : Value} {T : String} {n? : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {υs : List Value} {i : Nat}
     (h : ShrValueEnd Γ source target)
     (hlookup : υs[i]? = some source) :
@@ -245,7 +245,7 @@ private theorem ShrValueEnd.adt
           rfl (by simp) hwrite)
   have hself : υs.set i source = υs := by
     rw [← hget]
-    exact List.set_getElem_self υs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 /-- Rewrites every component of a value's list of children, one `ShrValueEnd`
@@ -313,8 +313,8 @@ private theorem ShrValueEnd.tuple_map_aux
 
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
-    (f : Value → Value) {T : String} {n? : Option Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} :
+    (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ values[i] (f values[i])) →
@@ -334,6 +334,27 @@ private theorem Value.endHardShrBorrows_steps
       generalizing v with
   | h n ih =>
     cases v with
+    | resBorrow | cyclicResBorrow => exact .refl
+    | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+        have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
+        simpa only [Value.endHardShrBorrows] using hc.wrap
+          (fun w => Value.resLoan res ℓ α₀ α p w vis β₀ β f ts)
+          (fun hr => .resLoan rfl rfl hr) (fun hw => .resLoan rfl rfl rfl hw)
+    | activatedResLoan α p c β f v =>
+        have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
+        simpa only [Value.endHardShrBorrows] using hv.wrap
+          (fun w => Value.activatedResLoan α p c β f w)
+          (fun hr => .activatedResLoan rfl rfl hr) (fun hw => .activatedResLoan rfl rfl rfl hw)
+    | activatedResBorrow α p β f v =>
+        have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
+        simpa only [Value.endHardShrBorrows] using hv.wrap
+          (fun w => Value.activatedResBorrow α p β f w)
+          (fun hr => .activatedResBorrow rfl rfl hr) (fun hw => .activatedResBorrow rfl rfl rfl hw)
+    | cyclicResLoan vis ℓ β₀ β f ts c =>
+        have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
+        simpa only [Value.endHardShrBorrows] using hc.wrap
+          (fun w => Value.cyclicResLoan vis ℓ β₀ β f ts w)
+          (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
     | lit | mutLoan | cyclicMutLoan =>
         exact .refl
     | cyclicMutBorrow ℓ β τ_p τ_c current =>

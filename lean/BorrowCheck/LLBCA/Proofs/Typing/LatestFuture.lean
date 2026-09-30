@@ -2,12 +2,22 @@ module
 
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
+
+theorem subtypeSequence.snoc {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
+    (hseq : subtypeSequence D Δ Γ Α τ_f τs)
+    (hsub : BC.Subtype D Δ.toBC Γ Α (latestFuture τ_f τs) τ') :
+    subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) := by
+  induction τs generalizing τ_f with
+  | nil => simpa [subtypeSequence, latestFuture] using hsub
+  | cons τ τs ih => exact ⟨hseq.1, ih hseq.2 hsub⟩
 
 theorem BC.Value.AllValidLifetimes.latestFuture
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
@@ -46,111 +56,169 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
-    (hal : Value.AllValidLifetimes Γ v) (h : ToBC v τ_v) :
-    τ_v.AllValidLifetimes Γ := by
-  induction h with
-  | lit _ hτ =>
-      subst hτ
-      trivial
-  | var _ hτ =>
-      subst hτ
-      trivial
-  | tuple hv hτ hlen htos ih =>
-      subst hv
-      subst hτ
-      exact BC.Values.AllValidLifetimes.of_get (fun i hi =>
-        ih i (by grind)
-          (Values.AllValidLifetimes.get hal i (by grind)))
-  | adt hv hτ =>
-      subst hv
-      subst hτ
-      exact ⟨hal.1, BC.Values.AllValidLifetimes.of_get (fun i hi =>
-        hal.2.1 _ (List.getElem_mem hi))⟩
-  | cons hv hlen htos hτ ih =>
-      subst hv
-      subst hτ
-      exact ⟨hal.1,
-        BC.Values.AllValidLifetimes.of_get (fun i hi =>
-          hal.2.1 _ (List.getElem_mem hi)),
-        BC.Values.AllValidLifetimes.of_get (fun i hi =>
-          ih i (by grind)
-            (Values.AllValidLifetimes.get hal.2.2 i (by grind)))⟩
-  | mutLoanVisible hv hτ =>
-      subst hv
-      subst hτ
-      exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2⟩
-  | mutLoanHidden hv hτ =>
-      /- ToBc-MutLoan-Hidden exposes the latest future view directly, with no BC
-         mutable-loan wrapper, so there is no lifetime left to check. -/
-      subst hv
-      subst hτ
-      exact BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
-  | mutBorrow hv _ hτ ih =>
-      subst hv
-      subst hτ
-      exact ⟨hal.2.1, hal.2.2.1, ih hal.2.2.2⟩
-  | cyclicMutLoanVisible hv hτ =>
-      subst hv
-      subst hτ
-      exact ⟨hal.1, BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2⟩
-  | cyclicMutLoanHidden hv hτ =>
-      /- Like `ToBc-MutLoan-Hidden`: the latest future view is exposed directly. -/
-      subst hv
-      subst hτ
-      exact BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2
-  | cyclicMutBorrow hv hτ =>
-      /- A cyclic mutable borrow converts to a dead BC mutable borrow over its
-         stored lifetime and its two stored types only. -/
-      subst hv
-      subst hτ
-      exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
-  | deadMutBorrow hv hτ =>
-      rename_i α τ_p τ_c v_inner
-      subst hv
-      subst hτ
-      cases v_inner with
-      | none => exact ⟨hal.1, hal.2.1, hal.2.2⟩
-      | some v_inner => exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
-  | virtualMutLoan hv hτ =>
-      subst hv
-      subst hτ
-      exact ⟨hal.2.1,
-        BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
-  | fakeMutLoan hv _ hτ ih =>
-      subst hv
-      subst hτ
-      exact ⟨hal.1, ih hal.2⟩
-  | shrLoanVisible hv _ hτ ih =>
-      subst hv
-      subst hτ
-      exact ⟨hal.1, ih hal.2⟩
-  | shrLoanHidden hv _ hτ ih =>
-      /- Like `ToBc-MutLoan-Hidden`: BC does not see the loan at all, so only the
-         payload's lifetimes remain to be checked. -/
-      subst hv
-      subst hτ
-      exact ih hal.2
-  | shrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      exact ⟨hal.2.2.1, hal.2.2.2⟩
-  | deadShrBorrow hv hτ =>
-      rename_i α τ_b v_inner
-      subst hv
-      subst hτ
-      cases v_inner with
-      | none => exact ⟨hal.1, hal.2⟩
-      | some v_inner => exact ⟨hal.1, hal.2.1⟩
-  | box hv _ hτ ih =>
-      subst hv
-      subst hτ
-      exact ih hal
-  | bot hv hτ =>
-      subst hv
-      subst hτ
-      trivial
+/- The conversion claim fails without the hereditary weak-WF premise below. -/
+private theorem toBC_allLive_counterexample :
+    Value.AllValidLifetimes BC.LftCtx.empty
+      (.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []) ∧
+    ¬ BC.Value.AllValidLifetimes BC.LftCtx.empty
+      (Value.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []).toBC := by
+  simp [Value.AllValidLifetimes, Values.AllValidLifetimes, Value.toBC,
+    BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes, BC.LftLiveOpt,
+    BC.LftLive, BC.LftCtx.empty]
 
+/-- Conversion preserves liveness for structurally well-formed values.
+    Weak WF supplies cons/list consistency throughout recursive conversion,
+    excluding malformed nested ADTs as well as malformed roots. -/
+theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+    (hwf : v.WeakWellFormed D Δ)
+    (hal : Value.AllValidLifetimes Γ v) (h : v.toBC = τ_v) :
+    τ_v.AllValidLifetimes Γ := by
+  subst τ_v
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+      | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | tuple vs =>
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          apply BC.Values.AllValidLifetimes.of_get
+          intro i hi
+          have hi' : i < vs.length := by simpa only [List.length_map] using hi
+          have hv := ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi'
+            omega) (Values.WeakWellFormed.mem hwf (List.getElem_mem hi'))
+            (Values.AllValidLifetimes.get hal i hi') rfl
+          exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨hal.2.1, hfuture⟩
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          have hv := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.1 hal.2.2.2 rfl
+          simp only [Value.toBC]
+          exact ⟨hal.2.1, hal.2.2.1, hv⟩
+      | deadMutBorrow α τ_p τ_c inner =>
+          simp only [Value.toBC]
+          cases inner with
+          | none => exact ⟨hal.1, hal.2.1, hal.2.2⟩
+          | some inner => exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+      | cyclicMutLoan vis ℓ α τ_f τs =>
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨hal.1, hfuture⟩
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simp only [Value.toBC]
+          exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          simp only [Value.toBC]
+          exact ⟨hal.2.1,
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
+      | fakeMutLoan α inner =>
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hwf hal.2 rfl
+          simp only [Value.toBC]
+          exact ⟨hal.1, hv⟩
+      | shrLoan vis ℓ α inner =>
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) hwf hal.2 rfl
+          cases vis with
+          | false => simpa only [Value.toBC] using hv
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨hal.1, hv⟩
+      | shrBorrow ℓ P α₀ τ₀ α τ =>
+          simp only [Value.toBC]
+          exact ⟨hal.2.2.1, hal.2.2.2⟩
+      | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
+          obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := hal
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hf hs
+          cases res with
+          | false =>
+              cases vis with
+              | false => simpa only [Value.toBC] using hfuture
+              | true =>
+                  simp only [Value.toBC]
+                  exact ⟨hb, hfuture⟩
+          | true =>
+              have hcurrent := ih (sizeOf inner) (by
+                simp only [Value.resLoan.sizeOf_spec] at hsize
+                omega) hwf.1 hc rfl
+              simp only [Value.toBC]
+              exact ⟨ha, hb, hp, hcurrent, hfuture⟩
+      | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
+          obtain ⟨ha₀, ha, hb₀, hb, hp, hf, hs⟩ := hal
+          cases res_b with
+          | false =>
+              simp only [Value.toBC]
+              exact ⟨hb, hf, BC.Value.AllValidLifetimes.latestFuture hp hs⟩
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨ha, hb, BC.Value.AllValidLifetimes.latestFuture hp hs, hf⟩
+      | activatedResLoan =>
+          simp only [Value.toBC]
+          exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
+      | activatedResBorrow =>
+          simp only [Value.toBC]
+          exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
+      | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨hal.2.1, hfuture⟩
+      | cyclicResBorrow =>
+          simp only [Value.toBC]
+          exact ⟨hal.2.1, hal.2.2.1,
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
+      | deadShrBorrow α τ inner =>
+          simp only [Value.toBC]
+          cases inner with
+          | none => exact ⟨hal.1, hal.2⟩
+          | some inner => exact ⟨hal.1, hal.2.1⟩
+      | box inner =>
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hwf hal rfl
+      | adt T index cons αs τs vs =>
+          cases cons with
+          | false =>
+              cases αs with
+              | none =>
+                  obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
+                  simp at hshape
+              | some αs =>
+                  simp only [Value.toBC]
+                  exact ⟨hal.1, BC.Values.AllValidLifetimes.of_get
+                    (fun i hi => hal.2.1 _ (List.getElem_mem hi))⟩
+          | true =>
+              have hvs : Values.AllValidLifetimes Γ vs := by
+                cases αs with
+                | none => exact hal
+                | some αs => exact hal.2.2
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              apply BC.Values.AllValidLifetimes.of_get
+              intro i hi
+              have hi' : i < vs.length := by simpa only [List.length_map] using hi
+              have hv := ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi'
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.WeakWellFormed.mem hwf.2.1 (List.getElem_mem hi'))
+                (Values.AllValidLifetimes.get hvs i hi') rfl
+              exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
+      | bot inner τ => simp only [Value.toBC, BC.Value.AllValidLifetimes]
 
 end BorrowCheck.LLBCA
 

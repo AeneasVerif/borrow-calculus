@@ -50,6 +50,7 @@ inductive Rvalue where
   | op : Operand → Rvalue
   | mutBorrow : Place → Rvalue
   | shrBorrow : Place → Rvalue
+  | resBorrow : Place → Rvalue
   | binOp : BinOp → Operand → Operand → Rvalue
   | unOp : UnOp → Operand → Rvalue
   | new : Operand → Rvalue
@@ -66,6 +67,7 @@ attribute [typst "ocons" [true, true, true, true, true] false] Operand.cons
 attribute [typst "rop" [true] false] Rvalue.op
 attribute [typst "rmutbrw" [false] false] Rvalue.mutBorrow
 attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow
+attribute [typst "erbrw" [false] false] Rvalue.resBorrow
 attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "runop" [true, true] false] Rvalue.unOp
 attribute [typst "rnew" [true] false] Rvalue.new

@@ -17,9 +17,9 @@ public import BorrowCheck.BC.Statement
 public import BorrowCheck.BC.Substitution
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
-public import BorrowCheck.LLBCA.ViewUpdate
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
 
@@ -165,17 +165,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
-      Only the LLBC^α forgettability of `v_dest` is required: the BC
-      forgettability of `τ_dest` that BC's `Eval-Assign` states follows from it,
-      by `Forgettable.toBC` composed with `ToBC.toBC_eq`, neither of which has a
-      side hypothesis. -/
+      The destination must also be overwritable with the rvalue held.
+      BC forgettability follows from `Forgettable.toBC`. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂ Ω'},
+      {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       Forgettable D Δ Γ ∅ false v_dest →
-      ToBC v_dest τ_dest →
+      Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
@@ -185,16 +183,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
-      Only the LLBC^α forgettability of `v` is required: the BC forgettability of
-      `τ` that BC's `Eval-Free` states follows from it, by `Forgettable.toBC`
-      composed with `ToBC.toBC_eq`. -/
+      The payload must be forgettable and overwritable. BC forgettability of
+      `v.toBC` follows from `Forgettable.toBC`. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p v τ π τ_b Ω₁ Ω'},
+      {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      ToBC v τ →
       Forgettable D Δ Γ ∅ false v →
-      BC.Compat D τ_b (.box τ) →
+      Overwritable Ω v →
+      BC.Compat D τ_b (.box v.toBC) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Γ Ω' →
@@ -217,24 +214,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match-Cons: the concrete constructor selects its branch without updating
-      either the concrete value or the stored view. -/
-  | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
-      {o : Outcome} {p T n cons αs τs vs π b_l} {l : Nat}
+  /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
+  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T (some n) cons αs τs vs) π →
-      branches[l]? = some (n, b_l) →
-      EvalBlock D Δ Γ Ω m b_l o →
-      EvalStmt D Δ Γ Ω m s o
-  /-- Eval-Match-Adt: select the concrete constructor, refine the environment,
-      then evaluate its branch. -/
-  | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome}
-      {p T c cons αs τs vs π Ω_l b_l} {l : Nat}
-      {branches : List (Nat × Block)},
-      s = .match p branches →
-      Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
       branches[l]? = some (c, b_l) →
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →
@@ -288,13 +273,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
-      As in `Eval-Assign`, only the LLBC^α forgettability of `v_dest` is
-      required: the BC forgettability of `τ_dest` follows from it, by
-      `Forgettable.toBC` composed with `ToBC.toBC_eq`. -/
+      As in `Eval-Assign`, the destination must be forgettable and overwritable
+      with the output held. BC forgettability follows from `Forgettable.toBC`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest τ_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
+       v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .call p f αs τs ops →
@@ -331,9 +315,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
-      ToBC v_dest τ_dest →
       Compat D v_out v_dest →
       Forgettable D Δ Γ ∅ false v_dest →
+      Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ Ω'' →
@@ -412,8 +396,7 @@ attribute [docRule "Assign"] EvalStmt.assign
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback
-attribute [docRule "Match-Cons"] EvalStmt.matchCons
-attribute [docRule "Match-Adt"] EvalStmt.matchAdt
+attribute [docRule "Match"] EvalStmt.«match»
 attribute [docRule "Loop-OutOfFuel"] EvalStmt.loopOutOfFuel
 attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Loop-Exit"] EvalStmt.loopExit

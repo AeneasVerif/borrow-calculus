@@ -14,6 +14,25 @@ mutual
 noncomputable def Value.pendingCount
     (Γ : BC.LftCtx) : Value → Nat
   | .lit _ => 0
+  | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
+      (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
+      (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0) + v.pendingCount Γ
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
+      (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
+      (if ¬ BC.LftLive Γ α then 1 else 0) +
+      (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0)
+  | .activatedResLoan α _ _ β _ v | .activatedResBorrow α _ β _ v =>
+      (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0) + v.pendingCount Γ
+  | .cyclicResLoan _ _ β₀ β _ _ v =>
+      (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
+      (if ¬ BC.LftLive Γ β then 1 else 0) + v.pendingCount Γ
+  | .cyclicResBorrow _ β₀ β _ _ _ =>
+      (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0)
   | .var _ v => v.pendingCount Γ
   | .tuple vs => Values.pendingCount Γ vs
   | .mutLoan _ _ α₀ α _ _ =>
@@ -143,6 +162,14 @@ private theorem Values.noLifetimeFor_noHardPending_of
       generalizing v with
   | h n ih =>
     cases v with
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts
+    | activatedResLoan α p c β f w
+    | activatedResBorrow α p β f w
+    | cyclicResLoan vis ℓ β₀ β f ts w =>
+        have hi := ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) (v := w) rfl
+        simp [Value.pendingCount, hi, Value.noLifetimeFor, and_assoc]
+    | resBorrow | cyclicResBorrow =>
+        simp [Value.pendingCount, Value.noLifetimeFor, and_assoc]
     | lit =>
         simp [Value.pendingCount, Value.noLifetimeFor]
     | var name w =>
@@ -312,6 +339,24 @@ private theorem Value.noLifetimeFor_noHardPending
       generalizing v with
   | h n ih =>
     cases v with
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact ⟨hnone.1, hnone.2.2.1, hnone.2.2.1,
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hnone.2.2.2.2 rfl⟩
+    | resBorrow =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact ⟨hnone.1, hnone.2.1, hnone.2.2.1⟩
+    | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.NoHardPendingIn Γ
+        exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hnone.2.2 rfl
+    | cyclicResLoan vis ℓ β₀ β f ts w =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact ⟨hnone.1, hnone.2.1,
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hnone.2.2 rfl⟩
+    | cyclicResBorrow =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact hnone.1
     | lit => trivial
     | var name w =>
         simp only [Value.noLifetimeFor] at hnone
@@ -415,6 +460,26 @@ private theorem Value.noLifetimeFor_noHardPending
 
 inductive Value.PendingHead
     (Γ : BC.LftCtx) (target : Value) : Prop where
+  | resLoan :
+      target = .resLoan res ℓ α₀ α p v vis β₀ β f ts →
+      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
+      PendingHead Γ target
+  | resBorrow :
+      target = .resBorrow res ℓ α₀ α p ts β₀ β f →
+      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
+      PendingHead Γ target
+  | activatedResLoan :
+      target = .activatedResLoan α p c β f v →
+      ¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
+  | activatedResBorrow :
+      target = .activatedResBorrow α p β f v →
+      ¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
+  | cyclicResLoan :
+      target = .cyclicResLoan vis ℓ β₀ β f ts v →
+      ¬ (BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) → PendingHead Γ target
+  | cyclicResBorrow :
+      target = .cyclicResBorrow ℓ β₀ β f p ts →
+      ¬ (BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | mutLoanFixed : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       target = .mutLoan vis ℓ α₀ α τ_f τs →
@@ -467,6 +532,8 @@ def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ v => v.pendingCount Γ = 0
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Γ = 0
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v =>
+      v.pendingCount Γ = 0
   | _ => True
 
 private theorem Value.pendingCount_pos_ready_read
@@ -479,6 +546,50 @@ private theorem Value.pendingCount_pos_ready_read
       generalizing v with
   | h n ih =>
     cases v with
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
+        by_cases hw : 0 < w.pendingCount Γ
+        · obtain ⟨Q, r, hr, hp, hf⟩ := ih w.depth
+            (by simp [Value.depth] at hdepth ⊢; omega) hw rfl
+          exact ⟨.loan :: Q, r, .resLoan rfl rfl hr, hp, hf⟩
+        · have hz := Nat.eq_zero_of_not_pos hw
+          refine ⟨[], _, .base rfl rfl, .resLoan rfl ?_, hz⟩
+          rintro ⟨ha, ha', hb, hb'⟩
+          simp [Value.pendingCount, ha, ha', hb, hb', hz] at hpos
+    | resBorrow =>
+        refine ⟨[], _, .base rfl rfl, .resBorrow rfl ?_, trivial⟩
+        rintro ⟨ha, ha', hb, hb'⟩
+        simp [Value.pendingCount, ha, ha', hb, hb'] at hpos
+    | activatedResLoan α p c β f w =>
+        by_cases hw : 0 < w.pendingCount Γ
+        · obtain ⟨Q, r, hr, hp, hf⟩ := ih w.depth
+            (by simp [Value.depth] at hdepth ⊢; omega) hw rfl
+          exact ⟨.loan :: Q, r, .activatedResLoan rfl rfl hr, hp, hf⟩
+        · have hz := Nat.eq_zero_of_not_pos hw
+          refine ⟨[], _, .base rfl rfl, .activatedResLoan rfl ?_, trivial⟩
+          rintro ⟨ha, hb⟩
+          simp [Value.pendingCount, ha, hb, hz] at hpos
+    | activatedResBorrow α p β f w =>
+        by_cases hw : 0 < w.pendingCount Γ
+        · obtain ⟨Q, r, hr, hp, hf⟩ := ih w.depth
+            (by simp [Value.depth] at hdepth ⊢; omega) hw rfl
+          exact ⟨.loan :: Q, r, .activatedResBorrow rfl rfl hr, hp, hf⟩
+        · have hz := Nat.eq_zero_of_not_pos hw
+          refine ⟨[], _, .base rfl rfl, .activatedResBorrow rfl ?_, trivial⟩
+          rintro ⟨ha, hb⟩
+          simp [Value.pendingCount, ha, hb, hz] at hpos
+    | cyclicResLoan vis ℓ β₀ β f ts w =>
+        by_cases hw : 0 < w.pendingCount Γ
+        · obtain ⟨Q, r, hr, hp, hf⟩ := ih w.depth
+            (by simp [Value.depth] at hdepth ⊢; omega) hw rfl
+          exact ⟨.loan :: Q, r, .cyclicResLoan rfl rfl hr, hp, hf⟩
+        · have hz := Nat.eq_zero_of_not_pos hw
+          refine ⟨[], _, .base rfl rfl, .cyclicResLoan rfl ?_, hz⟩
+          rintro ⟨hb, hb'⟩
+          simp [Value.pendingCount, hb, hb', hz] at hpos
+    | cyclicResBorrow =>
+        refine ⟨[], _, .base rfl rfl, .cyclicResBorrow rfl ?_, trivial⟩
+        rintro ⟨hb, hb'⟩
+        simp [Value.pendingCount, hb, hb'] at hpos
     | lit =>
         simp [Value.pendingCount] at hpos
     | var name w =>
@@ -764,6 +875,10 @@ private noncomputable def Value.pendingCountAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.pendingCountAt Γ P
       | .fakeMutLoan _ v, .loan => v.pendingCountAt Γ P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.pendingCountAt Γ P
+      | .activatedResLoan _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
+      | .activatedResBorrow _ _ _ _ v, .loan => v.pendingCountAt Γ P
+      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
       | .bot (some v) _, .bot => v.pendingCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.pendingCountAt Γ P
       | .tuple vs, .field i =>
@@ -783,6 +898,10 @@ private theorem Read.pendingCountAt
     v.pendingCountAt Γ P =
       some (old.pendingCount Γ) := by
   induction h with
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+      subst hv; subst hP
+      exact ih
   | base hP hv =>
       subst hP
       subst hv
@@ -849,6 +968,11 @@ private theorem Write.pendingCount_balance
         (v.pendingCountAt Γ P).getD 0 =
       v.pendingCount Γ + new.pendingCount Γ := by
   induction h with
+  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
+  | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      simp only [Value.pendingCount, Value.pendingCountAt]
+      omega
   | base hP hout =>
       subst hP
       subst hout
@@ -1021,6 +1145,10 @@ private noncomputable def Value.hardCountAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.hardCountAt Γ P
       | .fakeMutLoan _ v, .loan => v.hardCountAt Γ P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.hardCountAt Γ P
+      | .activatedResLoan _ _ _ _ _ v, .loan => v.hardCountAt Γ P
+      | .activatedResBorrow _ _ _ _ v, .loan => v.hardCountAt Γ P
+      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.hardCountAt Γ P
       | .bot (some v) _, .bot => v.hardCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.hardCountAt Γ P
       | .tuple vs, .field i =>
@@ -1040,6 +1168,10 @@ private theorem Read.hardCountAt
     v.hardCountAt Γ P =
       some (old.hardCountIn Γ) := by
   induction h with
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+      subst hv; subst hP
+      exact ih
   | base hP hv =>
       subst hP
       subst hv
@@ -1106,6 +1238,15 @@ private theorem Write.hardCount_balance
         (v.hardCountAt Γ P).getD 0 =
       v.hardCountIn Γ + new.hardCountIn Γ := by
   induction h with
+  | resLoan hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      simp [Value.hardCountAt, Value.hardCountIn, Value.endingLifetimes,
+        List.countP_cons] at ih ⊢
+      omega
+  | activatedResLoan hv hP ho hi ih | activatedResBorrow hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      simp [Value.hardCountAt, Value.hardCountIn, Value.endingLifetimes] at ih ⊢
+      omega
   | base hP hout =>
       subst hP
       subst hout

@@ -71,6 +71,17 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       ps' = PathElem.loan :: Pi →
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
+  /-- PlaceProj-Enter-ReservedLoan -/
+  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .resLoan α τ_p τ_c β τ_f →
+      LftLiveNonempty Γ α →
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ γ, k = .deref γ ∧ LftLe Γ (some γ) α) →
+      ps = P →
+      ps' = PathElem.loan :: Pi →
+      Access Γ τ_c P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Tuple -/
   | fieldTuple : ∀ {v τ τ' : Value} {τs : List Value} {i : Nat}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
@@ -82,9 +93,9 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Cons -/
   | fieldCons : ∀ {v τ' υ_f : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List Value} {f : Nat}
+      {τs υs : List Value} {f : Nat}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .cons T n αs τs υs →
+      v = .cons T n τs υs →
       υs[f]? = some υ_f →
       ps = Proj.field f :: P →
       ps' = PathElem.field f :: Pi →
@@ -102,16 +113,16 @@ inductive EnvAccess (Γ : LftCtx) (Ω : Env) (p : Place) (k : Capa)
       π = ⟨i, Pi⟩ →
       EnvAccess Γ Ω p k τ' π
 
-/-- Is this value a loan (mutable or shared)? -/
+/-- Is this value a loan (mutable, shared, or reserved)? -/
 @[simp]
 def Value.isLoan : Value → Bool
-  | .mutLoan .. | .shrLoan .. => true
+  | .mutLoan .. | .shrLoan .. | .resLoan .. => true
   | _ => false
 
-/-- Is this value a borrow (mutable or shared)? -/
+/-- Is this value a borrow (mutable, shared, or reserved)? -/
 @[simp]
 def Value.isBorrow : Value → Bool
-  | .mutBorrow .. | .shrBorrow .. => true
+  | .mutBorrow .. | .shrBorrow .. | .resBorrow .. => true
   | _ => false
 
 /-- Is this value a box? -/
@@ -208,7 +219,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       {ops : List Operand} {υs : List Value} {τf : List Value} {Ωs : List Env}
       {T_d : TypeDecl},
       op = .cons T n αs τargs ops →
-      τ = .cons T n (αs.map Option.some) τargs υs →
+      τ = .cons T n τargs υs →
       D.HasTypeDecl T T_d →
       -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
       -- below does not imply on its own
@@ -217,9 +228,8 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       -- instantiation `σ` below really substitutes every binder
       T_d.lifetimes.length = αs.length →
       T_d.typeVars.length = τargs.length →
-      -- and they only mention live lifetimes, as for the borrow rules
+      -- Explicit lifetime arguments are live; type arguments record layout only.
       (∀ α ∈ αs, LftLive Γ α) →
-      (∀ τ ∈ τargs, Value.AllValidLifetimes Γ τ) →
       -- and they are well formed: nothing else in this rule constrains a type
       -- argument that the selected constructor never mentions, so without this
       -- premise the value built here need not be well formed
@@ -259,6 +269,17 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       LftGe Γ (some α) (some β) →
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
       τ = .mutBorrow (some β) τ_p τ_c →
+      EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-ReservedBorrow -/
+  | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_p τ_c τ_f π}
+      {α β : Lifetime},
+      rv = .resBorrow p →
+      τ = .resBorrow (some α) τ_p (some β) τ_f →
+      EnvAccess Γ Ω p .mut τ_c π →
+      LftLive Γ α → LftLive Γ β → LftLe Γ (some α) (some β) →
+      Compat D τ_p τ_c → Compat D τ_p τ_f →
+      τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
+      EnvWrite Ω π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω' →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
       name is occupied here by the judgement's result-type index `τ` (bound via the
@@ -331,6 +352,7 @@ attribute [docRule "Deref-MutableBorrow"] Access.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"] Access.derefSharedBorrow
 attribute [docRule "Enter-SharedLoan"] Access.enterSharedLoan
 attribute [docRule "Enter-MutableLoan"] Access.enterMutableLoan
+attribute [docRule "Enter-ReservedLoan"] Access.enterReservedLoan
 attribute [docRule "Field-Tuple"] Access.fieldTuple
 attribute [docRule "Field-Cons"] Access.fieldCons
 attribute [docRule "Base"] EnvAccess.base
@@ -351,6 +373,7 @@ attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
+attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan

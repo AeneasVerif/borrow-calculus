@@ -2,64 +2,11 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupRunFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
-
-private theorem set_same {A : Type} {xs : List A} {i : Nat} {v : A}
-    (h : xs[i]? = some v) : xs.set i v = xs := by
-  obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp h
-  subst v
-  exact List.set_getElem_self xs i hi
-
-private theorem read_write_same {v w : Value} {P : PathElems}
-    (hr : Read v P w) : Write v P w v := by
-  induction hr with
-  | base hp hv => exact .base hp hv.symm
-  | var hv hp hr ih => exact .var hv hp hv ih
-  | derefBox hv hp hr ih => exact .derefBox hv hp hv ih
-  | derefMutBorrow hv hp hr ih => exact .derefMutBorrow hv hp hv ih
-  | deadMutBorrow hv hp hr ih => exact .deadMutBorrow hv hp hv ih
-  | deadShrBorrow hv hp hr ih => exact .deadShrBorrow hv hp hv ih
-  | cyclicMutBorrow hv hp hr ih => exact .cyclicMutBorrow hv hp hv ih
-  | virtualMutLoan hv hp hr ih => exact .virtualMutLoan hv hp hv ih
-  | fakeMutLoan hv hp hr ih => exact .fakeMutLoan hv hp hv ih
-  | bot hv hp hr ih => exact .bot hv hp hv ih
-  | shrLoan hv hp hr ih => exact .shrLoan hv hp hv ih
-  | fieldTuple hv hg hp hr ih =>
-      exact .fieldTuple hv hg hp (by simpa only [set_same hg] using hv) ih
-  | fieldAdt hv hg hp hr ih =>
-      exact .fieldAdt hv hg hp (by simpa only [set_same hg] using hv) ih
-
-private theorem update_same {Ω : Env} {i : Nat} {v : Value}
-    (h : Ω.lookup i = some v) : Ω.update i v = Ω := by
-  cases Ω with
-  | mk es =>
-      induction es generalizing i with
-      | nil => rfl
-      | cons e es ih =>
-          cases e with
-          | frame =>
-              exact congrArg (fun Ω : Env => Env.mk (.frame :: Ω.elems))
-                (ih (by simpa [Env.lookup] using h))
-          | binding b w =>
-              cases i with
-              | zero =>
-                  have he : w = v := by simpa [Env.lookup] using h
-                  subst w
-                  rfl
-              | succ i =>
-                  exact congrArg (fun Ω : Env => Env.mk (.binding b w :: Ω.elems))
-                    (ih (by simpa [Env.lookup] using h))
-
-theorem write_same {Ω Ω' : Env} {π : Path} {v : Value}
-    (hr : EnvRead Ω π v) (hw : EnvWrite Ω π v Ω') : Ω' = Ω := by
-  cases hr with
-  | base hl hv =>
-      have hwself : EnvWrite Ω π v Ω :=
-        .base hl (read_write_same hv) (update_same hl).symm
-      exact hw.det hwself
 
 theorem outer_read_allValid {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.AllValidLifetimes Γ)
@@ -87,8 +34,7 @@ theorem closedCycles_outer_bindings {Ω : Env} (h : Ω.ClosedCycles) :
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
   have hr : EnvRead Ω ⟨i, []⟩ b.2 :=
     .base (by simp [Env.lookup, hi]) (.base rfl rfl)
-  intro Q vis ℓ α τ_f τs hread
-  exact h.envRead hr (by simp) hread
+  exact h.envRead hr (fun _ _ => trivial)
 
 private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
     (hd : BC.LftDead Γ α) (hv : BC.LftLiveOpt Γ α) : α = none := by
@@ -117,7 +63,7 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
       obtain ⟨Q, γ, ρ_p, ρ_c, w, hborrow, hprefix⟩ :=
-        hclosed (b, root) hm hinner
+        (hclosed (b, root) hm).1 hinner
       have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ γ ρ_p ρ_c w) :=
         .base hlook hborrow
       have heq := hwf.borrowUnique hb hb' rfl rfl
@@ -127,6 +73,45 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨S, hs⟩ := hprefix
         exact ⟨PathElem.cycle :: S, by simpa [List.append_assoc] using hs⟩
       exact hdisj.1 hp
+
+private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b p : BC.Value}
+    {ts_l ts_b : List BC.Value} {current : Value}
+    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b) :
+    π_b.pos < Ω.curFrame.bindings.length := by
+  by_contra hout
+  cases hb with
+  | @base root hlook hinner =>
+      obtain ⟨⟨b, root'⟩, hg, he⟩ := Option.map_eq_some_iff.mp hlook
+      change root' = root at he
+      subst root'
+      rw [Ω.bindings_eq_curFrame_append,
+        List.getElem?_append_right (by omega)] at hg
+      have hm : (b, root) ∈ Ω.outFrames.bindings := by
+        rw [Ω.outFrames_bindings]
+        exact List.mem_of_getElem? hg
+      obtain ⟨Q, visible, β, f, ts, c, hloan, hprefix⟩ := (hclosed (b, root) hm).2 hinner
+      have hl' : EnvRead Ω ⟨π_b.pos, Q⟩ (.cyclicResLoan visible ℓ β₀ β f ts c) := .base hlook hloan
+      have heq := hwf.loanUnique hl hl' rfl rfl
+      have hp : π_l.IsPrefix π_b := by
+        rw [← heq]
+        refine ⟨rfl, ?_⟩
+        obtain ⟨S, hs⟩ := hprefix
+        exact ⟨PathElem.loan :: S, by simpa [List.append_assoc] using hs⟩
+      exact hdisj.1 hp
+
+private theorem retarget_valid {Γ : BC.LftCtx} {α : Option Lifetime}
+    (hv : BC.LftLiveOpt Γ α) :
+    (if BC.LftDead Γ α then none else α) = α := by
+  classical
+  split
+  · exact (dead_valid_none ‹BC.LftDead Γ α› hv).symm
+  · rfl
 
 private theorem cleanup_write_outer {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
@@ -214,18 +199,18 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [dead_valid_none hd hv.2.1]
-  | mutBorrowKill hb hl hdisj hd hstatus ht hwb hs hos hseq hwl =>
+  | mutBorrowKill hb hl hdisj hd hstatus hwb hs hos hseq hwl =>
       have hbc := current_of_invalid hvalid hb (fun hv => hd.not_live hv.1)
       have hlc := current_of_invalid hvalid hl (fun hv => hd.not_live hv.1)
       exact ⟨two_current_writes_outer hbc hlc hwb hwl,
         hpairs.envWrite₂ hwf hwf' hwb hwl (.inl ⟨hbc, hlc⟩)⟩
-  | mutBorrowCyclic hb hl hd hstatus hw ht hwb =>
+  | mutBorrowCyclic hb hl hd hstatus hw hwb =>
       refine ⟨cleanup_write_outer hvalid hb hwb ?_, hpairs.envWrite hwf hwf' hwb⟩
       intro hv
       exact (hd.not_live hv.1).elim
   | cyclicMutBorrow hb hl hdisj hwb hs hos hseq hwl =>
       have hlc := disjoint_cycle_current hwf hclosed hb hl hdisj
-      have hbc := (hpairs hl hb).mp hlc
+      have hbc := (hpairs.1 hl hb).mp hlc
       exact ⟨two_current_writes_outer hbc hlc hwb hwl,
         hpairs.envWrite₂ hwf hwf' hwb hwl (.inl ⟨hbc, hlc⟩)⟩
   | cyclicMutBorrowKeep hr hw =>
@@ -245,6 +230,44 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [dead_valid_none hd hv.1]
+  | resBorrowKeep hr hd hl hw =>
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [dead_valid_none hd hv.2.2.2.1]
+  | resBorrowActivate hl hb hd hdisj hseq hnb hnbb hβ hvis hnl hnFuture hnll hwl hwb =>
+      have hlc := current_of_invalid hvalid hl (fun hv => hd.not_live hv.1)
+      have hbc := current_of_invalid hvalid hb (fun hv => hd.not_live hv.1)
+      exact ⟨two_current_writes_outer hlc hbc hwl hwb,
+        hpairs.envWrite₂ hwf hwf' hwl hwb (.inl ⟨hlc, hbc⟩)⟩
+  | resBorrowCyclic hl hb hd hnb hnbb hcut hβ hvis hnl hnFuture hnll hw =>
+      refine ⟨cleanup_write_outer hvalid hl hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      exact (hd.not_live hv.1).elim
+  | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
+      have hbc := disjoint_reserved_current hwf hclosed hl hb hdisj
+      have hlc := (hpairs.2 hl hb).mpr hbc
+      exact ⟨two_current_writes_outer hlc hbc hwl hwb,
+        hpairs.envWrite₂ hwf hwf' hwl hwb (.inl ⟨hlc, hbc⟩)⟩
+  | cyclicResBorrowMutReturn hl hb hd hcut hseqp hs hos hseqf hβ hvf hw =>
+      refine ⟨cleanup_write_outer hvalid hl hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      exact (hd.not_live hv.1).elim
+  | cyclicResBorrowKeep hr hd hl hw =>
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [dead_valid_none hd hv.2.1]
+  | activatedResBorrow hr hα hβ hw =>
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
+  | resLoanKeep hr hd hl hw =>
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [dead_valid_none hd hv.2.1]
+  | activatedResLoan hr hα hβ hw =>
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
 
 theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -268,7 +291,7 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hc : ∀ b ∈ Ω₁.outFrames.bindings, b.2.ClosedCycles := by
         rw [he]
         exact hclosed
-      obtain ⟨he', hp'⟩ := directReorgEnd_outer hlast.1 hwf' hp hv hc hlast.2
+      obtain ⟨he', hp'⟩ := directReorgEnd_outer hlast.1 hwf' hp hv hc hlast.2.2
       exact ⟨he'.trans he, hp'⟩
 
 theorem ending_outer_allValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
@@ -316,6 +339,19 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
               have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
               exact congrArg (fun w => Value.deadMutBorrow α τp τc (some w)) he
       | cyclicMutLoan => rfl
+      | resBorrow | cyclicResBorrow => rfl
+      | activatedResBorrow α p β f v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
+          exact congrArg (Value.activatedResBorrow α p β f) he
+      | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.2.1 rfl
+          exact congrArg (fun c => Value.resLoan res ℓ α₀ α p c vis β₀ β f ts) he
+      | activatedResLoan α p c β f v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
+          exact congrArg (Value.activatedResLoan α p c β f) he
+      | cyclicResLoan vis ℓ β₀ β f ts v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
+          exact congrArg (Value.cyclicResLoan vis ℓ β₀ β f ts) he
       | cyclicMutBorrow ℓ β τp τc v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
           exact congrArg (Value.cyclicMutBorrow ℓ β τp τc) he
@@ -340,11 +376,15 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
       | adt T n cons αs τs vs =>
+          have hfields : Values.AllValidLifetimes Γ vs := by
+            cases αs with
+            | none => exact h
+            | some => exact h.2.2
           apply congrArg (Value.adt T n cons αs τs)
           apply batch_values_eq
           intro i hi
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-          exact ih _ (by simp_all; omega) vs[i] (Values.AllValidLifetimes.get h.2.2 i hi) rfl
+          exact ih _ (by simp_all; omega) vs[i] (Values.AllValidLifetimes.get hfields i hi) rfl
       | bot inner τ =>
           cases inner with
           | none => rfl

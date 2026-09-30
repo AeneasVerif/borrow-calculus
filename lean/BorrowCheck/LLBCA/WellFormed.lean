@@ -28,7 +28,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:
            record here that the concrete value satisfies them. -/
-        (∀ inside, TyVarForget Δ name inside → Forgettable D Δ Γ ∅ inside v)
+        (TyVarForget Δ name → Forgettable D Δ Γ ∅ false v)
   | .tuple vs => Values.WellFormed D Δ Γ Α vs allowDead
   | .mutLoan vis _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -112,28 +112,74 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f =>
+      BC.LftLe Γ (some α₀) (some α) ∧
+      BC.LftLe Γ β (some β₀) ∧
+      BC.LftLe Γ (some α₀) (some β₀) ∧
+      (res = false → BC.LftDead Γ (some α)) ∧
+      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      BC.Compat D (latestFuture τ_p τs) τ_f ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
+      v_b.WellFormed D Δ Γ Α allowDead ∧
+      HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      BC.LftLe Γ β (some β₀) ∧
+      BC.Compat D τ_f (latestFuture τ_p τs) ∧
+      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .resLoan res _ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      BC.LftLe Γ α (some α₀) ∧
+      BC.LftLe Γ (some β₀) β ∧
+      BC.LftLe Γ (some α₀) (some β₀) ∧
+      v_c.WellFormed D Δ Γ ∅ allowDead ∧
+      CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
+      subtypeSequence D Δ Γ Α τ_f τs ∧
+      (res = false →
+        BC.LftDead Γ α ∧ HasType D Δ Γ ∅ v_c τ_p ∧
+          Forgettable D Δ Γ ∅ true v_c) ∧
+      (vis = false → BC.LftDead Γ β) ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      BC.LftDead Γ α ∧
+      BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
+      v_l.WellFormed D Δ Γ Α allowDead ∧
+      HasType D Δ Γ Α v_l (.mutLoan β τ_f)
+  | .cyclicResLoan vis _ β₀ β τ_f τs v_c =>
+      BC.LftLe Γ (some β₀) (some β) ∧
+      (vis = false → BC.LftDead Γ (some β)) ∧
+      subtypeSequence D Δ Γ Α τ_f τs ∧
+      v_c.WellFormed D Δ Γ ∅ true ∧
+      Forgettable D Δ Γ ∅ true v_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n? cons αs τs vs =>
+  | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
-        -- the arguments have the arity declared for `T`
-        αs.length = T_d.lifetimes.length ∧
+        (cons = true ↔ αs? = none) ∧
+        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
-        /- An ADT value always has a constructor (an ADT with no constructor
-           cannot be constructed in the first place). -/
-        (∃ n, n? = some n ∧
-           n < T_d.constructors.length ∧
-           ∀ τf, T_d.fieldTypes n αs τs = τf →
-             vs.length = τf.length ∧
-             -- the field values always have the declared layout
-             (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-               CompatType D vs[k] τf[k]) ∧
-             /- Unless the value is seen as a constructor application in
-                BC, the fields also have the declared type. -/
-             (cons = false →
-               ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-                 HasType D Δ Γ Α vs[k] τf[k]))) ∧
+        n < T_d.constructors.length ∧
+        let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
+        ∀ τf, T_d.fieldTypes n αs τs = τf →
+          vs.length = τf.length ∧
+          -- the field values always have the declared layout
+          (∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+          /- Unless the value is seen as a constructor application in
+             BC, the fields also have the declared type. -/
+          (cons = false →
+            ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+              HasType D Δ Γ Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
-      BC.Value.WellFormed D Δ.toBC (.adt T αs τs)
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧

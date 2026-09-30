@@ -2,7 +2,7 @@
   BorrowCheck.LLBCA.Typing — Typing of an LLBC^α value as a BC type
 
   `HasType` is defined in `LLBCA.Subtyping`:
-    D, Δ, Γ, Α ⊢ v ⊑ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype D Δ.toBC Γ Α τ_v τ
+    D, Δ, Γ, Α ⊢ v ⊑ τ := BC.Subtype D Δ.toBC Γ Α v.toBC τ
 -/
 module
 
@@ -14,7 +14,8 @@ public import BorrowCheck.DocGen.Attr
 namespace BorrowCheck.LLBCA
 
 mutual
-/-- Every optional lifetime stored in a value is empty or live in `Γ`. -/
+/-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
+    Bottom and unfolded constructor layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
@@ -51,10 +52,32 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow α τ (some v) =>
       BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ ∧
       Value.AllValidLifetimes Γ v
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧
+        BC.LftLiveOpt Γ β ∧ τ_p.AllValidLifetimes Γ ∧
+        τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_b.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ τ_f.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
+      BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
+        BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ v_c.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ ∧
+        ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_l.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v_c.AllValidLifetimes Γ ∧
+        τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimes Γ v
-  | .adt _ _ _ αs τs vs =>
-      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧
-      Values.AllValidLifetimes Γ vs
+  | .adt _ _ _ none _ vs => Values.AllValidLifetimes Γ vs
+  | .adt _ _ _ (some αs) τs vs =>
+      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
 
@@ -64,7 +87,7 @@ def Values.AllValidLifetimes (Γ : BC.LftCtx) : List Value → Prop
       Value.AllValidLifetimes Γ v ∧ Values.AllValidLifetimes Γ vs
 end
 
-/-- Every binding value in the environment has only valid optional lifetimes. -/
+/-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
 @[typst "jallvalid" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2

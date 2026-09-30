@@ -42,13 +42,14 @@ inductive Value where
   | shrBorrow : Option Lifetime → Value → Value
   | mutLoan : Option Lifetime → Value → Value
   | shrLoan : Option Lifetime → Value → Value
+  | resBorrow : Option Lifetime → Value → Option Lifetime → Value → Value
+  | resLoan : Option Lifetime → Value → Value → Option Lifetime → Value → Value
   | box : Value → Value
   /-- `T⟨α?⃗, τ⃗⟩`: an ADT applied to lifetime and type arguments. -/
   | adt : String → List (Option Lifetime) → List Value → Value
-  /-- `T.C_n⟨α?⃗, τ⃗⟩ υ⃗`: an application of the `n`-th constructor of `T`. The
-      `α?⃗` and `τ⃗` are the arguments of the ADT (exactly as in `adt`), while the
-      trailing `υ⃗` are the *current* types of the fields. -/
-  | cons : String → Nat → List (Option Lifetime) → List Value → List Value → Value
+  /-- `T.C_n⟨τ⃗⟩ υ⃗`: an application of the `n`-th constructor of `T`.
+      The type arguments record layout only; `υ⃗` are the current field types. -/
+  | cons : String → Nat → List Value → List Value → Value
   | bot : Value → Value
   deriving Inhabited
 
@@ -68,7 +69,7 @@ def Value.IsLitType : Value → Prop
   | .lit _ => True
   | _ => False
 
-/-- Lifetimes occurring in a BC type. Bottom annotations are intentionally ignored. -/
+/-- Lifetimes occurring in a BC type, ignoring bottom and constructor layout annotations. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ => ∅
@@ -78,14 +79,17 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrBorrow α τ => α.toList.toFinset ∪ τ.lifetimes
   | .mutLoan α τ => α.toList.toFinset ∪ τ.lifetimes
   | .shrLoan α τ => α.toList.toFinset ∪ τ.lifetimes
+  | .resBorrow α τ_p β τ_f =>
+      α.toList.toFinset ∪ τ_p.lifetimes ∪ β.toList.toFinset ∪ τ_f.lifetimes
+  | .resLoan α τ_p τ_c β τ_f =>
+      α.toList.toFinset ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪
+        β.toList.toFinset ∪ τ_f.lifetimes
   | .box τ => τ.lifetimes
   | .adt _ αs τs =>
       (αs.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
-  | .cons _ _ αs τs υs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
-        υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
+  | .cons _ _ _ υs =>
+      υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
   | .bot _ => ∅
 
 /-- `lifetimes(τ)`: every lifetime occurring in a BC type, *including* the ones of
@@ -108,13 +112,17 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .shrBorrow α τ => α.toList.toFinset ∪ τ.allLifetimes
   | .mutLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
   | .shrLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .resBorrow α τ_p β τ_f =>
+      α.toList.toFinset ∪ τ_p.allLifetimes ∪ β.toList.toFinset ∪ τ_f.allLifetimes
+  | .resLoan α τ_p τ_c β τ_f =>
+      α.toList.toFinset ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪
+        β.toList.toFinset ∪ τ_f.allLifetimes
   | .box τ => τ.allLifetimes
   | .adt _ αs τs =>
       (αs.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .cons _ _ αs τs υs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+  | .cons _ _ τs υs =>
+      τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
   | .bot τ => τ.allLifetimes
 
@@ -163,9 +171,11 @@ attribute [typst "tmutb" [true, true, true]] Value.mutBorrow
 attribute [typst "tshrb" [true, true]] Value.shrBorrow
 attribute [typst "tmutl" [true, true]] Value.mutLoan
 attribute [typst "tshrl" [true, true] false] Value.shrLoan
+attribute [typst "tresb" [true, true, true, true] false] Value.resBorrow
+attribute [typst "tresl" [true, true, true, true, true] false] Value.resLoan
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "tadt" [true, true, true]] Value.adt
-attribute [typst "tcons" [true, true, true, true, false]] Value.cons
+attribute [typst "tcons" [true, true, true, false]] Value.cons
 attribute [typst "tbot" [true] false] Value.bot
 attribute [typst "tbool"] Literal.Ty.bool
 attribute [typst "tu32"] Literal.Ty.u32

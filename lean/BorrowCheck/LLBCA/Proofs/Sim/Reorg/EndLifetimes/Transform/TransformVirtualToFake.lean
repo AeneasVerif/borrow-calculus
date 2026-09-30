@@ -43,7 +43,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       (Value.fakeMutLoan β target).WellFormed D Δ Γ Α true)
     (hseq :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : ToBC target (latestFuture τ_f τs)) :
+    (hto : target.toBC = latestFuture τ_f τs) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
@@ -58,30 +58,40 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         (Value.virtualMutLoan α₀ α source τ_f τs) σ →
       CompatType D (Value.fakeMutLoan β target) σ := by
     intro σ hcompat
-    obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hshape :
         (Value.fakeMutLoan β target).toBC.shape = σ.shape := by
       calc
         (Value.fakeMutLoan β target).toBC.shape =
             (Value.virtualMutLoan α₀ α source τ_f τs).toBC.shape := by
               simp only [Value.toBC]
-              rw [hto.toBC_eq]
+              rw [hto]
               simp [BC.Value.shape]
-        _ = σ_v.shape :=
-          congrArg BC.Value.shape htoSource.toBC_eq
-        _ = σ.shape := hc.toShape
+        _ = σ.shape := BC.Compat.toShape hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
-      CompatType.wellFormed_target hD hsourceWf
-        ⟨σ_v, htoSource, hc⟩
-    exact ⟨_, ToBC.total (v := _) (by
-        consindexed),
-      BC.Compat.ofShape
+      CompatType.wellFormed_target hD hsourceWf hcompat
+    exact BC.Compat.ofShape
         (by
           simp only [Value.toBC]
           exact BC.Value.WellFormed.mutLoan_iff.mpr
             htargetInnerWf.toBC)
-        hwfσ hshape⟩
+        hwfσ hshape
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.virtualMutLoan_fakeMutLoan_sharedView
+          hD hsourceWf htargetWf hseq hto hΓΓ' hi)
+  | resBorrowDeadRight ht hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl
+        (Value.virtualMutLoan_fakeMutLoan_sharedView
+          hD hsourceWf htargetWf hseq hto hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | virtualMutLoan hsource hle hmem hview =>
       injection hsource
@@ -97,7 +107,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
             have hexact := hwf.shared_toBC hD
-            rw [hto.toBC_eq] at hexact
+            rw [hto] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
                 (hexact.mono (BC.Ctx.Le.trans hΓΓ'
@@ -160,7 +170,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       (Value.fakeMutLoan β target).WellFormed D Δ Γ Α true)
     (hseq :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : ToBC target (latestFuture τ_f τs))
+    (hto : target.toBC = latestFuture τ_f τs)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     (hβ : BC.LftLe Γ β (some α)) :
     Value.EndTransform D Δ Γ Α Λ
@@ -174,7 +184,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack := by
       simp only [Value.toBC]
-      rw [hto.toBC_eq]
+      rw [hto]
       exact .mutLoan rfl rfl hβ (.refl rfl)
     sharedView :=
       Value.virtualMutLoan_fakeMutLoan_sharedView
@@ -189,14 +199,32 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       hwholeLinks.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hwholeLinks.sharedBorrowOrigins
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
+    reservedRecords := hsteps.reservedRecords.wrap rfl rfl
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan β target, π, .base hP rfl,

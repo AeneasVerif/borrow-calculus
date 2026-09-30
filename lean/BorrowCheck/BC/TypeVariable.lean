@@ -9,10 +9,8 @@ namespace BorrowCheck.BC
 inductive TyVarCapability where
   | copy
   | move
-  /-- `a : Forget_inside`: the type variable is forgettable at the indirection level
-      `inside`. `Forget_false` is stronger than `Forget_true`: a variable that is
-      forgettable anywhere is in particular forgettable behind an indirection. -/
-  | forget (inside : Bool)
+  /-- `a : Forget`: the type variable is forgettable outside an indirection. -/
+  | forget
   deriving DecidableEq, Inhabited
 
 structure TyVarConstraint where
@@ -22,7 +20,7 @@ structure TyVarConstraint where
 
 attribute [typst "tycapcopy"] TyVarCapability.copy
 attribute [typst "tycapmove"] TyVarCapability.move
-attribute [typst "tycapforget" [true] false] TyVarCapability.forget
+attribute [typst "tycapforget"] TyVarCapability.forget
 attribute [typst "tyvarconstraint" [true, true] false] TyVarConstraint.mk
 
 structure TyVarCtx where
@@ -40,10 +38,10 @@ def TyVarCopy (Δ : TyVarCtx) (name : String) : Prop :=
 def TyVarMove (Δ : TyVarCtx) (name : String) : Prop :=
   ⟨name, .move⟩ ∈ Δ.constraints
 
-@[rules_ext TyVarCopy "TyVar" 2, typst "jtyforget" [true, true, true],
+@[rules_ext TyVarCopy "TyVar" 2, typst "jtyforget" [true, true],
   docRule "Forget"]
-def TyVarForget (Δ : TyVarCtx) (name : String) (inside : Bool) : Prop :=
-  ⟨name, .forget inside⟩ ∈ Δ.constraints
+def TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
+  ⟨name, .forget⟩ ∈ Δ.constraints
 
 end BorrowCheck.BC
 

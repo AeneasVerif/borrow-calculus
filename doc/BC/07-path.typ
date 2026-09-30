@@ -33,8 +33,6 @@ These are defined via auxiliary projection judgements on types.
 
 #v(1em)
 
-#todo[add reserved borrow]
-
 #figure(
   grid(
     columns: 2,
@@ -76,6 +74,12 @@ These are defined via auxiliary projection judgements on types.
       $#jreadty($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [Read-ReservedLoan],
+      $#jreadty($tau_c$, $Pi$, $tau$)$,
+      $#jreadty($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#ploan :: Pi$, $tau$)$,
+    ) $,
+    $ #nrule(
       name: [Read-FieldTuple],
       $#jreadty($tau_i$, $Pi$, $tau'$)$,
       $#jreadty($(#ov($tau_i$))$, $.i :: Pi$, $tau'$)$,
@@ -83,7 +87,7 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Read-FieldCons],
       $#jreadty($upsilon_f$, $Pi$, $tau'$)$,
-      $#jreadty(tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau'$)$,
+      $#jreadty(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau'$)$,
     ) $,
   ),
   caption: [Path read rules],
@@ -128,11 +132,20 @@ These are defined via auxiliary projection judgements on types.
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
       $#jwritety($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha^?$][$tau'$]$)$,
     ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
       $#jwritety($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha^?$][$tau'$]$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-ReservedLoan],
+      $#jwritety($tau_c$, $Pi$, $tau_n$, $tau'_c$)$,
+      $#jwritety($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#ploan :: Pi$, $tau_n$,
+        $#tresl($alpha^?$, $tau_p$, $tau'_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
     $ #nrule(
       name: [Write-FieldTuple],
       $#jwritety($tau_i$, $Pi$, $tau_n$, $tau'$)$,
@@ -141,8 +154,8 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Write-FieldCons],
       $#jwritety($upsilon_f$, $Pi$, $tau_n$, $upsilon'$)$,
-      $#jwritety(tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau_n$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$,
+      $#jwritety(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau_n$,
+        tcons($Tau$, $n$, $#ov($tau$)$, $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$,
     ) $,
   ),
   caption: [Path write rules],

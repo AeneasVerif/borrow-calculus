@@ -100,7 +100,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .virtualMutLoan rfl rfl (by assumption) (by assumption)
       (by aesop) (by assumption) (by assumption)
-      (by assumption) (by assumption)
+      (by assumption)
   case fakeMutLoan =>
     intros
     subst_vars
@@ -166,7 +166,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .virtualMutLoanRight rfl rfl (by assumption) (by aesop)
-      (by assumption) (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
   case fakeMutLoanRight =>
     intros
     subst_vars
@@ -182,19 +182,65 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hhidden
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Α Λ' v v' T n? cons cons' αs αs' τs τs' vs vs'
-      hv hv' hsub hlen hsubs htyped hcons ih Λ hΛ
+    intro Α Λ' v v' T n cons cons' αs? αs'? τs τs' vs vs'
+      hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
-    exact .adt rfl rfl hsub hlen
+    exact .adt rfl rfl hshape hshape' hlenτ hcompat hsub hlen
       (fun k hk =>
         ih k hk
           ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
             (Value.tuple (vs'.take k)).loanSet)
           (Finset.union_subset_union
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
-      htyped hcons
+      htyped
   case lit => intros; trivial
+  case resLoan =>
+    intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
+    exact .resLoan hv hv' ha hb hp
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
+  case resBorrow =>
+    intros
+    exact .resBorrow (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)
+  case cyclicResLoan =>
+    intros
+    exact .cyclicResLoan (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
+  case cyclicResBorrow =>
+    intros
+    exact .cyclicResBorrow (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
+  case activatedResLoan =>
+    intros
+    exact .activatedResLoan (by assumption) (by assumption) (by assumption)
+      (by assumption) (by aesop) (by assumption)
+  case activatedResBorrow =>
+    intros
+    exact .activatedResBorrow (by assumption) (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResLoanLeft =>
+    intros
+    exact .activatedResLoanLeft (by assumption) (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResBorrowLeft =>
+    intros
+    exact .activatedResBorrowLeft (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResLoanRight =>
+    intros
+    exact .activatedResLoanRight (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption)
+  case activatedResBorrowRight =>
+    intros
+    exact .activatedResBorrowRight (by assumption) (by assumption) (by assumption)
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
@@ -223,7 +269,7 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
           Subtype D Δ Γ Α (accumulatedLoanSet Λ vl i)
             vl[i] vl[i + 1]) ∧
         (∀ i (hi : i < τ_seq.length),
-          ToBC vl[i + 1] τ_seq[i]) := by
+          vl[i + 1].toBC = τ_seq[i]) := by
   induction τ_seq generalizing Λ v with
   | nil =>
       simp [subtypedValSequence] at h

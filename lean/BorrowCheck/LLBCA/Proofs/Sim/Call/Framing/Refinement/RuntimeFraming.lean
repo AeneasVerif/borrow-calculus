@@ -100,6 +100,43 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         or_imp, forall_and, forall_eq] at h
       simp only [Value.substLifetimes, h.1.1.1, substLifetimes_fixed τ₀ h.1.1.2,
         optional_fixed h.1.2, substLifetimes_fixed τ h.2]
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨⟨ha₀, ha, hb₀⟩, hb⟩, hp⟩, hf⟩, hts⟩ := h
+      simp only [Value.substLifetimes, ha₀, ha, hb₀, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed f hf, type_list_fixed hts]
+  | activatedResBorrow α p β f v =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨⟨⟨⟨ha, hb⟩, hp⟩, hf⟩, hv⟩ := h
+      simp only [Value.substLifetimes, optional_fixed ha, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed f hf,
+        runtimeValue_substLifetimes_fixed v hv]
+  | cyclicResBorrow ℓ β₀ β f p ts =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_singleton,
+        or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨hb₀, hb⟩, hf⟩, hp⟩, hts⟩ := h
+      simp only [Value.substLifetimes, hb₀, optional_fixed hb,
+        substLifetimes_fixed f hf, substLifetimes_fixed p hp, type_list_fixed hts]
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨⟨ha₀, hb₀⟩, ha⟩, hb⟩, hp⟩, hv⟩, hf⟩, hts⟩ := h
+      simp only [Value.substLifetimes, ha₀, hb₀, optional_fixed hb, optional_fixed ha,
+        substLifetimes_fixed p hp, runtimeValue_substLifetimes_fixed v hv,
+        substLifetimes_fixed f hf, type_list_fixed hts]
+  | activatedResLoan α p c β f v =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨⟨⟨⟨⟨ha, hb⟩, hp⟩, hc⟩, hf⟩, hv⟩ := h
+      simp only [Value.substLifetimes, optional_fixed ha, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed c hc,
+        substLifetimes_fixed f hf, runtimeValue_substLifetimes_fixed v hv]
+  | cyclicResLoan vis ℓ β₀ β f ts v =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨hb₀, hb⟩, hf⟩, hv⟩, hts⟩ := h
+      simp only [Value.substLifetimes, hb₀, hb, substLifetimes_fixed f hf,
+        runtimeValue_substLifetimes_fixed v hv, type_list_fixed hts]
   | deadShrBorrow α τ v =>
       cases v with
       | none =>
@@ -114,18 +151,22 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]
   | adt T n cons αs τs vs =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have hl : αs.map (fun α => α.map ρ) = αs := by
-        apply map_fixed
-        intro α hα
-        apply optional_fixed
-        intro β hβ
-        apply h.1.1 β
-        apply List.mem_toFinset.mpr
-        apply List.mem_flatMap.mpr
-        refine ⟨α, hα, ?_⟩
-        cases α with
-        | none => simp [optionalLifetimeSet] at hβ
-        | some α => simpa [optionalLifetimeSet] using hβ
+      have hl : αs.map (fun as => as.map (fun α => α.map ρ)) = αs := by
+        cases αs with
+        | none => rfl
+        | some αs =>
+            apply congrArg some
+            apply map_fixed
+            intro α hα
+            apply optional_fixed
+            intro β hβ
+            apply h.1.1 β
+            apply List.mem_toFinset.mpr
+            apply List.mem_flatMap.mpr
+            refine ⟨α, by simpa using hα, ?_⟩
+            cases α with
+            | none => simp [optionalLifetimeSet] at hβ
+            | some α => simpa [optionalLifetimeSet] using hβ
       have hv : vs.map (Value.substLifetimes ρ) = vs := by
         apply map_fixed
         intro v hv
@@ -203,28 +244,23 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))
-    (ha : (Ω_c.pushCallFrame Ω).BorrowDepAcyclic)
     (hs : BC.EnvSubtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
     (hv : BC.Env.AllValidLifetimes Γ Ω_t) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
       Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ (Ω'_c.pushCallFrame Ω) ∧
       Env.SimInvariant D Δ Γ [] (Ω'_c.pushCallFrame Ω) ∧
-      (Ω'_c.pushCallFrame Ω).BorrowDepAcyclic ∧
       (Ω'_c.pushCallFrame Ω).toBC = Ω_t := by
   have hw : Env.WellFormedAndLive D Δ Γ (Ω_c.pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
-  have hac : ((Ω_c.pushCallFrame Ω).withCurFrame bs).BorrowDepAcyclic :=
-    hr.borrowDepAcyclic hw.declsWf hw.toWellFormed
-      hi.core.wellFormedAndLive.toWellFormed ha
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
   have hreorg : Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
     Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive)
-  rw [he] at hreorg hi hac ht
-  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, hac, ht⟩
+  rw [he] at hreorg hi ht
+  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht⟩
   simp only [List.mem_map]
   rintro ⟨p, hp, he⟩
   cases he

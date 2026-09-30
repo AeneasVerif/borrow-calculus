@@ -90,6 +90,10 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlv ih hf
+  | cons hs ht hlτ hτ hlv hv ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact payloads_frozen_flatMap hlv ih hf
   | botNone hs ht hc =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
@@ -97,6 +101,17 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
+  | resLoan hs ht hp hc hfuture hn hseq ih
+  | cyclicResLoan hs ht hfuture hn hseq hc ih
+  | activatedResLoan hs ht hp hc hfuture hi ih
+  | activatedResBorrow hs ht hp hfuture hc ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact ih hf
+  | resBorrow hs ht hp hn hseq hfuture
+  | cyclicResBorrow hs ht hp hn hseq hfuture =>
+      subst_vars
+      simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
 
 theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     {v v' : Value}

@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-! # Well-formedness of a folded constructor application
+/-! # Well-formedness of a constructor application
 
 The ADT analogue of `Sim/Operand/TupleWf.lean`: `Op-Cons` evaluates its operands
 one at a time, pushing each result onto an anonymous stack, and only then folds
@@ -19,11 +19,11 @@ writes and place evaluations between the two presentations.
 talks only about paths, so it is reused verbatim.
 -/
 
-private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r) :
-    (σt = ⟨0, []⟩ ∧ r = Value.adt T (some n) true αs τargs vs) ∨
+    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = Value.adt T n true αs τargs vs) ∨
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   obtain ⟨pos, projs⟩ := σt
@@ -64,6 +64,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldTuple hv _ _ _ => simp at hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -73,12 +74,12 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧
-      EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r := by
+      EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r := by
   obtain ⟨pos, projs⟩ := σs
   by_cases hpos : pos < vs.length
   · have hreadRev :
@@ -116,7 +117,7 @@ private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}
@@ -124,7 +125,7 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
     (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
       σs w P k w' σs') :
     ∃ σt', TupleStackCorr vs.length σt' σs' ∧
-      PlaceEval Γ (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω)
+      PlaceEval Γ (Env.consAnon (Value.adt T n true αs τargs vs) Ω)
         σt w P k w' σt' := by
   induction h generalizing σt with
   | base hP hv =>
@@ -158,6 +159,19 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
+  | enterReservedLoan hv hk hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterReservedLoan hv hk hpe⟩
+  | enterActivatedResLoan hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩
+  | enterActivatedResBorrow hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResBorrow hv hpe⟩
+  | cyclicResBorrow hv hP hk hr hi ih =>
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_cons hr
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
+      exact ⟨σt', hcorr', .cyclicResBorrow hv hP hk hread_l hpe⟩
   | cyclicMutLoan hv hread _ ih =>
       obtain ⟨π_b, hcorr_b, hread_b⟩ := envRead_stack_to_cons hread
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_b.append .cycle)
@@ -174,11 +188,11 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
         ih (hcorr.append (.field vs₀))
       exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
 
-theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifetime)}
+theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r)
-    (hr : r ≠ Value.adt T (some n) true αs τargs vs) :
+    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r)
+    (hr : r ≠ Value.adt T n true αs τargs vs) :
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   rcases envRead_cons_to_stack h with hwhole | hstack
@@ -188,9 +202,9 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifeti
 /-- The `Op-Cons` counterpart of `wf_tuple_of_stack`: folding the operand stack
     into a constructor application preserves well-formedness.
 
-    Unlike the tuple case, the folded value carries type arguments, so the
-    declaration's arity, the instantiated field types and the liveness of the
-    arguments have to be supplied; `Op-Cons` provides all of them. -/
+    Unlike the tuple case, the constructor carries type arguments, so the
+    declaration's arities, field layout and structural annotation WF are
+    supplied. Unfolded constructor liveness inspects only actual fields. -/
 theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {τf : List BC.Value}
@@ -205,12 +219,10 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hlenf : vs.length = τf.length)
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
-    (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
-    (hτargs : ∀ τ ∈ τargs, τ.AllValidLifetimes Γ)
     (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon
-        (.adt T (some n) true αs τargs vs) Ω) := by
+        (.adt T n true none τargs vs) Ω) := by
   have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
@@ -232,22 +244,39 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
   have hvalueWf :
-      (Value.adt T (some n) true αs τargs vs).WellFormed D Δ Γ ∅ := by
+      (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
     have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
       BC.Value.WellFormed.adt_iff.mpr
         ⟨⟨T_d, hd, hlenα, hlenτ⟩, hτargsWf⟩
+    have hcanonical : BC.Value.WellFormed D Δ.toBC
+        (.adt T (List.replicate T_d.lifetimes.length none) τargs) :=
+      BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsWf⟩
+    rw [← hfieldTypes] at hlenf hcompat
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, hlenα.symm, hlenτ.symm,
-      ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf, hadtWf⟩
-    have hτfEq : τf' = τf := by
-      rw [hfieldTypes] at hτf'
-      exact hτf'.symm
-    subst hτfEq
-    exact ⟨hlenf, hcompat, by simp⟩
+    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf, hτargsWf⟩
+    intro fields he
+    subst fields
+    simp only [Option.getD_none]
+    have hlen : (T_d.fieldTypes n αs τargs).length =
+        (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τargs).length := by
+      simp [BC.TypeDecl.fieldTypes]
+    refine ⟨hlenf.trans hlen, ?_, by simp⟩
+    intro k hk hk'
+    exact (hcompat k hk (by omega)).trans
+      (BC.TypeDecl.fieldTypes_compat hwf.declsWf hd hadtWf hcanonical rfl k (by omega) hk')
   have hvalueLive :
-      (Value.adt T (some n) true αs τargs vs).AllValidLifetimes Γ := by
-    simp only [Value.AllValidLifetimes]
-    exact ⟨hαs, hτargs, hvsLive⟩
+      (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
+  have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
+        intro he
+        subst v
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_stack_to_cons hr
+      exact ⟨π', hr'⟩
   refine
     { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
@@ -256,6 +285,10 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

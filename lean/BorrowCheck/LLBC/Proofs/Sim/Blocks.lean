@@ -41,6 +41,32 @@ theorem EvalBlock.singleton_unit_inv {D : BC.DeclCtx} {Ω Ω' : Env} {n : Nat}
   | seqExit hb hr hs hn =>
       simp [Outcome.isUnit] at hn
 
+theorem EvalStmt.return_outcome {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outcome}
+    (h : EvalStmt D Ω n .return o) : o = .state .return Ω := by
+  cases h with
+  | «return» hs ho => exact ho
+  | abort hs | nop hs | «break» hs | «continue» hs | assign hs | free hs
+  | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs
+  | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs
+  | callBodyStop hs => cases hs
+
+/-- A legal continuation fragment: put reorganization before the final return,
+    not after a standalone return statement or inside a new call-rule slot. -/
+theorem EvalBlock.singleton_return_postReorg {D : BC.DeclCtx} {Ω Ω' Ω'' : Env}
+    {n : Nat} (h : EvalBlock D Ω n [.return] (.state .return Ω'))
+    (hr : Reorg D Ω' Ω'') : EvalBlock D Ω n [.return] (.state .return Ω'') := by
+  cases h with
+  | empty hb => cases hb
+  | seqContinue hb hp hs ht =>
+      cases hb
+      have he := hs.return_outcome
+      cases he
+  | seqExit hb hp hs hn =>
+      cases hb
+      have he := hs.return_outcome
+      cases he
+      exact .seqExit rfl (hp.trans hr) (.return rfl rfl) (by simp [Outcome.isUnit])
+
 end BorrowCheck.LLBC
 
 end

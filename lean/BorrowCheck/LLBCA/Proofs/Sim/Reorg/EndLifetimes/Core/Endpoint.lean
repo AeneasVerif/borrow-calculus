@@ -11,6 +11,18 @@ private theorem Write.read_source
     (hwrite : Write v P new out) :
     ∃ old, Read v P old := by
   induction hwrite with
+  | resLoan hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .resLoan hv hp hr⟩
+  | activatedResLoan hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .activatedResLoan hv hp hr⟩
+  | activatedResBorrow hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .activatedResBorrow hv hp hr⟩
+  | cyclicResLoan hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .cyclicResLoan hv hp hr⟩
   | base hP hout =>
       exact ⟨_, .base hP rfl⟩
   | var hv hP hout hinner ih =>
@@ -63,6 +75,32 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       new.toBC.EndLifetimes D Γ target) :
     out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
+  | @resLoan source new out c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hend
+          | true => simpa only [Value.toBC] using hend
+      | true =>
+          simp only [Value.toBC] at hend ⊢
+          cases hend with
+          | resLoan hs ht hα hβ he_p he_c he_f =>
+              injection hs
+              subst_vars
+              exact .resLoan rfl rfl rfl rfl he_p (ih he_c (hread.after_child rfl) hsame) he_f
+          | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
+          | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
+          | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
+          | box hs | bot hs => cases hs
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+      subst hv; subst ho
+      simpa only [Value.toBC] using hend
+  | @cyclicResLoan source new out c c' vis ℓ β₀ β f ts P Q hv hp ho hi ih =>
+      subst hv; subst ho
+      cases vis with
+      | false => simpa only [Value.toBC] using hend
+      | true => simpa only [Value.toBC] using hend
   | base hP hout =>
       subst_vars
       have hold := hread.det (.base rfl rfl)
@@ -193,7 +231,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                 hendj)
       | _ => simp only [reduceCtorEq] at *
 
-  | @fieldAdt _ _ _ component target T n? consFlag αs τs vs index _ Pi
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs index _ Pi
       hv hlookup hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
@@ -201,20 +239,19 @@ theorem BC.Value.EndLifetimes.write_left_llbca
         hread.det (.fieldAdt rfl hlookup rfl hread₀)
       subst old
       have hunfolded :
-          ∀ (n : Nat), n? = some n → consFlag = true →
-            (Value.adt T n? consFlag αs τs
+          consFlag = true →
+            (Value.adt T n consFlag αs τs
               (vs.set index target)).toBC.EndLifetimes D Γ τ' := by
-        intro n hn hcons
-        subst hn
+        intro hcons
         subst hcons
         simp only [Value.toBC] at hend ⊢
         cases hend with
-        | cons hsource htarget hlenτ hendsτ hlenυ hends =>
+        | cons hsource htarget hlenτ hcompatτ hlenυ hends =>
             injection hsource
             subst_vars
             obtain ⟨hi, hget⟩ :=
               List.getElem?_eq_some_iff.mp hlookup
-            exact .cons rfl rfl hlenτ hendsτ
+            exact .cons rfl rfl hlenτ hcompatτ
               (by simpa only [List.length_map, List.length_set] using hlenυ)
               (fun j hj => by
                 by_cases hji : j = index
@@ -232,14 +269,12 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                     List.getElem_set_ne (fun h => hji h.symm)] using
                     hendj)
         | _ => simp only [reduceCtorEq] at *
-      cases n? with
-      | none =>
-          -- a folded ADT converts to `T⟨βs, τs'⟩`, which the write leaves alone
-          simpa only [Value.toBC] using hend
-      | some n =>
-          cases consFlag with
-          | false => simpa only [Value.toBC] using hend
-          | true => exact hunfolded n rfl rfl
+      cases consFlag with
+      | false =>
+          cases αs with
+          | none => simpa only [Value.toBC] using hend
+          | some lfts => simpa only [Value.toBC] using hend
+      | true => exact hunfolded rfl
 
 private theorem bindingsToBC_endLifetimes_set_left
     {Γ : BC.LftCtx} :
@@ -331,6 +366,34 @@ theorem BC.Env.EndLifetimes.write_left_llbca
             rw [Env.curFrame_bindings_update_of_none Ω π.pos root' hnone]
             exact hend
 
+private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
+    {α α' β β' : Option Lifetime} {p c f target : BC.Value}
+    (h : (BC.Value.resLoan α p c β f).EndLifetimes D Γ target)
+    (ha : BC.endLifetime Γ α' = BC.endLifetime Γ α)
+    (hb : BC.endLifetime Γ β' = BC.endLifetime Γ β) :
+    (BC.Value.resLoan α' p c β' f).EndLifetimes D Γ target := by
+  cases h with
+  | resLoan hs ht hα hβ hp hc hf =>
+      cases hs
+      exact .resLoan rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hc hf
+  | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
+  | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
+  | shrLoanDead hs | shrLoanLive hs | resBorrow hs | box hs | bot hs => cases hs
+
+private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
+    {α α' β β' : Option Lifetime} {p f target : BC.Value}
+    (h : (BC.Value.resBorrow α p β f).EndLifetimes D Γ target)
+    (ha : BC.endLifetime Γ α' = BC.endLifetime Γ α)
+    (hb : BC.endLifetime Γ β' = BC.endLifetime Γ β) :
+    (BC.Value.resBorrow α' p β' f).EndLifetimes D Γ target := by
+  cases h with
+  | resBorrow hs ht hα hβ hp hf =>
+      cases hs
+      exact .resBorrow rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hf
+  | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
+  | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
+  | shrLoanDead hs | shrLoanLive hs | resLoan hs | box hs | bot hs => cases hs
+
 theorem DirectSimpleEnd.endTarget
     {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env}
@@ -338,6 +401,52 @@ theorem DirectSimpleEnd.endTarget
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω_r) :
     BC.Env.EndLifetimes D Γ Ω'.toBC Ω_r := by
   cases hstep with
+  | @resLoanKeep π res vis ℓ α₀ α p c β₀ β f ts hr hd hl hw =>
+      have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
+      refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
+      intro target hold
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hold
+          | true => simpa only [Value.toBC] using hold
+      | true =>
+          simp only [Value.toBC] at hold ⊢
+          exact BC.Value.EndLifetimes.resLoan_observers hold (by simp [BC.endLifetime, hdead]) rfl
+  | resBorrowKeep hr hd hl hw =>
+      rename_i π res_b ℓ α₀ α p ts β₀ β f
+      have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
+      refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
+      intro target hold
+      cases res_b with
+      | false =>
+          simp only [Value.toBC] at hold ⊢
+          obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
+          exact .mutBorrowDead rfl (by simp [BC.endLifetime, hdead]) .empty hp hc
+      | true =>
+          simp only [Value.toBC] at hold ⊢
+          exact BC.Value.EndLifetimes.resBorrow_observers hold rfl (by simp [BC.endLifetime, hdead])
+  | cyclicResBorrowKeep hr hd hl hw =>
+      have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
+      refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
+      intro target hold
+      simp only [Value.toBC] at hold ⊢
+      obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
+      exact .mutBorrowDead rfl (by simp [BC.endLifetime, hdead]) .empty hp hc
+  | activatedResLoan hr hd hw =>
+      refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
+      intro target hold
+      simp only [Value.toBC] at hold ⊢
+      exact BC.Value.EndLifetimes.resLoan_observers hold
+        (BC.endLifetime_eq_self (BC.endLifetime_valid _ _))
+        (BC.endLifetime_eq_self (BC.endLifetime_valid _ _))
+  | activatedResBorrow hr hd hw =>
+      refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
+      intro target hold
+      simp only [Value.toBC] at hold ⊢
+      exact BC.Value.EndLifetimes.resBorrow_observers hold
+        (BC.endLifetime_eq_self (BC.endLifetime_valid _ _))
+        (BC.endLifetime_eq_self (BC.endLifetime_valid _ _))
   | deadMutBorrow hread hmem hwrite =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hmem h.valid)
       exact BC.Env.EndLifetimes.write_left_llbca

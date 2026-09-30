@@ -18,7 +18,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hbounds : ∀ br ∈ branches, br.1 < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n)
     (hwrites : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
-      BC.EnvWrite Ω π (.cons T br.1 αs τs (T_d.fieldTypes br.1 αs τs)) (Ωs k))
+      BC.EnvWrite Ω π (.cons T br.1 τs (T_d.fieldTypes br.1 αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
       (∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx) →
       ∃ Out_k, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
@@ -30,16 +30,17 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   classical
   have hL : σ.lft = σ.applyLft := by rfl
   have hwadt := envAccess_wellFormed hw ha
-  have hlen : T_d.typeVars.length = τs.length := by
+  have hparams : T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length := by
     obtain ⟨⟨U_d, hu, hl, ht⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwadt
     have he := hu.unique hd
     subst U_d
-    exact ht
+    exact ⟨hl, ht⟩
+  have hlen := hparams.2
   have hstates : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
       ∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx := by
     intro k br hb
     apply envWrite_wellFormed hD (hwrites k br hb) (envAccess_read ha) hw
-    exact .consAdt rfl rfl hd (.refl rfl)
+    exact .consAdt rfl rfl hd hparams.1.symm rfl (fun j hj => .refl rfl)
       (hbounds br (List.mem_of_getElem? hb)) rfl rfl (fun _ _ => .refl rfl)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ br : Nat × BC.Block, branches[k]? = some br →
@@ -62,7 +63,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         subst br'
         exact he
   choose outs hevals hwitnesses using hchoices
-  have ha' := envAccess_subst hm ha
+  have ha' := envAccess_subst_lift hm ha
   simp only [substCapa, BC.Value.subst, hL] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
   · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)
@@ -80,7 +81,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       rw [substCtorBranches_eq_map, List.getElem?_map] at hb
       obtain ⟨br₀, hbr₀, rfl⟩ := Option.map_eq_some_iff.mp hb
       have hwrite := envWrite_subst (σ := σ) (hwrites k br₀ hbr₀)
-      simp only [BC.Value.subst, hL] at hwrite
+      simp only [BC.Value.subst] at hwrite
       rwa [fieldTypes_subst hD hd (Nat.le_of_eq hlen)] at hwrite
     · intro k br hb
       rw [substCtorBranches_eq_map, List.getElem?_map] at hb

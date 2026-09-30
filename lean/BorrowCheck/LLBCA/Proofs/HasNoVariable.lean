@@ -14,9 +14,12 @@ def Value.hasNoVariable : Value → Prop
   | .shrBorrow _ τ => τ.hasNoVariable
   | .mutLoan _ τ => τ.hasNoVariable
   | .shrLoan _ τ => τ.hasNoVariable
+  | .resLoan _ τ_p τ_c _ τ_f =>
+      τ_p.hasNoVariable ∧ τ_c.hasNoVariable ∧ τ_f.hasNoVariable
+  | .resBorrow _ τ_p _ τ_f => τ_p.hasNoVariable ∧ τ_f.hasNoVariable
   | .box τ => τ.hasNoVariable
   | .adt _ _ τs => ∀ τ ∈ τs, τ.hasNoVariable
-  | .cons _ _ _ τs υs =>
+  | .cons _ _ τs υs =>
       (∀ τ ∈ τs, τ.hasNoVariable) ∧ (∀ υ ∈ υs, υ.hasNoVariable)
   | .bot τ => τ.hasNoVariable
 

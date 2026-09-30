@@ -27,6 +27,57 @@ theorem CyclicRepr.toBC_shared
     (hv : v.WellFormed D Δ Γ Α allow) (hw : w.WellFormed D Δ Γ Α' allow') :
     BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
   cases v with
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+            (hr.toBC_shared hD hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
+  | resBorrow res_b =>
+      obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
+      cases res_b with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (latestFuture_shared (.refl rfl) hviews)
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (latestFuture_shared (hp.toShared hD hw.2.2.2.2.1) hviews)
+  | activatedResLoan α p c β f v =>
+      obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
+      rcases hf with rfl | ⟨rfl, rfl⟩
+      · exact .refl (by simp only [Value.toBC])
+      · have hchild := hr.toBC_shared hD hv.2.2.1 hw.2.2.1
+        have htyped := hv.2.2.2.toShared hD hv.2.2.1.toBC
+        have hfuture : BC.SharedSubtype D Δ.toBC Γ d.toBC f :=
+          .transRule (.transRule hchild htyped)
+            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+        simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+  | activatedResBorrow α p β f v =>
+      obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
+      have hwp : p'.WellFormed D Δ.toBC := by
+        have hh := hw.toBC
+        simp only [Value.toBC, BC.Value.WellFormed] at hh
+        exact hh.2.1
+      simp only [Value.toBC]
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.toShared hD hwp) (.refl rfl)
+  | cyclicResLoan vis ℓ β₀ β f ts v =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases vis with
+      | false => exact .refl (by simp only [Value.toBC])
+      | true => exact .refl (by simp only [Value.toBC])
   | lit l | mutLoan vis ℓ α₀ α τ_f τs =>
       rw [h.invert]
       exact .refl rfl
@@ -86,10 +137,9 @@ theorem CyclicRepr.toBC_shared
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_shared hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T n cons αs τs cs =>
-      obtain ⟨cons', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hc, hfields⟩, hcs, hhead⟩ := hv
-      subst n
+  | adt T c cons αs τs cs =>
+      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
@@ -100,10 +150,13 @@ theorem CyclicRepr.toBC_shared
             (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
       cases cons with
       | true =>
-          have hflag' : cons' = true := by simpa using hflag
+          have hflag' : cons' = true := by
+            rcases hflag with ⟨he, _⟩ | ⟨he, _⟩
+            · exact he
+            · cases he
           subst cons'
           simp only [Value.toBC]
-          refine .cons rfl rfl (.refl rfl) (by simp [hlen]) ?_
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hlen]) ?_
           intro i hi
           have hi' : i < ds.length := by simpa using hi
           have hi₀ : i < cs.length := by omega
@@ -111,19 +164,37 @@ theorem CyclicRepr.toBC_shared
             hsubfields i hi' hi₀
       | false =>
           cases cons' with
-          | false => simp only [Value.toBC]; exact .refl rfl
+          | false =>
+              have he : αs' = αs := by
+                rcases hflag with ⟨_, he⟩ | ⟨_, he, _⟩
+                · exact he
+                · cases he
+              subst αs'
+              cases αs with
+              | none => exact .refl (by simp only [Value.toBC])
+              | some αs => exact .refl (by simp only [Value.toBC])
           | true =>
-              obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
-              simp only [Value.toBC]
-              refine .consAdt rfl rfl hT (.refl rfl) hc rfl (by simp [← hlen, hl]) ?_
-              intro i hi
-              have hi' : i < ds.length := by simpa using hi
-              have hi₀ : i < cs.length := by omega
-              obtain ⟨σ, hto, hs⟩ := htyped rfl i hi₀ (by omega)
-              rw [← hto.toBC_eq] at hs
-              simpa only [List.getElem_map] using
-                BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
-                  (hsubfields i hi' hi₀) (hs.toShared hD (Values.WellFormed.get hcs i hi₀).toBC)
+              have hnone : αs' = none := by
+                rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
+                · cases he
+                · exact he
+              subst αs'
+              cases αs with
+              | none => have he := hshape.mpr rfl; cases he
+              | some αs =>
+                  simp only [Option.getD_some] at hfields
+                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+                  simp only [Value.toBC]
+                  refine .consAdt rfl rfl hT (hαs αs rfl) rfl
+                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
+                  intro i hi
+                  have hi' : i < ds.length := by simpa using hi
+                  have hi₀ : i < cs.length := by omega
+                  simpa only [List.getElem_map] using
+                    BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
+                      (hsubfields i hi' hi₀)
+                      (BC.Subtype.toShared hD (htyped trivial i hi₀ (by omega))
+                        (Values.WellFormed.get hcs i hi₀).toBC)
 termination_by sizeOf v
 decreasing_by
   all_goals

@@ -7,12 +7,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
 /-!
 # The number of cyclic mutable borrows
 
-`Env.cmbCount` counts the `CMB` (cyclic mutable borrow) occurrences of an
+`Env.cmbCount` counts the `CMB` and `CRB` occurrences of an
 environment. It is the termination measure of the cycle-dissolution phase of
 `Reorg-EndLifetimes`: a `ReorgEnd-CyclicMutableBorrow` step destroys one `CMB`
 and writes back a value obtained from the destroyed borrow's retained value by
 subtyping, and subtyping never *creates* a cyclic mutable borrow
 (`Subtype.cmbCount_le`), so the count strictly decreases.
+For disjoint reserved resolution, the CRL current moves into the new MB while
+the leaf CRB disappears; `Env.cyclicResBorrow_step` proves the same decrease.
 
 The accounting below mirrors the `Env.hardCount` block of `Pending.lean`
 one-for-one, with the `Alpha` parameter dropped: both counts are "local charge
@@ -27,7 +29,7 @@ open BorrowCheck.BC (LftCtx)
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 mutual
-/-- The number of cyclic mutable borrows a value carries. -/
+/-- The number of old CMB and whole reserved CRB occurrences a value carries. -/
 noncomputable def Value.cmbCount : Value → Nat
   | .lit _ => 0
   | .var _ v => v.cmbCount
@@ -44,6 +46,10 @@ noncomputable def Value.cmbCount : Value → Nat
   | .shrBorrow _ _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cmbCount
+  | .resBorrow .. => 0
+  | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
   | .adt _ _ _ _ _ vs => Values.cmbCount vs
   | .bot none _ => 0
@@ -117,6 +123,21 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun _ _ _ _ => True)
+  case resLoan =>
+    intros
+    subst_vars
+    rename_i ih ihf
+    exact ih
+  case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+    intros
+    subst_vars
+    assumption
+  case resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoanRight | activatedResBorrowRight =>
+    intros
+    subst_vars
+    exact Nat.le_refl _
+  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+    intros; trivial
   case refl =>
     intros
     subst_vars
@@ -242,7 +263,8 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv' _ hlen _ _ _ ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv'
+      hshape hshape' hlenτ hcompat hfold hlen hfields htyped ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -294,6 +316,10 @@ private noncomputable def Value.cmbCountAt
       | .cyclicMutBorrow _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
+      | .activatedResLoan _ _ _ _ _ v, .loan => v.cmbCountAt P
+      | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
+      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
       | .shrLoan _ _ _ v, .loan => v.cmbCountAt P
       | .tuple vs, .field i =>
@@ -311,6 +337,10 @@ private theorem Read.cmbCountAt
     (h : Read v P old) :
     v.cmbCountAt P = some old.cmbCount := by
   induction h with
+  | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+      subst hv; subst hP
+      exact ih
   | base hP hv =>
       subst hP
       subst hv
@@ -373,6 +403,10 @@ private theorem Write.cmbCount_balance
     out.cmbCount + (v.cmbCountAt P).getD 0 =
       v.cmbCount + new.cmbCount := by
   induction h with
+  | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
+  | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      exact ih
   | base hP hout =>
       subst hP
       subst hout
@@ -469,6 +503,30 @@ theorem Env.cmbCount_write_balance
           unfold Env.cmbCount
           rw [Env.bindings_update Ω π.pos root' hbind]
           omega
+
+/-- Resolve the actual disjoint cyclic reservation using the borrow's return
+    sequence. Only the legal step and its strict count decrease are claimed. -/
+theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {current out : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out) :
+    ∃ Ω₁ Ω₂,
+      EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
+      EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂ ∧
+      DirectReorgEnd D Δ Γ Ω Ω₂ ∧ Ω₂.cmbCount < Ω.cmbCount := by
+  obtain ⟨Ω₁, hwLoan⟩ := hloan.write_exists (new := .mutLoan vis ℓ β₀ β_l f_l ts_l)
+  have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
+  obtain ⟨Ω₂, hwBorrow⟩ := hrBorrow.write_exists (new := .mutBorrow ℓ β₀ β_b f_b out)
+  have hbLoan := Env.cmbCount_write_balance hloan hwLoan
+  have hbBorrow := Env.cmbCount_write_balance hrBorrow hwBorrow
+  have hle := hs.cmbCount_le
+  simp only [Value.cmbCount] at hbLoan hbBorrow
+  exact ⟨Ω₁, Ω₂, hwLoan, hwBorrow,
+    .cyclicResBorrow hloan hborrow hdisj hs hwLoan hwBorrow, by omega⟩
 
 end BorrowCheck.LLBCA
 

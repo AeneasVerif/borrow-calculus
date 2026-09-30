@@ -63,11 +63,16 @@ def Value.subst (σ : Subst) : Value → Value
   | .shrBorrow α τ => .shrBorrow (α.map σ.lft) (τ.subst σ)
   | .mutLoan α τ => .mutLoan (α.map σ.lft) (τ.subst σ)
   | .shrLoan α τ => .shrLoan (α.map σ.lft) (τ.subst σ)
+  | .resBorrow α τ_p β τ_f =>
+      .resBorrow (α.map σ.lft) (τ_p.subst σ) (β.map σ.lft) (τ_f.subst σ)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (α.map σ.lft) (τ_p.subst σ) (τ_c.subst σ)
+        (β.map σ.lft) (τ_f.subst σ)
   | .box τ => .box (τ.subst σ)
   | .adt T αs τs =>
       .adt T (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
-  | .cons T n αs τs υs =>
-      .cons T n (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
+  | .cons T n τs υs =>
+      .cons T n (τs.map (Value.subst σ))
         (υs.map (Value.subst σ))
   | .bot τ => .bot (τ.subst σ)
 
@@ -89,6 +94,7 @@ def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
   | .op op₀ => .op (op₀.subst σ)
   | .mutBorrow p => .mutBorrow p
   | .shrBorrow p => .shrBorrow p
+  | .resBorrow p => .resBorrow p
   | .binOp b op₀ op₁ => .binOp b (op₀.subst σ) (op₁.subst σ)
   | .unOp u op₀ => .unOp u (op₀.subst σ)
   | .new op₀ => .new (op₀.subst σ)

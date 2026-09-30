@@ -56,11 +56,17 @@ inductive Read : Value → PathElems → Value → Prop where
       {Pi Q : PathElems},
       v = .cyclicMutBorrow ℓ τ v₀ → Pi = .cycle :: Q →
       Read v₀ Q w → Read v Pi w
+  | resLoan : ∀ {v w v₀ : Value} {ℓ : LoanId} {τ : BC.Value} {Pi Q : PathElems},
+      v = .resLoan ℓ v₀ τ → Pi = .loan :: Q →
+      Read v₀ Q w → Read v Pi w
+  | cyclicResLoan : ∀ {v w v₀ : Value} {ℓ : LoanId} {τ : BC.Value} {Pi Q : PathElems},
+      v = .cyclicResLoan ℓ τ v₀ → Pi = .loan :: Q →
+      Read v₀ Q w → Read v Pi w
   | fieldTuple : ∀ {v w v_f : Value} {vs : List Value} {f : Nat}
       {Pi Q : PathElems},
       v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
       Read v_f Q w → Read v Pi w
-  | fieldAdt : ∀ {v w v_f : Value} {T : String} {n : Option Nat}
+  | fieldAdt : ∀ {v w v_f : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
       Read v_f Q w → Read v Pi w
@@ -88,12 +94,22 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .cyclicMutBorrow ℓ τ v₀ → Pi = .cycle :: Q →
       v' = .cyclicMutBorrow ℓ τ v'₀ →
       Write v₀ Q w v'₀ → Write v Pi w v'
+  | resLoan : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {τ : BC.Value}
+      {Pi Q : PathElems},
+      v = .resLoan ℓ v₀ τ → Pi = .loan :: Q →
+      v' = .resLoan ℓ v'₀ τ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
+  | cyclicResLoan : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {τ : BC.Value}
+      {Pi Q : PathElems},
+      v = .cyclicResLoan ℓ τ v₀ → Pi = .loan :: Q →
+      v' = .cyclicResLoan ℓ τ v'₀ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
   | fieldTuple : ∀ {v w v' v_f v'_f : Value} {vs : List Value} {f : Nat}
       {Pi Q : PathElems},
       v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
       v' = .tuple (vs.set f v'_f) →
       Write v_f Q w v'_f → Write v Pi w v'
-  | fieldAdt : ∀ {v w v' v_f v'_f : Value} {T : String} {n : Option Nat}
+  | fieldAdt : ∀ {v w v' v_f v'_f : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
       v' = .adt T n τs (vs.set f v'_f) →
@@ -141,13 +157,24 @@ inductive PlaceEval (Ω : Env) :
       EnvRead Ω π_b (.cyclicMutBorrow ℓ τ_b v_c) →
       PlaceEval Ω (π_b ++ [PathElem.cycle]) v_c P k w π' →
       PlaceEval Ω π v P k w π'
+  | cyclicResBorrow : ∀ {π π_l π' : Path} {v v_c w : Value} {ℓ : LoanId}
+      {τ τ_f : BC.Value} {P Q : Projs} {k : Capa},
+      v = .cyclicResBorrow ℓ τ → P = BC.Proj.deref :: Q →
+      EnvRead Ω π_l (.cyclicResLoan ℓ τ_f v_c) →
+      PlaceEval Ω (π_l ++ [PathElem.loan]) v_c Q k w π' →
+      PlaceEval Ω π v P k w π'
+  | enterReservedLoan : ∀ {π π' : Path} {v v₀ w : Value} {ℓ : LoanId}
+      {τ : BC.Value} {P : Projs} {k : Capa},
+      v = .resLoan ℓ v₀ τ →
+      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k w π' →
+      PlaceEval Ω π v P k w π'
   | fieldTuple : ∀ {π π' : Path} {v w v_f : Value} {vs : List Value}
       {f : Nat} {P Q : Projs} {k : Capa},
       v = .tuple vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
       PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
       PlaceEval Ω π v P k w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_f : Value} {T : String}
-      {n : Option Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
+      {n : Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
       {P Q : Projs} {k : Capa},
       v = .adt T n τs vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
       PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
@@ -180,6 +207,8 @@ attribute [docRule "DerefBox"] Read.derefBox
 attribute [docRule "MutableBorrow"] Read.mutBorrow
 attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
+attribute [docRule "ReservedLoan"] Read.resLoan
+attribute [docRule "CyclicReservedLoan"] Read.cyclicResLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
 attribute [docRule "Base"] EnvWrite.base
@@ -188,6 +217,8 @@ attribute [docRule "DerefBox"] Write.derefBox
 attribute [docRule "MutableBorrow"] Write.mutBorrow
 attribute [docRule "SharedLoan"] Write.shrLoan
 attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
+attribute [docRule "ReservedLoan"] Write.resLoan
+attribute [docRule "CyclicReservedLoan"] Write.cyclicResLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
 attribute [docRule "Base"] Place.base
@@ -197,6 +228,8 @@ attribute [docRule "Deref-MutableBorrow"] PlaceEval.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"] PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
 attribute [docRule "CyclicMutableLoan"] PlaceEval.cyclicMutLoan
+attribute [docRule "CyclicReservedBorrow"] PlaceEval.cyclicResBorrow
+attribute [docRule "Enter-ReservedLoan"] PlaceEval.enterReservedLoan
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 

@@ -18,6 +18,56 @@ private theorem subtypedValSequence.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hz, hb⟩ := ih htail
       exact ⟨hz.trans hsub.zeroLoans, fun h => hb (hsub.borrowBound h)⟩
 
+/-- Giving back a subtyped payload contracts zero edges through its borrow id.
+    The loan/borrow metadata do not affect this graph argument. -/
+theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path} {ℓ : LoanId}
+    {borrow loan current restored : Value} {views : List BC.Value}
+    {τ_p τ_c : BC.Value} {vis : Bool} {α : Option Lifetime}
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hborrow : EnvRead Ω π_b borrow)
+    (hbid : borrow.toMutOrCyclicBorrow = some (ℓ, current))
+    (hloan : EnvRead Ω π_l loan)
+    (hlid : loan.toMutOrCyclicLoan = some ℓ)
+    (hdisj : Path.Disjoint π_b π_l)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    (hsequence : subtypedValSequence D Δ Γ Α Λ current views restored)
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis then Value.fakeMutLoan α restored else restored) Ω₂) :
+    Ω₂.BorrowDepAcyclic := by
+  let R : LoanId → LoanId → Prop := fun a b => BorrowDep Ω a b 0
+  have hb : Ω.BorrowBound R := Ω.borrowBound_self
+  have hcurrent : current.ZeroBound R ℓ ∧ current.BorrowBound R := by
+    have h := hb.read hborrow
+    cases borrow with
+    | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
+    | mutBorrow id β₀ β τ v
+    | cyclicMutBorrow id β τ σ v => cases hbid; exact h
+    | lit l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
+    | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id β τ ts
+    | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
+    | shrBorrow id P β₀ σ β τ | deadShrBorrow β τ v
+    | adt T n cons bs ts vs | bot v τ => cases hbid
+  have hloanMem : ℓ ∈ loan.zeroLoans :=
+    (Read.base (v := loan) rfl rfl).mem_zeroLoans rfl hlid
+  obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hsequence
+  have henv₁ : Ω₁.BorrowBound R :=
+    hb.write hwrite_b hborrow (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+  have hout : Ω₂.BorrowBound R := by
+    apply henv₁.write hwrite_l ((hwrite_b.read_disjoint hdisj).mpr hloan)
+    · intro a htarget b hmem
+      have hmem' : b ∈ current.zeroLoans := by
+        cases vis with
+        | false => simpa only [Bool.false_eq_true, ↓reduceIte, hz] using hmem
+        | true => simpa only [↓reduceIte, Value.zeroLoans, hz] using hmem
+      exact BorrowDep.trans rfl (htarget ℓ hloanMem) (hcurrent.1 b hmem')
+    · cases vis with
+      | false => exact hbound hcurrent.2
+      | true => exact hbound hcurrent.2
+  intro id n hcycle
+  exact hout.acyclic_of_origin hacyc hcycle
+
 /-- Lifetime cleanup contracts zero-distance edges through the returned borrow.
     A transitive relation therefore bounds every intermediate runtime state. -/
 theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -25,6 +75,82 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : DirectReorgEnd D Δ Γ Ω Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
+  | resBorrowKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
+      exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+  | resLoanKeep hr hd hl hw | activatedResLoan hr ha hb₀ hw | activatedResBorrow hr ha hb₀ hw =>
+      apply hb.write hw hr
+      · intro a hz
+        simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+      · simpa only [Value.BorrowBound] using hb.read hr
+  | resBorrowActivate hl hr hd hdisj hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
+      subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
+      rename_i Ω₁
+      obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
+      have hloanBound := hb.read hl
+      have henv₁ : Env.BorrowBound R Ω₁ := by
+        apply hb.write hw_l hl
+        · intro a hs b hm
+          simp only [apply_ite Value.zeroLoans, Value.zeroLoans, ite_self, List.mem_singleton] at hm
+          subst b
+          exact hs _ List.mem_cons_self
+        · simp only [apply_ite (Value.BorrowBound R), Value.BorrowBound, ite_self]
+      apply henv₁.write hw_b ((hw_l.read_disjoint hdisj).mpr hr)
+      · intro a hs
+        split
+        · simp [Value.ZeroBound, Value.zeroLoans]
+        · simp [Value.ZeroBound, Value.zeroLoans]
+      · split
+        · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
+        · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
+  | resBorrowCyclic hl hr hd he_base he_b hw_c hβ hvis he_l he_future he_vis hw =>
+      subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
+      have hloanBound := hb.read hl
+      obtain ⟨hz, hbound⟩ := hw_c.borrowBound hr
+        (fun _ _ => by
+          split
+          · simp [Value.ZeroBound, Value.zeroLoans]
+          · simp [Value.ZeroBound, Value.zeroLoans])
+        (by
+          split
+          · trivial
+          · trivial)
+      apply hb.write hw hl
+      · intro a hs b hm
+        simp only [apply_ite Value.zeroLoans, Value.zeroLoans, ite_self, List.mem_cons] at hm
+        rcases hm with he | hmem
+        · subst b; exact hs _ List.mem_cons_self
+        · exact hz a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hmem
+      · simp only [apply_ite (Value.BorrowBound R), Value.BorrowBound, ite_self]
+        exact ⟨hz _ hloanBound.1, hbound hloanBound.2⟩
+  | cyclicResBorrow hl hr hdisj hseq hw_l hw_b =>
+      obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
+      have hloanBound := hb.read hl
+      have henv₁ : Env.BorrowBound R _ :=
+        hb.write hw_l hl (fun a hs b hm => by
+          simp only [Value.zeroLoans, List.mem_singleton] at hm
+          subst b
+          exact hs _ List.mem_cons_self) trivial
+      apply henv₁.write hw_b ((hw_l.read_disjoint hdisj).mpr hr)
+      · intro a hs
+        simp [Value.ZeroBound, Value.zeroLoans]
+      · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
+  | cyclicResBorrowMutReturn hl hr hd hw_c hs_c hsrc houter hs_f hβ he_vis hw =>
+      obtain ⟨hz_c, hb_c⟩ := hw_c.borrowBound hr
+        (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+      obtain ⟨hz_p, hb_p⟩ := subtypedValSequence.borrowBound (R := R) hs_c
+      obtain ⟨hz_f, hb_f⟩ := subtypedValSequence.borrowBound (R := R) hs_f
+      have hloanBound := hb.read hl
+      subst he_vis
+      apply hb.write hw hl
+      · intro a hs b hm
+        split at hm
+        · simp only [Value.zeroLoans, hz_f, hz_p] at hm
+          exact hz_c a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hm
+        · rw [hz_f, hz_p] at hm
+          exact hz_c a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hm
+      · split
+        · exact hb_f (hb_p (hb_c hloanBound.2))
+        · exact hb_f (hb_p (hb_c hloanBound.2))
   | @deadMutBorrow π α τ_p τ_c inner hr hw =>
       cases inner with
       | none =>
@@ -56,7 +182,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simpa only [Value.BorrowBound] using hb.read hr
   | shrBorrowKill hr hdead hw =>
       exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-  | mutBorrowKill hborrow hloan hdisj hdead hchoice htype hw₁ hsrc houter hseq hw₂
+  | mutBorrowKill hborrow hloan hdisj hdead hchoice hw₁ hsrc houter hseq hw₂
   | cyclicMutBorrow hborrow hloan hdisj hw₁ hsrc houter hseq hw₂ =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hborrowBound := hb.read hborrow
@@ -74,7 +200,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · split
         · exact hbound hborrowBound.2
         · exact hbound hborrowBound.2
-  | mutBorrowCyclic hborrow hloan hdead hchoice hwInner htype hw =>
+  | mutBorrowCyclic hborrow hloan hdead hchoice hwInner hw =>
       obtain ⟨mid, hprefix, hrest⟩ := EnvRead.split
         (π₀ := _) (π₁ := PathElem.deref :: _) hloan
       have heq := EnvRead.det hprefix hborrow
@@ -130,6 +256,14 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
+  | resBorrow hv hw hp hlen hviews hf
+  | cyclicResBorrow hv hw hp hlen hviews hf => subst hv; subst hw; exact ⟨rfl, id⟩
+  | activatedResLoan hv hw hp hc hf hi ih | activatedResBorrow hv hw hp hf hi ih =>
+      subst hv; subst hw
+      exact ih
+  | resLoan hv hw hp hi hf hlen hviews ih | cyclicResLoan hv hw hf hlen hviews hi ih =>
+      subst hv; subst hw
+      exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   | lit hv hw
   | mutLoan hv hw hf hlen hviews
   | deadMutBorrowNone hv hw hp hc
@@ -164,6 +298,10 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
   | adt hv hw hlenτ htypes hlen hfields ih =>
+      subst hv
+      subst hw
+      exact Values.borrowGraph_transport hlen ih
+  | cons hv hw hlenτ hcompat hlen hfields ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -230,6 +368,22 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
       (v.substLifetimes σ).zeroLoans = v.zeroLoans ∧
         (v.BorrowBound R → (v.substLifetimes σ).BorrowBound R))
     (t := v)
+  case resBorrow | cyclicResBorrow =>
+    intros
+    simp only [Value.substLifetimes]
+    exact ⟨rfl, id⟩
+  case activatedResLoan | activatedResBorrow =>
+    intros
+    simp only [Value.substLifetimes]
+    assumption
+  case resLoan =>
+    intro res ℓ a₀ α p c vis b₀ β f ts ih
+    simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
+  case cyclicResLoan =>
+    intro vis ℓ b₀ β f ts c ih
+    simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
+    exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   case lit => intros; simp only [Value.substLifetimes]; exact ⟨trivial, id⟩
   case mutLoan => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case cyclicMutLoan => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
@@ -347,6 +501,38 @@ theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     | tail hstep hlast ih => exact hlast.borrowBound @ih @htrans
   intro i v hlookup
   exact key h @hb hlookup
+
+/-- Metadata ending preserves the whole environment's counted graph. -/
+theorem Env.EndLifetimes.borrowDepAcyclic {D : BC.DeclCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.EndLifetimes D Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
+    Ω'.BorrowDepAcyclic := by
+  have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
+  have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) := h.borrowBound @hbase
+  intro ℓ n hcycle
+  exact hout.acyclic_of_origin hacyc hcycle
+
+/-- A single runtime ending step preserves counted acyclicity. -/
+theorem DirectReorgEnd.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : DirectReorgEnd D Δ Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
+    Ω'.BorrowDepAcyclic := by
+  have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
+  have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) :=
+    h.borrowBound @hbase (fun h₀ h₁ => .trans rfl h₀ h₁)
+  intro ℓ n hdep
+  exact hout.acyclic_of_origin hacyc hdep
+
+/-- The bound follows the complete runtime ending chain, not only endpoints. -/
+theorem ReorgEnd.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : ReorgEnd D Δ Γ Ω Ω') (hacyc : Ω.BorrowDepAcyclic) :
+    Ω'.BorrowDepAcyclic := by
+  have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
+  have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) :=
+    h.borrowBound @hbase (fun h₀ h₁ => .trans rfl h₀ h₁)
+  intro ℓ n hdep
+  exact hout.acyclic_of_origin hacyc hdep
 
 end BorrowCheck.LLBCA
 

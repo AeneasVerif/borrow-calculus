@@ -47,6 +47,11 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
      lets one sit below a copyable type — always at a dead lifetime, which
      `Value.AllFrozen` then refutes at the end. -/
   | .mutLoan α τ => LftDead Γ α ∧ Value.CopyableD Γ Δ τ
+  /- Reserved loans are not copyable. The relaxed future branch accounts only
+     for activation paths and is excluded by frozen future lifetimes. -/
+  | .resLoan _ _ _ β τ_f =>
+      LftDead Γ β ∧ τ_f.CopyableD Γ Δ
+  | .resBorrow .. => False
   | .mutBorrow .. => False
   | .box _ => False
   | .adt .. => False
@@ -144,10 +149,15 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
       intro hfrozen h
       simp only [Value.AllFrozen] at hfrozen
       exact absurd h.1 (hnd _ hfrozen.1)
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro hfrozen h
+      simp only [Value.AllFrozen] at hfrozen
+      exact absurd h.1 (hnd _ hfrozen.2.1)
+  | resBorrow _ _ _ _ _ _ => intro _ h; exact h.elim
   | mutBorrow _ _ _ _ _ => intro _ h; exact h.elim
   | box _ _ => intro _ h; exact h.elim
   | adt _ _ _ _ => intro _ h; exact h.elim
-  | cons _ _ _ _ _ _ _ => intro _ h; exact h.elim
+  | cons _ _ _ _ _ _ => intro _ h; exact h.elim
   | bot _ _ => intro _ h; exact h.elim
 
 /-! ### The backward transport
@@ -176,12 +186,32 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
+      subst he₀; subst he₁
+      exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
+  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+      intros
+      subst_vars
+      simp only [Value.CopyableD] at *
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ hc
+      subst he₀; subst he₁
+      exact hc
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ hd _ _ _ hc
+      subst he₀; subst he₁
+      exact hc
+  case fResLoan => intros; trivial
+  case fResBorrow => intros; trivial
   case refl =>
       intros
       rename_i he₀ _ hc
@@ -269,9 +299,8 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a *shared* subtyping.**
 
-The mirror of `Subtype.copyableD` for `SharedSubtype`. It is the simpler of the
-two: shared subtyping has no `SharedSubtype-Trans`, so there is no intermediate
-type to worry about, and the same three groups of rules close it.
+The mirror of `Subtype.copyableD` for `SharedSubtype`. Primitive shared
+transitivity composes the two backward induction hypotheses.
 
 `SharedSubtype-MutableLoan-Dead-Left` is the rule the `mutLoan` clause of
 `Value.CopyableD` was relaxed for: it supplies the `LftDead Γ α` the clause
@@ -289,15 +318,37 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
+      subst he₀; subst he₁
+      exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
+  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+      intros
+      subst_vars
+      simp only [Value.CopyableD] at *
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ _ _ _ _ hc
+      subst he₀; subst he₁
+      exact hc
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ hd _ _ _ hc
+      subst he₀; subst he₁
+      exact hc
   case refl =>
       intros
       rename_i he₀ _ hc
       subst he₀
       exact hc
+  case transRule =>
+      intros
+      rename_i ih₀ ih₁ hkill hc
+      exact ih₀ hkill (ih₁ hkill hc)
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/

@@ -901,7 +901,7 @@ theorem Env.dissolve_no_outer_cyclicMutLoan {allowDead : Bool}
       subst π₀
       cases vis_l with
       | true =>
-          /- `ToBc-MutLoan-Visible`: the value restored is a fake mutable loan,
+          /- `toBC`'s visible-ML case: the value restored is a fake mutable loan,
              which is not a cyclic mutable loan. -/
           have hinside :
               Read (Value.fakeMutLoan α_l v_f) []
@@ -1346,6 +1346,131 @@ pair rather than with a `<;> first | …` broadcast, per the repository's
 explicit-cases rule. The cross-kind pairs are contradictory because both reads
 pull back to the *same* path in `Ω`, where a value has one constructor. -/
 
+private theorem Value.nonreserved_loan_cases {v : Value} {ℓ : LoanId}
+    (hid : v.loanId = some ℓ) (hn : v.reservedDescriptor = none) :
+    (∃ vis a₀ a f ts, v = .mutLoan vis ℓ a₀ a f ts) ∨
+    (∃ vis a f ts, v = .cyclicMutLoan vis ℓ a f ts) ∨
+    (∃ vis a w, v = .shrLoan vis ℓ a w) := by
+  rcases Value.loanId_eq_some_iff.mp hid with h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr h)
+  · obtain ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ := h
+    cases hn
+  · obtain ⟨vis, b₀, b, f, ts, c, rfl⟩ := h
+    cases hn
+
+private theorem Value.nonreserved_borrow_cases {v : Value} {ℓ : LoanId}
+    (hid : v.mutBorrowId = some ℓ) (hn : v.reservedDescriptor = none) :
+    (∃ a₀ a p w, v = .mutBorrow ℓ a₀ a p w) ∨
+    (∃ a p c w, v = .cyclicMutBorrow ℓ a p c w) := by
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with h | h | h | h
+  · exact .inl h
+  · exact .inr h
+  · obtain ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ := h
+    cases hn
+  · obtain ⟨b₀, b, f, p, ts, rfl⟩ := h
+    cases hn
+
+private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path}
+    {ℓ₀ : LoanId} {β_b α_l : Option Lifetime} {τ_p τ_c : BC.Value}
+    {v_c v_f v v' : Value} {d : ReservedDescriptor}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hΛ : Ω.loanSet ⊆ Λ)
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
+    (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
+    (hs : d.Side true) (hr' : EnvRead Ω₂ π' v') (hid' : v'.loanId = some d.loan) :
+    π' = π := by
+  have hrecords := hlinks.returned_reservedRecords vis_l α_l
+  have hc := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  obtain ⟨q, w, d₀, hw, hd₀, hf, hl, _⟩ :=
+    Env.reservedReturn_origin hc hwb hwl hrecords hr hd
+  have hs₀ : d₀.Side true := by simpa only [ReservedDescriptor.Side, hf] using hs
+  have hid₀ : w.loanId = some d.loan := by
+    simpa [Value.reservedSideId, hl] using Value.reservedDescriptor_sideId hd₀ hs₀
+  have clash : ∀ {q' w'}, EnvRead Ω q' w' → w'.loanId = some d.loan →
+      w'.reservedDescriptor = none → False := by
+    intro q' w' hw' hi hn
+    have he := hwf.loanUnique hw hw' hid₀ hi
+    subst q'
+    have hv := hw.det hw'
+    rw [hv, hn] at hd₀
+    cases hd₀
+  rcases Value.loanId_eq_some_iff.mp hid' with
+    ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+  · obtain ⟨q', vis', a', ts', hw', _, _, _⟩ :=
+      Env.dissolve_mutLoanOrigin hb hwb hwl hlinks hr'
+    exact (clash hw' rfl rfl).elim
+  · obtain ⟨q', vis', a', ts', hw', _⟩ :=
+      Env.dissolve_cyclicMutLoanOrigin hb hwb hwl hlinks hr'
+    exact (clash hw' rfl rfl).elim
+  · rcases Env.dissolve_shrLoanOriginOrFresh hb hwb hwl hlinks hr' with
+      ⟨q', vis', a', c', hw', _⟩ | hnew
+    · exact (clash hw' rfl rfl).elim
+    · apply False.elim
+      apply hnew
+      apply hΛ
+      apply hw.loanSet_subset
+      rcases Value.loanId_eq_some_iff.mp hid₀ with
+        ⟨vis, a₀, a, f, ts, he⟩ | ⟨vis, a, f, ts, he⟩ | ⟨vis, a, c, he⟩ |
+        ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, he⟩ | ⟨vis, b₀, b, f, ts, c, he⟩
+      · simp [he, Value.loanSet, Value.loans]
+      · simp [he, Value.loanSet, Value.loans]
+      · simp [he, Value.loanSet, Value.loans]
+      · simp [he, Value.loanSet, Value.loans]
+      · simp [he, Value.loanSet, Value.loans]
+  · exact Env.reservedReturn_unique hwf true hc hwb hwl hrecords hr hr'
+      hd rfl hs (by simp [ReservedDescriptor.Side]) rfl
+  · exact Env.reservedReturn_unique hwf true hc hwb hwl hrecords hr hr'
+      hd rfl hs (by simp [ReservedDescriptor.Side]) rfl
+
+private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path}
+    {ℓ₀ : LoanId} {β_b α_l : Option Lifetime} {τ_p τ_c : BC.Value}
+    {v_c v_f v v' : Value} {d : ReservedDescriptor}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
+    (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
+    (hs : d.Side false) (hr' : EnvRead Ω₂ π' v') (hid' : v'.mutBorrowId = some d.loan) :
+    π' = π := by
+  have hrecords := hlinks.returned_reservedRecords vis_l α_l
+  have hc := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  obtain ⟨q, w, d₀, hw, hd₀, hf, hl, _⟩ :=
+    Env.reservedReturn_origin hc hwb hwl hrecords hr hd
+  have hs₀ : d₀.Side false := by simpa only [ReservedDescriptor.Side, hf] using hs
+  have hid₀ : w.mutBorrowId = some d.loan := by
+    simpa [Value.reservedSideId, hl] using Value.reservedDescriptor_sideId hd₀ hs₀
+  have clash : ∀ {q' w'}, EnvRead Ω q' w' → w'.mutBorrowId = some d.loan →
+      w'.reservedDescriptor = none → False := by
+    intro q' w' hw' hi hn
+    have he := hwf.borrowUnique hw hw' hid₀ hi
+    subst q'
+    have hv := hw.det hw'
+    rw [hv, hn] at hd₀
+    cases hd₀
+  rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+    ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, w, rfl⟩ |
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+  · obtain ⟨q', a₀', a', p', c', hw', _⟩ :=
+      Env.dissolve_mutBorrowOrigin hb hwb hwl hlinks hr'
+    exact (clash hw' rfl rfl).elim
+  · obtain ⟨q', a', p', c', w', hw', _⟩ :=
+      Env.dissolve_cyclicMutBorrowOrigin hb hwb hwl hlinks hr'
+    exact (clash hw' rfl rfl).elim
+  · exact Env.reservedReturn_unique hwf false hc hwb hwl hrecords hr hr'
+      hd rfl hs (by simp [ReservedDescriptor.Side]) rfl
+  · exact Env.reservedReturn_unique hwf false hc hwb hwl hrecords hr hr'
+      hd rfl hs (by simp [ReservedDescriptor.Side]) rfl
+
 theorem Env.dissolve_loanUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
@@ -1385,9 +1510,26 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
       Env.dissolve_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
     exact ⟨ρ₀, vis₀, δ, δs, hsource⟩
   intro π π' ℓ v v' hread hread' hid hid'
-  rcases Value.loanId_eq_some_iff.mp hid with
+  have hreserved : ∀ {ρ ρ' w w'}, EnvRead Ω₂ ρ w → EnvRead Ω₂ ρ' w' →
+      w.loanId = some ℓ → w'.loanId = some ℓ → w.reservedDescriptor ≠ none → ρ' = ρ := by
+    intro ρ ρ' w w' hr hr' hi hi' hn
+    rcases Value.loanId_eq_some_iff.mp hi with
+      ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+      ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    · exact (hn rfl).elim
+    · exact (hn rfl).elim
+    · exact (hn rfl).elim
+    · exact Env.dissolve_reservedLoan_compare hwf hΛ hborrow hwrite_b hwrite_l hlinks
+        hr rfl (by simp [ReservedDescriptor.Side]) hr' hi'
+    · exact Env.dissolve_reservedLoan_compare hwf hΛ hborrow hwrite_b hwrite_l hlinks
+        hr rfl (by simp [ReservedDescriptor.Side]) hr' hi'
+  by_cases hn : v.reservedDescriptor = none
+  case neg => exact hreserved hread hread' hid hid' hn
+  by_cases hn' : v'.reservedDescriptor = none
+  case neg => exact (hreserved hread' hread hid' hid hn').symm
+  rcases Value.nonreserved_loan_cases hid hn with
     ⟨vis, γ₀, γ, σ_f, σs, rfl⟩ | ⟨vis, γ, σ_f, σs, rfl⟩ | ⟨vis, γ, w, rfl⟩
-  · rcases Value.loanId_eq_some_iff.mp hid' with
+  · rcases Value.nonreserved_loan_cases hid' hn' with
       ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
         ⟨vis', γ', w', rfl⟩
     · exact Env.dissolve_mlUnique hwf hborrow hdisj
@@ -1412,7 +1554,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
         exact (hfresh' (hΛ
           (hsource.loanSet_subset
             (by simp [Value.loanSet, Value.loans])))).elim
-  · rcases Value.loanId_eq_some_iff.mp hid' with
+  · rcases Value.nonreserved_loan_cases hid' hn' with
       ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
         ⟨vis', γ', w', rfl⟩
     · obtain ⟨ρ₀, _, _, _, hsource⟩ := hcmlOrigin hread
@@ -1437,7 +1579,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
         exact (hfresh' (hΛ
           (hsource.loanSet_subset
             (by simp [Value.loanSet, Value.loans])))).elim
-  · rcases Value.loanId_eq_some_iff.mp hid' with
+  · rcases Value.nonreserved_loan_cases hid' hn' with
       ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
         ⟨vis', γ', w', rfl⟩
     · rcases Env.dissolve_shrLoanOriginOrFresh hborrow
@@ -1506,9 +1648,25 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
         hlinks hread
     exact ⟨ρ₀, δ, θ_p, θ_c, u, hsource⟩
   intro π π' ℓ v v' hread hread' hid hid'
-  rcases Value.mutBorrowId_eq_some_iff.mp hid with
+  have hreserved : ∀ {ρ ρ' w w'}, EnvRead Ω₂ ρ w → EnvRead Ω₂ ρ' w' →
+      w.mutBorrowId = some ℓ → w'.mutBorrowId = some ℓ → w.reservedDescriptor ≠ none → ρ' = ρ := by
+    intro ρ ρ' w w' hr hr' hi hi' hn
+    rcases Value.mutBorrowId_eq_some_iff.mp hi with
+      ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, w, rfl⟩ |
+      ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    · exact (hn rfl).elim
+    · exact (hn rfl).elim
+    · exact Env.dissolve_reservedBorrow_compare hwf hborrow hwrite_b hwrite_l hlinks
+        hr rfl (by simp [ReservedDescriptor.Side]) hr' hi'
+    · exact Env.dissolve_reservedBorrow_compare hwf hborrow hwrite_b hwrite_l hlinks
+        hr rfl (by simp [ReservedDescriptor.Side]) hr' hi'
+  by_cases hn : v.reservedDescriptor = none
+  case neg => exact hreserved hread hread' hid hid' hn
+  by_cases hn' : v'.reservedDescriptor = none
+  case neg => exact (hreserved hread' hread hid' hid hn').symm
+  rcases Value.nonreserved_borrow_cases hid hn with
     ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨γ, σ_p, σ_c, w, rfl⟩
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+  · rcases Value.nonreserved_borrow_cases hid' hn' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩
     · exact Env.dissolve_mbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hread hread'
@@ -1519,7 +1677,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       subst hpath
       have hvalue := EnvRead.det hsource hsource'
       simp at hvalue
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+  · rcases Value.nonreserved_borrow_cases hid' hn' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩
     · obtain ⟨ρ₀, _, _, _, _, hsource⟩ := hcmbOrigin hread
       obtain ⟨ρ₀', _, _, _, _, hsource'⟩ := hmbOrigin hread'
@@ -1621,18 +1779,12 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     hrelated.1.trans hfixedBorrow,
     BC.Subtype.trans hpromise hrelated.2⟩
 
-private theorem Value.dissolve_hasType_of_subtype_toBC {allowDead : Bool}
+private theorem Value.dissolve_hasType_of_subtype_toBC
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (hwf : ∃ Α' : BC.LftSet, v.WellFormed D Δ Γ Α' allowDead)
     (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
     (htype : HasType D Δ Γ Α w τ) :
     HasType D Δ Γ Α v τ := by
-  obtain ⟨Α', hwf⟩ := hwf
-  obtain ⟨σ, hto, hsubσ⟩ := htype
-  rw [hto.toBC_eq] at hsub
-  exact ⟨v.toBC,
-    ToBC.total (v := v) (Value.WellFormed.consIndexed _ hwf),
-    BC.Subtype.trans hsub hsubσ⟩
+  exact BC.Subtype.trans hsub htype
 
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
@@ -1658,8 +1810,6 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1704,8 +1854,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
       hborrow₀ hnotOuter
   exact ⟨π', δ', θ'_p, θ'_c, w_c, hborrow',
-    Value.dissolve_hasType_of_subtype_toBC
-      (Value.dissolve_retainedWf hbindingsWf₂ hborrow') hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
 
 theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1716,8 +1865,6 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1781,8 +1928,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
   injection hvalue with _ _ _ _ hv
   subst hv
   exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.dissolve_hasType_of_subtype_toBC
-      (Value.dissolve_retainedWf hbindingsWf₂ hborrow') hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/
 theorem Env.dissolve_noHardShrBorrow

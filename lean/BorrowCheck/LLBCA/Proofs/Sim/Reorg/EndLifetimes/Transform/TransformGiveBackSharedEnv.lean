@@ -37,11 +37,22 @@ structure Env.SharedTransform
     ∃ π' β τ'_p τ'_c v'_c,
       EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
       Value.SharedTransform D Δ Γ v_c v'_c
+  cyclicResLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      {f : BC.Value} {ts : List BC.Value} {current : Value},
+    EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts current) →
+    ∃ π' vis' β' ts' current',
+      EnvRead Ω' π' (.cyclicResLoan vis' ℓ β₀ β' f ts' current') ∧
+      Value.SharedTransform D Δ Γ current current'
 
 private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.SharedTransform D Δ Γ Ω Ω := {
+  cyclicResLoanTarget := by
+    intro π vis ℓ β₀ β f ts current hr
+    obtain ⟨Α, hc⟩ := hwf.wellFormed_read
+      (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    exact ⟨π, vis, β, ts, current, hr, .refl hc.to_allowDead⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     obtain ⟨Α, hwfInner⟩ :=
@@ -67,6 +78,11 @@ private theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
     (h₁₂ : Env.SharedTransform D Δ Γ Ω₁ Ω₂) :
     Env.SharedTransform D Δ Γ Ω₀ Ω₂ := {
+  cyclicResLoanTarget := by
+    intro π vis ℓ β₀ β f ts current hr
+    obtain ⟨π₁, vis₁, β₁, ts₁, c₁, hr₁, h₁⟩ := h₀₁.cyclicResLoanTarget hr
+    obtain ⟨π₂, vis₂, β₂, ts₂, c₂, hr₂, h₂⟩ := h₁₂.cyclicResLoanTarget hr₁
+    exact ⟨π₂, vis₂, β₂, ts₂, c₂, hr₂, h₁.trans h₂⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     obtain ⟨π₁, vis₁, β, inner₁, hread₁, hαβ, ht₀₁⟩ :=
@@ -154,6 +170,7 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                 have hold := Read.det hreadAtLoan hreadLoan
                 subst oldAtLoan
                 cases hwriteAtLoan with
+                | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
                 | @shrLoan sourceValue newValue targetValue
                     sourceInner targetInner visW k β P Pi
                     hsource hP htarget hinnerWrite =>
@@ -242,6 +259,7 @@ private theorem Write.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
       out = .cyclicMutBorrow ℓ β τ_p τ_c w' ∧
       Write v_c Pi new w' := by
   cases h with
+  | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hP _ => exact (hS hP).elim
   | var hsource _ _ _ => cases hsource
   | derefBox hsource _ _ _ => cases hsource
@@ -354,6 +372,82 @@ theorem EnvWrite.cyclicMutBorrowTarget_outside {Δ : TyVarCtx}
       (EnvWrite.read_disjoint hwrite hdisj).mpr hborrow,
       Value.SharedTransform.refl hsourceInnerWf.to_allowDead⟩
 
+private theorem Write.cyclicResLoan_inv
+    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
+    {current new out : Value} {S : PathElems}
+    (hw : Write (.cyclicResLoan vis ℓ β₀ β f ts current) S new out) (hn : S ≠ []) :
+    ∃ P c', S = PathElem.loan :: P ∧
+      out = .cyclicResLoan vis ℓ β₀ β f ts c' ∧ Write current P new c' := by
+  cases hw with
+  | base hp ht => exact (hn hp).elim
+  | cyclicResLoan hv hp ht hi =>
+      cases hv
+      exact ⟨_, _, hp, ht, hi⟩
+  | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv | derefBox hv
+  | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv | cyclicMutBorrow hv
+  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | fieldTuple hv | fieldAdt hv =>
+      cases hv
+
+theorem EnvWrite.cyclicResLoanTarget_outside {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {p q : Path} {old new : Value} {allowDead : Bool}
+    (hD : D.WellFormed)
+    (hwf : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ Γ ∅ allowDead)
+    (hchanged : EnvRead Ω p old) (hwrite : EnvWrite Ω p new Ω')
+    (hlocal : Value.SharedTransform D Δ Γ old new)
+    (htargetRootWf : ∀ {root target : Value}, Ω.lookup p.pos = some root →
+      Write root p.projs new target → ∃ Α : BC.LftSet, target.WellFormed D Δ Γ Α true)
+    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
+    {current : Value} (hloan : EnvRead Ω q (.cyclicResLoan vis ℓ β₀ β f ts current))
+    (hn : ¬ Path.IsPrefix p q) :
+    ∃ current', EnvRead Ω' q (.cyclicResLoan vis ℓ β₀ β f ts current') ∧
+      Value.SharedTransform D Δ Γ current current' := by
+  obtain ⟨Α_s, hsource⟩ := Env.wellFormed_read_of_bindings hwf
+    (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+  by_cases hp : Path.IsPrefix q p
+  · obtain ⟨S, hS⟩ := hp.2
+    have hne : S ≠ [] := by
+      rintro rfl
+      simp only [List.append_nil] at hS
+      exact hn ⟨hp.1.symm, hS ▸ List.prefix_rfl⟩
+    have he : p = ⟨q.pos, q.projs ++ S⟩ := by
+      have hpos := hp.1.symm
+      cases p
+      simp_all
+    subst p
+    have hq : (⟨q.pos, q.projs⟩ : Path) = q := by cases q; rfl
+    obtain ⟨w, w', hr, hw, hw₀⟩ := EnvWrite.split hwrite
+    rw [hq] at hr hw₀
+    have hew := hr.det hloan
+    subst w
+    obtain ⟨mid, hmid, htail⟩ := hchanged.split
+    rw [hq] at hmid
+    have hem := hmid.det hloan
+    subst mid
+    obtain ⟨P, current', hP, hout, hinner⟩ := hw.cyclicResLoan_inv hne
+    subst S
+    subst w'
+    have hi : Read current P old := htail.after_child rfl
+    have htarget : ∃ Α : BC.LftSet, current'.WellFormed D Δ Γ Α true := by
+      cases hw₀ with
+      | @base root root' hl hw' hΩ =>
+          have hroot : Read root q.projs (.cyclicResLoan vis ℓ β₀ β f ts current) := by
+            cases hr with
+            | base hl' hr' =>
+                have he := Option.some.inj (hl.symm.trans hl')
+                subst root
+                exact hr'
+          obtain ⟨Α, hwf'⟩ := htargetRootWf hl
+            (Write.append hroot (.cyclicResLoan rfl rfl rfl hinner) hw')
+          exact hwf'.read ((Write.readback hw').append
+            (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    obtain ⟨Α_t, htarget⟩ := htarget
+    refine ⟨current', ?_, Value.sharedTransform_write hD
+      (hsource.to_allowDead.mono_alpha Finset.subset_union_left)
+      (htarget.mono_alpha Finset.subset_union_right) hi hinner hlocal⟩
+    simpa using hw₀.read_append.mpr (Read.base rfl rfl)
+  · exact ⟨current, (hwrite.read_disjoint ⟨hn, hp⟩).mpr hloan,
+      .refl hsource.to_allowDead⟩
+
 theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -394,6 +488,32 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         (if vis_l then Value.fakeMutLoan β target else target) out →
       ∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true) :
     Env.SharedTransform D Δ Γ Ω Ω₂ := {
+  cyclicResLoanTarget := by
+    intro π vis ℓ β₀ β_l f ts current hr
+    by_cases hp : Path.IsPrefix π_b π
+    · have hn : π ≠ π_b := by
+        intro he
+        subst π
+        have hv := hborrow.det hr
+        cases hv
+      obtain ⟨P, hpath, hi⟩ := hborrow.mutBorrow_prefix_inner hr hp hn
+      obtain ⟨Q, vis', β', ts', ht⟩ := hlinks.cyclicResLoanTarget hi
+      obtain ⟨Α, hc⟩ := hwf.wellFormed_read
+        (hborrow.append (.derefMutBorrow rfl rfl
+          (hi.append (.cyclicResLoan rfl rfl (.base rfl rfl)))))
+      exact ⟨π_l ++ (if vis_l then PathElem.loan :: Q else Q), vis', β', ts', current,
+        hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
+        .refl hc.to_allowDead⟩
+    · obtain ⟨c₁, hr₁, h₁⟩ := hwrite_b.cyclicResLoanTarget_outside
+        hwf.declsWf hwf.bindingsWf hborrow hborrowTransform htargetRootWf_b hr hp
+      have hl₁ := (hwrite_b.read_disjoint hdisj.symm).mpr hloan
+      have hn : ¬ Path.IsPrefix π_l π := by
+        intro hp
+        have hv := (hl₁.mutLoan_prefix_eq hr₁ hp).2
+        cases hv
+      obtain ⟨c₂, hr₂, h₂⟩ := hwrite_l.cyclicResLoanTarget_outside
+        hwf.declsWf hwf₁ hl₁ hloanTransform htargetRootWf_l hr₁ hn
+      exact ⟨π, vis, β_l, ts, c₂, hr₂, h₁.trans h₂⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     by_cases hprefix : Path.IsPrefix π_b π
@@ -496,10 +616,20 @@ def Env.AllShrBorrowFixedLive
     EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
     BC.LftLive Γ α₀
 
-private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
+private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (htransform : Env.SharedTransform D Δ Γ Ω Ω')
+    (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
+      UsableSharedLifetime Γ α →
+      ∃ π' vis' β inner', EnvRead Ω' π' (.shrLoan vis' ℓ β inner') ∧
+        BC.LftLe Γ α β ∧ Value.SharedTransform D Δ Γ inner inner')
+    (hCyclicBorrow : ∀ {π ℓ α p c inner}, EnvRead Ω π (.cyclicMutBorrow ℓ α p c inner) →
+      ∃ π' β p' c' inner', EnvRead Ω' π' (.cyclicMutBorrow ℓ β p' c' inner') ∧
+        Value.SharedTransform D Δ Γ inner inner')
+    (hReservedLoan : ∀ {π vis ℓ β₀ β f ts inner},
+      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts inner) → BC.LftLive Γ β₀ →
+      ∃ π' vis' β' ts' inner', EnvRead Ω' π' (.cyclicResLoan vis' ℓ β₀ β' f ts' inner') ∧
+        Value.SharedTransform D Δ Γ inner inner')
     {π π_out ρ : Path} {v out : Value}
     {P : Projs} {δ : Lifetime}
     (hpe : PlaceEval Γ Ω π v P (.deref δ) out π_out)
@@ -515,6 +645,39 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ pre' with
+  | enterReservedLoan hv hk hi ih =>
+      subst hv
+      obtain ⟨out', π', he, hp⟩ := ih
+        (hroot.append (.resLoan rfl rfl (.base rfl rfl))) (pre' ++ [PathElem.loan]) hcapa
+      exact ⟨out', π', .enterReservedLoan rfl hk he, hp⟩
+  | enterActivatedResLoan hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, hp⟩ := ih
+        (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) (pre' ++ [PathElem.loan]) hcapa
+      exact ⟨out', π', .enterActivatedResLoan rfl he, hp⟩
+  | enterActivatedResBorrow hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, hp⟩ := ih
+        (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) (pre' ++ [PathElem.loan]) hcapa
+      exact ⟨out', π', .enterActivatedResBorrow rfl he, hp⟩
+  | cyclicResBorrow hv hP hk hl hi ih =>
+      subst hv
+      subst hcapa
+      obtain ⟨π_l', vis', β', ts', current', hl', ht⟩ := hReservedLoan hl (by
+        rcases hk with hm | hi | hn | ⟨γ, hcap, hle⟩
+        · cases hm
+        · cases hi
+        · cases hn
+        · cases hcap
+          exact hle.live hδ)
+      obtain ⟨mid, π_mid, he₀, hp₀⟩ := ih
+        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) (π_l' ++ [PathElem.loan]) rfl
+      obtain ⟨out', π', he₁, hp₁⟩ := ht.placeDeref hδ he₀
+      refine ⟨out', π', .cyclicResBorrow rfl hP hk hl' he₁, ?_⟩
+      intro Α hw
+      obtain ⟨⟨Α_mid, hw_mid⟩, hv₀⟩ := hp₀ hw
+      obtain ⟨hw_out, hv₁⟩ := hp₁ hw_mid
+      exact ⟨hw_out, fun hv => hv₁ (hv₀ hv)⟩
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
         fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
@@ -569,7 +732,7 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
         ⟨α₀, hα₀Live, hα₀β₀⟩
       obtain ⟨π_l', vis', γ, v_l', hloan',
           hβγ, hvalueTransform⟩ :=
-        htransform.sharedLoanTarget hloan₀ husable
+        hSharedLoan hloan₀ husable
       have hrootLoan := hloan₀.append
         (.shrLoan rfl rfl (.base rfl rfl))
       obtain ⟨mid, π_mid, hmid, hpres₀⟩ :=
@@ -634,7 +797,7 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
       subst hsource
       subst hcapa
       obtain ⟨π_b', β', σ_p, σ_c, v'_c, hborrow', hvalueTransform⟩ :=
-        htransform.cyclicMutBorrowTarget hborrow
+        hCyclicBorrow hborrow
       have hrootBorrow := hborrow.append
         (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       obtain ⟨mid, π_mid, hmid, hpres₀⟩ :=
@@ -675,9 +838,23 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
         ih hroot' (pre' ++ [PathElem.field _]) hcapa
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hpres⟩
-theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
+/-- Shared lookup replay only needs a retained CRL target when its real
+    lifetime is live: the actual live dereference observer supplies that fact. -/
+theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
-    (htransform : Env.SharedTransform D Δ Γ Ω Ω')
+    (hSharedLoan : ∀ {π vis ℓ α inner}, EnvRead Ω π (.shrLoan vis ℓ α inner) →
+      UsableSharedLifetime Γ α →
+      ∃ π' vis' β inner', EnvRead Ω' π' (.shrLoan vis' ℓ β inner') ∧
+        BC.LftLe Γ α β ∧ Value.SharedTransform D Δ Γ inner inner')
+    (hCyclicBorrow : ∀ {π ℓ α p c inner}, EnvRead Ω π (.cyclicMutBorrow ℓ α p c inner) →
+      ∃ π' β p' c' inner', EnvRead Ω' π' (.cyclicMutBorrow ℓ β p' c' inner') ∧
+        Value.SharedTransform D Δ Γ inner inner')
+    (hReservedLoan : ∀ {π vis ℓ β₀ β f ts inner},
+      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts inner) → BC.LftLive Γ β₀ →
+      ∃ π' vis' β' ts' inner', EnvRead Ω' π' (.cyclicResLoan vis' ℓ β₀ β' f ts' inner') ∧
+        Value.SharedTransform D Δ Γ inner inner')
+    (hSharedBorrow : ∀ {π ℓ P α₀ τ₀ β τ'}, EnvRead Ω' π (.shrBorrow ℓ P α₀ τ₀ β τ') →
+      ∃ π₀ α τ, EnvRead Ω π₀ (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -698,19 +875,18 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
           v_l' P (.deref α₀) v_a' π_a' ∧
         SharedSubtypeVT D Δ Γ v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
-  obtain ⟨π_b, α, τ, hborrow, hα'α, hττ'⟩ :=
-    htransform.sharedBorrowOrigin hborrow'
+  obtain ⟨π_b, α, τ, hborrow⟩ := hSharedBorrow hborrow'
   obtain ⟨π_l, π_a, vis, β, v_l, v_a,
       hloan, hα₀β, hpe, hshared⟩ :=
     hwf.sbToSl hborrow
   have husable : UsableSharedLifetime Γ β :=
     ⟨α₀, hlive hborrow hborrow', hα₀β⟩
   obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, hvalueTransform⟩ :=
-    htransform.sharedLoanTarget hloan husable
+    hSharedLoan hloan husable
   have hrootLoan := hloan.append
     (.shrLoan rfl rfl (.base rfl rfl))
   obtain ⟨mid, π_mid, hmid, hpres₀⟩ :=
-    hpe.retargetSharedEnv hwf htransform
+    hpe.retargetSharedEnv_live hwf hSharedLoan hCyclicBorrow hReservedLoan
         hrootLoan (hlive hborrow hborrow')
         (π_l' ++ [PathElem.loan])
   obtain ⟨v_a', π_a', hpe', hpres₁⟩ :=
@@ -723,6 +899,33 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
   exact ⟨π_l', π_a', vis', γ, v_l', v_a',
     hloan', .trans hα₀β hβγ,
     hpe', hviews₁ (hviews₀ hshared)⟩
+
+theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    (htransform : Env.SharedTransform D Δ Γ Ω Ω')
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hlive : ∀ {π π' : Path} {ℓ : LoanId} {P : Projs}
+      {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α α' : Option Lifetime} {τ τ' : BC.Value},
+      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω' π' (.shrBorrow ℓ P α₀ τ₀ α' τ') →
+      BC.LftLive Γ α₀) :
+    ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
+      {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α' : Option Lifetime} {τ' : BC.Value},
+      EnvRead Ω' π_b' (.shrBorrow ℓ P α₀ τ₀ α' τ') →
+      ∃ (π_l' π_a' : Path) (vis' : Bool) (β' : Option Lifetime)
+        (v_l' v_a' : Value),
+        EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
+        BC.LftLe Γ (some α₀) β' ∧
+        PlaceEval Γ Ω' (π_l' ++ [PathElem.loan]) v_l' P (.deref α₀) v_a' π_a' ∧
+        SharedSubtypeVT D Δ Γ v_a' τ₀ := by
+  intro π_b' ℓ P α₀ τ₀ α' τ' hr
+  apply Env.sbToSl_of_live_targets htransform.sharedLoanTarget htransform.cyclicMutBorrowTarget
+    (fun hr _ => htransform.cyclicResLoanTarget hr) ?_ hwf hlive hr
+  intro π k Q a₀ initial β current hread
+  obtain ⟨π₀, α, τ, hs, hle, hsub⟩ := htransform.sharedBorrowOrigin hread
+  exact ⟨π₀, α, τ, hs⟩
 
 end BorrowCheck.LLBCA
 

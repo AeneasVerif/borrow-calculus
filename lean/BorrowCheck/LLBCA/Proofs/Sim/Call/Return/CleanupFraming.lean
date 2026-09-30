@@ -22,9 +22,11 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Ω'.outFrames = Ω.outFrames := by
-  have hkeep : ∀ a ∈ Γ₀.frozen, BC.LftLive (Γ.killSet Alpha) a :=
-    fun _ ha => hinv.group.frozen_live (hf ha)
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
+  have hcBatch : ∀ {π name payload},
+      EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
+    endHardShrBorrows_payload_property hinv.wellFormed
+      (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   have hbatchFrame := batch_outer_eq (ending_outer_allValid hinv.group hinv.outerFrozen)
   have hbatchClosed :
       ∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames.bindings,
@@ -32,14 +34,17 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [hbatchFrame]
     exact closedCycles_outer_bindings hclosed
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
-  have hvhard := checked_cleanup_var_frozen hkeep hvbatch hhard
+  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch) hhard
+  have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
-    simpleEndRun_framed hf hihard hshard hnohard hvhard
+    simpleEndRun_framed hihard hshard hnohard hvhard
+  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+    (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosedc⟩ :=
-    Env.dissolveRun_checked hie hse hhe
-  have hvc := checked_cleanup_var_frozen hkeep hve hcyclic
+    Env.dissolveRun_checked hie hse hhe simpleProps.1
+  have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, hsf, hhf, hnf, hvf⟩ :=
-    simpleEndRun_framed hf hic hsc hhc hvc
+    simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosedc hsimple₂
   have hchecked := hhard.trans
     ((hsimple.checked hihard hshard).trans

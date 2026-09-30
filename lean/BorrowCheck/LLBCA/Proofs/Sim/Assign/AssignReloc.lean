@@ -16,7 +16,7 @@ def HeadSwapCorr (source target : Path) : Prop :=
   (∃ i Q, source = ⟨i + 2, Q⟩ ∧
     target = ⟨i + 2, Q⟩)
 
-private theorem HeadSwapCorr.symm {source target : Path}
+theorem HeadSwapCorr.symm {source target : Path}
     (h : HeadSwapCorr source target) :
     HeadSwapCorr target source := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -25,7 +25,7 @@ private theorem HeadSwapCorr.symm {source target : Path}
   · exact Or.inl ⟨Q, rfl, rfl⟩
   · exact Or.inr (Or.inr ⟨i, Q, rfl, rfl⟩)
 
-private theorem HeadSwapCorr.append {source target : Path}
+theorem HeadSwapCorr.append {source target : Path}
     (h : HeadSwapCorr source target) (e : PathElem) :
     HeadSwapCorr (source ++ [e]) (target ++ [e]) := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -55,13 +55,13 @@ private theorem headSwapCorr_disjoint
       hdisjoint.2
         (headSwapCorr_prefix h₁.symm h₀.symm h)⟩
 
-private theorem headSwapCorr_inj {source target₀ target₁ : Path}
+theorem headSwapCorr_inj {source target₀ target₁ : Path}
     (h₀ : HeadSwapCorr source target₀)
     (h₁ : HeadSwapCorr source target₁) :
     target₀ = target₁ := by
   grind [HeadSwapCorr]
 
-private theorem envRead_swap_heads {a b r : Value} {Ω : Env}
+theorem envRead_swap_heads {a b r : Value} {Ω : Env}
     {source : Path}
     (hread :
       EnvRead (Env.consAnon a (Env.consAnon b Ω))
@@ -109,6 +109,19 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         (Env.consAnon b (Env.consAnon a Ω))
         target v P capa out targetOut := by
   induction hpe generalizing target with
+  | enterReservedLoan hv hk hi ih =>
+      obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
+      exact ⟨out, hc, .enterReservedLoan hv hk hp⟩
+  | enterActivatedResLoan hv hi ih =>
+      obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
+      exact ⟨out, hc, .enterActivatedResLoan hv hp⟩
+  | enterActivatedResBorrow hv hi ih =>
+      obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
+      exact ⟨out, hc, .enterActivatedResBorrow hv hp⟩
+  | cyclicResBorrow hv hP hk hl hi ih =>
+      obtain ⟨targetLoan, hcorrLoan, hl'⟩ := envRead_swap_heads hl
+      obtain ⟨out, hc, hp⟩ := ih (hcorrLoan.append .loan)
+      exact ⟨out, hc, .cyclicResBorrow hv hP hk hl' hp⟩
   | base hP hv =>
       exact ⟨target, hcorr, .base hP hv⟩
   | derefBox hv hP hinner ih =>
@@ -193,6 +206,10 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
         (Env.consAnon a (Env.consAnon b Ω))) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon b (Env.consAnon a Ω)) := by
+  have hreserved : (Env.consAnon b (Env.consAnon a Ω)).ReservedPairs D Δ Γ :=
+    hwf.toWellFormed.reservedPairs.relocate
+      (fun _ hr => by obtain ⟨π, hc, hπ⟩ := envRead_swap_heads hr; exact ⟨π, hπ⟩)
+      (fun _ hr => by obtain ⟨π, hc, hπ⟩ := envRead_swap_heads hr; exact ⟨π, hπ⟩)
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -201,6 +218,10 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     mbToMl := ?_
     cmlToCmb := ?_
     cmbToCml := ?_
+    rlToRb := hreserved.rlToRb
+    rbToRl := hreserved.rbToRl
+    crlToCrb := hreserved.crlToCrb
+    crbToCrl := hreserved.crbToCrl
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -320,6 +341,11 @@ private theorem PlaceEval.consAnon_to_pushAnon
     PlaceEval Γ (Ω.pushAnon head)
       π v P capa out π' := by
   induction hpe with
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk ih
+  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv ih
+  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv ih
+  | cyclicResBorrow hv hP hk hl hi ih =>
+      exact .cyclicResBorrow hv hP hk hl.consAnon_to_pushAnon ih
   | base hP hv => exact .base hP hv
   | derefBox hv hP hinner ih => exact .derefBox hv hP ih
   | derefMutBorrow hv hP hallow hinner ih =>
@@ -355,6 +381,10 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     (hwf :
       Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Ω.pushAnon v) := by
+  have hreserved : (Ω.pushAnon v).ReservedPairs D Δ Γ :=
+    hwf.toWellFormed.reservedPairs.relocate
+      (fun _ hr => ⟨_, hr.pushAnon_to_consAnon⟩)
+      (fun _ hr => ⟨_, hr.consAnon_to_pushAnon⟩)
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -363,6 +393,10 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     mbToMl := ?_
     cmlToCmb := ?_
     cmbToCml := ?_
+    rlToRb := hreserved.rlToRb
+    rbToRl := hreserved.rbToRl
+    crlToCrb := hreserved.crlToCrb
+    crbToCrl := hreserved.crbToCrl
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -437,7 +471,7 @@ theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     exact hv
   · exact hdrop htail hAnon
 
-private theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
+theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
     {σ σ' ρ : Path}
     (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
     σ = σ' := by
@@ -488,7 +522,9 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
     (hread' : EnvRead (Env.consAnon v (Ω.update i w')) σ' r)
     (hunderPos : ρ.pos = i) (Q : PathElems)
-    (hunderProjs : ρ.projs = Pi ++ Q) :
+    (hunderProjs : ρ.projs = Pi ++ Q)
+    (hres : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
     Path.Disjoint σ ρ := by
   obtain ⟨j, L⟩ := σ
   obtain ⟨k, R⟩ := ρ
@@ -516,13 +552,15 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨x, τ, hx⟩ |
           ⟨vs, hx⟩ |
           ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
-          ⟨α, x, hx⟩
+          ⟨α, x, hx⟩ |
+          ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
         · exact absurd hx (hnd.2.2.2.1 vs)
         · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
+        · exact hres ℓ a₀ a p c vis b₀ b f ts hx
   simp only [Path.Disjoint, Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
@@ -564,7 +602,11 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
     (hrel₂ : Relocated i Pi σ₂ σ₂')
     (h₁' : EnvRead (Env.consAnon v (Ω.update i w')) σ₁' r₁)
     (h₂' : EnvRead (Env.consAnon v (Ω.update i w')) σ₂' r₂)
-    (hdisjoint : Path.Disjoint σ₁' σ₂') :
+    (hdisjoint : Path.Disjoint σ₁' σ₂')
+    (hres₁ : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r₁ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)
+    (hres₂ : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r₂ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
     Path.Disjoint σ₁ σ₂ := by
   rcases hrel₁ with hs₁ | ⟨hi₁, Q₁, hP₁, hρ₁⟩
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, -⟩
@@ -572,10 +614,10 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
       subst hs₂
       simpa [Path.Disjoint, Path.IsPrefix] using hdisjoint
     · exact reloc_shift_under_disj hlook hread_v hwrite
-        hnd₁ hnotBot₁ h₁ hs₁ h₁' hi₂ Q₂ hP₂
+        hnd₁ hnotBot₁ h₁ hs₁ h₁' hi₂ Q₂ hP₂ hres₁
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, hρ₂⟩
     · have hd := reloc_shift_under_disj hlook hread_v hwrite
-        hnd₂ hnotBot₂ h₂ hs₂ h₂' hi₁ Q₁ hP₁
+        hnd₂ hnotBot₂ h₂ hs₂ h₂' hi₁ Q₁ hP₁ hres₂
       exact ⟨hd.2, hd.1⟩
     · obtain ⟨p₁, P₁⟩ := σ₁
       obtain ⟨p₂, P₂⟩ := σ₂
@@ -594,6 +636,46 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
     (h₂ : Write w P n₂ out₂) :
     Write out₁ P n₂ out₂ := by
   induction h₁ generalizing out₂ n₂ with
+  | resLoan he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | resLoan he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .resLoan rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | cyclicResLoan he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | cyclicResLoan he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .cyclicResLoan rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | activatedResLoan he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | activatedResLoan he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .activatedResLoan rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
+  | activatedResBorrow he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | activatedResBorrow he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .activatedResBorrow rfl hP hout₂ (ih hw₂)
+      | _ => simp_all
   | base hP hout =>
       subst hP
       subst hout
@@ -780,6 +862,15 @@ theorem MutRead.write_new {w old new out : Value}
           subst eP
           exact MutRead.fakeMutLoan hout hP (ih hw₂)
       | _ => simp_all
+  | resLoan he hP _ ih =>
+      subst he
+      cases hwrite with
+      | resLoan he₂ hP₂ hout hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact MutRead.resLoan hout hP (ih hw₂)
+      | _ => simp_all
   | virtualBottom he hP _ ih =>
       subst he
       cases hwrite with
@@ -825,7 +916,7 @@ theorem MutRead.write_new {w old new out : Value}
             simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
-private theorem MutRead.write_self {w old : Value} {P : PathElems}
+theorem MutRead.write_self {w old : Value} {P : PathElems}
     (hread : MutRead w P old) :
     Write w P old w := by
   induction hread with
@@ -842,6 +933,9 @@ private theorem MutRead.write_self {w old : Value} {P : PathElems}
   | fakeMutLoan he hP _ ih =>
       subst he
       exact Write.fakeMutLoan rfl hP rfl ih
+  | resLoan he hP _ ih =>
+      subst he
+      exact Write.resLoan rfl hP rfl ih
   | virtualBottom he hP _ ih =>
       subst he
       exact Write.bot rfl hP rfl ih
@@ -891,7 +985,7 @@ private theorem list_forall_restore {P : Value → Prop}
           · exact hall _ (Or.inl rfl)
           · exact ih hget (fun r hr => hall r (Or.inr hr)) q hq
 
-private theorem update_forall_restore {P : Value → Prop}
+theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : Binder} {w w' : Value}
     (hget : Ω.bindings[i]? = some (b, w))
     (hall : ∀ q ∈ (Ω.update i w').bindings, P q.2)
@@ -900,7 +994,7 @@ private theorem update_forall_restore {P : Value → Prop}
   rw [Env.bindings_update Ω i w' hget] at hall
   exact list_forall_restore hget hall hw
 
-private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
     {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
@@ -914,6 +1008,19 @@ private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     ∃ σ', Relocated i Pi σ' ρ' ∧
       PlaceEval Γ Ω σ u P k u' σ' := by
   induction h generalizing σ with
+  | enterReservedLoan hv hk hi ih =>
+      obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
+      exact ⟨σ', hr, .enterReservedLoan hv hk hp⟩
+  | enterActivatedResLoan hv hi ih =>
+      obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
+      exact ⟨σ', hr, .enterActivatedResLoan hv hp⟩
+  | enterActivatedResBorrow hv hi ih =>
+      obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
+      exact ⟨σ', hr, .enterActivatedResBorrow hv hp⟩
+  | cyclicResBorrow hv hP hk hl hi ih =>
+      obtain ⟨σ_l, hr_l, hl'⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl
+      obtain ⟨σ', hr, hp⟩ := ih (hr_l.append .loan)
+      exact ⟨σ', hr, .cyclicResBorrow hv hP hk hl' hp⟩
   | base hP hu =>
       exact ⟨σ, hrel, .base hP hu⟩
   | derefBox hu hP _ ih =>
@@ -990,9 +1097,8 @@ private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
       exact ⟨σ', hrel',
         .fieldAdt hu hlookup hP hpe⟩
 
-/-- Push a loan read (mutable, cyclic mutable or shared) forward into the
-    relocated environment. A loan value is a leaf, so it can never be an
-    ancestor of the moved-out region and `reloc_out_simple` applies. -/
+/-- Loan heads exclude the ordinary mutable-spine constructors; pending
+    reserved loans are handled separately because their currents may change. -/
 private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) :
     (∀ x, r ≠ .box x) ∧
@@ -1001,9 +1107,16 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ vs, r ≠ .tuple vs) ∧
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
-  cases r <;> simp_all [Value.loanId]
+  rcases Value.loanId_eq_some_iff.mp h with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩ |
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+  · simp
+  · simp
+  · simp
+  · simp
+  · simp
 
-private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
+theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
@@ -1011,14 +1124,30 @@ private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
     (hid : r.loanId = some ℓ)
     (hread : EnvRead Ω source r) :
-    ∃ target, Relocated i Pi source target ∧
-      EnvRead (Env.consAnon v Ω') target r :=
-  reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' hid) hread
+    ∃ target after, Relocated i Pi source target ∧
+      EnvRead (Env.consAnon v Ω') target after ∧ after.loanId = some ℓ := by
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, c, rfl⟩ |
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+  · obtain ⟨target, hrel, ht⟩ :=
+      reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
+    exact ⟨target, _, hrel, ht, rfl⟩
+  · obtain ⟨target, hrel, ht⟩ :=
+      reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
+    exact ⟨target, _, hrel, ht, rfl⟩
+  · obtain ⟨target, hrel, ht⟩ :=
+      reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
+    exact ⟨target, _, hrel, ht, rfl⟩
+  · obtain ⟨target, current, hrel, ht⟩ := reloc_out_resLoan hlook hreadV hwrite hread
+    exact ⟨target, _, hrel, ht, rfl⟩
+  · obtain ⟨target, hrel, ht⟩ :=
+      reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
+    exact ⟨target, _, hrel, ht, rfl⟩
 
 /-- Push a mutable-borrow read (ordinary or cyclic) forward into the relocated
     environment. An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
-private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
+theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
@@ -1030,9 +1159,16 @@ private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
       EnvRead (Env.consAnon v Ω') target r' ∧
       r'.mutBorrowId = some ℓ := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w₀, rfl⟩ | ⟨β, τ_p, τ_c, w₀, rfl⟩
+    ⟨α₀, α, τ_p, w₀, rfl⟩ | ⟨β, τ_p, τ_c, w₀, rfl⟩ |
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
   · obtain ⟨target, current', hrel, htgt⟩ :=
       reloc_out_mutBorrow hlook hreadV hwrite hread
+    exact ⟨target, _, hrel, htgt, rfl⟩
+  · obtain ⟨target, hrel, htgt⟩ :=
+      reloc_out_simple hlook hreadV hwrite (by simp) hread
+    exact ⟨target, _, hrel, htgt, rfl⟩
+  · obtain ⟨target, hrel, htgt⟩ :=
+      reloc_out_simple hlook hreadV hwrite (by simp) hread
     exact ⟨target, _, hrel, htgt, rfl⟩
   · obtain ⟨target, hrel, htgt⟩ :=
       reloc_out_simple hlook hreadV hwrite
@@ -1045,7 +1181,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
-    (hto : ToBC v τ_v)
+    (hto : v.toBC = τ_v)
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : PathElem.bot ∉ Pi)
@@ -1114,7 +1250,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       MutRead w' Pi (.bot none τ_h) :=
     hread_v.write_new hwrite
   have hvShape : v.toBC.shape = τ_h.shape :=
-    (congrArg BC.Value.shape hto.toBC_eq).trans
+    (congrArg BC.Value.shape hto).trans
       hshape.symm
   have hwf_w : w.WellFormed D Δ Γ ∅ :=
     Value.WellFormed.write_pres hwf_w' hreverse
@@ -1145,6 +1281,30 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     mbToMl := ?_
     cmlToCmb := ?_
     cmbToCml := ?_
+    rlToRb := by
+      intro π res vis k a₀ b₀ b a p f ts c hr
+      obtain ⟨π', c', hπ, hr'⟩ := reloc_out_resLoan hlook hread_v hwr' hr
+      obtain ⟨ρ', res_b, ab, bb, pb, fb, tsb, hb', hp, hf⟩ := hwf.rlToRb hr'
+      obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
+      exact ⟨ρ, res_b, ab, bb, pb, fb, tsb, hb, hp, hf⟩
+    rbToRl := by
+      intro π res_b k a₀ a b₀ b p f ts hr
+      obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨ρ', res, vis, al, bl, pl, fl, tsl, c, hl', hp, hf⟩ := hwf.rbToRl hr'
+      obtain ⟨ρ, c', hρ, hl⟩ := reloc_in_resLoan hlook hread_v hwrite hl'
+      exact ⟨ρ, res, vis, al, bl, pl, fl, tsl, c', hl, hp, hf⟩
+    crlToCrb := by
+      intro π vis k b₀ b f ts c hr
+      obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨ρ', bb, fb, p, tsb, hb', ht, hf⟩ := hwf.crlToCrb hr'
+      obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
+      exact ⟨ρ, bb, fb, p, tsb, hb, ht, hf⟩
+    crbToCrl := by
+      intro π k b₀ b f p ts hr
+      obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨ρ', vis, bl, fl, tsl, c, hl', ht, hf⟩ := hwf.crbToCrl hr'
+      obtain ⟨ρ, hρ, hl⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl'
+      exact ⟨ρ, vis, bl, fl, tsl, c, hl, ht, hf⟩
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1195,11 +1355,11 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan'
     exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
   · intro π₀ π₁ ℓ r₀ r₁ hread₀ hread₁ hid₀ hid₁
-    obtain ⟨ρ₀, hrel₀, htarget₀⟩ :=
+    obtain ⟨ρ₀, r'₀, hrel₀, htarget₀, hid'₀⟩ :=
       reloc_out_loan hlook hread_v hwr' hid₀ hread₀
-    obtain ⟨ρ₁, hrel₁, htarget₁⟩ :=
+    obtain ⟨ρ₁, r'₁, hrel₁, htarget₁, hid'₁⟩ :=
       reloc_out_loan hlook hread_v hwr' hid₁ hread₁
-    have heq := hwf.loanUnique htarget₀ htarget₁ hid₀ hid₁
+    have heq := hwf.loanUnique htarget₀ htarget₁ hid'₀ hid'₁
     subst ρ₁
     exact (hrel₀.source_inj hrel₁).symm
   · intro π₀ π₁ ℓ r₀ r₁ hread₀ hread₁ hid₀ hid₁

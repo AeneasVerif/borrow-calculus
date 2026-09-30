@@ -123,7 +123,7 @@ theorem InitialViews.borrowRecognizer
     {v w : Value} (h : InitialViews D Δ Γ v w) :
     Option.Rel (fun x y : LoanId × Value =>
       x.1 = y.1 ∧ InitialViews D Δ Γ x.2 y.2)
-      v.toMutOrCyclicBorrow w.toMutOrCyclicBorrow := by
+      v.toBorrowCurrent w.toBorrowCurrent := by
   unfold InitialViews at h
   split at h
   case h_4 =>
@@ -132,22 +132,25 @@ theorem InitialViews.borrowRecognizer
   case h_6 =>
       have hid := congrArg Prod.fst h.1
       exact .some ⟨hid, h.2⟩
-  case h_1 | h_2 | h_3 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 =>
+  case h_14 | h_17 =>
+      have hid := congrArg (fun p => p.2.1) h.1
+      exact .some ⟨hid, h.2⟩
+  case h_1 | h_2 | h_3 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
       exact .none
-  case h_14 =>
+  case h_18 =>
       cases h
-      cases v.toMutOrCyclicBorrow with
+      cases v.toBorrowCurrent with
       | none => exact .none
       | some p => exact .some ⟨rfl, InitialViews.refl p.2⟩
 
 theorem InitialViews.borrow_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : InitialViews D Δ Γ v w)
-    (hw : w.toMutOrCyclicBorrow = some (ℓ, w_c)) :
-    ∃ v_c, v.toMutOrCyclicBorrow = some (ℓ, v_c) ∧ InitialViews D Δ Γ v_c w_c := by
+    (hw : w.toBorrowCurrent = some (ℓ, w_c)) :
+    ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ InitialViews D Δ Γ v_c w_c := by
   have hp := h.borrowRecognizer
   rw [hw] at hp
-  cases hv : v.toMutOrCyclicBorrow with
+  cases hv : v.toBorrowCurrent with
   | none =>
       rw [hv] at hp
       cases hp
@@ -166,9 +169,12 @@ theorem InitialViews.loanRecognizer
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
       rfl
-  case h_14 =>
+  case h_14 | h_17 =>
+      have hid := congrArg (fun p => p.2.1) h.1
+      simpa only [Value.toMutOrCyclicLoan] using congrArg some hid.symm
+  case h_18 =>
       cases h
       rfl
 
@@ -184,8 +190,7 @@ theorem Env.InitialViews.directBorrowDep_back
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow
       obtain ⟨target, hread₀, ht⟩ := hv.read_back hread
-      obtain ⟨v_c, htarget₀, hc⟩ := ht.borrow_back htarget
-      exact .borrow hroot₀ hborrow₀ hread₀ htarget₀ hn
+      exact .borrow hroot₀ hborrow₀ hread₀ ((congrArg Prod.snd ht.ids).symm.trans htarget) hn
   | loan hroot hborrow hread htarget hn =>
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow

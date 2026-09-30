@@ -83,39 +83,119 @@ theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     not contain the loan. The dichotomy above then upgrades "not contained" to
     "disjoint", which is the premise
     `ReorgEnd-CyclicMutableBorrow` demands. -/
+private theorem EnvRead.cyclicReserved_disjoint_or_inside {Ω : Env}
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {β_b : Option Lifetime} {f f_b p : BC.Value} {ts ts_b : List BC.Value} {current : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β f ts current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b)) :
+    Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_l ++ [PathElem.loan]) π_b := by
+  by_cases hp : Path.IsPrefix π_l π_b
+  · obtain ⟨S, hS⟩ := hp.2
+    have he : π_b = ⟨π_l.pos, π_l.projs ++ S⟩ := by
+      have hpos := hp.1.symm
+      cases π_b
+      simp_all
+    subst π_b
+    obtain ⟨w, hw, hi⟩ := hb.split
+    have he : w = .cyclicResLoan vis ℓ β₀ β f ts current := hw.det hl
+    subst w
+    cases S with
+    | nil => have he := hi.det (.base rfl rfl); cases he
+    | cons e S =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hi
+        cases e with
+        | loan => exact .inr ⟨rfl, ⟨S, by simp⟩⟩
+        | var | deref | cycle | bot | field => cases hc
+  · apply Or.inl
+    refine ⟨hp, ?_⟩
+    intro hrev
+    obtain ⟨S, hS⟩ := hrev.2
+    have he : π_l = ⟨π_b.pos, π_b.projs ++ S⟩ := by
+      have hpos := hrev.1.symm
+      cases π_l
+      simp_all
+    subst π_l
+    obtain ⟨w, hw, hi⟩ := hl.split
+    have he : w = .cyclicResBorrow ℓ β₀ β_b f_b p ts_b := hw.det hb
+    subst w
+    cases S with
+    | nil => have he := hi.det (.base rfl rfl); cases he
+    | cons e S =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hi
+        cases e with
+        | var | deref | loan | cycle | bot | field => cases hc
+
+theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {β_b : Option Lifetime} {f f_b p : BC.Value} {ts ts_b : List BC.Value} {current : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β f ts current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b)) :
+    Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_l ++ [PathElem.loan]) π_b :=
+  hl.cyclicReserved_disjoint_or_inside hb
+
 theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :
-    ∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId)
+    (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId)
       (α β : Option Lifetime) (τ_f τ_p τ_c : BC.Value)
       (τs : List BC.Value) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f ∧
-      Path.Disjoint π_b π_l := by
-  have hwitness :
-      ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-        (τ_f : BC.Value) (τs : List BC.Value),
-        EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
-        ∀ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value)
-          (v_c : Value),
-          EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
-          ¬ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l := by
-    by_contra hcon
-    refine hbroken ?_
-    intro π_l vis ℓ α τ_f τs hread
-    by_contra hno
-    exact hcon ⟨π_l, vis, ℓ, α, τ_f, τs, hread, by
-      intro π_b β τ_p τ_c v_c hb hp
-      exact hno ⟨π_b, β, τ_p, τ_c, v_c, hb, hp⟩⟩
-  obtain ⟨π_l, vis, ℓ, α, τ_f, τs, hloan, hnoinside⟩ := hwitness
-  obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
-  rcases EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow with
-    hdisj | hinside
-  · exact ⟨π_l, π_b, vis, ℓ, α, β, τ_f, τ_p, τ_c, τs, v_c,
-      hloan, hborrow, htype, ⟨hdisj.2, hdisj.1⟩⟩
-  · exact absurd hinside (hnoinside π_b β τ_p τ_c v_c hborrow)
+      Path.Disjoint π_b π_l) ∨
+    (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId)
+      (β₀ β : Lifetime) (β_b : Option Lifetime) (f f_b p : BC.Value)
+      (ts ts_b : List BC.Value) (current : Value),
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β f ts current) ∧
+      EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b) ∧
+      HasType D Δ Γ ∅ current p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f ∧
+      Path.Disjoint π_l π_b) := by
+  have hcases : (¬ (∀ {π_l vis ℓ α f ts},
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α f ts) →
+      ∃ π_b β p c current, EnvRead Ω π_b (.cyclicMutBorrow ℓ β p c current) ∧
+        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l)) ∨
+    (¬ (∀ {π_b ℓ β₀ β f p ts},
+      EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β f p ts) →
+      ∃ π_l vis β_l f_l ts_l current,
+        EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current) ∧
+        Path.IsPrefix (π_l ++ [PathElem.loan]) π_b)) := by
+    exact not_and_or.mp hbroken
+  rcases hcases with hold | hreserved
+  case inl =>
+    apply Or.inl
+    have hwitness :
+        ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
+          (τ_f : BC.Value) (τs : List BC.Value),
+          EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
+          ∀ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+            (v_c : Value),
+            EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+            ¬ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l := by
+      by_contra hcon
+      refine hold ?_
+      intro π_l vis ℓ α τ_f τs hread
+      by_contra hno
+      exact hcon ⟨π_l, vis, ℓ, α, τ_f, τs, hread, by
+        intro π_b β τ_p τ_c v_c hb hp
+        exact hno ⟨π_b, β, τ_p, τ_c, v_c, hb, hp⟩⟩
+    obtain ⟨π_l, vis, ℓ, α, τ_f, τs, hloan, hnoinside⟩ := hwitness
+    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
+    rcases EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow with
+      hdisj | hinside
+    · exact ⟨π_l, π_b, vis, ℓ, α, β, τ_f, τ_p, τ_c, τs, v_c,
+        hloan, hborrow, htype, ⟨hdisj.2, hdisj.1⟩⟩
+    · exact absurd hinside (hnoinside π_b β τ_p τ_c v_c hborrow)
+  case inr =>
+    apply Or.inr
+    by_contra hn
+    apply hreserved
+    intro π_b ℓ β₀ β_b f_b p ts_b hb
+    obtain ⟨π_l, vis, β, f, ts, current, hl, ht, hf⟩ := hwf.crbToCrl hb
+    rcases hl.cyclicReserved_disjoint_or_inside hb with hd | hp
+    · exact (hn ⟨π_l, π_b, vis, ℓ, β₀, β, β_b, f, f_b, p, ts, ts_b,
+        current, hl, hb, ht, hf, hd⟩).elim
+    · exact ⟨π_l, vis, β, f, ts, current, hl, hp⟩
 
 end BorrowCheck.LLBCA
 
