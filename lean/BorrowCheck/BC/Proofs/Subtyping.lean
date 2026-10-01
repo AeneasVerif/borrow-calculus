@@ -2909,19 +2909,24 @@ private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 -/
 
-/-! ### Inverting subtyping through dead loans
+/-! ### Observing boxed shapes through dead loans and conditionals
 
 `Subtype-Trans` lets a derivation run through arbitrary intermediate values, so a
 target of a given shape does not pin down the shape of the source by a single
-rule. What survives is: the source reaches that shape under the proof-only
-loan observer `DeadLoanPeel`. `Subtype.box_right_peel` is the
+rule. What survives is: the source admits that shape under the proof-only
+logical observer `DeadLoanPeel`. `Subtype.box_right_peel` is the
 resulting inversion principle for a boxed target — the transitivity-stable
 alternative to a bare `cases` on the derivation. It currently has no callers
 outside this module. -/
 
-/-- A proof-only observer that peels dead mutable/shared loans and follows a
-    reserved loan's future when its future-loan lifetime is dead. Reservation
-    lifetimes are not constrained: subtyping may shorten them before activation. -/
+/-- A proof-only logical shape observer that peels dead mutable/shared loans,
+    follows a reserved loan's future when its future-loan lifetime is dead, and
+    observes either conditional alternative. Reservation lifetimes are not
+    constrained: subtyping may shorten them before activation.
+
+    Conditional observation is not operational branch selection or, by itself,
+    a subtyping derivation. It records a possible shape in either alternative,
+    without asserting that execution takes that branch. -/
 inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
   | refl : ∀ {v w : Value}, v = w → DeadLoanPeel Γ v w
   | mutLoan : ∀ {v u w : Value} {α : Option Lifetime},
@@ -2931,21 +2936,30 @@ inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
   | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option Lifetime},
       v = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ β → DeadLoanPeel Γ τ_f w → DeadLoanPeel Γ v w
+  | ifThenElseLeft : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
+      v = .ifThenElse s τ₀ τ₁ → DeadLoanPeel Γ τ₀ w → DeadLoanPeel Γ v w
+  | ifThenElseRight : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
+      v = .ifThenElse s τ₀ τ₁ → DeadLoanPeel Γ τ₁ w → DeadLoanPeel Γ v w
 
-/-- A value that is not a loan peels only to itself. -/
+/-- A value that is neither a loan nor a conditional is observed only as itself. -/
 private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
     (h : DeadLoanPeel Γ v w)
     (hm : ∀ α u, v ≠ .mutLoan α u) (hs : ∀ α u, v ≠ .shrLoan α u)
-    (hr : ∀ α τ_p τ_c β τ_f, v ≠ .resLoan α τ_p τ_c β τ_f) : v = w := by
+    (hr : ∀ α τ_p τ_c β τ_f, v ≠ .resLoan α τ_p τ_c β τ_f)
+    (hc : ∀ s τ₀ τ₁, v ≠ .ifThenElse s τ₀ τ₁) : v = w := by
   cases h with
   | refl he => exact he
   | mutLoan he _ _ => exact absurd he (hm _ _)
   | shrLoan he _ _ => exact absurd he (hs _ _)
   | resLoan he _ _ => exact absurd he (hr _ _ _ _ _)
+  | ifThenElseLeft he _ => exact absurd he (hc _ _ _)
+  | ifThenElseRight he _ => exact absurd he (hc _ _ _)
 
 /-- **Inverting a subtyping step whose target peels to a box.**
 
-The source peels to a box too, and the two contents are related. The statement
+The source admits a boxed observation too, and the two contents are related.
+Conditional congruence follows the target observation's matching alternative;
+conditional elimination can use either source alternative. The statement
 is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
 whose premise lives at `Γ.kill α`, can re-enter at the ambient context.
 
@@ -2985,32 +2999,44 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       subst he₁
       have he := hpeel.eq_of_not_loan (by simp [Literal.Val.toType])
         (by simp [Literal.Val.toType]) (by simp [Literal.Val.toType])
+        (by simp [Literal.Val.toType])
       simp [Literal.Val.toType] at he
   case symbolicElim =>
       intros
       rename_i he₀ he₁ Γ' hΓ hdeadΑ τ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case symbolicSubtype =>
       intros
       rename_i he₀ he₁ h ih Γ' hΓ hdeadΑ τ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case ifThenElse =>
       intros
       rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ hdeadΑ τ hpeel
+      subst he₀
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      cases hpeel with
+      | refl he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+      | resLoan he _ _ => simp at he
+      | ifThenElseLeft he hrest =>
+          injection he
+          subst_vars
+          obtain ⟨σ, hp, hs⟩ := ih₀ hΓ hdeadΑ hrest
+          exact ⟨σ, .ifThenElseLeft rfl hp, hs⟩
+      | ifThenElseRight he hrest =>
+          injection he
+          subst_vars
+          obtain ⟨σ, hp, hs⟩ := ih₁ hΓ hdeadΑ hrest
+          exact ⟨σ, .ifThenElseRight rfl hp, hs⟩
   case ifThenElseElim =>
-      /- TODO(box_right_peel): the unchanged theorem is false for conditional sources.
-         Subtype-IfThenElse-Elim derives
-           ifThenElse s (box (lit bool)) (box (lit bool)) ≤ box (lit bool)
-         from two reflexive premises. The target peels by reflexivity, but
-         DeadLoanPeel has no conditional case: this non-loan source can peel
-         only to itself, never to a box. A conditional-aware observer or a
-         restriction excluding such sources is missing; neither is assumed
-         or silently added here. -/
-      sorry
+      intros
+      rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ hdeadΑ τ hpeel
+      subst he₀
+      obtain ⟨σ, hp, hs⟩ := ih₀ hΓ hdeadΑ hpeel
+      exact ⟨σ, .ifThenElseLeft rfl hp, hs⟩
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case refl =>
@@ -3031,11 +3057,13 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           subst_vars
           obtain ⟨σ, hp, hs⟩ := ihf hΓ hdeadΑ hrest
           exact ⟨σ, .resLoan rfl (LftDead.leDead hd (hΓ.lftLe hβ)) hp, hs⟩
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case resBorrow =>
       intros
       rename_i he₁ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case resLoanActivate =>
       intros
       rename_i he₀ he₁ _ _ _ _ _ _ _ _ hpeel
@@ -3049,11 +3077,13 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           injection he
           subst_vars
           exact ⟨_, .resLoan rfl hd hrest, .refl rfl⟩
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case resBorrowActivate =>
       intros
       rename_i he₁ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case resLoanDeadRight =>
       intros
       rename_i he₀ he₁ _ _ _ _ _ _ _ hpeel
@@ -3067,11 +3097,13 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           injection he
           subst_vars
           exact ⟨_, .mutLoan rfl hd hrest, .refl rfl⟩
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case resBorrowDeadRight =>
       intros
       rename_i he₁ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case transRule =>
       intro _ _ _ _ _ _ _ ih₀ ih₁ _ hΓ hdeadΑ _ hpeel
       obtain ⟨σ₁, hpeel₁, hs₁⟩ := ih₁ hΓ hdeadΑ hpeel
@@ -3080,11 +3112,11 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case shrBorrow =>
       intro _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case mutLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3097,6 +3129,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           subst hlft; subst hu
           obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hdeadΑ hrest
           exact ⟨σ, .mutLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hpeel₀, hs⟩
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case shrLoan =>
       intro _ Α _ _ _ β _ _ he₀ he₁ hle _ ih Γ'' hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3114,6 +3148,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             · exact hdeadΑ γ hγ
           obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hdeadβ hrest
           exact ⟨σ, .shrLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hpeel₀, hs⟩
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case shrLoanSubsumed =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3123,26 +3159,26 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   case box =>
       intro _ _ _ _ _ _ he₀ he₁ hs _ _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
-      have he := hpeel.eq_of_not_loan (by simp) (by simp) (by simp)
+      have he := hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)
       injection he with hτ
       subst hτ
       exact ⟨_, .refl rfl, (hs.mono hΓ).to_empty_alpha hdeadΑ⟩
   case tuple =>
       intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case bot =>
       intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case mutBorrowDeadRight =>
       intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case shrBorrowDeadRight =>
       intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3164,6 +3200,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           injection he with hlft hu
           subst hlft; subst hu
           exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hdeadΑ hrest
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case mutLoanSame =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3175,6 +3213,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           injection he with hlft hu
           subst hlft; subst hu
           exact ih hΓ hdeadΑ hrest
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case shrLoanRight =>
       intro _ Α _ _ α _ _ he₀ he₁ _ ih Γ'' hΓ hdeadΑ _ hpeel
       subst he₀; subst he₁
@@ -3191,26 +3231,28 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             · exact hdead
             · exact hdeadΑ γ hγ
           exact ih hΓ hdeadα hrest
+      | ifThenElseLeft he _ => simp at he
+      | ifThenElseRight he _ => simp at he
   case adt =>
       intros
       rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case cons =>
       intros
       rename_i _ he₁ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case consAdt =>
       intros
       rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case adtStruct =>
       intros
       rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
-      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial
   case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fResLoan | fResBorrow

@@ -86,6 +86,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread
       htransform htargetRootWf
+      hstep.symbolicOrigin hstep.conditionalOrigin
   exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,

@@ -814,75 +814,6 @@ theorem LayoutTree.var {D : BC.DeclCtx} {Δ : TyVarCtx} {a : String} {v v' : Val
     | cycle => simp [Value.childAt] at hg
     | field i => simp [Value.childAt] at hg
 
-theorem copy_preserves_conditional_counterexample (Γ : BC.LftCtx) :
-    ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (v v' : Value),
-      D.WellFormed ∧ Copy D Δ Γ v v' ∧ LayoutTree D Δ v ∧
-      ¬ (LayoutTree D Δ v' ∧
-        BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ) ∧
-        ∀ {w}, ToLLBC D Δ v w →
-          ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w') := by
-  let Δ : TyVarCtx := ⟨fun _ => some (.lit .bool), Set.univ⟩
-  let leaf : Value := .lit ⟨false, .bool false⟩
-  let cached : Value := .bot (some leaf) (.var "a")
-  let source : Value := .ifThenElse ⟨0⟩ true cached (.var "a")
-  let target : Value := .ifThenElse ⟨0⟩ true leaf (.var "a")
-  have hD : BC.DeclCtx.empty.WellFormed := by
-    constructor
-    · intro T Td hT
-      cases hT
-    · intro f fd hf
-      cases hf
-  have hvar : (BC.Value.var "a").WellFormed .empty Δ.toBC := by
-    apply BC.Value.WellFormed.var_iff.mpr
-    exact ⟨.lit .bool, rfl⟩
-  have hleaf : LayoutTree .empty Δ leaf := LayoutTree.lit _
-  have hcached : LayoutTree .empty Δ cached := by
-    apply LayoutTree.of_children
-    · refine ⟨?_, ?_, ?_, ?_⟩
-      · simpa only [cached, Value.toBC, BC.Value.WellFormed.bot_iff] using hvar
-      · simp only [cached, leaf, Value.operandLayout, Value.toBC, BC.Value.subst,
-          TyVarCtx.layoutSubst, Δ, Option.getD_some, BC.Literal.Val.toType]
-        exact (BC.Compat.bot rfl (.refl rfl)).symm
-      · intro ℓ P α₀ τ₀ α τ he
-        simp only [cached, reduceCtorEq] at he
-      · intros
-        contradiction
-    · intro e u he
-      cases e with
-      | bot =>
-          cases he
-          exact hleaf
-      | var | deref | loan | cycle | field | ifThenElse => cases he
-  have hsource : LayoutTree .empty Δ source := by
-    apply LayoutTree.of_children
-    · refine ⟨?_, ?_, ?_, ?_⟩
-      · simp only [source, cached, Value.toBC, if_true]
-        exact BC.Value.WellFormed.ifThenElse_iff.mpr
-          ⟨.bot rfl (.refl rfl), BC.Value.WellFormed.bot_iff.mpr hvar, hvar⟩
-      · simp only [source, cached, leaf, Value.operandLayout, Value.toBC,
-          BC.Value.subst, if_true, TyVarCtx.layoutSubst, Δ, Option.getD_some,
-          BC.Literal.Val.toType]
-        exact (BC.Compat.ifThenElse rfl (.bot rfl (.refl rfl)) (.refl rfl)).symm
-      · intro ℓ P α₀ τ₀ α τ he
-        simp only [source, reduceCtorEq] at he
-      · intros
-        contradiction
-    · intro e u he
-      cases e with
-      | ifThenElse =>
-          cases he
-          exact hcached
-      | var | deref | loan | cycle | bot | field => cases he
-  have hcopy : Copy .empty Δ Γ source target :=
-    .ifThenElse rfl rfl (.botSkip rfl (.lit rfl rfl))
-      (.var rfl rfl (by simp [Δ, TyVarCtx.toBC, BC.TyVarCopy]))
-  refine ⟨.empty, Δ, source, target, hD, hcopy, hsource, ?_⟩
-  intro hout
-  have hw := (LayoutTree.root (v := target) hout.1).bcWf
-  simp only [target, leaf, Value.toBC, if_true] at hw
-  have he := (BC.Value.WellFormed.ifThenElse_iff.mp hw).1.toShape
-  simp only [BC.Value.shape, reduceCtorEq] at he
-
 private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
     {ws : List LLBC.Value} {vs' : List Value}
     (h : List.Forall₂ (fun w v' => ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w') ws vs') :
@@ -901,7 +832,8 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ∀ {w}, ToLLBC D Δ v w → ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   induction hc with
   | ifThenElse =>
-      /- TODO: `copy_preserves_conditional_counterexample` satisfies every
+      /- TODO: `BorrowCheck.LLBCA.OperandPreservation.copy_preserves_conditional_counterexample`
+      in Proofs/Tests/SymbolicSimulationCopyCounterexamples.lean satisfies every
       original premise but copying away a cached bottom exposes a literal
       incompatible with the unchanged raw type-variable alternative.
       Post-substitution LayoutTree alignment does not imply the required

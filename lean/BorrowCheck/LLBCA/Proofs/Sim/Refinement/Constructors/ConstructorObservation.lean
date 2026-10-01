@@ -715,15 +715,6 @@ private def accessReady (kind : Nat) (Γ : LftCtx) : Value → Prop
   | .resBorrow α _ β _ => kind = 2 ∧ LftDead Γ α ∧ ¬ LftDead Γ β
   | _ => False
 
-private theorem accessReady_conditional_counterexample (D : DeclCtx) (Δ : TyVarCtx)
-    (Γ : LftCtx) :
-    ∃ (source target : Value) (kind : Nat), SharedSubtype D Δ Γ source target ∧
-      accessReady kind Γ target ∧ ¬ accessReady kind Γ source := by
-  refine ⟨.ifThenElse ⟨0⟩ (.tuple []) (.tuple []), .tuple [], 1,
-    .ifThenElseElim rfl (.refl rfl) (.refl rfl), rfl, ?_⟩
-  change ¬ False
-  exact fun h => h
-
 private theorem SharedSubtype.accessReady_back
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (kind : Nat) :
@@ -738,7 +729,8 @@ private theorem SharedSubtype.accessReady_back
     intros; subst_vars
     simp_all only [accessReady]
   case ifThenElseElim =>
-    /- TODO: `accessReady_conditional_counterexample` gives an actual shared
+    /- TODO: `BorrowCheck.BC.accessReady_conditional_counterexample` in
+    Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean gives an actual shared
     subtype from a conditional of two empty tuples to an empty tuple. Target
     readiness holds, while this frozen unique-head observer rejects the
     source. Changing the observer/contract requires owner approval. -/

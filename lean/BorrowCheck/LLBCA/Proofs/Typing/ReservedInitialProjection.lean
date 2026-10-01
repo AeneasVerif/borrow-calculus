@@ -27,23 +27,6 @@ private def InitialBorrowView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       InitialBorrowView D Δ Γ reservation observer future current b
   | _ => False
 
-private theorem conditionalInitialProjectionCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
-    SharedSubtype D Δ Γ
-      (.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
-        (.resBorrow none (.lit .bool) (some β) (.lit .bool)))
-      (.resBorrow none (.lit .bool) (some β) (.lit .bool)) ∧
-    InitialBorrowView D Δ Γ none β (.lit .bool) (.lit .bool)
-      (.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
-        (.resBorrow none (.lit .bool) (some β) (.lit .bool))) ∧
-    ∀ c, (Value.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
-      (.resBorrow none (.lit .bool) (some β) (.lit .bool))).borrowCurrent ≠ some c := by
-  have ho : InitialBorrowView D Δ Γ none β (.lit .bool) (.lit .bool)
-      (.resBorrow none (.lit .bool) (some β) (.lit .bool)) :=
-    ⟨.refl rfl, fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
-  exact ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl),
-    ⟨ho, ho⟩, fun c => by simp [Value.borrowCurrent]⟩
-
 private theorem InitialBorrowView.backward
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {reservation : Option Lifetime} {observer : Lifetime}
@@ -136,7 +119,8 @@ private theorem InitialBorrowView.project
   | ifThenElse s a b =>
       /- TODO(conditional_initial_projection): Both branches can satisfy
          InitialBorrowView while borrowCurrent returns none for the root.
-         conditionalInitialProjectionCounterexample gives identical reserved
+         BorrowCheck.BC.conditionalInitialProjectionCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean gives identical reserved
          branches with a live observer, so no single current is extractable.
          The public statement is not weakened with a source restriction. -/
       sorry
@@ -240,25 +224,6 @@ theorem SharedSubtype.resLoan_resBorrow_future
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   exact ho.2.realize (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
 
-private theorem conditionalNonloanSourceCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
-    let source : Value := .ifThenElse ⟨0⟩
-      (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool))
-      (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool))
-    LftLive Γ β ∧ source.WellFormed D Δ ∧
-    SharedSubtype D Δ Γ source (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool)) ∧
-    (∀ α c, source ≠ .mutLoan α c) ∧
-    (∀ α c, source ≠ .shrLoan α c) ∧
-    (∀ α p c γ f, source ≠ .resLoan α p c γ f) ∧
-    (∀ α p γ f, source ≠ .resBorrow α p γ f) ∧
-    ¬ ∃ α p c, source = .mutBorrow (some α) p c := by
-  dsimp only
-  refine ⟨hβ, ?_, .ifThenElseElim rfl (.refl rfl) (.refl rfl), ?_⟩
-  · simp only [Value.WellFormed.ifThenElse_iff, Value.WellFormed.resBorrow_iff,
-      Value.WellFormed.lit_iff, and_true]
-    exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
-  · simp
-
 theorem SharedSubtype.resBorrow_nonloan_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {reservation : Option Lifetime} {observer : Lifetime} {source promise future : Value}
@@ -279,7 +244,8 @@ theorem SharedSubtype.resBorrow_nonloan_source
          identical reserved borrows eliminates to that borrow and is not
          any excluded loan/reserved-borrow root, yet is not a mutable-borrow
          root. The hypotheses do not exclude conditionals; see the verified
-         conditionalNonloanSourceCounterexample and report. -/
+         BorrowCheck.BC.conditionalNonloanSourceCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean. -/
       sorry
   | mutBorrow α p c =>
       cases α with

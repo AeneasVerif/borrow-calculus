@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ClosedPayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
+import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
 
 @[expose] public section
 
@@ -14,7 +15,9 @@ namespace BorrowCheck.LLBCA
 open private Env.bindings_substLifetimes
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 open private reflectedFlag_read reflectedFlagBorrow reflectedFlagLoan reflectedFlagPayload
-  reflectedFlagEnv conditional_leaf_read conditional_leaf_path
+  reflectedFlagEnv conditional_leaf_path
+  from BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
+open private conditional_leaf_read
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
 
 private def sealedPayload (b : Bool) : Value :=

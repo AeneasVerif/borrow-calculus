@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
 
@@ -231,6 +232,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread
       hlocalTransform htargetRootWf
+      (hstep.toDirect (D := D) (Δ := Δ)).symbolicOrigin
+      (hstep.toDirect (D := D) (Δ := Δ)).conditionalOrigin
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd
   rw [← hto] at hend

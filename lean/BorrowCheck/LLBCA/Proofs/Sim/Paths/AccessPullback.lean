@@ -65,17 +65,6 @@ private theorem accessFieldsBelow_trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   obtain ⟨α, as, ha, hab, has⟩ := h β bs hb
   exact ⟨α, as, ha, LftLe.trans hbc hab, SharedSubtype.list_trans has hbs⟩
 
-theorem SharedSubtype.accessFields_conditional_counterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    SharedSubtype D Δ Γ (.ifThenElse ⟨0⟩ (.tuple []) (.tuple [])) (.tuple []) ∧
-    ¬ AccessFieldsBelow D Δ Γ
-      (accessFields 1 Γ (.ifThenElse ⟨0⟩ (.tuple []) (.tuple [])))
-      (accessFields 1 Γ (.tuple [])) := by
-  refine ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl), ?_⟩
-  intro h
-  obtain ⟨α, as, he, hα, hs⟩ := h none [] (by simp [accessFields])
-  simp [accessFields] at he
-
 theorem SharedSubtype.preserves_accessFields
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) :
@@ -101,7 +90,9 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v₀ τ' τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ kind
       by_cases hn : accessFields kind Γ τ' = none
       · exact accessFieldsBelow_none hn
-      · /- TODO(preserves_accessFields): accessFields_conditional_counterexample
+      · /- TODO(preserves_accessFields):
+           BorrowCheck.BC.SharedSubtype.accessFields_conditional_counterexample
+           in Proofs/Tests/SymbolicSimulationAccessCounterexamples.lean
            proves this exact failure with two identical empty tuple branches.
            Logical branch elimination exposes a target constructor although
            the unchanged physical-source observer returns none. Do not invent

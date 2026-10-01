@@ -976,4 +976,102 @@ theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro π ρ ρ' v v' he he' hr hr' hv hv'
     exact he'.symm.trans he
 
+private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {tf : BC.Value} {ts : List BC.Value}
+    (hs : selected s v = false)
+    (he : v.expandSymb s b = .cyclicMutLoan vis ℓ α tf ts) :
+    ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ α tf₀ ts₀ := by
+  cases v with
+  | cyclicMutLoan vis₀ ℓ₀ α₀ tf₀ ts₀ =>
+      simp only [Value.expandSymb, Value.cyclicMutLoan.injEq] at he
+      obtain ⟨rfl, rfl, rfl, htf, hts⟩ := he
+      exact ⟨tf₀, ts₀, rfl⟩
+  | ifThenElse symbol bit child τ =>
+      have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
+      simp [Value.expandSymb, hne] at he
+  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+      cases ov with
+      | none | some => simp [Value.expandSymb] at he
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | virtualMutLoan
+  | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | symbolic =>
+      simp [Value.expandSymb] at he
+
+private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {tf tp : BC.Value}
+    {ts : List BC.Value} (hs : selected s v = false)
+    (he : v.expandSymb s b = .cyclicResBorrow ℓ β₀ β tf tp ts) :
+    ∃ tf₀ tp₀ ts₀, v = .cyclicResBorrow ℓ β₀ β tf₀ tp₀ ts₀ := by
+  cases v with
+  | cyclicResBorrow ℓ₁ β₁ β' tf₀ tp₀ ts₀ =>
+      simp only [Value.expandSymb, Value.cyclicResBorrow.injEq] at he
+      obtain ⟨rfl, rfl, rfl, htf, htp, hts⟩ := he
+      exact ⟨tf₀, tp₀, ts₀, rfl⟩
+  | ifThenElse symbol bit child τ =>
+      have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
+      simp [Value.expandSymb, hne] at he
+  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+      cases ov with
+      | none | some => simp [Value.expandSymb] at he
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | symbolic =>
+      simp [Value.expandSymb] at he
+
+private theorem contract_cons_prefix {s : SymbolId} {v : Value}
+    (hs : selected s v = false) (e : PathElem) (Q : PathElems) :
+    [e] <+: contract s v (e :: Q) := by
+  cases hc : v.childAt e with
+  | none =>
+      simp only [contract, hc]
+      exact ⟨Q, rfl⟩
+  | some child =>
+      simp only [contract, hc, hs, Bool.false_eq_true, ↓reduceIte]
+      exact ⟨contract s child Q, rfl⟩
+
+/-- A cyclic owner's first physical edge is retained; contractions strictly
+    below it preserve the reviewed containment prefix. -/
+theorem owner_prefix {Ω : Env} {π ρ : Path} {v : Value} {e : PathElem}
+    (s : SymbolId) (hr : EnvRead Ω π v) (hs : selected s v = false)
+    (hp : (π ++ [e]).IsPrefix ρ) :
+    (envContract s Ω π ++ [e]).IsPrefix (envContract s Ω ρ) := by
+  cases hr with
+  | base hl hread =>
+      have hroot : Ω.lookup ρ.pos = some _ := hp.1 ▸ hl
+      obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hp.2
+      refine ⟨hp.1, ?_⟩
+      change ((envContract s Ω π).projs ++ [e]) <+: (envContract s Ω ρ).projs
+      simp only [envContract, hl, hroot]
+      rw [hQ]
+      change _ <+: contract s _ ((π.projs ++ [e]) ++ Q)
+      rw [List.append_assoc, contract_append s hread]
+      obtain ⟨suffix, he⟩ := contract_cons_prefix hs e Q
+      refine ⟨suffix, ?_⟩
+      rw [List.append_assoc, he]
+      rfl
+
+/-- Conditional contraction preserves both original cyclic-owner containment
+    clauses; it neither drops endpoints nor changes reserved initial lifetimes. -/
+theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (b : Bool) :
+    (Ω.expandSymb s b).ClosedCycles := by
+  constructor
+  · intro ρ vis ℓ α tf ts hr
+    obtain ⟨π, v, hread, hπ, he, hs⟩ := envRead_back s b hr
+    obtain ⟨tf₀, ts₀, rfl⟩ := cyclicMutLoan_source hs he.symm
+    obtain ⟨π_b, β, tp, tc, child, hb, hprefix⟩ := hclosed.1 hread
+    refine ⟨envContract s Ω π_b, β, tp.expandSymb s b, tc.expandSymb s b,
+      child.expandSymb s b, ?_, ?_⟩
+    · simpa only [Value.expandSymb] using envRead_forward s b hb
+    · rw [← hπ]
+      exact owner_prefix s hb rfl hprefix
+  · intro ρ ℓ β₀ β tf tp ts hr
+    obtain ⟨π, v, hread, hπ, he, hs⟩ := envRead_back s b hr
+    obtain ⟨tf₀, tp₀, ts₀, rfl⟩ := cyclicResBorrow_source hs he.symm
+    obtain ⟨π_l, vis, β_l, tf_l, ts_l, child, hl, hprefix⟩ := hclosed.2 hread
+    refine ⟨envContract s Ω π_l, vis, β_l, tf_l.expandSymb s b,
+      ts_l.map (BC.Value.expandSymb s b), child.expandSymb s b, ?_, ?_⟩
+    · simpa only [Value.expandSymb] using envRead_forward s b hl
+    · rw [← hπ]
+      exact owner_prefix s hl rfl hprefix
+
 end BorrowCheck.LLBCA.SymbolicExpansion

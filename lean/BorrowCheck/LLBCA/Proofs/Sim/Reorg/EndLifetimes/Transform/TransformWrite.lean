@@ -2544,7 +2544,8 @@ handles such a write through `Value.EndTransform.cyclicMutBorrow`, so no
 restriction on the write path is needed. -/
 
 /-- Environment well-formedness (and the absence of hard shared borrows) after a
-    reorganization write whose local effect is an end-transform:
+    reorganization write whose local effect is an end-transform and whose
+    physical symbolic reads and conditional headers originate in the input:
     `EnvWrite.rootEndTransform` followed by
     `Env.RootEndTransform.wellFormed`. -/
 theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
@@ -2562,13 +2563,17 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
-        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true) :
+        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hsymbols : ∀ {ρ s lv}, EnvRead Ω' ρ (.symbolic s lv) →
+      ∃ ρ₀ lv₀, EnvRead Ω ρ₀ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit)
+    (hconditionals : ∀ {ρ s b v τ}, EnvRead Ω' ρ (.ifThenElse s b v τ) →
+      ∃ ρ₀ v₀ τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
       htransform htargetRootWf
-  exact ⟨hroot.wellFormed hwf hnosb,
+  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

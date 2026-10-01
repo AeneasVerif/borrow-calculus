@@ -205,7 +205,7 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
 
 /-- The ordinary target switch observes the original store; refinement belongs
     inside its selected block. Expansion's execution-state preservation is the
-    separate remaining semantic obligation, not an extra target rule. -/
+    separately supplied semantic premise, not an extra target rule. -/
 theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     {v : Value} {lv : Literal} {transparent c : Bool} {Ω' : Env}
     {b_true b_false : BC.Block}

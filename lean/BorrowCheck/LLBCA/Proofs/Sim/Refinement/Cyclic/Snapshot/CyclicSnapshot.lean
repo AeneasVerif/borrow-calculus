@@ -209,78 +209,6 @@ theorem Value.cyclicSnapshot_ordinaryBases
   rw [Value.cyclicSnapshot] at hout
   exact ⟨bases ℓ, hout, (hb _ _ _ _ _ _ hr).2⟩
 
-private theorem snapshot_leaf_read {v r : Value} {P : PathElems}
-    (hleaf : ∀ e, v.childAt e = none) (hr : Read v P r) : r = v := by
-  cases P with
-  | nil => exact hr.det (.base rfl rfl)
-  | cons e P =>
-      obtain ⟨c, hc, hi⟩ := Read.cons_iff.mp hr
-      rw [hleaf] at hc
-      cases hc
-
-theorem Value.cyclicSnapshot_symbolic_counterexample (hidden : Bool) :
-    let v : Value := .symbolic ⟨0⟩ ⟨false, .bool true⟩
-    let bases : LoanId → BC.Value := fun _ => .lit .bool
-    BC.DeclCtx.empty.WellFormed ∧
-    v.WellFormed BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ false ∧
-    (v.cyclicSnapshot bases hidden).WellFormed
-      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ false ∧
-    v.SnapshotBounds BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty bases ∧
-    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      v (v.cyclicSnapshot bases hidden) := by
-  refine ⟨?_, trivial, ?_, ?_, ?_⟩
-  · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
-  · simp only [Value.cyclicSnapshot, Value.WellFormed]
-  · constructor
-    · intro P vis ℓ α f ts hr
-      have he := snapshot_leaf_read (by intro e; simp [Value.childAt]) hr
-      cases he
-    · intro P α β p f c hr
-      have he := snapshot_leaf_read (by intro e; simp [Value.childAt]) hr
-      cases he
-  · simp [CyclicRepr]
-
-theorem Value.cyclicSnapshot_conditional_counterexample (hidden : Bool) :
-    let v : Value := .ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)
-    let bases : LoanId → BC.Value := fun _ => .lit .bool
-    BC.DeclCtx.empty.WellFormed ∧
-    v.WellFormed BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ false ∧
-    (v.cyclicSnapshot bases hidden).WellFormed
-      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ false ∧
-    v.SnapshotBounds BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty bases ∧
-    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      v (v.cyclicSnapshot bases hidden) := by
-  let v : Value := .ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)
-  have hw : v.WellFormed BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ false := by
-    refine ⟨trivial, by simp, .refl ?_⟩
-    simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]
-  have reads : ∀ {P r}, Read v P r →
-      r = v ∨ r = .lit ⟨false, .bool true⟩ := by
-    intro P r hr
-    dsimp only [v] at hr ⊢
-    cases hr with
-    | base hp he => exact Or.inl he
-    | ifThenElse hv hp hi =>
-        cases hv
-        exact Or.inr (snapshot_leaf_read (by intro e; simp [Value.childAt]) hi)
-    | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv
-    | cyclicMutBorrow hv | deadShrBorrow hv | virtualMutLoan hv | fakeMutLoan hv
-    | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-    | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
-  refine ⟨?_, hw, ?_, ?_, ?_⟩
-  · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
-  · simpa only [Value.cyclicSnapshot] using hw
-  · constructor
-    · intro P vis ℓ α f ts hr
-      rcases reads hr with he | he
-      · simp [v] at he
-      · cases he
-    · intro P α β p f c hr
-      rcases reads hr with he | he
-      · simp [v] at he
-      · cases he
-  · simp [CyclicRepr]
-
 /-- Recover representation from source bounds and the constructed local
     target WF. Whole-binding checks and same-target cyclic pairs remain separate. -/
 theorem Value.cyclicSnapshot_repr_of_wellFormed
@@ -294,8 +222,11 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
   | symbolic | ifThenElse =>
-      /- TODO(cyclicSnapshot_repr_of_wellFormed): the two complete counterexamples
-         above satisfy source/target WF and both SnapshotBounds fields for
+      /- TODO(cyclicSnapshot_repr_of_wellFormed):
+         BorrowCheck.LLBCA.Value.cyclicSnapshot_symbolic_counterexample and
+         BorrowCheck.LLBCA.Value.cyclicSnapshot_conditional_counterexample in
+         Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean
+         satisfy source/target WF and both SnapshotBounds fields for
          either hidden mode. The faithful pass preserves these constructors,
          but frozen CyclicRepr rejects them. Do not extend the relation or
          strengthen SnapshotBounds silently to make this statement hold. -/

@@ -333,30 +333,6 @@ private theorem LiveInitialLoan.backward
       exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
-private theorem conditionalInitialLoanCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
-    SharedSubtype D Δ Γ
-      (.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool))
-        (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool)))
-      (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool)) ∧
-    LiveInitialLoan D Δ Γ β (.lit .bool) (.lit .bool) (.lit .bool)
-      (.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool))
-        (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool))) ∧
-    ¬ ∃ α p c γ f, InitialLoanPath Γ
-      (.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool))
-        (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool)))
-      (.resLoan α p c γ f) := by
-  have ho : LiveInitialLoan D Δ Γ β (.lit .bool) (.lit .bool) (.lit .bool)
-      (.resLoan (some β) (.lit .bool) (.lit .bool) none (.lit .bool)) :=
-    .inl ⟨fun hd => hd.not_live hβ, .refl rfl, .empty, .refl rfl, .refl rfl, .refl rfl⟩
-  refine ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl), ⟨ho, ho⟩, ?_⟩
-  rintro ⟨α, p, c, γ, f, hp⟩
-  cases hp with
-  | refl he => cases he
-  | mutLoan he hd hi => cases he
-  | shrLoan he hi => cases he
-  | resLoan he hd hi => cases he
-
 private theorem LiveInitialLoan.extract
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
     {promise current future source : Value}
@@ -371,7 +347,8 @@ private theorem LiveInitialLoan.extract
          can be identical live reserved loans with dead future lifetimes.
          InitialLoanPath has only loan-peeling and reflexivity constructors,
          so it cannot reach a reserved-loan root from this conditional.
-         conditionalInitialLoanCounterexample independently proves the
+         BorrowCheck.BC.conditionalInitialLoanCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean independently proves the
          positive observation and absence of any such path. -/
       sorry
   | resLoan α p c β f =>

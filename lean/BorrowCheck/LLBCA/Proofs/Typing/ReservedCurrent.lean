@@ -107,24 +107,6 @@ theorem SharedSubtype.live_reserved_current
   · exact ho.2
   · exact (hβ hd).elim
 
-private theorem conditionalReservedRootCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
-    LftLive Γ β ∧
-    SharedSubtype D Δ Γ
-      (.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool))
-        (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool)))
-      (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool)) ∧
-    ¬ ((∃ a p c b f,
-        Value.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool))
-          (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool)) = .resLoan a p c b f) ∨
-      (∃ a c,
-        Value.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool))
-          (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool)) = .mutLoan a c) ∨
-      (∃ a c,
-        Value.ifThenElse ⟨0⟩ (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool))
-          (.resLoan (some β) (.lit .bool) (.lit .bool) (some β) (.lit .bool)) = .shrLoan a c)) := by
-  exact ⟨hβ, .ifThenElseElim rfl (.refl rfl) (.refl rfl), by simp⟩
-
 theorem SharedSubtype.live_reserved_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
     {α : Lifetime} {β : Option Lifetime}
@@ -139,7 +121,8 @@ theorem SharedSubtype.live_reserved_source
       /- TODO(conditional_live_reserved_source): IfThenElse-Elim permits a
          conditional of two identical live reserved-loan branches to reach
          that loan. Its source root is neither reserved, mutable, nor shared
-         loan. conditionalReservedRootCounterexample verifies all premises
+         loan. BorrowCheck.BC.conditionalReservedRootCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean verifies all premises
          and negates this classification; no root restriction is added. -/
       sorry
   | resLoan a p c b f => exact .inl ⟨a, p, c, b, f, rfl⟩

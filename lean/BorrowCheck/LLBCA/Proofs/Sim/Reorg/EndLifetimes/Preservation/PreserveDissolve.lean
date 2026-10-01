@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupProvenance
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformDissolveShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
-import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ namespace BorrowCheck.LLBCA
 open private ReturnObservation ReturnObservation.At Value.returnObservations
   Value.returnObservations_read SubtypeSteps.returnObservations EnvWrite.returnObservation_origin
   ReturnObservation.symbolic_at ReturnObservation.conditional_at
-  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 variable {D : BC.DeclCtx}
 

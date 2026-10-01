@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement
 public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgSuffix
 public import BorrowCheck.LLBC.Proofs.Sim.CodeStatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.SymbolicExpansion
 
 @[expose] public section
 
@@ -59,11 +60,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i hs hbc hp hlv hv hr hbody ih
     apply CodeStatementCases.switchSymbolic_case hs hp hlv hv hr ih
     intro hstate
-    /- TODO(simulation_with_code): preserve the existing WeakWellFormed and
-       ClosedCycles clauses through expansion, including endpoint relocation
-       when conditional path edges disappear. Raw erasure and ordinary target
-       switch assembly are proved separately; the public contract is unchanged. -/
-    sorry
+    exact ⟨SymbolicExpansion.env_weakWellFormed hstate.1 _ _,
+      SymbolicExpansion.env_closedCycles hstate.2 _ _⟩
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih

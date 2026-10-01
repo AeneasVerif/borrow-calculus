@@ -2119,81 +2119,6 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           rw [hvalue] at hfrozen
           exact htargetFrozen hfrozen.2), hinvariant⟩
 
-private theorem emptyOperandInvariant :
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] ⟨[]⟩ := by
-  have noRead : ∀ {π : Path} {v : Value}, EnvRead ⟨[]⟩ π v → False := by
-    intro π v hr
-    cases hr with
-    | base hl hi => simp [Env.lookup, Env.bindings] at hl
-  have hw : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ⟨[]⟩ := {
-    declsWf := by
-      simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
-    tyVarsWf := TyVarCtx.WellFormed.empty _ _
-    bindingsWf := by intro p hp; simp [Env.bindings] at hp
-    mlToMb := fun hr => (noRead hr).elim
-    mbToMl := fun hr => (noRead hr).elim
-    cmlToCmb := fun hr => (noRead hr).elim
-    cmbToCml := fun hr => (noRead hr).elim
-    rlToRb := fun hr => (noRead hr).elim
-    rbToRl := fun hr => (noRead hr).elim
-    crlToCrb := fun hr => (noRead hr).elim
-    crbToCrl := fun hr => (noRead hr).elim
-    loanUnique := fun hr => (noRead hr).elim
-    borrowUnique := fun hr => (noRead hr).elim
-    sbToSl := fun hr => (noRead hr).elim
-    symbolicAgreement := fun hr => (noRead hr).elim
-    symbolicConditionalAgreement := fun hr => (noRead hr).elim
-    allLive := by intro p hp; simp [Env.bindings] at hp }
-  refine ⟨⟨hw, ?_, ?_⟩, ?_, ?_⟩
-  · intro b v hm he
-    simp [Env.bindings] at hm
-  · simp [Env.OuterFramesFrozen, Env.outFrames, Env.bindings]
-  · exact ⟨fun hr => (noRead hr).elim, fun hr => (noRead hr).elim⟩
-  · apply Env.BorrowBound.acyclic (R := fun _ _ => False)
-    · intro i v hl
-      simp [Env.lookup, Env.bindings] at hl
-    · intro a b c h
-      exact h.elim
-    · intro ℓ h
-      exact h
-
-private theorem scalarLiteralInvariant (lv : Literal) :
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
-      (Env.consAnon (.lit lv) ⟨[]⟩) := by
-  obtain ⟨⟨hw, _, _⟩, hc, ha⟩ := emptyOperandInvariant
-  refine ⟨⟨wf_consAnon_scalar hw (Or.inl ⟨lv, rfl⟩), ?_, ?_⟩,
-    hc.consAnon Value.ClosedCycles.lit,
-    ha.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
-  · intro b v hm hb
-    simp [Env.consAnon, Env.bindings] at hm
-    obtain ⟨rfl, rfl⟩ := hm
-    exact .lit rfl
-  · simp [Env.OuterFramesFrozen, Env.consAnon, Env.outFrames, Env.bindings]
-
-theorem Value.sharedCopy_literal_counterexample :
-    let Ω := Env.consAnon (.lit ⟨true, .bool true⟩) ⟨[]⟩
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
-    EnvRead Ω ⟨0, []⟩ (.lit ⟨true, .bool true⟩) ∧
-    (Value.lit ⟨true, .bool true⟩).AllValidLifetimes BC.LftCtx.empty ∧
-    SharedSubtypeVT BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      (.lit ⟨true, .bool true⟩) (.lit .bool) ∧
-    (BC.Value.lit .bool).AllValidLifetimes BC.LftCtx.empty ∧
-    BC.Copy TyVarCtx.empty.toBC (.lit .bool) (.lit .bool) ∧
-    ¬ Value.ExactCopyResult BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty Ω
-      (.lit ⟨true, .bool true⟩) (.lit .bool) := by
-  refine ⟨scalarLiteralInvariant _, consAnon_envRead_zero.mpr (.base rfl rfl),
-    trivial, .lit rfl rfl (.literalValue rfl rfl), trivial, .lit rfl rfl, ?_⟩
-  rintro ⟨target, hc, ht, hw⟩
-  cases hc with
-  | lit hs ho =>
-      cases hs
-      subst ho
-      simp [Value.toBC, Literal.toBC] at ht
-  | var hs | shrBorrow hs | tuple hs | shrLoan hs | virtualMutLoanSkip hs
-  | fakeMutLoanSkip hs | deadMutBorrowSkip hs | deadShrBorrowSkip hs
-  | activatedResLoanSkip hs | activatedResBorrowSkip hs | botSkip hs
-  | symbolic hs | ifThenElse hs => cases hs
-
 private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
@@ -2225,7 +2150,8 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcp : BC.Copy Δ.toBC τ τ') :
     Value.ExactCopyResult D Δ Γ Ω v τ' := by
-  /- TODO(sharedCopy): sharedCopy_literal_counterexample satisfies the full
+  /- TODO(sharedCopy): BorrowCheck.LLBCA.Value.sharedCopy_literal_counterexample
+     in Proofs/Tests/SymbolicSimulationAccessCounterexamples.lean satisfies the full
      original invariant/read/liveness/view/copy premises with a transparent
      true literal viewed at base bool. Copy-Literal preserves its wrapper, so
      the required exact base conversion is impossible. Shared subtyping is

@@ -11,29 +11,6 @@ public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
 
 namespace BorrowCheck.LLBCA
 
-/-- The frozen checked relation currently rejects even a well-formed symbolic
-    value paired with itself; its catch-all is False. -/
-theorem CyclicRepr.symbolic_refl_counterexample :
-    (Value.symbolic ⟨0⟩ ⟨false, .bool true⟩).WellFormed
-      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ ∧
-    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      (.symbolic ⟨0⟩ ⟨false, .bool true⟩) (.symbolic ⟨0⟩ ⟨false, .bool true⟩) := by
-  exact ⟨trivial, by simp only [CyclicRepr, not_false_eq_true]⟩
-
-/-- An ordinary well-formed conditional is also excluded by the frozen
-    checked relation, independently of its child's representability. -/
-theorem CyclicRepr.conditional_refl_counterexample :
-    (Value.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)).WellFormed
-      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ ∧
-    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      (.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool))
-      (.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)) := by
-  refine ⟨⟨trivial, ?_, ?_⟩, ?_⟩
-  · simp
-  · simp only [CompatType, Value.toBC, Literal.toBC, BC.Literal.Val.ty]
-    exact .refl rfl
-  · simp only [CyclicRepr, not_false_eq_true]
-
 mutual
 theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (v : Value) : CyclicRepr D Δ Γ v v := by
@@ -79,8 +56,10 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | cons τ τs ih => exact .cons (.refl rfl) ih
   | symbolic | ifThenElse =>
       /- TODO(CyclicRepr.refl): the frozen CyclicRepr definition maps symbolic
-         and conditional constructor pairs to False. The two preceding
-         well-formed-value counterexamples refute this unrestricted reflexivity
+         and conditional constructor pairs to False.
+         BorrowCheck.LLBCA.CyclicRepr.symbolic_refl_counterexample and
+         BorrowCheck.LLBCA.CyclicRepr.conditional_refl_counterexample in
+         Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean refute this unrestricted reflexivity
          claim. Extending the checked relation requires owner approval. -/
       sorry
 termination_by sizeOf v

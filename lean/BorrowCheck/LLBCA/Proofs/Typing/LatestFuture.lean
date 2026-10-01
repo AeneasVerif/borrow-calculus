@@ -56,16 +56,6 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-/- The conversion claim fails without the hereditary weak-WF premise below. -/
-private theorem toBC_allLive_counterexample :
-    Value.AllValidLifetimes BC.LftCtx.empty
-      (.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []) ∧
-    ¬ BC.Value.AllValidLifetimes BC.LftCtx.empty
-      (Value.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []).toBC := by
-  simp [Value.AllValidLifetimes, Values.AllValidLifetimes, Value.toBC,
-    BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes, BC.LftLiveOpt,
-    BC.LftLive, BC.LftCtx.empty]
-
 /-- Conversion preserves liveness for structurally well-formed values.
     Weak WF supplies cons/list consistency throughout recursive conversion,
     excluding malformed nested ADTs as well as malformed roots. -/

@@ -76,7 +76,8 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
          identical live mutable-borrow branches subtypes to that borrow by
          IfThenElse-Elim, but borrowCurrent returns none at a conditional
          root. No single loan-only spine current exists. See the independent
-         conditionalBorrowCurrentCounterexample below; the statement and
+         BorrowCheck.BC.conditionalBorrowCurrentCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean; the statement and
          observer are retained rather than choosing an arbitrary branch. -/
       sorry
   | refl he =>
@@ -117,23 +118,6 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases ht.trans ho
   | covariant hi ih | contravariant hi ih | invariant hi hi' ih ih' => trivial
 
-private theorem conditionalBorrowCurrentCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) :
-    SubtypeTF D Δ Γ ∅
-      (.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-        (.mutBorrow (some β) (.lit .bool) (.lit .bool)))
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool)) ∧
-    (Value.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool))).WellFormed D Δ ∧
-    ∀ c, (Value.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool))).borrowCurrent ≠ some c := by
-  refine ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl), ?_, ?_⟩
-  · simp only [Value.WellFormed.ifThenElse_iff, Value.WellFormed.mutBorrow_iff,
-      Value.WellFormed.lit_iff, and_true]
-    exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
-  · intro c
-    simp [Value.borrowCurrent]
-
 theorem Subtype.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {source promise current : Value} {β : Lifetime}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
@@ -159,23 +143,6 @@ private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       CurrentObservation D Δ Γ observer promise current a ∧
       CurrentObservation D Δ Γ observer promise current b
   | _ => False
-
-private theorem conditionalCurrentProjectionCounterexample
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
-    SharedSubtype D Δ Γ
-      (.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-        (.mutBorrow (some β) (.lit .bool) (.lit .bool)))
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool)) ∧
-    CurrentObservation D Δ Γ β (.lit .bool) (.lit .bool)
-      (.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-        (.mutBorrow (some β) (.lit .bool) (.lit .bool))) ∧
-    ∀ c, (Value.ifThenElse ⟨0⟩ (.mutBorrow (some β) (.lit .bool) (.lit .bool))
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool))).borrowCurrent ≠ some c := by
-  have ho : CurrentObservation D Δ Γ β (.lit .bool) (.lit .bool)
-      (.mutBorrow (some β) (.lit .bool) (.lit .bool)) :=
-    ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
-  exact ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl),
-    ⟨ho, ho⟩, fun c => by simp [Value.borrowCurrent]⟩
 
 private theorem CurrentObservation.backward
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target promise current : Value}
@@ -266,7 +233,9 @@ private theorem CurrentObservation.project
   | ifThenElse s a b =>
       /- TODO(conditional_current_projection): Logical current observations
          hold on both branches, but borrowCurrent is a loan-only spine and
-         returns none for a conditional. conditionalCurrentProjectionCounterexample
+         returns none for a conditional.
+         BorrowCheck.BC.conditionalCurrentProjectionCounterexample in
+         Proofs/Tests/SymbolicTypingCounterexamples.lean
          supplies two identical live-borrow branches refuting this extraction.
          No branch is arbitrarily selected and the conclusion is unchanged. -/
       sorry

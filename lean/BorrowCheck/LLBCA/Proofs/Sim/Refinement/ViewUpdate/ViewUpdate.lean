@@ -253,203 +253,6 @@ private theorem bcWrite_cons_inv {T : String} {n : Nat}
       exact ⟨_, _, hlookup, hout, hinner⟩
   | _ => grind
 
-private def normalizationDecl : BC.TypeDecl := ⟨[], [], [⟨[]⟩], none, [], ∅⟩
-
-private def normalizationContext : BC.DeclCtx :=
-  ⟨fun T => if T = "NormalizeUnit" then some normalizationDecl else none, fun _ => none⟩
-
-private def normalizationChild : Value := .adt "NormalizeUnit" 0 true none [] []
-
-private def normalizationRoot : Value :=
-  .ifThenElse ⟨0⟩ true normalizationChild (.cons "NormalizeUnit" 0 [] [])
-
-private def normalizationEnv : Env := Env.consAnon normalizationRoot ⟨[]⟩
-
-private theorem normalizationContext_wf : normalizationContext.WellFormed := by
-  constructor
-  · intro T td hd
-    by_cases he : T = "NormalizeUnit"
-    · have htd : normalizationDecl = td := by
-        simpa only [BC.DeclCtx.HasTypeDecl, normalizationContext, if_pos he,
-          Option.some.injEq] using hd
-      subst td
-      simp [BC.TypeDecl.WellFormed, BC.TypeDecl.Consistent, BC.TypeDecl.WellFormedCtors,
-        BC.TypeDecl.WfVarianceCond, BC.TypeDecl.WfMoveable, BC.TypeDecl.WfForgettable,
-        normalizationDecl]
-    · simp [BC.DeclCtx.HasTypeDecl, normalizationContext, he] at hd
-  · intro f fd hf
-    cases hf
-
-private theorem normalizationChild_read {P : PathElems} {v : Value}
-    (hr : Read normalizationChild P v) : v = normalizationChild := by
-  cases P with
-  | nil => exact hr.det (.base rfl rfl)
-  | cons e P =>
-      obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hr
-      cases e with
-      | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simp [normalizationChild, Value.childAt] at hc
-
-private theorem normalizationRoot_read {P : PathElems} {v : Value}
-    (hr : Read normalizationRoot P v) : v = normalizationRoot ∨ v = normalizationChild := by
-  cases hr with
-  | base hp hv => exact .inl hv
-  | ifThenElse hv hp hi =>
-      cases hv
-      exact .inr (normalizationChild_read hi)
-  | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
-  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv
-  | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | bot hv
-  | fieldTuple hv | fieldAdt hv => cases hv
-
-private theorem normalizationEnv_read {π : Path} {v : Value}
-    (hr : EnvRead normalizationEnv π v) : v = normalizationRoot ∨ v = normalizationChild := by
-  cases π with
-  | mk i P =>
-      cases hr with
-      | @base root hl hi =>
-          cases i with
-          | zero =>
-              have he : root = normalizationRoot := by
-                simpa [normalizationEnv, Env.lookup, Env.bindings, Env.consAnon] using hl.symm
-              subst_vars
-              exact normalizationRoot_read hi
-          | succ i =>
-              simp [normalizationEnv, Env.lookup, Env.bindings, Env.consAnon] at hl
-
-private theorem normalization_no_loan {π : Path} {v : Value} {k : LoanId}
-    (hr : EnvRead normalizationEnv π v) (hi : v.loanId = some k) : False := by
-  rcases normalizationEnv_read hr with rfl | rfl
-  · cases hi
-  · cases hi
-
-private theorem normalization_no_borrow {π : Path} {v : Value} {k : LoanId}
-    (hr : EnvRead normalizationEnv π v) (hi : v.mutBorrowId = some k) : False := by
-  rcases normalizationEnv_read hr with rfl | rfl
-  · cases hi
-  · cases hi
-
-private theorem normalization_no_symbol {π : Path} {s : SymbolId} {lv : Literal}
-    (hr : EnvRead normalizationEnv π (.symbolic s lv)) : False := by
-  rcases normalizationEnv_read hr with he | he
-  · cases he
-  · cases he
-
-private theorem normalization_root_wf :
-    normalizationRoot.WellFormed normalizationContext TyVarCtx.empty BC.LftCtx.empty ∅ := by
-  have hc : normalizationChild.WellFormed normalizationContext TyVarCtx.empty BC.LftCtx.empty ∅ := by
-    simp [normalizationChild, Value.WellFormed, Values.WellFormed,
-      BC.DeclCtx.HasTypeDecl, normalizationContext, normalizationDecl,
-      BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor]
-  refine ⟨hc, ?_, ?_⟩
-  · simp [BC.Value.WellFormed, BC.DeclCtx.HasTypeDecl, normalizationContext,
-      normalizationDecl, BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor, TyVarCtx.toBC, TyVarCtx.empty]
-  · exact .refl (by simp [normalizationChild, Value.toBC])
-
-private theorem normalization_env_wf :
-    Env.WellFormedAndLive normalizationContext TyVarCtx.empty BC.LftCtx.empty normalizationEnv := by
-  refine {
-    declsWf := normalizationContext_wf
-    tyVarsWf := TyVarCtx.WellFormed.empty normalizationContext BC.LftCtx.empty
-    bindingsWf := ?_
-    mlToMb := fun hr => (normalization_no_loan hr rfl).elim
-    mbToMl := fun hr => (normalization_no_borrow hr rfl).elim
-    cmlToCmb := fun hr => (normalization_no_loan hr rfl).elim
-    cmbToCml := fun hr => (normalization_no_borrow hr rfl).elim
-    rlToRb := fun hr => (normalization_no_loan hr rfl).elim
-    rbToRl := fun hr => (normalization_no_borrow hr rfl).elim
-    crlToCrb := fun hr => (normalization_no_loan hr rfl).elim
-    crbToCrl := fun hr => (normalization_no_borrow hr rfl).elim
-    loanUnique := fun hr _ hi _ => (normalization_no_loan hr hi).elim
-    borrowUnique := fun hr _ hi _ => (normalization_no_borrow hr hi).elim
-    sbToSl := ?_
-    symbolicAgreement := fun hr _ => (normalization_no_symbol hr).elim
-    symbolicConditionalAgreement := fun hr _ => (normalization_no_symbol hr).elim
-    allLive := ?_
-  }
-  · intro entry hm
-    have he : entry = (.anon, normalizationRoot) := by
-      simpa [normalizationEnv, Env.bindings, Env.consAnon] using hm
-    subst entry
-    exact normalization_root_wf
-  · intro π k P a₀ initial α τ hr
-    rcases normalizationEnv_read hr with he | he
-    · cases he
-    · cases he
-  · intro entry hm
-    have he : entry = (.anon, normalizationRoot) := by
-      simpa [normalizationEnv, Env.bindings, Env.consAnon] using hm
-    subst entry
-    simp [normalizationRoot, normalizationChild, Value.AllValidLifetimes,
-      Values.AllValidLifetimes, BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes]
-
-private theorem normalization_acyclic : normalizationEnv.BorrowDepAcyclic := by
-  have noCurrent {π : Path} {v child : Value} {k : LoanId}
-      (hr : EnvRead normalizationEnv π v) (hi : v.toBorrowCurrent = some (k, child)) : False := by
-    rcases normalizationEnv_read hr with rfl | rfl
-    · cases hi
-    · cases hi
-  have noEdge {a b : LoanId} {n : Nat} (h : BorrowDep normalizationEnv a b n) : False := by
-    induction h with
-    | single hd =>
-        cases hd with
-        | borrow hr hi hc hid he | loan hr hi hc hid he => exact noCurrent hr hi
-    | trans he h₀ h₁ ih₀ ih₁ => exact ih₀
-  intro k n h
-  exact (noEdge h).elim
-
-/-- One well-formed, loan-free conditional supplies every original normalization
-    premise, for both ADT and constructor views, but no physical ADT endpoint. -/
-private theorem normalization_conditional_counterexample :
-    Env.WellFormedAndLive normalizationContext TyVarCtx.empty BC.LftCtx.empty normalizationEnv ∧
-    normalizationEnv.BorrowDepAcyclic ∧
-    (∅ : Finset LoanId) ⊆ normalizationEnv.loanSet ∧
-    normalizationEnv.loanSet.card - (∅ : Finset LoanId).card ≤ 0 ∧
-    normalizationContext.HasTypeDecl "NormalizeUnit" normalizationDecl ∧
-    (Capa.immut = .immut ∨ ∃ γ, Capa.immut = .deref γ) ∧
-    EnvRead normalizationEnv ⟨0, []⟩ normalizationRoot ∧
-    PlaceEval BC.LftCtx.empty normalizationEnv ⟨0, []⟩ normalizationRoot [] .immut
-      normalizationRoot ⟨0, []⟩ ∧
-    SharedSubtypeVT normalizationContext TyVarCtx.empty BC.LftCtx.empty normalizationRoot
-      (.adt "NormalizeUnit" [] []) ∧
-    SharedSubtypeVT normalizationContext TyVarCtx.empty BC.LftCtx.empty normalizationRoot
-      (.cons "NormalizeUnit" 0 [] []) ∧
-    normalizationRoot.AllValidLifetimes BC.LftCtx.empty ∧
-    Env.ZeroReach normalizationEnv ∅ normalizationRoot ∧
-    ¬ ∃ (T : String) (c : Nat) (cons : Bool) (as : Option (List (Option Lifetime)))
-        (ts : List BC.Value) (vs : List Value) (π : Path),
-      PlaceEval BC.LftCtx.empty normalizationEnv ⟨0, []⟩ normalizationRoot [] .immut
-        (.adt T c cons as ts vs) π := by
-  have hd : normalizationContext.HasTypeDecl "NormalizeUnit" normalizationDecl := by
-    simp [normalizationContext, BC.DeclCtx.HasTypeDecl]
-  have hcons : SharedSubtypeVT normalizationContext TyVarCtx.empty BC.LftCtx.empty
-      normalizationChild (.cons "NormalizeUnit" 0 [] []) :=
-    .cons rfl rfl rfl (by intro i hi; cases hi) rfl (by intro i hi; cases hi)
-  have hadt : SharedSubtypeVT normalizationContext TyVarCtx.empty BC.LftCtx.empty
-      normalizationChild (.adt "NormalizeUnit" [] []) :=
-    .adt rfl rfl hd rfl rfl (by intro i hi; cases hi) (by decide) rfl rfl
-      (by intro i hi; cases hi)
-  have hbc : BC.SharedSubtype normalizationContext TyVarCtx.empty.toBC BC.LftCtx.empty
-      (.cons "NormalizeUnit" 0 [] []) (.adt "NormalizeUnit" [] []) :=
-    .consAdt rfl rfl hd rfl rfl (by intro i hi; cases hi) (by decide) rfl rfl
-      (by intro i hi; cases hi)
-  refine ⟨normalization_env_wf, normalization_acyclic, Finset.empty_subset _, ?_, hd,
-    .inl rfl, .base rfl (.base rfl rfl), .base rfl rfl,
-    .ifThenElseElim rfl hadt hbc, .ifThenElseElim rfl hcons (.refl rfl), ?_,
-    Env.ZeroReach.empty, ?_⟩
-  · simp [normalizationEnv, normalizationRoot, normalizationChild, Env.loanSet,
-      Env.loans, Env.bindings, Env.consAnon, Value.loans, Values.loans]
-  · simp [normalizationRoot, normalizationChild, Value.AllValidLifetimes,
-      Values.AllValidLifetimes, BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes]
-  · rintro ⟨T, c, cons, as, ts, vs, π, hp⟩
-    cases hp with
-    | base hP hv => cases hv
-    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
-    | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv
-    | fieldAdt hv | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
-    | cyclicResBorrow hv => cases hv
-
 /-- **The place a `match` accesses evaluates to a constructor application.**
 
     BC's `Eval-Match-Adt` accesses exactly `Τ⟨ᾱ?, τ̄⟩` at `immut`.
@@ -497,7 +300,8 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
   | ifThenElseElim hv hi ho ih =>
-      /- TODO: normalization_conditional_counterexample constructs every
+      /- TODO: BorrowCheck.LLBCA.normalization_conditional_counterexample
+         in Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean constructs every
          original premise, including full environment WF/agreement, acyclicity,
          the exact fuel/cardinality bounds, actual root evaluation, and this
          logical ADT view, but no physical ADT endpoint exists. PlaceEval has
@@ -812,7 +616,8 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases htarget.trans ht
     | ifThenElseElim hv hi ho ih =>
-        /- TODO: normalization_conditional_counterexample also supplies the
+        /- TODO: BorrowCheck.LLBCA.normalization_conditional_counterexample
+           in Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean also supplies the
            original constructor-view premise at index zero with every original
            environment/fuel/read/evaluation premise. Even an ADT endpoint with
            arbitrary index is impossible without a conditional PlaceEval rule. -/

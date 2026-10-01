@@ -8,44 +8,6 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 namespace BorrowCheck.LLBCA
 
-private theorem malformed_adt_no_ending {Ξ : BC.LftCtx} {v : Value} :
-    ¬ Value.EndLifetimes D Ξ (.adt "T" 0 true (some []) [] []) v := by
-  intro h
-  cases h with
-  | lit hs => cases hs
-  | var hs => cases hs
-  | tuple hs => cases hs
-  | adt hs => cases hs
-  | cons hs => cases hs
-  | mutLoan hs => cases hs
-  | mutBorrow hs => cases hs
-  | deadMutBorrowNone hs => cases hs
-  | deadMutBorrowSome hs => cases hs
-  | cyclicMutLoan hs => cases hs
-  | cyclicMutBorrow hs => cases hs
-  | virtualMutLoan hs => cases hs
-  | fakeMutLoan hs => cases hs
-  | shrLoan hs => cases hs
-  | shrBorrow hs => cases hs
-  | deadShrBorrowNone hs => cases hs
-  | deadShrBorrowSome hs => cases hs
-  | box hs => cases hs
-  | botNone hs => cases hs
-  | botSome hs => cases hs
-  | resLoan hs | resBorrow hs | activatedResLoan hs | activatedResBorrow hs
-  | cyclicResLoan hs | cyclicResBorrow hs | symbolic hs | ifThenElse hs => cases hs
-
-private theorem raw_ending_lift_counterexample (Ξ : BC.LftCtx) :
-    ∃ v : Value, ∃ τ' : BC.Value, v.noLifetimeFor Ξ ∧
-      v.toBC.EndLifetimes D Ξ τ' ∧ ¬ ∃ v', v.EndLifetimes D Ξ v' := by
-  refine ⟨.adt "T" 0 true (some []) [] [], .cons "T" 0 [] [], ?_, ?_, ?_⟩
-  · simp [Value.noLifetimeFor]
-  · simp only [Value.toBC]
-    exact .cons rfl rfl rfl (by intro j hj; simp at hj)
-      rfl (by intro k hk; simp at hk)
-  · intro ⟨v', hend⟩
-    exact malformed_adt_no_ending hend
-
 private theorem bc_endings (Ξ : BC.LftCtx) (ts : List BC.Value) :
     ∃ ss, List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts ss := by
   induction ts with
