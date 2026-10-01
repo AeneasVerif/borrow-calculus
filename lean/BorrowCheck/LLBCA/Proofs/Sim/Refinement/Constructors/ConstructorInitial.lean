@@ -27,6 +27,57 @@ private abbrev FieldsBelow (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     (xs ys : Option (List BC.Value)) : Prop :=
   ∀ bs, ys = some bs → ∃ as, xs = some as ∧ List.Forall₂ (BC.SharedSubtype D Δ Γ) as bs
 
+private def constructorCounterDecl : BC.TypeDecl :=
+  ⟨[], [], [⟨[]⟩], none, [], ∅⟩
+
+private def constructorCounterContext : BC.DeclCtx :=
+  ⟨fun T => if T = "UnitCtor" then some constructorCounterDecl else none, fun _ => none⟩
+
+private theorem constructorCounterContext_wellFormed : constructorCounterContext.WellFormed := by
+  constructor
+  · intro T Td hd
+    by_cases hT : T = "UnitCtor"
+    · have he : constructorCounterDecl = Td := by
+        simpa only [BC.DeclCtx.HasTypeDecl, constructorCounterContext, if_pos hT,
+          Option.some.injEq] using hd
+      subst Td
+      simp [BC.TypeDecl.WellFormed, BC.TypeDecl.Consistent,
+        BC.TypeDecl.WellFormedCtors, BC.TypeDecl.WfVarianceCond,
+        BC.TypeDecl.WfMoveable, BC.TypeDecl.WfForgettable, constructorCounterDecl]
+    · simp [BC.DeclCtx.HasTypeDecl, constructorCounterContext, hT] at hd
+  · intro f fd hf
+    cases hf
+
+private theorem constructorCounter_cons_wellFormed :
+    (BC.Value.cons "UnitCtor" 0 [] []).WellFormed constructorCounterContext BC.TyVarCtx.empty := by
+  simp [BC.Value.WellFormed, BC.DeclCtx.HasTypeDecl, constructorCounterContext,
+    constructorCounterDecl, BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor]
+
+/-- A well-formed conditional of the same nullary constructor eliminates to
+    that constructor, but the original partial observer reports a non-ADT head.
+    This satisfies all hypotheses of shared_constructorFields. -/
+private theorem constructor_fields_conditional_counterexample :
+    ∃ (D : BC.DeclCtx) (Td : BC.TypeDecl),
+      let source := BC.Value.ifThenElse ⟨0⟩
+        (.cons "UnitCtor" 0 [] []) (.cons "UnitCtor" 0 [] [])
+      D.WellFormed ∧ D.HasTypeDecl "UnitCtor" Td ∧ 0 < Td.constructors.length ∧
+      source.WellFormed D BC.TyVarCtx.empty ∧
+      BC.SharedSubtype D BC.TyVarCtx.empty BC.LftCtx.empty source (.cons "UnitCtor" 0 [] []) ∧
+      constructorFields "UnitCtor" Td 0 source = some none ∧
+      ¬ ∃ ys, constructorFields "UnitCtor" Td 0 (.cons "UnitCtor" 0 [] []) = some ys ∧
+        FieldsBelow D BC.TyVarCtx.empty BC.LftCtx.empty none ys := by
+  refine ⟨constructorCounterContext, constructorCounterDecl,
+    constructorCounterContext_wellFormed, ?_, by decide, ?_,
+    .ifThenElseElim rfl (.refl rfl) (.refl rfl), rfl, ?_⟩
+  · simp [BC.DeclCtx.HasTypeDecl, constructorCounterContext]
+  · exact BC.Value.WellFormed.ifThenElse_iff.mpr
+      ⟨.refl rfl, constructorCounter_cons_wellFormed, constructorCounter_cons_wellFormed⟩
+  · rintro ⟨ys, hy, hf⟩
+    have he : ys = some [] := by
+      simpa only [constructorFields, ↓reduceIte, Option.some.injEq] using hy.symm
+    obtain ⟨as, ha, hfields⟩ := hf [] he
+    cases ha
+
 private theorem sharedList_refl {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     (xs : List BC.Value) : List.Forall₂ (BC.SharedSubtype D Δ Γ) xs xs := by
   induction xs with
@@ -335,6 +386,22 @@ private theorem shared_constructorFields
         cases Option.some.inj hf
         exact ⟨_, rfl, sharedList_of_get hlen hs⟩
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
+  case literalValue =>
+      intros
+      subst_vars
+      refine ⟨none, ?_, fieldsBelow_none _⟩
+      simp only [BC.Literal.Val.toType, constructorFields]
+  case symbolicElim | symbolicSubtype | ifThenElse =>
+      intros
+      subst_vars
+      exact ⟨none, rfl, fieldsBelow_none _⟩
+  case ifThenElseElim =>
+      /- TODO(shared_constructorFields): constructor_fields_conditional_counterexample
+         gives a fully well-formed one-constructor declaration and a conditional
+         of that constructor eliminating to it. The unchanged observer gives
+         source `some none`, target `some (some [])`, so FieldsBelow is false.
+         Do not fabricate a single constructor observation for the conditional. -/
+      sorry
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -527,6 +594,28 @@ noncomputable def sharedAdtHead (Γ : BC.LftCtx) : BC.Value → Bool
   | .resLoan _ _ _ β f => decide (BC.LftDead Γ β) && sharedAdtHead Γ f
   | _ => false
 
+/-- Full well-formed constructor premises do not justify the original
+    single-head classifier: a conditional of identical constructors eliminates
+    to that constructor without itself being an ADT, constructor, or reservation. -/
+theorem constructor_conditional_head_counterexample :
+    ∃ (D : BC.DeclCtx) (source : BC.Value),
+      D.WellFormed ∧ source.WellFormed D BC.TyVarCtx.empty ∧
+      BC.SharedSubtype D BC.TyVarCtx.empty BC.LftCtx.empty source (.cons "UnitCtor" 0 [] []) ∧
+      (∀ α v, source ≠ .mutLoan α v) ∧ (∀ α v, source ≠ .shrLoan α v) ∧
+      sharedAdtHead BC.LftCtx.empty (.cons "UnitCtor" 0 [] []) = true ∧
+      sharedAdtHead BC.LftCtx.empty source = false ∧
+      ¬ ((∃ U αs τs, source = .adt U αs τs) ∨
+        (∃ U c τs vs, source = .cons U c τs vs) ∨
+        (∃ α p c β f, source = .resLoan α p c β f)) := by
+  obtain ⟨D, Td, hD, hT, hc, hw, hs, ho, hbad⟩ := constructor_fields_conditional_counterexample
+  refine ⟨D, .ifThenElse ⟨0⟩ (.cons "UnitCtor" 0 [] []) (.cons "UnitCtor" 0 [] []),
+    hD, hw, hs, ?_, ?_, rfl, rfl, ?_⟩
+  · intro α v
+    simp
+  · intro α v
+    simp
+  · simp
+
 theorem sharedAdtHead_back
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v w : BC.Value}
     (h : BC.SharedSubtype D Δ Γ v w) :
@@ -614,6 +703,22 @@ theorem sharedAdtHead_back
   case adtStruct =>
       intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih hh
       simp only [he₀, sharedAdtHead]
+  case literalValue =>
+      intros
+      subst_vars
+      rename_i hh
+      simp only [BC.Literal.Val.toType, sharedAdtHead, Bool.false_eq_true] at hh
+  case symbolicElim | symbolicSubtype | ifThenElse =>
+      intros
+      subst_vars
+      rename_i hh
+      simp only [sharedAdtHead, Bool.false_eq_true] at hh
+  case ifThenElseElim =>
+      /- TODO(sharedAdtHead_back): constructor_conditional_head_counterexample
+         satisfies even declaration/source WF and gives an actual shared
+         elimination from a conditional of identical constructors to one
+         constructor. The fixed source classifier is false and target true. -/
+      sorry
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -664,7 +769,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
   | resBorrow => simp only [sharedAdtHead, Bool.false_eq_true] at hh
   | mutLoan α v => exact (hm α v rfl).elim
   | shrLoan α v => exact (hs α v rfl).elim
-  | lit | var | tuple | mutBorrow | shrBorrow | box | bot =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse =>
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 theorem SharedSubtypeVT.adt_constructor
@@ -693,7 +798,8 @@ theorem SharedSubtypeVT.adt_constructor
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_cons_index
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -715,7 +821,8 @@ private theorem SharedSubtypeVT.adt_cons_index
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_mutLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -734,7 +841,8 @@ private theorem SharedSubtypeVT.adt_mutLoan
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_shrLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -753,7 +861,8 @@ private theorem SharedSubtypeVT.adt_shrLoan
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
 
 /-- Pull a selected constructor back into any supported initial view of an
     actual ADT. The witness retains its own header arguments and loan wrappers.
@@ -809,7 +918,8 @@ theorem SharedSubtypeVT.constructor_initial
       | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | resLoan | resBorrow | cyclicResLoan
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-      | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+      | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
+      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
           simp_all only [reduceCtorEq]
   | adt U bs us =>
       have hshape := hs.toShape
@@ -870,7 +980,7 @@ theorem SharedSubtypeVT.constructor_initial
         fun Γ' h => by
           simp only [BCValueAllFrozenDeep] at h ⊢
           exact ⟨h.1, hf Γ' h.2⟩⟩
-  | lit | var | tuple | mutBorrow | shrBorrow | box | bot =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse =>
       simp only [sharedAdtHead, Bool.false_eq_true] at hhead
 termination_by sizeOf σ
 decreasing_by
@@ -915,7 +1025,7 @@ private theorem constructorChoice_of_shared
           (.resLoanDeadRight rfl rfl (BC.LftDead.killed Γ α) hr.1 (hr.1.symm.trans hr.2.1))
       exact constructorChoice_of_shared (source := future) hD hT hr.2.2.2.2
         (.transRule hlower (h.mono (BC.Ctx.Le.kill_self Γ α)))
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot =>
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse =>
       have hh := sharedAdtHead_back h rfl
       cases hh
 termination_by sizeOf source
@@ -985,7 +1095,8 @@ private theorem constructorChoice_source
       · exact .transRule hactivate
           (.transRule (.mutLoanDeadLeft rfl rfl hh'.1 hs)
             (cons_wrap_fields _ (fun _ => .mutLoanRight rfl rfl (.refl rfl))))
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot => exact hc.elim
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse =>
+      exact hc.elim
 termination_by sizeOf source
 decreasing_by
   all_goals

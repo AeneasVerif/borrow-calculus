@@ -14,9 +14,9 @@ theorem InitialViews.loan_eq
     (hleaf : ∀ e, w.childAt e = none) : v = w := by
   unfold InitialViews at h
   split at h
-  case h_18 => exact h
+  case h_19 => exact h
   case h_14 | h_17 => have he := hleaf .loan; cases he
-  case h_15 | h_16 => cases hl
+  case h_15 | h_16 | h_18 => cases hl
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 =>
       cases hl
 
@@ -57,7 +57,9 @@ theorem Env.InitialViews.wellFormed
     crbToCrl := ?_
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
-    sbToSl := ?_ }
+    sbToSl := ?_
+    symbolicAgreement := ?_
+    symbolicConditionalAgreement := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
@@ -136,6 +138,21 @@ theorem Env.InitialViews.wellFormed
         have hwout := Env.wellFormed_read_at hbindings hread
         exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
           hout.sharedSubtype hwf.declsWf hwout ht⟩
+  · intro π π' s lv lv' hr hr'
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨old', hr₁, hrel'⟩ := hΩ.read_back hr'
+    have he : old = .symbolic s lv := hrel.invert_back
+    have he' : old' = .symbolic s lv' := hrel'.invert_back
+    subst old
+    subst old'
+    exact hwf.symbolicAgreement hr₀ hr₁
+  · intro π π' s lv b v τ hr hr'
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨old', hr₁, hrel'⟩ := hΩ.read_back hr'
+    have he : old = .symbolic s lv := hrel.invert_back
+    subst old
+    obtain ⟨v₀, rfl, hv⟩ := hrel'.invert_back
+    exact hwf.symbolicConditionalAgreement hr₀ hr₁
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

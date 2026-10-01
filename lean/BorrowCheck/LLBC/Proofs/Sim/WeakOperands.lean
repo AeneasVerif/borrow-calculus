@@ -198,7 +198,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | copy hop hp hcopy henv =>
       subst henv
       exact Env.ClosedCycles.consAnon hc hcopy.closedCycles
-  | lit hop hv henv =>
+  | lit hop hv henv | literalValue hop hv henv =>
       subst hv; subst henv
       exact Env.ClosedCycles.consAnon hc Value.ClosedCycles.lit
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
@@ -269,7 +269,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | copy hop hp hc he =>
       subst he
       exact WeakOperands.bindings_cons hb (hc.weak_preserves_value hD (hp.read_at_output.weak_value hb)).1
-  | lit hop hv he =>
+  | lit hop hv he | literalValue hop hv he =>
       subst hv; subst he
       exact WeakOperands.bindings_cons hb trivial
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
@@ -305,7 +305,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | copy hop hp hc hΩ =>
       subst hΩ
       exact hs.1.copy hp.read_at_output hc
-  | lit hop hv hΩ =>
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
       subst hv; subst hΩ
       exact (WeakOperands.cons_lit hs _).1
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>

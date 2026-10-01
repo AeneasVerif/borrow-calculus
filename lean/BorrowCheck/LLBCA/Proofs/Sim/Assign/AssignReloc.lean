@@ -226,6 +226,14 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     borrowUnique := ?_
     sbToSl := ?_
     allLive := ?_
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
+      obtain ⟨π', hc', hs'⟩ := envRead_swap_heads hr'
+      exact hwf.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
+      obtain ⟨π', hc', hs'⟩ := envRead_swap_heads hr'
+      exact hwf.symbolicConditionalAgreement hs hs'
   }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
@@ -401,6 +409,10 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     borrowUnique := ?_
     sbToSl := ?_
     allLive := ?_
+    symbolicAgreement := fun hr hr' =>
+      hwf.symbolicAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
+    symbolicConditionalAgreement := fun hr hr' =>
+      hwf.symbolicConditionalAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
   }
   · intro entry hmem
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
@@ -636,6 +648,21 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
     (h₂ : Write w P n₂ out₂) :
     Write out₁ P n₂ out₂ := by
   induction h₁ generalizing out₂ n₂ with
+  | ifThenElse he hP hout hi ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | ifThenElse he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hhead htail
+          subst htail
+          exact .ifThenElse rfl hP hout₂ (ih hw₂)
+      | base hp => simp_all
+      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv
+      | cyclicMutBorrow hv | deadShrBorrow hv | virtualMutLoan hv
+      | fakeMutLoan hv | bot hv | shrLoan hv | fieldTuple hv | fieldAdt hv
+      | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
+          cases hv
   | resLoan he hP hout hi ih =>
       subst he
       subst hout
@@ -1309,6 +1336,14 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     borrowUnique := ?_
     sbToSl := ?_
     allLive := hallLive
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨π', hc', hs'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr'
+      exact hwf.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨π', hc', hs'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr'
+      exact hwf.symbolicConditionalAgreement hs hs'
   }
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=

@@ -26,7 +26,7 @@ private theorem Read.shrLoan_root_or_inner
           exact Or.inr ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -120,6 +120,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | ifThenElseElim hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -164,7 +166,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -173,7 +175,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl

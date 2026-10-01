@@ -78,7 +78,17 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+      | lit lv => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | symbolic s lv => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | ifThenElse s b v τ =>
+          have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hal.2, hv⟩
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hv, hal.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]

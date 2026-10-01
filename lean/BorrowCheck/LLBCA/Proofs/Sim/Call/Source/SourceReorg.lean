@@ -52,6 +52,23 @@ theorem callee_directReorg_realization
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   cases h with
+  | freshSymbolic =>
+      /- TODO: The unchanged conclusion is false under all original call premises.
+         Tests/SymbolicTwentyFourthCounterexamples.lean:
+         source_call_freshSymbolic_refutes_framed_realization constructs the full
+         premises and rules out every finite framed exact-image endpoint. -/
+      sorry
+  | addIfThenElseTrue =>
+      /- TODO: Tests/SymbolicTwentyFourthCounterexamples.lean:
+         source_call_conditional_refutes_framed_realization true satisfies every
+         original call premise, including frozen shared payloads, and negates the
+         entire ReorgFrameResult, not just a direct conditional step. -/
+      sorry
+  | addIfThenElseFalse =>
+      /- TODO: Tests/SymbolicTwentyFourthCounterexamples.lean:
+         source_call_conditional_refutes_framed_realization false gives the
+         complete-premise, all-finite-reorganization counterexample. -/
+      sorry
   | subtype hΓ hs hv =>
       subst Ξ'
       have hs' : BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ σ.applyLft)

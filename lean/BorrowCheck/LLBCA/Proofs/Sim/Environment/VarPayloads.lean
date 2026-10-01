@@ -14,6 +14,8 @@ def varPayloads : Value → List Value
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ => []
+  | .symbolic _ _ => []
+  | .ifThenElse _ _ v _ => varPayloads v
   | .var _ v => v :: varPayloads v
   | .tuple vs => vs.flatMap varPayloads
   | .mutLoan _ _ _ _ _ _ => []
@@ -38,7 +40,7 @@ theorem read_var_mem_payloads {v w : Value} {P : PathElems} {name : String}
   generalize hv : Value.var name w = r at h
   induction h with
   | resLoan hs hp hr ih | cyclicResLoan hs hp hr ih
-  | activatedResLoan hs hp hr ih | activatedResBorrow hs hp hr ih =>
+  | activatedResLoan hs hp hr ih | activatedResBorrow hs hp hr ih | ifThenElse hs hp hr ih =>
       subst_vars
       simpa only [varPayloads] using ih rfl
   | base hp he =>
@@ -92,6 +94,15 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ hs ht ihs iht
     exact iht.trans ihs
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    simp only [varPayloads]
+  case ifThenElse | ifThenElseElim =>
+    intros
+    subst_vars
+    simp only [varPayloads]
+    assumption
   case resLoan | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
     intros
     subst_vars
@@ -181,10 +192,16 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros
     trivial
+  case symbolic | ifThenElse => intros; trivial
 
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
   cases v with
+  | symbolic => simp only [varPayloads, List.not_mem_nil] at h
+  | ifThenElse s b v τ =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read v h
+      exact ⟨name, .ifThenElse :: P, .ifThenElse rfl rfl hr⟩
   | resBorrow | cyclicResBorrow => simp only [varPayloads, List.not_mem_nil] at h
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       simp only [varPayloads] at h

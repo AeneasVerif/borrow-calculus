@@ -149,7 +149,10 @@ $
   #jallvalid($Gamma$,
       $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= forall k. #jallvalid($Gamma$, $upsilon_k$) \
-  #jallvalid($Gamma$, $#tbot($tau$)$) &::= top.
+  #jallvalid($Gamma$, $#tbot($tau$)$) &::= top \
+  #jallvalid($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
+  #jallvalid($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
+    &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$).
 $
 
 We lift this predicate to lists of types pointwise, and to environments by:

@@ -216,7 +216,14 @@ private theorem no_live_reserved_empty_future
       have hdecr := Env.ZeroReach.card_lt hV hmem hnot
       exact no_live_reserved_empty_future hwf hacyc
         (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hview
-  | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+  | lit he ht => simp only [reduceCtorEq] at ht
+  | symbolicElim he ht | symbolicSubtype he ht
+  | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
+  | ifThenElseElim he hi hBC =>
+      subst v
+      exact no_live_reserved_empty_future hwf hacyc hV
+        (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (hz.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) hα hi
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht

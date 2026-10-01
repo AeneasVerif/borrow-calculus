@@ -33,6 +33,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
         Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω' := by
   intro hinv Out hbc hP
   cases hbc with
+  | switchSymbolic hs' => exact absurd (hs.symm.trans hs') (by simp)
   | @abort _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
   | @nop _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
   | @«return» _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)

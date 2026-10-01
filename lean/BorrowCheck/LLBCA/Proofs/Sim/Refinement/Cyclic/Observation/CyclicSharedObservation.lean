@@ -21,6 +21,8 @@ private theorem SharedSubtypeVT.adt_transparent
     (hc : v.placeTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ child (.adt T αs τs) := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+      simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -50,6 +52,8 @@ private theorem SharedSubtypeVT.cml_adt_future
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
   cases h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | ifThenElseElim hv => cases hv
   | cyclicMutLoan hv hm hs =>
       cases hv
       exact ⟨_, hm, hs.mutLoan_adt_inv.2⟩
@@ -72,6 +76,8 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     (h : SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α p current vis β₀ β f ts) (.adt T αs τs)) :
     False := by
   cases h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | ifThenElseElim hv => cases hv
   | resLoan hv ha hb hp hc hm hs =>
       cases hv
       exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs

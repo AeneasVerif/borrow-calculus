@@ -96,6 +96,7 @@ theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
           obtain ⟨hP, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
           simp [Value.loanId, Value.mutBorrowId] at hp
       | var | loan | bot | cycle | field i => simp [Value.childAt] at hu
+      | ifThenElse => simp [Value.childAt] at hu
 
 theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
     {tp tc τ : BC.Value} {P : PathElems} {r : Value}
@@ -113,6 +114,7 @@ theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
           obtain ⟨hP, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
           simp [Value.loanId, Value.mutBorrowId] at hp
       | var | deref | loan | bot | field i => simp [Value.childAt] at hu
+      | ifThenElse => simp [Value.childAt] at hu
 
 theorem Env.WeakWellFormed.mutBorrow_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}

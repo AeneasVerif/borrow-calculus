@@ -77,6 +77,13 @@ inductive Overwritable : Env → Value → Prop where
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       Ω.NoSharedBorrowFor ℓ → Overwritable Ω v₀ → Overwritable Ω v
+  | symbolic : ∀ {Ω : Env} {v : Value} {s : SymbolId} {v_lit : Literal},
+      v = .symbolic s v_lit →
+      Overwritable Ω v
+  | ifThenElse : ∀ {Ω : Env} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Overwritable Ω v →
+      Overwritable Ω source
 
 attribute [docRule "Literal"] Overwritable.lit
 attribute [docRule "Var"] Overwritable.var
@@ -99,6 +106,8 @@ attribute [docRule "Bottom-Some"] Overwritable.botSome
 attribute [docRule "VirtualMutableLoan"] Overwritable.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Overwritable.fakeMutLoan
 attribute [docRule "SharedLoan"] Overwritable.shrLoan
+attribute [docRule "Symbolic"] Overwritable.symbolic
+attribute [docRule "IfThenElse"] Overwritable.ifThenElse
 
 end BorrowCheck.LLBCA
 

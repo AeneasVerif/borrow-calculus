@@ -181,6 +181,17 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         PlaceEval Γ Ω (π_l ++ [PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT D Δ Γ v' τ₀
+  /-- Copies of a symbolic literal agree on its concrete value, not its transparency. -/
+  symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {v_lit v'_lit : Literal},
+      EnvRead Ω π (.symbolic s v_lit) →
+      EnvRead Ω π' (.symbolic s v'_lit) →
+      v_lit.lit = v'_lit.lit
+  /-- A conditional's selected payload agrees with any physical occurrence of its flag. -/
+  symbolicConditionalAgreement : ∀ {π π' : Path} {s : SymbolId} {v_lit : Literal}
+      {b : Bool} {v : Value} {τ : BC.Value},
+      EnvRead Ω π (.symbolic s v_lit) →
+      EnvRead Ω π' (.ifThenElse s b v τ) →
+      v_lit.lit = .bool b
 
 /-- Environment well-formedness together with the lifetime validity assumptions
     required by execution and simulation proofs. -/
@@ -212,6 +223,8 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   sbToSl := h.sbToSl
+  symbolicAgreement := h.symbolicAgreement
+  symbolicConditionalAgreement := h.symbolicConditionalAgreement
 
 /-- The `Env.WellFormedAndLive` counterpart of `Env.WellFormed.mono_allowDead`. -/
 theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -361,6 +374,7 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ vis β₀ β τ_f τs v_c, v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c) := by
   cases v with
   | lit => simp [Value.loanId]
+  | symbolic | ifThenElse => simp [Value.loanId]
   | var => simp [Value.loanId]
   | tuple => simp [Value.loanId]
   | mutLoan => simp [Value.loanId, eq_comm]
@@ -389,6 +403,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ β₀ β τ_f τ_p τs, v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs) := by
   cases v with
   | lit => simp [Value.mutBorrowId]
+  | symbolic | ifThenElse => simp [Value.mutBorrowId]
   | var => simp [Value.mutBorrowId]
   | tuple => simp [Value.mutBorrowId]
   | mutLoan => simp [Value.mutBorrowId]

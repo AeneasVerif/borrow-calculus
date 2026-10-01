@@ -1,3 +1,5 @@
+/- Logical initial-view observations are branchwise; extracting a single
+   physical loan-spine current remains a separate, stricter obligation. -/
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.BorrowCurrent
@@ -20,7 +22,27 @@ private def InitialBorrowView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .shrLoan _ c => InitialBorrowView D Δ Γ reservation observer future current c
   | .resLoan _ _ _ β f =>
       LftDead Γ β ∧ InitialBorrowView D Δ Γ reservation observer future current f
+  | .ifThenElse _ a b =>
+      InitialBorrowView D Δ Γ reservation observer future current a ∧
+      InitialBorrowView D Δ Γ reservation observer future current b
   | _ => False
+
+private theorem conditionalInitialProjectionCounterexample
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
+    SharedSubtype D Δ Γ
+      (.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
+        (.resBorrow none (.lit .bool) (some β) (.lit .bool)))
+      (.resBorrow none (.lit .bool) (some β) (.lit .bool)) ∧
+    InitialBorrowView D Δ Γ none β (.lit .bool) (.lit .bool)
+      (.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
+        (.resBorrow none (.lit .bool) (some β) (.lit .bool))) ∧
+    ∀ c, (Value.ifThenElse ⟨0⟩ (.resBorrow none (.lit .bool) (some β) (.lit .bool))
+      (.resBorrow none (.lit .bool) (some β) (.lit .bool))).borrowCurrent ≠ some c := by
+  have ho : InitialBorrowView D Δ Γ none β (.lit .bool) (.lit .bool)
+      (.resBorrow none (.lit .bool) (some β) (.lit .bool)) :=
+    ⟨.refl rfl, fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
+  exact ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl),
+    ⟨ho, ho⟩, fun c => by simp [Value.borrowCurrent]⟩
 
 private theorem InitialBorrowView.backward
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -31,6 +53,19 @@ private theorem InitialBorrowView.backward
     InitialBorrowView D Δ Γ reservation observer future current source := by
   revert ho
   induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | literalValue hs ht =>
+      subst ht
+      intro ho
+      simp only [Literal.Val.toType, InitialBorrowView] at ho
+  | symbolicElim hs ht | symbolicSubtype hs ht =>
+      subst ht
+      exact fun ho => ho.elim
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst hs; subst ht
+      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
+  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
+      subst hs
+      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutBorrow hs ht hl hc hi ih =>
@@ -97,6 +132,14 @@ private theorem InitialBorrowView.project
     (h : InitialBorrowView D Δ Γ reservation observer future current source) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b =>
+      /- TODO(conditional_initial_projection): Both branches can satisfy
+         InitialBorrowView while borrowCurrent returns none for the root.
+         conditionalInitialProjectionCounterexample gives identical reserved
+         branches with a live observer, so no single current is extractable.
+         The public statement is not weakened with a source restriction. -/
+      sorry
   | mutBorrow α p c => exact ⟨c, rfl, h.2.2.2⟩
   | resBorrow α p β f => exact ⟨p, rfl, h.2.2.2.2⟩
   | mutLoan α c => exact InitialBorrowView.project (source := c) h.2
@@ -114,6 +157,8 @@ private theorem InitialBorrowView.replace
     (hn : SharedSubtype D Δ Γ selected new) :
     InitialBorrowView D Δ Γ reservation observer future new source := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => cases he
   | mutBorrow α p c =>
       cases Option.some.inj he
       exact ⟨h.1, h.2.1, h.2.2.1, hn⟩
@@ -133,6 +178,11 @@ private theorem InitialBorrowView.realize
     (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.resBorrow reservation current (some observer) future) := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b =>
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElseElim rfl (InitialBorrowView.realize h.1 hr.2.1)
+        (InitialBorrowView.realize h.2 hr.2.2)
   | mutBorrow α p c =>
       apply SharedSubtype.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2)
       exact .transRule (.resBorrowDeadRight rfl rfl .empty)
@@ -190,6 +240,25 @@ theorem SharedSubtype.resLoan_resBorrow_future
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   exact ho.2.realize (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
 
+private theorem conditionalNonloanSourceCounterexample
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Lifetime) (hβ : LftLive Γ β) :
+    let source : Value := .ifThenElse ⟨0⟩
+      (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool))
+      (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool))
+    LftLive Γ β ∧ source.WellFormed D Δ ∧
+    SharedSubtype D Δ Γ source (.resBorrow (some β) (.lit .bool) (some β) (.lit .bool)) ∧
+    (∀ α c, source ≠ .mutLoan α c) ∧
+    (∀ α c, source ≠ .shrLoan α c) ∧
+    (∀ α p c γ f, source ≠ .resLoan α p c γ f) ∧
+    (∀ α p γ f, source ≠ .resBorrow α p γ f) ∧
+    ¬ ∃ α p c, source = .mutBorrow (some α) p c := by
+  dsimp only
+  refine ⟨hβ, ?_, .ifThenElseElim rfl (.refl rfl) (.refl rfl), ?_⟩
+  · simp only [Value.WellFormed.ifThenElse_iff, Value.WellFormed.resBorrow_iff,
+      Value.WellFormed.lit_iff, and_true]
+    exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
+  · simp
+
 theorem SharedSubtype.resBorrow_nonloan_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {reservation : Option Lifetime} {observer : Lifetime} {source promise future : Value}
@@ -204,6 +273,14 @@ theorem SharedSubtype.resBorrow_nonloan_source
   have ho := InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   cases source with
+  | symbolic => exact ho.elim
+  | ifThenElse s a b =>
+      /- TODO(conditional_reserved_nonloan_source): A conditional of two
+         identical reserved borrows eliminates to that borrow and is not
+         any excluded loan/reserved-borrow root, yet is not a mutable-borrow
+         root. The hypotheses do not exclude conditionals; see the verified
+         conditionalNonloanSourceCounterexample and report. -/
+      sorry
   | mutBorrow α p c =>
       cases α with
       | none => exact (ho.1 .empty).elim
@@ -239,6 +316,12 @@ private theorem InitialBorrowView.realize_mutBorrow
     (hr : source.BorrowReady Γ) (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future current) := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b =>
+      have hw' := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElseElim rfl
+        (InitialBorrowView.realize_mutBorrow h.1 hr.1 hw'.2.1)
+        (InitialBorrowView.realize_mutBorrow h.2 hr.2 hw'.2.2)
   | mutBorrow => exact .mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2
   | resBorrow =>
       exact .transRule (.resBorrowActivate rfl rfl hr.1)

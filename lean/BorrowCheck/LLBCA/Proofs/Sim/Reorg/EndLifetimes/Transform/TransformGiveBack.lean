@@ -18,6 +18,7 @@ theorem Write.mutBorrow_ancestor
     ∃ sourceCurrent,
       source = .mutBorrow ℓ α₀ α τ_p sourceCurrent := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | var hv hP hout hinner => cases hout
   | resLoan hv hP hout hinner | activatedResLoan hv hP hout hinner
   | activatedResBorrow hv hP hout hinner | cyclicResLoan hv hP hout hinner => cases hout
@@ -49,6 +50,7 @@ theorem Write.mutBorrow_target
     ∃ targetCurrent,
       target = .mutBorrow ℓ α₀ α τ_p targetCurrent := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases hv
   | var hv hP hout hinner => cases hv
   | resLoan hv hP hout hinner | activatedResLoan hv hP hout hinner
   | activatedResBorrow hv hP hout hinner | cyclicResLoan hv hP hout hinner => cases hv
@@ -78,6 +80,7 @@ theorem Write.shrLoan_ancestor
     (hwrite : Write source S new (.shrLoan vis ℓ α inner)) :
     ∃ sourceInner, source = .shrLoan vis ℓ α sourceInner := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | var hv hP hout hinner => cases hout
   | resLoan hv hP hout hinner | activatedResLoan hv hP hout hinner
   | activatedResBorrow hv hP hout hinner | cyclicResLoan hv hP hout hinner => cases hout
@@ -108,6 +111,7 @@ private theorem Write.shrLoan_target
     ∃ targetInner,
       target = .shrLoan vis ℓ α targetInner := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases hv
   | var hv hP hout hinner => cases hv
   | resLoan hv hP hout hinner | activatedResLoan hv hP hout hinner
   | activatedResBorrow hv hP hout hinner | cyclicResLoan hv hP hout hinner => cases hv
@@ -135,6 +139,7 @@ theorem Read.deadMutBorrow_none_eq
     (hread : Read (.deadMutBorrow α τ_p τ_c none) Q r) :
     Q = [] ∧ r = .deadMutBorrow α τ_p τ_c none := by
   cases hread with
+  | ifThenElse hv hp hi => cases hv
   | base hQ hr =>
       exact ⟨hQ, hr⟩
   | var hv hQ hinner => cases hv
@@ -161,6 +166,7 @@ private theorem Read.mutLoan_eq
       (.mutLoan vis' k β₀ β σ_f σs)) :
     Q = [] := by
   cases hread with
+  | ifThenElse hv hp hi => cases hv
   | base hQ hr => exact hQ
   | var hv hQ hinner => cases hv
   | resLoan hv hQ hinner | activatedResLoan hv hQ hinner
@@ -187,6 +193,7 @@ theorem Write.mutLoan_not_ancestor
       (.mutLoan vis ℓ α₀ α τ_f τs)) :
     False := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | base hQ hout => exact hS hQ
   | var hv hQ hout hinner => cases hout
   | resLoan hv hQ hout hinner | activatedResLoan hv hQ hout hinner
@@ -213,6 +220,7 @@ theorem Write.shrBorrow_not_ancestor
       (.shrBorrow ℓ P α₀ τ₀ α τ)) :
     False := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | base hQ hout => exact hS hQ
   | var hv hQ hout hinner => cases hout
   | resLoan hv hQ hout hinner | activatedResLoan hv hQ hout hinner
@@ -388,7 +396,7 @@ private theorem Read.fakeMutLoan_inner_return
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 /-- The tail of a path into the value given back by
     `ReorgEnd-MutableBorrow-Kill`: the restored value's own tail, one `loan` step
@@ -657,6 +665,7 @@ private theorem EnvRead.mutLoan_not_prefix
           have hmid := Read.det hhead hloanValue
           subst mid
           cases htail with
+          | ifThenElse hv hp hi => cases hv
           | base hS hr =>
               subst r
               exact hnotLoan rfl
@@ -769,7 +778,7 @@ theorem EnvRead.mutBorrow_prefix_inner
               | loan => simp [Value.childAt] at hchild
               | bot => simp [Value.childAt] at hchild
               | cycle => simp [Value.childAt] at hchild
-              | field i => simp [Value.childAt] at hchild
+              | field i | ifThenElse => simp [Value.childAt] at hchild
 
 theorem EnvRead.mutBorrow_inner_read
     {Ω : Env} {π_b : Path} {Q : PathElems}
@@ -975,7 +984,7 @@ private theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
               | loan => simp [Value.childAt] at hchild
               | bot => simp [Value.childAt] at hchild
               | cycle => simp [Value.childAt] at hchild
-              | field i => simp [Value.childAt] at hchild
+              | field i | ifThenElse => simp [Value.childAt] at hchild
   · obtain ⟨sourceCurrent, hborrow₁⟩ :=
       hwrite_b.mutBorrowTarget_outside hread hprefix
     have hnotLoanPrefix : ¬ Path.IsPrefix π_l π := by
@@ -1737,7 +1746,7 @@ theorem Read.cyclicMutLoan_nil
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 theorem Write.cyclicMutLoan_not_ancestor
     {source new : Value} {S : PathElems}
@@ -1748,6 +1757,7 @@ theorem Write.cyclicMutLoan_not_ancestor
       (.cyclicMutLoan vis ℓ α τ_f τs)) :
     False := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | base hQ hout => exact hS hQ
   | var hv hQ hout hinner => cases hout
   | resLoan hv hQ hout hinner | activatedResLoan hv hQ hout hinner
@@ -1777,6 +1787,7 @@ theorem Write.cyclicMutBorrow_ancestor
       source = .cyclicMutBorrow ℓ β τ_p τ_c v_c ∧
       Write v_c R new v'_c := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases ho
   | base hQ hout => exact (hS hQ).elim
   | var hv hQ hout hinner => cases hout
   | resLoan hv hQ hout hinner | activatedResLoan hv hQ hout hinner
@@ -1807,6 +1818,7 @@ theorem Write.cyclicMutBorrow_target
       target = .cyclicMutBorrow ℓ β τ_p τ_c v'_c ∧
       Write v_c R new v'_c := by
   cases hwrite with
+  | ifThenElse hv hp ho hi => cases hv
   | base hQ hout => exact (hS hQ).elim
   | var hv hQ hout hinner => cases hv
   | resLoan hv hQ hout hinner | activatedResLoan hv hQ hout hinner
@@ -1919,6 +1931,7 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
                   have hmid' := Read.det hheadRead hborrowValue
                   subst mid'
                   cases htailRead with
+                  | ifThenElse hv hp hi => cases hv
                   | cyclicMutBorrow hv hP hinner =>
                       injection hv with _ _ _ _ hvv
                       subst hvv
@@ -2501,7 +2514,7 @@ private theorem Value.giveBackLoanKind_reserved {v : Value} {d : ReservedDescrip
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot =>
+  | activatedResLoan | activatedResBorrow | box | adt | bot | symbolic | ifThenElse =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescriptor}
@@ -2513,7 +2526,7 @@ private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescr
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot =>
+  | activatedResLoan | activatedResBorrow | box | adt | bot | symbolic | ifThenElse =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackLoanKind_eq_three {v : Value}
@@ -2537,7 +2550,7 @@ private theorem Value.giveBackLoanKind_eq_three {v : Value}
   | box => simp [Value.giveBackLoanKind] at h
   | bot => simp [Value.giveBackLoanKind] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow => simp [Value.giveBackLoanKind] at h
+  | cyclicResBorrow | symbolic | ifThenElse => simp [Value.giveBackLoanKind] at h
 
 private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :

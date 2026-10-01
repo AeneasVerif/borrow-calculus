@@ -79,6 +79,8 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
 - every type variable referred to in the type of a local variable is bound by $f_d$;
 - every type variable referred to anywhere in its body, including type arguments
   of calls and constructors, is bound by $f_d$;
+- no symbolic identifier occurs in its signature (including the clauses) or body,
+  ignoring layout annotations;
 - the moveability and the forgettability clause each have one entry per bound
   type variable;
 - every lifetime and every type variable referred to by a clause or by a lifetime

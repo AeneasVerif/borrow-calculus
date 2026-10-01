@@ -37,6 +37,7 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
   · exact hnew hs
   · have hvar : PathElem.var ∈ S := by
       cases hwrite with
+      | ifThenElse hv hp ht hw => cases ht
       | base hp ht => exact (hn hp).elim
       | var hv hp ht hw => simp [hp]
       | derefBox hv hp ht hw => cases ht

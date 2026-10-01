@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Literal operands preserve any related environment without WF assumptions. -/
 theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {lv : Literal} {v : Value}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {lv : BC.Literal.Val} {v : Value}
     (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalOp D Δ Γ Ω_r (.lit lv) v Ω'_r) :
     ∃ w, LLBC.EvalOp D Ω_l ((BC.Operand.lit lv).subst Δ.layoutSubst) w Ω_l ∧
@@ -20,7 +20,7 @@ theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases he with
   | move hop => cases hop
   | copy hop => cases hop
-  | lit hop hv hΩ =>
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
       cases hop
       subst hv
       subst hΩ
@@ -46,6 +46,7 @@ theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · simp [BC.Operand.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | lit hop => cases hop
+  | literalValue hop => cases hop
   | tuple hop => cases hop
   | cons hop => cases hop
 
@@ -77,6 +78,7 @@ theorem EvalOp.move_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp [BC.Operand.subst]
   | copy hop => cases hop
   | lit hop => cases hop
+  | literalValue hop => cases hop
   | tuple hop => cases hop
   | cons hop => cases hop
 

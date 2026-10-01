@@ -23,6 +23,7 @@ theorem cyclicResBorrow_write_var_frozen {Γ₀ : BC.LftCtx}
   apply write_var_frozen_at hvars hr hw
   · intro P name payload hi
     cases hi with
+    | ifThenElse hv => cases hv
     | base hp hv => cases hv
     | derefMutBorrow hv hp hi => cases hv; exact hpayloads hi
     | var hv | derefBox hv | deadMutBorrow hv | deadShrBorrow hv
@@ -51,6 +52,7 @@ theorem resolve_reserved_var_frozen_of_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name payload) → payload.Frozen Γ₀ := by
   have hvars₁ := write_var_frozen hvars hl hwl
     (fun hr => by cases hr with
+      | ifThenElse hv => cases hv
       | base hp hv => cases hv
       | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv
@@ -186,6 +188,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
     (he : Value.var name w = v.endHardShrBorrows Γ) :
     ∃ inner, v = .var name inner ∧ w = inner.endHardShrBorrows Γ := by
   cases v with
+  | symbolic | ifThenElse => simp [Value.endHardShrBorrows] at he
   | lit l => simp [Value.endHardShrBorrows] at he
   | var x v =>
       simp only [Value.endHardShrBorrows, Value.var.injEq] at he

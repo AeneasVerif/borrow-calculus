@@ -43,6 +43,10 @@ theorem Value.cyclicSnapshot_toBC
     (bases : LoanId → BC.Value) (v : Value) (hh : v.CyclesHidden) :
     (v.cyclicSnapshot bases false).toBC = v.toBC := by
   cases v with
+  | symbolic => simp only [Value.cyclicSnapshot]
+  | ifThenElse s b child τ =>
+      have hc := hh.subread (.ifThenElse rfl rfl (.base rfl rfl)) (by simp)
+      simp only [Value.cyclicSnapshot, Value.toBC, child.cyclicSnapshot_toBC bases hc]
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       have hc := hh.subread (Read.resLoan rfl rfl (.base rfl rfl)) (by simp)
       cases res with

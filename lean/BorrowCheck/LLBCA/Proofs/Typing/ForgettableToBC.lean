@@ -16,6 +16,7 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | var hv => simp at hv
   | box hv => simp at hv
   | tuple hv => simp at hv
@@ -46,6 +47,26 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
     (motive_2 := fun Α inside v _ =>
       ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ Αwf allowDead →
         BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case symbolic =>
+      intros; subst_vars
+      simp only [Value.toBC]
+      exact .symbolic rfl
+  case ifThenElse =>
+      intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
+      subst source
+      have hv := ih Αwf allowDead hwf.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+          exact .ifThenElse rfl hτ hv
+      | true =>
+          simp only [Value.toBC, ↓reduceIte]
+          exact .ifThenElse rfl hv hτ
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial

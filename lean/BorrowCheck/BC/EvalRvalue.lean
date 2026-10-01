@@ -150,6 +150,14 @@ inductive Copyable : TyVarCtx → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
+  | symbolic : ∀ {Δ : TyVarCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      Copyable Δ v
+  | ifThenElse : ∀ {Δ : TyVarCtx} {v τ₀ τ₁ : Value} {s : SymbolId},
+      v = .ifThenElse s τ₀ τ₁ →
+      Copyable Δ τ₀ →
+      Copyable Δ τ₁ →
+      Copyable Δ v
 
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
 inductive Copy : TyVarCtx → Value → Value → Prop where
@@ -174,6 +182,16 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
+  | symbolic : ∀ {Δ : TyVarCtx} {v v' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      v' = .symbolic s τ_lit →
+      Copy Δ v v'
+  | ifThenElse : ∀ {Δ : TyVarCtx} {v v' τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
+      v = .ifThenElse s τ₀ τ₁ →
+      v' = .ifThenElse s τ'₀ τ'₁ →
+      Copy Δ τ₀ τ'₀ →
+      Copy Δ τ₁ τ'₁ →
+      Copy Δ v v'
 
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
@@ -197,6 +215,13 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       τ_lit = lv.toType →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op τ_lit Ω'
+  /-- Op-Literal-Value -/
+  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'}
+      {lit : Literal.Val},
+      op = .lit lit →
+      τ = .lit (.val lit) →
+      Ω' = Ω →
+      EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Tuple -/
   | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {ops : List Operand}
       {τs : List Value} {Ωs : List Env},
@@ -361,14 +386,19 @@ attribute [docRule "Var"] Copyable.var
 attribute [docRule "SharedBorrow"] Copyable.shrBorrow
 attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
+attribute [docRule "Symbolic"] Copyable.symbolic
+attribute [docRule "IfThenElse"] Copyable.ifThenElse
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
+attribute [docRule "Symbolic"] Copy.symbolic
+attribute [docRule "IfThenElse"] Copy.ifThenElse
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
+attribute [docRule "Literal-Value"] EvalOp.literalValue
 attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op

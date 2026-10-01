@@ -143,6 +143,14 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some c =>
           obtain ⟨d, rfl, hr⟩ := h.invert
           exact .bot rfl
+  | symbolic hv =>
+      subst v
+      rw [h.invert]
+      exact .symbolic rfl
+  | ifThenElse hv hc ht =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .ifThenElse rfl (hr.forgettable hc) ht
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -178,7 +186,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
+  | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs | symbolic s lv =>
       have heq := h.invert
       subst mid
       exact h'
@@ -254,6 +262,10 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           obtain ⟨d, rfl, hr⟩ := h.invert
           obtain ⟨e, rfl, hr'⟩ := h'.invert
           exact ⟨rfl, hr.trans hD hr' hw.2.2.1⟩
+  | ifThenElse s b c τ =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
 
 theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -391,6 +403,11 @@ theorem InitialViews.write
       obtain ⟨child, hg, hc⟩ := hfields.lookup hget
       obtain ⟨out, hw', hr⟩ := ih hc hnew
       exact ⟨_, .fieldAdt rfl hg rfl rfl hw', rfl, hfields.set_both hr⟩
+  | ifThenElse hv hPi hout hw ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .ifThenElse rfl rfl rfl hw', rfl, hr⟩
 
 end BorrowCheck.LLBCA
 

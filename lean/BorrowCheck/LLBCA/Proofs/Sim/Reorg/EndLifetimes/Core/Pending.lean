@@ -80,6 +80,8 @@ noncomputable def Value.pendingCount
   | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
+  | .symbolic _ _ => 0
+  | .ifThenElse _ _ v _ => v.pendingCount Γ
 
 noncomputable def Values.pendingCount
     (Γ : BC.LftCtx) : List Value → Nat
@@ -170,7 +172,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         simp [Value.pendingCount, hi, Value.noLifetimeFor, and_assoc]
     | resBorrow | cyclicResBorrow =>
         simp [Value.pendingCount, Value.noLifetimeFor, and_assoc]
-    | lit =>
+    | lit | symbolic =>
         simp [Value.pendingCount, Value.noLifetimeFor]
     | var name w =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
@@ -295,6 +297,11 @@ private theorem Values.noLifetimeFor_noHardPending_of
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
+    | ifThenElse s b w τ =>
+        simp only [Value.pendingCount, Value.noLifetimeFor]
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) rfl
     | bot inner τ =>
         cases inner with
         | none =>
@@ -357,7 +364,7 @@ private theorem Value.noLifetimeFor_noHardPending
     | cyclicResBorrow =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone.1
-    | lit => trivial
+    | lit | symbolic => trivial
     | var name w =>
         simp only [Value.noLifetimeFor] at hnone
         apply ih w.depth (v := w)
@@ -443,6 +450,12 @@ private theorem Value.noLifetimeFor_noHardPending
               simp [Value.depth] at hdepth ⊢
               omega) hnone.2 rfl
     | box w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.NoHardPendingIn Γ
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hnone rfl
+    | ifThenElse s b w τ =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPendingIn Γ
         exact ih w.depth (by
@@ -802,6 +815,15 @@ private theorem Value.pendingCount_pos_ready_read
             omega) hpos rfl
         exact ⟨.deref :: Q, r,
           .derefBox rfl rfl hr, hp, hf⟩
+    | symbolic =>
+        simp [Value.pendingCount] at hpos
+    | ifThenElse s b w τ =>
+        simp only [Value.pendingCount] at hpos
+        obtain ⟨Q, r, hr, hp, hf⟩ :=
+          ih w.depth (by
+            simp [Value.depth] at hdepth ⊢
+            omega) hpos rfl
+        exact ⟨.ifThenElse :: Q, r, .ifThenElse rfl rfl hr, hp, hf⟩
     | bot inner τ =>
         cases inner with
         | none =>
@@ -881,6 +903,7 @@ private noncomputable def Value.pendingCountAt
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
       | .bot (some v) _, .bot => v.pendingCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.pendingCountAt Γ P
+      | .ifThenElse _ _ v _, .ifThenElse => v.pendingCountAt Γ P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none
@@ -899,7 +922,7 @@ private theorem Read.pendingCountAt
       some (old.pendingCount Γ) := by
   induction h with
   | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
-  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih | ifThenElse hv hP hi ih =>
       subst hv; subst hP
       exact ih
   | base hP hv =>
@@ -968,6 +991,9 @@ private theorem Write.pendingCount_balance
         (v.pendingCountAt Γ P).getD 0 =
       v.pendingCount Γ + new.pendingCount Γ := by
   induction h with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      exact ih
   | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
   | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
       subst hv; subst hP; subst ho
@@ -1151,6 +1177,7 @@ private noncomputable def Value.hardCountAt
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.hardCountAt Γ P
       | .bot (some v) _, .bot => v.hardCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.hardCountAt Γ P
+      | .ifThenElse _ _ v _, .ifThenElse => v.hardCountAt Γ P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none
@@ -1169,7 +1196,7 @@ private theorem Read.hardCountAt
       some (old.hardCountIn Γ) := by
   induction h with
   | resLoan hv hP hi ih | activatedResLoan hv hP hi ih
-  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih =>
+  | activatedResBorrow hv hP hi ih | cyclicResLoan hv hP hi ih | ifThenElse hv hP hi ih =>
       subst hv; subst hP
       exact ih
   | base hP hv =>
@@ -1238,6 +1265,9 @@ private theorem Write.hardCount_balance
         (v.hardCountAt Γ P).getD 0 =
       v.hardCountIn Γ + new.hardCountIn Γ := by
   induction h with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      simpa [Value.hardCountAt, Value.hardCountIn, Value.endingLifetimes] using ih
   | resLoan hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
       subst hv; subst hP; subst ho
       simp [Value.hardCountAt, Value.hardCountIn, Value.endingLifetimes,

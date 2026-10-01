@@ -245,32 +245,32 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         ?_⟩
       simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
       simpa using hΩ₁
-  | @switch _ _ _ _ op τ_lit Ω_r' branches fallback outs out_other
-      hs' hop hlit hcover hbr hbrsub hfb hfbsub =>
+  | @switch _ _ _ _ p π τ_lit branches fallback outs out_other
+      hs' hacc hlit hcover hbr hbrsub hfb hfbsub =>
       /- **`Eval-Switch-Branch` and `Eval-Switch-Fallback` simulate BC's
          `Eval-Switch`.**
 
-         BC evaluates the discriminant operand once and then *every* branch,
-         collecting all their outcome sets into `Out`; LLBC^α evaluates the
-         operand to a concrete literal `lit` and takes the one branch whose
-         literal is `lit`, or the fallback when there is none. -/
-      obtain ⟨Ω₁, v, hop_l, hinv₁, hΩ₁, hto_v⟩ :=
-        operand_sim hop hinv
-      obtain ⟨lty, rfl⟩ := BC.Value.IsLitType.exists_lit hlit
-      obtain ⟨lv, rfl, hty⟩ := hinv₁.head_lit_inv hto_v
-      /- The literal is dropped before the branch runs: it holds no loan, so the
-         invariant survives dropping the held binding. -/
-      have hinv₁' : Env.SimInvariant D Δ Γ [] Ω₁ := simInvariant_tail_lit hinv₁
+         Both systems inspect an immutable place and execute the selected
+         branch from the original environment. Coverage uses membership in
+         the inspected base or singleton literal type. -/
+      have hplace : ∃ (transparent : Bool) (lv : BC.Literal.Val) (π_v : Path),
+          Place Γ Ω p .immut (.lit ⟨transparent, lv⟩) π_v ∧ lv.HasType τ_lit := by
+        /- TODO (PROVISIONAL, UNPROVED): normalize the shared-view result of
+           immutable place access to a concrete literal at the same source
+           place, and establish HasType for the inspected base or singleton
+           type. This is not operand evaluation and introduces no held value. -/
+        sorry
+      obtain ⟨transparent, lv, π_v, hpl, hty⟩ := hplace
       by_cases hbr_ex : ∃ (i : Nat) (b_i : Block),
           branches[i]? = some (lv, b_i)
       case pos =>
         obtain ⟨i, b_i, hget⟩ := hbr_ex
-        have hblk : BC.EvalBlock D Δ.toBC Γ Ω₁.toBC b_i (outs i) := by
-          rw [hΩ₁]; exact hbr i (lv, b_i) hget
+        have hblk : BC.EvalBlock D Δ.toBC Γ Ω.toBC b_i (outs i) :=
+          hbr i (lv, b_i) hget
         obtain ⟨out, heval, hsim⟩ :=
-          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω₁) (b := b_i)
-            hD hbchk hinv₁' _ hblk
-        exact ⟨out, .switchBranch hs' hop_l hget heval,
+          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_i)
+            hD hbchk hinv _ hblk
+        exact ⟨out, .switchBranch hs' hpl hget heval,
           hsim.mono (hbrsub i (lv, b_i) hget)⟩
       case neg =>
         have hne : ∀ br ∈ branches, br.1 ≠ lv := by
@@ -283,13 +283,21 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               obtain ⟨br, hmem, hbr1⟩ := hcover rfl lv hty
               exact absurd hbr1 (hne br hmem)
           | some b => exact ⟨b, rfl⟩
-        have hblk : BC.EvalBlock D Δ.toBC Γ Ω₁.toBC b_other out_other := by
-          rw [hΩ₁]; exact hfb b_other rfl
+        have hblk : BC.EvalBlock D Δ.toBC Γ Ω.toBC b_other out_other :=
+          hfb b_other rfl
         obtain ⟨out, heval, hsim⟩ :=
-          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω₁) (b := b_other)
-            hD hbchk hinv₁' _ hblk
-        exact ⟨out, .switchFallback hs' hop_l hne heval,
+          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_other)
+            hD hbchk hinv _ hblk
+        exact ⟨out, .switchFallback hs' hpl hne heval,
           hsim.mono (hfbsub b_other rfl)⟩
+  | @switchSymbolic _ _ _ _ p π symbol Ω_true Ω_false b_true b_false Out_true Out_false
+      hs' hacc hwrite_true hwrite_false htrue hfalse hsubset =>
+      /- TODO (PROVISIONAL, UNPROVED): realize the inspected symbolic Boolean
+         by a concrete Boolean place and RawRefine the runtime environment so
+         the selected expandSymb branch has the full simulation invariant and
+         the BC branch-entry image needed by block_sim. The runtime rule has
+         no BC-write premise or exact pre-expansion post-write image premise. -/
+      sorry
   | @matchCons _ _ _ _ p π T c τs υs branches b_l l Out_l
       hs' hacc hget hblock hsubset =>
       obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=

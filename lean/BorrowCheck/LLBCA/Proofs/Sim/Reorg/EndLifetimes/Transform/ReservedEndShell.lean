@@ -22,7 +22,7 @@ private theorem ReservedShell.child_inv {s : ReservedShell} {v u : Value} {e : P
   | loan | cyclicLoan | activatedLoan | activatedBorrow =>
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
-      | var | deref | bot | cycle | field => cases h
+      | var | deref | bot | cycle | field | ifThenElse => cases h
 
 private theorem ReservedShell.read {s : ReservedShell} {v out : Value} {P : PathElems}
     (h : Read v P out) : Read (s.wrap v) (.loan :: P) out :=

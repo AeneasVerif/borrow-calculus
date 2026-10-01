@@ -36,9 +36,9 @@ inductive Statement where
   | «continue» : Nat → Statement
   /-- `nop` -/
   | nop : Statement
-  /-- `switch op { |lit⃗ → b⃗ (| _ → b)? }`: an integer switch, which also covers
+  /-- `switch p { |lit⃗ → b⃗ (| _ → b)? }`: an integer switch, which also covers
       if-then-else. The branches pair a literal value with the block to run. -/
-  | switch : Operand → List (Literal.Val × List Statement) →
+  | switch : Place → List (Literal.Val × List Statement) →
       Option (List Statement) → Statement
   /-- `match p { |T.C_n⃗ → b⃗ }`: a case analysis on a data type. A branch selects
       a constructor by its *index*. Unlike a `switch`, a `match` has **no**
@@ -61,7 +61,7 @@ attribute [typst "ereturn"] Statement.return
 attribute [typst "ebreak" [true] false] Statement.break
 attribute [typst "econtinue" [true] false] Statement.continue
 attribute [typst "enop"] Statement.nop
-attribute [typst "eswitch" [true, true, true] false] Statement.switch
+attribute [typst "eswitch" [false, true, true] false] Statement.switch
 attribute [typst "ematch" [false, true] false] Statement.match
 attribute [typst "eloop" [true] false] Statement.loop
 

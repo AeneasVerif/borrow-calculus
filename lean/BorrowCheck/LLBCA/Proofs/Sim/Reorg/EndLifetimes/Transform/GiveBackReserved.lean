@@ -36,7 +36,7 @@ private theorem branches_filter_trace (P : PathElems) :
   | nil => rfl
   | cons e P ih =>
       cases e with
-      | deref | loan | bot | var | cycle =>
+      | deref | loan | bot | var | cycle | ifThenElse =>
           simpa only [PathElems.branches, PathElems.borrowTrace, List.filterMap_cons,
             PathElem.branch?, PathElem.borrowTrace?, id_eq] using ih
       | field i =>
@@ -58,7 +58,8 @@ private theorem Write.reserved_origin {source target new : Value} {P : PathElems
   | var hv hp ho hi | derefBox hv hp ho hi | derefMutBorrow hv hp ho hi
   | deadMutBorrow hv hp ho hi | deadShrBorrow hv hp ho hi | cyclicMutBorrow hv hp ho hi
   | virtualMutLoan hv hp ho hi | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi
-  | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi | bot hv hp ho hi =>
+  | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi | bot hv hp ho hi
+  | ifThenElse hv hp ho hi =>
       subst ho
       simp only [Value.reservedDescriptor, reduceCtorEq] at hd
   | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi =>
@@ -77,7 +78,7 @@ private theorem Read.dead_none_not_reserved {p c : BC.Value} {P : PathElems}
   | cons e P =>
       obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hr
       cases e with
-      | deref | loan | bot | var | cycle | field => simp [Value.childAt] at hc
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- A reserved give-back occurrence is either outside the cleared current
 region or is paired by its exact occurrence-list index. -/

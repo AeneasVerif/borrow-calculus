@@ -84,11 +84,11 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     | loan =>
         simp only [loan, Value.childAt, Option.some.injEq] at he
         exact ⟨rfl, he.symm⟩
-    | deref | var | bot | cycle | field => simp [loan, Value.childAt] at he
+    | deref | var | bot | cycle | field | ifThenElse => simp [loan, Value.childAt] at he
   have hleaf : ∀ e, borrow.childAt e = none := by
     intro e
     cases e with
-    | deref | var | bot | cycle | field | loan => rfl
+    | deref | var | bot | cycle | field | loan | ifThenElse => rfl
   have hnewread : EnvRead Ω' ⟨i, P⟩ loan := by
     cases hwrite with
     | base hl hw he =>
@@ -188,6 +188,14 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      obtain ⟨q', hq'⟩ := stableOrigin hr' rfl (by simp [borrow]) (by simp [loan])
+      exact hwf.symbolicAgreement hq hq'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      obtain ⟨q', hq'⟩ := stableOrigin hr' rfl (by simp [borrow]) (by simp [loan])
+      exact hwf.symbolicConditionalAgreement hq hq'
     allLive := ?_ }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem

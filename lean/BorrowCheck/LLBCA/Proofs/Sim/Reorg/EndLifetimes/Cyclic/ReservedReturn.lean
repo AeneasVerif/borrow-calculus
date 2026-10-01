@@ -160,6 +160,7 @@ private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
     BC.Value.EndLifetimes D Γ
       (.mutLoan (if BC.LftDead Γ (some β) then none else some β) f) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | mutLoanDead hv ht hd hi =>
       cases hv
       rw [if_pos hd]
@@ -239,6 +240,7 @@ private theorem Write.cyclicResBorrowCut_shrBorrow_origin
   rcases hw.read_cases hr with ⟨hdisj, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
   · exact ⟨Q, hs⟩
   · cases hs with
+  | ifThenElse hv => cases hv
     | base hP hv => cases hv
     | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
@@ -266,7 +268,7 @@ theorem Env.cyclicResBorrow_return_sharedBorrow_origin {D : BC.DeclCtx} {Δ : Ty
       | false => exact ⟨Q, hs⟩
       | true =>
           rcases hs.single_child (Value.single_child_of_equations (e := .loan) (inner := v_f)
-              (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+              (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
             ⟨hQ, he⟩ | ⟨Q', hQ, hi⟩
           · cases he
           · exact ⟨Q', hi⟩
@@ -300,9 +302,11 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
     BC.Forgettable D Δ.toBC Γ Α inside (latestFuture f ts) ∧
       (inside = true ∨ BC.LftDead Γ (some β)) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | cyclicResLoan hv hf =>
       cases hv
       cases hf with
+      | symbolic hv | ifThenElse hv => cases hv
       | mutLoan hv hi ha => cases hv; exact ⟨hi, ha⟩
       | var hv | box hv | tuple hv | lit hv | mutBorrow hv | shrBorrow hv | shrLoan hv
       | resBorrow hv | resLoan hv | adt hv | cons hv | struct hv | bot hv => cases hv

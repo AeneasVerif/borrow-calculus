@@ -54,6 +54,16 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hop hn hbody ih
     exact CodeStatementCases.switchFallback_case hs hop hn ih
+  case switchSymbolic =>
+    intros
+    rename_i hs hbc hp hlv hv hr hbody ih
+    apply CodeStatementCases.switchSymbolic_case hs hp hlv hv hr ih
+    intro hstate
+    /- TODO(simulation_with_code): preserve the existing WeakWellFormed and
+       ClosedCycles clauses through expansion, including endpoint relocation
+       when conditional path edges disappear. Raw erasure and ordinary target
+       switch assembly are proved separately; the public contract is unchanged. -/
+    sorry
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih
@@ -160,6 +170,7 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial
+  case switchSymbolic => intros; trivial
   case «match» => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial

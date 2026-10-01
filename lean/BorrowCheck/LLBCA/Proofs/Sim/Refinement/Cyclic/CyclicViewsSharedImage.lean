@@ -27,6 +27,7 @@ theorem CyclicRepr.toBC_shared
     (hv : v.WellFormed D Δ Γ Α allow) (hw : w.WellFormed D Δ Γ Α' allow') :
     BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
   cases v with
+  | symbolic | ifThenElse => simp only [CyclicRepr] at h
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       cases res with

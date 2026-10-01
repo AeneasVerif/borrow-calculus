@@ -120,18 +120,78 @@ theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
           exact hfrozen.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind)
 
+private theorem wf_consAnon_scalar {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {head : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hscalar : (∃ lv, head = .lit lv) ∨
+      ∃ s lv ρ, head = .symbolic s lv ∧ EnvRead Ω ρ (.symbolic s lv)) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon head Ω) := by
+  have leaf : ∀ {Q r}, Read head Q r → r = head := by
+    intro Q r hr
+    cases Q with
+    | nil => exact hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c, hc, _⟩ := Read.cons_iff.mp hr
+        rcases hscalar with ⟨lv, rfl⟩ | ⟨s, lv, ρ, rfl, hs⟩
+        · simp [Value.childAt] at hc
+        · simp [Value.childAt] at hc
+  have hlf : head.loans = [] := by
+    rcases hscalar with ⟨lv, rfl⟩ | ⟨s, lv, ρ, rfl, hs⟩
+    · rfl
+    · rfl
+  have hwt : Value.WellFormed D Δ Γ ∅ head := by
+    rcases hscalar with ⟨lv, rfl⟩ | ⟨s, lv, ρ, rfl, hs⟩
+    · trivial
+    · trivial
+  have hal : Value.AllValidLifetimes Γ head := by
+    rcases hscalar with ⟨lv, rfl⟩ | ⟨s, lv, ρ, rfl, hs⟩
+    · trivial
+    · trivial
+  have symbols : ∀ {Q s lv}, Read head Q (.symbolic s lv) →
+      ∃ ρ, EnvRead Ω ρ (.symbolic s lv) := by
+    intro Q s lv hr
+    have he := leaf hr
+    rcases hscalar with ⟨lv', hh⟩ | ⟨s', lv', ρ, hh, hs⟩
+    · rw [hh] at he
+      cases he
+    · rw [hh] at he
+      cases he
+      exact ⟨ρ, hs⟩
+  have conditionals : ∀ {Q s b v τ}, Read head Q (.ifThenElse s b v τ) →
+      ∃ ρ v' τ', EnvRead Ω ρ (.ifThenElse s b v' τ') := by
+    intro Q s b v τ hr
+    have he := leaf hr
+    rcases hscalar with ⟨lv, hh⟩ | ⟨s, lv, ρ, hh, hs⟩
+    · rw [hh] at he
+      cases he
+    · rw [hh] at he
+      cases he
+
+  exact wf_consAnon_loanFree hwf hlf hwt hal symbols conditionals
+
 theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
-    {Ω : Env} {lv : Literal}
+    {Ω : Env} {lv : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ held Ω) :
     OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
-  refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl,
-    (by simp only [Value.toBC])⟩
+  refine ⟨Ω, .lit ⟨false, lv⟩, EvalOp.lit rfl rfl rfl, ?_, rfl,
+    (by simp [Value.toBC, Literal.toBC, BC.Literal.Val.toType])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwf rfl (by trivial) (by trivial)
-  · exact Env.ClosedCycles.consAnon (w := .lit lv) hclosed Value.ClosedCycles.lit
+      wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
+  · exact Env.ClosedCycles.consAnon (w := .lit ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
+
+theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} {lv : BC.Literal.Val}
+    (hinv : Env.SimInvariant D Δ Γ held Ω) :
+    OpSimHeld D Δ Γ held Ω (.lit lv) (.lit (.val lv)) Ω.toBC := by
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  refine ⟨Ω, .lit ⟨true, lv⟩, EvalOp.literalValue rfl rfl rfl, ?_, rfl,
+    (by simp [Value.toBC, Literal.toBC])⟩
+  exact ⟨⟨by simpa [Env.consAnonList] using
+    wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen⟩,
+    hclosed.consAnon Value.ClosedCycles.lit,
+    hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
 
 theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
@@ -205,6 +265,7 @@ private theorem read_shrBorrow_self {v u : Value}
     u = .shrBorrow ℓ P α₀ τ₀ α τ := by
   subst hv
   cases hread with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | base _ hu => exact hu
   | var hu _ _ => simp at hu
@@ -239,6 +300,12 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon (.shrBorrow ℓ P α₀ τ₀ α τ) Ω) := by
   let head := Value.shrBorrow ℓ P α₀ τ₀ α τ
+  have backNotHead : ∀ {π r}, r ≠ head →
+      EnvRead (Env.consAnon head Ω) π r → ∃ ρ, EnvRead Ω ρ r := by
+    intro π r hn hr
+    rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, _, hs⟩
+    · exact (hn (read_shrBorrow_self rfl hzero.2)).elim
+    · exact ⟨ρ, hs⟩
   have hreserved : (Env.consAnon head Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v hid hr
@@ -264,6 +331,14 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨ρ, hs⟩ := backNotHead (by simp [head]) hr
+      obtain ⟨ρ', hs'⟩ := backNotHead (by simp [head]) hr'
+      exact hwf.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, hs⟩ := backNotHead (by simp [head]) hr
+      obtain ⟨ρ', hs'⟩ := backNotHead (by simp [head]) hr'
+      exact hwf.symbolicConditionalAgreement hs hs'
     allLive := ?_
   }
   · intro binding hmem
@@ -345,6 +420,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
     · cases hzero.2 with
+      | ifThenElse hv => cases hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
       | base hQ hvalue =>
           injection hvalue with hk hQ hβ₀ hσ₀ hβ hσ
@@ -401,7 +477,8 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     · exact hwf.allLive binding hmem
 
 /-- A copied value never contains a cyclic mutable loan: `Copy` only ever builds
-    literals, type-variable wrappers, shared borrows and tuples, none of which
+    literal/symbolic leaves, type-variable wrappers, shared borrows, tuples and
+    conditionals with copied actual children, none of which
     is (or contains) a `CML`. This is what keeps the `Env.ClosedCycles`
     bookkeeping of `Value.exactCopy` / `Value.sharedCopy` trivial when a partial
     tuple of copies is pushed onto the environment. -/
@@ -412,12 +489,22 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ¬ Read v' Q (.cyclicMutLoan vis ℓ α τ_f τs) := by
   induction h with
   | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
-  | lit _ hv' =>
+  | lit _ hv' | symbolic _ hv' =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
       | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv ho hc ht ih =>
+      subst ho
+      intro Q vis ℓ α τ_f τs hr
+      cases hr with
+      | base hp he => cases he
+      | ifThenElse hv hp hi => cases hv; exact ih hi
+      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv
+      | cyclicMutBorrow hv | deadShrBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+      | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
   | var _ hv' _ _ ih =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
@@ -457,12 +544,22 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
     | shrLoan hv hi ih | virtualMutLoanSkip hv hi ih | fakeMutLoanSkip hv hi ih
     | deadMutBorrowSkip hv hi ih | deadShrBorrowSkip hv hi ih | botSkip hv hi ih => exact ih
-    | lit hv ho | shrBorrow hv ho =>
+    | lit hv ho | shrBorrow hv ho | symbolic hv ho =>
         subst ho
         intro Q ℓ β₀ β f p ts hr
         cases hr with
         | base hp he => cases he
         | _ => simp only [reduceCtorEq] at *
+    | ifThenElse hv ho hc ht ih =>
+        subst ho
+        intro Q ℓ β₀ β f p ts hr
+        cases hr with
+        | base hp he => cases he
+        | ifThenElse hv hp hi => cases hv; exact ih hi
+        | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv
+        | cyclicMutBorrow hv | deadShrBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+        | shrLoan hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+        | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
     | var hv ho ht hc ih =>
         subst ho
         intro Q ℓ β₀ β f p ts hr
@@ -564,6 +661,14 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx}
     ∃ τ', BC.Copy Δ.toBC τ τ' ∧
       BC.Subtype D Δ.toBC Γ ∅ τ' τ := by
   induction hcopy with
+  | symbolic hv =>
+      subst hv
+      exact ⟨_, .symbolic rfl rfl, .refl rfl⟩
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
+      subst hv
+      obtain ⟨τ'₀, hc₀, hs₀⟩ := ih₀
+      obtain ⟨τ'₁, hc₁, hs₁⟩ := ih₁
+      exact ⟨_, .ifThenElse rfl rfl hc₀ hc₁, .ifThenElse rfl rfl hs₀ hs₁⟩
   | lit hτ =>
       subst_vars
       exact ⟨_, .lit rfl rfl, .refl rfl⟩
@@ -600,6 +705,11 @@ private theorem BCValueAllFrozenDeep.allFrozen {Γ : LftCtx} :
     ∀ {τ : BC.Value}, BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ := by
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s l => intro h; simp only [BC.Value.AllFrozen]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [BCValueAllFrozenDeep, BC.Value.AllFrozen] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       intro h
       simp only [BCValueAllFrozenDeep, BC.Value.AllFrozen] at h ⊢
@@ -670,19 +780,25 @@ private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
     (BCValueAllFrozenDeep.allFrozen hsourceFrozen) htargetFrozen hsub hcopy
 
 
-/-- The shape of a `BC.Copy` output: `Copy-SharedLoan` erases shared loans, so a
-    copied type is built out of literals, type variables, shared borrows and
-    tuples alone. -/
+/-- The shape of a `BC.Copy` output: shared loans are erased; symbolic leaves
+    and both copied conditional branches are retained. -/
 def BCCopyShape : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
   | .shrBorrow _ _ => True
   | .tuple τs => ∀ τ ∈ τs, BCCopyShape τ
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => BCCopyShape τ₀ ∧ BCCopyShape τ₁
   | _ => False
 
 theorem BC.Copy.copyShape {Δc : BC.TyVarCtx} {μ μ' : BC.Value}
     (h : BC.Copy Δc μ μ') : BCCopyShape μ' := by
   induction h with
+  | symbolic hv ho => subst ho; simp only [BCCopyShape]
+  | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
+      subst ho
+      simp only [BCCopyShape]
+      exact ⟨ih₀, ih₁⟩
   | lit _ hτ' => subst hτ'; simp [BCCopyShape]
   | var _ hτ' _ => subst hτ'; simp [BCCopyShape]
   | shrBorrow _ hτ' => subst hτ'; simp [BCCopyShape]
@@ -694,18 +810,20 @@ theorem BC.Copy.copyShape {Δc : BC.TyVarCtx} {μ μ' : BC.Value}
       exact ih i (by omega)
   | shrLoan _ _ ih => exact ih
 
-/-- The five shapes a `BC.Copyable` type can have. -/
+/-- The possible outer constructors of a `BC.Copyable` type. -/
 private def BCCopyableShape : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
   | .shrBorrow _ _ => True
   | .tuple _ => True
   | .shrLoan _ _ => True
+  | .symbolic _ _ | .ifThenElse _ _ _ => True
   | _ => False
 
 private theorem BC.Copyable.shapeOk {Δc : BC.TyVarCtx} {τ : BC.Value}
     (h : BC.Copyable Δc τ) : BCCopyableShape τ := by
   cases h with
+  | symbolic hv | ifThenElse hv => subst hv; trivial
   | lit hv => subst hv; trivial
   | var hv _ => subst hv; trivial
   | shrBorrow hv => subst hv; trivial
@@ -716,6 +834,7 @@ private theorem BC.Copyable.tuple_inv {Δc : BC.TyVarCtx} {τs : List BC.Value}
     (h : BC.Copyable Δc (.tuple τs)) :
     ∀ i (hi : i < τs.length), BC.Copyable Δc τs[i] := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | tuple hv hcomp => injection hv with hτs; subst hτs; exact hcomp
   | lit hv => simp at hv
   | var hv _ => simp at hv
@@ -726,6 +845,7 @@ private theorem BC.Copyable.shrLoan_inv {Δc : BC.TyVarCtx}
     {α : Option Lifetime} {σ : BC.Value}
     (h : BC.Copyable Δc (.shrLoan α σ)) : BC.Copyable Δc σ := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | shrLoan hv hinner => injection hv with _ hσ; subst hσ; exact hinner
   | lit hv => simp at hv
   | var hv _ => simp at hv
@@ -753,6 +873,37 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
       BC.Value.AllFrozen Γ₀ v₁ →
       ∀ Α' : BC.LftSet, BC.SubtypeTF D Δ Γ₀ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
+  case literalValue =>
+    intro Γ Α v₀ v₁ lit hs ht hshape hcopy hf Α'
+    exact .literalValue hs ht
+  case symbolicElim =>
+    intro Γ Α v₀ v₁ s τ hs ht hshape hcopy hf Α'
+    exact .symbolicElim hs ht
+  case symbolicSubtype =>
+    intro Γ Α v₀ v₁ s τ τ' hs ht hsub ih hshape hcopy hf Α'
+    exact .symbolicSubtype hs ht
+      (ih (by simp [BCCopyShape]) (.lit rfl) (by simp [BC.Value.AllFrozen]) Α')
+  case symbolicLeft =>
+    intro Γ Α v w s τ hs hsub ih hshape hcopy hf Α'
+    exact .symbolicLeft hs (ih (by simp [BCCopyShape]) hcopy hf Α')
+  case ifThenElse =>
+    intro Γ Α v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hs ht h₀ h₁ ih₀ ih₁ hshape hcopy hf Α'
+    subst hs
+    subst ht
+    simp only [BCCopyShape] at hshape
+    simp only [BC.Value.AllFrozen] at hf
+    have hc : BC.Copyable Δc τ'₀ ∧ BC.Copyable Δc τ'₁ := by
+      cases hcopy with
+      | ifThenElse he hc₀ hc₁ => cases he; exact ⟨hc₀, hc₁⟩
+      | lit he | var he | shrBorrow he | tuple he | shrLoan he | symbolic he => cases he
+    exact .ifThenElse rfl rfl
+      (ih₀ hshape.1 hc.1 hf.1 Α') (ih₁ hshape.2 hc.2 hf.2 Α')
+  case ifThenElseElim =>
+    intro Γ Α v τ' τ₀ τ₁ s hs h₀ h₁ ih₀ ih₁ hshape hcopy hf Α'
+    subst hs
+    simp only [BCCopyShape] at hshape
+    exact .ifThenElseElim rfl
+      (ih₀ hshape.1 hcopy hf Α') (ih₁ hshape.2 hcopy hf Α')
   case resLoan =>
     intro Γ Α v₀ v₁ α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihp ihc ihf hshape hcopy hfrozen Α'
     subst hs
@@ -911,6 +1062,16 @@ private theorem ToBC.frozenDeep
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
+      | symbolic s lv => simp only [Value.toBC, BCValueAllFrozenDeep]
+      | ifThenElse s b inner τ =>
+          have hi := ih (sizeOf inner) (by simp at hsize; omega) hfrozen.1 rfl
+          cases b with
+          | false =>
+              simpa only [Value.toBC, BCValueAllFrozenDeep, Bool.false_eq_true, if_false]
+                using And.intro hfrozen.2 hi
+          | true =>
+              simpa only [Value.toBC, BCValueAllFrozenDeep, if_true]
+                using And.intro hi hfrozen.2
       | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
           have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
           cases res with
@@ -948,7 +1109,7 @@ private theorem ToBC.frozenDeep
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.2.1, hfrozen.2.2.1,
             latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
-      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BCValueAllFrozenDeep]
+      | lit lv => simp only [Value.toBC, BCValueAllFrozenDeep]
       | var name inner => simp only [Value.toBC, BCValueAllFrozenDeep]
       | tuple vs =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
@@ -1030,6 +1191,239 @@ private theorem ToBC.frozenDeep
                 omega) (Values.Frozen.get hfrozen.1 i hi) rfl
       | bot inner τ => simp only [Value.toBC, BCValueAllFrozenDeep]
 
+private theorem bcCopy_wf_shape {Δ : BC.TyVarCtx} {a b : BC.Value}
+    (hc : BC.Copy Δ a b) (hw : a.WellFormed D Δ) :
+    b.WellFormed D Δ ∧ b.shape = a.shape := by
+  induction hc with
+  | lit hs ht | var hs ht | shrBorrow hs ht | symbolic hs ht =>
+      subst hs; subst ht
+      exact ⟨hw, rfl⟩
+  | shrLoan hs hc ih =>
+      subst hs
+      simpa only [BC.Value.shape] using ih (BC.Value.WellFormed.shrLoan_iff.mp hw)
+  | @tuple a b vs ws hs ht hl hc ih =>
+      subst hs; subst ht
+      have hparts := BC.Value.WellFormed.tuple_iff.mp hw
+      have hresults := fun i hi => ih i hi (hparts _ (List.getElem_mem hi))
+      refine ⟨BC.Value.WellFormed.tuple_iff.mpr ?_, ?_⟩
+      · intro w hm
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+        exact (hresults i (by omega)).1
+      · simp only [BC.Value.shape]
+        congr 1
+        apply List.ext_getElem
+        · simpa using hl.symm
+        · intro i hi hj
+          simp only [List.getElem_map]
+          exact (hresults i (by simpa using hj)).2
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst hs; subst ht
+      obtain ⟨hcompat, hw₀, hw₁⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨hw'₀, he₀⟩ := ih₀ hw₀
+      obtain ⟨hw'₁, he₁⟩ := ih₁ hw₁
+      exact ⟨BC.Value.WellFormed.ifThenElse_iff.mpr
+        ⟨BC.Compat.ofShape hw'₀ hw'₁
+          (he₀.trans (hcompat.toShape.trans he₁.symm)), hw'₀, hw'₁⟩,
+        by simpa only [BC.Value.shape] using he₀⟩
+
+private theorem bcCopy_live_frozen {Δ : BC.TyVarCtx} {a b : BC.Value}
+    (hc : BC.Copy Δ a b) :
+    (∀ Γ, a.AllValidLifetimes Γ → b.AllValidLifetimes Γ) ∧
+    (∀ Γ, BCValueAllFrozenDeep Γ a → BCValueAllFrozenDeep Γ b) := by
+  induction hc with
+  | lit hs ht | var hs ht | shrBorrow hs ht | symbolic hs ht =>
+      rw [hs, ht]
+      exact ⟨fun _ h => h, fun _ h => h⟩
+  | shrLoan hs hc ih =>
+      subst hs
+      refine ⟨fun Γ h => ih.1 Γ h.2, ?_⟩
+      intro Γ h
+      rw [BCValueAllFrozenDeep] at h
+      exact ih.2 Γ h.2
+  | @tuple a b vs ws hs ht hl hc ih =>
+      subst hs; subst ht
+      constructor
+      · intro Γ h
+        have ofGet : ∀ us : List BC.Value,
+            (∀ i (hi : i < us.length), us[i].AllValidLifetimes Γ) →
+            BC.Values.AllValidLifetimes Γ us := by
+          intro us
+          induction us with
+          | nil => intro h; trivial
+          | cons u us ih =>
+              intro h
+              exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+        exact ofGet ws (fun i hi => (ih i (by omega)).1 Γ
+          (BC.Values.AllValidLifetimes.get h i (by omega)))
+      · intro Γ h
+        rw [BCValueAllFrozenDeep] at h ⊢
+        intro w hm
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+        exact (ih i (by omega)).2 Γ (h _ (List.getElem_mem (by omega)))
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst hs; subst ht
+      constructor
+      · intro Γ h
+        exact ⟨ih₀.1 Γ h.1, ih₁.1 Γ h.2⟩
+      · intro Γ h
+        simp only [BCValueAllFrozenDeep] at h ⊢
+        exact ⟨ih₀.2 Γ h.1, ih₁.2 Γ h.2⟩
+
+private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {s : SymbolId} {b : Bool} {inner : Value} {τ : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon inner Ω))
+    (hwt : (Value.ifThenElse s b inner τ).WellFormed D Δ Γ ∅)
+    (hal : (Value.ifThenElse s b inner τ).AllValidLifetimes Γ)
+    (horigin : ∃ ρ v σ, EnvRead (Env.consAnon inner Ω) ρ (.ifThenElse s b v σ)) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon (.ifThenElse s b inner τ) Ω) := by
+  let shift : Path → Path
+    | ⟨0, Q⟩ => ⟨0, .ifThenElse :: Q⟩
+    | ⟨i + 1, Q⟩ => ⟨i + 1, Q⟩
+  have append : ∀ (π : Path) (e : PathElem), shift (π ++ [e]) = shift π ++ [e] := by
+    rintro ⟨i, Q⟩ e
+    cases i with
+    | zero => rfl
+    | succ i => rfl
+  have up : ∀ {π r}, EnvRead (Env.consAnon inner Ω) π r →
+      EnvRead (Env.consAnon (.ifThenElse s b inner τ) Ω) (shift π) r := by
+    rintro ⟨i, Q⟩ r hr
+    cases i with
+    | zero =>
+        exact consAnon_envRead_zero.mpr
+          (.ifThenElse rfl rfl (consAnon_envRead_zero.mp hr))
+    | succ i => exact consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)
+  have down : ∀ {π r}, EnvRead (Env.consAnon (.ifThenElse s b inner τ) Ω) π r →
+      r = .ifThenElse s b inner τ ∨
+      ∃ ρ, π = shift ρ ∧ EnvRead (Env.consAnon inner Ω) ρ r := by
+    rintro ⟨i, Q⟩ r hr
+    cases i with
+    | succ i => exact Or.inr ⟨⟨i + 1, Q⟩, rfl,
+        consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr)⟩
+    | zero =>
+        have hi := consAnon_envRead_zero.mp hr
+        cases Q with
+        | nil => exact Or.inl (hi.det (.base rfl rfl))
+        | cons e Q =>
+            obtain ⟨c, hc, hi⟩ := Read.cons_iff.mp hi
+            cases e with
+            | ifThenElse =>
+                simp only [Value.childAt, Option.some.injEq] at hc
+                subst c
+                exact Or.inr ⟨⟨0, Q⟩, rfl, consAnon_envRead_zero.mpr hi⟩
+            | var | deref | loan | bot | cycle | field => simp [Value.childAt] at hc
+  have back : ∀ {π r}, r ≠ .ifThenElse s b inner τ →
+      EnvRead (Env.consAnon (.ifThenElse s b inner τ) Ω) π r →
+      ∃ ρ, π = shift ρ ∧ EnvRead (Env.consAnon inner Ω) ρ r := by
+    intro π r hn hr
+    exact (down hr).resolve_left hn
+  have pairs : (Env.consAnon (.ifThenElse s b inner τ) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      obtain ⟨ρ, _, hs⟩ := back (by
+        rintro rfl
+        simp [Value.loanId, Value.mutBorrowId] at ho) hr
+      exact ⟨ρ, hs⟩
+    · intro π v ho hr
+      exact ⟨shift π, up hr⟩
+  refine {
+    declsWf := hwf.declsWf
+    tyVarsWf := hwf.tyVarsWf
+    bindingsWf := ?_
+    mlToMb := ?_
+    mbToMl := ?_
+    cmlToCmb := ?_
+    cmbToCml := ?_
+    rlToRb := pairs.rlToRb
+    rbToRl := pairs.rbToRl
+    crlToCrb := pairs.crlToCrb
+    crbToCrl := pairs.crbToCrl
+    loanUnique := ?_
+    borrowUnique := ?_
+    sbToSl := ?_
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+      obtain ⟨ρ', _, hs'⟩ := back (by simp) hr'
+      exact hwf.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+      rcases down hr' with he | ⟨ρ', _, hs'⟩
+      · cases he
+        obtain ⟨ρ', v, σ, hs'⟩ := horigin
+        exact hwf.symbolicConditionalAgreement hs hs'
+      · exact hwf.symbolicConditionalAgreement hs hs'
+    allLive := ?_ }
+  · intro p hp
+    rcases List.mem_cons.mp (show p ∈ (.anon, Value.ifThenElse s b inner τ) :: Ω.bindings from hp)
+      with rfl | hp
+    · exact hwt
+    · exact hwf.bindingsWf p (List.mem_cons_of_mem _ hp)
+  · intro π vis ℓ α₀ α f ts hr
+    obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+    obtain ⟨π_b, β₀, β, p, c, hb, hrel⟩ := hwf.mlToMb hs
+    exact ⟨shift π_b, β₀, β, p, c, up hb, hrel⟩
+  · intro π ℓ α₀ α p c hr
+    obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+    obtain ⟨π_l, vis, β₀, β, f, ts, hl, hrel⟩ := hwf.mbToMl hs
+    exact ⟨shift π_l, vis, β₀, β, f, ts, up hl, hrel⟩
+  · intro π vis ℓ α f ts hr
+    obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+    obtain ⟨π_b, β, p, c, v, hb, ht⟩ := hwf.cmlToCmb hs
+    exact ⟨shift π_b, β, p, c, v, up hb, ht⟩
+  · intro π ℓ β p c v hr
+    obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := hwf.cmbToCml hs
+    exact ⟨shift π_l, vis, α, f, ts, up hl, ht⟩
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨ρ, rfl, hs⟩ := back (by rintro rfl; simp [Value.loanId] at hid) hr
+    obtain ⟨ρ', rfl, hs'⟩ := back (by rintro rfl; simp [Value.loanId] at hid') hr'
+    exact congrArg shift (hwf.loanUnique hs hs' hid hid')
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨ρ, rfl, hs⟩ := back (by rintro rfl; simp [Value.mutBorrowId] at hid) hr
+    obtain ⟨ρ', rfl, hs'⟩ := back (by rintro rfl; simp [Value.mutBorrowId] at hid') hr'
+    exact congrArg shift (hwf.borrowUnique hs hs' hid hid')
+  · intro π ℓ P α₀ τ₀ α τ_b hr
+    obtain ⟨ρ, _, hs⟩ := back (by simp) hr
+    obtain ⟨π_l, π', vis, β, v_l, v', hl, hle, hp, ht⟩ := hwf.sbToSl hs
+    exact ⟨shift π_l, shift π', vis, β, v_l, v', up hl, hle,
+      by simpa only [append] using hp.mapEnv shift append up up up, ht⟩
+  · intro p hp
+    rcases List.mem_cons.mp (show p ∈ (.anon, Value.ifThenElse s b inner τ) :: Ω.bindings from hp)
+      with rfl | hp
+    · exact hal
+    · exact hwf.allLive p (List.mem_cons_of_mem _ hp)
+
+private theorem Value.ExactCopyFrozenResult.ifThenElse
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : Path}
+    {s : SymbolId} {b : Bool} {inner : Value} {τ τ' τ_c' : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hread : EnvRead Ω ρ (.ifThenElse s b inner τ))
+    (hc : BC.Copy Δ.toBC inner.toBC τ_c')
+    (hcOther : BC.Copy Δ.toBC τ τ')
+    (hi : Value.ExactCopyFrozenResult D Δ Γ Ω inner τ_c') :
+    Value.ExactCopyFrozenResult D Δ Γ Ω (.ifThenElse s b inner τ)
+      (if b then .ifThenElse s τ_c' τ' else .ifThenElse s τ' τ_c') := by
+  obtain ⟨out, hcopy, hto, hf, hw⟩ := hi
+  obtain ⟨Α, hsource⟩ := hwf.wellFormed_of_envRead hread
+  have hsourceLive := hwf.allLive_of_envRead hread
+  have houtWf := hw.bindingsWf (.anon, out) (by simp [Env.consAnon])
+  have houtLive := hw.allLive (.anon, out) (by simp [Env.consAnon])
+  have hother := bcCopy_wf_shape hcOther hsource.2.1
+  have hactual := bcCopy_wf_shape hc hsource.1.toBC
+  have hwrap : (Value.ifThenElse s b out τ').WellFormed D Δ Γ ∅ := by
+    refine ⟨houtWf, hother.1, BC.Compat.ofShape houtWf.toBC hother.1 ?_⟩
+    rw [hto]
+    exact hactual.2.trans (hsource.2.2.toShape.trans hother.2.symm)
+  have hlive : (Value.ifThenElse s b out τ').AllValidLifetimes Γ :=
+    ⟨houtLive, (bcCopy_live_frozen hcOther).1 Γ hsourceLive.2⟩
+  refine ⟨.ifThenElse s b out τ', .ifThenElse rfl rfl hcopy hcOther, ?_, ?_,
+    wf_consAnon_ifThenElse hw hwrap hlive
+      ⟨shiftPath ρ, inner, τ, consAnon_envRead_succ.mpr hread⟩⟩
+  · cases b with
+    | false => simp only [Value.toBC, Bool.false_eq_true, if_false, hto]
+    | true => simp only [Value.toBC, if_true, hto]
+  · intro hfr
+    exact ⟨hf hfr.1, (bcCopy_live_frozen hcOther).2 Γ hfr.2⟩
+
 /-- Copying an LLBCα value at its *own* BC type.
 
     `Env.ClosedCycles` together with `Env.BorrowDepAcyclic` is what makes the
@@ -1054,6 +1448,113 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   induction rank using Nat.strong_induction_on generalizing Ω ρ v τ τ'
   rename_i rank recurse
   induction hcp generalizing Ω ρ v with
+  | symbolic hs ht =>
+      subst hs; subst ht
+      apply Value.toBC_cases hto
+      case symbolic =>
+          intro s lv hv he
+          subst hv
+          exact ⟨_, .symbolic rfl rfl,
+            (by simpa only [Value.toBC] using he.symm), fun hf => hf,
+            wf_consAnon_scalar hwf (Or.inr ⟨s, lv, ρ, rfl, hread⟩)⟩
+      case shrLoanHidden =>
+          intro ℓ α inner τ_inner hv hi he
+          subst hv; subst he
+          exact Value.ExactCopyFrozenResult.ofHiddenShrLoan rfl
+            (recurse (sizeOf inner + 1) (by simp at hrank; omega)
+              hwf hclosed hacyc (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
+              hi (.symbolic rfl rfl) (Nat.lt_succ_self _))
+      case mutLoanHidden =>
+          intros
+          rename_i hv he
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (Value.HiddenMutLoan.absurd ⟨_, _, _, _, _, hv, he.symm⟩ hw
+            (hwf.allLive_of_envRead hread)).elim
+      case cyclicMutLoanHidden =>
+          intros
+          rename_i hv he
+          exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            (.symbolic rfl) (Or.inr ⟨_, _, _, _, hv, he.symm⟩)).elim
+      case resLoanHidden =>
+          intros
+          rename_i ℓ a₀ α p inner b₀ β f ts hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live
+            (hwf.allLive_of_envRead hread).2.2.1).elim
+      case cyclicResLoanHidden =>
+          intros
+          rename_i ℓ b₀ β f ts inner hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact ((hw.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.1).elim
+      case lit | var | tuple | mutLoanVisible | mutBorrow | deadMutBorrow
+      | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | adt | cons
+      | resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
+      | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow
+      | ifThenElseTrue | ifThenElseFalse =>
+          intros
+          simp only [reduceCtorEq] at *
+  | @ifThenElse source target τ₀ τ₁ τ'₀ τ'₁ s hs ht hc₀ hc₁ ih₀ ih₁ =>
+      subst hs; subst ht
+      have hcopyable : BC.Copyable Δ.toBC (.ifThenElse s τ₀ τ₁) :=
+        .ifThenElse rfl (copyable_of_copy hc₀) (copyable_of_copy hc₁)
+      apply Value.toBC_cases hto
+      case ifThenElseTrue =>
+          intro s' inner τ_inner τ_other hv hi he
+          cases he
+          subst hv
+          have hcActual : BC.Copy Δ.toBC inner.toBC τ'₀ := by rw [hi]; exact hc₀
+          exact Value.ExactCopyFrozenResult.ifThenElse hwf hread hcActual hc₁
+            (ih₀ hwf hclosed hacyc (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
+              hi (by simp at hrank; omega))
+      case ifThenElseFalse =>
+          intro s' inner τ_inner τ_other hv hi he
+          cases he
+          subst hv
+          have hcActual : BC.Copy Δ.toBC inner.toBC τ'₁ := by rw [hi]; exact hc₁
+          exact Value.ExactCopyFrozenResult.ifThenElse hwf hread hcActual hc₀
+            (ih₁ hwf hclosed hacyc (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
+              hi (by simp at hrank; omega))
+      case shrLoanHidden =>
+          intro ℓ α inner τ_inner hv hi he
+          subst hv; subst he
+          exact Value.ExactCopyFrozenResult.ofHiddenShrLoan rfl
+            (recurse (sizeOf inner + 1) (by simp at hrank; omega)
+              hwf hclosed hacyc (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
+              hi (.ifThenElse rfl rfl hc₀ hc₁) (Nat.lt_succ_self _))
+      case mutLoanHidden =>
+          intros
+          rename_i hv he
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (Value.HiddenMutLoan.absurd ⟨_, _, _, _, _, hv, he.symm⟩ hw
+            (hwf.allLive_of_envRead hread)).elim
+      case cyclicMutLoanHidden =>
+          intros
+          rename_i hv he
+          exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            hcopyable (Or.inr ⟨_, _, _, _, hv, he.symm⟩)).elim
+      case resLoanHidden =>
+          intros
+          rename_i ℓ a₀ α p inner b₀ β f ts hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live
+            (hwf.allLive_of_envRead hread).2.2.1).elim
+      case cyclicResLoanHidden =>
+          intros
+          rename_i ℓ b₀ β f ts inner hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact ((hw.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.1).elim
+      case lit | symbolic | var | tuple | mutLoanVisible | mutBorrow | deadMutBorrow
+      | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | adt | cons
+      | resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
+      | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+          intros
+          simp only [reduceCtorEq] at *
   | lit hτ hτ' =>
       subst hτ
       subst hτ'
@@ -1083,13 +1584,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i hv htype
           subst hv
-          injection htype with hlit
-          subst hlit
           exact ⟨.lit _, .lit rfl rfl,
-            (by simp only [Value.toBC, BC.Literal.Val.toType]),
+            (by simpa only [Value.toBC] using htype.symm),
             fun hfrozen => hfrozen,
-            wf_consAnon_loanFree hwf rfl
-              (by trivial) (by trivial)⟩
+            wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
       case tuple =>
           intros
           rename_i _ htype _ _
@@ -1174,7 +1672,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i _ htype
           simp at htype
-      case adt | cons =>
+      case adt | cons | symbolic | ifThenElseTrue | ifThenElseFalse =>
           intros
           simp only [reduceCtorEq] at *
   | var hτ hτ' hconstraint =>
@@ -1361,7 +1859,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i hv hresult
           cases hresult
-      case adt | cons =>
+      case adt | cons | symbolic | ifThenElseTrue | ifThenElseFalse =>
           intros
           simp only [reduceCtorEq] at *
   | @shrBorrow source target α τ hsource htarget =>
@@ -1621,6 +2119,81 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           rw [hvalue] at hfrozen
           exact htargetFrozen hfrozen.2), hinvariant⟩
 
+private theorem emptyOperandInvariant :
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] ⟨[]⟩ := by
+  have noRead : ∀ {π : Path} {v : Value}, EnvRead ⟨[]⟩ π v → False := by
+    intro π v hr
+    cases hr with
+    | base hl hi => simp [Env.lookup, Env.bindings] at hl
+  have hw : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ⟨[]⟩ := {
+    declsWf := by
+      simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
+    tyVarsWf := TyVarCtx.WellFormed.empty _ _
+    bindingsWf := by intro p hp; simp [Env.bindings] at hp
+    mlToMb := fun hr => (noRead hr).elim
+    mbToMl := fun hr => (noRead hr).elim
+    cmlToCmb := fun hr => (noRead hr).elim
+    cmbToCml := fun hr => (noRead hr).elim
+    rlToRb := fun hr => (noRead hr).elim
+    rbToRl := fun hr => (noRead hr).elim
+    crlToCrb := fun hr => (noRead hr).elim
+    crbToCrl := fun hr => (noRead hr).elim
+    loanUnique := fun hr => (noRead hr).elim
+    borrowUnique := fun hr => (noRead hr).elim
+    sbToSl := fun hr => (noRead hr).elim
+    symbolicAgreement := fun hr => (noRead hr).elim
+    symbolicConditionalAgreement := fun hr => (noRead hr).elim
+    allLive := by intro p hp; simp [Env.bindings] at hp }
+  refine ⟨⟨hw, ?_, ?_⟩, ?_, ?_⟩
+  · intro b v hm he
+    simp [Env.bindings] at hm
+  · simp [Env.OuterFramesFrozen, Env.outFrames, Env.bindings]
+  · exact ⟨fun hr => (noRead hr).elim, fun hr => (noRead hr).elim⟩
+  · apply Env.BorrowBound.acyclic (R := fun _ _ => False)
+    · intro i v hl
+      simp [Env.lookup, Env.bindings] at hl
+    · intro a b c h
+      exact h.elim
+    · intro ℓ h
+      exact h
+
+private theorem scalarLiteralInvariant (lv : Literal) :
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
+      (Env.consAnon (.lit lv) ⟨[]⟩) := by
+  obtain ⟨⟨hw, _, _⟩, hc, ha⟩ := emptyOperandInvariant
+  refine ⟨⟨wf_consAnon_scalar hw (Or.inl ⟨lv, rfl⟩), ?_, ?_⟩,
+    hc.consAnon Value.ClosedCycles.lit,
+    ha.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
+  · intro b v hm hb
+    simp [Env.consAnon, Env.bindings] at hm
+    obtain ⟨rfl, rfl⟩ := hm
+    exact .lit rfl
+  · simp [Env.OuterFramesFrozen, Env.consAnon, Env.outFrames, Env.bindings]
+
+theorem Value.sharedCopy_literal_counterexample :
+    let Ω := Env.consAnon (.lit ⟨true, .bool true⟩) ⟨[]⟩
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
+    EnvRead Ω ⟨0, []⟩ (.lit ⟨true, .bool true⟩) ∧
+    (Value.lit ⟨true, .bool true⟩).AllValidLifetimes BC.LftCtx.empty ∧
+    SharedSubtypeVT BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+      (.lit ⟨true, .bool true⟩) (.lit .bool) ∧
+    (BC.Value.lit .bool).AllValidLifetimes BC.LftCtx.empty ∧
+    BC.Copy TyVarCtx.empty.toBC (.lit .bool) (.lit .bool) ∧
+    ¬ Value.ExactCopyResult BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty Ω
+      (.lit ⟨true, .bool true⟩) (.lit .bool) := by
+  refine ⟨scalarLiteralInvariant _, consAnon_envRead_zero.mpr (.base rfl rfl),
+    trivial, .lit rfl rfl (.literalValue rfl rfl), trivial, .lit rfl rfl, ?_⟩
+  rintro ⟨target, hc, ht, hw⟩
+  cases hc with
+  | lit hs ho =>
+      cases hs
+      subst ho
+      simp [Value.toBC, Literal.toBC] at ht
+  | var hs | shrBorrow hs | tuple hs | shrLoan hs | virtualMutLoanSkip hs
+  | fakeMutLoanSkip hs | deadMutBorrowSkip hs | deadShrBorrowSkip hs
+  | activatedResLoanSkip hs | activatedResBorrowSkip hs | botSkip hs
+  | symbolic hs | ifThenElse hs => cases hs
+
 private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
@@ -1652,6 +2225,15 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcp : BC.Copy Δ.toBC τ τ') :
     Value.ExactCopyResult D Δ Γ Ω v τ' := by
+  /- TODO(sharedCopy): sharedCopy_literal_counterexample satisfies the full
+     original invariant/read/liveness/view/copy premises with a transparent
+     true literal viewed at base bool. Copy-Literal preserves its wrapper, so
+     the required exact base conversion is impossible. Shared subtyping is
+     not exact concrete-copy reflection; keep this contract pending an owner
+     decision rather than weakening its result or adding a hidden premise. -/
+  sorry
+  /- Inactive pre-symbolic proof: the independent exactCopy proof above is
+     retained and proved, but this unrestricted shared-view result is false.
   induction hmeasure : (sizeOf v, sizeOf τ)
       using (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf.induction generalizing Γ Ω ρ v τ τ'
   rename_i rank ihRank
@@ -2079,6 +2661,8 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       cases hcp with
       | lit | var | shrBorrow | tuple | shrLoan => simp_all
 
+  -/
+
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
@@ -2106,6 +2690,9 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles
 
+/-- Build composite witnesses from a complete primitive-choice certificate.
+The singleton-literal branch requires its own `literalValue` choice: the
+opaque `lit` choice alone does not preserve an arbitrary output property. -/
 theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {P : Env → Prop} (hchoices : OperandRealization D Δ Γ P)
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
@@ -2116,6 +2703,10 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
       P (Env.consAnonList held Ω) →
       OpSimHeldWith D Δ Γ P held Ω op τ Ω_r' := by
   induction hbc with
+  | literalValue hop hτ hΩ' =>
+      intro held Ω hinv hΩ hP
+      subst hop; subst hτ; subst hΩ'
+      simpa [hΩ] using hchoices.literalValue hinv hP
   | move hop hacc hmv hwr =>
       intro held Ω hinv hΩ hP
       subst hop
@@ -2542,6 +3133,9 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     · intro held Ω lv hinv hP
       obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held hinv
       exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω lv hinv hP
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held hinv
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
     · intro Ω vals hP
       trivial
     · intro Ω vals T n αs τargs hP
@@ -2557,7 +3151,7 @@ theorem operand_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
     (operand_sim_held hbc hinv rfl)
 
-theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : Literal}
+theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     OpSim D Δ Γ Ω (.lit lv) lv.toType Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using

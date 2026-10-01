@@ -23,8 +23,11 @@ private theorem Values.endHardShrBorrows_eq_map
   | resBorrow | cyclicResBorrow => rfl
   | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
       cases e with
-      | var | deref | loan | bot | cycle | field => rfl
-  | lit => rfl
+      | var | deref | loan | bot | cycle | field | ifThenElse => rfl
+  | lit | symbolic => rfl
+  | ifThenElse =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse => rfl
   | var =>
       cases e with
       | var => rfl
@@ -32,7 +35,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | tuple vs =>
       cases e with
       | var => rfl
@@ -40,6 +43,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
+      | ifThenElse => rfl
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
@@ -50,6 +54,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
+      | ifThenElse => rfl
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
@@ -61,7 +66,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | cyclicMutLoan => rfl
   | cyclicMutBorrow =>
       cases e with
@@ -70,7 +75,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | deadMutBorrow α τ_p τ_c inner =>
       cases inner with
       | none => rfl
@@ -81,7 +86,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field i => rfl
+          | field i | ifThenElse => rfl
   | virtualMutLoan =>
       cases e with
       | var => rfl
@@ -89,7 +94,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | fakeMutLoan =>
       cases e with
       | var => rfl
@@ -97,7 +102,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | shrLoan =>
       cases e with
       | var => rfl
@@ -105,7 +110,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases! hmem : ¬ BC.LftLive Γ α₀
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
@@ -120,7 +125,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field i => rfl
+          | field i | ifThenElse => rfl
   | box =>
       cases e with
       | var => rfl
@@ -128,7 +133,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | loan => rfl
       | bot => rfl
       | cycle => rfl
-      | field i => rfl
+      | field i | ifThenElse => rfl
   | bot inner τ =>
       cases inner with
       | none => rfl
@@ -139,7 +144,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field i => rfl
+          | field i | ifThenElse => rfl
 
 private theorem Read.endHardShrBorrows
     {Γ : BC.LftCtx} {v r : Value}
@@ -148,6 +153,9 @@ private theorem Read.endHardShrBorrows
     Read (v.endHardShrBorrows Γ) Q
       (r.endHardShrBorrows Γ) := by
   induction hread with
+  | ifThenElse hs hp hi ih =>
+      subst hs
+      exact .ifThenElse rfl hp ih
   | resLoan hs hp hi ih =>
       subst hs
       exact .resLoan rfl hp ih

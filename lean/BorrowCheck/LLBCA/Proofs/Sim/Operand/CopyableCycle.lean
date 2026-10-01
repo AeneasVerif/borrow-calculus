@@ -16,7 +16,7 @@
 
   The core lemma is `noIndirection_of_copyableD`: a value whose BC view is
   `CopyableD` has nothing behind an indirection. Every recursive `Read` case
-  crosses an *uncounted* projection (`.var`, `.loan`, `.field i`) and every
+  crosses an *uncounted* projection (`.var`, `.loan`, `.field i`, `.ifThenElse`) and every
   *counted* one (`.deref`, `.cycle`) lands on a node whose `CopyableD` clause is
   `False`. `Env.BorrowDepAcyclic` then bites: `BorrowDep-Loan` makes the cyclic
   pair depend on itself at `PathElems.derefCount Q`, which the invariant forces
@@ -82,6 +82,8 @@ private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
   | shrBorrow hv => exact .shrBorrow hv
   | tuple hv _ ih => exact .tuple hv ih
   | shrLoan hv _ ih => exact .shrLoan hv ih
+  | symbolic hv => exact .symbolic hv
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
 
 /-- A `BC.Copy` derivation exhibits its source as `BC.Copyable`. -/
 theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
@@ -92,6 +94,8 @@ theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
   | shrBorrow hv _ => exact .shrBorrow hv
   | tuple hv _ _ _ ih => exact .tuple hv (fun i hi => ih i hi)
   | shrLoan hv _ ih => exact .shrLoan hv ih
+  | symbolic hv ht => exact .symbolic hv
+  | ifThenElse hv ht h₀ h₁ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
 
 private theorem bcValues_allValid_get {Γ : LftCtx} :
     ∀ {τs : List BC.Value}, BC.Values.AllValidLifetimes Γ τs →
@@ -134,6 +138,13 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       subst heq
       simp only [BC.Value.CopyableD]
       exact ih hal.2
+  | symbolic heq =>
+      subst heq
+      trivial
+  | ifThenElse heq h₀ h₁ ih₀ ih₁ =>
+      subst heq
+      simp only [BC.Value.CopyableD]
+      exact ⟨ih₀ hal.1, ih₁ hal.2⟩
 
 /-! ## The core lemma
 
@@ -157,6 +168,19 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       PathElems.derefCount Q = 0 := by
   intro v Q w hread
   induction hread with
+  | @ifThenElse source inner out s b τ P Q hv hp hi ih =>
+      intro hcp hwf hal
+      subst hv; subst hp
+      obtain ⟨Α, hwf⟩ := hwf
+      have hcp' : inner.toBC.CopyableD Γ Δ.toBC := by
+        cases b with
+        | false =>
+            simp only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.CopyableD] at hcp
+            exact hcp.2
+        | true =>
+            simp only [Value.toBC, if_true, BC.Value.CopyableD] at hcp
+            exact hcp.1
+      simpa [PathElem.derefCount] using ih hcp' ⟨Α, hwf.1⟩ hal.1
   | @resLoan v v' c res vis ℓ a₀ b₀ γ b p f ts projs Pi he hp hi ih =>
       intro hcp hwf hal
       subst he; subst hp

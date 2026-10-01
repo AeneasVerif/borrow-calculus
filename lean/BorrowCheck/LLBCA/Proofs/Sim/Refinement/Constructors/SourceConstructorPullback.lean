@@ -219,7 +219,8 @@ theorem accessHead_borrowCurrent (v : Value) :
   cases v with
   | mutLoan α c | shrLoan α c => exact accessHead_borrowCurrent c
   | resLoan α p c β f => exact accessHead_borrowCurrent f
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | adt | cons | bot => rfl
+  | lit | symbolic | ifThenElse | var | tuple | mutBorrow | shrBorrow | resBorrow
+  | box | adt | cons | bot => rfl
 
 theorem SourceConstructorRefines.pullback_mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime} {p old new : Value}

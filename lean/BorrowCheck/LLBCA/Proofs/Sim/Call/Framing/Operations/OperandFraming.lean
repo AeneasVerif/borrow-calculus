@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.CopyFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MutableFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
@@ -25,6 +26,7 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact write_outFrames_current (mutable_place_current hw hc hp) he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
+  | literalValue hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop
 
@@ -74,7 +76,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hv : ∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀ := by
       cases he with
-      | lit hop hv heq =>
+      | lit hop hv heq | literalValue hop hv heq =>
           subst v
           rw [Env.consAnonList_cons, heq]
           apply consAnon_var_frozen
@@ -88,7 +90,7 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hop => cases hop
     have hout : (Env.consAnonList (v :: held) Ω').outFrames = saved := by
       cases he with
-      | lit hop hv heq =>
+      | lit hop hv heq | literalValue hop hv heq =>
           change (Env.consAnonList held Ω').outFrames = saved
           rw [heq]
           exact hP.1
@@ -97,6 +99,18 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       | tuple hop => cases hop
       | cons hop => cases hop
     exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held (lv := lv) hinv
+    refine ⟨Ω', v, he, hi, hb, ht, ?_⟩
+    cases he with
+    | literalValue hop hv henv | lit hop hv henv =>
+        subst v
+        rw [Env.consAnonList_cons, henv]
+        refine ⟨hP.1, consAnon_var_frozen ?_ hP.2⟩
+        intro P name w hr
+        have hm := read_var_mem_payloads hr
+        simp only [varPayloads, List.not_mem_nil] at hm
+    | move hop | copy hop | tuple hop | cons hop => cases hop
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩

@@ -83,6 +83,98 @@ private theorem PlaceEval.box_step
   | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
 
+private theorem PlaceEval.not_conditional_adt
+    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
+    {s : SymbolId} {b : Bool} {child : Value} {other : BC.Value}
+    {T : String} {c : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    (h : PlaceEval Γ Ω pre (.ifThenElse s b child other) Q .immut
+      (.adt T c cons αs τs vs) π) : False := by
+  cases h with
+  | base hQ he => cases he
+  | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
+  | derefShrBorrow he | enterDeadMutBorrow he | enterDeadShrBorrow he
+  | enterSharedLoan he | enterVirtualMutLoan he | enterFakeMutLoan he
+  | cyclicMutLoan he | enterActivatedResBorrow he | cyclicResBorrow he
+  | enterReservedLoan he | enterActivatedResLoan he | enterVirtualBottom he
+  | fieldTuple he | fieldAdt he => cases he
+
+/- This proof observer recognizes a conditional root through shared loans and
+   dead mutable/future-loan views. It does not inspect either conditional branch
+   and does not assert that a conditional has a source-place projection. -/
+private def conditionalInitialHead (Γ : BC.LftCtx) : BC.Value → Prop
+  | .ifThenElse .. => True
+  | .mutLoan α inner => BC.LftDead Γ α ∧ conditionalInitialHead Γ inner
+  | .shrLoan _ inner => conditionalInitialHead Γ inner
+  | .resLoan _ _ _ β future => BC.LftDead Γ β ∧ conditionalInitialHead Γ future
+  | _ => False
+
+private theorem conditionalInitialHead_back
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v w : BC.Value}
+    (h : BC.SharedSubtype D Δ Γ v w) :
+    conditionalInitialHead Γ w → conditionalInitialHead Γ v := by
+  apply BC.SharedSubtype.rec (t := h)
+    (motive_1 := fun Γ v w _ => conditionalInitialHead Γ w → conditionalInitialHead Γ v)
+    (motive_2 := fun _ _ _ _ _ => True)
+  case refl =>
+    intro Γ v w he hh
+    simpa only [he] using hh
+  case transRule =>
+    intro Γ v u w h₀ h₁ ih₀ ih₁ hh
+    exact ih₀ (ih₁ hh)
+  case resLoan =>
+    intro Γ v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf hh
+    subst v; subst w
+    exact ⟨hh.1.leDead hb, ihf hh.2⟩
+  case resLoanActivate | resLoanDeadRight =>
+    intros
+    subst_vars
+    assumption
+  case resBorrow | resBorrowActivate | resBorrowDeadRight
+  | mutBorrow | shrBorrow | box | tuple | bot | mutBorrowDeadRight
+  | shrBorrowDeadRight | adt | cons | consAdt | adtStruct
+  | literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    contradiction
+  case mutLoan =>
+    intro Γ v w α β a b he₀ he₁ hl hs ih hh
+    subst v; subst w
+    exact ⟨hh.1.leDead hl, ih hh.2⟩
+  case shrLoan =>
+    intro Γ v w α β a b he₀ he₁ hs ih hh
+    subst v; subst w
+    exact ih hh
+  case mutLoanDeadLeft =>
+    intro Γ v w α a b he₀ he₁ hd hs ih hh
+    subst v; subst w
+    exact ⟨hd, ih hh⟩
+  case shrLoanLeft =>
+    intro Γ v w α a b he₀ he₁ hs ih hh
+    subst v; subst w
+    exact ih hh
+  case mutLoanRight =>
+    intro Γ v w α a b he₀ he₁ hs ih hh
+    subst v; subst w
+    have he := BC.LftCtx.kill_eq_of_dead hh.1
+    have hb := ih (by simpa only [he] using hh.2)
+    simpa only [he] using hb
+  case shrLoanRight =>
+    intro Γ v w α a b he₀ he₁ hs ih hh
+    subst v; subst w
+    exact ih hh
+  case ifThenElse =>
+    intro Γ v w a b a' b' s he₀ he₁ ha hb iha ihb hh
+    subst v
+    trivial
+  case ifThenElseElim =>
+    intro Γ v w a b s he ha hb iha ihb hh
+    subst v
+    trivial
+  case covariant | contravariant | invariant =>
+    intros
+    trivial
+
 private theorem _root_.BorrowCheck.BC.SharedSubtype.mutBorrow_live_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {β : Lifetime} {promise promise' σ τ : BC.Value}
@@ -241,6 +333,78 @@ private theorem natPairLex_of_le {a b c d : Nat} (h : a ≤ b) (h' : c < d) :
   · subst a
     exact .right _ h'
 
+private theorem conditional_initial_not_adt_place
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {pre π : Path} {v : Value} {Q : Projs} {s : SymbolId} {left right : BC.Value}
+    {T : String} {c : Nat} {cons : Bool}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
+    {fuel : Nat} (hFuel : v.PreparationFuel Ω fuel)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hr : EnvRead Ω pre v)
+    (hview : SharedSubtypeVT D Δ Γ v (.ifThenElse s left right))
+    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T c cons αs τs vs) π) : False := by
+  cases hview with
+  | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs
+  | ifThenElseElim he hs ho =>
+      subst v
+      exact hp.not_conditional_adt
+  | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+      subst v
+      have hh := conditionalInitialHead_back hs trivial
+      exact (hh.1.leDead hle).not_live (hwf.allLive_of_envRead hr).1
+  | resLoan he hge hle hc hs hm hb =>
+      subst v
+      have hh := conditionalInitialHead_back hb trivial
+      exact (hh.1.leDead hle).not_live (hwf.allLive_of_envRead hr).2.2.1
+  | resBorrow he hα hβ hm hf hs =>
+      exact conditionalInitialHead_back hs trivial
+  | cyclicMutLoan he hm hs =>
+      subst v
+      obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+      rw [Value.PreparationFuel] at hFuel
+      obtain ⟨nextFuel, hnextFuel⟩ := hFuel
+      have hsmall := nextFuel.isLt
+      have hread := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      have himage := hwf.toWellFormed.cml_payload_observation hwf.declsWf hr hborrow hm hs
+      have hvchild := (hwf.sharedSubtype_refl hread rfl).trans hwf.declsWf
+        (Env.wellFormed_read_at hwf.bindingsWf hread) himage
+      exact conditional_initial_not_adt_place (hnextFuel hborrow) hwf hread hvchild hpchild
+  | deadMutBorrowSkip he hs | deadShrBorrowSkip he hs
+  | virtualMutLoanSkip he hs | fakeMutLoanSkip he hs | botEnter he hs | shrLoanLeft he hs
+  | activatedResLoanSkip he hs | activatedResBorrowSkip he hs =>
+      obtain ⟨e, child, hdesc⟩ : ∃ e child, v.sharedPreparationChild = some (e, child) := by
+        subst v
+        exact ⟨_, _, rfl⟩
+      have hread := hr.append (Value.sharedPreparationChild_read hdesc)
+      have hpchild := hp.sharedPreparationChild_adt hdesc
+      have hsize := Value.sharedPreparationChild_size hdesc
+      have hvchild : SharedSubtypeVT D Δ Γ child (.ifThenElse s left right) := by
+        subst v
+        simp only [Value.sharedPreparationChild, Value.preparationChild,
+          Option.some.injEq, Prod.mk.injEq] at hdesc
+        obtain ⟨rfl, rfl⟩ := hdesc
+        exact hs
+      exact conditional_initial_not_adt_place (hFuel.sharedChild hdesc) hwf hread hvchild hpchild
+  | lit he ht | var he ht | tuple he ht | box he ht | mutBorrow he ht
+  | cyclicMutBorrow he ht | deadMutBorrow he ht | shrBorrow he ht | deadShrBorrow he ht
+  | fakeMutLoan he ht | shrLoan he ht | botBot he ht | adt he ht | cons he ht
+  | cyclicResBorrow he ht | activatedResBorrow he ht | activatedResLoan he ht
+  | symbolicElim he ht | symbolicSubtype he ht =>
+      cases ht
+  | bot ht | resLoanDeadRight ht | resBorrowDeadRight ht | mutLoanRight ht
+  | shrLoanRight ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht =>
+      cases ht
+termination_by (fuel, sizeOf v)
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_all only [Value.sharedPreparationChild, Value.preparationChild,
+      Option.some.injEq, Prod.mk.injEq]
+    first
+    | exact Prod.Lex.left _ _ hsmall
+    | exact Prod.Lex.right _ hsize
+
 private theorem Call.SupportedMatchPreparation.initial_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre : Path} {v w : Value} {initial base refined target : BC.Value}
@@ -295,6 +459,12 @@ private theorem shared_access_preparation_fuel_supported
       (∀ Γ', τ₀.AllValidLifetimes Γ' → η.AllValidLifetimes Γ') ∧
       (∀ Γ', BCValueAllFrozenDeep Γ' τ₀ → BCValueAllFrozenDeep Γ' η) ∧
       BC.SourceConstructorRefines D Γ τ₀ η := by
+  have hnoConditional : ∀ s left right, τ₀ ≠ .ifThenElse s left right := by
+    intro s left right he
+    subst τ₀
+    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+    exact conditional_initial_not_adt_place hFuel hwf hr hview hp
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ τ₀ σ'
   · exact ⟨Ω, v, τ₀, .refl Ω, hr, hview, .refl rfl, hready,
       fun Γ' h => h, fun Γ' h => h, .refl τ₀⟩
@@ -421,7 +591,13 @@ private theorem shared_access_preparation_fuel_supported
                       | activatedResLoan he ht hd hp hc hi | resLoanDeadRight ht hd hp hc hi =>
                           cases ht
                           exact (hd.not_live hl₀.1).elim
-                      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+                      | ifThenElseElim he hchild hother =>
+                          subst v
+                          exact hp.not_conditional_adt.elim
+                      | symbolicElim he ht hs | symbolicSubtype he ht hs
+                      | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+                          cases ht
+                      | lit he ht => simp only [reduceCtorEq] at ht
                       | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
                       | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
                       | cyclicResBorrow | activatedResBorrow | resBorrowDeadRight
@@ -466,6 +642,10 @@ private theorem shared_access_preparation_fuel_supported
         have hout := BC.Write.nil_output hwrite
         subst σ'
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | adt U βs υs =>
             have hU := BC.SharedSubtype.adt_name hsub
             subst U
@@ -563,6 +743,10 @@ private theorem shared_access_preparation_fuel_supported
         have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | box inner =>
             have hsinner := hsub.box_inv
             cases hview with
@@ -640,7 +824,13 @@ private theorem shared_access_preparation_fuel_supported
                   UsableSharedLifetime.not_dead
                     ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
                 exact (hn hs.mutLoan_box_inv.1).elim
-            | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+            | ifThenElseElim he hchild hother =>
+                subst v
+                exact hp.not_conditional_adt.elim
+            | symbolicElim he ht hs | symbolicSubtype he ht hs
+            | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+                cases ht
+            | lit hv ht => simp only [reduceCtorEq] at ht
             | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
@@ -729,6 +919,10 @@ private theorem shared_access_preparation_fuel_supported
         have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | mutBorrow α promise inner =>
             obtain ⟨hge, hcompat, hsinner⟩ := hsub.mutBorrow_live_inv hwf.declsWf hw hl.1
             cases α with
@@ -866,7 +1060,13 @@ private theorem shared_access_preparation_fuel_supported
                       UsableSharedLifetime.not_dead
                         ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
                     exact (hn (hs.mutLoan_mutBorrow_live_inv hl₀.1).1).elim
-                | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+                | ifThenElseElim he hchild hother =>
+                    subst v
+                    exact hp.not_conditional_adt.elim
+                | symbolicElim he ht hs | symbolicSubtype he ht hs
+                | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+                    cases ht
+                | lit hv ht => simp only [reduceCtorEq] at ht
                 | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowDeadRight
@@ -975,6 +1175,10 @@ private theorem shared_access_preparation_fuel_supported
         have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | shrBorrow α inner =>
             obtain ⟨hge, hsinner⟩ := hsub.shrBorrow_live_inv hl.1
             cases α with
@@ -1152,7 +1356,13 @@ private theorem shared_access_preparation_fuel_supported
                       UsableSharedLifetime.not_dead
                         ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
                     exact (hn (hs.mutLoan_shrBorrow_live_inv hl₀.1).1).elim
-                | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+                | ifThenElseElim he hchild hother =>
+                    subst v
+                    exact hp.not_conditional_adt.elim
+                | symbolicElim he ht hs | symbolicSubtype he ht hs
+                | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+                    cases ht
+                | lit hv ht => simp only [reduceCtorEq] at ht
                 | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | cyclicResBorrow | activatedResBorrow | activatedResLoan
@@ -1272,6 +1482,10 @@ private theorem shared_access_preparation_fuel_supported
         have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
           simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | tuple initialFields =>
             obtain ⟨hlen, hfields⟩ := hsub.tuple_fields
             have hiInitial : i < initialFields.length := by omega
@@ -1364,7 +1578,13 @@ private theorem shared_access_preparation_fuel_supported
                   UsableSharedLifetime.not_dead
                     ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
                 exact (hn hs.mutLoan_tuple_inv.1).elim
-            | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+            | ifThenElseElim he hchild hother =>
+                subst v
+                exact hp.not_conditional_adt.elim
+            | symbolicElim he ht hs | symbolicSubtype he ht hs
+            | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+                cases ht
+            | lit hv ht => simp only [reduceCtorEq] at ht
             | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
@@ -1585,7 +1805,13 @@ private theorem shared_access_preparation_fuel_supported
                 UsableSharedLifetime.not_dead
                   ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
               exact (hn hs.mutLoan_cons_inv.1).elim
-          | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+          | ifThenElseElim he hchild hother =>
+              subst v
+              exact hp.not_conditional_adt.elim
+          | symbolicElim he ht hs | symbolicSubtype he ht hs
+          | ifThenElseTrue he ht hs ho | ifThenElseFalse he ht ho hs =>
+              cases ht
+          | lit hv ht => simp only [reduceCtorEq] at ht
           | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
           | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
           | cyclicResBorrow | activatedResBorrow | activatedResLoan
@@ -1608,6 +1834,10 @@ private theorem shared_access_preparation_fuel_supported
                 ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
                 (hs.constructor_mutLoan_dead rfl (hvalid Γ hl₀) trivial)).elim
         cases τ₀ with
+        | ifThenElse s left right => exact (hnoConditional s left right rfl).elim
+        | symbolic s lit =>
+            have he := hsub.toShape
+            simp only [BC.Value.shape, reduceCtorEq] at he
         | cons U n υs fields =>
             obtain ⟨rfl, rfl, hargs, hfields⟩ := hsub.cons_components hwf.declsWf hw
             exact run hargs.length_eq

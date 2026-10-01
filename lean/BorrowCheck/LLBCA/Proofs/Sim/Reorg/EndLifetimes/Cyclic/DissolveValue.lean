@@ -73,6 +73,8 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
       .adt T n? cons αs τs (Values.dissolveAt ℓ₀ v_f vs)
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (Value.dissolveAt ℓ₀ v_f v)) τ
+  | .symbolic s lv => .symbolic s lv
+  | .ifThenElse s b v τ => .ifThenElse s b (Value.dissolveAt ℓ₀ v_f v) τ
 
 /-- `Value.dissolveAt`, applied pointwise to the fields of a tuple or ADT. -/
 noncomputable def Values.dissolveAt (ℓ₀ : LoanId) (v_f : Value) :
@@ -164,7 +166,12 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
             have hc := ih (v := c) (by simp at hsize; omega)
               (fun hr => hloan (.cyclicResLoan rfl rfl hr)) (fun hr => hborrow (.cyclicResLoan rfl rfl hr))
             simp only [Value.dissolveAt, hc]
-        | lit _ => rfl
+        | lit _ | symbolic _ _ => rfl
+        | ifThenElse s b inner τ =>
+            have hc := ih (v := inner) (by simp at hsize; omega)
+              (fun hr => hloan (.ifThenElse rfl rfl hr))
+              (fun hr => hborrow (.ifThenElse rfl rfl hr))
+            simp only [Value.dissolveAt, hc]
         | var name inner =>
             simp only [Value.dissolveAt, Value.var.injEq, true_and]
             exact ih (by simp at hsize ⊢; omega)
@@ -511,7 +518,10 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         | cyclicResLoan vis ℓ b₀ β f ts c =>
             exact ⟨hfrozen.1, hfrozen.2.1, ih (by simp at hsize; omega) hwf.2.2.2.1
               (fun hr => hunique (.cyclicResLoan rfl rfl hr)) hfrozen.2.2.1, hfrozen.2.2.2⟩
-        | lit _ => exact hfrozen
+        | lit _ | symbolic _ _ => exact hfrozen
+        | ifThenElse s b inner τ =>
+            exact ⟨ih (by simp at hsize; omega) hwf.1
+              (fun hr => hunique (.ifThenElse rfl rfl hr)) hfrozen.1, hfrozen.2⟩
         | var name inner =>
             obtain ⟨_, _, hinnerWf, _⟩ := hwf
             simp only [Value.dissolveAt, Value.Frozen] at hfrozen ⊢
@@ -697,6 +707,7 @@ private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -753,6 +764,15 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
+  | symbolic hv =>
+      subst hv
+      exact .symbolic rfl
+  | @ifThenElse Α inside source inner s b τ hv hc ht =>
+      subst hv
+      exact .ifThenElse rfl
+        (ihf (sizeOf inner) (by simp at hsize; omega) hwf.1
+          (fun hr => hunique (.ifThenElse rfl rfl hr))
+          (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hc) ht
   | @resLoan Α inside source current res vis ℓ a₀ b₀ α β p f ss hv hty hc hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ current :=
@@ -1064,7 +1084,19 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hi.1, hforget, hwf.2.2.2.2.2⟩, ?_⟩
           cases vis with
           | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
-      | lit lv => exact ⟨hwf, .refl rfl⟩
+      | lit lv | symbolic s lv => exact ⟨hwf, .refl rfl⟩
+      | ifThenElse s b inner τ =>
+          have hinner := ihw (sizeOf inner) (by simp at hsize; omega) hwf.1
+            (fun hr => hunique (.ifThenElse rfl rfl hr)) rfl
+          have hcompat := (hinner.2.toCompat hD hinner.1.toBC).trans hwf.2.2
+          refine ⟨⟨hinner.1, hwf.2.1, hcompat⟩, ?_⟩
+          cases b with
+          | false =>
+              simpa only [Value.dissolveAt, Value.toBC, Bool.false_eq_true, if_false] using
+                BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) hinner.2
+          | true =>
+              simpa only [Value.dissolveAt, Value.toBC, if_true] using
+                BC.Subtype.ifThenElse (s := s) rfl rfl hinner.2 (.refl rfl)
       | var name inner =>
           obtain ⟨τ, hlookup, hinnerWf, htype, hfrozen, hwfτ⟩ := hwf
           have huniqueInner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α inner :=
@@ -1489,10 +1521,10 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       subst hv
       exact .activatedResBorrowSkip rfl
         (ih hΓ ⟨Α, hw.2.1, fun hr => hocc (.activatedResBorrow rfl rfl hr)⟩)
-  | lit hv hτ =>
+  | lit hv hτ hsub =>
       intro _ _
       subst hv
-      exact .lit rfl hτ
+      exact .lit rfl hτ hsub
   | var hv hτ hcontains =>
       intro _ _
       subst hv
@@ -1691,6 +1723,29 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hback := Value.dissolveAt_wellFormed hD hdata (fun _ => rfl) hwf hunique
       exact .shrBorrowDeadRight hτ hdead
         (CompatType.ofSubtypeBack hD hwf hback.1 hback.2 hcompat)
+  | symbolicElim hv ht hs ih =>
+      intro hΓ hsource
+      subst hv
+      exact .symbolicElim rfl ht hs
+  | symbolicSubtype hv ht hs ih =>
+      intro hΓ hsource
+      subst hv
+      exact .symbolicSubtype rfl ht hs
+  | ifThenElseTrue hv ht hs hBC ih =>
+      rintro hΓ ⟨Α, hw, hocc⟩
+      subst hv
+      exact .ifThenElseTrue rfl ht
+        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hBC
+  | ifThenElseFalse hv ht hBC hs ih =>
+      rintro hΓ ⟨Α, hw, hocc⟩
+      subst hv
+      exact .ifThenElseFalse rfl ht hBC
+        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩)
+  | ifThenElseElim hv hs hBC ih =>
+      rintro hΓ ⟨Α, hw, hocc⟩
+      subst hv
+      exact .ifThenElseElim rfl
+        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hBC
 
 /-! ## 7 — the bundle -/
 

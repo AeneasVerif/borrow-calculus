@@ -9,6 +9,7 @@ namespace BorrowCheck.LLBCA
 theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
     Write v P old v := by
   induction h with
+  | ifThenElse hv hP hr ih => exact .ifThenElse hv hP hv ih
   | base hP hv => exact .base hP hv.symm
   | var hv hP hr ih => exact .var hv hP hv ih
   | derefBox hv hP hr ih => exact .derefBox hv hP hv ih

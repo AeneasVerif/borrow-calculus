@@ -231,10 +231,10 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
       exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1)
-  | lit hv hσ =>
+  | lit hv hσ hs =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .lit rfl hσ
+      exact .lit rfl hσ hs
   | var hv hσ hx =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -359,6 +359,10 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | shrBorrowDeadRight hσ hd hc =>
       exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv | ifThenElseElim hv =>
+      rw [hv] at hrel
+      simp only [CyclicRepr] at hrel
 
 end BorrowCheck.LLBCA
 

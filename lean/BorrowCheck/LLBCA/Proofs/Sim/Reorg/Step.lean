@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 
 @[expose] public section
 
@@ -19,8 +20,11 @@ theorem BC.Value.AllFrozen.mono
     | none => exact hα
     | some α => exact hfrozen hα
   induction τ using BC.Value.induct with
-  | lit | var | bot =>
+  | lit | symbolic | var | bot =>
       simp only [BC.Value.AllFrozen]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | tuple τs ihs =>
       simp only [BC.Value.AllFrozen] at h ⊢
       intro τ hmem
@@ -225,6 +229,37 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       Env.SimInvariant D Δ Γ' [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   cases hbc with
+  | freshSymbolic hfresh hplace hwrite hΓ =>
+      subst hΓ
+      rename_i s p π τ
+      by_cases hruntime : s ∉ Ω.symbols
+      · exact freshSymbolic_sim_of_runtime_fresh hinv hplace hruntime hwrite
+      · /- TODO (owner decision): this exact-identity conclusion is false.
+        Tests/SymbolicIdentityReorgCounterexamples.lean proves
+        opaque_payload_refutes_exact_identity_freshSymbolic with full source
+        invariant, well-formed declarations, genuine BC mutable literal
+        access/write and visible freshness. Every finite actual Reorg,
+        including arbitrary intermediate contexts and ending phases, retains
+        the hidden symbolic-true occurrence originating in var X. Every full-invariant
+        exact-image endpoint forces symbolic-false with the same ID, violating
+        symbolic agreement. Runtime freshness or an existential result map
+        suffices for separate proved theorems, not this frozen statement. -/
+        sorry
+  | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ
+  | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
+      subst hΓ
+      /- TODO (owner decision): both original exact-identity cases are false.
+      Tests/SymbolicIdentityConditionalCounterexamples.lean proves
+      frozen_opaque_shared_flag_refutes_exact_identity_conditional for both
+      Boolean flags, with every original premise and the full source invariant.
+      A frozen shared loan under var X retains an unresolved conditional.
+      Every finite actual Reorg, including arbitrary intermediate contexts and
+      ending phases, preserves the absence of accessible literals/symbolic
+      flags and of physical conditionals outside var. The exact BC endpoint
+      requires a new named-root conditional; the entire final invariant rules
+      out hidden-loan alternatives. This refutes the full existential, not
+      merely direct flag reflection or one preparatory strategy. -/
+      sorry
   | subtype hΓ hsub hall =>
       subst hΓ
       exact reorganization_subtype_sim hinv hsub hall hD

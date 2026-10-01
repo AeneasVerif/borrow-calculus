@@ -464,15 +464,16 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
       cases res with
       | false =>
           cases e with
-          | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
+          | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
       | true =>
           exact ⟨α, p, c.toBC, β, latestFuture f ts,
             by simpa only [Value.toBC] using hr.1.symm⟩
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       cases e with
-      | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
+      | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot =>
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
+  | symbolic | ifThenElse =>
       simp [Value.ReservedImage] at hr
 
 private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
@@ -518,7 +519,8 @@ private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c
       | true => simp [Value.toBC] at hto
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | box | adt | bot | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | cyclicResBorrow => simp [Value.ImagePathStep] at hs
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | symbolic | ifThenElse =>
+      simp [Value.ImagePathStep] at hs
 
 /-- **Peel the leading hidden shared loans off a write.**
 
@@ -617,7 +619,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | fieldTuple hv | fieldAdt hv => cases hv
+      | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | base hP hnt hPi =>
       subst hP
       subst hnt
@@ -660,7 +662,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst hchild
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | derefBox hvl hpL hout hwl' =>
           injection hvl with hv
@@ -781,7 +784,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
             injection hvl with hℓ hα₀ hα hτ hcur
@@ -824,7 +828,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
       · cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
@@ -841,7 +846,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
            `deref`; only a `cycle` projection can, and BC has none. -/
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | base => simp_all
         | var => simp_all
         | derefBox => simp_all
@@ -886,7 +892,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | shrLoan hvl hpL hout hwl' =>
             injection hvl with hvisEq hℓ hα hv
@@ -947,7 +954,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have htoComponent := htos component hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldAdt h _ _ _ _ => simp at h
       | @fieldTuple _ _ _ vi vi' sourceValues sourceIndex
@@ -1027,7 +1035,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have htoComponent := htos fieldIndex hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
       | @fieldAdt _ _ _ vi vi' _ _ _ _ _ sourceValues sourceIndex

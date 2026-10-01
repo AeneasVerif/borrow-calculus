@@ -126,6 +126,8 @@ theorem SharedSubtypeVT.pending_current
       cases ht
       exact (hd.not_live ha).elim
   | resBorrowDeadRight ht => cases ht
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv
   | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv

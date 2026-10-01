@@ -34,6 +34,10 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       subst source
       subst target
       exact .none
+  | ifThenElse hv hp ht hi =>
+      subst source
+      subst target
+      exact .none
 
 private theorem Option.types_right {D Δ Γ} {a : Option ReservedDescriptor} {b : ReservedDescriptor}
     (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some b)) :
@@ -90,7 +94,7 @@ private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
   hw.reserved_leaf_origin hback hb rfl (by
     intro e
     cases e with
-    | var | deref | loan | cycle | bot | field => rfl) hr hv
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr hv
 
 private theorem EnvWrite.return_target_outside {D Δ Γ old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}

@@ -18,6 +18,28 @@ public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 
 namespace BorrowCheck.BC
 
+private theorem Value.EndLifetimes.symbolic_inv {D : DeclCtx} {Ξ : LftCtx}
+    {s : SymbolId} {l : Literal.Ty} {out : Value}
+    (h : (Value.symbolic s l).EndLifetimes D Ξ out) : out = .symbolic s l := by
+  cases h with
+  | symbolic he ho => cases he; exact ho
+  | lit he | var he | tuple he | box he | bot he | adt he | cons he
+  | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
+  | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
+  | resLoan he | resBorrow he | ifThenElse he => cases he
+
+private theorem Value.EndLifetimes.ifThenElse_inv {D : DeclCtx} {Ξ : LftCtx}
+    {s : SymbolId} {τ₀ τ₁ out : Value}
+    (h : (Value.ifThenElse s τ₀ τ₁).EndLifetimes D Ξ out) :
+    ∃ τ'₀ τ'₁, out = .ifThenElse s τ'₀ τ'₁ ∧
+      τ₀.EndLifetimes D Ξ τ'₀ ∧ τ₁.EndLifetimes D Ξ τ'₁ := by
+  cases h with
+  | ifThenElse he ho h₀ h₁ => cases he; exact ⟨_, _, ho, h₀, h₁⟩
+  | lit he | var he | tuple he | box he | bot he | adt he | cons he
+  | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
+  | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
+  | resLoan he | resBorrow he | symbolic he => cases he
+
 attribute [local simp] LftLiveNonempty.not_dead
 
 private theorem Value.EndLifetimes.resLoan_inv {D : DeclCtx} {Ξ : LftCtx}
@@ -104,6 +126,21 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
       Subtype D Δ Γ ∅ τ₀ τ₁ ∧ Subtype D Δ Γ ∅ τ₁ τ₀ ∧
       SharedSubtype D Δ Γ τ₀ τ₁ ∧ SharedSubtype D Δ Γ τ₁ τ₀ := by
   induction h₀ with
+  | symbolic he₀ he₁ =>
+      subst_vars
+      intro hw τ₁ h₁
+      rw [h₁.symbolic_inv]
+      exact ⟨.refl rfl, .refl rfl, .refl rfl, .refl rfl⟩
+  | ifThenElse he₀ he₁ h₀ h₁ ih₀ ih₁ =>
+      subst_vars
+      intro hw out hend
+      obtain ⟨τ'₀, τ'₁, ho, he₀, he₁⟩ := hend.ifThenElse_inv
+      subst ho
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨s₀, s₀', ss₀, ss₀'⟩ := ih₀ hr.2.1 he₀
+      obtain ⟨s₁, s₁', ss₁, ss₁'⟩ := ih₁ hr.2.2 he₁
+      exact ⟨.ifThenElse rfl rfl s₀ s₁, .ifThenElse rfl rfl s₀' s₁',
+        .ifThenElse rfl rfl ss₀ ss₁, .ifThenElse rfl rfl ss₀' ss₁'⟩
   | resLoan he₀ he₁ hα hβ hp hc hf ihp ihc ihf =>
       subst_vars
       intro hw τ₁ h₁
@@ -316,6 +353,11 @@ private theorem Value.exists_endLifetimes {D : DeclCtx} (Ξ : LftCtx) :
       exact ⟨.resBorrow (endLifetime Ξ α) p (endLifetime Ξ β) f,
         .resBorrow rfl rfl rfl rfl hp hf⟩
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
+  | symbolic s l => exact ⟨.symbolic s l, .symbolic rfl rfl⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      obtain ⟨τ'₀, h₀⟩ := ih₀
+      obtain ⟨τ'₁, h₁⟩ := ih₁
+      exact ⟨.ifThenElse s τ'₀ τ'₁, .ifThenElse rfl rfl h₀ h₁⟩
   | var name => exact ⟨.var name, .var rfl rfl⟩
   | tuple τs ihs =>
       obtain ⟨τs', hlen, hends⟩ := Values.exists_endLifetimes Ξ τs ihs
@@ -378,6 +420,34 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         τ.EndLifetimes D Ξ σ₀ → τ'.EndLifetimes D Ξ σ₁ →
         SharedSubtypeV D Δ Γ' p σ₀ σ₁)
     generalizing Γ' τ'₀ τ'₁ with
+  | literalValue he₀ he₁ =>
+      subst he₀; subst he₁
+      have ho₀ := h₀.lit_inv
+      have ho₁ := h₁.lit_inv
+      rw [ho₀, ho₁]
+      exact .literalValue rfl rfl
+  | symbolicElim he₀ he₁ =>
+      subst he₀; subst he₁
+      rw [h₀.symbolic_inv, h₁.lit_inv]
+      exact .symbolicElim rfl rfl
+  | symbolicSubtype he₀ he₁ hs ih =>
+      subst he₀; subst he₁
+      rw [h₀.symbolic_inv, h₁.symbolic_inv]
+      exact .symbolicSubtype rfl rfl
+        (ih hctx (by simp) (.lit rfl rfl) (.lit rfl rfl))
+  | ifThenElse he₀ he₁ hs₀ hs₁ ih₀ ih₁ =>
+      subst he₀; subst he₁
+      obtain ⟨a₀, a₁, ho₀, ha₀, ha₁⟩ := h₀.ifThenElse_inv
+      obtain ⟨b₀, b₁, ho₁, hb₀, hb₁⟩ := h₁.ifThenElse_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl rfl (ih₀ hctx hr.2.1 ha₀ hb₀) (ih₁ hctx hr.2.2 ha₁ hb₁)
+  | ifThenElseElim he hs₀ hs₁ ih₀ ih₁ =>
+      subst he
+      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := h₀.ifThenElse_inv
+      rw [ho]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElseElim rfl (ih₀ hctx hr.2.1 ha₀ h₁) (ih₁ hctx hr.2.2 ha₁ h₁)
   | resLoan he₀ he₁ hα hβ hpc hc hf ihc ihf =>
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
@@ -761,14 +831,60 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.WellFormed D Δ →
         τ.EndLifetimes D Ξ σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside σ₁)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
-    ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
+    ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1
     ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1
     ?struct_1 ?bot_1
+    ?symbolic ?ifThenElse_1
+  case literalValue =>
+      intros; rename_i he₀ he₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      rw [h₀.lit_inv, h₁.lit_inv]
+      exact .literalValue rfl rfl
+  case symbolicElim =>
+      intros; rename_i he₀ he₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      rw [h₀.symbolic_inv, h₁.lit_inv]
+      exact .symbolicElim rfl rfl
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih Γ' σ₀ σ₁ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      rw [h₀.symbolic_inv, h₁.symbolic_inv]
+      exact .symbolicSubtype rfl rfl
+        (ih hctx (by simp) (.lit rfl rfl) (.lit rfl rfl))
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨a₀, a₁, ho₀, ha₀, ha₁⟩ := h₀.ifThenElse_inv
+      obtain ⟨b₀, b₁, ho₁, hb₀, hb₁⟩ := h₁.ifThenElse_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl rfl (ih₀ hctx hr.2.1 ha₀ hb₀) (ih₁ hctx hr.2.2 ha₁ hb₁)
+  case ifThenElseElim =>
+      intros; rename_i he hs₀ hs₁ ih₀ ih₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
+      subst he
+      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := h₀.ifThenElse_inv
+      rw [ho]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElseElim rfl (ih₀ hctx hr.2.1 ha₀ h₁) (ih₁ hctx hr.2.2 ha₁ h₁)
+  case symbolic =>
+      intros; rename_i he Γ' σ₀ σ₁ hctx hw hend heq
+      subst he; subst heq
+      rw [hend.symbolic_inv]
+      exact .symbolic rfl
+  case ifThenElse_1 =>
+      intros; rename_i he hs₀ hs₁ ih₀ ih₁ Γ' σ₀ σ₁ hctx hw hend heq
+      subst he; subst heq
+      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := hend.ifThenElse_inv
+      rw [ho]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl (ih₀ hctx hr.2.1 ha₀ rfl) (ih₁ hctx hr.2.2 ha₁ rfl)
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp hc hf ihp ihc ihf _ _ _ hctx hw h₀ h₁
       subst he₀; subst he₁
@@ -1389,15 +1505,34 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormed D Δ →
         τ.EndLifetimes D Ξ τ' →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ')
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case fSymbolic =>
+      intros; rename_i he Γ' out hctx hw hend
+      subst he
+      rw [hend.symbolic_inv]
+      exact .symbolic rfl
+  case fIfThenElse =>
+      intros; rename_i he h₀ h₁ ih₀ ih₁ Γ' out hctx hw hend
+      subst he
+      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := hend.ifThenElse_inv
+      rw [ho]
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl (ih₀ hctx hr.2.1 ha₀) (ih₁ hctx hr.2.2 ha₁)
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf _ _ hctx hw hend
       subst hv
@@ -1637,6 +1772,25 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hendable : τ.StrongEndable D Δ Ξ polarity) :
     EndingSharedSubtype D Δ polarity Ξ τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
+  | symbolic he he' =>
+      subst he; subst he'
+      rw [hend.symbolic_inv]
+      cases polarity with
+      | positive => exact .refl rfl
+      | negative => exact .refl rfl
+  | ifThenElse he he' hs₀ hs₁ ih₀ ih₁ =>
+      subst he; subst he'
+      obtain ⟨e₀, e₁, ho, he₀, he₁⟩ := hend.ifThenElse_inv
+      rw [ho]
+      have hw := Value.WellFormed.ifThenElse_iff.mp hvalueWf
+      simp only [Value.StrongEndable] at hendable
+      cases polarity with
+      | positive =>
+          exact .ifThenElse rfl rfl
+            (ih₀ he₀ .positive hw.2.1 hendable.1) (ih₁ he₁ .positive hw.2.2 hendable.2)
+      | negative =>
+          exact .ifThenElse rfl rfl
+            (ih₀ he₀ .negative hw.2.1 hendable.1) (ih₁ he₁ .negative hw.2.2 hendable.2)
   | resLoanLive hτ hτs hlive hstrongp hstrongc hstrongf ihp ihc ihf =>
       subst hτ; subst hτs
       obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
@@ -2016,6 +2170,25 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hendable : τ.StrongEndable D Δ (Γ.killSet Alpha) polarity) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
+  | symbolic he he' =>
+      subst he; subst he'
+      rw [hend.symbolic_inv]
+      cases polarity with
+      | positive => exact .refl rfl
+      | negative => exact .refl rfl
+  | ifThenElse he he' hs₀ hs₁ ih₀ ih₁ =>
+      subst he; subst he'
+      obtain ⟨e₀, e₁, ho, he₀, he₁⟩ := hend.ifThenElse_inv
+      rw [ho]
+      have hw := Value.WellFormed.ifThenElse_iff.mp hvalueWf
+      simp only [Value.StrongEndable] at hendable
+      cases polarity with
+      | positive =>
+          exact .ifThenElse rfl rfl
+            (ih₀ he₀ .positive hw.2.1 hendable.1) (ih₁ he₁ .positive hw.2.2 hendable.2)
+      | negative =>
+          exact .ifThenElse rfl rfl
+            (ih₀ he₀ .negative hw.2.1 hendable.1) (ih₁ he₁ .negative hw.2.2 hendable.2)
   | resLoanLive hτ hτs hlive hstrongp hstrongc hstrongf ihp ihc ihf =>
       subst hτ; subst hτs
       obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv

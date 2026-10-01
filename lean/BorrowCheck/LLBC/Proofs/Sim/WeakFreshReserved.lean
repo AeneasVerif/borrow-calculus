@@ -112,7 +112,8 @@ theorem Env.freshReserved_weak
                   subst child
                   exact .inr (.inr ⟨π ++ Q, u, hr.append hread,
                     .inr ⟨Q, rfl, congrArg shiftPath he⟩, rfl, rfl⟩)
-              | var | deref | bot | cycle | field => simp [Value.childAt] at hchild
+              | var | deref | bot | cycle | field | ifThenElse =>
+                  simp [Value.childAt] at hchild
         · have hread : Read before Q v := by
             have hroot : EnvRead Ω ((⟨i, P⟩ : Path) ++ Q) v := he ▸ hr
             obtain ⟨mid, hmid, hi⟩ := hroot.split
@@ -285,7 +286,7 @@ theorem Env.freshMutable_weak
     exact .resLoan rfl hpc hpc.symm (BC.Compat.mutLoan rfl hpc).symm
   have hsLoan := hwriteLoan.unwrap_loan_weak hsActivated hloan hcLoan
     (hsActivated.read hloan).2.1
-    (by intro e; cases e with | var | deref | loan | bot | cycle | field => rfl) trivial
+    (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
   have hborrow : EnvRead (Env.consAnon arb Ω') ⟨0, []⟩ arb := .base rfl (.base rfl rfl)
   have hwriteBorrow : EnvWrite (Env.consAnon arb Ω') ⟨0, []⟩ (.mutBorrow ℓ α β p v)
       (Env.consAnon (.mutBorrow ℓ α β p v) Ω') := .base rfl (.base rfl rfl) rfl
@@ -293,7 +294,7 @@ theorem Env.freshMutable_weak
     simp only [arb, Value.toBC]
     exact .resBorrow rfl (.mutBorrow rfl rfl (.refl rfl) hpc)
   exact hwriteBorrow.unwrap_loan_weak hsLoan hborrow hcBorrow (hsLoan.read hborrow).2.1
-    (by intro e; cases e with | var | deref | loan | bot | cycle | field => rfl) trivial
+    (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
 
 end BorrowCheck.LLBCA
 

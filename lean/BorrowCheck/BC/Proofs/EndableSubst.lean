@@ -83,6 +83,11 @@ private theorem Value.lifetimes_allLive {Γ : LftCtx} :
     exact hopt (h β hβ) α (by simpa using hαβ)
   intro τ
   induction τ using Value.induct with
+  | symbolic => intro h α hα; simp [Value.lifetimes] at hα
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h α hα
+      simp only [Value.lifetimes, Finset.mem_union] at hα
+      exact hα.elim (ih₀ h.1 α) (ih₁ h.2 α)
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro h a ha
       simp only [Value.lifetimes, Finset.mem_union] at ha
@@ -151,6 +156,11 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     exact ⟨β, hβ, by simpa using hα⟩
   intro τ
   induction τ using Value.induct with
+  | symbolic => intro h; trivial
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      exact ⟨ih₀ (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ih₁ (fun a ha => h a (by simp [Value.lifetimes, ha]))⟩
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro h
       exact ⟨hopt (fun a ha => h a (by simp [Value.lifetimes, ha])),
@@ -250,6 +260,13 @@ private theorem Value.noEmptyLifetime_substDecl {T_d : TypeDecl}
     | some a => exact hαs _ (TypeDecl.lftArg_mem (hb a rfl) hlen)
   intro f
   induction f using Value.induct with
+  | symbolic => intro hn hb; simp only [Value.substDecl, Value.noEmptyLifetime]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨ih₀ hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ih₁ hn.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro hn hb
       simp only [Value.noEmptyLifetime] at hn
@@ -447,15 +464,41 @@ private theorem Forgettable.substDecl_endable_equiv
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ f _ => P f ∧ Q f)
-    ?refl ?transRule ?subMutBorrow ?shrBorrow ?subMutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?subMutBorrow ?shrBorrow ?subMutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
-    ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
+    ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?covariant ?contravariant ?invariant
     ?forgetVar ?forgetBox ?forgetTuple ?forgetLit ?forgetMutBorrow ?forgetShrBorrow
     ?forgetMutLoan ?forgetShrLoan ?forgetResBorrow ?forgetResLoan
     ?forgetAdt ?forgetCons ?forgetStruct ?forgetBot
+    ?forgetSymbolic ?forgetIfThenElse
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case forgetSymbolic =>
+      intros; rename_i he
+      subst_vars
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
+      exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
+        by simp only [Value.substDecl, Value.Endable],
+        Value.substDecl_allLive hαs hτs _⟩
+  case forgetIfThenElse =>
+      intro Γ_d Α inside f τ₀ τ₁ s he h₀ h₁ ih₀ ih₁
+      subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
+      simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
+      obtain ⟨f₀, he₀, hend₀, hl₀⟩ := ih₀.1 Γ_v htarget hl.1 hn.1
+      obtain ⟨f₁, he₁, hend₁, hl₁⟩ := ih₁.1 Γ_v htarget hl.2 hn.2
+      refine ⟨.ifThenElse s f₀ f₁, ?_, ⟨hend₀, hend₁⟩, ⟨hl₀, hl₁⟩⟩
+      simp only [Value.substDecl]
+      exact ⟨.ifThenElse rfl rfl he₀.1 he₁.1, .ifThenElse rfl rfl he₀.2 he₁.2⟩
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case resLoanActivate => intros; trivial
@@ -747,6 +790,10 @@ private theorem Forgettable.substDecl_endable_equiv
 private theorem Value.lifetimes_subset_allLifetimes (f : Value) :
     f.lifetimes ⊆ f.allLifetimes := by
   induction f using Value.induct with
+  | symbolic => simp only [Value.lifetimes, Finset.empty_subset]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Value.lifetimes, Value.allLifetimes]
+      exact Finset.union_subset_union ih₀ ih₁
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       simp only [Value.lifetimes, Value.allLifetimes]
       exact Finset.union_subset_union

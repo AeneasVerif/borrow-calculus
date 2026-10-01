@@ -10,6 +10,28 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem Read.no_owned_read_of_loanFree {source target : Value} {P : PathElems}
+    (h : Read source P target) (hf : source.loans = []) (hn : target.loans ≠ []) : False := by
+  cases he : target.loans with
+  | nil => exact hn he
+  | cons ℓ ls =>
+      have hm := h.loans_subset ℓ (by simp [he])
+      rw [hf] at hm
+      simp at hm
+
+theorem Read.ifThenElse_payload {s : SymbolId} {b : Bool} {v out : Value}
+    {τ : BC.Value} {P : PathElems} (h : Read (.ifThenElse s b v τ) P out)
+    (hne : Value.ifThenElse s b v τ ≠ out) :
+    ∃ Q, P = .ifThenElse :: Q ∧ Read v Q out := by
+  have hc : ∀ e, (Value.ifThenElse s b v τ).childAt e =
+      if e = .ifThenElse then some v else none := by
+    intro e
+    cases e with
+    | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  rcases h.single_child (Value.single_child_of_equations hc) with ⟨hp, he⟩ | hr
+  · exact (hne he).elim
+  · exact hr
+
 private theorem listChain_getD {α : Type} [Inhabited α]
     {R : α → α → Prop} {xs : List α} {n : Nat}
     {source target : α}
@@ -237,6 +259,31 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    constructor
+    intro Q vis ℓ α₀ α f ts hr
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q vis ℓ α₀ α f ts hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih hw.1).read hi
+    exact ⟨.ifThenElse :: Q', vis', β, ts', .ifThenElse rfl rfl hr', hb, ha, ht⟩
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q vis ℓ α₀ α f ts hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih hw.1).read hi
+    exact ⟨Q', vis', β, ts', hr', hb, ha, ht⟩
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -244,7 +291,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.2.1
@@ -255,7 +302,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.1
@@ -266,7 +313,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.1
@@ -276,7 +323,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
@@ -290,7 +337,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     | cons e Q =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         cases e with
-        | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   case activatedResLoanLeft =>
     intros
     subst_vars
@@ -298,7 +345,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanLeft
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.1
   case activatedResBorrowLeft =>
@@ -308,7 +355,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     apply Value.MutLoanTargets.loanLeft
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.1
   case activatedResLoanRight | activatedResBorrowRight =>
@@ -343,7 +390,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -372,7 +419,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -402,7 +449,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -423,7 +470,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -456,7 +503,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -479,7 +526,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -510,7 +557,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -549,7 +596,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -581,7 +628,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -611,7 +658,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -641,7 +688,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -671,7 +718,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -702,7 +749,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -737,7 +784,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -782,7 +829,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -804,7 +851,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -899,7 +946,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1078,6 +1125,30 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    constructor
+    intro Q vis ℓ α₀ β f ts hr
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q vis ℓ α₀ β f ts hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih hw.1).read hi
+    exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q vis ℓ α₀ β f ts hr
+    obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih hw.1).read hr
+    exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -1086,7 +1157,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.2.1
   case activatedResLoan =>
@@ -1097,7 +1168,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.1
   case activatedResBorrow =>
@@ -1108,7 +1179,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.1
   case cyclicResLoan =>
@@ -1118,7 +1189,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resBorrow | cyclicResBorrow =>
@@ -1131,7 +1202,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     | cons e Q =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         cases e with
-        | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   case activatedResLoanLeft =>
     intros
     subst_vars
@@ -1152,7 +1223,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutLoanOrigins.loanRight
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
@@ -1181,7 +1252,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -1209,7 +1280,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1239,7 +1310,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1260,7 +1331,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1293,7 +1364,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1316,7 +1387,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1346,7 +1417,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1412,7 +1483,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1454,7 +1525,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -1484,7 +1555,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1517,7 +1588,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1550,7 +1621,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1578,7 +1649,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1600,7 +1671,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1627,7 +1698,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1651,7 +1722,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1677,7 +1748,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1706,7 +1777,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1735,7 +1806,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1768,7 +1839,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1949,6 +2020,31 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutBorrowTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    constructor
+    intro Q ℓ α₀ α p c hr
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q ℓ α₀ α p c hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih hw.1).read hi
+    exact ⟨.ifThenElse :: Q', β, p', c', .ifThenElse rfl rfl hr', hb, ha, hp, hc⟩
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih hw
+    constructor
+    intro Q ℓ α₀ α p c hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih hw.1).read hi
+    exact ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -1956,7 +2052,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.2.1
@@ -1967,7 +2063,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.1
@@ -1978,7 +2074,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.1
@@ -1988,7 +2084,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanWrap
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
@@ -2002,7 +2098,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     | cons e Q =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         cases e with
-        | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   case activatedResLoanLeft =>
     intros
     subst_vars
@@ -2010,7 +2106,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanLeft
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.2.1
   case activatedResBorrowLeft =>
@@ -2020,7 +2116,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     apply Value.MutBorrowTargets.loanLeft
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih hw.2.1
   case activatedResLoanRight | activatedResBorrowRight =>
@@ -2058,7 +2154,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2086,7 +2182,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2116,7 +2212,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2137,7 +2233,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2167,7 +2263,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2190,7 +2286,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2219,7 +2315,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2256,7 +2352,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2287,7 +2383,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2316,7 +2412,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2344,7 +2440,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2373,7 +2469,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2402,7 +2498,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2435,7 +2531,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2479,7 +2575,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2501,7 +2597,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2591,7 +2687,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2754,6 +2850,30 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     (motive_1 := fun _ _ source target _ =>
       source.MutBorrowOrigins target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    constructor
+    intro Q ℓ α₀ α p c hr
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih
+    constructor
+    intro Q ℓ α₀ α p c hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hi
+    exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih
+    constructor
+    intro Q ℓ α₀ α p c hr
+    obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hr
+    exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -2762,7 +2882,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih
   case activatedResLoan | activatedResBorrow =>
@@ -2773,7 +2893,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih
   case cyclicResLoan =>
@@ -2783,7 +2903,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resBorrow | cyclicResBorrow =>
@@ -2796,7 +2916,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     | cons e Q =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         cases e with
-        | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   case activatedResLoanLeft | activatedResBorrowLeft =>
     intros
     subst_vars
@@ -2810,7 +2930,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     apply Value.MutBorrowOrigins.loanRight
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
@@ -2840,7 +2960,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2868,7 +2988,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2897,7 +3017,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2918,7 +3038,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2947,7 +3067,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2969,7 +3089,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2996,7 +3116,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3046,7 +3166,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3083,7 +3203,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -3111,7 +3231,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3143,7 +3263,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3175,7 +3295,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3201,7 +3321,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3222,7 +3342,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3248,7 +3368,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3271,7 +3391,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3295,7 +3415,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3322,7 +3442,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3349,7 +3469,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3381,7 +3501,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3569,6 +3689,32 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     (motive_1 := fun _ Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    constructor
+    intro Q vis ℓ α c hr
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih
+    constructor
+    intro Q vis ℓ α c hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+    rcases ih.read hi with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
+    · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
+    · exact Or.inr hf
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih
+    constructor
+    intro Q vis ℓ α c hr
+    rcases ih.read hr with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
+    · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
+    · exact Or.inr hf
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -3577,7 +3723,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih
   case activatedResLoan | activatedResBorrow =>
@@ -3588,7 +3734,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact ih
   case cyclicResLoan =>
@@ -3598,7 +3744,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     · rfl
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resBorrow | cyclicResBorrow =>
@@ -3611,7 +3757,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     | cons e Q =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hr
         cases e with
-        | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+        | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   case activatedResLoanLeft | activatedResBorrowLeft =>
     intros
     subst_vars
@@ -3625,7 +3771,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     apply Value.SharedLoanOriginsOrFresh.loanRight
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
     · exact .refl
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
@@ -3652,7 +3798,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -3682,7 +3828,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3711,7 +3857,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3732,7 +3878,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -3761,7 +3907,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3783,7 +3929,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3812,7 +3958,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3870,7 +4016,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -3911,7 +4057,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -3939,7 +4085,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -3974,7 +4120,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -4009,7 +4155,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -4036,7 +4182,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -4057,7 +4203,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -4084,7 +4230,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -4107,7 +4253,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -4131,7 +4277,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -4158,7 +4304,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -4187,7 +4333,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -4221,7 +4367,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
-        | var => simp [Value.childAt] at hchild
+        | var | ifThenElse => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -4516,7 +4662,7 @@ theorem Value.CyclicLinksR.wrap {R : Value → Value → Prop}
         Read.cons_iff.mpr ⟨inner', hTchild, hread'⟩,
         by
           cases e with
-          | var => simp [hb]
+          | var | ifThenElse => simp [hb]
           | deref => simp [hb]
           | loan => simp [hb]
           | bot => simp [hb]
@@ -4532,7 +4678,7 @@ theorem Value.CyclicLinksR.wrap {R : Value → Value → Prop}
         Read.cons_iff.mpr ⟨inner, hSchild, hread'⟩,
         by
           cases e with
-          | var => simp [hb]
+          | var | ifThenElse => simp [hb]
           | deref => simp [hb]
           | loan => simp [hb]
           | bot => simp [hb]
@@ -4548,7 +4694,7 @@ theorem Value.CyclicLinksR.wrap {R : Value → Value → Prop}
         Read.cons_iff.mpr ⟨inner', hTchild, hread'⟩, hrel,
         by
           cases e with
-          | var => simp [hb]
+          | var | ifThenElse => simp [hb]
           | deref => simp [hb]
           | loan => simp [hb]
           | bot => simp [hb]
@@ -4564,7 +4710,7 @@ theorem Value.CyclicLinksR.wrap {R : Value → Value → Prop}
         Read.cons_iff.mpr ⟨inner, hSchild, hread'⟩, hrel,
         by
           cases e with
-          | var => simp [hb]
+          | var | ifThenElse => simp [hb]
           | deref => simp [hb]
           | loan => simp [hb]
           | bot => simp [hb]
@@ -4846,7 +4992,7 @@ private theorem childAt_cyclicMutBorrow {ℓ : LoanId} {α : Option Lifetime}
     (hc : (Value.cyclicMutBorrow ℓ α τ_p τ_c v_c).childAt e' = some u) :
     e' = PathElem.cycle ∧ u = v_c := by
   cases e' with
-  | var => simp_all [Value.childAt]
+  | var | ifThenElse => simp_all [Value.childAt]
   | deref => simp_all [Value.childAt]
   | loan => simp_all [Value.childAt]
   | bot => simp_all [Value.childAt]
@@ -4925,6 +5071,51 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ source target _ => source.CyclicLinks target)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    apply Value.CyclicLinks.leaf
+    · intro e u
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
+    · intro e u
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
+    · trivial
+    · trivial
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih
+    apply Value.CyclicLinks.wrap (e := .ifThenElse)
+    · apply Value.single_child_of_equations
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · apply Value.single_child_of_equations
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · rfl
+    · rfl
+    · trivial
+    · trivial
+    · exact ih
+  case ifThenElseElim =>
+    intros
+    subst_vars
+    rename_i ih
+    apply Value.CyclicLinks.wrapLeft (e := .ifThenElse)
+    · apply Value.single_child_of_equations
+      intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · rfl
+    · trivial
+    · intro Q; rfl
+    · intro Q; rfl
+    · exact ih
+  case symbolic | ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -4933,11 +5124,11 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · rfl
     · trivial
@@ -4951,11 +5142,11 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · rfl
     · trivial
@@ -4968,11 +5159,11 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · rfl
     · trivial
@@ -4984,10 +5175,10 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     apply Value.CyclicLinks.leaf
     · intro e u
       cases e with
-      | var | deref | loan | cycle | bot | field i => simp [Value.childAt]
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
     · intro e u
       cases e with
-      | var | deref | loan | cycle | bot | field i => simp [Value.childAt]
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
     · trivial
     · trivial
   case activatedResLoanLeft | activatedResBorrowLeft =>
@@ -4998,7 +5189,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · trivial
     · intro Q; rfl
@@ -5011,7 +5202,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · apply Value.single_child_of_equations
       intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · rfl
     · trivial
     · intro Q; rfl
@@ -5035,7 +5226,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5044,7 +5235,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5067,7 +5258,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
           (by
             intro e' u hc
             cases e' with
-            | var => simp_all [Value.childAt]
+            | var | ifThenElse => simp_all [Value.childAt]
             | deref => simp_all [Value.childAt]
             | loan => simp_all [Value.childAt]
             | bot => simp_all [Value.childAt]
@@ -5076,7 +5267,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
           (by
             intro e' u hc
             cases e' with
-            | var => simp_all [Value.childAt]
+            | var | ifThenElse => simp_all [Value.childAt]
             | deref => simp_all [Value.childAt]
             | loan => simp_all [Value.childAt]
             | bot => simp_all [Value.childAt]
@@ -5106,7 +5297,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
           (by
             intro e' u hc
             cases e' with
-            | var => simp_all [Value.childAt]
+            | var | ifThenElse => simp_all [Value.childAt]
             | deref => simp_all [Value.childAt]
             | loan => simp_all [Value.childAt]
             | bot => simp_all [Value.childAt]
@@ -5115,7 +5306,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
           (by
             intro e' u hc
             cases e' with
-            | var => simp_all [Value.childAt]
+            | var | ifThenElse => simp_all [Value.childAt]
             | deref => simp_all [Value.childAt]
             | loan => simp_all [Value.childAt]
             | bot => simp_all [Value.childAt]
@@ -5141,7 +5332,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5150,7 +5341,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5166,7 +5357,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5175,7 +5366,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5193,7 +5384,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5207,7 +5398,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5223,7 +5414,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5232,7 +5423,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5246,7 +5437,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5261,7 +5452,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5270,7 +5461,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5286,7 +5477,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         intro e u hc
         cases e with
         | field i => exact ⟨i, rfl, hc⟩
-        | var => simp [Value.childAt] at hc
+        | var | ifThenElse => simp [Value.childAt] at hc
         | deref => simp [Value.childAt] at hc
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
@@ -5295,7 +5486,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         intro e u hc
         cases e with
         | field i => exact ⟨i, rfl, hc⟩
-        | var => simp [Value.childAt] at hc
+        | var | ifThenElse => simp [Value.childAt] at hc
         | deref => simp [Value.childAt] at hc
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
@@ -5311,7 +5502,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         intro e u hc
         cases e with
         | field i => exact ⟨i, rfl, hc⟩
-        | var => simp [Value.childAt] at hc
+        | var | ifThenElse => simp [Value.childAt] at hc
         | deref => simp [Value.childAt] at hc
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
@@ -5320,7 +5511,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         intro e u hc
         cases e with
         | field i => exact ⟨i, rfl, hc⟩
-        | var => simp [Value.childAt] at hc
+        | var | ifThenElse => simp [Value.childAt] at hc
         | deref => simp [Value.childAt] at hc
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
@@ -5335,7 +5526,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5359,7 +5550,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5368,7 +5559,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5383,7 +5574,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5398,7 +5589,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5414,7 +5605,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5430,7 +5621,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]
@@ -5446,7 +5637,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       (by
         intro e' u hc
         cases e' with
-        | var => simp_all [Value.childAt]
+        | var | ifThenElse => simp_all [Value.childAt]
         | deref => simp_all [Value.childAt]
         | loan => simp_all [Value.childAt]
         | bot => simp_all [Value.childAt]

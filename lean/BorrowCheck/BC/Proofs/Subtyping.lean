@@ -79,14 +79,17 @@ theorem Value.induct {motive : Value → Prop}
     (adt : ∀ T αs τs, (∀ τ ∈ τs, motive τ) → motive (.adt T αs τs))
     (cons : ∀ T n τs υs, (∀ τ ∈ τs, motive τ) → (∀ υ ∈ υs, motive υ) →
       motive (.cons T n τs υs))
-    (bot : ∀ τ, motive τ → motive (.bot τ)) :
+    (bot : ∀ τ, motive τ → motive (.bot τ))
+    (symbolic : ∀ s l, motive (.symbolic s l))
+    (ifThenElse : ∀ s τ₀ τ₁,
+      motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁)) :
     ∀ τ, motive τ :=
   Value.rec
     (motive_2 := fun τs => ∀ τ ∈ τs, motive τ)
     lit var tuple mutBorrow shrBorrow mutLoan shrLoan resBorrow resLoan box
     (fun T αs τs ih => adt T αs τs ih)
     (fun T n τs υs ihτ ihυ => cons T n τs υs ihτ ihυ)
-    bot
+    bot symbolic ifThenElse
     (by intro τ hmem; simp at hmem)
     (by
       intro head tail ihHead ihTail τ hmem
@@ -192,7 +195,7 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
         simp only [List.map_cons, List.cons.injEq]
         exact ⟨ih v (by simp), ihTail (fun w hw => ih w (by simp [hw]))⟩
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cSymbolic ?cIfThenElse
   case cLit => intro _; simp only [Value.substDecl]
   case cVar =>
       intro a
@@ -243,6 +246,10 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
       simp only [Value.substDecl, Value.shape, Shape.adt.injEq, true_and]
       exact hmap vs ihτ
   case cBot => intro _ ih; simpa only [Value.substDecl, Value.shape] using ih
+  case cSymbolic => intro s l; simp only [Value.substDecl]
+  case cIfThenElse =>
+      intro s τ₀ τ₁ ih₀ ih₁
+      simpa only [Value.substDecl, Value.shape] using ih₀
 
 /-- `TypeDecl.fieldTypes` is defined independently of the instantiation arguments, and the
     resulting field types have argument-independent shapes (see `Value.shape_substDecl`). -/
@@ -257,8 +264,8 @@ theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
   intro τ _
   exact Value.shape_substDecl hτ τ
 
-/-- The ADT identity of a value, seen through ordinary loan wrappers and the
-future field of reserved loans: the type name
+/-- The ADT identity of a value, seen through ordinary loan wrappers, the
+future field of reserved loans, and the first branch of conditionals: the type name
 together with the lifetime- and type-argument arities. Constructors obtain their
 lifetime arity from the declaration context, since it is not stored in their syntax.
 
@@ -273,6 +280,7 @@ def Value.adtArity (D : DeclCtx) : Value → Option (String × Nat × Nat)
   | .mutLoan _ τ => τ.adtArity D
   | .shrLoan _ τ => τ.adtArity D
   | .resLoan _ _ _ _ τ_f => τ_f.adtArity D
+  | .ifThenElse _ τ₀ _ => τ₀.adtArity D
   | _ => none
 
 /-- The ADT identity of the target of a subtyping step is inherited by its
@@ -287,15 +295,45 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       ∀ x, v₁.adtArity D = some x → v₀.adtArity D = some x)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h x hx
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h x hx
+  case literalValue =>
+      intro Γ Α v₀ v₁ lit he₀ he₁ x hx
+      subst v₁
+      cases lit with
+      | bool b => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+      | u32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+      | i32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+  case symbolicElim =>
+      intros
+      subst_vars
+      simp [Value.adtArity] at *
+  case symbolicSubtype =>
+      intros
+      subst_vars
+      simp [Value.adtArity] at *
+  case ifThenElse =>
+      intros
+      rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ x hx
+      subst he₀
+      subst he₁
+      exact ih₀ x hx
+  case ifThenElseElim =>
+      intros
+      rename_i he₀ h₀ h₁ ih₀ ih₁ x hx
+      subst he₀
+      exact ih₀ x hx
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
       intro _ _ _ _ he₀
       subst he₀
@@ -454,6 +492,32 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     (motive_1 := fun _ v₀ v₁ _ =>
       ∀ x, v₁.adtArity D = some x → v₀.adtArity D = some x)
     (motive_2 := fun _ _ _ _ _ => True)
+  case literalValue =>
+    intro Γ v₀ v₁ lit he₀ he₁ x hx
+    subst v₁
+    cases lit with
+    | bool b => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+    | u32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+    | i32 n => simp [Literal.Val.toType, Literal.Val.ty, Value.adtArity] at hx
+  case symbolicElim =>
+    intros
+    subst_vars
+    simp [Value.adtArity] at *
+  case symbolicSubtype =>
+    intros
+    subst_vars
+    simp [Value.adtArity] at *
+  case ifThenElse =>
+    intros
+    rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ x hx
+    subst he₀
+    subst he₁
+    exact ih₀ x hx
+  case ifThenElseElim =>
+    intros
+    rename_i he₀ h₀ h₁ ih₀ ih₁ x hx
+    subst he₀
+    exact ih₀ x hx
   case resLoan =>
     intros
     rename_i he₀ he₁ _ _ _ _ _ _ ihf x hx
@@ -608,6 +672,8 @@ private def Value.outerWrappers : Value → Nat
   | .resBorrow _ _ _ _ => 1
   | .bot τ => τ.outerWrappers + 1
   | .cons _ _ _ _ => 1
+  | .symbolic _ _ => 1
+  | .ifThenElse _ τ₀ _ => τ₀.outerWrappers + 1
   | _ => 0
 
 private theorem Values.shape_getElem_sizeOf_lt (τs : List Value) (i : Nat)
@@ -618,6 +684,14 @@ private theorem Values.shape_getElem_sizeOf_lt (τs : List Value) (i : Nat)
   have h := List.sizeOf_lt_of_mem hmem
   omega
 
+private theorem Literal.Ty.compat_shape {D : DeclCtx} (ty : Literal.Ty) :
+    Compat D (.lit ty) (.lit ty.shape) := by
+  cases ty with
+  | bool => exact .refl rfl
+  | u32 => exact .refl rfl
+  | i32 => exact .refl rfl
+  | val lit => exact .literalValue rfl rfl
+
 /-- Values with the same shape are compatible, provided both are well formed.
 
 Well-formedness is genuinely needed: `Value.shape` erases the constructor index and the
@@ -627,6 +701,10 @@ fields down: it requires them to be compatible with the field types the construc
 declares, which is exactly what makes the folded ADT a faithful stand-in for a
 constructor application.
 
+For conditionals, well-formedness relates both alternatives by compatibility,
+so the first branch's shape suffices to recover compatibility of the second.
+Symbol identities and singleton refinements do not affect layout.
+
 Proven by well-founded recursion on combined shape size, then outer-wrapper count: constructor
 applications are folded into their ADT with `Compat-Cons-Adt`, outer loans and bottoms
 are peeled off the left with the corresponding constructors and off the right via
@@ -634,6 +712,20 @@ are peeled off the left with the corresponding constructors and off the right vi
 shape equality pins down. -/
 theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
     v₀.WellFormed D Δ → v₁.WellFormed D Δ → v₀.shape = v₁.shape → Compat D v₀ v₁
+  | .symbolic _ _, _, h₀, h₁, h =>
+      Compat.symbolic rfl (Compat.ofShape (by simp) h₁
+        (by simpa only [Value.shape] using h))
+  | .ifThenElse _ _ _, _, h₀, h₁, h => by
+      have hw := Value.WellFormed.ifThenElse_iff.mp h₀
+      have hc := Compat.ofShape hw.2.1 h₁ (by simpa only [Value.shape] using h)
+      exact Compat.ifThenElse rfl hc (hw.1.symm.trans hc)
+  | _, .symbolic _ _, h₀, h₁, h =>
+      Compat.symm (Compat.symbolic rfl (Compat.symm
+        (Compat.ofShape h₀ (by simp) (by simpa only [Value.shape] using h))))
+  | _, .ifThenElse _ _ _, h₀, h₁, h => by
+      have hw := Value.WellFormed.ifThenElse_iff.mp h₁
+      have hc := Compat.ofShape h₀ hw.2.1 (by simpa only [Value.shape] using h)
+      exact Compat.symm (Compat.ifThenElse rfl hc.symm (hw.1.symm.trans hc.symm))
   -- A constructor application is folded into the ADT it belongs to. Both sides have
   -- the same shape as that ADT, so `h` is reused unchanged.
   | .cons _ _ _ _, _, h₀, h₁, h => by
@@ -698,8 +790,9 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
         (Compat.ofShape h₀ (Value.WellFormed.bot_iff.mp h₁)
           (by simpa only [Value.shape] using h))))
   -- Head-normal values: the shape equality forces the same head constructor.
-  | .lit _, .lit _, _, _, h => by
-      simp only [Value.shape, Shape.lit.injEq] at h; subst h; exact Compat.refl rfl
+  | .lit l₀, .lit l₁, _, _, h => by
+      simp only [Value.shape, Shape.lit.injEq] at h
+      exact l₀.compat_shape.trans (h ▸ l₁.compat_shape.symm)
   | .var _, .var _, _, _, h => by
       simp only [Value.shape, Shape.var.injEq] at h; subst h; exact Compat.refl rfl
   | .tuple τs, .tuple τs', h₀, h₁, h => by
@@ -835,12 +928,37 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
   refine SharedSubtype.rec
     (motive_1 := fun _ v₀ v₁ _ => v₀.shape = v₁.shape)
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant h
+  case literalValue =>
+      intros
+      exact (Compat.literalValue (D := D) (by assumption) (by assumption)).toShape
+  case symbolicElim =>
+      intros
+      subst_vars
+      simp only [Value.shape]
+  case symbolicSubtype =>
+      intros
+      rename_i he₀ he₁ h ih
+      subst he₀
+      subst he₁
+      simpa only [Value.shape] using ih
+  case ifThenElse =>
+      intros
+      rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀
+      subst he₁
+      simpa only [Value.shape] using ih₀
+  case ifThenElseElim =>
+      intros
+      rename_i he₀ h₀ h₁ ih₀ ih₁
+      subst he₀
+      simpa only [Value.shape] using ih₀
   case refl => intro _ _ _ heq; subst heq; rfl
   case resLoan =>
       intros
@@ -975,15 +1093,43 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
     (motive_1 := fun _ _ v₀ v₁ _ => v₀.shape = v₁.shape)
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h
+  case literalValue =>
+      intros
+      exact (Compat.literalValue (D := D) (by assumption) (by assumption)).toShape
+  case symbolicElim =>
+      intros
+      subst_vars
+      simp only [Value.shape]
+  case symbolicSubtype =>
+      intros
+      rename_i he₀ he₁ h ih
+      subst he₀
+      subst he₁
+      simpa only [Value.shape] using ih
+  case ifThenElse =>
+      intros
+      rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀
+      subst he₁
+      simpa only [Value.shape] using ih₀
+  case ifThenElseElim =>
+      intros
+      rename_i he₀ h₀ h₁ ih₀ ih₁
+      subst he₀
+      simpa only [Value.shape] using ih₀
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
       intros; rename_i he₀; subst he₀; rfl
   case resLoan =>
@@ -1338,12 +1484,24 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
   refine SharedSubtype.rec
     (motive_1 := fun Γ v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SharedSubtype D Δ Γ' v₀ v₁)
     (motive_2 := fun Γ p τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SharedSubtypeV D Δ Γ' p τ τ')
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant h Γ' hΓΓ'
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih Γ' hΓ
+      exact .symbolicSubtype he₀ he₁ (ih Γ' hΓ)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
+  case ifThenElseElim =>
+      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElseElim he₀ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case refl => intros; rename_i heq _ hle; exact SharedSubtype.refl heq
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf _ hΓ
@@ -1449,15 +1607,32 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
     (motive_2 := fun Γ p τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeV D Δ Γ' p τ τ')
     (motive_3 := fun Γ Α inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' Α inside v)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h Γ' hΓΓ'
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih Γ' hΓ
+      exact .symbolicSubtype he₀ he₁ (ih Γ' hΓ)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
+  case ifThenElseElim =>
+      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElseElim he₀ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
+  case fSymbolic => intros; exact .symbolic (by assumption)
+  case fIfThenElse =>
+      intros; rename_i hv h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElse hv (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf _ hΓ
@@ -1597,15 +1772,26 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ Α inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' Α inside v)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h Γ' hΓΓ'
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case fSymbolic => intros; exact .symbolic (by assumption)
+  case fIfThenElse =>
+      intros; rename_i hv h₀ h₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElse hv (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case refl => intros; trivial
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
@@ -1721,15 +1907,26 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ Α' : LftSet,
         (∀ β ∈ Α, inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ) →
         Forgettable D Δ Γ Α' inside v)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h Α' hΑ
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h Α' hΑ
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case fSymbolic => intros; exact .symbolic (by assumption)
+  case fIfThenElse =>
+      intros; rename_i hv h₀ h₁ ih₀ ih₁ Α'' hΑ''
+      exact .ifThenElse hv (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
   case refl => intros; trivial
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
@@ -1861,15 +2058,30 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ Α' : LftSet, (∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ β) → Subtype D Δ Γ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h Α' hΑ
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h Α' hΑ
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih Α'' hΑ''
+      exact .symbolicSubtype he₀ he₁ (ih Α'' hΑ'')
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Α'' hΑ''
+      exact .ifThenElse he₀ he₁ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
+  case ifThenElseElim =>
+      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Α'' hΑ''
+      exact .ifThenElseElim he₀ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp hc _ _ _ ihf Α'' hΑ''
@@ -2034,15 +2246,30 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ Α' : LftSet, (∀ β ∈ Α, ∃ β' ∈ Α', LftLe Γ β β') → Subtype D Δ Γ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h Α' hΑ
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h Α' hΑ
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih Α'' hΑ''
+      exact .symbolicSubtype he₀ he₁ (ih Α'' hΑ'')
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Α'' hΑ''
+      exact .ifThenElse he₀ he₁ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
+  case ifThenElseElim =>
+      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Α'' hΑ''
+      exact .ifThenElseElim he₀ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp hc _ _ _ ihf Α'' hΑ''
@@ -2216,15 +2443,26 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ Α inside v _ =>
       inside = false → Forgettable D Δ Γ Α true v)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot rfl
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse rfl
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case fSymbolic => intros; exact .symbolic (by assumption)
+  case fIfThenElse =>
+      intros; rename_i hv h₀ h₁ ih₀ ih₁ hins
+      exact .ifThenElse hv (ih₀ hins) (ih₁ hins)
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
     | resLoan | resBorrow | resLoanActivate | resBorrowActivate
     | resLoanDeadRight | resBorrowDeadRight
@@ -2730,15 +2968,51 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' ∅ σ τ)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h hΓΓ' hempty hpeel₀
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h hΓΓ' hempty hpeel₀
+  case literalValue =>
+      intros
+      rename_i he₀ he₁ Γ' hΓ hdeadΑ τ hpeel
+      subst he₁
+      have he := hpeel.eq_of_not_loan (by simp [Literal.Val.toType])
+        (by simp [Literal.Val.toType]) (by simp [Literal.Val.toType])
+      simp [Literal.Val.toType] at he
+  case symbolicElim =>
+      intros
+      rename_i he₀ he₁ Γ' hΓ hdeadΑ τ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+  case symbolicSubtype =>
+      intros
+      rename_i he₀ he₁ h ih Γ' hΓ hdeadΑ τ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+  case ifThenElse =>
+      intros
+      rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ hdeadΑ τ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp)) (by simp)
+  case ifThenElseElim =>
+      /- TODO(box_right_peel): the unchanged theorem is false for conditional sources.
+         Subtype-IfThenElse-Elim derives
+           ifThenElse s (box (lit bool)) (box (lit bool)) ≤ box (lit bool)
+         from two reflexive premises. The target peels by reflexivity, but
+         DeadLoanPeel has no conditional case: this non-loan source can peel
+         only to itself, never to a box. A conditional-aware observer or a
+         restriction excluding such sources is missing; neither is assumed
+         or silently added here. -/
+      sorry
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
       intro _ _ _ _ he₀ _ _ _ _ hpeel
       subst he₀

@@ -96,6 +96,9 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .bot (some v) τ =>
       CompatType D v τ ∧ v.WeakWellFormed D Δ ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .symbolic _ _ => True
+  | .ifThenElse _ _ v τ =>
+      v.WeakWellFormed D Δ ∧ BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
 
 def Values.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
   match vs with

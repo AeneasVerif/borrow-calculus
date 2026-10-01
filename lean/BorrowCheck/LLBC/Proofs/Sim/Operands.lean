@@ -16,7 +16,8 @@ def Value.operandNodes : Value → Nat
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
-  | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
+  | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _
+  | .ifThenElse _ _ v _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
@@ -27,6 +28,8 @@ namespace OperandSimulation
 theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none τ := by
   cases v with
   | lit lv => simp [Value.operandNodes] at h
+  | symbolic s lv => simp [Value.operandNodes] at h
+  | ifThenElse s b v τ => simp [Value.operandNodes] at h
   | var a v => simp [Value.operandNodes] at h
   | tuple vs => simp [Value.operandNodes] at h
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.operandNodes] at h
@@ -83,7 +86,8 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       subst old
       simp [Value.operandNodes]
   | var hv hP hout hw ih | activatedResBorrow hv hP hout hw ih
-  | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih =>
+  | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih
+  | ifThenElse hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]
@@ -643,6 +647,11 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
         .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | literalValue hop hv hΩ =>
+      intro Ω_l h hEnv
+      subst hop; subst hv; subst hΩ
+      exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
+        .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
@@ -722,6 +731,11 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · simp [BC.Operand.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | lit hop hv hΩ =>
+      intro Ω_l h hEnv
+      subst hop; subst hv; subst hΩ
+      exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
+        .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | literalValue hop hv hΩ =>
       intro Ω_l h hEnv
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,

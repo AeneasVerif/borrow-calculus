@@ -13,12 +13,14 @@ def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
   | .var _ v | .box v | .cyclicMutBorrow _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v =>
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .ifThenElse _ _ v _ =>
       v.mutBorrowViews
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
       v.mutBorrowViews
   | .tuple vs | .adt _ _ _ _ _ vs => Values.mutBorrowViews vs
-  | .lit _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
+  | .lit _ | .symbolic .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .resBorrow .. | .cyclicResBorrow ..
   | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ => []
 termination_by v => sizeOf v
 
@@ -63,7 +65,8 @@ theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
   | var hv hP hr | derefBox hv hP hr | deadMutBorrow hv hP hr
   | deadShrBorrow hv hP hr | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
   | bot hv hP hr | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
-  | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr | cyclicResLoan hv hP hr =>
+  | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr
+  | cyclicResLoan hv hP hr | ifThenElse hv hP hr =>
       subst v
       simp only [Value.mutBorrowViews]
       exact Read.mem_mutBorrowViews hr
@@ -78,7 +81,10 @@ theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
         ⟨_, List.mem_of_getElem? hg, Read.mem_mutBorrowViews hr⟩
 termination_by P.length
 decreasing_by
-  all_goals subst_vars; simp
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp
 
 theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
     (h : (ℓ, s) ∈ v.mutBorrowViews) :
@@ -94,6 +100,10 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.var :: P, α₀, α, τ, w, .var rfl rfl hr, ht⟩
+  | ifThenElse s b u other =>
+      simp only [mutBorrowViews] at h
+      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.ifThenElse :: P, α₀, α, τ, w, .ifThenElse rfl rfl hr, ht⟩
   | box u =>
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
@@ -165,7 +175,7 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read hm
       exact ⟨.field i :: P, α₀, α, τ, w,
         .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr, ht⟩
-  | lit l | mutLoan vis k α₀ α tf ts | cyclicMutLoan vis k α tf ts
+  | lit l | symbolic s l | mutLoan vis k α₀ α tf ts | cyclicMutLoan vis k α tf ts
   | shrBorrow k P α₀ τ₀ α τ | resBorrow | cyclicResBorrow => simp [mutBorrowViews] at h
 termination_by sizeOf v
 decreasing_by
@@ -187,6 +197,26 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₀.trans ih₁
+  case literalValue =>
+    intro Α Λ v v' lit hv hv'
+    subst v; subst v'
+    simp only [Value.mutBorrowViews]
+  case symbolicElim =>
+    intro Α Λ v v' s lit hv hv'
+    subst v; subst v'
+    simp only [Value.mutBorrowViews]
+  case symbolicSubtype =>
+    intro Α Λ v v' s lit lit' hv hv' hs ih
+    subst v; subst v'
+    simp only [Value.mutBorrowViews]
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ τ' hv hv' hs ht ih
+    subst source; subst target
+    simpa only [Value.mutBorrowViews] using ih
+  case ifThenElseElim =>
+    intro Α Λ source v v' s b τ hv hs ht ih
+    subst source
+    simpa only [Value.mutBorrowViews] using ih
   case resBorrow =>
     intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     subst v; subst v'
@@ -342,7 +372,8 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | symbolic | ifThenElse =>
     intros
     trivial
 

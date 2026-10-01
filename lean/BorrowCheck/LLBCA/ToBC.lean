@@ -10,11 +10,18 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
+/-- The literal type exposed by its transparency annotation. -/
+@[equations "Conversion from LLBCα literals to BC literal types",
+  typst "tobc" [false] false]
+def Literal.toBC : Literal → BC.Literal.Ty
+  | ⟨true, lit⟩ => .val lit
+  | ⟨false, lit⟩ => lit.ty
+
 /-- Total conversion of an LLBC^α value to its BC type. -/
 @[equations "Conversion from LLBCα values to BC types",
   typst "tobc" [false] false]
 def Value.toBC : Value → BC.Value
-  | .lit lv => lv.toType
+  | .lit lv => .lit lv.toBC
   | .var name _ => .var name
   | .tuple vs => .tuple (vs.map Value.toBC)
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
@@ -51,6 +58,14 @@ def Value.toBC : Value → BC.Value
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
+  | .symbolic s v_lit => .symbolic s v_lit.toBC
+  | .ifThenElse s b v τ =>
+      if b then .ifThenElse s v.toBC τ else .ifThenElse s τ v.toBC
+
+/-- Convert using the symbolic namespace chosen by the simulation. -/
+@[typst "tobcWithSymbols" [true, false] false]
+def Value.toBCWithSymbols (σ : SymbolId → SymbolId) (v : Value) : BC.Value :=
+  v.toBC.substSymbols σ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/
 def bindingsToBC (bindings : List (Binder × Value)) : List (String × BC.Value) :=
@@ -67,6 +82,10 @@ def bindingsToBC (bindings : List (Binder × Value)) : List (String × BC.Value)
 @[typst "tobc" [false] false]
 def Env.toBC (Ω : Env) : BC.Env :=
   ⟨bindingsToBC Ω.curFrame.bindings⟩
+
+@[typst "tobcWithSymbols" [true, false] false]
+def Env.toBCWithSymbols (σ : SymbolId → SymbolId) (Ω : Env) : BC.Env :=
+  Ω.toBC.substSymbols σ
 
 end BorrowCheck.LLBCA
 

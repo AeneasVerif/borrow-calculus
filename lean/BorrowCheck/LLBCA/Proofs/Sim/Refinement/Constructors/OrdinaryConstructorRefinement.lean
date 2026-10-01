@@ -7,6 +7,356 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 
 namespace BorrowCheck.BC
 
+/- Logical branch observations traverse dead loan wrappers but retain a
+live-initial reserved loan as an atomic shared view. No physical head or
+path is extracted from a conditional. -/
+private noncomputable def BranchView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (goal : Value) : Value → Prop
+  | .ifThenElse _ a b => BranchView D Δ Γ goal a ∧ BranchView D Δ Γ goal b
+  | .mutLoan a c => LftDead Γ a ∧ BranchView D Δ Γ goal c
+  | .shrLoan _ c => BranchView D Δ Γ goal c
+  | v@(.resLoan a _ _ b f) =>
+      if LftDead Γ a then LftDead Γ b ∧ BranchView D Δ Γ goal f
+      else SharedSubtype D Δ Γ v goal
+  | v@(.mutBorrow a _ _) | v@(.shrBorrow a _) | v@(.resBorrow _ _ a _) =>
+      ¬ LftDead Γ a ∧ SharedSubtype D Δ Γ v goal
+  | v@(.box _) | v@(.tuple _) | v@(.adt ..) | v@(.cons ..) =>
+      SharedSubtype D Δ Γ v goal
+  | .lit _ | .var _ | .symbolic .. | .bot _ => False
+
+private theorem BranchView.sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {goal source : Value} (hw : source.WellFormed D Δ)
+    (h : BranchView D Δ Γ goal source) : SharedSubtype D Δ Γ source goal := by
+  induction source using Value.induct with
+  | ifThenElse s a b iha ihb =>
+      simp only [BranchView] at h
+      have hparts := Value.WellFormed.ifThenElse_iff.mp hw
+      exact .ifThenElseElim rfl (iha hparts.2.1 h.1) (ihb hparts.2.2 h.2)
+  | mutLoan a c ih =>
+      simp only [BranchView] at h
+      exact .mutLoanDeadLeft rfl rfl h.1 (ih (Value.WellFormed.mutLoan_iff.mp hw) h.2)
+  | shrLoan a c ih =>
+      exact .shrLoanLeft rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw) h)
+  | resLoan a p c b f ihp ihc ihf =>
+      simp only [BranchView] at h
+      split at h
+      next hd =>
+        have hh := Value.WellFormed.resLoan_iff.mp hw
+        exact .transRule (.resLoanActivate rfl rfl hd hh.1 (hh.1.symm.trans hh.2.1))
+          (.mutLoanDeadLeft rfl rfl h.1 (ihf hh.2.2.2.2 h.2))
+      next hd => exact h
+  | mutBorrow | shrBorrow | resBorrow =>
+      exact h.2
+  | box | tuple | adt | cons => exact h
+  | lit | var | symbolic | bot => exact h.elim
+
+private theorem SharedSubtype.branchView_back {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source target goal : Value} (hD : D.WellFormed)
+    (h : SharedSubtype D Δ Γ source target) (hw : source.WellFormed D Δ)
+    (hv : BranchView D Δ Γ goal target) : BranchView D Δ Γ goal source := by
+  suffices aux : SharedSubtype D Δ Γ source target → source.WellFormed D Δ →
+      BranchView D Δ Γ goal target → BranchView D Δ Γ goal source from aux h hw hv
+  apply SharedSubtype.rec (t := h)
+    (motive_1 := fun Γ source target _ =>
+      SharedSubtype D Δ Γ source target → source.WellFormed D Δ →
+        BranchView D Δ Γ goal target → BranchView D Δ Γ goal source)
+    (motive_2 := fun _ _ _ _ _ => True)
+  case refl =>
+    intro Γ source target he whole hw hv
+    subst target
+    exact hv
+  case transRule =>
+    intro Γ source middle target h₀ h₁ ih₀ ih₁ whole hw hv
+    exact ih₀ h₀ hw (ih₁ h₁ ((h₀.wellFormed_iff hD).mp hw) hv)
+  case literalValue =>
+    intro Γ source target lit hs ht whole hw hv
+    subst target
+    cases lit with
+    | bool | u32 | i32 => cases hv
+  case symbolicElim | symbolicSubtype | bot =>
+    intros
+    rename_i whole hw hv
+    subst_vars
+    cases hv
+  case box | tuple | adt | cons | consAdt | adtStruct =>
+    intros
+    rename_i whole hw hv
+    subst_vars
+    simp only [BranchView]
+    exact .transRule whole (hv.sound ((whole.wellFormed_iff hD).mp hw))
+  case mutBorrow =>
+    intro Γ source target a b p p' c c' hs ht hab hp hc ih whole hw hv
+    subst source; subst target
+    have hv' := hv
+    simp only [BranchView] at hv ⊢
+    exact ⟨fun hd => hv.1 (.leDead hd hab),
+      .transRule whole (hv'.sound ((whole.wellFormed_iff hD).mp hw))⟩
+  case shrBorrow =>
+    intro Γ source target a b c c' hs ht hab hc ih whole hw hv
+    subst source; subst target
+    have hv' := hv
+    simp only [BranchView] at hv ⊢
+    exact ⟨fun hd => hv.1 (.leDead hd hab),
+      .transRule whole (hv'.sound ((whole.wellFormed_iff hD).mp hw))⟩
+  case resBorrow =>
+    intro Γ source target a a' b b' p p' f f' hs ht ha hb hp hf ih whole hw hv
+    subst source; subst target
+    have hv' := hv
+    simp only [BranchView] at hv ⊢
+    exact ⟨fun hd => hv.1 (.leDead hd hb),
+      .transRule whole (hv'.sound ((whole.wellFormed_iff hD).mp hw))⟩
+  case resBorrowActivate | resBorrowDeadRight =>
+    intros
+    rename_i whole hw hv
+    subst_vars
+    have hv' := hv
+    simp only [BranchView] at hv ⊢
+    exact ⟨hv.1, .transRule whole (hv'.sound ((whole.wellFormed_iff hD).mp hw))⟩
+  case mutLoan =>
+    intro Γ source target a b c c' hs ht hab hc ih whole hw hv
+    subst source; subst target
+    simp only [BranchView] at hv ⊢
+    exact ⟨.leDead hv.1 hab, ih hc (Value.WellFormed.mutLoan_iff.mp hw) hv.2⟩
+  case shrLoan =>
+    intro Γ source target a b c c' hs ht hc ih whole hw hv
+    subst source; subst target
+    exact ih hc (Value.WellFormed.shrLoan_iff.mp hw) hv
+  case mutLoanDeadLeft =>
+    intro Γ source target a c c' hs ht hd hc ih whole hw hv
+    subst source; subst target
+    exact ⟨hd, ih hc (Value.WellFormed.mutLoan_iff.mp hw) hv⟩
+  case shrLoanLeft =>
+    intro Γ source target a c c' hs ht hc ih whole hw hv
+    subst source; subst target
+    exact ih hc (Value.WellFormed.shrLoan_iff.mp hw) hv
+  case mutLoanRight =>
+    intro Γ source target a c c' hs ht hc ih whole hw hv
+    subst source; subst target
+    simp only [BranchView] at hv
+    have hk := LftCtx.kill_eq_of_dead hv.1
+    rw [hk] at hc ih
+    exact ih hc hw hv.2
+  case shrLoanRight =>
+    intro Γ source target a c c' hs ht hc ih whole hw hv
+    subst source; subst target
+    exact ih hc hw hv
+  case resLoan =>
+    intro Γ source target a a' b b' p p' c c' f f'
+      hs ht ha hb hp hc hf ihc ihf whole hw hv
+    subst source; subst target
+    by_cases hd : LftDead Γ a
+    · have hd' : LftDead Γ a' := .leDead hd ha
+      simp only [BranchView, if_pos hd'] at hv
+      simp only [BranchView, if_pos hd]
+      exact ⟨.leDead hv.1 hb, ihf hf (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2 hv.2⟩
+    · simp only [BranchView, if_neg hd]
+      exact .transRule whole (hv.sound ((whole.wellFormed_iff hD).mp hw))
+  case resLoanActivate =>
+    intro Γ source target a b p c f hs ht hd hp hc whole hw hv
+    subst source; subst target
+    simpa only [BranchView, if_pos hd] using hv
+  case resLoanDeadRight =>
+    intro Γ source target a b p c f hs ht hd hp hc whole hw hv
+    subst source; subst target
+    simpa only [BranchView, if_pos hd] using hv
+  case mutBorrowDeadRight | shrBorrowDeadRight =>
+    intros
+    rename_i ht hd hc whole hw hv
+    subst_vars
+    exact (hv.1 hd).elim
+  case ifThenElse =>
+    intro Γ source target a b a' b' s hs ht h₀ h₁ ih₀ ih₁ whole hw hv
+    subst source; subst target
+    have hh := Value.WellFormed.ifThenElse_iff.mp hw
+    exact ⟨ih₀ h₀ hh.2.1 hv.1, ih₁ h₁ hh.2.2 hv.2⟩
+  case ifThenElseElim =>
+    intro Γ source target a b s hs h₀ h₁ ih₀ ih₁ whole hw hv
+    subst source
+    have hh := Value.WellFormed.ifThenElse_iff.mp hw
+    exact ⟨ih₀ h₀ hh.2.1 hv, ih₁ h₁ hh.2.2 hv⟩
+  case covariant | contravariant | invariant => intros; trivial
+
+private theorem ConstructorRefines.depth_eq {D : DeclCtx} {Γ : LftCtx}
+    {old new : Value} (h : ConstructorRefines D old new) :
+    old.sourceDepth = new.sourceDepth := by
+  have hs : SourceConstructorRefines D Γ old new := .legacy h
+  induction old using Value.induct generalizing new with
+  | lit | var | bot | symbolic | ifThenElse =>
+      have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+      subst new
+      rfl
+  | box =>
+      obtain ⟨child, rfl, hc⟩ := hs.box_inv
+      rfl
+  | tuple =>
+      obtain ⟨fields, rfl, hlen, hc⟩ := hs.tuple_inv
+      rfl
+  | cons =>
+      obtain ⟨fields, rfl, hlen, hc⟩ := hs.cons_inv
+      rfl
+  | adt =>
+      rcases hs.adt_inv with he | ⟨n, fields, Td, rfl, hd, hn, hlen, hc⟩
+      · subst new
+        rfl
+      · rfl
+  | mutBorrow a p c ihp ihc =>
+      cases a with
+      | none =>
+          have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+          subst new
+          rfl
+      | some a =>
+          obtain ⟨child, rfl, hc⟩ := hs.mutBorrow_inv
+          rfl
+  | shrBorrow a c ih =>
+      cases a with
+      | none =>
+          have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+          subst new
+          rfl
+      | some a =>
+          obtain ⟨child, rfl, hc⟩ := hs.shrBorrow_inv
+          rfl
+  | mutLoan a c ih =>
+      cases a with
+      | some a =>
+          have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+          subst new
+          rfl
+      | none =>
+          obtain ⟨child, rfl, hc⟩ := hs.mutLoan_none_inv
+          rw [ConstructorRefines.eq_def] at h
+          change ConstructorRefines D c child at h
+          simpa only [Value.sourceDepth] using ih h hc
+  | shrLoan a c ih =>
+      obtain ⟨child, rfl, hc⟩ := hs.shrLoan_inv
+      rw [ConstructorRefines.eq_def] at h
+      change a = a ∧ ConstructorRefines D c child at h
+      simpa only [Value.sourceDepth] using ih h.2 hc
+  | resLoan a p c b f ihp ihc ihf =>
+      cases b with
+      | some b =>
+          have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+          subst new
+          rfl
+      | none =>
+          obtain ⟨future, rfl, hc⟩ := hs.resLoan_none_inv
+          rw [ConstructorRefines.eq_def] at h
+          change a = a ∧ p = p ∧ c = c ∧ ConstructorRefines D f future at h
+          simpa only [Value.sourceDepth] using ihf h.2.2.2 hc
+  | resBorrow a p b f ihp ihf =>
+      cases b with
+      | none =>
+          have he := h.eq_of_not_head (by simp [Value.ConstructorHead, Value.ObservationHead])
+          subst new
+          rfl
+      | some b =>
+          obtain ⟨promise, rfl, hc⟩ := hs.resBorrow_some_inv
+          rfl
+
+private theorem SourceConstructorRefines.depth_eq {D : DeclCtx} {Γ : LftCtx}
+    {old new : Value} (h : SourceConstructorRefines D Γ old new) :
+    old.sourceDepth = new.sourceDepth := by
+  induction h using SourceConstructorRefines.shapeRec with
+  | legacy h => exact h.depth_eq (Γ := Γ)
+  | resLoanCurrent ha hb h ih =>
+      simp only [Value.sourceDepth, ih]
+  | box | mutBorrow | shrBorrow | tuple_at | cons_at | resBorrowCurrent => rfl
+  | mutLoan h ih | shrLoan h ih | resLoanFuture h ih => exact ih
+  | trans h₀ h₁ ih₀ ih₁ => exact ih₀.trans ih₁
+
+private theorem BranchView.of_depth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source goal : Value} {n : Nat} (hw : source.WellFormed D Δ)
+    (hl : source.AllValidLifetimes Γ) (hd : source.sourceDepth = some n)
+    (hs : SharedSubtype D Δ Γ source goal) : BranchView D Δ Γ goal source := by
+  induction source using Value.induct generalizing n with
+  | lit | var | symbolic | ifThenElse | bot => simp only [Value.sourceDepth, reduceCtorEq] at hd
+  | box | tuple | adt | cons => exact hs
+  | mutBorrow a p c ihp ihc =>
+      cases a with
+      | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
+      | some a => exact ⟨fun hdead => hdead.not_live hl.1, hs⟩
+  | shrBorrow a c ih =>
+      cases a with
+      | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
+      | some a => exact ⟨fun hdead => hdead.not_live hl.1, hs⟩
+  | resBorrow a p b f ihp ihf =>
+      cases b with
+      | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
+      | some b => exact ⟨fun hdead => hdead.not_live hl.2.1, hs⟩
+  | mutLoan a c ih =>
+      cases a with
+      | some a => simp only [Value.sourceDepth, reduceCtorEq] at hd
+      | none =>
+          have hs' : SharedSubtype D Δ Γ c goal :=
+            .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
+          exact ⟨.empty, ih (Value.WellFormed.mutLoan_iff.mp hw) hl.2 hd hs'⟩
+  | shrLoan a c ih =>
+      have hs' : SharedSubtype D Δ Γ c goal :=
+        .transRule (.shrLoanRight rfl rfl (.refl rfl)) hs
+      exact ih (Value.WellFormed.shrLoan_iff.mp hw) hl.2 hd hs'
+  | resLoan a p c b f ihp ihc ihf =>
+      by_cases ha : LftDead Γ a
+      · cases b with
+        | none =>
+            have hh := Value.WellFormed.resLoan_iff.mp hw
+            have hs' : SharedSubtype D Δ Γ f goal :=
+              .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+                (.transRule (.resLoanDeadRight rfl rfl ha hh.1 (hh.1.symm.trans hh.2.1)) hs)
+            simp only [BranchView, if_pos ha]
+            exact ⟨.empty, ihf hh.2.2.2.2 hl.2.2.2.2 hd hs'⟩
+        | some b =>
+            cases a with
+            | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
+            | some a => exact (ha.not_live hl.1).elim
+      · simpa only [BranchView, if_neg ha] using hs
+
+private theorem conditional_shared_of_refinement
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {s : SymbolId} {a b base target : Value}
+    (hD : D.WellFormed) (hw : (Value.ifThenElse s a b).WellFormed D Δ)
+    (hb : base.WellFormed D Δ) (hl : base.AllValidLifetimes Γ)
+    (hc : SourceConstructorRefines D Γ base target) (hne : target ≠ base)
+    (hs : SharedSubtype D Δ Γ (.ifThenElse s a b) target) :
+    SharedSubtype D Δ Γ a target ∧ SharedSubtype D Δ Γ b target := by
+  have ht := (hs.wellFormed_iff hD).mp hw
+  have hlt := (hc.initial_support hD hb).1 Γ hl
+  obtain ⟨n, hn⟩ := hc.sourceDepth_of_ne hne
+  have hnt : target.sourceDepth = some n := hc.depth_eq.symm.trans hn
+  have hv := hs.branchView_back hD hw (BranchView.of_depth ht hlt hnt (.refl rfl))
+  have hh := Value.WellFormed.ifThenElse_iff.mp hw
+  exact ⟨hv.1.sound hh.2.1, hv.2.sound hh.2.2⟩
+
+
+private theorem sourceDepth_none_of_literal_shape
+    {D : DeclCtx} {Δ : TyVarCtx} {v : Value} {l : Literal.Ty}
+    (hw : v.WellFormed D Δ) (he : v.shape = .lit l) : v.sourceDepth = none := by
+  induction v using Value.induct with
+  | lit | symbolic | ifThenElse | var | bot => rfl
+  | box | tuple | mutBorrow | shrBorrow | resBorrow | adt | cons =>
+      simp only [Value.shape, reduceCtorEq] at he
+  | mutLoan a c ih =>
+      simp only [Value.shape] at he
+      cases a with
+      | none =>
+          simpa only [Value.sourceDepth] using ih (Value.WellFormed.mutLoan_iff.mp hw) he
+      | some => rfl
+  | shrLoan a c ih =>
+      simp only [Value.shape] at he
+      simpa only [Value.sourceDepth] using ih (Value.WellFormed.shrLoan_iff.mp hw) he
+  | resLoan a p c b f ihp ihc ihf =>
+      simp only [Value.shape] at he
+      have hparts := Value.WellFormed.resLoan_iff.mp hw
+      cases b with
+      | none =>
+          simpa only [Value.sourceDepth] using
+            ihf hparts.2.2.2.2 ((hparts.1.symm.trans hparts.2.1).toShape.symm.trans he)
+      | some b =>
+          cases a with
+          | none => rfl
+          | some a =>
+              simp only [Value.sourceDepth, ihc hparts.2.2.2.1 he, Option.map_none]
+
 private theorem SharedSubtype.merge_borrow_current
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Option Lifetime} {b : Lifetime}
     {source f old new : Value}
@@ -33,6 +383,8 @@ private theorem Subtype.cons_adt_components
         ∃ hlen : fields.length = (Td.fieldTypes n as args).length,
           ∀ i (hi : i < fields.length), Subtype D Δ Γ Α fields[i] (Td.fieldTypes n as args)[i] := by
   cases h.toTransFree hD hw with
+  | literalValue hv | symbolicElim hv | symbolicSubtype hv | symbolicLeft hv
+  | ifThenElse hv | ifThenElseElim hv => cases hv
   | consAdt hv ht hd hα hτ hcomp hn hfield hlen hi =>
       cases hv; cases ht
       subst hfield
@@ -55,6 +407,9 @@ theorem SourceConstructorRefines.reverse_subtype
   · exact .refl he.symm
   have hnw := (hs.wellFormed_iff hD).mp hw
   cases old with
+  | symbolic | ifThenElse =>
+      obtain ⟨n, hn⟩ := h.sourceDepth_of_ne he
+      simp only [Value.sourceDepth, reduceCtorEq] at hn
   | lit | var | bot => exact (he (h.eq_of_opaque trivial)).elim
   | box c =>
       obtain ⟨d, rfl, hc⟩ := h.box_inv
@@ -253,6 +608,44 @@ theorem SourceConstructorRefines.refine_subtype
   have hbw := (htype.wellFormed_iff hD).mp hw
   have htw := (hs.wellFormed_iff hD).mp hw
   cases htype.toTransFree hD hw with
+  | literalValue hv ht =>
+      subst hv; subst ht
+      rename_i lit
+      cases lit with
+      | bool | u32 | i32 => exact (he (hcf.eq_of_opaque trivial)).elim
+  | symbolicElim hv ht =>
+      subst ht
+      exact (he (hcf.eq_of_opaque trivial)).elim
+  | symbolicSubtype hv ht hi | ifThenElse hv ht h₀ h₁ =>
+      subst ht
+      obtain ⟨n, hn⟩ := hcf.sourceDepth_of_ne he
+      simp only [Value.sourceDepth, reduceCtorEq] at hn
+  | symbolicLeft hv hi =>
+      subst hv
+      have hshape := (hi.toSubtype.toCompat hD (by simp only [Value.WellFormed])).toShape.symm
+      simp only [Value.shape] at hshape
+      have hnone := sourceDepth_none_of_literal_shape hbw hshape
+      obtain ⟨n, hn⟩ := hcf.sourceDepth_of_ne he
+      rw [hnone] at hn
+      cases hn
+  | ifThenElseElim hv h₀ h₁ =>
+      subst hv
+      rename_i τ₀ τ₁ s
+      obtain ⟨hs₀, hs₁⟩ := conditional_shared_of_refinement hD hw hbw hlb hcf he hs
+      have hparts := Value.WellFormed.ifThenElse_iff.mp hw
+      by_cases hlegacy : ConstructorRefines D base target
+      · exact .ifThenElseElim rfl
+          (hcf.refine_subtype hD hparts.2.1 hl.1 hlb h₀.toSubtype hs₀ (.inl hlegacy))
+          (hcf.refine_subtype hD hparts.2.2 hl.2 hlb h₁.toSubtype hs₁ (.inl hlegacy))
+      · have hco : AccessCoherent D Δ Γ (.ifThenElse s τ₀ τ₁) :=
+          hg.resolve_left hlegacy
+        /- TODO: the original nonlegacy/coherent guarantee is false already for
+        one live reserved-current refinement. Whole-conditional coherence can
+        hide an empty-observer branch whose current cannot be forgotten.
+        See BC.source_constructor_refine_subtype_live_current_counterexample
+        in Proofs/Tests/SymbolicNineteenthCounterexamples.lean; it satisfies
+        every original premise and negates the complete subtype conclusion. -/
+        sorry
   | refl heq =>
       subst heq
       exact hcf.reverse_subtype hD hw hl hs hg

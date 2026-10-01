@@ -34,6 +34,11 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (∀ i (hi : i < τs.length),
         Compat D τs[i] τs'[i]) →
       Compat D v₀ v₁
+  /-- Compat-Literal-Value -/
+  | literalValue : ∀ {D : DeclCtx} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) →
+      v₁ = lit.toType →
+      Compat D v₀ v₁
   /-- Compat-MutableBorrow -/
   | mutBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option Lifetime}
       {τ₁ τ'₁ τ₂ τ'₂ : Value},
@@ -107,12 +112,24 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁
+  /-- Compat-Symbolic: symbolic identity does not affect memory layout. -/
+  | symbolic : ∀ {D : DeclCtx} {v₀ τ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      Compat D (.lit τ_lit) τ →
+      Compat D v₀ τ
+  /-- Compat-IfThenElse: both alternatives must share the target layout. -/
+  | ifThenElse : ∀ {D : DeclCtx} {v₀ τ' τ₀ τ₁ : Value} {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ →
+      Compat D τ₀ τ' →
+      Compat D τ₁ τ' →
+      Compat D v₀ τ'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Compat.refl
 attribute [docRule "Symm"] Compat.symm
 attribute [docRule "Trans"] Compat.trans
 attribute [docRule "Tuple"] Compat.tuple
+attribute [docRule "Literal-Value"] Compat.literalValue
 attribute [docRule "MutableBorrow"] Compat.mutBorrow
 attribute [docRule "SharedBorrow"] Compat.shrBorrow
 attribute [docRule "Box"] Compat.box
@@ -123,6 +140,8 @@ attribute [docRule "ReservedLoan"] Compat.resLoan
 attribute [docRule "Bot"] Compat.bot
 attribute [docRule "Adt"] Compat.adt
 attribute [docRule "Cons-Adt"] Compat.consAdt
+attribute [docRule "Symbolic"] Compat.symbolic
+attribute [docRule "IfThenElse"] Compat.ifThenElse
 
 end BorrowCheck.BC
 

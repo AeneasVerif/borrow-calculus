@@ -57,6 +57,8 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
   | .adt .. => False
   | .cons .. => False
   | .bot _ => False
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.CopyableD Γ Δ ∧ τ₁.CopyableD Γ Δ
 
 /-- The pointwise extension of `Value.CopyableD`. -/
 def Values.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : List Value → Prop
@@ -107,6 +109,11 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
     τ.CopyableD Γ Δ := by
   induction h with
   | lit he => subst he; trivial
+  | symbolic he => subst he; trivial
+  | ifThenElse he h₀ h₁ ih₀ ih₁ =>
+      subst he
+      simp only [Value.AllFrozen] at hfrozen
+      exact ⟨ih₀ hfrozen.1, ih₁ hfrozen.2⟩
   | var he hcopy => subst he; exact hcopy
   | shrBorrow he =>
       subst he
@@ -129,6 +136,11 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   intro τ
   induction τ using Value.induct with
   | lit _ => intro _ _; exact .lit rfl
+  | symbolic s l => intro hfrozen h; exact .symbolic rfl
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hfrozen h
+      simp only [Value.AllFrozen] at hfrozen
+      exact .ifThenElse rfl (ih₀ hfrozen.1 h.1) (ih₁ hfrozen.2 h.2)
   | var _ => intro _ h; exact .var rfl h
   | tuple τs ih =>
       intro hfrozen h
@@ -186,14 +198,29 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse
+  case literalValue => intros; subst_vars; trivial
+  case symbolicElim => intros; subst_vars; trivial
+  case symbolicSubtype => intros; subst_vars; trivial
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hkill hc
+      subst he₀; subst he₁
+      exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
+  case ifThenElseElim =>
+      intros; rename_i he h₀ h₁ ih₀ ih₁ hkill hc
+      subst he
+      exact ⟨ih₀ hkill hc, ih₁ hkill hc⟩
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
@@ -318,12 +345,24 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
+  case literalValue => intros; subst_vars; trivial
+  case symbolicElim => intros; subst_vars; trivial
+  case symbolicSubtype => intros; subst_vars; trivial
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hkill hc
+      subst he₀; subst he₁
+      exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
+  case ifThenElseElim =>
+      intros; rename_i he h₀ h₁ ih₀ ih₁ hkill hc
+      subst he
+      exact ⟨ih₀ hkill hc, ih₁ hkill hc⟩
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁

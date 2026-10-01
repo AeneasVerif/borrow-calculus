@@ -121,7 +121,7 @@ a conversion of program syntax by `toLLBC`.
     $ #nrule(
       name: [ToLLBC-Literal],
       $$,
-      $#toLLBC($v_"lit"$, $v_"lit"$)$,
+      $#toLLBC($#avliteral($#kw("transparent")$, $l i t$)$, $v_(l i t)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-Var],
@@ -266,6 +266,17 @@ a conversion of program syntax by `toLLBC`.
       name: [ToLLBC-Bottom-Some],
       $#toLLBC($v$, $w$)$,
       $#toLLBC($#avbot($#psome($v$)$, $tau$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Symbolic],
+      $$,
+      $#toLLBC($#tsymb($s$, $#avliteral($#kw("transparent")$, $l i t$)$)$,
+        $v_(l i t)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-IfThenElse],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avite($s$, $b$, $v$, $tau$)$, $w$)$,
     ) $,
   ),
   caption: [Conversion from #llbca values to LLBC],
@@ -1126,20 +1137,20 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Switch-Branch],
-      $#jveval($Omega$, $o p$, $v_(l i t_i)$, $Omega'$)
-        quad #jvblock($Omega'$, $n$, $b_i$, $o$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $v_(l i t_i)$, $pi$)
+        quad #jvblock($Omega$, $n$, $b_i$, $o$)$,
       $#jvstmt($Omega$, $n$,
-        $#eswitch($o p$, $| #ov($l i t_i arrow.r b_i$)$,
+        $#eswitch($p$, $| #ov($l i t_i arrow.r b_i$)$,
           $(| \_ arrow.r b_"other")^?$)$, $o$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Switch-Fallback],
-      $#jveval($Omega$, $o p$, $v_(l i t)$, $Omega'$)
+      $#jplace($Omega$, $p$, $#kimmut$, $v_(l i t)$, $pi$)
         quad forall i, thin l i t != l i t_i$,
-      $#jvblock($Omega'$, $n$, $b_"other"$, $o$)$,
+      $#jvblock($Omega$, $n$, $b_"other"$, $o$)$,
       $#jvstmt($Omega$, $n$,
-        $#eswitch($o p$, $| #ov($l i t_i arrow.r b_i$)$,
+        $#eswitch($p$, $| #ov($l i t_i arrow.r b_i$)$,
           $| \_ arrow.r b_"other"$)$, $o$)$,
     ) $),
     grid.cell(colspan: 2,

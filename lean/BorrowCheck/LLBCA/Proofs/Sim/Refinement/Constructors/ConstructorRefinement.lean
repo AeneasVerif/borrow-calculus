@@ -9,7 +9,8 @@ namespace BorrowCheck.BC
 
 theorem ConstructorRefines.refl (D : DeclCtx) (v : Value) : ConstructorRefines D v v := by
   cases v with
-  | lit l | var x | adt T αs τs | bot σ => simp [ConstructorRefines]
+  | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ =>
+      simp [ConstructorRefines]
   | resLoan α p c β f =>
       cases β with
       | none => rw [ConstructorRefines]; exact ⟨rfl, rfl, rfl, ConstructorRefines.refl D f⟩

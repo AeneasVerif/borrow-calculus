@@ -61,6 +61,17 @@ private theorem tuple_size_le_transportWork
             List.length_cons]
           omega
 
+private theorem literal_toBC_size_le (lv : Literal) : sizeOf lv.toBC ≤ sizeOf lv := by
+  cases lv with
+  | mk transparent lit =>
+      cases transparent with
+      | true => simp [Literal.toBC]
+      | false =>
+          cases lit with
+          | bool b => simp [Literal.toBC, BC.Literal.Val.ty]
+          | u32 n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
+          | i32 n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
+
 private theorem ToBC.sizeOf_le_transportWork
     {v : Value} {τ : BC.Value} (h : v.toBC = τ) :
     sizeOf τ ≤ v.transportWork := by
@@ -69,13 +80,23 @@ private theorem ToBC.sizeOf_le_transportWork
   | h n ih =>
       cases v with
       | lit lv =>
-          cases lv with
-          | bool b => simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
-          | u32 k =>
-              simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
+          have hl := literal_toBC_size_le lv
+          simpa only [Value.toBC, Value.transportWork, BC.Value.lit.sizeOf_spec,
+            Nat.add_le_add_iff_left] using hl
+      | symbolic s lv =>
+          have hl := literal_toBC_size_le lv
+          simp only [Value.toBC, Value.transportWork, BC.Value.symbolic.sizeOf_spec]
+          omega
+      | ifThenElse s b inner τ =>
+          have hi := ih (sizeOf inner) (by simp at hsize; omega) rfl
+          cases b with
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, Value.transportWork,
+                BC.Value.ifThenElse.sizeOf_spec]
               omega
-          | i32 k =>
-              simp [Value.toBC, Value.transportWork, BC.Literal.Val.toType, BC.Literal.Val.ty]
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, Value.transportWork,
+                BC.Value.ifThenElse.sizeOf_spec]
               omega
       | var name inner =>
           simp [Value.toBC, Value.transportWork, BC.Value.var.sizeOf_spec]
@@ -247,6 +268,7 @@ private noncomputable def Value.transportWorkAt
   | [] => some v.transportWork
   | e :: P =>
       match v, e with
+      | .ifThenElse _ _ v _, .ifThenElse => v.transportWorkAt P
       | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
       | .mutBorrow _ _ _ _ v, .deref => v.transportWorkAt P
@@ -280,6 +302,9 @@ private theorem Read.transportWorkAt
     (h : Read v P old) :
     v.transportWorkAt P = some old.transportWork := by
   induction h with
+  | ifThenElse hv hP hi ih =>
+      subst hv; subst hP
+      exact ih
   | base hP hv =>
       subst hP
       subst hv
@@ -370,6 +395,10 @@ private theorem Write.transportWork_balance
     out.transportWork + (v.transportWorkAt P).getD 0 =
       v.transportWork + new.transportWork := by
   induction h with
+  | ifThenElse hv hP ho hi ih =>
+      subst hv; subst hP; subst ho
+      simp only [Value.transportWork, Value.transportWorkAt]
+      omega
   | resLoan hv hP ho hi ih | activatedResLoan hv hP ho hi ih
   | activatedResBorrow hv hP ho hi ih | cyclicResLoan hv hP ho hi ih =>
       subst hv; subst hP; subst ho

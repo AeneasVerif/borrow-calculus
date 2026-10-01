@@ -27,8 +27,8 @@ The proofs here are therefore organized in two layers:
   number of cyclic mutable loans in the environment. Borrower absence for
   empty-lifetime shared loans is supplied separately and preserved by these cuts.
 
-The legacy transport route uses `Forgettable.moveable` (this implication has a
-documented unresolved pending-RL case in `Forgettable.structMoveable`; it fails in BC, where
+The legacy transport route uses `Forgettable.moveable` (the pending-RL case is
+excluded by the actual WF and liveness premises; the analogous implication fails in BC, where
 `Forgettable-Adt` only consults the declaration's forget clause while
 `Value.isMoveable` consults its (possibly absent) move clause) and
 `hasType_moveable` (subtyping reflects moveability at the LLBC^α level).
@@ -49,6 +49,7 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     (h : BC.Forgettable D Δ.toBC Γ Α false (.mutLoan α τ)) :
     LftDead Γ α ∧ BC.Forgettable D Δ.toBC Γ Α false τ := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan hv hinner hd =>
       injection hv with hα hτ
@@ -75,6 +76,7 @@ private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
     (h : BC.Forgettable D Δ.toBC Γ ∅ false (.shrLoan α τ)) :
     LftDead Γ α := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | shrLoan hv _ hd =>
       injection hv with hα _
@@ -143,6 +145,8 @@ private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : Lft
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ _ v _ => v.StructMoveable D Δ Γ
   | .resLoan .. | .cyclicResLoan .. => False
   | .resBorrow .. | .cyclicResBorrow .. => True
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v =>
@@ -216,6 +220,13 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v hsize hwf hal h
         cases h with
+        | symbolic hv =>
+            subst hv
+            simp only [Value.StructMoveable]
+        | ifThenElse hv hi ht =>
+            subst hv
+            simp only [Value.StructMoveable]
+            exact ih (by simp at hsize ⊢; omega) hwf.1 hal.1 hi
         | resLoan hv hf ht hc =>
             subst hv
             exact absurd hal.2.2.1 ((bcForgettable_mutLoan_inv hc).1.leDead hwf.2.1).not_live
@@ -422,6 +433,11 @@ private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
                   exact ⟨fun hb => ih (by simp at hsz; omega) (hσs.1 hb),
                     ihTail bs (by simp at hsz; omega) hσs.2⟩
         cases τ with
+        | symbolic => simp only [BC.Value.isMoveable]
+        | ifThenElse s τ₀ τ₁ =>
+            simp only [BC.Value.isMoveable] at h ⊢
+            exact ⟨ih (by simp only [BC.Value.ifThenElse.sizeOf_spec] at hs; omega) h.1,
+              ih (by simp only [BC.Value.ifThenElse.sizeOf_spec] at hs; omega) h.2⟩
         | resLoan α p c β f =>
             simp only [BC.Value.isMoveable] at h ⊢
             exact ⟨h.1, h.2.1, ih (by simp only [BC.Value.resLoan.sizeOf_spec] at hs; omega) h.2.2⟩
@@ -470,6 +486,76 @@ theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Forgettable D Δ Γ ∅ false v) : v.StructMoveable D Δ Γ :=
   h.structMoveable hD hwf hal
 
+/-- Conditional source inversion retains a genuine moveable target for each
+    branch unless the whole source is forgettable. -/
+private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {s : SymbolId} {τ₀ τ₁ target : BC.Value}
+    (h : BC.SubtypeTF D Δ Γ Α (.ifThenElse s τ₀ τ₁) target)
+    (hm : target.isMoveable D Δ) :
+    BC.Forgettable D Δ Γ Α false (.ifThenElse s τ₀ τ₁) ∨
+      (∃ ρ, BC.Subtype D Δ Γ Α τ₀ ρ ∧ ρ.isMoveable D Δ) ∧
+      (∃ ρ, BC.Subtype D Δ Γ Α τ₁ ρ ∧ ρ.isMoveable D Δ) := by
+  have key : ∀ n, ∀ {target : BC.Value}, sizeOf target < n →
+      BC.SubtypeTF D Δ Γ Α (.ifThenElse s τ₀ τ₁) target → target.isMoveable D Δ →
+      BC.Forgettable D Δ Γ Α false (.ifThenElse s τ₀ τ₁) ∨
+        (∃ ρ, BC.Subtype D Δ Γ Α τ₀ ρ ∧ ρ.isMoveable D Δ) ∧
+        (∃ ρ, BC.Subtype D Δ Γ Α τ₁ ρ ∧ ρ.isMoveable D Δ) := by
+    intro n
+    induction n with
+    | zero => intro target hs; omega
+    | succ n ih =>
+        intro target hs h hm
+        cases h with
+        | refl he =>
+            cases he
+            exact Or.inr ⟨⟨τ₀, .refl rfl, hm.1⟩, ⟨τ₁, .refl rfl, hm.2⟩⟩
+        | ifThenElse hv ht h₀ h₁ =>
+            cases hv; subst ht
+            exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
+        | ifThenElseElim hv h₀ h₁ =>
+            cases hv
+            exact Or.inr ⟨⟨_, h₀.toSubtype, hm⟩, ⟨_, h₁.toSubtype, hm⟩⟩
+        | bot hv ht hf hc => cases hv; exact Or.inl hf
+        | mutBorrowDeadRight ht hd hf hpc hc | shrBorrowDeadRight ht hd hf hc =>
+            exact Or.inl hf
+        | mutLoanRight hv ht hi hf =>
+            cases hv; subst ht
+            simp only [BC.Value.isMoveable] at hm
+            obtain ⟨rfl, hmove⟩ := hm
+            simp only [BC.LftCtx.kill] at hi
+            exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi hmove
+        | mutLoanSame hv ht hi =>
+            cases hv; subst ht
+            exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi hm.2
+        | shrLoanRight hv ht hi =>
+            cases hv; subst ht
+            simp only [BC.Value.isMoveable] at hm
+            obtain ⟨rfl, hmove⟩ := hm
+            exact ih (by simp only [BC.Value.shrLoan.sizeOf_spec] at hs; omega)
+              (hi.retarget_alpha (BC.AlphaRetarget.same.insert_dead BC.LftDead.empty)) hmove
+        | @resLoanRight Γ Α v w α β p c f ht hd hpc hcf hi =>
+            subst ht
+            have hsmall : sizeOf (BC.Value.mutLoan β f) < n := by
+              simp only [BC.Value.mutLoan.sizeOf_spec, BC.Value.resLoan.sizeOf_spec] at hs ⊢
+              cases α with
+              | none => simp only [Option.none.sizeOf_spec] at hs; omega
+              | some α => simp only [Option.some.sizeOf_spec] at hs; omega
+            exact ih hsmall hi ⟨hm.2.1, hm.2.2⟩
+        | @resBorrowRight Γ Α v w α β p f ht hi =>
+            subst ht
+            have hsmall : sizeOf (BC.Value.mutBorrow β f p) < n := by
+              simp only [BC.Value.mutBorrow.sizeOf_spec, BC.Value.resBorrow.sizeOf_spec] at hs ⊢
+              cases α with
+              | none => simp only [Option.none.sizeOf_spec] at hs; omega
+              | some α => simp only [Option.some.sizeOf_spec] at hs; omega
+            exact ih hsmall hi (by simp only [BC.Value.isMoveable])
+        | literalValue hv | symbolicElim hv | symbolicSubtype hv | symbolicLeft hv
+        | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | box hv | tuple hv
+        | resLoan hv | resBorrow hv | resLoanLeft hv | resBorrowLeft hv
+        | mutLoanDeadLeft hv | shrLoanDeadLeft hv | shrLoanSubsumed hv
+        | adt hv | cons hv | consAdt hv | adtStruct hv | adtStructAdt hv => cases hv
+  exact key (sizeOf target + 1) (Nat.lt_succ_self _) h hm
+
 /-- **Subtyping reflects moveability in LLBC^α.**
 
     If an LLBC^α value converts to a BC type below a moveable type, then the value
@@ -510,6 +596,25 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
           fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hto hf)
         apply Value.toBC_cases hto
+        case symbolic =>
+            intros
+            rename_i hv he
+            subst hv
+            simp only [Value.StructMoveable]
+        case ifThenElseTrue =>
+            intro s inner τinner τother hv hi he
+            subst hv; subst he
+            simp only [Value.StructMoveable]
+            rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨⟨ρ, hs, hm⟩, hother⟩
+            · simpa only [Value.StructMoveable] using hescape hf
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hi hs hm
+        case ifThenElseFalse =>
+            intro s inner τinner τother hv hi he
+            subst hv; subst he
+            simp only [Value.StructMoveable]
+            rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨hother, ⟨ρ, hs, hm⟩⟩
+            · simpa only [Value.StructMoveable] using hescape hf
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hi hs hm
         case resLoanReserved =>
             intro ℓ α₀ α p c vis β₀ β f ts hv he
             subst hv; subst he
@@ -843,6 +948,8 @@ counting apparatus below mirrors `Value.pendingCount` /
 mutual
 def Value.cyclicMutLoanCount : Value → Nat
   | .lit _ => 0
+  | .symbolic _ _ => 0
+  | .ifThenElse _ _ v _ => v.cyclicMutLoanCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cyclicMutLoanCount
   | .resBorrow .. | .cyclicResBorrow .. => 0
@@ -878,6 +985,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
   | v, e :: P =>
       match v, e with
       | .var _ v, .var => v.cyclicMutLoanCountAt P
+      | .ifThenElse _ _ v _, .ifThenElse => v.cyclicMutLoanCountAt P
       | .box v, .deref => v.cyclicMutLoanCountAt P
       | .mutBorrow _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
       | .deadMutBorrow _ _ _ (some v), .bot => v.cyclicMutLoanCountAt P
@@ -906,7 +1014,7 @@ private theorem Read.cyclicMutLoanCountAt {v old : Value} {P : PathElems}
     v.cyclicMutLoanCountAt P = some old.cyclicMutLoanCount := by
   induction h with
   | resLoan hv hp hi ih | activatedResLoan hv hp hi ih
-  | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
+  | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       exact ih
   | base hP hv =>
@@ -968,7 +1076,7 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
       v.cyclicMutLoanCount + new.cyclicMutLoanCount := by
   induction h with
   | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
-  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
+  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih | ifThenElse hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       exact ih
   | base hP hout =>
@@ -1077,6 +1185,7 @@ private theorem Read.nil_of_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
     (h : Read (.cyclicMutLoan vis ℓ α τ_f τs) Q r) : Q = [] := by
   cases h with
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+  | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
@@ -1085,6 +1194,7 @@ private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
     (h : Read (.bot none τ) Q r) : Q = [] := by
   cases h with
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+  | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | bot | shrLoan | fieldTuple | fieldAdt => simp_all
@@ -1183,6 +1293,7 @@ private theorem Read.nil_of_shrBorrow {ℓ : LoanId} {P : Projs}
     Q = [] := by
   cases h with
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+  | ifThenElse hv => cases hv
   | base hQ hv => exact hQ
   | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
@@ -1225,7 +1336,7 @@ private theorem Write.shrLoan_origin_bot {v w : Value} {P : PathElems}
     ∃ w₀, v = .shrLoan vis ℓ α w₀ := by
   cases h with
   | resLoan hv hp ho hi | activatedResLoan hv hp ho hi
-  | activatedResBorrow hv hp ho hi | cyclicResLoan hv hp ho hi => cases ho
+  | activatedResBorrow hv hp ho hi | cyclicResLoan hv hp ho hi | ifThenElse hv hp ho hi => cases ho
   | shrLoan hv hP hout hinner =>
       cases hout
       exact ⟨_, hv⟩
@@ -1265,7 +1376,8 @@ private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
       intro hn hs
       subst hv
       simp only [Value.StructMoveable] at hs
-  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | ifThenElse hv hp ho hi ih =>
       intro hn hs
       subst hv; subst ho
       simp only [Value.StructMoveable] at hs ⊢
@@ -1373,6 +1485,7 @@ private theorem Env.CmlCertified.writeBot {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' 
   · exact ⟨π_b, β, τ_p, τ_c, v_c, hEb', hsm⟩
   · cases hwQ with
     | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+    | ifThenElse hv => cases hv
     | base hP hout =>
         subst hP
         have he := hrQ.det (.base rfl rfl)
@@ -1443,6 +1556,12 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
                   ⟨pos, projs ++ [PathElem.loan]⟩
                   (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hsm)
             | .lit _ => exact .lit rfl
+            | .symbolic _ _ => exact .symbolic rfl
+            | .ifThenElse s b w τ =>
+                simp only [Value.StructMoveable] at hsm
+                exact .ifThenElse rfl (ihm w (by simp at hsz; omega)
+                  ⟨pos, projs ++ [PathElem.ifThenElse]⟩
+                  (hread.append (.ifThenElse rfl rfl (.base rfl rfl))) hsm)
             | .var name w =>
                 simp only [Value.StructMoveable] at hsm
                 simp only [Value.var.sizeOf_spec] at hsz
@@ -1545,6 +1664,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
                   · exact ⟨v_c, hEb', hsmc⟩
                   · cases hwQ with
                     | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+                    | ifThenElse hv => cases hv
                     | base hP hout =>
                         subst hP
                         have he := hrQ.det (.base rfl rfl)

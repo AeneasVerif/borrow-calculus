@@ -17,13 +17,10 @@ Reorg-Trans
 ReorgEnd-Refl
 ReorgEnd-Trans
 #
-# --- Value forms deliberately outside the mechanization ----------------------
-# Symbolic values and reserved loans/borrows RL(l, v) / RB(l) are in the reference
-# grammar but intentionally absent from `LLBCA.Value` (documented in the `Value`
-# docstring of lean/BorrowCheck/LLBCA/Env.lean; the owner ruled that the reference
-# keeps them, see BC audit F1/F2/F3). Every rule that matches only such a value
-# form therefore has no Lean counterpart.
-EndValue-Symbolic
+# --- Historical reserved-value exclusions -----------------------------------
+# These entries predate the current reserved-value representation: the earlier
+# RL(l, v) / RB(l) reference forms had no Lean counterpart (BC audit F1/F2/F3).
+# Symbolic literals now have matching rules and are no longer exempt.
 EndValue-ReservedLoan
 EndValue-ReservedBorrow
 Write-ReservedLoan
@@ -59,3 +56,9 @@ Overwritable-Bottom-None
 Overwritable-Bottom-Some
 Overwritable-VirtualMutableLoan
 Overwritable-FakeMutableLoan
+# The symbolic/conditional cases are also equations, not named rules, in
+# doc/Proofs/llbca.typ's Overwritability definition. Their Lean constructors
+# state the same clauses: symbols are overwritable, and conditionals delegate
+# to their concrete payload.
+Overwritable-Symbolic
+Overwritable-IfThenElse

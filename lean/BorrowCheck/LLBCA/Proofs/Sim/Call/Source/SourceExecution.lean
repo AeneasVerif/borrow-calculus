@@ -94,54 +94,30 @@ private theorem source_statement_step
       | «break» he => cases he
       | «continue» he => cases he
       | switch he => cases he
+      | switchSymbolic he => cases he
       | matchCons he => cases he
       | matchAdt he => cases he
       | loop he => cases he
       | call he => cases he
   | @switch Ξ Ω_s s Out op τ Ω_s' branches fallback outs out_other
       he hop hlit hcover hbranches hsubsets hfallback hfsubset =>
-      subst s
-      obtain ⟨hop', hτ, hw'⟩ := ht.operand _ _ _ _ _ hsig hw hop
-      rw [← hb] at hop'
-      obtain ⟨E', v, heop, hi', hb', hvtype, hout, hv'⟩ :=
-        operand_sim_held_framed hf hcs hty hop' hinv hv
-      obtain ⟨lty, rfl⟩ := BC.Value.IsLitType.exists_lit hlit
-      simp only [BC.Value.subst] at hvtype
-      obtain ⟨lv, rfl, hlv⟩ := hi'.head_lit_inv hvtype
-      have hi₁ := simInvariant_tail_lit hi'
-      have hv₁ := tail_var_frozen hv'
-      have hf₁ : FrameTransport saved E'.outFrames := by rw [hout]; exact hsaved
-      have hfpre : FrameTransport E.outFrames E'.outFrames := by
-        rw [hout]
-        exact FrameTransport.refl _
-      by_cases hex : ∃ (i : Nat) (b_i : BC.Block), branches[i]? = some (lv, b_i)
-      · obtain ⟨i, b_i, hget⟩ := hex
-        obtain ⟨out, heval, hresult⟩ :=
-          source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw'
-            hi₁ hb' hv₁ hf₁ (hbranches i (lv, b_i) hget)
-        refine ⟨out, .switchBranch (i := i) rfl heop ?_ heval,
-          (hresult.mono (hsubsets i (lv, b_i) hget)).prepend hfpre⟩
-        rw [substLitBranches_eq_map, List.getElem?_map, hget]
-        rfl
-      · have hne : ∀ br ∈ branches, br.1 ≠ lv := by
-          intro br hm he
-          obtain ⟨i, hi⟩ := List.getElem?_of_mem hm
-          exact hex ⟨i, br.2, by rw [hi, ← he]⟩
-        obtain ⟨b_other, rfl⟩ : ∃ b_other, fallback = some b_other := by
-          cases fallback with
-          | none =>
-              obtain ⟨br, hm, he⟩ := hcover rfl lv hlv
-              exact (hne br hm he).elim
-          | some b => exact ⟨b, rfl⟩
-        obtain ⟨out, heval, hresult⟩ :=
-          source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw'
-            hi₁ hb' hv₁ hf₁ (hfallback b_other rfl)
-        refine ⟨out, .switchFallback rfl heop ?_ heval,
-          (hresult.mono (hfsubset b_other rfl)).prepend hfpre⟩
-        intro br hm
-        rw [substLitBranches_eq_map] at hm
-        obtain ⟨br₀, hm₀, rfl⟩ := List.mem_map.mp hm
-        exact hne br₀ hm₀
+      /- TODO(source_statement_step): the source now switches on a place, not an
+         operand. A BC literal access and SourceTransport.statement do not
+         supply the literal-valued immutable Place in the original runtime
+         environment needed for same-fuel branch execution. The empty-signature
+         shared-view fixture in Tests/SymbolicSourceSwitchIdentityCounterexamples.lean
+         satisfies all other source-step premises, but its universal
+         SourceTransport.reorg premise remains unresolved. This case is
+         provisionally admitted for build repair, not claimed false. -/
+      sorry
+  | switchSymbolic he ha htrue hfalse hbody_true hbody_false hsubset =>
+      /- TODO(source_statement_step): symbolic switching needs an original-state
+         Boolean Place, a real RawRefine step, and a selected expanded state
+         with the full invariant, exact BC image, frame transport and frozen
+         payloads before the same-fuel branch execution. SourceTransport.statement
+         supplies BC evaluation, not these concrete witnesses. No complete
+         counterexample to the original theorem has been established. -/
+      sorry
   | @matchCons Ξ Ω_s s Out p π T c τs υs branches b_l l Out_l
       he hacc hget hbody hsubset =>
       subst s
@@ -272,8 +248,7 @@ decreasing_by
     first
       | decreasing_tactic
       | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-         simp only [BC.Statement.switch.sizeOf_spec, BC.Statement.«match».sizeOf_spec,
-           Prod.mk.sizeOf_spec] at hmem ⊢
+         simp only [BC.Statement.«match».sizeOf_spec, Prod.mk.sizeOf_spec] at hmem ⊢
          omega)
 
 /-- The actual source block recursion selects its reorganization, head and

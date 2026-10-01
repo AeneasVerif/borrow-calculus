@@ -71,6 +71,17 @@ its recursive equations without unfolding the recursion machinery. -/
     (Value.var a).WellFormed D Δ ↔ a ∈ Δ.names := by
   rw [Value.WellFormed]
 
+@[simp] theorem Value.WellFormed.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolId} {l : Literal.Ty} :
+    (Value.symbolic s l).WellFormed D Δ ↔ True := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolId} {τ₀ τ₁ : Value} :
+    (Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
+      Compat D τ₀ τ₁ ∧ τ₀.WellFormed D Δ ∧ τ₁.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
 theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
     {αs : List (Option Lifetime)} {τs : List Value} :
     (Value.adt T αs τs).WellFormed D Δ ↔

@@ -23,6 +23,8 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
   | adt _ _ _ => exact h.elim
   | cons _ _ _ _ => exact h.elim
   | bot _ => exact h.elim
+  | symbolic _ _ => exact h.elim
+  | ifThenElse _ _ _ => exact h.elim
 
 /-- Moveability of a tuple is pointwise moveability of its components. -/
 theorem Value.isMoveable_tuple {D : DeclCtx} {Δ : TyVarCtx} {vs : List Value} :
@@ -51,6 +53,8 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | shrBorrow hv _ => exact .shrBorrow hv
   | tuple hv _ _ _ ih => exact .tuple hv ih
   | shrLoan hv _ ih => exact .shrLoan hv ih
+  | symbolic hv _ => exact .symbolic hv
+  | ifThenElse hv _ _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
 
 end BorrowCheck.BC
 

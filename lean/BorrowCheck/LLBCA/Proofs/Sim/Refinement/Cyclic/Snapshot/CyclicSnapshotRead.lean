@@ -24,7 +24,7 @@ private theorem Value.snapshotChildMode_snapshot (v : Value)
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | bot | adt | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow =>
+  | cyclicResLoan | cyclicResBorrow | symbolic | ifThenElse =>
       simp only [Value.cyclicSnapshot, Value.snapshotChildMode]
 
 private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
@@ -32,30 +32,37 @@ private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
     (v.cyclicSnapshot bases hidden).childAt e =
       some (c.cyclicSnapshot bases (v.snapshotChildMode hidden)) := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+  | ifThenElse =>
       cases e with
-      | var | deref | bot | cycle | loan | field => simp [Value.childAt] at hc
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst c
+          simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
+      | var | deref | bot | cycle | loan | field => cases hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | symbolic =>
+      cases e with
+      | var | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
   | var =>
       cases e with
       | var =>
           simp only [Value.childAt, Option.some.injEq] at hc
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
-      | deref | bot | cycle | loan | field => simp [Value.childAt] at hc
+      | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
   | box | mutBorrow =>
       cases e with
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hc
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
-      | var | bot | cycle | loan | field => simp [Value.childAt] at hc
+      | var | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
   | cyclicMutBorrow =>
       cases e with
       | cycle =>
           simp only [Value.childAt, Option.some.injEq] at hc
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
-      | var | deref | bot | loan | field => simp [Value.childAt] at hc
+      | var | deref | bot | loan | field | ifThenElse => simp [Value.childAt] at hc
   | virtualMutLoan | fakeMutLoan | shrLoan | resLoan | activatedResLoan
   | activatedResBorrow | cyclicResLoan =>
       cases e with
@@ -63,7 +70,7 @@ private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
           simp only [Value.childAt, Option.some.injEq] at hc
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
-      | var | deref | bot | cycle | field => simp [Value.childAt] at hc
+      | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | deadMutBorrow α p t inner | deadShrBorrow α t inner | bot inner t =>
       cases e with
       | bot =>
@@ -74,13 +81,13 @@ private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
               subst c
               simp only [Value.cyclicSnapshot, Value.childAt, Value.cyclicSnapshotOpt,
                 Value.snapshotChildMode]
-      | var | deref | loan | cycle | field => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | tuple | adt =>
       cases e with
       | field i =>
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
           exact Values.cyclicSnapshot_lookup hc
-      | var | deref | loan | cycle | bot => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 theorem Read.cyclicSnapshot_mode {v r : Value} {P : PathElems}
     (hr : Read v P r) (bases : LoanId → BC.Value) (hidden : Bool) :
@@ -122,6 +129,10 @@ theorem Read.cyclicSnapshot_exact
     Read (v.cyclicSnapshot bases hidden) P
       (r.cyclicSnapshot bases true) := by
   induction h generalizing hidden with
+  | ifThenElse hv hP hr ih =>
+      subst_vars
+      exact Read.ifThenElse (by rw [Value.cyclicSnapshot]) rfl
+        (ih hidden (by simpa only [List.mem_cons, reduceCtorEq, false_or] using hh))
   | base hP hr =>
       subst_vars
       simp only [List.not_mem_nil, or_false] at hh

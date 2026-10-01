@@ -40,11 +40,22 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
       $#pcopyable($Delta$, $tau$)$,
       $#pcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
+    $ #nrule(
+      name: [Copyable-Symbolic],
+      $$,
+      $#pcopyable($Delta$, $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copyable-IfThenElse],
+      $#pcopyable($Delta$, $tau_0$) quad #pcopyable($Delta$, $tau_1$)$,
+      $#pcopyable($Delta$, $#tite($s$, $tau_0$, $tau_1$)$)$,
+    ) $),
   ),
   caption: [Copyable types],
 )
 
-where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), ...).
+where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), #kw("true"), ...).
 
 #figure(
   grid(
@@ -76,6 +87,20 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
       $#jcopy($Delta$, $tau$, $tau'$)$,
       $#jcopy($Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
     ) $,
+    $ #nrule(
+      name: [Copy-Symbolic],
+      $$,
+      $#jcopy($Delta$, $#tsymb($s$, $tau_"lit"$)$,
+        $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copy-IfThenElse],
+      $#jcopy($Delta$, $tau_0$, $tau'_0$)
+        quad #jcopy($Delta$, $tau_1$, $tau'_1$)$,
+      $#jcopy($Delta$, $#tite($s$, $tau_0$, $tau_1$)$,
+        $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
   ),
   caption: [Copy rules],
 )
@@ -133,7 +158,11 @@ $
 &#pmoveable($cal(D)$, $Delta$,
   $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) = \
 &quad alpha^? = emptyset and beta^? = emptyset
-  and #pmoveable($cal(D)$, $Delta$, $tau_f$)
+  and #pmoveable($cal(D)$, $Delta$, $tau_f$) \
+&#pmoveable($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$) =
+  #pmoveable($cal(D)$, $Delta$, $tau_0$)
+  and #pmoveable($cal(D)$, $Delta$, $tau_1$)
 $
 
 Note that an ADT with no moveability clause is never moveable, and that the
@@ -163,12 +192,16 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
         quad #jcopy($Delta$, $tau$, $tau'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Literal],
       $$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
-    ) $),
+    ) $,
+    $ #nrule(
+      name: [Op-Literal-Value],
+      $$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $l i t$, $l i t$, $Omega$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Tuple],

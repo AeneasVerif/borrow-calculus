@@ -186,6 +186,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       CompatType D v τ ∧
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .symbolic _ _ => True
+  | .ifThenElse _ _ v τ =>
+      v.WellFormed D Δ Γ Α allowDead ∧
+      BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=

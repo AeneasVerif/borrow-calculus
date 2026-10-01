@@ -149,6 +149,15 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Ω.NoSharedBorrowFor ℓ →
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
+  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
+      {v : Value} {s : SymbolId} {v_lit : Literal},
+      v = .symbolic s v_lit →
+      Moveable D Δ Ω v
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
+      {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Moveable D Δ Ω v →
+      Moveable D Δ Ω source
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
     former always carries a non-empty lifetime, the latter hides a value that is
@@ -222,6 +231,18 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
+  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' : Value} {s : SymbolId} {v_lit : Literal},
+      v = .symbolic s v_lit →
+      v' = .symbolic s v_lit →
+      Copy D Δ Γ v v'
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {source target v v' : Value} {s : SymbolId} {b : Bool} {τ τ' : BC.Value},
+      source = .ifThenElse s b v τ →
+      target = .ifThenElse s b v' τ' →
+      Copy D Δ Γ v v' →
+      BC.Copy Δ.toBC τ τ' →
+      Copy D Δ Γ source target
 
 /-! ### Operand evaluation
 
@@ -247,7 +268,13 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   /-- Op-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
       op = .lit lv →
-      v = .lit lv →
+      v = .lit ⟨false, lv⟩ →
+      Ω' = Ω →
+      EvalOp D Δ Γ Ω op v Ω'
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'}
+      {lit : BC.Literal.Val},
+      op = .lit lit →
+      v = .lit ⟨true, lit⟩ →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Tuple. Previously evaluated components are held in anonymous
@@ -399,15 +426,15 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
   | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},
       rv = .unOp .neg o →
-      EvalOp D Δ Γ Ω o (.lit (.bool b)) Ω' →
-      v = .lit (.bool (!b)) →
+      EvalOp D Δ Γ Ω o (.lit ⟨false, .bool b⟩) Ω' →
+      v = .lit ⟨false, .bool (!b)⟩ →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-U32Add (computes the sum via `u32_add`; `UInt32` addition wraps, as in Rust) -/
   | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m},
       rv = .binOp .add o₁ o₂ →
-      EvalOp D Δ Γ Ω o₁ (.lit (.u32 n)) Ω₁ →
-      EvalOp D Δ Γ Ω₁ o₂ (.lit (.u32 m)) Ω' →
-      v = .lit (.u32 (n + m)) →
+      EvalOp D Δ Γ Ω o₁ (.lit ⟨false, .u32 n⟩) Ω₁ →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit ⟨false, .u32 m⟩) Ω' →
+      v = .lit ⟨false, .u32 (n + m)⟩ →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-New -/
   | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
@@ -435,6 +462,8 @@ attribute [docRule "Bottom"] Moveable.bot
 attribute [docRule "FakeMutableLoan"] Moveable.fakeMutLoan
 attribute [docRule "CyclicMutableLoan"] Moveable.cyclicMutLoan
 attribute [docRule "SharedLoan"] Moveable.shrLoan
+attribute [docRule "Symbolic"] Moveable.symbolic
+attribute [docRule "IfThenElse"] Moveable.ifThenElse
 attribute [docRule "Var"] Copy.var
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
@@ -447,9 +476,12 @@ attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip
+attribute [docRule "Symbolic"] Copy.symbolic
+attribute [docRule "IfThenElse"] Copy.ifThenElse
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
+attribute [docRule "Literal-Value"] EvalOp.literalValue
 attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op

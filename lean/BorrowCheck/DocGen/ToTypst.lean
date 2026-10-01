@@ -160,7 +160,7 @@ partial def needsParens (e : Expr) : MetaM Bool := do
     return false
   if fn == ``List.cons then
     return (litListElems? e).isNone
-  if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd then
+  if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd || fn == ``Bool.not then
     return true
   match typstEntry? (← getEnv) fn with
   | some entry =>
@@ -487,6 +487,11 @@ partial def ppGrouped (e : Expr) : TypstM String := do
 
 end
 
+run_meta do
+  let neg := mkApp (mkConst ``Bool.not) (mkConst ``Bool.true)
+  unless (← needsParens neg) do
+    throwError "Boolean negation must be grouped in an ungrouped argument"
+
 
 /-- Split a telescope into value binders and Prop-typed premise binders. -/
 def classifyBinders (xs : Array Expr) : MetaM (Array FVarId × Array Expr) := do
@@ -567,6 +572,8 @@ def estWidth (s : String) : Nat :=
     ("#pissharedloan(", "is_shared_loan"),
     ("#pisfakemutloan(", "is_fake_mutable_loan"),
     ("#pstrongendable(", "strong_endable"),
+    ("#expandsymb(", "expand_symb"),
+    ("#symbof(", "symbols"),
     ("#ppolarityok(", "polarity_ok"),
     ("#pwfvariance(", "wf_variance"),
     ("#vreverse(", "reverse"),
@@ -595,6 +602,9 @@ def estWidth (s : String) : Nat :=
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
+#guard estWidth "#expandsymb($s$, $b$, $Omega$)" =
+  estWidth "#opaque($s$, $b$, $Omega$)" + 9
+#guard estWidth "#symbof($Omega$)" = estWidth "#opaque($Omega$)" + 5
 #guard estWidth "#denvcall($f_d$, $sigma$, $vs$)" =
   estWidth "#opaque($f_d$, $sigma$, $vs$)" + 8
 

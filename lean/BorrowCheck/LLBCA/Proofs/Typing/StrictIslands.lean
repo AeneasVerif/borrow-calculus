@@ -18,6 +18,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ _ _ _ _ v => v.WellFormed D Δ Γ ∅ true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
+  | .ifThenElse _ _ v _ => v.StrictIslands D Δ Γ
   | _ => True
 
 def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
@@ -49,6 +50,9 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
+      | symbolic => trivial
+      | ifThenElse s b v τ =>
+          exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
       | mutBorrow ℓ α₀ α p c =>
@@ -87,6 +91,19 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue => intros; subst_vars; trivial
+  case symbolicElim => intros; subst_vars; trivial
+  case symbolicSubtype => intros; subst_vars; trivial
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hv ht ih h
+      subst he₀; subst he₁
+      exact ih h
+  case ifThenElseElim =>
+      intros; rename_i he hv ht ih h
+      subst he
+      exact ih h
+  case symbolic => intros; trivial
+  case ifThenElse => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h

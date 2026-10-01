@@ -38,8 +38,9 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan => simp [Value.loans]
   | _ => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
-/-- Relocate physical roots without changing their values. Extra roots may
-    be loan-free, as are the callee's actual local/output bottoms. -/
+/-- Root relocation preserves well-formedness when loan-bearing reads retain
+    their paths and symbolic reads and conditional headers have source origins.
+    Loan-free extra roots alone do not guarantee symbol agreement. -/
 theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Env.WellFormedAndLive D Δ Γ Ω)
@@ -47,7 +48,11 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hl : Env.AllValidLifetimes Γ Ω')
     (hfwd : ∀ {π v}, EnvRead Ω π v → EnvRead Ω' (rootPath ρ π) v)
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
-      ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π) :
+      ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π)
+    (hsymbol : ∀ {π s lit}, EnvRead Ω' π (.symbolic s lit) →
+      ∃ π₀, EnvRead Ω π₀ (.symbolic s lit))
+    (hconditional : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
+      ∃ π₀ v₀ τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀)) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have hpairs : Ω'.ReservedPairs D Δ Γ := by
     apply h.toWellFormed.reservedPairs.relocate
@@ -77,6 +82,8 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
+      symbolicAgreement := ?_
+      symbolicConditionalAgreement := ?_
       allLive := hl }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
@@ -107,6 +114,14 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π_l, π_r, vis, β, v_l, v_r, hloan, hle, hpe, hsub⟩ := h.sbToSl hr₀
     refine ⟨rootPath ρ π_l, rootPath ρ π_r, vis, β, v_l, v_r, hfwd hloan, hle, ?_, hsub⟩
     exact hpe.mapEnv (rootPath ρ) (fun _ _ => rfl) hfwd hfwd hfwd
+  · intro π π' s lit lit' hr hr'
+    obtain ⟨π₀, hr₀⟩ := hsymbol hr
+    obtain ⟨π₁, hr₁⟩ := hsymbol hr'
+    exact h.symbolicAgreement hr₀ hr₁
+  · intro π π' s lit b v τ hr hr'
+    obtain ⟨π₀, hr₀⟩ := hsymbol hr
+    obtain ⟨π₁, v₁, τ₁, hr₁⟩ := hconditional hr'
+    exact h.symbolicConditionalAgreement hr₀ hr₁
 
 theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Ω.ClosedCycles)

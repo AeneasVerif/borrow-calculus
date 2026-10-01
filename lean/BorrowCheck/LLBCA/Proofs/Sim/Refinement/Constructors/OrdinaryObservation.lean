@@ -11,13 +11,15 @@ private theorem Value.ObservationHead.accessHead_eq {v : Value} (h : v.Observati
     accessHead v = v := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => rfl
-  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases h
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+      cases h
 
 private theorem Value.ObservationHead.constructorHead {v : Value} (h : v.ObservationHead) :
     v.ConstructorHead := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => exact h
-  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases h
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+      cases h
 
 theorem SubtypeTF.normalize_observation
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Value}
@@ -34,6 +36,10 @@ theorem SubtypeTF.normalize_observation
       subst he
       rw [ho.accessHead_eq]
       exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
+  | literalValue hs ht | symbolicElim hs ht | symbolicSubtype hs ht hi
+  | ifThenElse hs ht h₀ h₁ | ifThenElseElim hs h₀ h₁ | symbolicLeft hs hi =>
+      subst hs
+      exact ⟨.refl rfl, original, .refl rfl⟩
   | mutBorrow hs ht ha hp hc | shrBorrow hs ht ha hc | box hs ht hc
   | tuple hs ht hn hc | adt hs ht hd hnα ha hnτ hc
   | cons hs ht hnτ hc hn hf | consAdt hs ht hd hnα hnτ hc hn he hlen hf

@@ -6,31 +6,34 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcom
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- Compose ordinary switch branches after immutable place access. The approved
+    place grammar has no operand evaluation or intermediate environment, and
+    coverage uses literal membership, including singleton literal types. -/
 theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω Ω' : BC.Env} {op : BC.Operand}
+    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {τ_lit : BC.Value} {branches : List (BC.Literal.Val × BC.Block)}
     {fallback : Option BC.Block} {Out : Set BC.Outcome}
-    (hop : BC.EvalOp D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-      (op.subst σ) τ_lit (substEnv σ Ω'))
+    (ha : BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+      p .immut τ_lit π)
     (hlit : τ_lit.IsLitType)
-    (hcover : fallback = none → ∀ lv : BC.Literal.Val, lv.toType = τ_lit →
+    (hcover : fallback = none → ∀ lv : BC.Literal.Val, lv.HasType τ_lit →
       ∃ br ∈ branches, br.1 = lv)
     (hbranches : ∀ (i : Nat) (br : BC.Literal.Val × BC.Block), branches[i]? = some br →
-      ∃ Out_i, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')
+      ∃ Out_i, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (BC.Block.subst σ br.2) Out_i ∧
         ∀ o ∈ Out_i, SourceOutcome D f_d Γ σ Out o)
     (hfallback : ∀ b, fallback = some b →
-      ∃ Out_f, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')
+      ∃ Out_f, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (BC.Block.subst σ b) Out_f ∧
         ∀ o ∈ Out_f, SourceOutcome D f_d Γ σ Out o) :
     ∃ Out', BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-      (.switch (op.subst σ) (BC.Statement.substLitBranches σ branches)
+      (.switch p (BC.Statement.substLitBranches σ branches)
         (BC.Statement.substFallback σ fallback)) Out' ∧
       ∀ o ∈ Out', SourceOutcome D f_d Γ σ Out o := by
   classical
   have hchoices : ∀ i : Nat, ∃ C : Set BC.Outcome,
       (∀ br : BC.Literal.Val × BC.Block, branches[i]? = some br →
-        BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')
+        BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
           (BC.Block.subst σ br.2) C) ∧
       ∀ o ∈ C, SourceOutcome D f_d Γ σ Out o := by
     intro i
@@ -51,7 +54,7 @@ theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   choose outs hevals hwitnesses using hchoices
   have hfchoice : ∃ C : Set BC.Outcome,
       (∀ b, fallback = some b →
-        BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')
+        BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
           (BC.Block.subst σ b) C) ∧
       ∀ o ∈ C, SourceOutcome D f_d Γ σ Out o := by
     cases fallback with
@@ -70,7 +73,7 @@ theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         exact he
   obtain ⟨out_f, heval_f, hwitness_f⟩ := hfchoice
   refine ⟨{o | (∃ i, o ∈ outs i) ∨ o ∈ out_f}, ?_, ?_⟩
-  · refine .switch (outs := outs) (out_other := out_f) rfl hop hlit ?_ ?_ ?_ ?_ ?_
+  · refine .switch (outs := outs) (out_other := out_f) rfl ha hlit ?_ ?_ ?_ ?_ ?_
     · intro hf lv hτ
       have hf' : fallback = none := by
         simpa only [substFallback_eq_map, Option.map_eq_none_iff] using hf

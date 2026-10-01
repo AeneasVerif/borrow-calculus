@@ -110,6 +110,7 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
           subst hp
           subst he
           exact Or.inl ⟨rfl, rfl⟩
+      | ifThenElse hv => cases hv
       | var hv hP hinner => cases hv
       | @fieldTuple _ _ vi vs' i _ Pi hv hlookup hpr hrd =>
           injection hv
@@ -361,7 +362,15 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
-      allLive := ?_ }
+      allLive := ?_
+      symbolicAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)
+        exact hwf.symbolicAgreement hr₀ hr₁
+      symbolicConditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁ }
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

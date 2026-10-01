@@ -34,7 +34,8 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan => rfl
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | symbolic | ifThenElse => rfl
 
 theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) := by
   cases v with
@@ -43,7 +44,8 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan => rfl
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | symbolic | ifThenElse => rfl
 
 theorem mutLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
     (h : loan v = some (0, ℓ, s)) :
@@ -171,7 +173,8 @@ theorem of_reservedDescriptor {v : Value} {d : ReservedDescriptor}
       exact ⟨rfl, rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | bot => cases h
+  | activatedResBorrow | activatedResLoan | box | adt | bot
+  | symbolic | ifThenElse => cases h
 
 theorem reserved_transport {v : Value} {d e : ReservedDescriptor}
     (hv : v.reservedDescriptor = some d)
@@ -304,7 +307,8 @@ theorem Write.weak_heads_ancestor
   | virtualMutLoan hvEq hpath hout | fakeMutLoan hvEq hpath hout
   | shrLoan hvEq hpath hout | bot hvEq hpath hout
   | activatedResBorrow hvEq hpath hout | activatedResLoan hvEq hpath hout
-  | resLoan hvEq hpath hout | cyclicResLoan hvEq hpath hout =>
+  | resLoan hvEq hpath hout | cyclicResLoan hvEq hpath hout
+  | ifThenElse hvEq hpath hout =>
       subst hvEq; subst hout
       exact ⟨rfl, rfl⟩
   | fieldTuple hvEq hg hpath hout | fieldAdt hvEq hg hpath hout =>
@@ -427,7 +431,7 @@ theorem EnvWrite.weak_deadMutBorrow
       | none => simp [Value.childAt]
       | some v =>
           cases e with
-          | var | deref | loan | bot | cycle | field i => rfl) ⟨rfl, rfl⟩
+          | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_deadShrBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -447,7 +451,7 @@ theorem EnvWrite.weak_deadShrBorrow
       | none => simp [Value.childAt]
       | some v =>
           cases e with
-          | var | deref | loan | bot | cycle | field i => rfl) ⟨rfl, rfl⟩
+          | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_shrBorrow_keep
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -479,7 +483,7 @@ theorem EnvWrite.weak_shrLoan_end
     | true => simp [Value.toBC, BC.Value.shape]
   · intro e
     cases e with
-    | var | deref | loan | bot | cycle | field i => rfl
+    | var | deref | loan | bot | cycle | ifThenElse | field i => rfl
   · exact ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_mutBorrow_keep
@@ -492,7 +496,7 @@ theorem EnvWrite.weak_mutBorrow_keep
     (by simp [Value.toBC, BC.Value.shape]) (by
       intro e
       cases e with
-      | var | deref | loan | bot | cycle | field i => rfl) ⟨rfl, rfl⟩
+      | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_cyclicMutBorrow_keep
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -504,7 +508,7 @@ theorem EnvWrite.weak_cyclicMutBorrow_keep
     (by simp [Value.toBC, BC.Value.shape]) (by
       intro e
       cases e with
-      | var | deref | loan | bot | cycle | field i => rfl) ⟨rfl, rfl⟩
+      | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_cyclicMutLoan_end
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -518,7 +522,7 @@ theorem EnvWrite.weak_cyclicMutLoan_end
     | true => simp [Value.toBC, BC.Value.shape]
   · intro e
     cases e with
-    | var | deref | loan | bot | cycle | field i => rfl
+    | var | deref | loan | bot | cycle | ifThenElse | field i => rfl
   · exact ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_fakeMutLoan_end
@@ -531,7 +535,7 @@ theorem EnvWrite.weak_fakeMutLoan_end
     (by simp [Value.toBC, BC.Value.shape]) (by
       intro e
       cases e with
-      | var | deref | loan | bot | cycle | field i => rfl) ⟨rfl, rfl⟩
+      | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
 
 end BorrowCheck.LLBCA
 

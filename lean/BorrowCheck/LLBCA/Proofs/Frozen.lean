@@ -50,6 +50,8 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
+  | .symbolic _ _ => True
+  | .ifThenElse _ _ v _ => v.MutLoansLive Γ
 
 def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
   | [] => True
@@ -87,6 +89,10 @@ theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         intro τ hsize h
         cases τ with
         | lit => trivial
+        | symbolic s l => trivial
+        | ifThenElse s τ₀ τ₁ =>
+            exact ⟨ih τ₀ (by simp at hsize; omega) h.1,
+              ih τ₁ (by simp at hsize; omega) h.2⟩
         | var => trivial
         | tuple τs =>
             have listKey : ∀ τs : List BC.Value,
@@ -190,6 +196,10 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         intro v hsize h
         cases v with
         | lit => trivial
+        | symbolic s l => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih v (by simp at hsize; omega) h.1,
+              BC.Value.AllValidLifetimes.monoLive hlive h.2⟩
         | var name v =>
             exact ih v (by
               simp only [Value.var.sizeOf_spec] at hsize

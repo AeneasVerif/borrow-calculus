@@ -30,6 +30,14 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       (τ.subst ρ).subst eraseLifetimes := by
   cases τ with
   | lit l => simp only [BC.Value.subst]
+  | symbolic s τ =>
+      simp only [BC.Value.subst]
+  | ifThenElse s τ₀ τ₁ =>
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
+      simp only [BC.Value.subst]
+      congr 1
+      · exact observe_value δ σ ρ τ₀ (fun a ha => (ht a).1 ha)
+      · exact observe_value δ σ ρ τ₁ (fun a ha => (ht a).2 ha)
   | var a =>
       simp only [BC.Value.subst]
       exact ht a (by simp [BC.Value.typeVars])
@@ -158,12 +166,11 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
       · apply List.map_congr_left
         intro op hop
         exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
-  | switch op branches fallback =>
+  | switch p branches fallback =>
       simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Statement.subst]
       congr 1
-      · exact observe_operand δ σ ρ op (fun a ha => (ht a).1.1 ha)
-      · exact observe_litBranches δ σ ρ branches (fun a ha => (ht a).1.2 ha)
+      · exact observe_litBranches δ σ ρ branches (fun a ha => (ht a).1 ha)
       · exact observe_fallback δ σ ρ fallback (fun a ha => (ht a).2 ha)
   | «match» p branches =>
       simp only [BC.Statement.typeVars] at ht
@@ -192,7 +199,7 @@ theorem observe_block (δ σ ρ : BC.Subst) (b : BC.Block)
       · exact observe_block δ σ ρ b (fun a ha => (ht a).2 ha)
 termination_by sizeOf b
 
-theorem observe_litBranches (δ σ ρ : BC.Subst) (bs : List (Literal × BC.Block))
+theorem observe_litBranches (δ σ ρ : BC.Subst) (bs : List (BC.Literal.Val × BC.Block))
     (ht : ∀ a ∈ BC.Statement.typeVarsLitBranches bs,
       ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
     BC.Statement.substLitBranches eraseLifetimes
@@ -297,7 +304,7 @@ theorem call_body_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2
+    hwf.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmem : a ∈ f_d.typeVars := List.mem_toFinset.mp (hscope ha)
   rw [finite_type_eq (δ := Δ.layoutSubst) hlenτ hty a hmem]
 

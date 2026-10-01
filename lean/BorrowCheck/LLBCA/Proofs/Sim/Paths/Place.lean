@@ -16,6 +16,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
   | base hp hv =>
       intro nv
       exact ⟨nv, .base hp rfl⟩
+  | ifThenElse hv hp hi ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .ifThenElse hv hp rfl hw⟩
   | var hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv

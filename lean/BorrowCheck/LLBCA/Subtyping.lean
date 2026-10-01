@@ -27,9 +27,11 @@ def subtypeSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
   typst "jshared_type" [true, true, true, true, true]]
 inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.Value → Prop where
   /-- SharedSubtype-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value} {lv : Literal},
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+      {lv : Literal} {τ_lit : BC.Literal.Ty},
       v = .lit lv →
-      τ = lv.toType →
+      τ = .lit τ_lit →
+      BC.SharedSubtype D Δ.toBC Γ (.lit lv.toBC) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -345,6 +347,38 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       (hlen : vs.length = μs.length) →
       (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
       SharedSubtypeVT D Δ Γ v τ
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v : Value} {τ : BC.Value} {s : SymbolId} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
+      v = .symbolic s v_lit →
+      τ = .lit τ_lit →
+      SharedSubtypeVT D Δ Γ (.lit v_lit) (.lit τ_lit) →
+      SharedSubtypeVT D Δ Γ v τ
+  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v : Value} {τ : BC.Value} {s : SymbolId} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
+      v = .symbolic s v_lit →
+      τ = .symbolic s τ_lit →
+      SharedSubtypeVT D Δ Γ (.lit v_lit) (.lit τ_lit) →
+      SharedSubtypeVT D Δ Γ v τ
+  | ifThenElseTrue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {source v : Value} {target τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
+      source = .ifThenElse s true v τ →
+      target = .ifThenElse s τ'₀ τ'₁ →
+      SharedSubtypeVT D Δ Γ v τ'₀ →
+      BC.SharedSubtype D Δ.toBC Γ τ τ'₁ →
+      SharedSubtypeVT D Δ Γ source target
+  | ifThenElseFalse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {source v : Value} {target τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
+      source = .ifThenElse s false v τ →
+      target = .ifThenElse s τ'₀ τ'₁ →
+      BC.SharedSubtype D Δ.toBC Γ τ τ'₀ →
+      SharedSubtypeVT D Δ Γ v τ'₁ →
+      SharedSubtypeVT D Δ Γ source target
+  | ifThenElseElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {source v : Value} {τ τ' : BC.Value} {s : SymbolId} {b : Bool},
+      source = .ifThenElse s b v τ →
+      SharedSubtypeVT D Δ Γ v τ' →
+      BC.SharedSubtype D Δ.toBC Γ τ τ' →
+      SharedSubtypeVT D Δ Γ source τ'
 
 /-- Loan set used at step `i` of `subtypedValSequence`.
     This explicit form lets the mutually inductive subtyping rule state the
@@ -374,6 +408,11 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v₀ v₁ →
       Subtype D Δ Γ Α (Λ ∪ v₀.loanSet) v₁ v₂ →
       Subtype D Δ Γ Α Λ v₀ v₂
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {lit : BC.Literal.Val},
+      v = .lit ⟨true, lit⟩ →
+      v' = .lit ⟨false, lit⟩ →
+      Subtype D Δ Γ Α Λ v v'
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
@@ -736,6 +775,31 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
             -- mutual block.
             BC.Subtype D Δ.toBC Γ Α vs'[k].toBC τf[k]) →
       Subtype D Δ Γ Α Λ v v'
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit : Literal},
+      v = .symbolic s v_lit →
+      v' = .lit v_lit →
+      Subtype D Δ Γ Α Λ v v'
+  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit v'_lit : Literal},
+      v = .symbolic s v_lit →
+      v' = .symbolic s v'_lit →
+      Subtype D Δ Γ Α Λ (.lit v_lit) (.lit v'_lit) →
+      Subtype D Δ Γ Α Λ v v'
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {source target v v' : Value} {s : SymbolId} {b : Bool}
+      {τ τ' : BC.Value},
+      source = .ifThenElse s b v τ →
+      target = .ifThenElse s b v' τ' →
+      Subtype D Δ Γ Α Λ v v' →
+      BC.Subtype D Δ.toBC Γ Α τ τ' →
+      Subtype D Δ Γ Α Λ source target
+  | ifThenElseElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Subtype D Δ Γ Α Λ v v' →
+      BC.Subtype D Δ.toBC Γ Α τ v'.toBC →
+      Subtype D Δ Γ Α Λ source v'
 
 /-- Forgettability of an LLBC^α value, `Γ, Α ⊢_inside v ≤ ⊥`. The structural judgement
     mirrors BC forgettability: `inside` records whether the current position is inside a
@@ -929,6 +993,16 @@ inductive Forgettable :
           BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
       Forgettable D Δ Γ Α inside v
+  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {inside : Bool} {v : Value} {s : SymbolId} {v_lit : Literal},
+      v = .symbolic s v_lit →
+      Forgettable D Δ Γ Α inside v
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {inside : Bool} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Forgettable D Δ Γ Α inside v →
+      BC.Forgettable D Δ.toBC Γ Α inside τ →
+      Forgettable D Δ Γ Α inside source
 
 end
 
@@ -957,6 +1031,7 @@ attribute [typst "ogetd" [true, true] false] Option.getD
 attribute [typst "iffprop" [true, true] false] Iff
 
 attribute [docRule "Trans"] Subtype.transRule
+attribute [docRule "Literal-Value"] Subtype.literalValue
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Subtype.deadMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Subtype.cyclicMutBorrow
@@ -990,6 +1065,10 @@ attribute [docRule "FakeMutableLoan-Right"] Subtype.fakeMutLoanRight
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Adt"] Subtype.adt
+attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
+attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
+attribute [docRule "IfThenElse"] Subtype.ifThenElse
+attribute [docRule "IfThenElse-Elim"] Subtype.ifThenElseElim
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
@@ -1012,6 +1091,8 @@ attribute [docRule "Bottom"] Forgettable.bot
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "Adt"] Forgettable.adt
+attribute [docRule "Symbolic"] Forgettable.symbolic
+attribute [docRule "IfThenElse"] Forgettable.ifThenElse
 attribute [docRule "Literal"] SharedSubtypeVT.lit
 attribute [docRule "Var"] SharedSubtypeVT.var
 attribute [docRule "MutableBorrow"] SharedSubtypeVT.mutBorrow
@@ -1050,6 +1131,11 @@ attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtypeVT.mutBorrowDeadRigh
 attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtypeVT.shrBorrowDeadRight
 attribute [docRule "Adt"] SharedSubtypeVT.adt
 attribute [docRule "Cons"] SharedSubtypeVT.cons
+attribute [docRule "Symbolic-Elim"] SharedSubtypeVT.symbolicElim
+attribute [docRule "SymbolicSubtype"] SharedSubtypeVT.symbolicSubtype
+attribute [docRule "IfThenElse-True"] SharedSubtypeVT.ifThenElseTrue
+attribute [docRule "IfThenElse-False"] SharedSubtypeVT.ifThenElseFalse
+attribute [docRule "IfThenElse-Elim"] SharedSubtypeVT.ifThenElseElim
 
 end BorrowCheck.LLBCA
 

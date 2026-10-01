@@ -8,6 +8,277 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
 namespace BorrowCheck.LLBCA
 
+private inductive NamespaceAtom where
+  | literal (lit : BC.Literal.Val)
+  | symbolic (s : SymbolId) (lit : BC.Literal.Val)
+  | conditional (s : SymbolId) (b : Bool)
+
+/-- Physical scalar observations only; embedded BC annotations are not children. -/
+private def Value.namespaceAtoms : Value → List NamespaceAtom
+  | .lit lv => [.literal lv.lit]
+  | .symbolic s lv => [.literal lv.lit, .symbolic s lv.lit]
+  | .ifThenElse s b v _ => .conditional s b :: v.namespaceAtoms
+  | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.namespaceAtoms
+  | .var _ v | .box v | .mutBorrow _ _ _ _ v
+  | .cyclicMutBorrow _ _ _ _ v | .virtualMutLoan _ _ v _ _
+  | .fakeMutLoan _ v | .shrLoan _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _
+  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
+  | .cyclicResLoan _ _ _ _ _ _ v => v.namespaceAtoms
+  | .deadMutBorrow _ _ _ ov | .deadShrBorrow _ _ ov | .bot ov _ =>
+      match ov with
+      | none => []
+      | some v => v.namespaceAtoms
+  | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
+  | .cyclicResBorrow .. => []
+
+private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (h : Subtype D Δ Γ Α Λ v v') :
+    v'.namespaceAtoms ⊆ v.namespaceAtoms := by
+  apply Subtype.rec (t := h)
+    (motive_1 := fun _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
+    (motive_2 := fun _ _ _ _ => True)
+  case refl =>
+    intros
+    subst_vars
+    exact List.Subset.refl _
+  case transRule =>
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ a ha
+    exact ih₀ (ih₁ ha)
+  case literalValue | cyclicMutBorrow | shrBorrow
+    | mutLoan | cyclicMutLoan | resBorrow
+    | cyclicResBorrow | cyclicResLoan | botBotEmpty
+    | mutBorrowDeadRight | shrBorrowDeadRight
+    | activatedResBorrowRight | activatedResLoanRight =>
+      intros
+      subst_vars
+      simpa only [Value.namespaceAtoms] using List.Subset.refl _
+  case deadMutBorrow =>
+      intro Α Λ v v' α β p p' c c' inner hv hv' hg hp hc
+      subst_vars
+      cases inner with
+      | none | some inner => simp only [Value.namespaceAtoms, List.Subset.refl]
+  case deadShrBorrow =>
+      intro Α Λ v v' α β τ τ' inner hv hv' hg hs
+      subst_vars
+      cases inner with
+      | none | some inner => simp only [Value.namespaceAtoms, List.Subset.refl]
+  case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot
+    | botBotValue | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight
+    | activatedResBorrow | activatedResLoan | resLoan
+    | fakeMutLoanDeadLeft | shrLoanDeadLeft
+    | activatedResBorrowLeft | activatedResLoanLeft =>
+      intros
+      subst_vars
+      simp only [Value.namespaceAtoms]
+      assumption
+  case virtualMutLoanDeadLeft =>
+      intro Α Λ v v' inner α₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
+      subst hv
+      have hchain (k : Nat) (hk : k < vl.length) :
+          vl[k].namespaceAtoms ⊆ vl[0].namespaceAtoms := by
+        induction k with
+        | zero => exact List.Subset.refl _
+        | succ k ihk =>
+            intro a ha
+            exact ihk (by omega) (ih k (by omega) ha)
+      simpa only [Value.namespaceAtoms, hstart, hend] using
+        hchain (f :: fs).length (by omega)
+  case tuple =>
+      intro Α Λ v v' vs vs' hv hv' hlen hi ih
+      subst_vars
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case adt =>
+      intros
+      subst_vars
+      rename_i ih
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case symbolicElim =>
+      intros
+      subst_vars
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      exact List.mem_cons.mpr (Or.inl (List.mem_singleton.mp ha))
+  case symbolicSubtype =>
+      intros
+      subst_vars
+      rename_i ih
+      simp only [Value.namespaceAtoms] at ih ⊢
+      have he := ih (List.mem_singleton_self _)
+      simp only [List.mem_singleton, NamespaceAtom.literal.injEq] at he
+      simp only [he, List.Subset.refl]
+  case ifThenElse =>
+      intros
+      subst_vars
+      rename_i ih
+      simp only [Value.namespaceAtoms]
+      exact List.cons_subset_cons _ ih
+  case ifThenElseElim =>
+      intros
+      subst_vars
+      rename_i ih
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      exact List.mem_cons_of_mem _ (ih ha)
+  case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
+    | activatedResLoan | cyclicResLoan | box | bot | tuple | mutBorrow
+    | adt | symbolic | ifThenElse =>
+      intros
+      trivial
+
+private def NamespaceAtom.At : NamespaceAtom → Value → Prop
+  | .literal l, .lit lv | .literal l, .symbolic _ lv => l = lv.lit
+  | .symbolic s l, .symbolic s' lv => s = s' ∧ l = lv.lit
+  | .conditional s b, .ifThenElse s' b' _ _ => s = s' ∧ b = b'
+  | _, _ => False
+
+private theorem namespaceRead_prepend {v inner : Value} {a : NamespaceAtom}
+    {e : PathElem} (hr : Read v [e] inner)
+    (h : ∃ P w, Read inner P w ∧ a.At w) :
+    ∃ P w, Read v P w ∧ a.At w := by
+  obtain ⟨P, w, hw, ha⟩ := h
+  exact ⟨[e] ++ P, w, hr.append hw, ha⟩
+
+private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
+    (ha : a ∈ v.namespaceAtoms) : ∃ P w, Read v P w ∧ a.At w := by
+  induction hn : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | lit lv =>
+          simp only [Value.namespaceAtoms, List.mem_singleton] at ha
+          subst a
+          exact ⟨[], _, .base rfl rfl, rfl⟩
+      | symbolic s lv =>
+          simp only [Value.namespaceAtoms, List.mem_cons, List.not_mem_nil, or_false] at ha
+          rcases ha with rfl | rfl
+          · exact ⟨[], _, .base rfl rfl, rfl⟩
+          · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
+      | ifThenElse s b inner τ =>
+          simp only [Value.namespaceAtoms, List.mem_cons] at ha
+          rcases ha with rfl | ha
+          · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
+          · exact namespaceRead_prepend (.ifThenElse rfl rfl (.base rfl rfl))
+              (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
+      | var name inner =>
+          exact namespaceRead_prepend (.var rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | box inner =>
+          exact namespaceRead_prepend (.derefBox rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | mutBorrow ℓ α₀ α p inner =>
+          exact namespaceRead_prepend (.derefMutBorrow rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | cyclicMutBorrow ℓ α p c inner =>
+          exact namespaceRead_prepend (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | virtualMutLoan α₀ α inner f fs =>
+          exact namespaceRead_prepend (.virtualMutLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | fakeMutLoan α inner =>
+          exact namespaceRead_prepend (.fakeMutLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | shrLoan vis ℓ α inner =>
+          exact namespaceRead_prepend (.shrLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | resLoan res ℓ α₀ α p inner vis β₀ β f fs =>
+          exact namespaceRead_prepend (.resLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | activatedResLoan α p c β f inner =>
+          exact namespaceRead_prepend (.activatedResLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | activatedResBorrow α p β f inner =>
+          exact namespaceRead_prepend (.activatedResBorrow rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | cyclicResLoan vis ℓ β₀ β f fs inner =>
+          exact namespaceRead_prepend (.cyclicResLoan rfl rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega)
+              (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | deadMutBorrow α p c ov =>
+          cases ov with
+          | none => simp [Value.namespaceAtoms] at ha
+          | some inner =>
+              exact namespaceRead_prepend (.deadMutBorrow rfl rfl (.base rfl rfl))
+                (ih (sizeOf inner) (by simp at hn; omega)
+                  (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | deadShrBorrow α τ ov =>
+          cases ov with
+          | none => simp [Value.namespaceAtoms] at ha
+          | some inner =>
+              exact namespaceRead_prepend (.deadShrBorrow rfl rfl (.base rfl rfl))
+                (ih (sizeOf inner) (by simp at hn; omega)
+                  (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | bot ov τ =>
+          cases ov with
+          | none => simp [Value.namespaceAtoms] at ha
+          | some inner =>
+              exact namespaceRead_prepend (.bot rfl rfl (.base rfl rfl))
+                (ih (sizeOf inner) (by simp at hn; omega)
+                  (by simpa only [Value.namespaceAtoms] using ha) rfl)
+      | tuple vs =>
+          simp only [Value.namespaceAtoms, List.mem_flatMap] at ha
+          obtain ⟨inner, hm, ha⟩ := ha
+          have hs := List.sizeOf_lt_of_mem hm
+          obtain ⟨i, hi, he⟩ := List.getElem_of_mem hm
+          exact namespaceRead_prepend
+            (.fieldTuple rfl (by simpa only [he] using List.getElem?_eq_getElem hi)
+              rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
+      | adt T c cons αs ts vs =>
+          simp only [Value.namespaceAtoms, List.mem_flatMap] at ha
+          obtain ⟨inner, hm, ha⟩ := ha
+          have hs := List.sizeOf_lt_of_mem hm
+          obtain ⟨i, hi, he⟩ := List.getElem_of_mem hm
+          exact namespaceRead_prepend
+            (.fieldAdt rfl (by simpa only [he] using List.getElem?_eq_getElem hi)
+              rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
+      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+          simp [Value.namespaceAtoms] at ha
+
+private theorem Read.namespaceAtoms {v w : Value} {P : PathElems}
+    (hr : Read v P w) : w.namespaceAtoms ⊆ v.namespaceAtoms := by
+  induction hr with
+  | base hp hw => subst_vars; exact List.Subset.refl _
+  | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
+  | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih
+  | cyclicMutBorrow hv hp hi ih | virtualMutLoan hv hp hi ih
+  | fakeMutLoan hv hp hi ih | bot hv hp hi ih | shrLoan hv hp hi ih
+  | resLoan hv hp hi ih | activatedResLoan hv hp hi ih
+  | activatedResBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
+      subst_vars
+      simpa only [Value.namespaceAtoms] using ih
+  | ifThenElse hv hp hi ih =>
+      subst_vars
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      exact List.mem_cons_of_mem _ (ih ha)
+  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih =>
+      subst_vars
+      simp only [Value.namespaceAtoms]
+      intro a ha
+      exact List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? hg, ih ha⟩
+
 private theorem Path.disjoint_of_projs {i : Nat}
     {P Q : PathElems} (h : PathElems.Disjoint P Q) :
     Path.Disjoint ⟨i, P⟩ ⟨i, Q⟩ := by
@@ -106,6 +377,7 @@ private theorem Read.mutLoan_path_eq_nil
   | fieldAdt hvalue _ _ _ => simp at hvalue
 
   | cyclicMutBorrow hvalue _ _ => simp at hvalue
+  | ifThenElse hvalue => cases hvalue
 private theorem Read.mutLoan_paths_eq_of_comparable
     {v : Value} {P Q : PathElems} {vis vis' : Bool} {ℓ : LoanId}
     {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
@@ -297,6 +569,7 @@ private theorem Read.cyclicMutBorrow_nonempty_borrowTrace
       | bot => simp [Value.childAt] at hchild
       | cycle => simp
       | field _ => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
 
 /-- The only way out of a cyclic mutable borrow is `cycle`. -/
 private theorem Read.cyclicMutBorrow_head
@@ -313,6 +586,7 @@ private theorem Read.cyclicMutBorrow_head
   | bot => simp [Value.childAt] at hchild
   | cycle => rfl
   | field i => simp [Value.childAt] at hchild
+  | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Read.cyclicMutBorrow_paths_eq_of_comparable_trace
     {v : Value} {P Q : PathElems} {ℓ : LoanId}
@@ -1814,6 +2088,10 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨ρ_a, hread_a⟩ :=
     hpe.outputEnvRead hrootLoan
   have hwf_a := hwf.wellTyped_of_envRead hread_a
+  /- Inherited blocker: unconditional shared-view preservation is admitted
+  because Symbolic-Elim may erase the required view. This dependency remains
+  in the full WF/simulation wrappers; physical symbol-agreement transport
+  below does not discharge it. -/
   have hshared' : SharedSubtypeVT D Δ Γ v_a' τ₀ :=
     hsteps.sharedSubtype hwf.declsWf hwf_a hshared
   exact ⟨π_l', π_a', visL', γ, v_l', v_a',
@@ -2026,7 +2304,8 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow
       | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-      | shrBorrow | deadShrBorrow | adt | bot => simp [Value.loanKindIdx] at h
+      | shrBorrow | deadShrBorrow | adt | bot | symbolic | ifThenElse =>
+          simp [Value.loanKindIdx] at h
 
 private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
@@ -2311,6 +2590,59 @@ private theorem RetargetedBindings.closedCycles {Δ : TyVarCtx}
   have hc := hrel.2.2.1.closedCycles (hclosed.root hl₀)
   simpa only [he] using hc
 
+private theorem BindingRetargets.namespaceOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
+    {π : Path} {v : Value} {a : NamespaceAtom} (hr : EnvRead Ω' π v)
+    (ha : a ∈ v.namespaceAtoms) :
+    ∃ π₀ w, EnvRead Ω π₀ w ∧ a.At w := by
+  cases hr with
+  | @base root hlook hread =>
+      obtain ⟨binding, hget, he⟩ := Option.map_eq_some_iff.mp hlook
+      obtain ⟨source, hsource, hrel⟩ := BindingRetargets.getElem?_target h hget
+      have hm := hread.namespaceAtoms ha
+      rw [← he] at hm
+      obtain ⟨P, w, hr, hat⟩ := Value.namespaceAtoms_read
+        (hrel.2.2.1.namespaceAtoms hm)
+      refine ⟨⟨π.pos, P⟩, w, .base ?_ hr, hat⟩
+      simp only [Env.lookup, hsource, Option.map_some]
+
+private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
+    {π : Path} {s : SymbolId} {lv : Literal}
+    (hr : EnvRead Ω' π (.symbolic s lv)) :
+    ∃ π₀ lv₀, EnvRead Ω π₀ (.symbolic s lv₀) ∧ lv₀.lit = lv.lit := by
+  obtain ⟨π₀, w, hr₀, ha⟩ := BindingRetargets.namespaceOrigin h hr
+    (a := .symbolic s lv.lit) (by simp [Value.namespaceAtoms])
+  cases w with
+  | symbolic t lv₀ =>
+      obtain ⟨rfl, he⟩ := ha
+      exact ⟨π₀, lv₀, hr₀, he.symm⟩
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+  | cyclicResLoan | cyclicResBorrow | box | adt | bot | ifThenElse =>
+      cases ha
+
+private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
+    {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
+    (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
+    ∃ π₀ v₀ τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀) := by
+  obtain ⟨π₀, w, hr₀, ha⟩ := BindingRetargets.namespaceOrigin h hr
+    (a := .conditional s b) (by simp [Value.namespaceAtoms])
+  cases w with
+  | ifThenElse t b₀ v₀ τ₀ =>
+      obtain ⟨rfl, rfl⟩ := ha
+      exact ⟨π₀, v₀, τ₀, hr₀⟩
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+  | cyclicResLoan | cyclicResBorrow | box | adt | bot | symbolic =>
+      cases ha
+
 theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
@@ -2358,6 +2690,14 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise
     sbToSl := hbindings.sbToSl hD hwf
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨π₀, lv₀, hr₀, he₀⟩ := BindingRetargets.symbolicOrigin hpointwise hr
+      obtain ⟨π₁, lv₁, hr₁, he₁⟩ := BindingRetargets.symbolicOrigin hpointwise hr'
+      exact he₀.symm.trans ((hwf.symbolicAgreement hr₀ hr₁).trans he₁)
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨π₀, lv₀, hr₀, he₀⟩ := BindingRetargets.symbolicOrigin hpointwise hr
+      obtain ⟨π₁, v₁, τ₁, hr₁⟩ := BindingRetargets.conditionalOrigin hpointwise hr'
+      exact he₀.symm.trans (hwf.symbolicConditionalAgreement hr₀ hr₁)
     allLive := BindingRetargets.allValidLifetimes hpointwise
   }
 

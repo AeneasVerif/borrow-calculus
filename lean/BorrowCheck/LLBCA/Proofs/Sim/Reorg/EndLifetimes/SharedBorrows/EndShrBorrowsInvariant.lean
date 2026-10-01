@@ -63,6 +63,10 @@ theorem Value.Frozen.endHardShrBorrows_eq
         intro v hsize hfrozen
         cases v with
         | lit _ => rfl
+        | symbolic => rfl
+        | ifThenElse s b child τ =>
+            simp only [Value.endHardShrBorrows]
+            rw [ih (by simp_all; omega) hfrozen.1]
         | resBorrow | cyclicResBorrow => rfl
         | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
             simp only [Value.endHardShrBorrows]
@@ -190,6 +194,20 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
       generalizing v Α allowDead with
   | h n ih =>
     cases v with
+    | symbolic => exact ⟨hwf, .refl rfl, .refl hwf.to_allowDead⟩
+    | ifThenElse s b child τ =>
+        have hc := ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 rfl
+        have ht : (Value.ifThenElse s b (child.endHardShrBorrows Ξ) τ).WellFormed
+            D Δ Γ Α allowDead :=
+          ⟨hc.wellFormed, hwf.2.1, hc.shared.compatType hD hwf.2.2⟩
+        refine ⟨ht, ?_, hc.shared.ifThenElse hD s b τ hwf.to_allowDead ht.to_allowDead⟩
+        cases b with
+        | false =>
+            simpa only [Value.endHardShrBorrows, Value.toBC, Bool.false_eq_true, if_false] using
+              BC.Subtype.ifThenElse rfl rfl (.refl rfl) hc.subtypeBack
+        | true =>
+            simpa only [Value.endHardShrBorrows, Value.toBC, if_true] using
+              BC.Subtype.ifThenElse rfl rfl hc.subtypeBack (.refl rfl)
     | resBorrow | cyclicResBorrow =>
         exact ⟨hwf, .refl rfl, Value.SharedTransform.refl hwf.to_allowDead⟩
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>

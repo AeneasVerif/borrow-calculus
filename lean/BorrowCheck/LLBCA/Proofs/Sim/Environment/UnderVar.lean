@@ -38,6 +38,16 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P w) : w.toBC.WellFormed D BC.TyVarCtx.empty := by
   induction hr generalizing π with
   | base hp he => subst_vars; exact hw
+  | @ifThenElse source inner out s b τ Q P hv hp hi ih =>
+      subst_vars
+      have hchild := henv.append (.ifThenElse rfl rfl (.base rfl rfl))
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed] at hw
+          exact ih hchild hw.2.2
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed] at hw
+          exact ih hchild hw.2.1
   | var hv hp hi ih =>
       subst_vars
       simp [Value.toBC, BC.TyVarCtx.empty] at hw
@@ -178,7 +188,8 @@ theorem Read.var_ancestor {v w : Value} {P : PathElems}
       exact ⟨Q, R, name, payload, hp, hi, rfl⟩
   | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow =>
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow
+  | symbolic | ifThenElse =>
       simp [Value.childAt] at hc
 
 theorem EnvRead.var_ancestor {Ω : Env} {π : Path} {v : Value}
@@ -430,7 +441,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
         | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
         | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
-        | bot hs | fieldTuple hs | fieldAdt hs => cases hs
+        | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs
       exact ⟨ρ, name, (hw.read_disjoint hd).mpr hv⟩
   apply h.of_var_payloads hsource htarget
   · intro ρ name payload hv
@@ -452,7 +463,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
       | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
       | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
       | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
-      | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht => cases ht
+      | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
   · exact source_transfer
 
 theorem Env.WellFormed.envRead_frozen_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -505,7 +516,7 @@ theorem Write.varPayloads_eq_of_no_var {v w old new : Value} {P : PathElems}
   | fakeMutLoan hv hp ht hi ih | shrLoan hv hp ht hi ih
   | resLoan hv hp ht hi ih | cyclicResLoan hv hp ht hi ih
   | activatedResLoan hv hp ht hi ih | activatedResBorrow hv hp ht hi ih
-  | bot hv hp ht hi ih =>
+  | bot hv hp ht hi ih | ifThenElse hv hp ht hi ih =>
       subst_vars
       simp only [Call.varPayloads]
       exact ih (hr.after_child rfl) (fun hm => hn (List.mem_cons_of_mem _ hm)) he
@@ -670,7 +681,7 @@ theorem EnvWrite.varPayload_mem_cases {Ω Ω' : Env} {π : Path} {new : Value}
     | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
     | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
     | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
-    | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht => cases ht
+    | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem EnvRead.varPayloads_mem {Ω : Env} {π : Path} {v payload : Value}
     (hr : EnvRead Ω π v) (hm : payload ∈ Call.varPayloads v) :
@@ -710,7 +721,7 @@ theorem EnvWrite.varPayloads_preserved_or_removed {Ω Ω' : Env} {π : Path}
       | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
-      | bot hs | fieldTuple hs | fieldAdt hs => cases hs
+      | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs
     exact .inl (((hw.read_disjoint hd).mpr hv).varPayloads_mem
       (by simp only [Call.varPayloads]; exact List.mem_cons_self ..))
 

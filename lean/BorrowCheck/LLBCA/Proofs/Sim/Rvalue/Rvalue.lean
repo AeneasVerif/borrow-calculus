@@ -14,6 +14,13 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftGe)
 
+/-- Proof-side literal type notation, including transparent singleton views. -/
+abbrev Literal.toType (lv : Literal) : BC.Value := .lit lv.toBC
+
+theorem Literal.toType_eq_toBC (lv : Literal) :
+    lv.toType = (Value.lit lv).toBC := by
+  simp only [Literal.toType, Value.toBC]
+
 /-- The value held at the head of a simulation environment is well formed at
     `Α = ∅` and `allowDead = false`, and all its lifetimes are live in the
     *same* `Γ`, so it can never be a mutable loan hidden from the BC view;
@@ -85,7 +92,8 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       simp only [reduceCtorEq] at *
   case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot
+      | symbolic | ifThenElseTrue | ifThenElseFalse =>
       intros
       simp only [reduceCtorEq] at *
 
@@ -115,6 +123,50 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit lv]) hclosed
 
+private theorem simInvariant_cons_opaque_lit {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (lv : BC.Literal.Val) (h : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.SimInvariant D Δ Γ [.lit ⟨false, lv⟩] Ω := by
+  obtain ⟨Ω', v, he, hi, hΩ, ht⟩ := opLit_sim_held (lv := lv) h
+  cases he with
+  | lit ho hv henv =>
+      cases ho
+      subst hv
+      simp only [Env.consAnonList_nil] at henv
+      subst Ω'
+      exact hi
+  | literalValue ho hv henv =>
+      cases ho
+      subst hv
+      simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType,
+        BC.Value.lit.injEq] at ht
+      cases lv with
+      | bool | u32 | i32 => simp [BC.Literal.Val.ty] at ht
+  | move ho | copy ho | tuple ho | cons ho => cases ho
+
+private theorem literal_bool_of_type {lv : Literal}
+    (h : lv.toType = BC.Value.lit .bool) :
+    ∃ b, lv = ⟨false, .bool b⟩ := by
+  cases lv with
+  | mk transparent raw =>
+      cases transparent with
+      | true => simp [Literal.toType, Literal.toBC] at h
+      | false =>
+          cases raw with
+          | bool b => exact ⟨b, rfl⟩
+          | u32 | i32 => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
+
+private theorem literal_u32_of_type {lv : Literal}
+    (h : lv.toType = BC.Value.lit .u32) :
+    ∃ n, lv = ⟨false, .u32 n⟩ := by
+  cases lv with
+  | mk transparent raw =>
+      cases transparent with
+      | true => simp [Literal.toType, Literal.toBC] at h
+      | false =>
+          cases raw with
+          | u32 n => exact ⟨n, rfl⟩
+          | bool | i32 => simp [Literal.toType, Literal.toBC, BC.Literal.Val.ty] at h
+
 theorem rvOp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (h : OpSim D Δ Γ Ω o τ Ω_r') :
@@ -132,24 +184,10 @@ theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   obtain ⟨lv, hv, hty⟩ :=
     hinv'.head_lit_inv hto
   subst hv
-  obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
-    cases lv with
-    | bool b => exact ⟨b, rfl⟩
-    | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
-    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', hacyc'⟩ := hinv'
-  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω' := by
-    simpa [Env.consAnonList] using
-      wf_tail_loanFree hwf (by simp [Value.loans])
-  refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl,
-    ?_, hΩ, (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
-    Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
-      hacyc'.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
-  · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ rfl (by trivial) (by trivial)
-  · exact Env.ClosedCycles.consAnon (w := Value.lit (.bool (!b)))
-      hclosed'.tail_consAnonList Value.ClosedCycles.lit
+  obtain ⟨b, rfl⟩ := literal_bool_of_type hty
+  exact ⟨Ω', .lit ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he rfl,
+    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv'), hΩ,
+    by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
 
 theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
@@ -162,11 +200,7 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨lv₁, hv₁, hty₁⟩ :=
     hinv₁.head_lit_inv hto₁
   subst hv₁
-  obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
-    cases lv₁ with
-    | u32 n => exact ⟨n, rfl⟩
-    | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
-    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
+  obtain ⟨n, rfl⟩ := literal_u32_of_type hty₁
   have hinv₁' := simInvariant_tail_lit hinv₁
   rw [← hΩ₁] at ho₂
   obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
@@ -174,25 +208,10 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨lv₂, hv₂, hty₂⟩ :=
     hinv₂.head_lit_inv hto₂
   subst hv₂
-  obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
-    cases lv₂ with
-    | u32 m => exact ⟨m, rfl⟩
-    | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
-    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
-  obtain ⟨⟨hwf₂, hanon₂, hfrozen₂⟩, hclosed₂, hacyc₂⟩ := hinv₂
-  have hwfΩ₂ : Env.WellFormedAndLive D Δ Γ Ω₂ := by
-    simpa [Env.consAnonList] using
-      wf_tail_loanFree hwf₂ (by simp [Value.loans])
-  refine ⟨Ω₂, .lit (.u32 (n + m)),
-    EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂,
-    (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
-  refine ⟨⟨?_, hanon₂, hfrozen₂⟩, ?_,
-    Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
-      hacyc₂.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
-  · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ₂ rfl (by trivial) (by trivial)
-  · exact Env.ClosedCycles.consAnon (w := Value.lit (.u32 (n + m)))
-      hclosed₂.tail_consAnonList Value.ClosedCycles.lit
+  obtain ⟨m, rfl⟩ := literal_u32_of_type hty₂
+  exact ⟨Ω₂, .lit ⟨false, .u32 (n + m)⟩, EvalRv.u32Add rfl he₁ he₂ rfl,
+    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
+    by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
 
 theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}

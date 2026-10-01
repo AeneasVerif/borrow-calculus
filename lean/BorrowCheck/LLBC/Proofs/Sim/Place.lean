@@ -28,7 +28,7 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hP
       subst hw
       simp [Value.pathToLLBC]
-  | var hv hP hr ih =>
+  | var hv hP hr ih | ifThenElse hv hP hr ih =>
       subst hv
       subst hP
       simpa only [List.cons_append, Value.pathToLLBC] using ih

@@ -21,13 +21,13 @@ theorem EnvRead.resBorrow_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
   by_cases hp : Path.IsPrefix π_l π_b
   · obtain ⟨P, hπ, hr⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hborrow hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     exact .inr ⟨P, hπ, hr⟩
   · refine .inl ⟨hp, ?_⟩
     intro hrev
     have he := (hborrow.leaf_prefix_eq hloan hrev
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
 
 theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -330,7 +330,7 @@ theorem Env.resBorrow_activation_noHardShr {D : BC.DeclCtx} {Δ : TyVarCtx}
       (inner := .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l)
       hr (by intro he; cases he) (by intro he; cases he)
     have he := hi.activation_leaf_eq (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     cases he
   apply hwBorrow.activation_noHardShr hn₁
   intro Q k projs a₀ initial α t hr
@@ -341,13 +341,13 @@ theorem Env.resBorrow_activation_noHardShr {D : BC.DeclCtx} {Δ : TyVarCtx}
     | true =>
         rcases hr.single_child (Value.single_child_of_equations (e := .loan)
             (inner := .mutBorrow ℓ β₀ β_b f_b returned)
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
           ⟨hQ, he⟩ | ⟨R, hQ, hi⟩
         · cases he
         · exact ⟨R, hi⟩
   obtain ⟨R, hi⟩ := hinner
   rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
     ⟨hR, he⟩ | ⟨S, hR, hs⟩
   · cases he
   · obtain ⟨S₀, β, t₀, hs₀, ht, hle, hsub⟩ := hlinks.sharedBorrowOrigins.read hs
@@ -381,13 +381,13 @@ theorem Env.resBorrow_cyclic_noHardShr {Γ : BC.LftCtx} {Ω Ω' : Env}
         | true =>
             rcases hs.single_child (Value.single_child_of_equations (e := .loan)
                 (inner := .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-                (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+                (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
               ⟨hS, he⟩ | ⟨T, hS, hi⟩
             · cases he
             · exact ⟨T, hi⟩
       obtain ⟨T, hi⟩ := hinner
       have he := hi.activation_leaf_eq (by
-          intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+          intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       cases he
     · exact (hw.shrBorrow_not_ancestor hn).elim
   have hloanSafe : ∀ {R}, Read
@@ -395,7 +395,7 @@ theorem Env.resBorrow_cyclic_noHardShr {Γ : BC.LftCtx} {Ω Ω' : Env}
       (.shrBorrow k projs a₀ initial α t) → BC.LftLive Γ a₀ := by
     intro R hr
     rcases hr.single_child (Value.single_child_of_equations (e := .loan) (inner := cut)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hs⟩
     · cases he
     · exact hcutSafe hs

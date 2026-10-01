@@ -44,7 +44,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | symbolic | ifThenElse =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 /-! ### Values that can never be the source of a dependency edge -/
@@ -73,7 +73,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   induction hcopy with
   | activatedResLoanSkip hv hi ih
   | activatedResBorrowSkip hv hi ih => exact ih
-  | lit hv hout =>
+  | lit hv hout | symbolic hv hout =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread
@@ -125,6 +125,21 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | deadMutBorrowSkip hv _ ih => exact ih
   | deadShrBorrowSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
+  | ifThenElse hv hout hc hbc ih =>
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | ifThenElse he hQ hi =>
+          cases he
+          exact ih hi
+      | var he | derefBox he | derefMutBorrow he | deadMutBorrow he
+      | deadShrBorrow he | cyclicMutBorrow he | virtualMutLoan he
+      | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
+      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
+          cases he
 
 /-! ### Structural transports of the invariant -/
 
@@ -316,6 +331,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | shrLoan hv _ _ => simp at hv
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv
+  | ifThenElse hv => cases hv
 
 private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
     {Pi : PathElems} {τ_v : BC.Value}

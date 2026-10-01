@@ -15,7 +15,7 @@ open BorrowCheck.BC (Proj Projs)
 /-! ### Path projections
 
 LLBC^α has its *own* category of path projections `Π^α`: it repeats BC's four productions and
-adds three of its own (`bot`, `var`, `cycle`). BC paths are injected into it by `ι`
+adds four of its own (`bot`, `var`, `cycle`, `ifThenElse`). BC paths are injected into it by `ι`
 (`PathElem.toLLBCA` below); there is no map in the other direction, because BC *produces*
 paths and LLBC^α *consumes* them. -/
 
@@ -29,6 +29,8 @@ inductive PathElem where
   /-- Dive into a cyclic mutable borrow. -/
   | cycle : PathElem
   | field : Nat → PathElem
+  /-- Dive into a conditional's concrete payload. -/
+  | ifThenElse : PathElem
   deriving DecidableEq, Inhabited
 
 abbrev PathElems := List PathElem
@@ -43,7 +45,7 @@ instance : HAppend Path PathElems Path where
   hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
 
 /-- `ι` on a single projection: every BC projection has an identically named LLBC^α
-    counterpart. `bot`, `var` and `cycle` are not in the image, which is why a BC path can
+    counterpart. `bot`, `var`, `cycle`, and `ifThenElse` are not in the image, so a BC path can
     never mention them. -/
 def _root_.BorrowCheck.BC.PathElem.toLLBCA : BC.PathElem → PathElem
   | .deref => .deref
@@ -177,6 +179,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .field f :: Pi →
       Read υ_f Pi v' →
       Read v projs v'
+  | ifThenElse : ∀ {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value}
+      {projs Pi : PathElems},
+      source = .ifThenElse s b v τ →
+      projs = .ifThenElse :: Pi →
+      Read v Pi v' →
+      Read source projs v'
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
 inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
@@ -304,6 +312,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .adt T n cons αs? τs (υs.set f υ') →
       Write υ_f Pi v_n υ' →
       Write v projs v_n out
+  | ifThenElse : ∀ {source v_n target v v' : Value} {s : SymbolId} {b : Bool}
+      {τ : BC.Value} {projs Pi : PathElems},
+      source = .ifThenElse s b v τ →
+      projs = .ifThenElse :: Pi →
+      target = .ifThenElse s b v' τ →
+      Write v Pi v_n v' →
+      Write source projs v_n target
 
 @[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
 inductive EnvWrite (Ω : Env) (π : Path) (v_n : Value) (Ω' : Env) : Prop where
@@ -597,6 +612,7 @@ attribute [typst "pbot"] PathElem.bot
 attribute [typst "pvar"] PathElem.var
 attribute [typst "pcycle"] PathElem.cycle
 attribute [typst "pfield" [true] false] PathElem.field
+attribute [typst "pif"] PathElem.ifThenElse
 attribute [typst "tpath"] Path.mk
 attribute [typst "pinj" [true] false] _root_.BorrowCheck.BC.PathElem.toLLBCA
 attribute [typst "pinj" [true] false] _root_.BorrowCheck.BC.PathElems.toLLBCA
@@ -619,6 +635,7 @@ attribute [docRule "ActivatedReservedLoan"] Read.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] Read.cyclicResLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
+attribute [docRule "IfThenElse"] Read.ifThenElse
 attribute [docRule "Base"] EnvWrite.base
 attribute [docRule "Empty"] Write.base
 attribute [docRule "Var"] Write.var
@@ -637,6 +654,7 @@ attribute [docRule "ActivatedReservedLoan"] Write.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] Write.cyclicResLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
+attribute [docRule "IfThenElse"] Write.ifThenElse
 attribute [docRule "Base"] OuterSharedLoans.base
 attribute [docRule "Deref-Box"] OuterSharedLoans.derefBox
 attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan

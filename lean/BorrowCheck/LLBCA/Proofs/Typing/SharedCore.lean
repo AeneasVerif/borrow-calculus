@@ -7,9 +7,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 namespace BorrowCheck.LLBCA
 
 /-- The strongest local shared view: initial lifetimes and base promises,
-    with transparent retained values and actual constructor information. -/
+    with transparent retained values and actual constructor information.
+    Symbolic identities and conditional guards/bits/alternatives are retained. -/
 def Value.sharedCore : Value → BC.Value
-  | .lit l => l.toType
+  | .lit l => .lit l.toBC
   | .var a _ => .var a
   | .tuple vs => .tuple (vs.map Value.sharedCore)
   | .box c => .box c.sharedCore
@@ -30,6 +31,9 @@ def Value.sharedCore : Value → BC.Value
   | .adt T n _ _ args vs => .cons T n args (vs.map Value.sharedCore)
   | .bot none τ => .bot τ
   | .bot (some c) _ => c.sharedCore
+  | .symbolic s l => .symbolic s l.toBC
+  | .ifThenElse s b c τ =>
+      if b then .ifThenElse s c.sharedCore τ else .ifThenElse s τ c.sharedCore
 termination_by v => sizeOf v
 
 theorem Value.sharedCore_toBC
@@ -37,7 +41,7 @@ theorem Value.sharedCore_toBC
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ v.sharedCore v.toBC := by
   cases v with
-  | lit | var | cyclicMutBorrow =>
+  | lit | var | cyclicMutBorrow | symbolic =>
       simp only [Value.sharedCore, Value.toBC]
       exact .refl rfl
   | box c =>
@@ -201,6 +205,15 @@ theorem Value.sharedCore_toBC
           simp only [Value.sharedCore, Value.toBC]
           have hi := child.sharedCore_toBC hD hw.2.2.1
           exact .bot rfl rfl ((hi.toCompat_target hD hw.2.2.1.toBC).trans hw.2.1)
+  | ifThenElse s b child τ =>
+      have hi := child.sharedCore_toBC hD hw.1
+      cases b with
+      | false =>
+          simp only [Value.sharedCore, Value.toBC, Bool.false_eq_true, if_false]
+          exact .ifThenElse rfl rfl (.refl rfl) hi
+      | true =>
+          simp only [Value.sharedCore, Value.toBC, if_true]
+          exact .ifThenElse rfl rfl hi (.refl rfl)
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -218,10 +231,10 @@ theorem SharedSubtypeVT.sharedCore
     (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ) :
     BC.SharedSubtype D Δ.toBC Γ v.sharedCore τ := by
   induction h generalizing Γ₀ Α allow with
-  | lit hv ht =>
+  | lit hv ht hsub =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .refl rfl
+      exact hsub
   | var hv ht =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -398,6 +411,35 @@ theorem SharedSubtypeVT.sharedCore
       simp only [List.length_map] at hiv
       simpa only [List.getElem_map] using
         ih i hiv (Values.WellFormed.get hw.2.1 i hiv) hΓ
+  | symbolicElim hv ht hs ih =>
+      subst hv; subst ht
+      simp only [Value.sharedCore]
+      have hi := ih (Α := Α) (allow := allow) (by trivial) hΓ
+      simp only [Value.sharedCore] at hi
+      exact .transRule (.symbolicElim rfl rfl) hi
+  | symbolicSubtype hv ht hs ih =>
+      subst hv; subst ht
+      simp only [Value.sharedCore]
+      have hi := ih (Α := Α) (allow := allow) (by trivial) hΓ
+      simp only [Value.sharedCore] at hi
+      exact .symbolicSubtype rfl rfl hi
+  | ifThenElseTrue hv ht hs hBC ih =>
+      subst hv; subst ht
+      simp only [Value.sharedCore, if_true]
+      exact .ifThenElse rfl rfl (ih hw.1 hΓ) hBC
+  | ifThenElseFalse hv ht hBC hs ih =>
+      subst hv; subst ht
+      simp only [Value.sharedCore, Bool.false_eq_true, if_false]
+      exact .ifThenElse rfl rfl hBC (ih hw.1 hΓ)
+  | @ifThenElseElim Γ source inner τ τ' s b hv hs hBC ih =>
+      subst hv
+      cases b with
+      | false =>
+          simp only [Value.sharedCore, Bool.false_eq_true, if_false]
+          exact .ifThenElseElim rfl hBC (ih hw.1 hΓ)
+      | true =>
+          simp only [Value.sharedCore, if_true]
+          exact .ifThenElseElim rfl (ih hw.1 hΓ) hBC
 
 theorem Value.sharedCore_shared
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)
@@ -406,7 +448,7 @@ theorem Value.sharedCore_shared
   cases v with
   | lit l =>
       simp only [Value.sharedCore]
-      exact .lit rfl rfl
+      exact .lit rfl rfl (.refl rfl)
   | var a child =>
       simp only [Value.sharedCore]
       obtain ⟨τ, ht, hrest⟩ := hw
@@ -486,6 +528,18 @@ theorem Value.sharedCore_shared
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
+  | symbolic s l =>
+      simp only [Value.sharedCore]
+      exact .symbolicSubtype rfl rfl (.lit rfl rfl (.refl rfl))
+  | ifThenElse s b child τ =>
+      have hi := child.sharedCore_shared D Δ Γ hw.1
+      cases b with
+      | false =>
+          simp only [Value.sharedCore, Bool.false_eq_true, if_false]
+          exact .ifThenElseFalse rfl rfl (.refl rfl) hi
+      | true =>
+          simp only [Value.sharedCore, if_true]
+          exact .ifThenElseTrue rfl rfl hi (.refl rfl)
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -508,9 +562,7 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.sharedCore.AllValidLifetimes Γ := by
   rw [Value.sharedCore.eq_def]
   cases v with
-  | lit l =>
-      cases l with
-      | u32 | bool | i32 => trivial
+  | lit | symbolic => trivial
   | var => trivial
   | box child => exact child.sharedCore_allLive h
   | tuple vs =>
@@ -552,6 +604,15 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       cases child with
       | none => trivial
       | some child => exact child.sharedCore_allLive h
+  | ifThenElse s b child τ =>
+      have hi := child.sharedCore_allLive h.1
+      cases b with
+      | false =>
+          simp only [Bool.false_eq_true, if_false, BC.Value.AllValidLifetimes]
+          exact ⟨h.2, hi⟩
+      | true =>
+          simp only [if_true, BC.Value.AllValidLifetimes]
+          exact ⟨hi, h.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals

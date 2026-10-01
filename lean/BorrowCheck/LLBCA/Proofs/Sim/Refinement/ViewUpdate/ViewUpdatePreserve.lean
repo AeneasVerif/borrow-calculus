@@ -20,6 +20,9 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hnew : new.WellFormed D Δ Γ (Value.alphaAt Α source P)) :
     target.WellFormed D Δ Γ Α := by
   induction hwrite generalizing Α with
+  | ifThenElse hv hP hout hi ih =>
+      subst_vars
+      exact ⟨ih hsource.1 htarget.1 hnew, htarget.2⟩
   | resLoan hv hP hout hi ih =>
       subst_vars
       exact ⟨htarget.1, htarget.2.1, htarget.2.2.1,
@@ -88,6 +91,7 @@ private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
     (hP : P ≠ []) :
     ∃ old, source = .mutBorrow ℓ α₀ α τ_p old := by
   cases hwrite with
+  | ifThenElse hv hp hout hi => cases hout
   | base hp hout => exact (hP hp).elim
   | derefMutBorrow hv hp hout hinner =>
       injection hout
@@ -113,6 +117,7 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
     (hwrite : Write source P new (.shrBorrow ℓ P_b α₀ τ₀ α τ))
     (hP : P ≠ []) : False := by
   cases hwrite with
+  | ifThenElse hv hp hout hi => cases hout
   | base hp hout => exact hP hp
   | var hv hp hout hinner
   | resLoan hv hp hout hinner | activatedResLoan hv hp hout hinner
@@ -197,6 +202,17 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ (Γ : LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   induction hwrite generalizing old with
+  | @ifThenElse source new target inner inner' s b τ P Q hv hP hout hi ih =>
+      subst_vars
+      intro Γ Α
+      have hb := ih (hread.after_step rfl) hback Γ Α
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+            BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) hb
+      | true =>
+          simpa only [Value.toBC, if_true] using
+            BC.Subtype.ifThenElse (s := s) rfl rfl hb (.refl rfl)
   | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Γ Α
@@ -417,7 +433,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | @derefBox source inner old P Q hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -430,7 +446,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | @derefMutBorrow source inner old P Q ℓ α₀ α τ_p hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -449,7 +465,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | @shrLoan source inner old P Q vis ℓ α hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -470,7 +486,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | fakeMutLoan hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -483,7 +499,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
-      | fieldAdt => grind
+      | fieldAdt | ifThenElse => grind
   | @virtualBottom source inner old P Q τ hv hP hr ih =>
       subst_vars
       cases hwrite with
@@ -504,7 +520,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-      | fieldTuple | fieldAdt => grind
+      | fieldTuple | fieldAdt | ifThenElse => grind
   | @fieldTuple source inner old vs i P Q hv hget hP hr ih =>
       subst_vars
       cases hwrite with
@@ -525,7 +541,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldAdt => grind
+      | fieldAdt | ifThenElse => grind
   | @fieldAdt source inner old T n cons αs τs vs i P Q hv hget hP hr ih =>
       subst_vars
       cases hwrite with
@@ -577,7 +593,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
-      | fieldTuple => grind
+      | fieldTuple | ifThenElse => grind
 
 /-- A physical write below a named root assembles a complete binding retarget,
     retaining the chosen replacement's strict local WF and actual linkage. -/

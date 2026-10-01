@@ -31,6 +31,11 @@ theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
   intro τ
   induction τ using BC.Value.induct with
   | lit l => intro h; simp only [BC.Value.substLifetimes]
+  | symbolic s l => intro h; simp only [BC.Value.substLifetimes]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      simp only [BC.Value.substLifetimes, ih₀ h.1, ih₁ h.2]
   | var a => intro h; simp only [BC.Value.substLifetimes]
   | tuple τs ih =>
       intro h
@@ -104,6 +109,9 @@ theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetim
   intro τ
   induction τ using BC.Value.induct with
   | lit l => simp only [BC.Value.subst, BC.Value.substLifetimes]
+  | symbolic s l => simp only [BC.Value.subst, BC.Value.substLifetimes]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.subst, BC.Value.substLifetimes, ih₀, ih₁]
   | var a => simp only [BC.Value.subst, BC.Value.substLifetimes, hT, hvars]
   | tuple τs ih =>
       simp only [BC.Value.subst, BC.Value.substLifetimes, List.map_map]

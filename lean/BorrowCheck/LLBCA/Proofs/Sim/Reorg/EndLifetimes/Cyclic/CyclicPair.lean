@@ -79,6 +79,7 @@ private theorem Read.cyclicMutLoan_nil_cyc
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
 
 /-- A cyclic mutable borrow has exactly one child, reached through `cycle`. -/
 theorem Read.cyclicMutBorrow_child
@@ -94,6 +95,7 @@ theorem Read.cyclicMutBorrow_child
   | loan => simp [Value.childAt] at hchild
   | bot => simp [Value.childAt] at hchild
   | field i => simp [Value.childAt] at hchild
+  | ifThenElse => simp [Value.childAt] at hchild
   | cycle =>
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
@@ -220,6 +222,10 @@ private theorem Write.leaf_not_ancestor {source target new : Value} {P : PathEle
     (hn : P ≠ []) (hleaf : ∀ e, target.childAt e = none)
     (hw : Write source P new target) : False := by
   cases hw with
+  | ifThenElse hs hp ht hi =>
+      subst target
+      have h := hleaf .ifThenElse
+      cases h
   | base hp ht => exact hn hp
   | var hs hp ht hi =>
       subst target
@@ -286,6 +292,44 @@ theorem Env.cyclicPair_reservedLeafOrigin {r : Value}
   · exact (hml he).elim
   · exact ⟨π₀, hr₀, hp⟩
   · exact (hw₀.leaf_not_ancestor hn hleaf).elim
+
+private theorem Env.cyclicPair_symbolicOrigin
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
+    (hwi : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
+    {π : Path} {s : SymbolId} {lv : Literal} (hr : EnvRead Ω₁ π (.symbolic s lv)) :
+    ∃ π₀, EnvRead Ω π₀ (.symbolic s lv) := by
+  have leaf (e : PathElem) : (Value.symbolic s lv).childAt e = none := by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+  obtain ⟨π₀, hs, hp⟩ := Env.cyclicPair_reservedLeafOrigin hb hwi hw
+    (by simp) (by simp) leaf hr
+  exact ⟨π₀, hs⟩
+
+private theorem Env.cyclicPair_conditionalOrigin
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
+    (hwi : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
+    {π : Path} {s : SymbolId} {b : Bool} {child : Value} {other : BC.Value}
+    (hr : EnvRead Ω₁ π (.ifThenElse s b child other)) :
+    ∃ π₀ old, EnvRead Ω π₀ (.ifThenElse s b old other) := by
+  rcases Env.cyclicPair_read_cases hb hwi hw hr with
+    ⟨_, he⟩ | ⟨_, he⟩ | ⟨π₀, hs, hp⟩ | ⟨π₀, old, new, P, hs, hn, hw₀, hp⟩
+  · cases he
+  · cases he
+  · exact ⟨π₀, child, hs⟩
+  · cases hw₀ with
+    | base hP ht => exact (hn hP).elim
+    | ifThenElse hsource hP ht hi =>
+        cases ht
+        subst old
+        exact ⟨π₀, _, hs⟩
+    | var hv hP ht | derefBox hv hP ht | derefMutBorrow hv hP ht
+    | deadMutBorrow hv hP ht | cyclicMutBorrow hv hP ht | deadShrBorrow hv hP ht
+    | virtualMutLoan hv hP ht | fakeMutLoan hv hP ht | shrLoan hv hP ht | bot hv hP ht
+    | resLoan hv hP ht | cyclicResLoan hv hP ht | activatedResLoan hv hP ht
+    | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht =>
+        cases ht
 
 /-- A shared borrow of `Ω₁` is a shared borrow of `Ω`, unchanged. -/
 private theorem Env.cyclicPair_shrBorrowOrigin
@@ -415,6 +459,7 @@ private theorem Read.mutLoan_nil_cyc
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
 
 /-- Transport of a read *strictly inside* the ended borrow. Away from the
     rewritten leaf the value is untouched; on a strict ancestor of the leaf it
@@ -1003,12 +1048,12 @@ theorem Env.cyclicPair_borrowUnique
     · obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin hborrow hwriteInner hwrite
         (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | bot | loan | cycle | field => rfl) hread
+          | var | deref | bot | loan | cycle | field | ifThenElse => rfl) hread
       exact ⟨π₀, _, hr₀, rfl, hp⟩
     · obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin hborrow hwriteInner hwrite
         (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | bot | loan | cycle | field => rfl) hread
+          | var | deref | bot | loan | cycle | field | ifThenElse => rfl) hread
       exact ⟨π₀, _, hr₀, rfl, hp⟩
   intro π π' ℓ' u u' hread hread' hid hid'
   obtain ⟨π₀, u₀, hsource, hid₀, hrel⟩ := pullback hread hid
@@ -1047,6 +1092,7 @@ private theorem Write.shrLoan_target_inner
       target = .shrLoan vis' ℓ' β inner' ∧
       Write inner R new inner' := by
   cases hwrite with
+  | ifThenElse hv => cases hv
   | base hQ hout => exact (hS hQ).elim
   | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | var hv _ _ _ => cases hv
@@ -1079,6 +1125,7 @@ private theorem Read.shrLoan_child
   | bot => simp [Value.childAt] at hchild
   | cycle => simp [Value.childAt] at hchild
   | field i => simp [Value.childAt] at hchild
+  | ifThenElse => simp [Value.childAt] at hchild
   | loan =>
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
@@ -1111,6 +1158,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       hcompat.toShape
     exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | ifThenElseElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1246,6 +1295,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       hcompat.toShape
     exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | ifThenElseElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1714,6 +1765,14 @@ theorem Env.cyclicPairCreated
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨π₀, hs⟩ := Env.cyclicPair_symbolicOrigin hborrow hwriteInner hwrite hr
+      obtain ⟨π₁, hs'⟩ := Env.cyclicPair_symbolicOrigin hborrow hwriteInner hwrite hr'
+      exact hwf.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨π₀, hs⟩ := Env.cyclicPair_symbolicOrigin hborrow hwriteInner hwrite hr
+      obtain ⟨π₁, old, hs'⟩ := Env.cyclicPair_conditionalOrigin hborrow hwriteInner hwrite hr'
+      exact hwf.symbolicConditionalAgreement hs hs'
     rlToRb := by
       intro π res_r vis_r k a₀ b₀ b a p f ts current hr
       obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
@@ -1722,14 +1781,14 @@ theorem Env.cyclicPairCreated
       obtain ⟨π_rb', hb'⟩ := Env.cyclicPair_reservedLeafTarget
         hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | loan | bot | cycle | field => rfl)
+          | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
       exact ⟨π_rb', res_b, a_b, b_b, p_b, f_b, ts_b, hb', hpb, hfb⟩
     rbToRl := by
       intro π res_b k a₀ a b₀ b p f ts hr
       obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin
         hborrow hwriteInner hwrite (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | loan | bot | cycle | field => rfl) hr
+          | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hr
       obtain ⟨π_rl, res_r, vis_r, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hwf.rbToRl hr₀
       obtain ⟨π_rl', c', hl'⟩ := Env.cyclicPair_reservedShellTarget
         (s := .loan res_r k a₀ a_l p_l vis_r b₀ b_l f_l ts_l)
@@ -1743,7 +1802,7 @@ theorem Env.cyclicPairCreated
       obtain ⟨π_rb', hb'⟩ := Env.cyclicPair_reservedLeafTarget
         hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | loan | bot | cycle | field => rfl)
+          | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
       obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hr₀
       have hπ := Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan
@@ -1757,7 +1816,7 @@ theorem Env.cyclicPairCreated
       obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin
         hborrow hwriteInner hwrite (by simp) (by simp) (fun e => by
           cases e with
-          | var | deref | loan | bot | cycle | field => rfl) hr
+          | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hr
       obtain ⟨π_rl, vis_r, b_l, f_l, ts_l, current, hl, ht, hf⟩ := hwf.crbToCrl hr₀
       obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hl

@@ -116,7 +116,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       (by simp) (by simp) (by
         intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl) hb'
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hb'
     exact hs.rlRbCompat hl₀ hb₀
   · intro π_l π_b' vis' k b₀ b₁ b b' f f' p ts ts' c hl' hb'
     obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
@@ -125,7 +125,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       (by simp) (by simp) (by
         intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl) hb'
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hb'
     exact hs.crlCrbCompat hl₀ hb₀
 
 end BorrowCheck.LLBCA

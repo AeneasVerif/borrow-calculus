@@ -381,6 +381,8 @@ theorem SharedSubtypeVT.tuple_fields
     ∃ hlen : values.length = types.length,
       ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+      simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
       simp_all only [reduceCtorEq]
@@ -460,6 +462,8 @@ theorem SharedSubtypeVT.cons_fields
       ∃ hlen : values.length = types.length,
         ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+      simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
       simp_all only [reduceCtorEq]

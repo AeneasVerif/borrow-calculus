@@ -82,6 +82,12 @@
 /// int32 literal type
 #let ti32 = kw("i32")
 
+/// Symbolic literal and conditional type; sans-serif distinguishes type syntax.
+#let tsymb(s, t) = $#s : #t$
+#let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
+#let expandsymb(s, b, t) = $#kw("expand_symb") (#s, #b, #t)$
+#let symbof(t) = $#kw("symbols") (#t)$
+
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$
 
@@ -405,6 +411,8 @@
 /// "dive into a virtual bottom" projection
 #let pbot = $arrow.b_(bot)$
 
+#let pif = $arrow.b_(sans("if"))$
+
 /// "dive into a type-variable wrapper" projection
 #let pvar = $arrow.b_"var"$
 
@@ -539,7 +547,14 @@
 #let tlit(l) = $#l$
 
 /// Current-frame conversion from LLBCα to BC.
-#let tobc(value) = $#value.#kw("toBC")$
+#let tobc(value, sigma: none) = {
+  if sigma == none {
+    $#value.#kw("toBC")$
+  } else {
+    $#value.#kw("toBC")_#sigma$
+  }
+}
+#let tobcWithSymbols(sigma, value) = tobc(value, sigma: sigma)
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -649,6 +664,9 @@
 
 #let avbox(v) = $#kw("Box") #v$
 
+#let avliteral(transparent, v) = $#kw("Literal") thin #transparent thin #v$
+#let avite(s, b, v, t) = $sans("if") thin #s : #b thin (#v, #t)$
+
 #let avcons(v) = $#kw("Cons") (#v)$
 
 #let avbot(v, t) = $bot\(#v, #t\)$
@@ -738,7 +756,7 @@
 
 #let vcur(l) = $#box[#raw("cur")$(#l)$]$
 
-#let vty(v) = $#box[#raw("type_of")$(#v)$]$
+#let vty(v, t) = $#v : #t$
 
 #let strip_shared_loans_v(v) = $#box[#raw("strip_shared_loans")$(#v)$]$
 

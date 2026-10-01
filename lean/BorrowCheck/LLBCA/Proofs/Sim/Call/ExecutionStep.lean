@@ -42,6 +42,7 @@ theorem call_realization_step
   | «continue» he => exact absurd (hShape.symm.trans he) (by simp)
   | free he => exact absurd (hShape.symm.trans he) (by simp)
   | switch he => exact absurd (hShape.symm.trans he) (by simp)
+  | switchSymbolic he => exact absurd (hShape.symm.trans he) (by simp)
   | matchCons he => exact absurd (hShape.symm.trans he) (by simp)
   | matchAdt he => exact absurd (hShape.symm.trans he) (by simp)
   | loop he => exact absurd (hShape.symm.trans he) (by simp)

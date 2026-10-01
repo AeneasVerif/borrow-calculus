@@ -26,7 +26,7 @@ private theorem Read.activation_borrow_payload {res_b : Bool} {α β : Option Li
   | false => exact ⟨Q, rfl, hr⟩
   | true =>
       rcases hr.single_child (Value.single_child_of_equations (e := .loan) (inner := inner)
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
         ⟨hQ, he⟩ | ⟨R, hQ, hi⟩
       · exact (hn he.symm).elim
       · exact ⟨R, hQ, hi⟩
@@ -102,11 +102,11 @@ theorem Env.activateReserved_mutLoan_origin
     · obtain ⟨S, hR, hi⟩ := ho.activation_loan_payload
         (by intro he; cases he) (by intro he; cases he)
       exact .inl (hi.activation_leaf_value (by
-        intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     · exact (hw.mutLoan_not_ancestor hn).elim
   · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · cases he
     · obtain ⟨S₀, visible₀, a₁, suffix₀, hsource, hbranch, hle, hsub⟩ :=
@@ -125,7 +125,7 @@ theorem Env.activateReserved_mutBorrow_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, b, promise', value', ht, htrace, hge, htype, hsteps⟩ := hlinks.mutBorrowTargets.read hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise', value',
@@ -135,7 +135,7 @@ theorem Env.activateReserved_mutBorrow_target
     have hn : ¬ Path.IsPrefix π_b π := by
       intro hpre
       have he := (hb₁.leaf_prefix_eq hrMiddle hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     obtain ⟨last, hrLast⟩ := hwBorrow.mutBorrowTarget_outside hrMiddle hn
     exact ⟨π, a, promise, last, hrLast, .refl rfl⟩
@@ -170,7 +170,7 @@ private theorem Env.activateReserved_midBorrow_origin
   · obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload
       (by intro he; cases he) (by intro he; cases he)
     have he := (hi.activation_leaf_value (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · obtain ⟨before, rfl⟩ := hw.mutBorrow_ancestor hn
     exact ⟨before, hs⟩
@@ -189,7 +189,7 @@ theorem Env.activateReserved_mutBorrow_origin
     exact .inr ⟨π, a, promise, before, ho, .refl rfl⟩
   · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · exact .inl he.symm
     · obtain ⟨S₀, b, promise₀, value₀, ho, htype⟩ := hlinks.mutBorrow_origin_typed hr
@@ -208,7 +208,7 @@ theorem Env.activateReserved_mutLoan_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', a', suffix', ht, hbranch, hle, hsub⟩ := hlinks.mutLoanTargets.read hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', a', suffix',
@@ -216,19 +216,19 @@ theorem Env.activateReserved_mutLoan_target
   · have hback : ¬ Path.IsPrefix π π_l := by
       intro hpre
       have he := (hr.leaf_prefix_eq hloan hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     have hm := (hwLoan.read_disjoint ⟨hp, hback⟩).mpr hr
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn : ¬ Path.IsPrefix π_b π := by
       intro hpre
       have he := (hb₁.leaf_prefix_eq hm hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     have hn' : ¬ Path.IsPrefix π π_b := by
       intro hpre
       have he := (hm.leaf_prefix_eq hb₁ hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     exact ⟨π, visible, a, suffix, (hwBorrow.read_disjoint ⟨hn, hn'⟩).mpr hm⟩
 
@@ -261,12 +261,12 @@ theorem Env.activateReserved_cml_origin
     · obtain ⟨S, hR, hi⟩ := ho.activation_loan_payload
         (by intro he; cases he) (by intro he; cases he)
       have he := (hi.activation_leaf_value (by
-        intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     · exact (hw.cyclicMutLoan_not_ancestor hn).elim
   · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · cases he
     · obtain ⟨S₀, visible₀, a₀, suffix₀, ho, htrace⟩ := hlinks.cyclicLinks.loanOrigin hr
@@ -282,7 +282,7 @@ theorem Env.activateReserved_cml_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', a', suffix', ht, htrace⟩ := hlinks.cyclicLinks.loanTarget hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), visible', a', suffix',
@@ -290,19 +290,19 @@ theorem Env.activateReserved_cml_target
   · have hback : ¬ Path.IsPrefix π π_l := by
       intro hpre
       have he := (hr.leaf_prefix_eq hloan hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     have hm := (hwLoan.read_disjoint ⟨hp, hback⟩).mpr hr
     have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hn : ¬ Path.IsPrefix π_b π := by
       intro hpre
       have he := (hb₁.leaf_prefix_eq hm hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     have hn' : ¬ Path.IsPrefix π π_b := by
       intro hpre
       have he := (hm.leaf_prefix_eq hb₁ hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     exact ⟨π, visible, a, suffix, (hwBorrow.read_disjoint ⟨hn, hn'⟩).mpr hm⟩
 
@@ -340,7 +340,7 @@ private theorem Env.activateReserved_midCmb_origin
   · obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload
       (by intro he; cases he) (by intro he; cases he)
     have he := (hi.activation_leaf_value (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · have hi := EnvRead.inside_from_prefix hs hloan hπ
     obtain ⟨before, rfl, htype⟩ := hw.cmb_source_typed hn hi (.refl activation_loan_toBC)
@@ -359,7 +359,7 @@ theorem Env.activateReserved_cmb_origin
     exact ⟨π, a, promise, stored, before, ho, htype⟩
   · obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload (by intro he; cases he)
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · cases he
     · obtain ⟨S₀, a₀, promise₀, stored₀, ho, htrace⟩ := hlinks.cyclicLinks.borrowOrigin hr
@@ -381,7 +381,7 @@ theorem Env.activateReserved_cmb_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, a', promise', stored', ht, htrace⟩ := hlinks.cyclicLinks.borrowTarget hi
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), a', promise', stored', value,
@@ -392,7 +392,7 @@ theorem Env.activateReserved_cmb_target
     have hn : ¬ Path.IsPrefix π_b π := by
       intro hpre
       have he := (hb₁.leaf_prefix_eq hm hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       cases he
     obtain ⟨last, ht, htype⟩ := hwBorrow.cmb_target_outside (.refl (activation_borrow_toBC hreturn)) hb₁ hm hn
     exact ⟨π, a, promise, stored, last, ht, .transRule htype htype₀⟩
@@ -445,7 +445,7 @@ private theorem Env.activateReserved_midReserved_origin
       cases hd
     obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hd)
     have he := (hi.activation_leaf_value (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst value
     cases hd
   · have hi := EnvRead.inside_from_prefix hs hloan hπ
@@ -515,7 +515,7 @@ theorem Env.activateReserved_reserved_origin
       cases hd
     obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload hv
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · subst value
       cases hd
@@ -561,7 +561,7 @@ theorem Env.activateReserved_reserved_target
       exact hne rfl
     obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hv
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hv
     obtain ⟨R, value', d', ht, hd', hrel, htrace⟩ :=
       Value.reservedRecords_target hlinks.reservedRecords hi hd
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), value', d',
@@ -574,7 +574,7 @@ theorem Env.activateReserved_reserved_target
     have hn : ¬ Path.IsPrefix π_b π := by
       intro hpre
       have he := (hb₁.leaf_prefix_eq hm hpre
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
       subst middle
       cases hd₁
       exact hne hid
@@ -615,7 +615,7 @@ private theorem Env.activateReserved_midOwnedBorrow_origin
       cases hid
     obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid)
     have he := (hi.activation_leaf_value (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst value
     cases hid
   · refine ⟨old, hs, (hw.ownedBorrowId_eq_of_nonempty hn).trans hid, ?_⟩
@@ -643,7 +643,7 @@ private theorem Env.activateReserved_borrow_cases
       cases hid
     obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload hv
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨rfl, he⟩ | ⟨S, hR, hr⟩
     · subst value
       exact .inl ⟨by rw [hπ, hQ], (Option.some.inj hid).symm⟩
@@ -752,7 +752,7 @@ private theorem Env.activateReserved_midLoan_cases
       cases hid
     obtain ⟨R, hQ, hi⟩ := hs.activation_loan_payload hv (by intro he; subst value; cases hid)
     obtain ⟨rfl, he⟩ := hi.activation_leaf_value (by
-      intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     subst value
     exact .inl ⟨by rw [hπ, hQ], (Option.some.inj hid).symm⟩
   · refine .inr ⟨old, hs, (hw.ownedLoanId_eq_of_nonempty hn).trans hid, ?_⟩
@@ -783,7 +783,7 @@ private theorem Env.activateReserved_loan_cases
       cases hid
     obtain ⟨R, hQ, hi⟩ := hs.activation_borrow_payload hv
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hR, he⟩ | ⟨S, hR, hr⟩
     · subst value
       cases hid

@@ -2,10 +2,219 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.NoHardShrBorrow
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+namespace RootEndTransformCounterexample
+
+private theorem leaf_read {v out : Value} {P : PathElems}
+    (hleaf : ∀ e, v.childAt e = none) (hr : Read v P out) : out = v := by
+  cases P with
+  | nil => exact hr.det (.base rfl rfl)
+  | cons e P =>
+      obtain ⟨c, hc, hi⟩ := Read.cons_iff.mp hr
+      rw [hleaf] at hc
+      cases hc
+
+private theorem empty_declarations : BC.DeclCtx.empty.WellFormed := by
+  simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
+
+private theorem literal_symbolic_shared {Γ : BC.LftCtx} {τ : BC.Value}
+    (h : SharedSubtypeVT BC.DeclCtx.empty TyVarCtx.empty Γ (.lit ⟨false, .bool false⟩) τ) :
+    SharedSubtypeVT BC.DeclCtx.empty TyVarCtx.empty Γ (.symbolic ⟨0⟩ ⟨false, .bool false⟩) τ := by
+  have hcore := h.sharedCore empty_declarations (Γ₀ := Γ) (Α := ∅) (allow := true)
+    (by trivial) (BC.Ctx.Le.refl _)
+  simp only [Value.sharedCore, Literal.toBC, BC.Literal.Val.ty] at hcore
+  have hbase : SharedSubtypeVT BC.DeclCtx.empty TyVarCtx.empty Γ
+      (.symbolic ⟨0⟩ ⟨false, .bool false⟩) (.lit .bool) :=
+    .symbolicElim rfl rfl (.lit rfl rfl (.refl rfl))
+  exact SharedSubtypeVT.trans empty_declarations (Γwf := Γ) (Αwf := ∅) (allowDead := true)
+    (by trivial) hbase hcore
+
+private theorem literal_symbolic_transform (Γ : BC.LftCtx) (Λ : Finset LoanId) :
+    Value.EndTransform BC.DeclCtx.empty TyVarCtx.empty Γ ∅ Λ
+      (.lit ⟨false, .bool false⟩) (.symbolic ⟨0⟩ ⟨false, .bool false⟩) := by
+  have source {Q : PathElems} {r : Value} (hr : Read (.lit ⟨false, .bool false⟩) Q r) :
+      r = .lit ⟨false, .bool false⟩ :=
+    leaf_read (by intro e; simp [Value.childAt]) hr
+  have target {Q : PathElems} {r : Value} (hr : Read (.symbolic ⟨0⟩ ⟨false, .bool false⟩) Q r) :
+      r = .symbolic ⟨0⟩ ⟨false, .bool false⟩ :=
+    leaf_read (by intro e; simp [Value.childAt]) hr
+  refine {
+    sourceWf := by trivial
+    targetWf := by trivial
+    subtypeBack := ?_
+    sharedView := fun hΓ hs => literal_symbolic_shared hs
+    placeEval := ?_
+    mutLoanTargets := ⟨?_⟩
+    mutLoanOrigins := ⟨?_⟩
+    mutBorrowTargets := ⟨?_⟩
+    mutBorrowOrigins := ⟨?_⟩
+    sharedLoanTargets := ⟨?_⟩
+    sharedLoanOriginsOrFresh := ⟨?_⟩
+    sharedBorrowOrigins := ⟨?_⟩
+    cyclicLinks := ⟨?_, ?_, ?_, ?_⟩
+    reservedRecords := ?_
+    sharedLoanUnique := ?_
+    borrowEdgeOrigin := ?_ }
+  · simp only [Value.toBC]
+    exact .symbolicElim rfl rfl
+  · intro Ω π π_out P capa out hp hcap
+    cases hp with
+    | base hP hout =>
+        subst out
+        exact ⟨_, π, .base hP rfl, fun hw => ⟨⟨∅, by trivial⟩, literal_symbolic_shared⟩⟩
+    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+    | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
+    | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
+    | enterVirtualBottom hv | enterActivatedResBorrow hv | cyclicResBorrow hv
+    | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+  · intro Q vis ℓ a₀ a f fs hr
+    cases source hr
+  · intro Q vis ℓ a₀ a f fs hr
+    cases target hr
+  · intro Q ℓ a₀ a p c hr
+    cases source hr
+  · intro Q ℓ a₀ a p c hr
+    cases target hr
+  · intro Q vis ℓ a c hr husable
+    cases source hr
+  · intro Q vis ℓ a c hr
+    cases target hr
+  · intro Q ℓ P a₀ t₀ a t hr
+    cases target hr
+  · intro Q vis ℓ a f fs hr
+    cases source hr
+  · intro Q vis ℓ a f fs hr
+    cases target hr
+  · intro Q ℓ a p c v hr
+    cases source hr
+  · intro Q ℓ a p c v hr
+    cases target hr
+  · exact List.Forall₂.nil
+  · intro h Q Q' vis vis' ℓ a a' c c' hr hr'
+    cases target hr
+  · intro h ℓ ℓ' he
+    cases he with
+    | mutLoan hr hi => cases target hr
+    | mutBorrow hr hi => cases target hr
+
+private def sourceEnv : Env :=
+  ⟨[.binding (.named "x") (.lit ⟨false, .bool false⟩),
+    .binding (.named "y") (.symbolic ⟨0⟩ ⟨false, .bool true⟩)]⟩
+
+private theorem source_read {π : Path} {v : Value} (hr : EnvRead sourceEnv π v) :
+    v = .lit ⟨false, .bool false⟩ ∨ v = .symbolic ⟨0⟩ ⟨false, .bool true⟩ := by
+  cases hr with
+  | base hl hi =>
+      obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
+      simp only [sourceEnv, Env.bindings, List.filterMap_cons, List.filterMap_nil,
+        List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
+      rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact Or.inl (leaf_read (by intro e; simp [Value.childAt]) hi)
+      · exact Or.inr (leaf_read (by intro e; simp [Value.childAt]) hi)
+
+private theorem source_wellFormed (Γ : BC.LftCtx) :
+    Env.WellFormed BC.DeclCtx.empty TyVarCtx.empty Γ sourceEnv true := by
+  refine {
+    declsWf := empty_declarations
+    tyVarsWf := TyVarCtx.WellFormed.empty _ _
+    bindingsWf := ?_
+    mlToMb := ?_
+    mbToMl := ?_
+    cmlToCmb := ?_
+    cmbToCml := ?_
+    rlToRb := ?_
+    rbToRl := ?_
+    crlToCrb := ?_
+    crbToCrl := ?_
+    loanUnique := ?_
+    borrowUnique := ?_
+    sbToSl := ?_
+    symbolicAgreement := ?_
+    symbolicConditionalAgreement := ?_ }
+  · intro p hp
+    simp only [sourceEnv, Env.bindings, List.filterMap_cons, List.filterMap_nil,
+      List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · trivial
+    · trivial
+  · intro π vis ℓ a₀ a f fs hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π ℓ a₀ a p c hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π vis ℓ a f fs hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π ℓ b p c v hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π res vis ℓ a₀ b₀ b a p f fs c hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π res ℓ a₀ a b₀ b p f fs hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π vis ℓ b₀ b f fs c hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π ℓ b₀ b f p fs hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π π' ℓ v v' hr hr' hi hi'
+    rcases source_read hr with rfl | rfl
+    · cases hi
+    · cases hi
+  · intro π π' ℓ v v' hr hr' hi hi'
+    rcases source_read hr with rfl | rfl
+    · cases hi
+    · cases hi
+  · intro π ℓ P a₀ t₀ a t hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro π π' s lv lv' hr hr'
+    rcases source_read hr with he | he
+    · cases he
+    · cases he
+      rcases source_read hr' with he' | he'
+      · cases he'
+      · cases he'; rfl
+  · intro π π' s lv b v τ hr hr'
+    have hh := source_read hr'
+    simp only [reduceCtorEq, or_self] at hh
+
+/-- Every original RootEndTransform preservation hypothesis holds, but a new
+    physical symbol can conflict with an unchanged binding. Local target WF,
+    all old link fields, shared-view transport and place transport do not
+    constrain symbol identity/origin. -/
+theorem wellFormed_counterexample :
+    ∃ (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env),
+      Env.RootEndTransform BC.DeclCtx.empty TyVarCtx.empty (Γ.killSet Alpha)
+        Ω Ω' 0 (.named "x") (.lit ⟨false, .bool false⟩)
+        (.symbolic ⟨0⟩ ⟨false, .bool false⟩) ∧
+      Env.WellFormed BC.DeclCtx.empty TyVarCtx.empty (Γ.killSet Alpha) Ω true ∧
+      Ω.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      ¬ Env.WellFormed BC.DeclCtx.empty TyVarCtx.empty (Γ.killSet Alpha) Ω' true := by
+  refine ⟨BC.LftCtx.empty, ∅, sourceEnv,
+    sourceEnv.update 0 (.symbolic ⟨0⟩ ⟨false, .bool false⟩),
+    ⟨rfl, rfl, literal_symbolic_transform _ _⟩, source_wellFormed _, ?_, ?_⟩
+  · intro π ℓ P a₀ t₀ a t hr
+    have hh := source_read hr
+    simp only [reduceCtorEq, or_self] at hh
+  · intro hw
+    have h₀ : EnvRead (sourceEnv.update 0 (.symbolic ⟨0⟩ ⟨false, .bool false⟩))
+        ⟨0, []⟩ (.symbolic ⟨0⟩ ⟨false, .bool false⟩) := .base rfl (.base rfl rfl)
+    have h₁ : EnvRead (sourceEnv.update 0 (.symbolic ⟨0⟩ ⟨false, .bool false⟩))
+        ⟨1, []⟩ (.symbolic ⟨0⟩ ⟨false, .bool true⟩) := .base rfl (.base rfl rfl)
+    have hbad := hw.symbolicAgreement h₀ h₁
+    cases hbad
+
+end RootEndTransformCounterexample
 
 private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -285,26 +494,16 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
-  declsWf := hwf.declsWf
-  tyVarsWf := hwf.tyVarsWf
-  bindingsWf := by
-    rw [h.output]
-    exact update_forall
-      (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-      h.get hwf.bindingsWf h.transform.targetWf
-  mlToMb := h.mlToMb hwf
-  mbToMl := h.mbToMl hwf
-  cmlToCmb := h.cmlToCmb hwf
-  cmbToCml := h.cmbToCml hwf
-  rlToRb := h.rlToRb hwf
-  rbToRl := h.rbToRl hwf
-  crlToCrb := h.crlToCrb hwf
-  crbToCrl := h.crbToCrl hwf
-  loanUnique := h.loanUnique hwf
-  borrowUnique := h.borrowUnique hwf
-  sbToSl := h.sbToSl hwf hnosb
-}
+    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+  /- TODO(Env.RootEndTransform.wellFormed):
+     RootEndTransformCounterexample.wellFormed_counterexample satisfies every
+     original premise. A locally well-formed literal-to-symbolic root transform
+     preserves all shared views, actual Place evaluations and all loan/borrow
+     linkage fields, but introduces ID0=false beside unchanged ID0=true.
+     The frozen EndTransform contract has no physical symbol-origin/agreement
+     obligation, so the target violates symbolicAgreement. Strengthening the
+     contract requires owner approval; no invariant is changed here. -/
+  sorry
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}

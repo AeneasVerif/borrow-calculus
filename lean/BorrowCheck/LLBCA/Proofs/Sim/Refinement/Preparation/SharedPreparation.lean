@@ -21,45 +21,46 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | box v =>
           cases e with
           | deref => exact .derefBox rfl rfl (ih h)
-          | var | loan | cycle | bot | field => cases h
+          | var | loan | cycle | bot | field | ifThenElse => cases h
       | mutBorrow ℓ α₀ α τ v =>
           cases e with
           | deref => exact .derefMutBorrow rfl rfl (ih h)
-          | var | loan | cycle | bot | field => cases h
+          | var | loan | cycle | bot | field | ifThenElse => cases h
       | shrLoan vis ℓ α v =>
           cases e with
           | loan => exact .shrLoan rfl rfl (ih h)
-          | var | deref | cycle | bot | field => cases h
+          | var | deref | cycle | bot | field | ifThenElse => cases h
       | fakeMutLoan α v =>
           cases e with
           | loan => exact .fakeMutLoan rfl rfl (ih h.2)
-          | var | deref | cycle | bot | field => cases h
+          | var | deref | cycle | bot | field | ifThenElse => cases h
       | tuple vs =>
           cases e with
           | field i =>
               obtain ⟨hi, h⟩ := h
               exact .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (ih h)
-          | var | deref | loan | cycle | bot => cases h
+          | var | deref | loan | cycle | bot | ifThenElse => cases h
       | adt T n cons αs τs vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases h
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases h
           | true =>
               cases e with
               | field i =>
                   obtain ⟨hi, h⟩ := h
                   exact .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (ih h)
-              | var | deref | loan | cycle | bot => cases h
+              | var | deref | loan | cycle | bot | ifThenElse => cases h
       | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
       | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
-      | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ =>
+      | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
+      | symbolic s lv | ifThenElse s b v τ =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases h
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases h
       | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases h
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 
 /-- A checked binding step embeds into whole-environment refinement. -/
 theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

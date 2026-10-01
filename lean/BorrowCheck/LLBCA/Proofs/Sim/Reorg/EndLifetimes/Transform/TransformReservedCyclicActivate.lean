@@ -47,7 +47,7 @@ private theorem Read.activationCyclic_origin {res vis : Bool} {ℓ : LoanId} {β
     (inner := .cyclicResLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l cut)
     hr (by intro he; subst v; exact hv rfl) (by intro he; subst v; exact hv rfl)
   rcases hi.single_child (Value.single_child_of_equations (e := .loan) (inner := cut)
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
     ⟨hP, he⟩ | ⟨R, hP, hread⟩
   · subst P
     exact .inl ⟨hQ, he.symm⟩
@@ -153,17 +153,17 @@ private theorem activationCut_origin {Q : PathElems} {v : Value}
   · cases res_b with
     | false =>
         obtain ⟨rfl, he⟩ := hs.activationLeaf (by
-          intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+          intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         exact .inl ⟨hQ, he⟩
     | true =>
         rcases hs.single_child (Value.single_child_of_equations (e := .loan)
             (inner := .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
           ⟨hR, he⟩ | ⟨S, hR, hi⟩
         · subst v
           exact (hv rfl).elim
         · obtain ⟨rfl, he⟩ := hi.activationLeaf (by
-            intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+            intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           exact .inl ⟨by simp only [hQ, hR, ↓reduceIte], he⟩
   · have hi : Read old R (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) := by
       rw [hP] at hborrow
@@ -188,7 +188,7 @@ private theorem activationCut_target {Q : PathElems} {v : Value}
   have he := hroot.det hborrow
   subst root
   exact hv (hi.activationLeaf (by
-    intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+    intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
 
 include hwrite in
 theorem Env.activateCyclic_ownLoan :
@@ -259,7 +259,7 @@ theorem Env.activateCyclic_endpoint_target {π : Path} {v : Value}
     ∃ π' after, EnvRead Ω' π' after ∧ after.activationEndpoint = v.activationEndpoint := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hnl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnl
     obtain ⟨after, ht, he⟩ := activationCut_target hborrow hcut hi hnb
     exact ⟨π_l ++ (activationCurrentPrefix res vis β_l ++ Q), after,
       hwrite.read_written.append ht.activationCyclic_wrap, he⟩
@@ -270,6 +270,8 @@ private theorem activationEndpoint_nonempty {v : Value} {side : Bool} {k : LoanI
     (hi : v.reservedSideId side = some k) : v.activationEndpoint ≠ none := by
   intro he
   cases v with
+  | symbolic | ifThenElse =>
+      simp only [Value.reservedSideId, Value.loanId, Value.mutBorrowId, ite_self, reduceCtorEq] at hi
   | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | shrLoan | resLoan
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp only [Value.activationEndpoint, reduceCtorEq] at he
   | lit | var | tuple | box | adt | bot | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow

@@ -15,6 +15,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   rw [he] at hr
   obtain ⟨mid, hpre, hrest⟩ := hr.split
   cases hrest with
+  | ifThenElse hs hp hi => cases hp
   | base hp hv => cases hp
   | var hs hp hi =>
       subst mid

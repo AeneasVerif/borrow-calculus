@@ -4,9 +4,12 @@
 *Definition ($#box[#raw("well_formed")]$):*
 A type is well formed in a type-variable context $Delta$ when every type
 variable it mentions is bound by $Delta$, the promised and current types of
-every mutable borrow are compatible, every ADT type (folded or unfolded) has
+every mutable borrow and the two branches of every conditional are compatible,
+every ADT type (folded or unfolded) has
 the proper number of arguments, and every constructor application has fields
 compatible with the types declared by the type declaration.
+#[
+  #show math.equation: set block(breakable: true)
 $
 #pwellformed($cal(D)$, $Delta$, $tau_"lit"$) &::= #kw("true") \
 #pwellformed($cal(D)$, $Delta$, $a$) &::= #tyvarcontains($Delta$, $a$) \
@@ -46,8 +49,14 @@ $
   &quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_c$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_f$) \
-#pwellformed($cal(D)$, $Delta$, $#tbot($tau$)$) &::= #pwellformed($cal(D)$, $Delta$, $tau$)
+#pwellformed($cal(D)$, $Delta$, $#tbot($tau$)$) &::= #pwellformed($cal(D)$, $Delta$, $tau$) \
+#pwellformed($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$) &::= #kw("true") \
+#pwellformed($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$)
+  &::= #jcompat($cal(D)$, $tau_0$, $tau_1$) and \
+  & quad #pwellformed($cal(D)$, $Delta$, $tau_0$)
+    and #pwellformed($cal(D)$, $Delta$, $tau_1$)
 $
+]
 
 We lift well-formedness pointwise to environments:
 $

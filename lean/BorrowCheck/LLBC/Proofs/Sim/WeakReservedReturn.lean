@@ -167,6 +167,7 @@ theorem EnvWrite.unwrap_loan_weak
       | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
       | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
       | cyclicResLoan | box | adt | bot => exact hordinary.elim
+      | symbolic | ifThenElse => exact hordinary.elim
     by_cases hp : π_l.IsPrefix π
     · obtain ⟨Q, he, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
         hr hu hp hchild hn
@@ -205,7 +206,7 @@ theorem EnvWrite.unwrap_reservedLoan_weak
     (hc : BC.Compat D (Value.cyclicResLoan vis ℓ β₀ β f ts current).toBC current.toBC) :
     Ω'.WeakWellFormed D Δ Γ :=
   hw.unwrap_loan_weak hs hr hc (hs.read hr).1
-    (by intro e; cases e with | var | deref | loan | bot | cycle | field => rfl) trivial
+    (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
 
 theorem Env.reservedReturn_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

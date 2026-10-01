@@ -98,6 +98,12 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     crbToCrl := ?_
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      exact hrel.invert_back.elim
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      exact hrel.invert_back.elim
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl

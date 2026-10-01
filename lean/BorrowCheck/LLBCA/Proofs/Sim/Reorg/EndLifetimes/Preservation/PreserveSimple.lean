@@ -44,6 +44,7 @@ private theorem bcForgettable_normalize_borrow {D Δ Γ Α inside α p c}
     (h : BC.Forgettable D Δ Γ Α inside (.mutBorrow α p c)) :
     BC.Forgettable D Δ Γ Α inside (.mutBorrow (BC.endLifetime Γ α) p c) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | mutBorrow hv hs hf =>
       cases hv
       exact .mutBorrow rfl (by simpa only [kill_normalize] using hs) hf
@@ -54,6 +55,7 @@ private theorem bcForgettable_normalize_loan {D Δ Γ Α inside α f}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan α f)) :
     BC.Forgettable D Δ Γ Α inside (.mutLoan (BC.endLifetime Γ α) f) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | mutLoan hv hf hs =>
       cases hv
       exact .mutLoan rfl hf (hs.imp_right normalize_dead.mpr)
@@ -65,6 +67,7 @@ private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside α β p 
     BC.Forgettable D Δ Γ Α inside
       (.resLoan (BC.endLifetime Γ α) p c (BC.endLifetime Γ β) f) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv hb hl =>
       cases hv
       exact .resLoan rfl (bcForgettable_normalize_borrow hb)
@@ -77,6 +80,7 @@ private theorem bcForgettable_normalize_reservedBorrow {D Δ Γ Α inside α β 
     BC.Forgettable D Δ Γ Α inside
       (.resBorrow (BC.endLifetime Γ α) p (BC.endLifetime Γ β) f) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resBorrow hv hb =>
       cases hv
       exact .resBorrow rfl (bcForgettable_normalize_borrow hb)
@@ -274,6 +278,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
+        | symbolic hv | ifThenElse hv => cases hv
         | activatedResLoan hv hm hi =>
             cases hv
             exact .activatedResLoan rfl (bcForgettable_normalize_reservedLoan hm) hi
@@ -313,6 +318,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
+        | symbolic hv | ifThenElse hv => cases hv
         | activatedResBorrow hv hm hi =>
             cases hv
             exact .activatedResBorrow rfl (bcForgettable_normalize_reservedBorrow hm) hi
@@ -346,6 +352,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
+        | symbolic hv | ifThenElse hv => cases hv
         | resLoan hv ht hc hl =>
             cases hv
             rw [BC.LftCtx.kill_eq_of_dead hd] at ht
@@ -386,6 +393,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
+        | symbolic hv | ifThenElse hv => cases hv
         | resBorrow hv hb =>
             cases hv
             apply Forgettable.resBorrow rfl
@@ -422,6 +430,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
+        | symbolic hv | ifThenElse hv => cases hv
         | cyclicResBorrow hv hb =>
             cases hv
             apply Forgettable.cyclicResBorrow rfl

@@ -16,6 +16,15 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       Ω.ClosedCycles → EnvToLLBC D Δ Ω Ω_l → EnvRead Ω π v →
       PathElem.cycle ∉ π.projs → ToLLBC D Δ v w → LLBC.Moveable Ω_l w := by
   induction hm with
+  | symbolic hv =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      exact .lit (ToLLBC.cases_iff.mp he)
+  | ifThenElse hv hm ih =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      exact ih hc hEnv (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (by simpa using hn) (ToLLBC.cases_iff.mp he)
   | lit hv =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv

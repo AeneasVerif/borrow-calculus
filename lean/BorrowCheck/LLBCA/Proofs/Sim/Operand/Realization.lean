@@ -24,9 +24,11 @@ theorem OpSimHeldWith.sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := h
   exact ⟨Ω', v, he, hi, hb, ht⟩
 
-/-- Construction choices for the three primitive operands, and preservation
-under the actual held-stack packing operations. No composite operand witness
-is assumed: the simulation builds those recursively from the BC derivation. -/
+/-- Proof-local construction choices for every primitive operand rule, including
+both opaque and singleton literal results, and preservation under the actual
+held-stack packing operations. This is not a maintained state invariant.
+No composite operand witness is assumed: the simulation builds those recursively
+from the BC derivation. -/
 structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (P : Env → Prop) : Prop where
   move : ∀ {held Ω p τ π Ω_r'},
@@ -46,6 +48,10 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.SimInvariant D Δ Γ held Ω →
     P (Env.consAnonList held Ω) →
     OpSimHeldWith D Δ Γ P held Ω (.lit lv) lv.toType Ω.toBC
+  literalValue : ∀ {held Ω lv},
+    Env.SimInvariant D Δ Γ held Ω →
+    P (Env.consAnonList held Ω) →
+    OpSimHeldWith D Δ Γ P held Ω (.lit lv) (.lit (.val lv)) Ω.toBC
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
   cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →

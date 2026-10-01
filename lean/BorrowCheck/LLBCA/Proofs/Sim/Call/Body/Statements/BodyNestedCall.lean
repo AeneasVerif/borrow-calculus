@@ -130,6 +130,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
   | «continue» he => cases he
   | free he => cases he
   | switch he => cases he
+  | switchSymbolic he => cases he
   | matchCons he => cases he
   | matchAdt he => cases he
   | loop he => cases he

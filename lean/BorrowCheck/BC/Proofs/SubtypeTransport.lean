@@ -370,6 +370,25 @@ private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
         Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
+private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}
+    {T_d : TypeDecl} {s : SymbolId} {τ₀ τ₁ : Value}
+    (h : WfVariance D shared p T_d (.ifThenElse s τ₀ τ₁)) : False := by
+  cases h with
+  | lit he => cases he
+  | var hi he hname hle => cases he
+  | tuple he hfields => cases he
+  | mutBorrow hi he hname hle hp hc => cases he
+  | shrBorrow hi he hname hle hc => cases he
+  | mutLoan hi he hname hle hc => cases he
+  | resBorrow hi hj he hα hβ hαle hβle hp hf => cases he
+  | resLoan hi hj he hα hβ hαle hβle hp hc hf => cases he
+  | shrLoanRegular hi he hname hle hc => cases he
+  | shrLoanShared he hc => cases he
+  | box he hc => cases he
+  | adt he hd hlenα hlft hlenτ hargs => cases he
+  | cons he hfields => cases he
+  | bot he => cases he
+
 /-- **The `Forgettable` half of `Subtype.substDeclTrans`, standalone.**
 
 The `Forgettable` half is a self-contained induction:
@@ -399,16 +418,90 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' Α ins (f.substDecl T_d αs τs)) ∧
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' Α ins (f.substDecl T_d αs' τs')))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot
-    d
+    ?fsymbolic ?fifThenElse d
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElseElim => intros; trivial
+  case fsymbolic =>
+      intro Γ' Α₀ ins v s l he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .symbolic he
+      subst he
+      cases f with
+      | symbolic s' l' =>
+          exact ⟨fun _ _ => by simp only [Value.substDecl]; exact .symbolic rfl,
+            fun _ _ => by simp only [Value.substDecl]; exact .symbolic rfl⟩
+      | var a => exact hdr.varForget hΓ hf d
+      | lit l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | tuple vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutBorrow α τp τc => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrBorrow α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resBorrow α τp β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resLoan α τp τc β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | box τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | adt T αs vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | cons T n vs ws => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | bot τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | ifThenElse s τ₀ τ₁ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+  case fifThenElse =>
+      intro Γ' Α₀ ins v τ₀ τ₁ s he h₀ h₁ ih₀ ih₁ hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .ifThenElse he h₀ h₁
+      subst he
+      cases f with
+      | ifThenElse s' f₀ f₁ => exact hf.variance.not_ifThenElse.elim
+      | var a => exact hdr.varForget hΓ hf d
+      | lit l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | tuple vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutBorrow α τp τc => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrBorrow α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resBorrow α τp β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resLoan α τp τc β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | box τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | adt T αs vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | cons T n vs ws => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | bot τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | symbolic s l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case resLoanActivate => intros; trivial

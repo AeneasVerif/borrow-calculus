@@ -61,6 +61,8 @@ def Value.subst (σ : Subst) : Value → Value
       .cons T n (τs.map (Value.subst σ))
         (υs.map (Value.subst σ))
   | .bot τ => .bot (τ.subst σ)
+  | .symbolic s τ => .symbolic s τ
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
 
 /-- `σ(op)`: apply `σ` inside an operand. Places carry neither lifetimes nor
     types, so they are left untouched. -/
@@ -100,8 +102,8 @@ def Statement.subst (σ : Subst) : Statement → Statement
   | .break n => .break n
   | .continue n => .continue n
   | .nop => .nop
-  | .switch op₀ branches fallback =>
-      .switch (op₀.subst σ) (Statement.substLitBranches σ branches)
+  | .switch p branches fallback =>
+      .switch p (Statement.substLitBranches σ branches)
         (Statement.substFallback σ fallback)
   | .match p branches =>
       .match p (Statement.substCtorBranches σ branches)

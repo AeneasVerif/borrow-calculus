@@ -115,10 +115,30 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     v.toBC.shape = τ.shape := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
+  | lit hv hτ hs =>
       intro hwf
       subst_vars
-      simp only [Value.toBC]
+      simpa only [Value.toBC] using hs.toShape
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, BC.Value.shape] using
+        ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+  | ifThenElseTrue hv hτ hi ht ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
+  | ifThenElseFalse hv hτ ht hi ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
+  | @ifThenElseElim Γ source inner τ τ' s b hv hi ht ih =>
+      intro hwf
+      subst source
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
+      | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
   | var hv hτ hcontains =>
       intro hwf
       subst_vars
@@ -399,10 +419,36 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
     BC.Value.WellFormed D Δ.toBC τ := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
-      intro _
+  | lit hv hτ hs =>
+      intro hwf
       subst_vars
-      simp [BC.Literal.Val.toType]
+      simp only [BC.Value.WellFormed]
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      simp only [BC.Value.WellFormed]
+  | ifThenElseTrue hv hτ hi ht ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have halternative := (ht.wellFormed_iff hD).mp hwf.2.1
+      have hshape := (hi.toBC_shape hwf.1).symm.trans
+        (hwf.2.2.toShape.trans ht.toShape)
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape hactual halternative hshape, hactual, halternative⟩
+  | ifThenElseFalse hv hτ ht hi ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have halternative := (ht.wellFormed_iff hD).mp hwf.2.1
+      have hshape := ht.toShape.symm.trans
+        (hwf.2.2.toShape.symm.trans (hi.toBC_shape hwf.1))
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape halternative hactual hshape, halternative, hactual⟩
+  | ifThenElseElim hv hi ht ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf.1
   | var hv hτ hcontains =>
       intro _
       subst_vars

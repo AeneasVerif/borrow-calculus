@@ -234,7 +234,114 @@ theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   intro γ hg
   simp only [ρ', if_neg hg]
 
-/-- All seven source direct rules are transported by the actual CALL
+private theorem reorg_substEnv_lookup (σ : BC.Subst) (Ω : BC.Env) (i : Nat) :
+    (substEnv σ Ω).lookup i = (Ω.lookup i).map (BC.Value.subst σ) := by
+  simp only [substEnv, BC.Env.lookup, List.getElem?_map, Option.map_map, Function.comp_def]
+
+private theorem reorg_substEnv_update (σ : BC.Subst) (Ω : BC.Env) (i : Nat) (τ : BC.Value) :
+    substEnv σ (Ω.update i τ) = (substEnv σ Ω).update i (τ.subst σ) := by
+  cases h : Ω.bindings[i]? with
+  | none => simp [substEnv, BC.Env.update, List.getElem?_map, h]
+  | some p =>
+      obtain ⟨x, υ⟩ := p
+      simp [substEnv, BC.Env.update, List.getElem?_map, h, List.map_set]
+
+private theorem reorg_write_subst {σ : BC.Subst} {v new out : BC.Value} {P : BC.PathElems}
+    (h : BC.Write v P new out) :
+    BC.Write (v.subst σ) P (new.subst σ) (out.subst σ) := by
+  induction h with
+  | base hp ho => subst hp; subst ho; exact .base rfl rfl
+  | derefBox hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .derefBox rfl rfl rfl ih
+  | derefMutBorrow hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .derefMutBorrow rfl rfl rfl ih
+  | derefShrBorrow hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .derefShrBorrow rfl rfl rfl ih
+  | mutLoan hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .mutLoan rfl rfl rfl ih
+  | shrLoan hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .shrLoan rfl rfl rfl ih
+  | resLoan hv hp ho hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .resLoan rfl rfl rfl ih
+  | fieldTuple hv hg hp ho hi ih =>
+      subst_vars
+      simp only [BC.Value.subst, List.map_set]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+  | fieldCons hv hg hp ho hi ih =>
+      subst_vars
+      simp only [BC.Value.subst, List.map_set]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+
+private theorem reorg_envWrite_subst {σ : BC.Subst} {Ω Ω' : BC.Env}
+    {π : BC.Path} {τ : BC.Value} (h : BC.EnvWrite Ω π τ Ω') :
+    BC.EnvWrite (substEnv σ Ω) π (τ.subst σ) (substEnv σ Ω') := by
+  cases h with
+  | base hl hw he =>
+      refine .base ?_ (reorg_write_subst hw) ?_
+      · rw [reorg_substEnv_lookup, hl]
+        rfl
+      · rw [he, reorg_substEnv_update]
+
+private theorem reorg_access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+    {v out : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
+    (hk : k = .mut ∨ k = .immut) (h : BC.Access Ξ v P k out Pi) :
+    BC.Access Γ (v.subst σ) P k (out.subst σ) Pi := by
+  induction h with
+  | base hp ho hPi => subst_vars; exact .base rfl rfl rfl
+  | derefBox hv hp hPi hi ih =>
+      subst_vars; simp only [BC.Value.subst]; exact .derefBox rfl rfl rfl (ih hk)
+  | derefMutBorrow hv hp hPi hcap hi ih =>
+      subst_vars
+      simp only [BC.Value.subst, Option.map_some]
+      exact .derefMutBorrow rfl rfl rfl
+        (hk.elim Or.inl (fun h => Or.inr (Or.inl h))) (ih hk)
+  | derefSharedBorrow hv hp hPi hcap hi ih =>
+      subst_vars
+      simp only [BC.Value.subst, Option.map_some]
+      refine .derefSharedBorrow rfl rfl rfl ?_ (ih hk)
+      rcases hcap with he | ⟨α, he, hle⟩
+      · exact .inl he
+      · rcases hk with hk | hk
+        · cases hk.symm.trans he
+        · cases hk.symm.trans he
+  | enterMutableLoan hv hd hp hPi hi ih =>
+      subst_vars
+      simp only [BC.Value.subst]
+      exact .enterMutableLoan rfl (hm.dead hd) rfl rfl (ih hk)
+  | enterSharedLoan hv hn hp hPi hi ih =>
+      subst_vars; simp only [BC.Value.subst]
+      exact .enterSharedLoan rfl hn rfl rfl (ih hk)
+  | @enterReservedLoan v out p c f α β ps P ps' Pi k hv hl hcap hp hPi hi ih =>
+      subst_vars
+      simp only [BC.Value.subst]
+      refine .enterReservedLoan rfl ?_
+        (hk.elim Or.inl (fun h => Or.inr (Or.inl h))) rfl rfl (ih hk)
+      cases α with
+      | none => exact hl.elim
+      | some α => exact hlive α hl
+  | fieldTuple hv hg hp hPi hi ih =>
+      subst_vars; simp only [BC.Value.subst]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl (ih hk)
+  | fieldCons hv hg hp hPi hi ih =>
+      subst_vars; simp only [BC.Value.subst]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl (ih hk)
+
+private theorem reorg_envAccess_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {v : BC.Value} {π : BC.Path}
+    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
+    (hk : k = .mut ∨ k = .immut) (h : BC.EnvAccess Ξ Ω p k v π) :
+    BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) p k (v.subst σ) π := by
+  cases h with
+  | base hf hl ha hπ =>
+      refine .base ?_ ?_ (reorg_access_subst hm
+        (fun α hα => (liftContext_live Γ Ξ σ.applyLft _).mpr (.inr ⟨α, hα, rfl⟩)) hk ha) hπ
+      · simpa only [substEnv, BC.Env.findVarPos, List.findIdx?_map, Function.comp_def] using hf
+      · rw [reorg_substEnv_lookup, hl]
+        rfl
+
+/-- Source direct rules are transported by the actual CALL
 substitution and its original argument premises. -/
 theorem callee_directReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
@@ -254,7 +361,38 @@ theorem callee_directReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω') := by
+  have hm := liftContext_source_morphism hσlft hfresh
+    (fun α ha => Ξ.frozenLive (hsig α ha))
+  have htypes : ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
+    intro a ha
+    change a ∈ f_d.typeVars at ha
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
+    exact hw _ (List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi)))
   cases h with
+  | freshSymbolic hf ha hw hΓ =>
+      /- TODO: See `BorrowCheck.LLBCA.Call.callee_directReorg_symbolic_counterexample`
+      in `BorrowCheck/LLBCA/Proofs/Tests/SymbolicSeventeenthCounterexamples.lean`.
+      A type argument introduces the chosen symbol in an unchanged binding;
+      lifetime-only SubstFresh does not ensure target symbol freshness. -/
+      sorry
+  | addIfThenElseTrue hg ha hc hl' hw' hwrite hΓ =>
+      subst Ξ'
+      refine .addIfThenElseTrue
+        (by simpa only [BC.Value.subst] using reorg_envAccess_subst hm (.inr rfl) hg)
+        (reorg_envAccess_subst hm (.inl rfl) ha)
+        (compat_subst hD hw'.arityOk hc.symm).symm
+        (callee_allValid_subst hσty hfallback hl hl')
+        (value_subst_wellFormed hD σ htypes hw') ?_ rfl
+      simpa only [BC.Value.subst] using reorg_envWrite_subst (σ := σ) hwrite
+  | addIfThenElseFalse hg ha hc hl' hw' hwrite hΓ =>
+      subst Ξ'
+      refine .addIfThenElseFalse
+        (by simpa only [BC.Value.subst] using reorg_envAccess_subst hm (.inr rfl) hg)
+        (reorg_envAccess_subst hm (.inl rfl) ha)
+        (compat_subst hD hw'.arityOk hc.symm).symm
+        (callee_allValid_subst hσty hfallback hl hl')
+        (value_subst_wellFormed hD σ htypes hw') ?_ rfl
+      simpa only [BC.Value.subst] using reorg_envWrite_subst (σ := σ) hwrite
   | subtype hΓ hs hv =>
       subst Ξ'
       exact callee_reorg_subtype hD hσlft hσty hfallback hfresh

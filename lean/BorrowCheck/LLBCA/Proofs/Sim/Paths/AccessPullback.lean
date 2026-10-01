@@ -65,6 +65,17 @@ private theorem accessFieldsBelow_trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   obtain ⟨α, as, ha, hab, has⟩ := h β bs hb
   exact ⟨α, as, ha, LftLe.trans hbc hab, SharedSubtype.list_trans has hbs⟩
 
+theorem SharedSubtype.accessFields_conditional_counterexample
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+    SharedSubtype D Δ Γ (.ifThenElse ⟨0⟩ (.tuple []) (.tuple [])) (.tuple []) ∧
+    ¬ AccessFieldsBelow D Δ Γ
+      (accessFields 1 Γ (.ifThenElse ⟨0⟩ (.tuple []) (.tuple [])))
+      (accessFields 1 Γ (.tuple [])) := by
+  refine ⟨.ifThenElseElim rfl (.refl rfl) (.refl rfl), ?_⟩
+  intro h
+  obtain ⟨α, as, he, hα, hs⟩ := h none [] (by simp [accessFields])
+  simp [accessFields] at he
+
 theorem SharedSubtype.preserves_accessFields
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) :
@@ -74,6 +85,28 @@ theorem SharedSubtype.preserves_accessFields
     (motive_1 := fun Γ v w _ =>
       ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
+  case literalValue =>
+      intro Γ v₀ v₁ lit hv hw kind
+      exact accessFieldsBelow_none (by simp [hw, Literal.Val.toType, accessFields])
+  case symbolicElim =>
+      intro Γ v₀ v₁ s τ_lit hv hw kind
+      exact accessFieldsBelow_none (by simp only [hw, accessFields])
+  case symbolicSubtype =>
+      intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
+      exact accessFieldsBelow_none (by simp only [hw, accessFields])
+  case ifThenElse =>
+      intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁ kind
+      exact accessFieldsBelow_none (by simp only [hw, accessFields])
+  case ifThenElseElim =>
+      intro Γ v₀ τ' τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ kind
+      by_cases hn : accessFields kind Γ τ' = none
+      · exact accessFieldsBelow_none hn
+      · /- TODO(preserves_accessFields): accessFields_conditional_counterexample
+           proves this exact failure with two identical empty tuple branches.
+           Logical branch elimination exposes a target constructor although
+           the unchanged physical-source observer returns none. Do not invent
+           a unique source spine or weaken the existing observer contract. -/
+        sorry
   case resLoan =>
       intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf kind
       subst hv; subst hw
@@ -539,7 +572,7 @@ private theorem box_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | mutBorrow | shrBorrow | adt | cons | bot =>
+  | lit | var | tuple | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
       simp [accessFields] at he
 
 private theorem tuple_source_without_loans
@@ -560,7 +593,7 @@ private theorem tuple_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | box | mutBorrow | shrBorrow | adt | cons | bot =>
+  | lit | var | box | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
       simp [accessFields] at he
 
 private theorem mutBorrow_source_without_loans
@@ -597,7 +630,7 @@ private theorem mutBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot =>
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
       simp [accessFields] at he
 
 private theorem shrBorrow_source_without_loans
@@ -626,7 +659,7 @@ private theorem shrBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | mutBorrow | adt | cons | bot =>
+  | lit | var | tuple | box | mutBorrow | adt | cons | bot | symbolic | ifThenElse =>
       simp [accessFields] at he
 
 private theorem initial_access_fuel

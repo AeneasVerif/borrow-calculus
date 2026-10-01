@@ -51,7 +51,7 @@ theorem Write.reservedShell_ancestor {s : ReservedShell} {source current new : V
   | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
   | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | shrLoan hs hp ht | bot hs hp ht
-  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht =>
+  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases ht
 
@@ -78,7 +78,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
       | loan | cyclicLoan | activatedLoan => cases hs
   | var hs | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
   | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs | bot hs
-  | fieldTuple hs | fieldAdt hs =>
+  | fieldTuple hs | fieldAdt hs | ifThenElse hs =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hs
 
@@ -171,7 +171,9 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
   | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
   | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
-  | resBorrow he | cyclicResBorrow he =>
+  | resBorrow he | cyclicResBorrow he
+  | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
+  | ifThenElseFalse he | ifThenElseElim he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
 termination_by Γ' τ _ _ => sizeOf τ

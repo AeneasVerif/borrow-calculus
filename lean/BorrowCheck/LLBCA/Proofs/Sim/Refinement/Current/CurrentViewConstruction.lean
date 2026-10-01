@@ -102,7 +102,8 @@ theorem CurrentViewSpine.write_wellFormed
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | activatedResBorrow hv hPi hout hw ih | cyclicResLoan hv hPi hout hw ih
   | deadShrBorrow hv hPi hout hw ih | cyclicMutBorrow hv hPi hout hw ih
-  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih =>
+  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih
+  | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 
@@ -115,7 +116,7 @@ theorem Read.shrBorrow_eq {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
   | cons e Pi =>
       obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
       cases e with
-      | var | deref | loan | cycle | bot | field => cases hc
+      | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
 
 /-- Once preparation has made the existing initial view support the desired
     current view, the actual current write is a checked refinement. The new

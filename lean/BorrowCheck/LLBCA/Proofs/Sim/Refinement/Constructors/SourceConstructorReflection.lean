@@ -8,6 +8,27 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRe
 
 namespace BorrowCheck.LLBCA
 
+private theorem source_refines_symbolic_or_conditional_eq
+    {D : BC.DeclCtx} {Γ : BC.LftCtx} {old new : BC.Value}
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (hf : (∃ s l, old = .symbolic s l) ∨ (∃ s a b, old = .ifThenElse s a b)) :
+    new = old := by
+  induction h using BC.SourceConstructorRefines.shapeRec with
+  | legacy h =>
+      apply h.eq_of_not_head
+      rcases hf with ⟨s, l, rfl⟩ | ⟨s, a, b, rfl⟩
+      · simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead, not_false_eq_true]
+      · simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead, not_false_eq_true]
+  | resLoanCurrent | box | mutBorrow | shrBorrow | mutLoan | shrLoan
+  | tuple_at | cons_at | resLoanFuture | resBorrowCurrent =>
+      rcases hf with ⟨s, l, he⟩ | ⟨s, a, b, he⟩
+      · cases he
+      · cases he
+  | trans h₀ h₁ ih₀ ih₁ =>
+      have he := ih₀ hf
+      subst he
+      exact ih₁ hf
+
 private theorem snapshot_source_bound
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {bases : LoanId → BC.Value} {v : Value}
@@ -59,9 +80,19 @@ private theorem source_constructor_reflection_exact
     exact snapshot_source_bound hwf.declsWf hw hv hb
   cases v with
   | lit l =>
-      cases l with
-      | bool | u32 | i32 =>
-          exact keep (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.CurrentRefinementOpaque])
+      exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+  | symbolic s l =>
+      have he := source_refines_symbolic_or_conditional_eq hcf
+        (.inl ⟨s, l.toBC, by simp only [Value.toBC]⟩)
+      rw [he]
+      exact snapshot_source_bound hwf.declsWf hw hv hb
+  | ifThenElse s b child other =>
+      have he := source_refines_symbolic_or_conditional_eq hcf (by
+        cases b with
+        | false => exact .inr ⟨s, other, child.toBC, by simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]⟩
+        | true => exact .inr ⟨s, child.toBC, other, by simp only [Value.toBC, ↓reduceIte]⟩)
+      rw [he]
+      exact snapshot_source_bound hwf.declsWf hw hv hb
   | var a child => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | bot child τ => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | box child =>

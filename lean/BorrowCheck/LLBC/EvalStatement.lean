@@ -112,21 +112,21 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
-  | switchBranch : ∀ {Ω Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {op : BC.Operand} {lv : Literal} {b_i : BC.Block} {i : Nat}
+  | switchBranch : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {π : Path} {lv : Literal} {b_i : BC.Block} {i : Nat}
       {branches : List (Literal × BC.Block)} {fallback : Option BC.Block},
-      s = .switch op branches fallback →
-      EvalOp D Ω op (.lit lv) Ω' →
+      s = .switch p branches fallback →
+      Place Ω p .immut (.lit lv) π →
       branches[i]? = some (lv, b_i) →
-      EvalBlock D Ω' n b_i o →
+      EvalBlock D Ω n b_i o →
       EvalStmt D Ω n s o
-  | switchFallback : ∀ {Ω Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {op : BC.Operand} {lv : Literal} {b_other : BC.Block}
+  | switchFallback : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {π : Path} {lv : Literal} {b_other : BC.Block}
       {branches : List (Literal × BC.Block)},
-      s = .switch op branches (some b_other) →
-      EvalOp D Ω op (.lit lv) Ω' →
+      s = .switch p branches (some b_other) →
+      Place Ω p .immut (.lit lv) π →
       (∀ br ∈ branches, br.1 ≠ lv) →
-      EvalBlock D Ω' n b_other o →
+      EvalBlock D Ω n b_other o →
       EvalStmt D Ω n s o
   | «match» : ∀ {Ω Ω₁ : Env} {n c l : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}

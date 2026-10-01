@@ -112,6 +112,11 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau_2$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Literal-Value],
+      $$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $l i t$, $tau_(l i t)$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
       $tau_"p" ~ tau'_"p" quad cal(D), Delta, Gamma tack.r tau_"c" ssubtype tau'_"c"$,
@@ -132,6 +137,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $cal(D), Delta, Gamma tack.r tau ssubtype tau'$,
       $cal(D), Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-ReservedBorrow],
@@ -298,6 +304,36 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype
         #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
+    ) $),
+    $ #nrule(
+      name: [SharedSubtype-Symbolic-Elim],
+      $$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-SymbolicSubtype],
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$, $tau'_"lit"$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-IfThenElse],
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau'_0$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'_1$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-IfThenElse-Elim],
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau'$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
@@ -338,6 +374,12 @@ p1 = &**p0;
       $cal(D), Delta, Gamma, Alpha tack.r tau_0 <= tau_1$,
       $cal(D), Delta, Gamma, Alpha tack.r tau_1 <= tau_2$,
       $cal(D), Delta, Gamma, Alpha tack.r tau_0 <= tau_2$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Literal-Value],
+      $$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $l i t$, $tau_(l i t)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -546,6 +588,36 @@ p1 = &**p0;
         <=
         #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Symbolic-Elim],
+      $$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-SymbolicSubtype],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"lit"$, $tau'_"lit"$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-IfThenElse],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'_0$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'_1$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-IfThenElse-Elim],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
+    ) $),
 ),
   caption: [Subtyping rules (definition)],
 )
@@ -742,6 +814,21 @@ recursive.
         tsubst($sigma$, dconsfield($T_d$, $0$, $k$)))$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+    ) $),
+    $ #nrule(
+      name: [Forgettable-Symbolic],
+      $$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-IfThenElse],
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_0$)
+        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_1$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tite($s$, $tau_0$, $tau_1$)$)$,
     ) $),),
   caption: [Forgettable rules (definition)],
 )

@@ -22,6 +22,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.shrBorrow none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | shrBorrowDead hsource htarget hmem' hinner =>
@@ -56,6 +57,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutLoan none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutLoanDead hsource htarget hmem' hinner =>
@@ -90,6 +92,7 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutBorrow none τ_p τ_c) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutBorrowDead hsource htarget hmem' hp hc =>
@@ -140,6 +143,77 @@ theorem path_append_cons (π : Path) (e : PathElem) (Pi : PathElems) :
       show (⟨pos, (projs ++ [e]) ++ Pi⟩ : Path) = ⟨pos, projs ++ (e :: Pi)⟩
       rw [List.append_assoc, List.cons_append, List.nil_append]
 
+private theorem OuterSharedLoans.index_of_no_loans
+    {Ω : Env} {Α Α' : BC.LftSet} {π π' : Path} {v : Value} {P : Projs}
+    (hw : OuterSharedLoans Ω Α π v P Α' π') (hn : Ω.loanSet = ∅)
+    (hr : EnvRead Ω π v) : Α' = Α := by
+  revert hr
+  induction hw with
+  | base hp => intro hr; rfl
+  | derefBox hv hp hi ih =>
+      intro hr; subst_vars
+      exact ih (hr.append (.derefBox rfl rfl (.base rfl rfl)))
+  | enterVirtualMutLoan hv hi ih | enterFakeMutLoan hv hi ih
+  | enterActivatedResLoan hv hi ih | enterActivatedResBorrow hv hi ih =>
+      intro hr; subst_vars
+      exact ih (hr.append (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩))
+  | enterDeadMutBorrow hv hi ih | enterDeadShrBorrow hv hi ih | enterVirtualBottom hv hi ih =>
+      intro hr; subst_vars
+      exact ih (hr.append (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩))
+  | fieldTuple hv hg hp hi ih =>
+      intro hr; subst_vars
+      exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl)))
+  | fieldAdt hv hg hp hi ih =>
+      intro hr; subst_vars
+      exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
+  | @enterSharedLoan Α Α' π π' v child vis k α P hv hi ih =>
+      intro hr; subst v
+      have hm : k ∈ Ω.loanSet := hr.loanSet_subset (by simp [Value.loanSet, Value.loans])
+      simp [hn] at hm
+  | @cyclicMutLoan Α Α' π π_b π' v child vis k α β p c f ts P hv hb hi ih =>
+      intro hr; subst v
+      have hm : k ∈ Ω.loanSet := hr.loanSet_subset (by simp [Value.loanSet, Value.loans])
+      simp [hn] at hm
+
+private theorem OuterSharedLoans.conditional_target
+    {Ω : Env} {Α Α' : BC.LftSet} {π π' : Path} {s : SymbolId} {b : Bool}
+    {child : Value} {other : BC.Value} {P : Projs}
+    (h : OuterSharedLoans Ω Α π (.ifThenElse s b child other) P Α' π') : π' = π := by
+  cases h with
+  | base hp => rfl
+  | derefBox hv | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+  | cyclicMutLoan hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterVirtualBottom hv
+  | enterActivatedResBorrow hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+
+theorem Read.outerSharedLoans_conditional_counterexample
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (s : SymbolId) (lv : Literal) :
+    let child := Value.fakeMutLoan none (.lit lv)
+    let root := Value.ifThenElse s true child (.mutLoan none (.lit lv.toBC))
+    let Ω := Env.consAnon root ⟨[]⟩
+    let π : Path := ⟨0, []⟩
+    Read root [PathElem.ifThenElse] child ∧ EnvRead Ω π root ∧
+    root.WellFormed D Δ Γ {none} true ∧
+    ¬ ((∃ P : Projs, OuterSharedLoans Ω {none} π root P
+          (Value.alphaAt {none} root [PathElem.ifThenElse]) (π ++ [PathElem.ifThenElse])) ∨
+       (∃ π_src v_src P_src, EnvRead Ω π_src v_src ∧
+          OuterSharedLoans Ω ∅ π_src v_src P_src
+            (Value.alphaAt {none} root [PathElem.ifThenElse]) (π ++ [PathElem.ifThenElse])) ∨
+       child.Frozen Γ) := by
+  dsimp only
+  refine ⟨.ifThenElse rfl rfl (.base rfl rfl), .base rfl (.base rfl rfl), ?_, ?_⟩
+  · simp only [Value.WellFormed, BC.Value.WellFormed, true_and, CompatType, Value.toBC]
+    exact .refl rfl
+  · rintro (⟨P, hw⟩ | ⟨π_src, v_src, P_src, hr, hw⟩ | hf)
+    · have he := congrArg Path.projs hw.conditional_target
+      simp at he
+    · have hn : (Env.consAnon
+          (.ifThenElse s true (.fakeMutLoan none (.lit lv)) (.mutLoan none (.lit lv.toBC)))
+          ⟨[]⟩).loanSet = ∅ := by
+        simp [Env.loanSet, Env.loans, Env.bindings, Env.consAnon, Value.loans]
+      have he := hw.index_of_no_loans hn hr
+      simp [Value.alphaAt] at he
+    · exact hf.1
+
 /-- The value-level step of `Env.outerSharedLoans_alphaAt`: a read is either
     mirrored by an `OuterSharedLoans` walk from the current position, or by one
     restarted at a borrow indirection — where `Value.alphaAt` resets to `∅`, so
@@ -158,6 +232,27 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Value.alphaAt Α v P) (π ++ P)) ∨
       r.Frozen Γ := by
   induction hread with
+  | ifThenElse hv hP hi ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      have hchild := hbase.append (.ifThenElse rfl rfl (.base rfl rfl))
+      rcases ih hchild hwf.1 with ⟨P_src, hwalk⟩ |
+        ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfrozen
+      · by_cases hΑ : Α = ∅
+        · subst Α
+          refine .inr (.inl ⟨_, _, P_src, hchild, ?_⟩)
+          rw [← path_append_cons]
+          exact hwalk
+        · /- TODO: Read.outerSharedLoans_conditional_counterexample satisfies
+             every original premise at index {none} and refutes all three
+             alternatives. OuterSharedLoans cannot cross a conditional, and
+             an empty-index restart cannot retain this nonempty index. -/
+          sorry
+      · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        exact hwalk
+      · exact .inr (.inr hfrozen)
   | resLoan hv hP hi ih | cyclicResLoan hv hP hi ih =>
       intro Α π hbase hwf
       subst hv
@@ -442,6 +537,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -474,6 +570,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
@@ -505,6 +602,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -1319,6 +1417,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             exact BC.Value.EndLifetimes.mutBorrow_none_left hαPending
               (by simpa only [Value.toBC] using hold)
           cases hold' with
+          | symbolic hv | ifThenElse hv => cases hv
           | resLoan hv | resBorrow hv => cases hv
           | mutBorrowDead hsource htarget hmem hp hc =>
               injection hsource with hαx hpx hcx

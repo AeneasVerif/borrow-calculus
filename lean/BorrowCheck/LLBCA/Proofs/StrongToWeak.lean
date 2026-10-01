@@ -32,6 +32,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     v.WeakWellFormed D Δ := by
   cases v with
   | lit lv => trivial
+  | symbolic s lv => trivial
+  | ifThenElse s b v τ => exact ⟨h.1.weak hD, h.2⟩
   | var a v =>
       obtain ⟨τ, hl, hv, ht, hf, hw, hforget⟩ := h
       exact ⟨τ, hl, hw, BC.Subtype.toCompat hD ht hv.toBC, hv.weak hD⟩

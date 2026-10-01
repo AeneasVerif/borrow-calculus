@@ -1,11 +1,13 @@
 /-
   BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation — LLBCα subtyping
-  preserves the shared views of a well-formed value.
+  shared-view preservation obligations for well-formed values.
 
   `SharedSubtypeVT.subtype` and `SharedSubtypeVT.subtype_of_le` transport a
   shared view along a `Subtype` step, via the structural core
   `SharedSubtypeVT.subtype_structural` and the stored-view chain
   `SharedSubtypeVT.chain_from_stored_view`.
+  The structural core is currently admitted: symbolic elimination refutes
+  unconditional preservation. The explicit-premise stored-view chain is proved.
 
   Transport of plain well-formedness along the same `Subtype` step is a separate
   statement that needs none of the shared-subtyping theory; it lives in
@@ -209,7 +211,8 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | box hv | adt hv | cons hv
-  | botBot hv | botEnter hv | shrLoanLeft hv =>
+  | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
+  | ifThenElseTrue hv | ifThenElseFalse hv | ifThenElseElim hv =>
       intro α β p c f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -265,7 +268,8 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | adt hv | cons hv
-  | botBot hv | botEnter hv | shrLoanLeft hv =>
+  | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
+  | ifThenElseTrue hv | ifThenElseFalse hv | ifThenElseElim hv =>
       intro α β p f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -280,6 +284,15 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ := by
+  /- TODO(SharedSubtypeVT.subtype_structural): frozen Subtype-Symbolic-Elim
+  sends symbolic ⟨0⟩ ⟨false, bool true⟩ to lit ⟨false, bool true⟩.
+  In the empty declaration context the source is well formed in either mode
+  and has shared view symbolic ⟨0⟩ bool, but the target literal has no such
+  view by constructor inversion. Take Γ = Γwf = Γ' and empty Α/Λ; all context
+  inclusions hold. Preservation of the physical symbol demanded by the view
+  is missing. The public subtype/subtype_of_le wrappers inherit this blocker. -/
+  sorry
+  /- Inactive pre-symbolic structural proof retained for future repair.
   have key : ∀ {Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       BC.Ctx.Le Γ Γwf →
       Subtype D Δ Γ Α Λ v v' →
@@ -2184,16 +2197,16 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     case bot => intros; trivial
     case adt => intros; trivial
   exact key hΓwf hsub (sizeOf τ + 1) Γ' τ (by omega) hΓΓ' hWfΓ' hwf hshared
+  -/
 
-/-- Ordinary LLBCα subtyping preserves every shared view of a well-formed value.
+/-- Shared-view preservation obligation, currently dependent on the false
+structural core: symbolic elimination can discard a symbol required by a view.
 
-This is one of the the key theorems to prove that ending a (virtual) mutable loan is sound:
-when doing so we have to make sure the shared views over the mutable loan are preserved.
-The idea (and it is actually used in the proof of the theorem itself) is that when ending
-the (virtual) mutable loan, we can update the hidden/given back value through subtyping
-by making it go through the chain of future views stored in the loan. As subtyping preserves
-shared views, we know that the final value we derive will respect all the intermediate shared
-views we saved in the snapshot. -/
+Ending a (virtual) mutable loan requires preserving stored shared views along
+the selected future sequence. The pre-symbolic proof used this unconditional
+claim for that purpose. Symbolic elimination refutes it; the explicit-premise
+stored-view chain theorem above remains valid when its preservation steps
+are supplied. -/
 theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} {τ : BC.Value}

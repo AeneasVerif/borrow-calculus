@@ -57,6 +57,13 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       · simp only [BC.Operand.subst, BC.Literal.Val.toType, BC.Value.subst]
         exact .lit rfl rfl rfl
       · simp only [BC.Literal.Val.toType, BC.Value.WellFormed]
+  | literalValue hop hτ he =>
+      subst hop; subst hτ; subst he
+      intro hw
+      refine ⟨?_, ?_, hw⟩
+      · simp only [BC.Operand.subst, BC.Value.subst]
+        exact .literalValue rfl rfl rfl
+      · simp only [BC.Value.WellFormed]
   | tuple hop hτ henv hzero hlast htypes hs ih =>
       subst hop; subst hτ
       rename_i Ω Ω' ops τs Ωs

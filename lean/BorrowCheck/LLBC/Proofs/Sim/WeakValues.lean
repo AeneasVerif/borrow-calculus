@@ -1,10 +1,13 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Layout
+import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+open private bcCopy_wf_shape from BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 private theorem compat_view {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
     (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
@@ -43,7 +46,52 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : BC.Compat D v.toBC τ := by
   induction h with
-  | lit hv ht | var hv ht hc =>
+  | lit hv ht hs =>
+      subst hv; subst ht
+      simpa only [Value.toBC] using hs.toCompat hD (by simp)
+  | symbolicElim hv ht hs ih =>
+      subst hv; subst ht
+      have hc := ih trivial
+      simp only [Value.toBC] at hc ⊢
+      exact .symbolic rfl hc
+  | symbolicSubtype hv ht hs ih =>
+      subst hv; subst ht
+      have hc := ih trivial
+      simp only [Value.toBC] at hc ⊢
+      exact (BC.Compat.symbolic rfl hc).trans
+        (BC.Compat.symbolic rfl (.refl rfl)).symm
+  | ifThenElseTrue hv ht hi ho ih =>
+      subst hv; subst ht
+      have hc := ih hw.1
+      have hcOther := ho.toCompat hD hw.2.1
+      apply BC.Compat.ofShape hw.toBC
+        (BC.Value.WellFormed.ifThenElse_iff.mpr
+          ⟨hc.symm.trans (hw.2.2.trans hcOther),
+            (hc.wellFormed_iff hD).mp hw.1.toBC,
+            (hcOther.wellFormed_iff hD).mp hw.2.1⟩)
+      simpa only [Value.toBC, if_true, BC.Value.shape] using hc.toShape
+  | ifThenElseFalse hv ht ho hi ih =>
+      subst hv; subst ht
+      have hc := ih hw.1
+      have hcOther := ho.toCompat hD hw.2.1
+      apply BC.Compat.ofShape hw.toBC
+        (BC.Value.WellFormed.ifThenElse_iff.mpr
+          ⟨hcOther.symm.trans (hw.2.2.symm.trans hc),
+            (hcOther.wellFormed_iff hD).mp hw.2.1,
+            (hc.wellFormed_iff hD).mp hw.1.toBC⟩)
+      simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
+  | @ifThenElseElim Γ source child other target s b hv hi ho ih =>
+      subst hv
+      have hc := ih hw.1
+      have hcOther := ho.toCompat hD hw.2.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false]
+          exact .ifThenElse rfl hcOther hc
+      | true =>
+          simp only [Value.toBC, if_true]
+          exact .ifThenElse rfl hc hcOther
+  | var hv ht hc =>
       subst hv; subst ht
       simp only [Value.toBC]
       exact .refl rfl
@@ -298,6 +346,22 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hw : v.WeakWellFormed D Δ) :
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   induction h with
+  | symbolic hv hv' =>
+      subst hv; subst hv'
+      exact ⟨trivial, .refl rfl⟩
+  | @ifThenElse source target child child' s b other other' hv hv' hi ho ih =>
+      subst hv; subst hv'
+      obtain ⟨hwChild, hcChild⟩ := ih hw.1
+      obtain ⟨hwOther, hshape⟩ := bcCopy_wf_shape ho hw.2.1
+      have hcOther := BC.Compat.ofShape hw.2.1 hwOther hshape.symm
+      have hnew : (Value.ifThenElse s b child' other').WeakWellFormed D Δ :=
+        ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.trans hcOther)⟩
+      refine ⟨hnew, BC.Compat.ofShape hw.toBC hnew.toBC ?_⟩
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
+      | true =>
+          simpa only [Value.toBC, if_true, BC.Value.shape] using hcChild.toShape
   | lit hv hv' =>
       subst hv; subst hv'
       exact ⟨trivial, .refl rfl⟩

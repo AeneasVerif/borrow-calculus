@@ -21,12 +21,31 @@ private theorem CyclicReprList.set
           exact ⟨h, .refl vs⟩
       | succ i => exact ⟨.refl v, ih hi⟩
 
+theorem CyclicRepr.of_write_conditional_counterexample (D : BC.DeclCtx)
+    (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+    ∃ (source target old new : Value) (Pi : PathElems),
+      Read source Pi old ∧ CyclicRepr D Δ Γ old new ∧
+      Write source Pi new target ∧ ¬ CyclicRepr D Δ Γ source target := by
+  let leaf : Value := .lit ⟨false, .bool false⟩
+  let source : Value := .ifThenElse ⟨0⟩ true leaf (.lit .bool)
+  refine ⟨source, source, leaf, leaf, [.ifThenElse],
+    .ifThenElse rfl rfl (.base rfl rfl), rfl,
+    .ifThenElse rfl rfl rfl (.base rfl rfl), ?_⟩
+  change ¬ False
+  exact fun h => h
+
 theorem CyclicRepr.of_write
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target old new : Value} {Pi : PathElems}
     (hr : Read source Pi old) (h : CyclicRepr D Δ Γ old new)
     (hw : Write source Pi new target) : CyclicRepr D Δ Γ source target := by
   induction hw with
+  | ifThenElse hv hp hout hw ih =>
+      /- TODO: `of_write_conditional_counterexample` satisfies every original
+      premise with an identity physical child write, but frozen CyclicRepr
+      rejects the enclosing conditional. A source-spine restriction or a
+      relation change needs owner approval. -/
+      sorry
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -79,6 +98,7 @@ theorem VisibleViewSpine.write_wellFormed
       (.shrBorrow ℓ P α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, rfl, hc⟩
   generalize heq : Value.shrBorrow ℓ P α₀ τ₀ α τ' = new at hw
   induction hw generalizing Α with
+  | ifThenElse hv hp hout hw ih => subst_vars; cases hs
   | base hp hout =>
       subst_vars
       exact hnew

@@ -84,6 +84,14 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ := by
+  /- TODO(sharedSubtype_of_le_true): let D be empty and Γ=Γwf=Γ'.
+  Symbolic-Elim relates symbolic ID0 (opaque bool true) to the same literal.
+  The source is well formed at the empty index in both modes and has shared
+  view symbolic ID0 bool; all three context inequalities are reflexive.
+  The literal target has no symbolic shared view. Context weakening and
+  existential WF indices do not restore the erased observation. -/
+  sorry
+  /- Inactive proof depended on the already refuted SharedSubtypeVT.subtype_of_le.
   induction hsteps with
   | refl =>
       exact hview
@@ -96,10 +104,12 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       have hview₁ := ih₀₁ hwf hview
       have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
+  -/
 
 /-- Shared-view preservation along a chain of subtyping steps, under a context
     weakening. `hwf` is existential in `Α` for the reason recorded on
-    `SubtypeSteps.wellFormed_of_le_true`. -/
+    `SubtypeSteps.wellFormed_of_le_true`. This remains admission-dependent:
+    Symbolic-Elim refutes the unconditional claim, as documented above. -/
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     {Γ Γ' Γwf : BC.LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)

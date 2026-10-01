@@ -80,6 +80,8 @@ theorem EnvWrite.refine_cyclicBase_images
             cases vis with
             | false | true => simp only [Value.toBC]
         | base hp ho => cases hp
+        | ifThenElse hv hp ho hi =>
+            cases hv
         | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
         | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv
@@ -177,6 +179,8 @@ theorem EnvWrite.refine_cyclicBase
             | var hv hp hout hi =>
                 cases hout
                 exact ⟨_, hv⟩
+            | ifThenElse hv hp ho hi =>
+                cases ho
             | resLoan hv hp ho | cyclicResLoan hv hp ho | activatedResLoan hv hp ho
             | activatedResBorrow hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
             | deadMutBorrow hv hp ho | deadShrBorrow hv hp ho | cyclicMutBorrow hv hp ho

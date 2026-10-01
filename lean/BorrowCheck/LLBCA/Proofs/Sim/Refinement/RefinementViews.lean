@@ -41,6 +41,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       simp only [Value.toBC]
   | derefBox hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) heq
@@ -133,7 +134,9 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | deadMutBorrow hv | deadMutBorrowSkip hv | deadShrBorrow hv
   | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv | ifThenElseElim hv =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq

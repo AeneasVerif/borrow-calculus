@@ -158,6 +158,21 @@ in $tau$ with $emptyset$.
         quad forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+    ) $),
+    $ #nrule(
+      name: [End-Symbolic],
+      $$,
+      $#jend($cal(D)$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-IfThenElse],
+      $#jend($cal(D)$, $Gamma$, $tau_0$, $tau'_0$)
+        quad #jend($cal(D)$, $Gamma$, $tau_1$, $tau'_1$)$,
+      $#jend($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$,
+        $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),),
   caption: [BC types: lifetime-ending rules],
 )
@@ -236,6 +251,12 @@ Note that we only explore current types: we do not recurse into promised types
         arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
     [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)$],
+    [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_0$)$
+      #linebreak()
+      $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_1$)$],
 )
 
 The ADT case requires that if any of its lifetime parameters is dead, then
@@ -309,12 +330,6 @@ to every type in the environment.
         $Gamma'$, $Omega'$)$,
     ) $),
     $ #nrule(
-      name: [Reorg-Subtype],
-      $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (x arrow.r.bar tau) in Omega', thin #jallvalid($Gamma$, $tau$)$,
-      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
-    ) $,
-    $ #nrule(
       name: [Reorg-Equiv],
       $#jlftctxle($Gamma$, $Gamma'$) quad #jlftctxle($Gamma'$, $Gamma$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega$)$,
@@ -346,6 +361,54 @@ to every type in the environment.
         quad sigma(Omega) = Omega'$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
+    $ #nrule(
+      name: [Reorg-Subtype],
+      $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      $forall (x arrow.r.bar tau) in Omega', thin #jallvalid($Gamma$, $tau$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-FreshSymbolic],
+      $s in.not #symbof($Omega$)
+        quad #jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_"lit"$, $pi$)$,
+      $#jwrite($Omega$, $pi$, $#tsymb($s$, $tau_"lit"$)$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-AddIfThenElse-True],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tsymb($s$, $#ktrue$)$, $pi$)
+        quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $tau$, $pi'$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)
+        quad #jallvalid($Gamma$, $tau'$)
+        quad #pwellformed($cal(D)$, $Delta$, $tau'$)$,
+      $#jwrite($Omega$, $pi'$, $#tite($s$, $tau$, $tau'$)$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-AddIfThenElse-False],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tsymb($s$, $#kfalse$)$, $pi$)
+        quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $tau$, $pi'$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)
+        quad #jallvalid($Gamma$, $tau'$)
+        quad #pwellformed($cal(D)$, $Delta$, $tau'$)$,
+      $#jwrite($Omega$, $pi'$, $#tite($s$, $tau'$, $tau$)$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $),
   ),
   caption: [Reorganization rules],
 )
+
+#info[
+We use symbolic values (and the rules Reorg-FreshSymbolic and
+Reorg-AddIfThenElse) to properly borrow-check the use of drop flags: it happens
+that a branch drops a value, in which case rustc introduces drop flags
+(booleans) to dynamically track whether the value is still valid or not, and
+thus conditionally drop it later on. We model drop flags with
+$#tsymb($s$, $#tbool$)$, and such conditionally dropped values with
+$#tite($s$, $tau$, $#tbot($tau$)$)$.
+]

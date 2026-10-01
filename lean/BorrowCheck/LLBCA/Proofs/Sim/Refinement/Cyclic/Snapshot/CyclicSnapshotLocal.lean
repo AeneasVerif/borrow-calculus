@@ -66,6 +66,9 @@ theorem Value.cyclicSnapshot_frozen
     (v.cyclicSnapshot bases hidden).Frozen Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | symbolic => exact hf
+  | ifThenElse s b c τ =>
+      exact ⟨c.cyclicSnapshot_frozen bases hidden hf.1, hf.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
         c.cyclicSnapshot_frozen bases hidden hf.2.2.2.2.1, hf.2.2.2.2.2⟩
@@ -174,6 +177,15 @@ theorem Value.cyclicSnapshot_frozen_forgettable
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
   cases hf with
+  | symbolic he =>
+      subst v
+      exact .symbolic (by rw [Value.cyclicSnapshot])
+  | @ifThenElse Α_f inside source child s b τ he hc ht =>
+      subst v
+      rw [Value.cyclicSnapshot] at hw ⊢
+      exact .ifThenElse rfl
+        (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.1 hw.1
+          (hb.subread (.ifThenElse rfl rfl (.base rfl rfl))) hfr.1 hc) ht
   | resLoan he hs hf hfuture =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -244,7 +256,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
                   exact .resLoan rfl hc (.mutLoan rfl (hfl.toBC hw.2.2.1) (.inr .empty))
               | var he | lit he | box he | tuple he | mutBorrow he | shrBorrow he
               | mutLoan he | shrLoan he | resBorrow he | adt he | cons he | struct he
-              | bot he => cases he
+              | bot he | symbolic he | ifThenElse he => cases he
   | activatedResBorrow he htype hf =>
       subst v
       have hrep := Value.cyclicSnapshot_repr_of_wellFormed _ hidden hD hv hw hb
@@ -370,6 +382,139 @@ private theorem Values.snapshot_wellFormed
       rw [Values.cyclicSnapshot]
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
+private theorem snapshot_shape_of_wellFormed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    (v : Value) (hidden : Bool) (hD : D.WellFormed)
+    (hv : v.WellFormed D Δ Γ Α allow)
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
+    (hb : v.SnapshotBounds D Δ Γ bases) :
+    (v.cyclicSnapshot bases hidden).toBC.shape = v.toBC.shape := by
+  have mutShape {a : Option Lifetime} {p c c' : BC.Value}
+      (h₀ : (BC.Value.mutBorrow a p c).WellFormed D Δ.toBC)
+      (h₁ : (BC.Value.mutBorrow a p c').WellFormed D Δ.toBC) :
+      (BC.Value.mutBorrow a p c').shape = (BC.Value.mutBorrow a p c).shape := by
+    have he := (BC.Value.WellFormed.mutBorrow_iff.mp h₁).1.toShape.symm.trans
+      (BC.Value.WellFormed.mutBorrow_iff.mp h₀).1.toShape
+    simp only [BC.Value.shape, he]
+  have resShape {a b : Option Lifetime} {p p' f : BC.Value}
+      (h₀ : (BC.Value.resBorrow a p b f).WellFormed D Δ.toBC)
+      (h₁ : (BC.Value.resBorrow a p' b f).WellFormed D Δ.toBC) :
+      (BC.Value.resBorrow a p' b f).shape = (BC.Value.resBorrow a p b f).shape := by
+    have he := (BC.Value.WellFormed.resBorrow_iff.mp h₁).1.toShape.trans
+      (BC.Value.WellFormed.resBorrow_iff.mp h₀).1.toShape.symm
+    simp only [BC.Value.shape, he]
+  rw [Value.cyclicSnapshot.eq_def] at hw
+  cases v with
+  | lit | symbolic | var | mutLoan | cyclicMutBorrow | activatedResLoan =>
+      simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+  | deadMutBorrow a p c opt | deadShrBorrow a p opt | bot opt p =>
+      cases opt with
+      | none => simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt, Value.toBC]
+      | some v => simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt, Value.toBC]
+  | activatedResBorrow =>
+      simpa only [Value.cyclicSnapshot, Value.toBC] using
+        resShape (by simpa only [Value.toBC] using hv.toBC)
+          (by simpa only [Value.toBC] using hw.toBC)
+  | resBorrow res_b =>
+      cases res_b with
+      | false =>
+          simpa only [Value.cyclicSnapshot, Value.toBC] using
+            mutShape (by simpa only [Value.toBC] using hv.toBC)
+              (by simpa only [Value.toBC] using hw.toBC)
+      | true =>
+          simpa only [Value.cyclicSnapshot, Value.toBC] using
+            resShape (by simpa only [Value.toBC] using hv.toBC)
+              (by simpa only [Value.toBC] using hw.toBC)
+  | cyclicResBorrow =>
+      simpa only [Value.cyclicSnapshot, Value.toBC] using
+        mutShape (by simpa only [Value.toBC] using hv.toBC)
+          (by simpa only [Value.toBC] using hw.toBC)
+  | cyclicResLoan vis =>
+      cases vis with
+      | false | true => simp only [Value.cyclicSnapshot, Value.toBC]
+  | virtualMutLoan => simp only [Value.cyclicSnapshot, Value.toBC]
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      cases hidden with
+      | false => simp only [Value.cyclicSnapshot, Bool.false_eq_true, if_false, Value.toBC]
+      | true =>
+          simp only [Value.cyclicSnapshot, if_true, Value.toBC, BC.Value.shape, hv.2.1.toShape]
+  | ifThenElse s b child τ =>
+      have hw' : (child.cyclicSnapshot bases hidden).toBC.shape = τ.shape := by
+        exact hw.2.2.toShape
+      cases b with
+      | false => simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape]
+      | true =>
+          simpa only [Value.cyclicSnapshot, Value.toBC, if_true, BC.Value.shape] using
+            hw'.trans hv.2.2.toShape.symm
+  | cyclicMutLoan vis ℓ α τ_f τs =>
+      obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ α τ_f τs (.base rfl rfl)
+      have hbase' : BC.Subtype D Δ.toBC Γ Α (bases ℓ) τ_f := hbase.of_empty_alpha
+      have he := (hbase'.trans (hv.2.1.mem_subtype (latestFuture_mem τ_f τs))).toCompat hD hwBase
+      cases vis with
+      | false | true =>
+          simpa only [Value.cyclicSnapshot, Value.toBC, latestFuture_repeat_eq, BC.Value.shape] using he.toShape
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false | true => simp only [Value.cyclicSnapshot, Value.toBC]
+      | true =>
+          have he := snapshot_shape_of_wellFormed c hidden hD hv.2.2.2.1 hw.2.2.2.1
+            (hb.subread (.resLoan rfl rfl (.base rfl rfl)))
+          simpa only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape] using he
+  | box c =>
+      have he := snapshot_shape_of_wellFormed c hidden hD hv hw
+        (hb.subread (.derefBox rfl rfl (.base rfl rfl)))
+      simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape, he]
+  | mutBorrow ℓ a₀ α p c =>
+      have he := snapshot_shape_of_wellFormed c hidden hD hv.2.2.1 hw.2.2.1
+        (hb.subread (.derefMutBorrow rfl rfl (.base rfl rfl)))
+      simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape, he]
+  | fakeMutLoan α c =>
+      have he := snapshot_shape_of_wellFormed c hidden hD hv hw
+        (hb.subread (.fakeMutLoan rfl rfl (.base rfl rfl)))
+      simpa only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape] using he
+  | shrLoan vis ℓ α c =>
+      have he := snapshot_shape_of_wellFormed c hidden hD hv.2 hw.2
+        (hb.subread (.shrLoan rfl rfl (.base rfl rfl)))
+      cases vis with
+      | false | true => simpa only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape] using he
+  | tuple vs =>
+      simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape, BC.Shape.tuple.injEq]
+      apply List.ext_getElem
+      · simp [Values.cyclicSnapshot_length]
+      · intro i hi hi'
+        have hiv : i < vs.length := by simpa using hi'
+        have hwv := Values.WellFormed.get hw i (by simpa [Values.cyclicSnapshot_length] using hiv)
+        rw [Values.cyclicSnapshot_get bases hidden vs i hiv] at hwv
+        have he := snapshot_shape_of_wellFormed vs[i] hidden hD
+          (Values.WellFormed.get hv i hiv) hwv
+          (hb.subread (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)))
+        simp only [List.getElem_map]
+        rw [Values.cyclicSnapshot_get bases hidden vs i hiv]
+        exact he
+  | adt T n cons αs τs vs =>
+      cases cons with
+      | false =>
+          cases hidden with
+          | true =>
+              cases αs with
+              | none | some => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+          | false =>
+              cases αs with
+              | none | some => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+      | true => simp [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> first
+    | omega
+    | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
+      omega
+
 /-- Every local typing check of the snapshot is constructed from source W
     and the source table. The proof covers retained, named, and killed-context
     contracts, rather than assuming local W as a cyclic-step guard. -/
@@ -381,6 +526,12 @@ theorem Value.cyclicSnapshot_wellFormed
     (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | symbolic => exact hv
+  | ifThenElse s b child τ =>
+      have hbc := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))
+      have hc := child.cyclicSnapshot_wellFormed hidden hD hv.1 hbc
+      have he := snapshot_shape_of_wellFormed child hidden hD hv.1 hc hbc
+      exact ⟨hc, hv.2.1, BC.Compat.ofShape hc.toBC hv.2.1 (he.trans hv.2.2.toShape)⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hc := c.cyclicSnapshot_wellFormed hidden hD hv.2.2.2.1 hbc
@@ -663,14 +814,14 @@ private theorem snapshot_exposure_regression
       | cons e P =>
           obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
           cases e with
-          | var | deref | loan | cycle | bot | field => simp [Value.childAt] at he
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
     · intro P α β p f c hr
       cases P with
       | nil => have he := hr.det (.base rfl rfl); cases he
       | cons e P =>
           obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
           cases e with
-          | var | deref | loan | cycle | bot | field => simp [Value.childAt] at he
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
   have he : (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
       .adt T n true none τs [] := by
     simp only [Value.cyclicSnapshot, Values.cyclicSnapshot, Bool.false_or,

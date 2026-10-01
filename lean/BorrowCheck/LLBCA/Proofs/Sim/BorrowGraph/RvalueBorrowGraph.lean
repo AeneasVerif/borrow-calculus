@@ -122,7 +122,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | copy hop hp hc hout =>
       subst hout
       exact Env.borrowBound_consAnon_iff.mpr ⟨hc.borrowBound, hb⟩
-  | lit hop hv hout =>
+  | lit hop hv hout | literalValue hop hv hout =>
       subst hv
       subst hout
       apply Env.borrowBound_consAnon_iff.mpr

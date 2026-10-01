@@ -111,7 +111,7 @@ theorem ReservedRecords.relR_prefix {R : Value → Value → Prop}
   | cons h hs ih =>
       refine .cons ⟨?_, h.2⟩ ih
       cases e with
-      | var | deref | loan | bot | cycle | field =>
+      | var | deref | loan | bot | cycle | field | ifThenElse =>
           simpa [PathElems.borrowTrace, List.filterMap_cons, PathElem.borrowTrace?] using h.1
 
 theorem Value.ReservedRecordsR.wrap {R : Value → Value → Prop}

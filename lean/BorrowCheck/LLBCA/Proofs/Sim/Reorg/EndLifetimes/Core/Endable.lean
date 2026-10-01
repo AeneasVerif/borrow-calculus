@@ -55,6 +55,12 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     | some α => exact hpending.not_live (hgroup.frozen_live hα)
   induction τ using BC.Value.induct with
   | lit => simp only [BC.Value.Endable]
+  | symbolic => simp only [BC.Value.Endable]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.WellFormed] at hwf
+      simp only [BC.Value.Endable]
+      exact ⟨ih₀ hwf.2.1 hfrozen.1, ih₁ hwf.2.2 hfrozen.2⟩
   | var => simp only [BC.Value.Endable]
   | tuple τs ihs =>
       simp only [BCValueAllFrozenDeep] at hfrozen
@@ -143,6 +149,12 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
         cases v with
         | lit _ =>
             simp only [Value.Endable]
+        | symbolic =>
+            simp only [Value.Endable]
+        | ifThenElse s b inner τ =>
+            simp only [Value.Endable]
+            exact ⟨ih (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
+              hwf.1 hfrozen.1, BCValueAllFrozenDeep.endable hgroup hwf.2.1 hfrozen.2⟩
         | var name v =>
             simp only [Value.WellFormed] at hwf
             obtain ⟨_, _, hwfInner, _, _⟩ := hwf
@@ -329,6 +341,19 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
   | h n ih =>
       cases v with
       | lit lv => simp only [Value.Endable]
+      | symbolic => simp only [Value.Endable]
+      | ifThenElse s b inner τ =>
+          simp only [Value.Endable]
+          have hsz : sizeOf inner < n := by
+            simp only [Value.ifThenElse.sizeOf_spec] at hsize
+            omega
+          cases b with
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BC.Value.Endable] at hend
+              exact ⟨ih (sizeOf inner) hsz hwf.1 hend.1 rfl, hend.2⟩
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.Endable] at hend
+              exact ⟨ih (sizeOf inner) hsz hwf.1 hend.2 rfl, hend.1⟩
       | var name inner =>
           obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
           simp only [Value.Endable]
@@ -471,10 +496,20 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
         intro v Α hsize hwf hend
         cases v with
         | lit lv =>
-            cases lv with
-            | bool => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
-            | u32 => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
-            | i32 => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
+            simp only [Value.toBC, BC.Value.Endable]
+        | symbolic =>
+            simp only [Value.toBC, BC.Value.Endable]
+        | ifThenElse s b inner τ =>
+            simp only [Value.Endable] at hend
+            have hi := ih (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
+              hwf.1 hend.1
+            cases b with
+            | true =>
+                simp only [Value.toBC, ↓reduceIte, BC.Value.Endable]
+                exact ⟨hi, hend.2⟩
+            | false =>
+                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.Endable]
+                exact ⟨hend.2, hi⟩
         | var name w =>
             simp [Value.toBC, BC.Value.Endable]
         | tuple vs =>

@@ -183,6 +183,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
       exact scope_substLifetimes _ _
   | endLifetimes hc he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
+  | freshSymbolic hf hp hw hg => exact scope_write hw
+  | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
+  | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
@@ -293,6 +296,7 @@ theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω :
   | move hop hp hm hc hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
+  | literalValue hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
@@ -351,6 +355,23 @@ private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω))
               cases h
               exact ⟨.continue (n + 1), rfl⟩
 
+theorem scope_expandSymb (s : SymbolId) (b : Bool) (Ω : Env) :
+    envScope (Ω.expandSymb s b) = envScope Ω := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simpa [envScope, Env.expandSymb, elementScope] using
+                congrArg (none :: ·) ih
+          | binding binder v =>
+              change envScope ⟨.binding binder (v.expandSymb s b) ::
+                ((⟨es⟩ : Env).expandSymb s b).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope binder).toList ++ ·) ih
+
 mutual
 
 /-- Evaluation preserves every named binder and frame delimiter, not merely the
@@ -386,9 +407,17 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rw [he, scope_pushAnon]
       exact scope_write hw
   | switchBranch hs hop hb heval =>
-      exact (scope_block heval hout).trans (scope_op hop)
+      exact scope_block heval hout
   | switchFallback hs hop hb heval =>
-      exact (scope_block heval hout).trans (scope_op hop)
+      exact scope_block heval hout
+  | switchSymbolic hs hbc hp hl hv hr heval =>
+      split at heval
+      case isTrue hc =>
+          exact (scope_block heval hout).trans
+            ((scope_expandSymb _ _ _).trans (scope_rawRefine hr))
+      case isFalse hc =>
+          exact (scope_block heval hout).trans
+            ((scope_expandSymb _ _ _).trans (scope_rawRefine hr))
   | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
@@ -425,10 +454,16 @@ decreasing_by
         refine Prod.Lex.right _ ?_
         first
           | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hb)
-             simp only [BC.Statement.switch.sizeOf_spec, BC.Statement.«match».sizeOf_spec,
+             simp only [BC.Statement.«match».sizeOf_spec,
                Prod.mk.sizeOf_spec] at hmem ⊢
              omega)
+          | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hb)
+             simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hmem ⊢
+             omega)
           | (simp only [BC.Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
+             omega)
+          | (simp only [BC.Statement.switch.sizeOf_spec, List.cons.sizeOf_spec,
+               Prod.mk.sizeOf_spec]
              omega)
 
 theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)

@@ -699,6 +699,13 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing accessed Λ v_l Α with
+  | ifThenElse hroot hPi hout hinner ih =>
+      subst hroot; subst hPi
+      cases hread with
+      | base hp hv => cases hp
+      | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | @resLoan _ _ _ current current' res vis k a₀ b₀ b a p f ts P Q
       hroot hPi hout hwriteInner ih =>
       subst hroot
@@ -1073,6 +1080,13 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing Α with
+  | ifThenElse hroot hPi hout hinner ih =>
+      subst hroot; subst hPi
+      cases hread with
+      | base hp hv => cases hp
+      | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | resLoan hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout

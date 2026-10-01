@@ -34,6 +34,7 @@ theorem Env.WeakWellFormed.virtual_giveBack
   · intro e
     cases e with
     | var | deref | loan | bot | cycle | field i => rfl
+    | ifThenElse => rfl
   · exact ⟨rfl, rfl⟩
 
 end BorrowCheck.LLBCA

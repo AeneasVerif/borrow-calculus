@@ -2,10 +2,16 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
+import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+import all BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
+
+open private wf_consAnon_scalar from BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+open private literal_bool_of_type literal_u32_of_type
+  from BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 
 theorem tail_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {v : Value}
     (h : ∀ b ∈ (Env.consAnon v Ω).bindings, ∀ {P name w},
@@ -24,7 +30,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
       ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree (v0 := Value.lit lv') hwBase rfl (by trivial) (by trivial)
+      wf_consAnon_scalar (head := Value.lit lv') hwBase (Or.inl ⟨lv', rfl⟩)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
 
 /-- Arbitrary rvalues select the original-provenance operand witnesses.
@@ -97,14 +103,10 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         operand_sim_held_framed hf hcs hty ho hinv hvars
       obtain ⟨lv, heq, htype⟩ := hi.head_lit_inv ht
       subst v
-      obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
-        cases lv with
-        | bool b => exact ⟨b, rfl⟩
-        | u32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
-        | i32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
-      exact ⟨Ω', .lit (.bool (!b)), .boolNeg rfl he rfl,
+      obtain ⟨b, rfl⟩ := literal_bool_of_type htype
+      exact ⟨Ω', .lit ⟨false, .bool (!b)⟩, .boolNeg rfl he rfl,
         replace_literal_invariant hi, hb,
-        by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty], hout,
+        by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty], hout,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
           (tail_var_frozen hv)⟩
   | u32Add hrv ho₁ ho₂ hτ =>
@@ -114,25 +116,17 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         operand_sim_held_framed hf hcs hty ho₁ hinv hvars
       obtain ⟨lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv ht₁
       subst v₁
-      obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
-        cases lv₁ with
-        | u32 n => exact ⟨n, rfl⟩
-        | bool b => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₁
-        | i32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₁
+      obtain ⟨n, rfl⟩ := literal_u32_of_type htype₁
       have hi₁' := simInvariant_tail_lit hi₁
       rw [← hb₁] at ho₂
       obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
         operand_sim_held_framed hf hcs hty ho₂ hi₁' (tail_var_frozen hv₁)
       obtain ⟨lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv ht₂
       subst v₂
-      obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
-        cases lv₂ with
-        | u32 m => exact ⟨m, rfl⟩
-        | bool b => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₂
-        | i32 m => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₂
-      exact ⟨Ω₂, .lit (.u32 (n + m)), .u32Add rfl he₁ he₂ rfl,
+      obtain ⟨m, rfl⟩ := literal_u32_of_type htype₂
+      exact ⟨Ω₂, .lit ⟨false, .u32 (n + m)⟩, .u32Add rfl he₁ he₂ rfl,
         replace_literal_invariant hi₂, hb₂,
-        by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty], hout₂.trans hout₁,
+        by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty], hout₂.trans hout₁,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
           (tail_var_frozen hv₂)⟩
   | new hrv ho hτ =>

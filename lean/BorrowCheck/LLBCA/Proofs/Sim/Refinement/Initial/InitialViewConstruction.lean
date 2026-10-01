@@ -43,6 +43,11 @@ theorem Write.initial_wellFormed
     target.WellFormed D Δ Γ Α allowDead := by
   generalize heq : Value.shrBorrow ℓ P α₀ τ'₀ α τ = new at hw
   induction hw generalizing Α allowDead with
+  | ifThenElse hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2⟩
   | base hPi hout =>
       subst_vars
       have heq := hread.det (.base rfl rfl)

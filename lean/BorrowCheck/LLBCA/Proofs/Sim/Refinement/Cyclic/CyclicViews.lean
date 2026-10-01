@@ -11,6 +11,29 @@ public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
 
 namespace BorrowCheck.LLBCA
 
+/-- The frozen checked relation currently rejects even a well-formed symbolic
+    value paired with itself; its catch-all is False. -/
+theorem CyclicRepr.symbolic_refl_counterexample :
+    (Value.symbolic ⟨0⟩ ⟨false, .bool true⟩).WellFormed
+      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ ∧
+    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+      (.symbolic ⟨0⟩ ⟨false, .bool true⟩) (.symbolic ⟨0⟩ ⟨false, .bool true⟩) := by
+  exact ⟨trivial, by simp only [CyclicRepr, not_false_eq_true]⟩
+
+/-- An ordinary well-formed conditional is also excluded by the frozen
+    checked relation, independently of its child's representability. -/
+theorem CyclicRepr.conditional_refl_counterexample :
+    (Value.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)).WellFormed
+      BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ ∧
+    ¬ CyclicRepr BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+      (.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool))
+      (.ifThenElse ⟨0⟩ true (.lit ⟨false, .bool true⟩) (.lit .bool)) := by
+  refine ⟨⟨trivial, ?_, ?_⟩, ?_⟩
+  · simp
+  · simp only [CompatType, Value.toBC, Literal.toBC, BC.Literal.Val.ty]
+    exact .refl rfl
+  · simp only [CyclicRepr, not_false_eq_true]
+
 mutual
 theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (v : Value) : CyclicRepr D Δ Γ v v := by
@@ -54,6 +77,12 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       induction τs with
       | nil => exact .nil
       | cons τ τs ih => exact .cons (.refl rfl) ih
+  | symbolic | ifThenElse =>
+      /- TODO(CyclicRepr.refl): the frozen CyclicRepr definition maps symbolic
+         and conditional constructor pairs to False. The two preceding
+         well-formed-value counterexamples refute this unrestricted reflexivity
+         claim. Extending the checked relation requires owner approval. -/
+      sorry
 termination_by sizeOf v
 
 theorem CyclicReprList.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -185,7 +214,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ p' ts', w = .cyclicResBorrow ℓ b₀ β f p' ts' ∧
           BC.Subtype D Δ.toBC Γ ∅ p' p ∧
           (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
-          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts := by
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
+    | .symbolic .. | .ifThenElse .. => False := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -373,6 +403,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.1).symm ?_ rfl
       intro τ hτ
       exact (hw.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.1
+  | symbolic | ifThenElse => simp only [CyclicRepr] at h
 termination_by sizeOf v
 
 theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -461,7 +492,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ p₀ ts₀, v = .cyclicResBorrow ℓ b₀ β f p₀ ts₀ ∧
           BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧
           (ts = ts₀ ∨ ts = List.replicate ts₀.length p₀) ∧
-          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀ := by
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀
+    | .symbolic .. | .ifThenElse .. => False := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -524,81 +556,81 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   split at h
   case h_1 | h_5 | h_12 | h_16 =>
       cases e with
-      | var | deref | loan | cycle | bot | field => exact .none
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
   case h_2 =>
       cases e with
       | var => exact .some h.2
-      | deref | loan | cycle | bot | field => exact .none
+      | deref | loan | cycle | bot | field | ifThenElse => exact .none
   case h_3 =>
       cases e with
       | field i => exact h.getElem? i
-      | var | deref | loan | cycle | bot => exact .none
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
   case h_4 =>
       cases e with
       | deref => exact .some h
-      | var | loan | cycle | bot | field => exact .none
+      | var | loan | cycle | bot | field | ifThenElse => exact .none
   case h_6 =>
       cases e with
       | deref => exact .some h.2.2.2.2
-      | var | loan | cycle | bot | field => exact .none
+      | var | loan | cycle | bot | field | ifThenElse => exact .none
   case h_7 =>
       cases h.2.2.2.optionRel with
       | none =>
           cases e with
-          | var | deref | loan | cycle | bot | field => exact .none
+          | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
       | some hc =>
           cases e with
           | bot => exact .some hc
-          | var | deref | loan | cycle | field => exact .none
+          | var | deref | loan | cycle | field | ifThenElse => exact .none
   case h_8 =>
       cases e with
       | cycle => exact .some h.2.2.2.2
-      | var | deref | loan | bot | field => exact .none
+      | var | deref | loan | bot | field | ifThenElse => exact .none
   case h_9 =>
       cases e with
       | loan => exact .some h.2.2.2.2
-      | var | deref | cycle | bot | field => exact .none
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_10 =>
       cases e with
       | loan => exact .some h.2
-      | var | deref | cycle | bot | field => exact .none
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_11 =>
       cases e with
       | loan => exact .some h.2.2.2
-      | var | deref | cycle | bot | field => exact .none
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_13 =>
       cases h.2.2.optionRel with
       | none =>
           cases e with
-          | var | deref | loan | cycle | bot | field => exact .none
+          | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
       | some hc =>
           cases e with
           | bot => exact .some hc
-          | var | deref | loan | cycle | field => exact .none
+          | var | deref | loan | cycle | field | ifThenElse => exact .none
   case h_14 =>
       cases h.2.optionRel with
       | none =>
           cases e with
-          | var | deref | loan | cycle | bot | field => exact .none
+          | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
       | some hc =>
           cases e with
           | bot => exact .some hc
-          | var | deref | loan | cycle | field => exact .none
+          | var | deref | loan | cycle | field | ifThenElse => exact .none
   case h_15 =>
       cases e with
       | field i => exact h.2.2.2.2.getElem? i
-      | var | deref | loan | cycle | bot => exact .none
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
   case h_17 | h_21 =>
       cases e with
       | loan => exact .some h.2
-      | var | deref | cycle | bot | field => exact .none
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_19 | h_20 =>
       cases e with
       | loan => exact .some h.2.2
-      | var | deref | cycle | bot | field => exact .none
+      | var | deref | cycle | bot | field | ifThenElse => exact .none
   case h_18 | h_22 =>
       cases e with
-      | var | deref | loan | cycle | bot | field => exact .none
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
   case h_23 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
