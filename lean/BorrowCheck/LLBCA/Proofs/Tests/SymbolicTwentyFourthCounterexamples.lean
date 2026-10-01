@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTransport
 import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityReorgCounterexamples
 import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityConditionalCounterexamples
-import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
+import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
 
 @[expose] public section
 
@@ -16,7 +16,7 @@ open private sealedContext sealedTypes sealedSource sealedPayload
   sealed_source_invariant sealed_impossible
   from BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityConditionalCounterexamples
 open private reflectedFlagBorrow
-  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
+  from BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
 
 private def callIdentity : BC.Subst := ⟨id, BC.Value.var⟩
 

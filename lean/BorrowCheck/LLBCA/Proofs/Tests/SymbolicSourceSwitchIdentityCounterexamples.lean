@@ -3,8 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityReorgCounterexamples
 import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityConditionalCounterexamples
-import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
-import all BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
+import all BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationAccessCounterexamples
 
 @[expose] public section
 
@@ -16,12 +16,12 @@ open private sealedContext sealedTypes sealedSource sealedPayload
   sealed_source_invariant sealed_impossible
   from BorrowCheck.LLBCA.Proofs.Tests.SymbolicIdentityConditionalCounterexamples
 open private reflectedFlagBorrow
-  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
+  from BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationReorgCounterexamples
 open private SharedAccessCounterexample.context SharedAccessCounterexample.env
   SharedAccessCounterexample.borrow SharedAccessCounterexample.loan
   SharedAccessCounterexample.payload SharedAccessCounterexample.invariant
   SharedAccessCounterexample.no_place SharedAccessCounterexample.reads
-  from BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+  from BorrowCheck.LLBCA.Proofs.Tests.SymbolicSimulationAccessCounterexamples
 
 private def identitySubst : BC.Subst := ⟨id, BC.Value.var⟩
 

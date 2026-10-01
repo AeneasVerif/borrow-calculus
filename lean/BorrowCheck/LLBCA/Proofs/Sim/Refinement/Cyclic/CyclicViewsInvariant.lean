@@ -100,10 +100,17 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by
       obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
-      exact hrel.invert_back.elim
+      rw [hrel.invert_back] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      rw [hrel'.invert_back] at ho'
+      exact hwf.symbolicAgreement ho ho'
     symbolicConditionalAgreement := fun hr hr' => by
       obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
-      exact hrel.invert_back.elim
+      rw [hrel.invert_back] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      obtain ⟨child, he, hc⟩ := hrel'.invert_back
+      rw [he] at ho'
+      exact hwf.symbolicConditionalAgreement ho ho'
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl

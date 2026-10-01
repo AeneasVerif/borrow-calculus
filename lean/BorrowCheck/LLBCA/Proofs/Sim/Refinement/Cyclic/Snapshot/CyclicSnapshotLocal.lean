@@ -602,17 +602,23 @@ theorem Value.cyclicSnapshot_wellFormed
           cases β with
           | none => exact ⟨hv.1, hb', hdec.trans hv.2.2⟩
           | some β =>
-              obtain ⟨p', hproj, htype, hbelow⟩ :=
-                (hdec.trans hv.2.2).borrowCurrent hD hb'.toBC (hb.ready (.base rfl rfl))
-              have hhead := hv.toBC
-              simp only [Value.toBC, BC.Value.WellFormed] at hhead
-              have hpw := (hbelow.wellFormed_iff hD).mpr hhead.2.1
-              have hpc := (hbelow.toCompat hD hpw).trans hhead.1
-              simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, hproj, Option.getD_some]
-              have hhead' : (BC.Value.resBorrow α p' (some β) f).WellFormed D Δ.toBC := by
-                simp only [BC.Value.WellFormed]
-                exact ⟨hpc, hpw, hhead.2.2⟩
-              exact ⟨hhead', hb', htype⟩
+              cases hproj : (b.cyclicSnapshot bases true).toBC.borrowCurrent with
+              | none =>
+                  simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, hproj, Option.getD_none]
+                  exact ⟨hv.1, hb', hdec.trans hv.2.2⟩
+              | some p' =>
+                  obtain ⟨htype, hbelow⟩ :=
+                    (hdec.trans hv.2.2).borrowCurrent hD hb'.toBC
+                      (hb.ready (.base rfl rfl)) hproj
+                  have hhead := hv.toBC
+                  simp only [Value.toBC, BC.Value.WellFormed] at hhead
+                  have hpw := (hbelow.wellFormed_iff hD).mpr hhead.2.1
+                  have hpc := (hbelow.toCompat hD hpw).trans hhead.1
+                  simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, hproj, Option.getD_some]
+                  have hhead' : (BC.Value.resBorrow α p' (some β) f).WellFormed D Δ.toBC := by
+                    simp only [BC.Value.WellFormed]
+                    exact ⟨hpc, hpw, hhead.2.2⟩
+                  exact ⟨hhead', hb', htype⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hv
   | var name c =>
       obtain ⟨τ, hτ, hc, ht, hf, hwτ, hforget⟩ := hv

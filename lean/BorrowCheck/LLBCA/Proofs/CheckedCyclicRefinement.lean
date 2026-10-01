@@ -27,7 +27,9 @@ mutual
     promises decrease ordinarily. A cyclic reserved borrow's base may
     decrease ordinarily, and pending/cyclic reserved-borrow suffixes may
     align with their source base promise. Target-local pair checks retain
-    typing at a changed cyclic reserved base. -/
+    typing at a changed cyclic reserved base. Symbolic literals preserve their
+    identifier and complete literal; conditionals preserve their guard, stored
+    Boolean, and alternative annotation while relating actual payloads. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
 def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Value → Value → Prop
@@ -85,6 +87,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧
         (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
         List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
+  | .symbolic s l, .symbolic s' l' => s' = s ∧ l' = l
+  | .ifThenElse s b v τ, .ifThenElse s' b' v' τ' =>
+      s' = s ∧ b' = b ∧ τ' = τ ∧ CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

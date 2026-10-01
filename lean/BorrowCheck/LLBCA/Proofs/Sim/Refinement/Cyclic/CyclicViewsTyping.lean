@@ -131,7 +131,14 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       cases he
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
-  case h_23 => cases h
+  case h_23 => obtain ⟨rfl, rfl⟩ := h; rfl
+  case h_24 =>
+      obtain ⟨rfl, rfl, rfl, hc⟩ := h
+      simp only [Value.toBC]
+      split
+      · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
+      · simp only [BC.Value.shape]
+  case h_25 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
@@ -359,10 +366,26 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | shrBorrowDeadRight hσ hd hc =>
       exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv =>
+  | symbolicElim hv ht hs ih =>
       rw [hv] at hrel
-      simp only [CyclicRepr] at hrel
+      rw [hrel.invert]
+      exact .symbolicElim rfl ht hs
+  | symbolicSubtype hv ht hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .symbolicSubtype rfl ht hs
+  | ifThenElseTrue hv ht hc hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨d, rfl, hr⟩ := hrel.invert
+      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) hs
+  | ifThenElseFalse hv ht hs hc ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨d, rfl, hr⟩ := hrel.invert
+      exact .ifThenElseFalse rfl ht hs (ih hΓ hr hsrc.1 hw.1)
+  | ifThenElseElim hv hc hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨d, rfl, hr⟩ := hrel.invert
+      exact .ifThenElseElim rfl (ih hΓ hr hsrc.1 hw.1) hs
 
 end BorrowCheck.LLBCA
 

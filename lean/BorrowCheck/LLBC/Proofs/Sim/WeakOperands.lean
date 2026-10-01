@@ -335,6 +335,52 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hfields := fun i hi => .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_cons_to_stack' hr hn)
 
+/-- The existing layout/runtime certificate is transported using the actual
+    weak execution state, without strengthening the certificate itself. -/
+theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
+    (he : EvalOp D Δ Γ Ω op v Ω') :
+    OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →
+      OperandPreservation.Context D Δ Γ (Env.consAnon v Ω') := by
+  induction he with
+  | move hop hp hm hc hw =>
+      intro h hs
+      exact h.move hp hc hw
+  | copy hop hp hc hΩ =>
+      intro h hs
+      subst hΩ
+      exact h.copy hp.read_at_output hc (hs.1.read hp.read_at_output)
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
+      intro h hs
+      subst hv; subst hΩ
+      exact h.lit _
+  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+      intro h hs
+      subst hv
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+        henvs hvalues h₀
+        (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
+          ((hsteps i hi).weak_preserves hcur.2).1⟩)
+      rw [hend] at hstack
+      exact hstack.1.tuple
+  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      intro h hs
+      subst hv; subst τf
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+        henvs hvalues h₀
+        (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
+          ((hsteps i hi).weak_preserves hcur.2).1⟩)
+      rw [hend] at hstack
+      exact hstack.1.cons hd hn (by simpa only [List.length_map] using hα)
+        hτ hargs hlen hfields
+
 end BorrowCheck.LLBCA
 
 end

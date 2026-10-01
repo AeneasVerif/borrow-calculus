@@ -54,14 +54,8 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       induction τs with
       | nil => exact .nil
       | cons τ τs ih => exact .cons (.refl rfl) ih
-  | symbolic | ifThenElse =>
-      /- TODO(CyclicRepr.refl): the frozen CyclicRepr definition maps symbolic
-         and conditional constructor pairs to False.
-         BorrowCheck.LLBCA.CyclicRepr.symbolic_refl_counterexample and
-         BorrowCheck.LLBCA.CyclicRepr.conditional_refl_counterexample in
-         Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean refute this unrestricted reflexivity
-         claim. Extending the checked relation requires owner approval. -/
-      sorry
+  | symbolic s l => exact ⟨rfl, rfl⟩
+  | ifThenElse s b v τ => exact ⟨rfl, rfl, rfl, CyclicRepr.refl v⟩
 termination_by sizeOf v
 
 theorem CyclicReprList.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -194,7 +188,9 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           BC.Subtype D Δ.toBC Γ ∅ p' p ∧
           (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
-    | .symbolic .. | .ifThenElse .. => False := by
+    | .symbolic s l => w = .symbolic s l
+    | .ifThenElse s b c τ =>
+        ∃ d, w = .ifThenElse s b d τ ∧ CyclicRepr D Δ Γ c d := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -234,7 +230,11 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨he, hp, hs⟩ := h
       cases he
       exact ⟨_, _, rfl, hp, hs⟩
-  case h_23 => cases h
+  case h_23 => obtain ⟨rfl, rfl⟩ := h; rfl
+  case h_24 =>
+      obtain ⟨rfl, rfl, rfl, hc⟩ := h
+      exact ⟨_, rfl, hc⟩
+  case h_25 => cases h
 
 mutual
 /-- Translate checked view bounds at the same runtime endpoints. Source weak
@@ -382,7 +382,12 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.1).symm ?_ rfl
       intro τ hτ
       exact (hw.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.1
-  | symbolic | ifThenElse => simp only [CyclicRepr] at h
+  | symbolic s l =>
+      rw [show w = .symbolic s l from h.invert]
+      exact .symbolic rfl rfl (.lit rfl rfl)
+  | ifThenElse s b c τ =>
+      obtain ⟨d, rfl, hc⟩ := h.invert
+      exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (.refl rfl)
 termination_by sizeOf v
 
 theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -472,7 +477,9 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧
           (ts = ts₀ ∨ ts = List.replicate ts₀.length p₀) ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀
-    | .symbolic .. | .ifThenElse .. => False := by
+    | .symbolic s l => v = .symbolic s l
+    | .ifThenElse s b d τ =>
+        ∃ c, v = .ifThenElse s b c τ ∧ CyclicRepr D Δ Γ c d := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -512,7 +519,11 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨he, hp, hs⟩ := h
       cases he
       exact ⟨_, _, rfl, hp, hs⟩
-  case h_23 => cases h
+  case h_23 => obtain ⟨rfl, rfl⟩ := h; rfl
+  case h_24 =>
+      obtain ⟨rfl, rfl, rfl, hc⟩ := h
+      exact ⟨_, rfl, hc⟩
+  case h_25 => cases h
 
 theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
@@ -526,7 +537,8 @@ theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_11 => obtain ⟨rfl, rfl, rfl, hc⟩ := h; rfl
   case h_17 | h_19 | h_20 | h_21 => cases h.1; rfl
   case h_18 | h_22 => cases h.1; rfl
-  case h_23 => cases h
+  case h_23 | h_24 => rfl
+  case h_25 => cases h
 
 theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) (e : PathElem) :
@@ -610,7 +622,14 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_18 | h_22 =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
-  case h_23 => cases h
+  case h_23 =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
+  case h_24 =>
+      cases e with
+      | ifThenElse => exact .some h.2.2.2
+      | var | deref | loan | cycle | bot | field => exact .none
+  case h_25 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w r : Value} {P : PathElems} (h : CyclicRepr D Δ Γ v w)

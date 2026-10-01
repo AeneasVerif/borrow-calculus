@@ -47,7 +47,18 @@ theorem CyclicRepr.toBC_subtype
     (hw : w.WellFormed D Δ Γ Α allow) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
   cases v with
-  | symbolic | ifThenElse => simp only [CyclicRepr] at h
+  | symbolic s l =>
+      rw [h.invert]
+      exact .refl rfl
+  | ifThenElse s b c τ =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      have hb' := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))
+        (.ifThenElse rfl rfl (.base rfl rfl))
+      have hc := hr.toBC_subtype hb' hv.1 hw.1
+      simp only [Value.toBC]
+      cases b with
+      | false => exact .ifThenElse rfl rfl (.refl rfl) hc
+      | true => exact .ifThenElse rfl rfl hc (.refl rfl)
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       cases res with

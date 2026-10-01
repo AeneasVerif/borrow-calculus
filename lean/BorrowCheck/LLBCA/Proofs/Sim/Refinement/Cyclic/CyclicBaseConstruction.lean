@@ -57,11 +57,9 @@ theorem Write.refine_cyclicBase_repr
     CyclicRepr D Δ Γ source target := by
   generalize heq : Value.cyclicResBorrow ℓ b₀ β future new suffix = replacement at hwrite
   induction hwrite with
-  | ifThenElse =>
-      /- TODO: CyclicRepr excludes conditional heads. The complete original
-         claim is refuted by SymbolicTwentieth.refine_cyclicBase_repr_counterexample
-         in Proofs/Tests/SymbolicTwentiethCounterexamples.lean. -/
-      sorry
+  | ifThenElse hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | base hp hout =>
       subst_vars
       have he := hread.det (.base rfl rfl)

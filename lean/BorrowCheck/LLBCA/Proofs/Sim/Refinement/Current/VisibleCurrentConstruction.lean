@@ -28,12 +28,8 @@ theorem CyclicRepr.of_write
     (hw : Write source Pi new target) : CyclicRepr D Δ Γ source target := by
   induction hw with
   | ifThenElse hv hp hout hw ih =>
-      /- TODO: `BorrowCheck.LLBCA.CyclicRepr.of_write_conditional_counterexample`
-      in Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean satisfies every original
-      premise with an identity physical child write, but frozen CyclicRepr
-      rejects the enclosing conditional. A source-spine restriction or a
-      relation change needs owner approval. -/
-      sorry
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)

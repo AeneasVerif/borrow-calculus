@@ -221,16 +221,10 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
-  | symbolic | ifThenElse =>
-      /- TODO(cyclicSnapshot_repr_of_wellFormed):
-         BorrowCheck.LLBCA.Value.cyclicSnapshot_symbolic_counterexample and
-         BorrowCheck.LLBCA.Value.cyclicSnapshot_conditional_counterexample in
-         Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean
-         satisfy source/target WF and both SnapshotBounds fields for
-         either hidden mode. The faithful pass preserves these constructors,
-         but frozen CyclicRepr rejects them. Do not extend the relation or
-         strengthen SnapshotBounds silently to make this statement hold. -/
-      sorry
+  | symbolic s l => exact ⟨rfl, rfl⟩
+  | ifThenElse s b c τ =>
+      exact ⟨rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.1 hw.1
+        (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.resLoan rfl rfl (.base rfl rfl)))⟩
@@ -273,9 +267,15 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           cases β with
           | none => exact .refl rfl
           | some β =>
-              obtain ⟨c, hc, ht, hp⟩ :=
-                (hdec.trans hv.2.2).borrowCurrent hD hw.2.1.toBC (hb.ready (.base rfl rfl))
-              simpa only [hc, Option.getD_some, Bool.true_and, Option.isSome_some, ↓reduceIte] using hp
+              cases hc : (v.cyclicSnapshot bases true).toBC.borrowCurrent with
+              | none =>
+                  simp only [Option.getD_none, Bool.true_and, Option.isSome_some, ↓reduceIte]
+                  exact .refl rfl
+              | some c =>
+                  obtain ⟨ht, hp⟩ :=
+                    (hdec.trans hv.2.2).borrowCurrent hD hw.2.1.toBC
+                      (hb.ready (.base rfl rfl)) hc
+                  simpa only [hc, Option.getD_some, Bool.true_and, Option.isSome_some, ↓reduceIte] using hp
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
