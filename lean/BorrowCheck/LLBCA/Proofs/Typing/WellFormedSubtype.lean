@@ -538,7 +538,6 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
-  case symbolic => intros; trivial
   case ifThenElse => intros; trivial
 
 /-- The ambient-context specialisation of `Value.WellFormed.subtype_of_le`; like

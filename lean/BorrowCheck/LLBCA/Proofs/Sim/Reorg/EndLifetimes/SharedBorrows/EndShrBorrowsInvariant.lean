@@ -62,8 +62,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
     | succ n ih =>
         intro v hsize hfrozen
         cases v with
-        | lit _ => rfl
-        | symbolic => rfl
+        | lit annotation literal => rfl
         | ifThenElse s b child τ =>
             simp only [Value.endHardShrBorrows]
             rw [ih (by simp_all; omega) hfrozen.1]
@@ -194,7 +193,6 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
       generalizing v Α allowDead with
   | h n ih =>
     cases v with
-    | symbolic => exact ⟨hwf, .refl rfl, .refl hwf.to_allowDead⟩
     | ifThenElse s b child τ =>
         have hc := ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 rfl
         have ht : (Value.ifThenElse s b (child.endHardShrBorrows Ξ) τ).WellFormed
@@ -271,9 +269,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedBorrow α p β f) hD
             hwf.to_allowDead htarget.to_allowDead⟩
-    | lit lv =>
+    | lit annotation lv =>
         exact ⟨trivial, .refl rfl,
-          Value.SharedTransform.refl (Α := Α) (v := .lit lv) trivial⟩
+          Value.SharedTransform.refl (Α := Α) (v := .lit annotation lv) trivial⟩
     | var name inner =>
         have hwrapWf : (Value.var name inner).WellFormed D Δ Γ Α allowDead := hwf
         obtain ⟨_, _, _, _, hfrozen, _⟩ := hwf

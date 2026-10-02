@@ -174,6 +174,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out

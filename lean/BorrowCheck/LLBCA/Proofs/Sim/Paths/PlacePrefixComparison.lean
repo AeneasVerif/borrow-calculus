@@ -11,6 +11,7 @@ theorem PlaceEval.empty_immut
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = []) :
     PlaceEval Γ Ω pre v [] .immut out π := by
   induction hp with
+  | ifThenElse hv hp ih => exact .ifThenElse hv (ih hP)
   | enterReservedLoan hv hk hp ih => exact .enterReservedLoan hv (.inr (.inl rfl)) (ih hP)
   | enterActivatedResLoan hv hp ih => exact .enterActivatedResLoan hv (ih hP)
   | enterActivatedResBorrow hv hp ih => exact .enterActivatedResBorrow hv (ih hP)
@@ -43,10 +44,24 @@ theorem PlaceEval.prefix_compare
       PlaceEval Γ Ω π out [] .immut out' π' ∨
       PlaceEval Γ Ω π' out' [] .immut out π := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      intro k' out' π' hp'
+      subst_vars
+      cases hp' with
+      | base hP hv =>
+          subst_vars
+          exact .inr (.ifThenElse rfl (hp.empty_immut rfl))
+      | ifThenElse hv hrec => cases hv; exact ih hrec
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
+      | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+      | cyclicResBorrow hv => cases hv
   | enterReservedLoan hv hk hp ih =>
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | base hP hv =>
           subst_vars
           exact .inr (.enterReservedLoan rfl (.inr (.inl rfl)) (hp.empty_immut rfl))
@@ -59,6 +74,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | base hP hv =>
           subst_vars
           exact .inr (.enterActivatedResLoan rfl (hp.empty_immut rfl))
@@ -71,6 +87,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | base hP hv =>
           subst_vars
           exact .inr (.enterActivatedResBorrow rfl (hp.empty_immut rfl))
@@ -83,6 +100,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | base hP hv => cases hP
       | cyclicResBorrow hv hP hk hloan' hrec =>
           cases hv
@@ -102,6 +120,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv => cases hP
       | derefBox hv hP hp =>
@@ -118,6 +137,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv => cases hP
       | derefMutBorrow hv hP hk hp | derefMutBorrowDerefCapa hv hP hk hle hp =>
@@ -133,6 +153,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv => cases hP
       | derefShrBorrow hv hloan' hP hk hp =>
@@ -151,6 +172,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -166,6 +188,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -181,6 +204,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -196,6 +220,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -211,6 +236,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -226,6 +252,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -245,6 +272,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv =>
           subst_vars
@@ -260,6 +288,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv => cases hP
       | fieldTuple hv hi' hP hp =>
@@ -277,6 +306,7 @@ theorem PlaceEval.prefix_compare
       intro k' out' π' hp'
       subst_vars
       cases hp' with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hv => cases hP
       | fieldAdt hv hi' hP hp =>

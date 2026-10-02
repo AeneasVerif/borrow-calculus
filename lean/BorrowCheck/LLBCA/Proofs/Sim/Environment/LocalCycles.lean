@@ -117,7 +117,7 @@ theorem Value.ClosedCycles.cyclicResBorrow_elim {ℓ : LoanId} {β₀ : Lifetime
 theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
     v.notCycleTarget := by
   cases v with
-  | symbolic | ifThenElse => trivial
+  | ifThenElse => trivial
   | cyclicMutLoan => exact h.cyclicMutLoan_elim
   | cyclicResBorrow => exact h.cyclicResBorrow_elim
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
@@ -174,18 +174,16 @@ theorem Value.ClosedCycles.of_noCyclicMutLoan {v : Value}
     v.ClosedCycles :=
   ⟨fun hr => (hml hr).elim, fun hr => (hrb hr).elim⟩
 
-theorem Value.ClosedCycles.lit {lv : Literal} : (Value.lit lv).ClosedCycles := by
+theorem Value.ClosedCycles.lit {q : Option (SymbolId × Bool)} {lv : Literal} :
+    (Value.lit q lv).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
   | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.symbolic {s : SymbolId} {lv : Literal} :
-    (Value.symbolic s lv).ClosedCycles := by
-  refine .of_children trivial ?_
-  intro e c hc
-  cases e with
-  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+    (Value.lit (some (s, true)) lv).ClosedCycles :=
+  .lit
 
 theorem Value.ClosedCycles.ifThenElse {s : SymbolId} {b : Bool} {v : Value}
     {τ : BC.Value} (h : v.ClosedCycles) :
@@ -459,6 +457,12 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | base hP hv =>
       subst hv
       exact ⟨[], (append_path_nil _).symm, .base rfl rfl, trivial, hclosed⟩
+  | ifThenElse hv hi ih =>
+      subst hv
+      apply lift_local_path (e := .ifThenElse)
+      · trivial
+      · rfl
+      · exact ih (hclosed.child (e := .ifThenElse) trivial rfl) hk
   | derefBox hv hP hi ih | derefMutBorrow hv hP hcap hi ih =>
       subst hv
       apply lift_local_path (e := .deref)
@@ -607,7 +611,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case symbolicSubtype =>
     intros
     subst_vars
-    exact .symbolic
+    exact .lit
   case ifThenElse =>
     intros
     subst_vars
@@ -817,7 +821,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | symbolic | ifThenElse => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

@@ -27,7 +27,6 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   cases v with
-  | symbolic s lv => trivial
   | ifThenElse s b child other =>
       exact ⟨value_wf_restore hΓ hdead (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2⟩
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
@@ -55,7 +54,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨h.1,
         value_wf_restore hΓ hdead (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
         h.2.2.mono hΓ⟩
-  | lit l => trivial
+  | lit q l => trivial
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hΓ hdead (fun hr => hvars (.var rfl rfl hr)) hw
@@ -161,6 +160,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       bindingsWf := fun p hp => value_wf_restore hΓ hdead (hvars p hp) (h.bindingsWf p hp)
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
+      conditionalAgreement := h.conditionalAgreement
       mlToMb := ?_
       mbToMl := ?_
       cmlToCmb := ?_

@@ -21,7 +21,9 @@ def Literal.toBC : Literal → BC.Literal.Ty
 @[equations "Conversion from LLBCα values to BC types",
   typst "tobc" [false] false]
 def Value.toBC : Value → BC.Value
-  | .lit lv => .lit lv.toBC
+  | .lit none lv => .lit lv.toBC
+  | .lit (some (_, false)) lv => .lit lv.toBC
+  | .lit (some (s, true)) lv => .symbolic s lv.toBC
   | .var name _ => .var name
   | .tuple vs => .tuple (vs.map Value.toBC)
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
@@ -58,7 +60,6 @@ def Value.toBC : Value → BC.Value
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
-  | .symbolic s v_lit => .symbolic s v_lit.toBC
   | .ifThenElse s b v τ =>
       if b then .ifThenElse s v.toBC τ else .ifThenElse s τ v.toBC
 

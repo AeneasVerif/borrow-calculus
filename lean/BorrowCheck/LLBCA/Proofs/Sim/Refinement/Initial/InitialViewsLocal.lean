@@ -143,10 +143,6 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some c =>
           obtain ⟨d, rfl, hr⟩ := h.invert
           exact .bot rfl
-  | symbolic hv =>
-      subst v
-      rw [h.invert]
-      exact .symbolic rfl
   | ifThenElse hv hc ht =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -186,7 +182,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs | symbolic s lv =>
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
       have heq := h.invert
       subst mid
       exact h'

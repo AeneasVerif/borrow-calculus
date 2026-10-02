@@ -374,6 +374,20 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC) :
     Subtype D Δ Γ Α Λ source target := by
   induction hread generalizing Α Λ target with
+  | ifThenElse hv hP hr ih =>
+      subst_vars
+      cases hwrite with
+      | ifThenElse hv' hp' hout hw =>
+          injection hv'
+          injection hp'
+          subst_vars
+          exact .ifThenElse rfl rfl
+            (ih hw hwf.1 (by simpa only [Value.loanSet, Value.loans] using hvalid)
+              hsub hback) (.refl rfl)
+      | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
+      | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | fieldTuple | fieldAdt => grind
   | @resLoan source inner old P Q res vis ℓ a₀ b₀ b a p f ts hv hP hr ih =>
       subst_vars
       cases hwrite with

@@ -63,7 +63,6 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       generalizing v target Α with
   | h n ih =>
     cases v with
-    | symbolic => exact hend
     | ifThenElse s b child τ =>
         have hsmall : sizeOf child < n := by simp at hsize ⊢; omega
         cases b with

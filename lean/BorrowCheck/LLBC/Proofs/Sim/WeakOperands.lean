@@ -32,7 +32,8 @@ private theorem read_succ {Ω : Env} {v u : Value} {π : Path}
   exact consAnon_envRead_succ.mpr h
 
 private theorem read_lit_tail {Ω : Env} {lv : Literal} {u : Value} {π : Path}
-    (h : EnvRead (Env.consAnon (.lit lv) Ω) π u) (hn : u ≠ .lit lv) :
+    {q : Option (SymbolId × Bool)}
+    (h : EnvRead (Env.consAnon (.lit q lv) Ω) π u) (hn : u ≠ .lit q lv) :
     ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
   obtain ⟨i, P⟩ := π
   cases i with
@@ -43,14 +44,14 @@ private theorem read_lit_tail {Ω : Env} {lv : Literal} {u : Value} {π : Path}
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
 
 private theorem read_pred {Ω : Env} {lv : Literal} {u : Value} {π : Path}
-    (h : EnvRead (Env.consAnon (.lit lv) Ω) π u) (hn : u ≠ .lit lv) :
+    (h : EnvRead (Env.consAnon (.lit none lv) Ω) π u) (hn : u ≠ .lit none lv) :
     EnvRead Ω (predPath π) u := by
   obtain ⟨ρ, rfl, hr⟩ := read_lit_tail h hn
   exact hr
 
 theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) (lv : Literal) :
-    LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω) := by
+    LLBC.SimInv D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -93,7 +94,8 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   · exact h.2.consAnon Value.ClosedCycles.lit
 
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
-    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
+    {q : Option (SymbolId × Bool)}
+    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit q lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -295,7 +297,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') ∧
-      (∀ lv, v = .lit lv → LLBC.SimInv D Δ Γ Ω') := by
+      (∀ lv, v = .lit none lv → LLBC.SimInv D Δ Γ Ω') := by
   suffices hh : LLBC.SimInv D Δ Γ (Env.consAnon v Ω') from
     ⟨hh, fun lv he => WeakOperands.tail_lit (he ▸ hh)⟩
   refine ⟨?_, h.closed_preserves hs.2⟩

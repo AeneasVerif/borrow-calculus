@@ -29,7 +29,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   /-- SharedSubtype-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {lv : Literal} {τ_lit : BC.Literal.Ty},
-      v = .lit lv →
+      v = .lit none lv →
       τ = .lit τ_lit →
       BC.SharedSubtype D Δ.toBC Γ (.lit lv.toBC) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
@@ -348,16 +348,18 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
       SharedSubtypeVT D Δ Γ v τ
   | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v : Value} {τ : BC.Value} {s : SymbolId} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
-      v = .symbolic s v_lit →
+      {v : Value} {τ : BC.Value} {s : SymbolId} {vis : Bool}
+      {v_lit : Literal} {τ_lit : BC.Literal.Ty},
+      v = .lit (some (s, vis)) v_lit →
       τ = .lit τ_lit →
-      SharedSubtypeVT D Δ Γ (.lit v_lit) (.lit τ_lit) →
+      SharedSubtypeVT D Δ Γ (.lit none v_lit) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
   | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v : Value} {τ : BC.Value} {s : SymbolId} {v_lit : Literal} {τ_lit : BC.Literal.Ty},
-      v = .symbolic s v_lit →
+      {v : Value} {τ : BC.Value} {s : SymbolId} {vis : Bool}
+      {v_lit : Literal} {τ_lit : BC.Literal.Ty},
+      v = .lit (some (s, vis)) v_lit →
       τ = .symbolic s τ_lit →
-      SharedSubtypeVT D Δ Γ (.lit v_lit) (.lit τ_lit) →
+      SharedSubtypeVT D Δ Γ (.lit none v_lit) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
   | ifThenElseTrue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {source v : Value} {target τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
@@ -410,8 +412,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v₀ v₂
   | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {lit : BC.Literal.Val},
-      v = .lit ⟨true, lit⟩ →
-      v' = .lit ⟨false, lit⟩ →
+      v = .lit none ⟨true, lit⟩ →
+      v' = .lit none ⟨false, lit⟩ →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -777,14 +779,15 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit : Literal},
-      v = .symbolic s v_lit →
-      v' = .lit v_lit →
+      v = .lit (some (s, true)) v_lit →
+      v' = .lit (some (s, false)) v_lit →
       Subtype D Δ Γ Α Λ v v'
   | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-      {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit v'_lit : Literal},
-      v = .symbolic s v_lit →
-      v' = .symbolic s v'_lit →
-      Subtype D Δ Γ Α Λ (.lit v_lit) (.lit v'_lit) →
+      {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {vis : Bool}
+      {v_lit v'_lit : Literal},
+      v = .lit (some (s, vis)) v_lit →
+      v' = .lit (some (s, vis)) v'_lit →
+      Subtype D Δ Γ Α Λ (.lit none v_lit) (.lit none v'_lit) →
       Subtype D Δ Γ Α Λ v v'
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {source target v v' : Value} {s : SymbolId} {b : Bool}
@@ -820,8 +823,8 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v : Value} {lv : Literal},
-      v = .lit lv →
+      {v : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
+      v = .lit q lv →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
@@ -993,10 +996,6 @@ inductive Forgettable :
           BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
       Forgettable D Δ Γ Α inside v
-  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-      {inside : Bool} {v : Value} {s : SymbolId} {v_lit : Literal},
-      v = .symbolic s v_lit →
-      Forgettable D Δ Γ Α inside v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {inside : Bool} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
       source = .ifThenElse s b v τ →
@@ -1091,7 +1090,6 @@ attribute [docRule "Bottom"] Forgettable.bot
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "Adt"] Forgettable.adt
-attribute [docRule "Symbolic"] Forgettable.symbolic
 attribute [docRule "IfThenElse"] Forgettable.ifThenElse
 attribute [docRule "Literal"] SharedSubtypeVT.lit
 attribute [docRule "Var"] SharedSubtypeVT.var

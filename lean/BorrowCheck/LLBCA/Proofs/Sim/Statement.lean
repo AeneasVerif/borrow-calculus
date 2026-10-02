@@ -1,102 +1,12 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.Statement — forward simulation of LLBC^α
-  *statement* and *block* evaluation against BC.
+  Forward simulation of LLBCα statements and blocks against BC.
+  See doc/Proofs/llbca.typ, Statement evaluation, and doc/BC/13-statements.typ.
 
-  See `doc/Proofs/llbca.typ` (§ Statement evaluation) for the LLBC^α rules and
-  `doc/BC/13-statements.typ` for the BC rules they simulate. The two contracts
-  `StmtSim` and `BlockSim` are stated in `Sim/Core/Contracts.lean`.
-
-  ### The recursion measure
-
-  The BC derivation cannot carry the induction:
-
-  * `Eval-Loop` is a *fixed point* — one BC derivation covers every iteration,
-    while the LLBC^α side has to iterate, bounded only by the fuel;
-  * `Eval-Call` never evaluates the callee's body, so no sub-derivation for it
-    exists; the body's BC derivation comes from the borrow-checking assumption
-    `hbchk`, which is not smaller than anything.
-
-  Statement/block recursion is well-founded on the lexicographic pair
-  `(n, sizeOf s)` (resp. `(n, sizeOf b)`):
-
-  * `Eval-Loop-Continue`, `Eval-Loop-Exit`, `Eval-Call-Body-Return` and
-    `Eval-Call-Body-Stop` all conclude at fuel `n' + 1` and recurse at `n'`, so
-    the first component strictly decreases and the second is unconstrained —
-    the separate CALL realization uses strong induction on fuel around
-    source-syntax recursion, so it can execute an arbitrary checked callee body
-    with no structural relation to the `call` statement;
-  * every other rule keeps the fuel and recurses into a structurally smaller
-    statement or block: `Eval-Switch-*` and `Eval-Match-*` into a branch block of
-    the statement, `Eval-Block-Seq-*` into the head statement and into the tail
-    block, `Eval-Block-Empty` not at all.
-
-  Since the fuel is passed *literally* unchanged in the second group,
-  `Prod.Lex.right` applies (its first components are definitionally equal), and
-  the first group is `Prod.Lex.left`.
-
-  ### Invariant flow
-
-  The full simulation invariant carries counted borrow-dependency acyclicity
-  together with structural well-formedness and closed cycles. Recursive
-  statement/block calls consume that invariant alone; held operand results,
-  reorganization endpoints and CALL returns establish their graph fields using
-  the actual evaluation, write, subtype and reorganization transports.
-  `Eval-Match-Adt` uses `refinePlace_sim`
-  (`Sim/Refinement/RefinePlace.lean`) with the same full result invariant.
-
-  Loop entry uses the source-context subtype witness and lifetime-validity
-  guards. Well-formed concretizations support
-  transport of forget constraints when the frozen set grows, through the
-  relational lifetime morphism in `Sim/Environment/FrozenForgetTransport.lean`. The
-  source-context subtype witness, counted acyclicity, smaller-fuel recursion
-  and outcome lifting are implemented.
-
-  ### Match and CALL simulation
-
-  * BC's **`Eval-Match-Adt`** constructs LLBCα **`Eval-Match`** using whole-environment
-    refinement, obtained from checked physical or finite mixed initial/cyclic
-    preparation followed by the selected current-view write.
-    Both preserve the original constructor, exact selected BC environment,
-    full simulation invariant and counted acyclicity.
-  * **`Eval-Call-*`** constructively selects arbitrary held arguments, declared
-    entry and an actual lower-fuel source-body execution with complete caller
-    frame and opaque-payload provenance. Proper returns retain the exact moved
-    output through pop, restore the original caller context and BC image, then
-    perform the actual destination write. No post-pop reorganization is added.
-
-  ### `Eval-Call-*` in detail
-
-  `Call/Entry/Fresh.lean` constructs the exact fresh substitution, permitting
-  repeated actual lifetime arguments. `Call/Instantiation/Signature.lean` proves scoped
-  agreement with declaration substitution; `Call/Frame/Frame.lean` proves exact
-  frame images. `Call/Instantiation/Instantiation.lean` transports caller well-formedness to
-  every substituted input/local/output annotation without erasing unbound
-  local layout lifetimes. The return modules retain the actual declared output
-  and restore the caller's outer frames; general CALL realization is assembled
-  separately in `Call/Simulation.lean`.
-
-  BC `Eval-Call` requires every actual type argument to be
-  well formed in caller D/Δ and endable at caller Γ with empty seeds.
-
-  `Call/Entry/Arguments.lean` retains every earlier argument in the reversed
-  prefix, preserving the full invariant, acyclicity and exact BC image at each
-  stage.
-
-  `Call/Entry/Context.lean` transports exact semantic lifetime order/deadness and
-  input typing into the frozen caller context. `Call/Entry/DeclaredEntry.lean`
-  constructs declared entry while retaining the caller's nonlive runtime bottom
-  layout. `Call/Entry/Normalize.lean` retains operational/value-level prefix
-  composition; no annotation-only normalization is needed.
-  `Call/Body/Statements/BodyEvaluation.lean` transports the actual checked BC body, including
-  aliasing substitutions and source-witnessed control flow. `Call/Return/Output.lean`
-  constructs the exact declared-output widening/move; `Call/Return/Cleanup.lean`
-  retains the moved output in the held invariant through pop. Original caller
-  context and residual caller BC-image restoration are established by
-  `Call/Return/ReturnFraming.lean`. `Call/Source/SourceExecution.lean` constructs framed
-  source-body executions by strong fuel induction and smaller source syntax;
-  `Call/ExecutionStep.lean` proves its actual CALL handler;
-  `Call/Simulation.lean` discharges the interfaces and proves general CALL
-  simulation without using this statement/block theorem.
+  The reviewed StmtSim/BlockSim interfaces quantify an arbitrary injective
+  input namespace, interpreting both state and syntax. State outcomes carry
+  an existential injective output namespace. The proofs below retain those
+  actual witnesses; unfinished namespace-sensitive realizations are identified
+  at their individual obligations, not replaced by identity-image claims.
 -/
 module
 
@@ -126,10 +36,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Statement Block)
 
-/-- An LLBC^α outcome that simulates a BC outcome *set* simulates any larger
-    set. `Eval-Block-Seq-Continue` needs this: the tail block is checked against
-    the continuation set `cont o`, which BC's `Eval-Block-Seq` only requires to
-    be included in the block's own outcome set. -/
+/-- Enlarging the checked outcome set preserves the actual result namespace. -/
 private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Out Out' : Set BC.Outcome} {out : Outcome}
     (h : Outcome.Sim D Δ Out out) (hsub : Out ⊆ Out') :
@@ -137,9 +44,42 @@ private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases out with
   | outOfFuel => trivial
   | abort => exact hsub h
-  | state r Γ' Ω' => exact ⟨h.1, hsub h.2⟩
+  | state r Γ' Ω' =>
+      obtain ⟨hinv, ν, hinj, hmem⟩ := h
+      exact ⟨hinv, ν, hinj, hsub hmem⟩
 
-mutual
+/-- Closure threads the selected namespace from each actual reorganization
+step into the next; it does not require an identity output image. -/
+private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId} {Ω_r' : BC.Env}
+    (hD : D.WellFormed) (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hbc : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ' Ω_r') :
+    ∃ Ω' ν', Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
+      Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = Ω_r' := by
+  have key : ∀ {a b : LftCtx × BC.Env},
+      Relation.ReflTransGen
+        (fun a b : LftCtx × BC.Env => BC.DirectReorg D Δ.toBC a.1 a.2 b.1 b.2) a b →
+      ∀ {Ω : Env} {ν : SymbolId → SymbolId}, Function.Injective ν →
+        Env.SimInvariant D Δ a.1 [] Ω → Ω.toBCWithSymbols ν = a.2 →
+        ∃ Ω' ν', Reorg D Δ a.1 Ω b.1 Ω' ∧ Env.SimInvariant D Δ b.1 [] Ω' ∧
+          Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = b.2 := by
+    intro a b hr
+    induction hr using Relation.ReflTransGen.trans_induction_on with
+    | refl a =>
+        intro Ω ν hi hs he
+        exact ⟨Ω, ν, Reorg.refl, hs, hi, he⟩
+    | single hr =>
+        intro Ω ν hi hs he
+        rw [← he] at hr
+        obtain ⟨Ω', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
+        exact ⟨Ω', ν', hr', hs', hi', he'⟩
+    | trans h₀ h₁ ih₀ ih₁ =>
+        intro Ω ν hi hs he
+        obtain ⟨Ω₁, ν₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs he
+        obtain ⟨Ω₂, ν₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hi₁ hs₁ he₁
+        exact ⟨Ω₂, ν₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
+  exact key hbc hinj hinv rfl
 
 /-- **LLBC^α statement evaluation simulates BC statement evaluation.** -/
 theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
@@ -148,292 +88,86 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     StmtSim D Δ Γ n Ω s := by
-  intro hinv Out hbc
-  cases hbc with
-  | @assign _ _ _ _ p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
-      hs' hrv hacc hdrop hcompat hwr hOut =>
-      /- `Eval-Assign` is proved on its own, in `Sim/Assign/Assign.lean`; the BC
-         derivation is rebuilt from its premises to feed it. -/
-      exact assign_sim hs' hD hinv Out
-        (.assign hs' hrv hacc hdrop hcompat hwr hOut)
-  | @abort _ _ _ _ hs' hOut =>
-      subst hOut
-      exact ⟨.abort, .abort hs' rfl, rfl⟩
-  | @nop _ _ _ _ hs' hOut =>
-      subst hOut
-      exact ⟨.state .unit Γ Ω, .nop hs' rfl, hinv, rfl⟩
-  | @«return» _ _ _ _ hs' hOut =>
-      subst hOut
-      exact ⟨.state .«return» Γ Ω, .return hs' rfl, hinv, rfl⟩
-  | @«break» _ _ _ _ m hs' hOut =>
-      subst hOut
-      exact ⟨.state (.break m) Γ Ω, .break hs' rfl, hinv, rfl⟩
-  | @«continue» _ _ _ _ m hs' hOut =>
-      subst hOut
-      exact ⟨.state (.continue m) Γ Ω, .continue hs' rfl, hinv, rfl⟩
-  | @free _ _ _ _ p τ π_r τ_b Ω_r' hs' hacc hdrop hcompat hwr hOut =>
-      /- **`Eval-Free` simulates BC's `Eval-Free`.**
-
-         BC accesses `p` at `□ τ`, writes `⊥(τ_b)` with `τ_b ~ □ τ` and drops
-         the value; LLBC^α writes `⊥(∅, τ_b)` and keeps the *content* of the box
-         in a fresh anonymous binding, `Ω' = Ω₁.pushAnon v`. Anonymous
-         bindings are invisible to `Env.toBC`, so the two environments still
-         convert to the same BC environment — which is what `assign_sim`
-         (`Sim/Assign/Assign.lean`) already relies on. -/
-      subst hOut
-      obtain ⟨i_r, Pi⟩ := π_r
-      have hinv₀ := hinv
-      obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
-      have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
-        BC.PathElems.bot_not_mem_toLLBCA Pi
-      have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
-        BC.PathElems.cycle_not_mem_toLLBCA Pi
-      obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
-        access_toBC_mut_supported hwf hclosed hacc
-      /- A `.mut` place never enters a shared loan, so the accessed value is
-         well formed at the *ambient* index `∅` — exactly the step `assign_sim`
-         takes for its destination. -/
-      have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
-        hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
-      /- `toBC_box_inv` leaves three hidden-loan alternatives, and
-         `hidden_absurd_empty` (`Sim/Paths/Access.lean`) refutes all three at once at
-         a `.mut` access: `toBC`'s hidden-ML case by the dead/live clash on its
-         current lifetime, `toBC`'s hidden-CML case by WF-CYCLE — the loan
-         would need a matching cyclic mutable borrow whose path plus a `cycle`
-         step is a prefix of the accessed path, and BC paths carry no `cycle`
-         step — and `toBC`'s hidden-SL case because the accessed value is well
-         formed at the index `∅`, where a hidden shared loan has no
-         justification. -/
-      obtain ⟨v, rfl, hto_v⟩ :=
-        (toBC_box_inv hto_box).resolve_right
-          (fun h => by
-            rcases h with hm | hc | hs | hr
-            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inl hm)
-            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
-            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
-            · exact hr.not_plain hwf_box hal_box trivial)
-      have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
-      have hforget_v : Forgettable D Δ Γ ∅ false v :=
-        Forgettable.of_toBC hD hwf_v hto_v hdrop
-      obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
-      have hΩ₁ : Ω₁.toBC = Ω_r' :=
-        envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
-      have hwfMoved : Env.WellFormedAndLive D Δ Γ
-          (Env.consAnon (.box v) Ω₁) :=
-        wf_move_relocate hwf hto_box hcompat hwl hup hmut hnb
-      have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
-        Env.ClosedCycles.movePlace hclosed hpl hwl
-          (Value.ClosedCycles.bot (by simp))
-      have hclosedOut : Env.ClosedCycles (Ω₁.pushAnon v) := by
-        have hcons : Env.ClosedCycles (Env.consAnon v Ω₁) :=
-          Env.ClosedCycles.consAnon hclosedMoved.tail_consAnon
-            (Value.ClosedCycles.unbox
-              (Env.ClosedCycles.head_consAnon hclosedMoved))
-        simpa only [Env.pushAnon, Env.consAnon] using hcons
-      have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
-        simpa only [hto_v] using hcompat
-      refine ⟨.state .unit Γ (Ω₁.pushAnon v),
-        EvalStmt.free hs' hpl hforget_v
-          (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
-        ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon
-            (wf_consAnon_unbox hwfMoved),
-          Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl)
-            hforget_v,
-          Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl)
-            _⟩,
-          hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
-        ?_⟩
-      simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
-      simpa using hΩ₁
-  | @switch _ _ _ _ p π τ_lit branches fallback outs out_other
-      hs' hacc hlit hcover hbr hbrsub hfb hfbsub =>
-      /- **`Eval-Switch-Branch` and `Eval-Switch-Fallback` simulate BC's
-         `Eval-Switch`.**
-
-         Both systems inspect an immutable place and execute the selected
-         branch from the original environment. Coverage uses membership in
-         the inspected base or singleton literal type. -/
-      have hplace : ∃ (transparent : Bool) (lv : BC.Literal.Val) (π_v : Path),
-          Place Γ Ω p .immut (.lit ⟨transparent, lv⟩) π_v ∧ lv.HasType τ_lit := by
-        /- TODO (PROVISIONAL, UNPROVED): normalize the shared-view result of
-           immutable place access to a concrete literal at the same source
-           place, and establish HasType for the inspected base or singleton
-           type. This is not operand evaluation and introduces no held value. -/
-        sorry
-      obtain ⟨transparent, lv, π_v, hpl, hty⟩ := hplace
-      by_cases hbr_ex : ∃ (i : Nat) (b_i : Block),
-          branches[i]? = some (lv, b_i)
-      case pos =>
-        obtain ⟨i, b_i, hget⟩ := hbr_ex
-        have hblk : BC.EvalBlock D Δ.toBC Γ Ω.toBC b_i (outs i) :=
-          hbr i (lv, b_i) hget
-        obtain ⟨out, heval, hsim⟩ :=
-          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_i)
-            hD hbchk hinv _ hblk
-        exact ⟨out, .switchBranch hs' hpl hget heval,
-          hsim.mono (hbrsub i (lv, b_i) hget)⟩
-      case neg =>
-        have hne : ∀ br ∈ branches, br.1 ≠ lv := by
-          intro br hmem heq
-          obtain ⟨i, hget⟩ := List.getElem?_of_mem hmem
-          exact hbr_ex ⟨i, br.2, by rw [hget, ← heq]⟩
-        obtain ⟨b_other, rfl⟩ : ∃ b_other, fallback = some b_other := by
-          cases fallback with
-          | none =>
-              obtain ⟨br, hmem, hbr1⟩ := hcover rfl lv hty
-              exact absurd hbr1 (hne br hmem)
-          | some b => exact ⟨b, rfl⟩
-        have hblk : BC.EvalBlock D Δ.toBC Γ Ω.toBC b_other out_other :=
-          hfb b_other rfl
-        obtain ⟨out, heval, hsim⟩ :=
-          block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_other)
-            hD hbchk hinv _ hblk
-        exact ⟨out, .switchFallback hs' hpl hne heval,
-          hsim.mono (hfbsub b_other rfl)⟩
-  | @switchSymbolic _ _ _ _ p π symbol Ω_true Ω_false b_true b_false Out_true Out_false
-      hs' hacc hwrite_true hwrite_false htrue hfalse hsubset =>
-      /- TODO (PROVISIONAL, UNPROVED): realize the inspected symbolic Boolean
-         by a concrete Boolean place and RawRefine the runtime environment so
-         the selected expandSymb branch has the full simulation invariant and
-         the BC branch-entry image needed by block_sim. The runtime rule has
-         no BC-write premise or exact pre-expansion post-write image premise. -/
+  intro ν hinj hinv Out hbc
+  cases s with
+  | assign p rv => exact assign_sim rfl hD ν hinj hinv Out hbc
+  | call p f αs τs ops => exact Call.call_simulation rfl hD hbchk ν hinj hinv Out hbc
+  | abort =>
+      cases hbc with
+      | abort he hOut =>
+          subst Out
+          exact ⟨.abort, .abort rfl rfl, Set.mem_singleton _⟩
+      | assign he | nop he | «return» he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | nop =>
+      cases hbc with
+      | nop he hOut =>
+          subst Out
+          exact ⟨_, .nop rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
+      | assign he | abort he | «return» he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «return» =>
+      cases hbc with
+      | «return» he hOut =>
+          subst Out
+          exact ⟨_, .return rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
+      | assign he | abort he | nop he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «break» m =>
+      cases hbc with
+      | «break» he hOut =>
+          injection he with hm
+          subst hm
+          subst Out
+          exact ⟨_, .break rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
+      | assign he | abort he | nop he | «return» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «continue» m =>
+      cases hbc with
+      | «continue» he hOut =>
+          injection he with hm
+          subst hm
+          subst Out
+          exact ⟨_, .continue rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
+      | assign he | abort he | nop he | «return» he | «break» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | free p =>
+      /- Eval-Free needs a runtime box place and bottom write realizing the
+         BC access/write at Ω.toBCWithSymbols ν, preserving the full invariant.
+         The old proof's access_toBC_mut_supported/envWrite_toBC consume Ω.toBC;
+         applying them here would erase the input namespace. A namespace-aware
+         free realization with an injective result map is still unproved. -/
       sorry
-  | @matchCons _ _ _ _ p π T c τs υs branches b_l l Out_l
-      hs' hacc hget hblock hsubset =>
-      obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
-        matchPlace_cons hinv hinv.borrowDepAcyclic hacc
-      obtain ⟨out, heval, hsim⟩ :=
-        block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_l)
-          hD hbchk hinv Out_l hblock
-      exact ⟨out, .match hs' hplace hget (.refl rfl) heval, hsim.mono hsubset⟩
-  | @matchAdt _ _ _ _ p π T αs τs T_d branches Ωs outs
-      hs' hacc hT hbound hcover hwrite hblocks hsubset =>
-      /- Exact folded access selects the concrete constructor; coverage gives
-         its branch. Checked refinement supplies the branch environment and
-         the BC image needed by the branch induction hypothesis. -/
-      obtain ⟨c, cons, αs₀, τs₀, vs, π_v, hclt, hpl⟩ :=
-        matchPlace_adt hinv hacc hT
-      obtain ⟨br, hmem, hbr1⟩ := hcover c hclt
-      obtain ⟨l, hget⟩ := List.getElem?_of_mem hmem
-      obtain ⟨n_l, b_l⟩ := br
-      subst hbr1
-      obtain ⟨Ω_l, huv, hinv_l, hΩ_l⟩ :=
-        refinePlace_sim hD hinv hacc hT hpl
-          (hwrite l (n_l, b_l) hget)
-      have hblk : BC.EvalBlock D Δ.toBC Γ Ω_l.toBC b_l (outs l) := by
-        rw [hΩ_l]; exact hblocks l (n_l, b_l) hget
-      obtain ⟨out, heval, hsim⟩ :=
-        block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω_l) (b := b_l)
-          hD hbchk hinv_l _ hblk
-      exact ⟨out, .match hs' hpl hget (huv.toRaw hD hinv) heval,
-        hsim.mono (hsubset l (n_l, b_l) hget)⟩
-  | @loop _ _ _ _ b Γ_f Ω_f Out_b
-      hs' hle hsub hall hbody hnonunit hback hOut =>
-      subst hOut
+  | switch p branches fallback =>
+      /- Eval-Switch requires actual immutable literal-place realization;
+         the symbolic alternative additionally requires the selected payload's
+         RawRefine/full-invariant evidence. Branch checking uses
+         blockWithSymbols ν of the original branch, not the already-mapped
+         branch as runtime syntax. These realizations remain unproved; the
+         former literal-place and symbolic-switch gaps are not closed here. -/
+      sorry
+  | «match» p branches =>
+      /- matchPlace_cons/matchPlace_adt and refinePlace_sim currently consume
+         raw Ω.toBC access/write evidence. Realizing the arbitrary-namespace
+         access/refinement and relating the selected result namespace to the
+         original branch's mapped syntax remain unproved. The exact-image
+         branch proof cannot supply these certificates by choosing id. -/
+      sorry
+  | loop b =>
       cases n with
-      | zero =>
-          exact ⟨.outOfFuel, .loopOutOfFuel hs' rfl rfl, trivial⟩
+      | zero => exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, trivial⟩
       | succ n' =>
-          obtain ⟨Ω₁, hstep, hinv₁, hto⟩ :=
-            Env.exists_loop_entry_source hinv hle hsub hall
-          have hctx : BC.Ctx.Le Γ Γ_f := by
-            constructor
-            · intro c hc
-              exact hle.2.2 _ _ (.assum hc)
-            · intro α hα
-              exact .leDead .empty (hle.2.2 _ _ (.deadLe (.mem hα)))
-          have hdeadBack : ∀ α, BC.LftDead Γ_f α → BC.LftDead Γ α := by
-            intro α hα
-            cases α with
-            | none => exact .empty
-            | some α =>
-                exact .mem (fun hαlive =>
-                  hα.not_live (hle.1 α hαlive))
-          have hinv_f : Env.SimInvariant D Δ Γ_f [] Ω₁ := by
-            apply hinv₁.mono hctx hle.2.1 hdeadBack hle.1
-            · intro name τ hlookup
-              exact BC.Value.AllFrozen.mono hle.2.1
-                (hinv₁.core.wellFormedAndLive.tyVarsWf.frozen hlookup)
-            · intro name hconstraint
-              obtain ⟨τ, hlookup, hforget⟩ :=
-                hinv₁.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-              have hfrozen := hinv₁.core.wellFormedAndLive.tyVarsWf.frozen hlookup
-              refine ⟨τ, hlookup, ?_⟩
-              exact FrozenForget.forget_frozenOnly_mono hD hle
-                (hinv₁.core.wellFormedAndLive.tyVarsWf.typesWf hlookup) hfrozen hforget
-          have hbody₁ : BC.EvalBlock D Δ.toBC Γ_f Ω₁.toBC b Out_b := by
-            rw [hto]
-            exact hbody
-          obtain ⟨o, heval, hsim⟩ :=
-            block_sim (n := n') hD hbchk hinv_f Out_b hbody₁
-          have hexit : ∀ o o',
-              EvalBlock D Δ Γ_f Ω₁ n' b o →
-              o.Sim D Δ Out_b →
-              o.lift = some o' →
-              ∃ out, EvalStmt D Δ Γ Ω (n' + 1) s out ∧
-                out.Sim D Δ {r | ∃ q ∈ Out_b, q.lift = some r} := by
-            intro o o' hb hs hlift
-            exact ⟨o', .loopExit hs' rfl hle hstep
-              hinv_f.core.wellFormedAndLive.allLive hb hlift, hs.lift hlift⟩
-          cases o with
-          | outOfFuel => exact hexit _ _ heval hsim rfl
-          | abort => exact hexit _ _ heval hsim rfl
-          | state r Γ' Ω' =>
-              obtain ⟨hinv', hmem⟩ := hsim
-              cases r with
-              | unit => exact (hnonunit _ hmem _ _ _ rfl rfl).elim
-              | «return» =>
-                  exact hexit _ _ heval ⟨hinv', hmem⟩ rfl
-              | «break» m =>
-                  cases m with
-                  | zero => exact hexit _ _ heval ⟨hinv', hmem⟩ rfl
-                  | succ m => exact hexit _ _ heval ⟨hinv', hmem⟩ rfl
-              | «continue» m =>
-                  cases m with
-                  | zero =>
-                      obtain ⟨hle', hsub'⟩ := hback _ hmem _ _ rfl
-                      have hbc' : BC.EvalStmt D Δ.toBC Γ' Ω'.toBC s
-                          {r | ∃ q ∈ Out_b, q.lift = some r} :=
-                        .loop hs' hle' hsub' hall hbody hnonunit hback rfl
-                      obtain ⟨out, hloop, hout⟩ :=
-                        statement_sim (n := n') hD hbchk hinv' _ hbc'
-                      exact ⟨out, .loopContinue hs' rfl hle hstep
-                        hinv_f.core.wellFormedAndLive.allLive heval hloop, hout⟩
-                  | succ m => exact hexit _ _ heval ⟨hinv', hmem⟩ rfl
-  | @call _ _ _ _ p f αs τs ops f_d m τ_out τ_dest π_dest Ω' Ωs υs
-      hs' hdecl hlenα hlenτ hmops hminputs hαs hτs hargsWF hargsEndable hconstraints
-      hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
-      exact Call.call_simulation hs' hD hbchk hinv Out
-        (.call hs' hdecl hlenα hlenτ hmops hminputs hαs hτs hargsWF hargsEndable hconstraints
-          hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut)
-  termination_by (n, sizeOf s)
-  decreasing_by
-    /- Loops decrease fuel. Switch and match branches retain fuel and are
-       strict statement subterms. -/
-    all_goals
-      remove_invImage_assumptions
-      first
-        | (apply Prod.Lex.left; omega)
-        | subst hs'
-          refine Prod.Lex.right _ ?_
-          first
-            | (have hmem : sizeOf (lv, b_i) < sizeOf branches :=
-                 List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-               simp only [Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec]
-                 at hmem ⊢
-               omega)
-            | (have hmem : sizeOf (n_l, b_l) < sizeOf branches :=
-                 List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-               simp only [Statement.«match».sizeOf_spec, Prod.mk.sizeOf_spec]
-                 at hmem ⊢
-               omega)
-            | (have hmem : sizeOf (c, b_l) < sizeOf branches :=
-                 List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-               simp only [Statement.«match».sizeOf_spec, Prod.mk.sizeOf_spec]
-                 at hmem ⊢
-               omega)
-            | (simp only [Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
-               omega)
+          /- exists_loop_entry_source consumes a raw-image subtype witness.
+             The input here is Ω.toBCWithSymbols ν. A namespace-aware loop
+             entry and coherent smaller-fuel body/backedge checking are
+             unproved: Outcome.Sim's existential result map alone does not
+             identify the map used by the checked loop-body syntax. -/
+          sorry
 
 /-- **LLBC^α block evaluation simulates BC block evaluation.** -/
 theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
@@ -442,67 +176,26 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     BlockSim D Δ Γ n Ω b := by
-  intro hinv Out hbc
-  cases hbc with
-  | @empty _ _ _ _ Γ' Ω_r' hb hreorg hOut =>
-      obtain ⟨Ω', hreorg_l, hinv', hΩ'⟩ := reorganization_sim hinv hreorg hD
-      subst hOut
-      refine ⟨.state .unit Γ' Ω', .empty hb hreorg_l rfl,
-        hinv', ?_⟩
-      simp [hΩ']
-  | @seq _ _ _ _ s b_tail Γ₁ Ω_r₁ Out_s cont hb hreorg hstmt hcont hstop hOut =>
-      subst hb
-      obtain ⟨Ω₁, hreorg_l, hinv₁, hΩ₁⟩ := reorganization_sim hinv hreorg hD
-      have hstmt₁ : BC.EvalStmt D Δ.toBC Γ₁ Ω₁.toBC s Out_s := by
-        rw [hΩ₁]; exact hstmt
-      obtain ⟨out_s, heval_s, hsim_s⟩ :=
-        statement_sim (Δ := Δ) (Γ := Γ₁) (n := n) (Ω := Ω₁) (s := s)
-          hD hbchk hinv₁ Out_s hstmt₁
-      subst hOut
-      cases out_s with
-      | outOfFuel =>
-          exact ⟨.outOfFuel,
-            .seqExit rfl hreorg_l heval_s (by simp [Outcome.isUnit]), trivial⟩
-      | abort =>
-          refine ⟨.abort,
-            .seqExit rfl hreorg_l heval_s (by simp [Outcome.isUnit]), ?_⟩
-          refine ⟨BC.Outcome.abort, hsim_s, ?_⟩
-          rw [hstop BC.Outcome.abort hsim_s (by simp)]
-          rfl
-      | state r Γ'' Ω'' =>
-          obtain ⟨hinv'', hmem''⟩ := hsim_s
-          cases r with
-          | unit =>
-              obtain ⟨out, heval_b, hsim_b⟩ :=
-                block_sim (Δ := Δ) (Γ := Γ'') (n := n) (Ω := Ω'')
-                  (b := b_tail) hD hbchk hinv'' _
-                  (hcont _ hmem'' Γ'' Ω''.toBC rfl)
-              refine ⟨out, .seqContinue rfl hreorg_l heval_s heval_b, ?_⟩
-              exact hsim_b.mono (fun o' ho' => ⟨_, hmem'', ho'⟩)
-          | «return» =>
-              refine ⟨.state .«return» Γ'' Ω'',
-                .seqExit rfl hreorg_l heval_s (by simp [Outcome.isUnit]),
-                hinv'', ?_⟩
-              refine ⟨_, hmem'', ?_⟩
-              rw [hstop _ hmem'' (by simp)]
-              rfl
-          | «break» m =>
-              refine ⟨.state (.break m) Γ'' Ω'',
-                .seqExit rfl hreorg_l heval_s (by simp [Outcome.isUnit]),
-                hinv'', ?_⟩
-              refine ⟨_, hmem'', ?_⟩
-              rw [hstop _ hmem'' (by simp)]
-              rfl
-          | «continue» m =>
-              refine ⟨.state (.continue m) Γ'' Ω'',
-                .seqExit rfl hreorg_l heval_s (by simp [Outcome.isUnit]),
-                hinv'', ?_⟩
-              refine ⟨_, hmem'', ?_⟩
-              rw [hstop _ hmem'' (by simp)]
-              rfl
-  termination_by (n, sizeOf b)
-
-end
+  intro ν hinj hinv Out hbc
+  cases b with
+  | nil =>
+      cases hbc with
+      | empty hb hreorg hOut =>
+          subst Out
+          obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
+            reorganization_with_symbols hD hinj hinv hreorg
+          refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
+          simp only [Set.mem_singleton_iff, he]
+      | seq hb => cases hb
+  | cons s tail =>
+      /- Initial reorganization can be composed with reorganization_with_symbols,
+         but its existential endpoint map need not agree with ν on the head
+         or tail's symbolic syntax. Likewise the head's Outcome.Sim supplies
+         an arbitrary result map, while BC's continuation is checked with the
+         original mapped tail. A coherent source-support composition proof is
+         required for both boundaries, not equality of arbitrary selected maps.
+         No support-agreement premise is added to the reviewed BlockSim. -/
+      sorry
 
 end BorrowCheck.LLBCA
 

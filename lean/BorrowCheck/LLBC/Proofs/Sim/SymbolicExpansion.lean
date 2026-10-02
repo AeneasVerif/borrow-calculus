@@ -312,9 +312,6 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expandSymb]
       exact .botSome rfl (ih hw.2.1)
-  | symbolic hv he =>
-      subst hv
-      simpa only [Value.expandSymb] using ToLLBC.symbolic rfl he
   | ifThenElse hv hc ih =>
       subst hv
       rename_i symbol bit payload τ
@@ -427,7 +424,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (v.expandSymb s b).WeakWellFormed D Δ ∧
       BC.Compat D v.toBC (v.expandSymb s b).toBC := by
   cases v with
-  | lit lv | symbolic symbol lv =>
+  | lit tag lv =>
       simp only [Value.expandSymb]
       exact ⟨hw, .refl rfl⟩
   | var a v =>
@@ -720,7 +717,7 @@ private theorem selected_inv {s : SymbolId} {v : Value} (hs : selected s v = tru
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-  | activatedResLoan | cyclicResLoan | box | adt | bot | symbolic => cases hs
+  | activatedResLoan | cyclicResLoan | box | adt | bot => cases hs
 
 private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
     (hs : selected s v = false) (e : PathElem) :
@@ -743,7 +740,7 @@ private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
               simp [Value.expandSymb, Value.childAt]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | symbolic =>
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp [Value.expandSymb, Value.childAt, List.getElem?_map]
@@ -906,7 +903,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       cases ov with
       | none | some => simp [Value.expandSymb, WeakHeads.loan, WeakHeads.borrow]
   | lit | var | tuple | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | symbolic =>
+  | activatedResBorrow | activatedResLoan | box | adt =>
       simp [Value.expandSymb, WeakHeads.loan, WeakHeads.borrow]
 
 theorem bindings_expand (s : SymbolId) (b : Bool) (Ω : Env) :
@@ -994,7 +991,7 @@ private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
       | none | some => simp [Value.expandSymb] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | symbolic =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt =>
       simp [Value.expandSymb] at he
 
 private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
@@ -1015,7 +1012,7 @@ private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
       | none | some => simp [Value.expandSymb] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | symbolic =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt =>
       simp [Value.expandSymb] at he
 
 private theorem contract_cons_prefix {s : SymbolId} {v : Value}

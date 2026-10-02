@@ -66,8 +66,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | resLoan res ℓ α₀ α p v vis β₀ β f ts | activatedResLoan α p c β f v
   | activatedResBorrow α p β f v | cyclicResLoan vis ℓ β₀ β f ts v =>
       exact ⟨rfl, InitialViews.refl v⟩
-  | lit l => rfl
-  | symbolic s lv => rfl
+  | lit q l => rfl
   | ifThenElse s b v τ => exact ⟨rfl, InitialViews.refl v⟩
   | mutLoan vis ℓ α₀ α τ_f τs => rfl
   | cyclicMutLoan vis ℓ α τ_f τs => rfl
@@ -539,7 +538,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | bot | symbolic => simp [InitialViews] at h
+  | cyclicResLoan | box | adt | bot => simp [InitialViews] at h
 
 /-- Shared typing survives simultaneous initial-view decreases throughout a
     well-formed value, including under opaque and retained-value wrappers. -/
@@ -1076,8 +1075,10 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     concrete literal, including its transparency bit. -/
 theorem InitialViews.symbolic_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {s t : SymbolId} {lv lw : Literal} :
-    InitialViews D Δ Γ (.symbolic s lv) (.symbolic t lw) ↔ s = t ∧ lv = lw := by
-  simp only [InitialViews, Value.symbolic.injEq]
+    InitialViews D Δ Γ (.lit (some (s, true)) lv) (.lit (some (t, true)) lw) ↔
+      s = t ∧ lv = lw := by
+  simp only [InitialViews, Value.lit.injEq, Option.some.injEq, Prod.mk.injEq,
+    and_true]
 
 /-- A strict initial shared-type decrease below the physical conditional edge
     changes the retained value while preserving the whole current BC view. -/

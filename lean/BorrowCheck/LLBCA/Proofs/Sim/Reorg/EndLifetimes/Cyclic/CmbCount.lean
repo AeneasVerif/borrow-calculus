@@ -31,8 +31,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 mutual
 /-- The number of old CMB and whole reserved CRB occurrences a value carries. -/
 noncomputable def Value.cmbCount : Value → Nat
-  | .lit _ => 0
-  | .symbolic _ _ => 0
+  | .lit _ _ => 0
   | .ifThenElse _ _ v _ => v.cmbCount
   | .var _ v => v.cmbCount
   | .tuple vs => Values.cmbCount vs
@@ -295,7 +294,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}

@@ -281,6 +281,9 @@ theorem PlaceEval.mutBorrowReloc_out
       exact ⟨ρ', hrel', .cyclicResBorrow hv hp hc hr' hi'⟩
   | base hP hv =>
       exact ⟨ρ, hrel, PlaceEval.base hP hv⟩
+  | ifThenElse hv hi ih =>
+      obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .ifThenElse)
+      exact ⟨ρ', hrel', .ifThenElse hv hi'⟩
   | derefBox hv hP hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .deref)
@@ -1235,6 +1238,12 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               obtain ⟨ρ₁, hrel₁, hr₁⟩ := mutBorrowReloc_in_simple hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl) (by simp) hr'
               exact hwf.symbolicConditionalAgreement hr₀ hr₁
+            conditionalAgreement := fun hr hr' => by
+              obtain ⟨ρ₀, hrel₀, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl) (by simp) hr
+              obtain ⟨ρ₁, hrel₁, hr₁⟩ := mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl) (by simp) hr'
+              exact hwf.conditionalAgreement hr₀ hr₁
             allLive := ?_
           }
           · intro entry hmem

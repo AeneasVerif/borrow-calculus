@@ -188,7 +188,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
     (he : Value.var name w = v.endHardShrBorrows Γ) :
     ∃ inner, v = .var name inner ∧ w = inner.endHardShrBorrows Γ := by
   cases v with
-  | symbolic | ifThenElse => simp [Value.endHardShrBorrows] at he
+  | ifThenElse => simp [Value.endHardShrBorrows] at he
   | lit l => simp [Value.endHardShrBorrows] at he
   | var x v =>
       simp only [Value.endHardShrBorrows, Value.var.injEq] at he

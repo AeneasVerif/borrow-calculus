@@ -195,6 +195,7 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -235,6 +236,7 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -373,6 +375,7 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -504,6 +507,7 @@ theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -638,6 +642,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     -- Place evaluation deliberately has no rule entering a cyclic mutable
     -- borrow: the borrow has ended, so only `PlaceProj-Base` applies.
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -761,6 +766,7 @@ theorem Value.SharedTransform.deadShrBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -892,6 +898,7 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -1014,6 +1021,7 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -1155,6 +1163,7 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -1301,6 +1310,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -1478,6 +1488,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
   }
   intro Ω π π_out P δ out hlive hpe
   cases hpe with
+  | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | base hP hout =>
       subst out
@@ -1692,6 +1703,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
   }
   intro Ω π π_out P δ out hlive hpe
   cases hpe with
+  | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | base hP hout =>
       subst out
@@ -1865,6 +1877,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -2045,6 +2058,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -2165,6 +2179,10 @@ theorem Value.SharedTransform.ifThenElse {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hp
     cases hp with
+    | ifThenElse hv hi =>
+        cases hv
+        obtain ⟨out', π', hi', hpres⟩ := h.placeDeref hlive hi
+        exact ⟨out', π', .ifThenElse rfl hi', hpres⟩
     | base hP hout =>
         subst out
         exact ⟨.ifThenElse s b target other, π, .base hP rfl,

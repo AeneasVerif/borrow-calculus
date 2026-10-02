@@ -9,9 +9,8 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only well-formedness of stored BC annotations, independent of runtime lifetimes. -/
 def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v τ => v.AnnotationsWf D δ ∧ τ.WellFormed D δ
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v => v.AnnotationsWf D δ
   | .tuple vs => ∀ v ∈ vs, v.AnnotationsWf D δ
   | .mutLoan _ _ _ _ τ ts | .cyclicMutLoan _ _ _ τ ts =>
@@ -46,7 +45,6 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
-  | symbolic => simp only [Value.AnnotationsWf]
   | ifThenElse s b child other =>
       simp only [Value.AnnotationsWf]
       exact ⟨Value.WellFormed.annotationsWf h.1, h.2.1⟩
@@ -76,7 +74,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hf, hts, hwv.annotationsWf⟩
-  | lit lv => simp [Value.AnnotationsWf]
+  | lit tag lv => simp [Value.AnnotationsWf]
   | var a v =>
       obtain ⟨τ, hlookup, hw, htype, hfrozen, hτ, hforget⟩ := h
       simp only [Value.AnnotationsWf]
@@ -152,7 +150,6 @@ termination_by sizeOf v
 theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (h : v.WeakWellFormed D Δ) : v.AnnotationsWf D Δ.toBC := by
   cases v with
-  | symbolic => simp only [Value.AnnotationsWf]
   | ifThenElse s b child other =>
       simp only [Value.AnnotationsWf]
       exact ⟨Value.WeakWellFormed.annotationsWf h.1, h.2.1⟩
@@ -182,7 +179,7 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hwv, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hf, (fun t ht => (hs t ht).1), hwv.annotationsWf⟩
-  | lit lv => simp only [Value.AnnotationsWf]
+  | lit tag lv => simp only [Value.AnnotationsWf]
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := h
       simp only [Value.AnnotationsWf]

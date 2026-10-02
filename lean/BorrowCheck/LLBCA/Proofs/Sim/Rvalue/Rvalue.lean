@@ -18,7 +18,7 @@ open BorrowCheck.BC (LftCtx LftLive LftGe)
 abbrev Literal.toType (lv : Literal) : BC.Value := .lit lv.toBC
 
 theorem Literal.toType_eq_toBC (lv : Literal) :
-    lv.toType = (Value.lit lv).toBC := by
+    lv.toType = (Value.lit none lv).toBC := by
   simp only [Literal.toType, Value.toBC]
 
 /-- The value held at the head of a simulation environment is well formed at
@@ -54,19 +54,23 @@ theorem Env.SimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
     · exact Bool.false_ne_true hmode
     · simp at hγ
 
-/-- §2.4: the hidden-shared-loan disjunct is forced — `toBC`'s hidden-SL case
+/-- A plain literal BC view retains an untagged or hidden-tagged runtime payload.
+    §2.4: the hidden-shared-loan disjunct is forced — `toBC`'s hidden-SL case
     erases the wrapper, so a literal's LLBCα witness may be a stack of hidden
     shared loans around it. -/
 theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
     (h : v.toBC = .lit τ_lit) :
-    (∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit) ∨
+    (∃ q, ∃ lv : Literal, v = .lit q lv ∧ lv.toType = .lit τ_lit) ∨
     v.HiddenMutLoan (.lit τ_lit) ∨
     v.HiddenCyclicMutLoan (.lit τ_lit) ∨
     v.HiddenShrLoan (.lit τ_lit) ∨ v.ReservedImage (.lit τ_lit) := by
   apply Value.toBC_cases h
-  case lit =>
+  case litUntagged =>
       intro lv hv hτ
-      exact Or.inl ⟨lv, hv, hτ.symm⟩
+      exact Or.inl ⟨none, lv, hv, hτ.symm⟩
+  case litHidden =>
+      intro s lv hv hτ
+      exact Or.inl ⟨some (s, false), lv, hv, hτ.symm⟩
   case mutLoanHidden =>
       intros
       rename_i hv hτ
@@ -93,14 +97,14 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
   case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot
-      | symbolic | ifThenElseTrue | ifThenElseFalse =>
+      | litVisible | ifThenElseTrue | ifThenElseFalse =>
       intros
       simp only [reduceCtorEq] at *
 
 theorem Env.SimInvariant.head_lit_inv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Literal.Ty}
     (h : Env.SimInvariant D Δ Γ [v] Ω) (hto : v.toBC = .lit τ) :
-    ∃ lv, v = .lit lv ∧ lv.toType = .lit τ := by
+    ∃ q lv, v = .lit q lv ∧ lv.toType = .lit τ := by
   apply (toBC_lit_inv hto).resolve_right
   intro hh
   rcases hh with hm | hc | hs | hr
@@ -114,18 +118,18 @@ theorem Env.SimInvariant.head_lit_inv {Δ : TyVarCtx}
     exact hr.not_plain hw hl trivial
 
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {lv : Literal}
-    (h : Env.SimInvariant D Δ Γ [.lit lv] Ω) :
+    {q : Option (SymbolId × Bool)} {lv : Literal}
+    (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := h
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
-  · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit lv]) hclosed
+  · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit q lv]) hclosed
 
 private theorem simInvariant_cons_opaque_lit {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (lv : BC.Literal.Val) (h : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.SimInvariant D Δ Γ [.lit ⟨false, lv⟩] Ω := by
+    Env.SimInvariant D Δ Γ [.lit none ⟨false, lv⟩] Ω := by
   obtain ⟨Ω', v, he, hi, hΩ, ht⟩ := opLit_sim_held (lv := lv) h
   cases he with
   | lit ho hv henv =>
@@ -181,11 +185,11 @@ theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     RvSim D Δ Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
     operand_sim ho hinv
-  obtain ⟨lv, hv, hty⟩ :=
+  obtain ⟨q, lv, hv, hty⟩ :=
     hinv'.head_lit_inv hto
   subst hv
   obtain ⟨b, rfl⟩ := literal_bool_of_type hty
-  exact ⟨Ω', .lit ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he rfl,
+  exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he hto rfl,
     simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv'), hΩ,
     by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
 
@@ -197,7 +201,7 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     RvSim D Δ Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
   obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
     operand_sim ho₁ hinv
-  obtain ⟨lv₁, hv₁, hty₁⟩ :=
+  obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
     hinv₁.head_lit_inv hto₁
   subst hv₁
   obtain ⟨n, rfl⟩ := literal_u32_of_type hty₁
@@ -205,11 +209,12 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   rw [← hΩ₁] at ho₂
   obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
     operand_sim ho₂ hinv₁'
-  obtain ⟨lv₂, hv₂, hty₂⟩ :=
+  obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
     hinv₂.head_lit_inv hto₂
   subst hv₂
   obtain ⟨m, rfl⟩ := literal_u32_of_type hty₂
-  exact ⟨Ω₂, .lit ⟨false, .u32 (n + m)⟩, EvalRv.u32Add rfl he₁ he₂ rfl,
+  exact ⟨Ω₂, .lit none ⟨false, .u32 (n + m)⟩,
+    EvalRv.u32Add rfl he₁ hto₁ he₂ hto₂ rfl,
     simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
     by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
 

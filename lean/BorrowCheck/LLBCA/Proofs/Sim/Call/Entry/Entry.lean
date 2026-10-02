@@ -105,9 +105,9 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have horigin : ∀ {π v}, (∀ τ, v ≠ .bot none τ) → EnvRead target π v →
       ∃ π₀, EnvRead source π₀ v :=
     entry_nonbottom_read_origin hsource htarget hlocalBottom ⟨_, rfl⟩
-  have hsymbol : ∀ {π s lit}, EnvRead target π (.symbolic s lit) →
-      ∃ π₀, EnvRead source π₀ (.symbolic s lit) := by
-    intro π s lit hr
+  have hsymbol : ∀ {π s vis lit}, EnvRead target π (.lit (some (s, vis)) lit) →
+      ∃ π₀, EnvRead source π₀ (.lit (some (s, vis)) lit) := by
+    intro π s vis lit hr
     exact horigin (fun τ he => by cases he) hr
   have hconditional : ∀ {π s b v τ}, EnvRead target π (.ifThenElse s b v τ) →
       ∃ π₀ v₀ τ₀, EnvRead source π₀ (.ifThenElse s b v₀ τ₀) := by

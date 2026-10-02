@@ -622,9 +622,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
         exact .transRule hresult (.transRule (.resBorrowDeadRight rfl rfl .empty)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
       · cases v with
-        | symbolic s lv =>
-            have hshape := himage.toShape
-            simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
         | ifThenElse s b child other =>
             apply False.elim
             apply hmutable
@@ -773,9 +770,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | true =>
                 simp only [Value.toBC] at himage
                 exact (((himage.resLoan_to_resBorrow_dead hl.2.1).leDead hw.2.1).not_live hv.2.2.1).elim
-        | lit lv =>
+        | lit tag lv =>
             have hshape := himage.toShape
-            simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+            cases tag with
+            | none => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+            | some tag =>
+                obtain ⟨s, visible⟩ := tag
+                cases visible with
+                | false => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+                | true => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
         | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
         | shrBorrow | deadShrBorrow | bot =>
             apply False.elim

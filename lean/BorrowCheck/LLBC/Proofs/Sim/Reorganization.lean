@@ -911,13 +911,15 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (hweak : Ω.WeakWellFormed D Δ Γ) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   cases he with
-  | freshSymbolic hf hp hw hΓ =>
+  | freshSymbolic hf hp hq hw hΓ =>
       apply value_write_transfer hm hEnv hp.read_at_output hw
-      · simp [Value.toBC, BC.Value.shape]
+      · rcases hq with rfl | ⟨s₀, rfl⟩
+        · simp [Value.toBC, BC.Value.shape]
+        · simp [Value.toBC, BC.Value.shape]
       · intro w hv
         rw [ToLLBC.cases_iff] at hv
         subst w
-        exact ⟨_, .symbolic rfl rfl, ValueChange.refl D Ω.loanSet _,
+        exact ⟨_, .lit rfl rfl, ValueChange.refl D Ω.loanSet _,
           Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf (by trivial)⟩
   | addIfThenElseTrue hf hp hc hl ht hw hΓ =>
       apply value_write_transfer hm hEnv hp.read_at_output hw
@@ -958,12 +960,21 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         Env.EndLifetimes.memory hmetadata hmem hno⟩
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId} {lv : Literal}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.lit lv))
-    (hw : EnvWrite Ω π (.symbolic s lv) Ω') : Ω'.WeakWellFormed D Δ Γ := by
-  have hnew : (Value.symbolic s lv).WeakWellFormed D Δ := by trivial
-  have hc := BC.Compat.ofShape (hs.read hr).toBC hnew.toBC
-    (by simp [Value.toBC, BC.Value.shape])
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
+    {q : Option (SymbolId × Bool)} {lv : Literal}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.lit q lv))
+    (hw : EnvWrite Ω π (.lit (some (s, true)) lv) Ω') : Ω'.WeakWellFormed D Δ Γ := by
+  have hnew : (Value.lit (some (s, true)) lv).WeakWellFormed D Δ := by trivial
+  have hshape : (Value.lit q lv).toBC.shape =
+      (Value.lit (some (s, true)) lv).toBC.shape := by
+    cases q with
+    | none => simp [Value.toBC, BC.Value.shape]
+    | some tag =>
+        obtain ⟨s₀, visible⟩ := tag
+        cases visible with
+        | false => simp [Value.toBC, BC.Value.shape]
+        | true => simp [Value.toBC, BC.Value.shape]
+  have hc := BC.Compat.ofShape (hs.read hr).toBC hnew.toBC hshape
   apply hw.weak_runtime_metadata hr hs hnew hc
   · intro e
     cases e with
@@ -1056,7 +1067,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ' := by
   cases he with
-  | freshSymbolic hf hp hw hΓ =>
+  | freshSymbolic hf hp hq hw hΓ =>
       subst hΓ
       exact symbolic_write_weak_preservation hs hp.read_at_output hw
   | addIfThenElseTrue hf hp hc hl ht hw hΓ

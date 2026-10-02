@@ -57,8 +57,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchFallback_case hs hop hn ih
   case switchSymbolic =>
     intros
-    rename_i hs hbc hp hlv hv hr hbody ih
-    apply CodeStatementCases.switchSymbolic_case hs hp hlv hv hr ih
+    rename_i hs hbc hp hr hbody ih
+    apply CodeStatementCases.switchSymbolic_case hs hp rfl ⟨_, rfl⟩ hr ih
     intro hstate
     exact ⟨SymbolicExpansion.env_weakWellFormed hstate.1 _ _,
       SymbolicExpansion.env_closedCycles hstate.2 _ _⟩

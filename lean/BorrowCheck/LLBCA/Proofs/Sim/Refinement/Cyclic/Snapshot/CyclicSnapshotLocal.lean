@@ -66,7 +66,6 @@ theorem Value.cyclicSnapshot_frozen
     (v.cyclicSnapshot bases hidden).Frozen Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | symbolic => exact hf
   | ifThenElse s b c τ =>
       exact ⟨c.cyclicSnapshot_frozen bases hidden hf.1, hf.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -106,7 +105,7 @@ theorem Value.cyclicSnapshot_frozen
       · exact hf.2.2.2.1
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases true hf.2.2.1, hf.2.2.2⟩
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hf
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hf
   | var name c | box c => exact c.cyclicSnapshot_frozen bases hidden hf
   | tuple cs => exact Values.cyclicSnapshot_frozen bases hidden cs hf
   | mutBorrow ℓ α₀ α τ c =>
@@ -177,9 +176,6 @@ theorem Value.cyclicSnapshot_frozen_forgettable
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
   cases hf with
-  | symbolic he =>
-      subst v
-      exact .symbolic (by rw [Value.cyclicSnapshot])
   | @ifThenElse Α_f inside source child s b τ he hc ht =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -406,7 +402,7 @@ private theorem snapshot_shape_of_wellFormed
     simp only [BC.Value.shape, he]
   rw [Value.cyclicSnapshot.eq_def] at hw
   cases v with
-  | lit | symbolic | var | mutLoan | cyclicMutBorrow | activatedResLoan =>
+  | lit | var | mutLoan | cyclicMutBorrow | activatedResLoan =>
       simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
   | deadMutBorrow a p c opt | deadShrBorrow a p opt | bot opt p =>
       cases opt with
@@ -526,7 +522,6 @@ theorem Value.cyclicSnapshot_wellFormed
     (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | symbolic => exact hv
   | ifThenElse s b child τ =>
       have hbc := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))
       have hc := child.cyclicSnapshot_wellFormed hidden hD hv.1 hbc

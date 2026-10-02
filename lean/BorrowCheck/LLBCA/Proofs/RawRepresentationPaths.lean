@@ -12,9 +12,7 @@ namespace BorrowCheck.LLBCA
 theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match v with
-    | .lit l => ∃ transparent', w = .lit ⟨transparent', l.lit⟩
-    | .symbolic s l =>
-        ∃ l', w = .symbolic s l' ∧ EqModComp D (.lit l) (.lit l')
+    | .lit q l => ∃ transparent', w = .lit q ⟨transparent', l.lit⟩
     | .ifThenElse s b u τ =>
         ∃ u' τ', w = .ifThenElse s b u' τ' ∧ EqModComp D u u' ∧ BC.Compat D τ τ'
     | .var a u => ∃ u', w = .var a u' ∧ EqModComp D u u'
@@ -75,7 +73,6 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | lit hv hw =>
       subst v
       exact ⟨_, hw⟩
-  | symbolic hv hw hr => subst v; exact ⟨_, hw, hr⟩
   | ifThenElse hv hw hr hc => subst v; exact ⟨_, _, hw, hr, hc⟩
   | var hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | tuple hv hr hw => subst v; exact ⟨_, hw, hr⟩
@@ -104,9 +101,7 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
 theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match w with
-    | .lit l => ∃ transparent, v = .lit ⟨transparent, l.lit⟩
-    | .symbolic s l' =>
-        ∃ l, v = .symbolic s l ∧ EqModComp D (.lit l) (.lit l')
+    | .lit q l => ∃ transparent, v = .lit q ⟨transparent, l.lit⟩
     | .ifThenElse s b u' τ' =>
         ∃ u τ, v = .ifThenElse s b u τ ∧ EqModComp D u u' ∧ BC.Compat D τ τ'
     | .var a u' => ∃ u, v = .var a u ∧ EqModComp D u u'
@@ -162,7 +157,6 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | lit hv hw =>
       subst w
       exact ⟨_, hv⟩
-  | symbolic hv hw hr => subst w; exact ⟨_, hv, hr⟩
   | ifThenElse hv hw hr hc => subst w; exact ⟨_, _, hv, hr, hc⟩
   | var hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | tuple hv hr hw => subst w; exact ⟨_, hv, hr⟩
@@ -203,7 +197,7 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     v.loanId = w.loanId ∧ v.mutBorrowId = w.mutBorrowId := by
   cases h with
-  | symbolic hv hw | ifThenElse hv hw => subst v; subst w; exact ⟨rfl, rfl⟩
+  | ifThenElse hv hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | lit hv hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | var hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | tuple hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
@@ -229,10 +223,6 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) (e : PathElem) :
     Option.Rel (EqModComp D) (v.childAt e) (w.childAt e) := by
   cases h with
-  | symbolic hv hw =>
-      subst v; subst w
-      cases e with
-      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | ifThenElse hv hw hr hc =>
       subst v; subst w
       cases e with

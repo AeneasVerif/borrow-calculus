@@ -20,9 +20,14 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
 /-- Case analysis of a total functional equality. Every function equation is
     covered, including folded values with no lifetime list and constructors with
     a present lifetime list. The folded case uses `[]` for an absent list.
+    Untagged, hidden-tagged, and visible-tagged literals retain their exact metadata.
     Recursive images are equalities, not derivations of a separate conversion relation. -/
 theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
-    (lit : ∀ {lv}, v = .lit lv → τ = .lit lv.toBC → P)
+    (litUntagged : ∀ {lv}, v = .lit none lv → τ = .lit lv.toBC → P)
+    (litHidden : ∀ {s lv},
+      v = .lit (some (s, false)) lv → τ = .lit lv.toBC → P)
+    (litVisible : ∀ {s lv},
+      v = .lit (some (s, true)) lv → τ = .symbolic s lv.toBC → P)
     (var : ∀ {name inner}, v = .var name inner → τ = .var name → P)
     (tuple : ∀ {vs : List Value} {τs : List BC.Value},
       v = .tuple vs → τ = .tuple τs → (hlen : vs.length = τs.length) →
@@ -97,8 +102,6 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
       v = .bot inner τ_inner → τ = .bot τ_inner → P)
-    (symbolic : ∀ {s lv},
-      v = .symbolic s lv → τ = .symbolic s lv.toBC → P)
     (ifThenElseTrue : ∀ {s inner τ_inner τ_other},
       v = .ifThenElse s true inner τ_other → inner.toBC = τ_inner →
       τ = .ifThenElse s τ_inner τ_other → P)
@@ -107,7 +110,14 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       τ = .ifThenElse s τ_other τ_inner → P) :
     P := by
   cases v with
-  | lit lv => exact lit rfl (by simpa only [Value.toBC] using h.symm)
+  | lit s? lv =>
+      cases s? with
+      | none => exact litUntagged rfl (by simpa only [Value.toBC] using h.symm)
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false => exact litHidden rfl (by simpa only [Value.toBC] using h.symm)
+          | true => exact litVisible rfl (by simpa only [Value.toBC] using h.symm)
   | var name inner => exact var rfl (by simpa only [Value.toBC] using h.symm)
   | tuple vs =>
       apply tuple (τs := vs.map Value.toBC) rfl
@@ -175,8 +185,6 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           simpa only [Value.toBC] using h.symm
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
-  | symbolic s lv =>
-      exact symbolic rfl (by simpa only [Value.toBC] using h.symm)
   | ifThenElse s b inner τ_other =>
       cases b with
       | false =>
@@ -265,10 +273,22 @@ mutual
 /-- Structural size bound for total conversion. -/
 theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   cases v with
-  | lit lv =>
+  | lit s? lv =>
       have h := Literal.toBC_sizeOf_le lv
-      simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
-      omega
+      cases s? with
+      | none =>
+          simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+          omega
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.symbolic.sizeOf_spec,
+                Option.some.sizeOf_spec, Prod.mk.sizeOf_spec]
+              omega
   | var name inner =>
       simp only [Value.toBC, Value.var.sizeOf_spec, BC.Value.var.sizeOf_spec]
       omega
@@ -401,10 +421,6 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           omega
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
-      omega
-  | symbolic s lv =>
-      have h := Literal.toBC_sizeOf_le lv
-      simp only [Value.toBC, Value.symbolic.sizeOf_spec, BC.Value.symbolic.sizeOf_spec]
       omega
   | ifThenElse s b inner τ_other =>
       have h := Value.toBC_sizeOf_le inner

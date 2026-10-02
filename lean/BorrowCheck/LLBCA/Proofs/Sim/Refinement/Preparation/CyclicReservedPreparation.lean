@@ -75,6 +75,7 @@ theorem PlaceEval.crb_step
       EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β_l f ts current) ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs) π := by
   cases hp with
+  | ifThenElse hv => cases hv
   | cyclicResBorrow hv hQ hk hl hp =>
       cases hv; cases hQ
       exact ⟨_, _, _, _, _, _, hl, hp⟩

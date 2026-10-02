@@ -297,9 +297,11 @@ private theorem Env.cyclicPair_symbolicOrigin
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwi : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
-    {π : Path} {s : SymbolId} {lv : Literal} (hr : EnvRead Ω₁ π (.symbolic s lv)) :
-    ∃ π₀, EnvRead Ω π₀ (.symbolic s lv) := by
-  have leaf (e : PathElem) : (Value.symbolic s lv).childAt e = none := by
+    {π : Path} {s : SymbolId} {transparent : Bool} {lv : Literal}
+    (hr : EnvRead Ω₁ π (.lit (some (s, transparent)) lv)) :
+    ∃ π₀, EnvRead Ω π₀ (.lit (some (s, transparent)) lv) := by
+  have leaf (e : PathElem) :
+      (Value.lit (some (s, transparent)) lv).childAt e = none := by
     cases e with
     | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   obtain ⟨π₀, hs, hp⟩ := Env.cyclicPair_reservedLeafOrigin hb hwi hw
@@ -1243,6 +1245,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
     placeDeref := by
       intro Ω' π π_out P δ out _ hpe
       cases hpe with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout =>
           subst out
@@ -1389,6 +1392,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     placeDeref := by
       intro Ω' π π_out P δ out hlive hpe
       cases hpe with
+      | ifThenElse hv => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout =>
           subst out
@@ -1773,6 +1777,10 @@ theorem Env.cyclicPairCreated
       obtain ⟨π₀, hs⟩ := Env.cyclicPair_symbolicOrigin hborrow hwriteInner hwrite hr
       obtain ⟨π₁, old, hs'⟩ := Env.cyclicPair_conditionalOrigin hborrow hwriteInner hwrite hr'
       exact hwf.symbolicConditionalAgreement hs hs'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨π₀, old, hs⟩ := Env.cyclicPair_conditionalOrigin hborrow hwriteInner hwrite hr
+      obtain ⟨π₁, old', hs'⟩ := Env.cyclicPair_conditionalOrigin hborrow hwriteInner hwrite hr'
+      exact hwf.conditionalAgreement hs hs'
     rlToRb := by
       intro π res_r vis_r k a₀ b₀ b a p f ts current hr
       obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin

@@ -204,6 +204,9 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   induction h generalizing σt with
   | base hP hv =>
       exact ⟨σt, hcorr, .base hP hv⟩
+  | ifThenElse hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .ifThenElse)
+      exact ⟨σt', hcorr', .ifThenElse hv hpe⟩
   | derefBox hv hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σt', hcorr', .derefBox hv hP hpe⟩
@@ -370,7 +373,11 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       symbolicConditionalAgreement := fun hr hr' => by
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)
-        exact hwf.symbolicConditionalAgreement hr₀ hr₁ }
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)
+        exact hwf.conditionalAgreement hr₀ hr₁ }
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

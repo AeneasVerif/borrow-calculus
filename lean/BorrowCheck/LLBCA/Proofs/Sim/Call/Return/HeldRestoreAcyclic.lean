@@ -63,8 +63,8 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, heq⟩ := hsource p hp
     rw [heq]
     exact hi.core.wellFormedAndLive.allLive q hq
-  have hsymbol : ∀ {π s lit}, EnvRead target π (.symbolic s lit) →
-      ∃ π₀, EnvRead (Env.consAnon v Ω) π₀ (.symbolic s lit) :=
+  have hsymbol : ∀ {π s visible lit}, EnvRead target π (.lit (some (s, visible)) lit) →
+      ∃ π₀, EnvRead (Env.consAnon v Ω) π₀ (.lit (some (s, visible)) lit) :=
     fun hr => ⟨_, read_lookup_eq (fun i => (he i).symm) hr⟩
   have hconditional : ∀ {π s b w τ}, EnvRead target π (.ifThenElse s b w τ) →
       ∃ π₀ w₀ τ₀, EnvRead (Env.consAnon v Ω) π₀ (.ifThenElse s b w₀ τ₀) :=

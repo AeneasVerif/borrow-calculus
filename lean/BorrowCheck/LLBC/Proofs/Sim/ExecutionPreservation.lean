@@ -133,6 +133,11 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
   | base hP hv =>
       intro ρ hρ
       exact ⟨ρ, hρ, .base hP hv⟩
+  | ifThenElse hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ :=
+        ih (ρ ++ [PathElem.ifThenElse]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .ifThenElse hv hp'⟩
   | derefBox hv hP hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.deref]) (by rw [boxedHeadPath_append, hρ])

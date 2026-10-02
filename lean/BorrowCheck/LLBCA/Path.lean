@@ -345,6 +345,11 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       P = [] →
       v' = v →
       PlaceEval Γ Ω π v P k v' π
+  | ifThenElse : ∀ {π π' : Path} {source v w : Value} {s : SymbolId}
+      {b : Bool} {τ : BC.Value} {P : Projs} {k : Capa},
+      source = .ifThenElse s b v τ →
+      PlaceEval Γ Ω (π ++ [PathElem.ifThenElse]) v P k w π' →
+      PlaceEval Γ Ω π source P k w π'
   /-- PlaceProj-Deref-Box -/
   | derefBox : ∀ {π π' : Path} {v v₀ v' : Value} {P Q : Projs} {k : Capa},
       v = .box v₀ →
@@ -515,6 +520,11 @@ inductive OuterSharedLoans (Ω : Env) :
   | base : ∀ {Α : BC.LftSet} {π : Path} {v : Value} {P : Projs},
       P = [] →
       OuterSharedLoans Ω Α π v P Α π
+  | ifThenElse : ∀ {Α Α' : BC.LftSet} {π π' : Path} {source v : Value}
+      {s : SymbolId} {b : Bool} {τ : BC.Value} {P : Projs},
+      source = .ifThenElse s b v τ →
+      OuterSharedLoans Ω Α (π ++ [PathElem.ifThenElse]) v P Α' π' →
+      OuterSharedLoans Ω Α π source P Α' π'
   | derefBox : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value} {P Q : Projs},
       v = .box v₀ →
       P = Proj.deref :: Q →
@@ -656,6 +666,7 @@ attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
 attribute [docRule "IfThenElse"] Write.ifThenElse
 attribute [docRule "Base"] OuterSharedLoans.base
+attribute [docRule "IfThenElse"] OuterSharedLoans.ifThenElse
 attribute [docRule "Deref-Box"] OuterSharedLoans.derefBox
 attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] OuterSharedLoans.enterVirtualMutLoan
@@ -670,6 +681,7 @@ attribute [docRule "Field-Tuple"] OuterSharedLoans.fieldTuple
 attribute [docRule "Field-Adt"] OuterSharedLoans.fieldAdt
 attribute [docRule "Base"] Place.base
 attribute [docRule "Base"] PlaceEval.base
+attribute [docRule "IfThenElse"] PlaceEval.ifThenElse
 attribute [docRule "Deref-Box"] PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"] PlaceEval.derefMutBorrow
 attribute [docRule "Deref-MutableBorrow-DerefCapa"] PlaceEval.derefMutBorrowDerefCapa

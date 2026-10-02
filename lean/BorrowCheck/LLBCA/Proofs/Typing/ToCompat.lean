@@ -122,8 +122,14 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
       intro hwf
       subst_vars
-      simpa only [Value.toBC, BC.Value.shape] using
-        ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+      rename_i Γ s vis lv τlit
+      cases vis with
+      | false =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+      | true =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
   | ifThenElseTrue hv hτ hi ht ih =>
       intro hwf
       subst_vars

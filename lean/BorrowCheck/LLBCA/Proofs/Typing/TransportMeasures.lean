@@ -26,8 +26,8 @@ noncomputable def bcListWork : List BC.Value → Nat
 
 mutual
 noncomputable def Value.transportWork : Value → Nat
-  | .lit lv => 1 + sizeOf lv
-  | .symbolic s lv => 1 + sizeOf s + sizeOf lv
+  | .lit none lv => 1 + sizeOf lv
+  | .lit (some (s, _)) lv => 1 + sizeOf s + sizeOf lv
   | .ifThenElse s b v τ => 1 + sizeOf s + sizeOf b + v.transportWork + sizeOf τ
   | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
@@ -72,8 +72,7 @@ mutual
 /-- Proof-only hard-ending classifier. Mandatory reservation lifetimes require
     activation/return; optional activated observers are normalized separately. -/
 def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
-  | .lit _ => True
-  | .symbolic _ _ => True
+  | .lit _ _ => True
   | .ifThenElse _ _ v _ => v.NoHardPending Alpha
   | .var _ v => v.NoHardPending Alpha
   | .tuple vs => Values.NoHardPending Alpha vs
@@ -108,8 +107,7 @@ mutual
 /-- Pending reserved loans reserve the future-head charge at their immutable
     initial lifetime, so changing an observer cannot create termination work. -/
 noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
-  | .lit _ => 0
-  | .symbolic _ _ => 0
+  | .lit _ _ => 0
   | .ifThenElse _ _ v _ => v.hardCount Alpha
   | .var _ v => v.hardCount Alpha
   | .tuple vs => Values.hardCount Alpha vs
@@ -183,7 +181,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | symbolic => simp [Value.hardCount, Value.NoHardPending]
+      | lit => simp [Value.hardCount, Value.NoHardPending]
       | var name w | cyclicMutBorrow ℓ β p c w | fakeMutLoan α w
       | shrLoan vis ℓ α w | activatedResLoan α p c β f w
       | activatedResBorrow α p β f w | box w | ifThenElse s b w τ =>

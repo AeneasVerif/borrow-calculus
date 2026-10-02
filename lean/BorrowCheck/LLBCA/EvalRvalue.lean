@@ -44,8 +44,9 @@ carries rather than through the `Move` constraint, which BC has no access to. -/
 @[rules "LLBCα moveability rules", "Moveable", typst "pamoveable" [true, true, true, true] false]
 inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {lv : Literal},
-      v = .lit lv → Moveable D Δ Ω v
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
+      {q : Option (SymbolId × Bool)} {lv : Literal},
+      v = .lit q lv → Moveable D Δ Ω v
   /-- Moveable-Var: an LLBCα type variable value carries the concrete value it
       stands for, so moveability looks at that value rather than at the `Move`
       constraint (which is all BC has access to). -/
@@ -149,10 +150,6 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Ω.NoSharedBorrowFor ℓ →
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
-  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {v : Value} {s : SymbolId} {v_lit : Literal},
-      v = .symbolic s v_lit →
-      Moveable D Δ Ω v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
       source = .ifThenElse s b v τ →
@@ -180,8 +177,13 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {lv : Literal},
-      v = .lit lv → v' = .lit lv → Copy D Δ Γ v v'
+      {v v' : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
+      v = .lit q lv → v' = .lit q lv → Copy D Δ Γ v v'
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' : Value} {q : Option (SymbolId × Bool)} {lit : BC.Literal.Val},
+      v = .lit q ⟨true, lit⟩ →
+      v' = .lit q ⟨false, lit⟩ →
+      Copy D Δ Γ v v'
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {ℓ : LoanId} {P : Projs} {α₀ β : Lifetime}
@@ -231,11 +233,17 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {s : SymbolId} {v_lit : Literal},
-      v = .symbolic s v_lit →
-      v' = .symbolic s v_lit →
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v v' : Value} {s : SymbolId} {vis : Bool} {v_lit v'_lit : Literal},
+      v = .lit (some (s, vis)) v_lit →
+      v' = .lit none v'_lit →
+      Copy D Δ Γ (.lit none v_lit) (.lit none v'_lit) →
       Copy D Δ Γ v v'
+  | ifThenElseSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Copy D Δ Γ v v' →
+      Copy D Δ Γ source v'
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {source target v v' : Value} {s : SymbolId} {b : Bool} {τ τ' : BC.Value},
       source = .ifThenElse s b v τ →
@@ -268,13 +276,13 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   /-- Op-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
       op = .lit lv →
-      v = .lit ⟨false, lv⟩ →
+      v = .lit none ⟨false, lv⟩ →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v Ω'
   | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'}
       {lit : BC.Literal.Val},
       op = .lit lit →
-      v = .lit ⟨true, lit⟩ →
+      v = .lit none ⟨true, lit⟩ →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Tuple. Previously evaluated components are held in anonymous
@@ -424,17 +432,22 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
-  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},
+  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
+      {q : Option (SymbolId × Bool)},
       rv = .unOp .neg o →
-      EvalOp D Δ Γ Ω o (.lit ⟨false, .bool b⟩) Ω' →
-      v = .lit ⟨false, .bool (!b)⟩ →
+      EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
+      (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
+      v = .lit none ⟨false, .bool (!b)⟩ →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-U32Add (computes the sum via `u32_add`; `UInt32` addition wraps, as in Rust) -/
-  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m},
+  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m}
+      {q₀ q₁ : Option (SymbolId × Bool)},
       rv = .binOp .add o₁ o₂ →
-      EvalOp D Δ Γ Ω o₁ (.lit ⟨false, .u32 n⟩) Ω₁ →
-      EvalOp D Δ Γ Ω₁ o₂ (.lit ⟨false, .u32 m⟩) Ω' →
-      v = .lit ⟨false, .u32 (n + m)⟩ →
+      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .u32 n⟩) Ω₁ →
+      (Value.lit q₀ ⟨false, .u32 n⟩).toBC = .lit .u32 →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .u32 m⟩) Ω' →
+      (Value.lit q₁ ⟨false, .u32 m⟩).toBC = .lit .u32 →
+      v = .lit none ⟨false, .u32 (n + m)⟩ →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-New -/
   | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
@@ -462,10 +475,10 @@ attribute [docRule "Bottom"] Moveable.bot
 attribute [docRule "FakeMutableLoan"] Moveable.fakeMutLoan
 attribute [docRule "CyclicMutableLoan"] Moveable.cyclicMutLoan
 attribute [docRule "SharedLoan"] Moveable.shrLoan
-attribute [docRule "Symbolic"] Moveable.symbolic
 attribute [docRule "IfThenElse"] Moveable.ifThenElse
 attribute [docRule "Var"] Copy.var
 attribute [docRule "Literal"] Copy.lit
+attribute [docRule "Literal-Value"] Copy.literalValue
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
@@ -476,7 +489,8 @@ attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip
-attribute [docRule "Symbolic"] Copy.symbolic
+attribute [docRule "Symbolic-Elim"] Copy.symbolicElim
+attribute [docRule "IfThenElse-Skip"] Copy.ifThenElseSkip
 attribute [docRule "IfThenElse"] Copy.ifThenElse
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy

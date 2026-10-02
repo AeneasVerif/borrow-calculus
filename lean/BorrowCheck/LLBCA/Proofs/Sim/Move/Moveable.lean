@@ -144,8 +144,7 @@ private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : Lft
   ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl), by simp only [BC.Value.isMoveable]⟩
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
-  | .lit _ => True
-  | .symbolic _ _ => True
+  | .lit _ _ => True
   | .ifThenElse _ _ v _ => v.StructMoveable D Δ Γ
   | .resLoan .. | .cyclicResLoan .. => False
   | .resBorrow .. | .cyclicResBorrow .. => True
@@ -220,9 +219,6 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v hsize hwf hal h
         cases h with
-        | symbolic hv =>
-            subst hv
-            simp only [Value.StructMoveable]
         | ifThenElse hv hi ht =>
             subst hv
             simp only [Value.StructMoveable]
@@ -596,7 +592,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
           fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hto hf)
         apply Value.toBC_cases hto
-        case symbolic =>
+        case litVisible =>
             intros
             rename_i hv he
             subst hv
@@ -664,7 +660,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intro ℓ β₀ β f ts inner hv he
             subst hv
             exact ((hwf.2.1 rfl).not_live hal.2.1).elim
-        case lit =>
+        case litUntagged | litHidden =>
             intros
             rename_i hv _
             subst hv; simp only [Value.StructMoveable]
@@ -947,8 +943,7 @@ counting apparatus below mirrors `Value.pendingCount` /
 
 mutual
 def Value.cyclicMutLoanCount : Value → Nat
-  | .lit _ => 0
-  | .symbolic _ _ => 0
+  | .lit _ _ => 0
   | .ifThenElse _ _ v _ => v.cyclicMutLoanCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cyclicMutLoanCount
@@ -1555,8 +1550,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
                 exact .activatedResBorrow rfl (ihm w (by simp at hsz; omega)
                   ⟨pos, projs ++ [PathElem.loan]⟩
                   (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hsm)
-            | .lit _ => exact .lit rfl
-            | .symbolic _ _ => exact .symbolic rfl
+            | .lit _ _ => exact .lit rfl
             | .ifThenElse s b w τ =>
                 simp only [Value.StructMoveable] at hsm
                 exact .ifThenElse rfl (ihm w (by simp at hsz; omega)
@@ -1742,6 +1736,10 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       intro _ hwf
       subst hv
       exact hwf
+  | ifThenElse hv hi ih =>
+      intro hk hwf
+      subst hv
+      exact ih hk hwf.1
   | derefBox hv _ _ ih =>
       intro hk hwf
       subst hv

@@ -702,6 +702,15 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
   | ifThenElse hroot hPi hout hinner ih =>
       subst hroot; subst hPi
       cases hread with
+      | ifThenElse hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hhead hrest
+          subst hrest
+          have hchild := ih hreadInner hsub hvalid hfresh hfreshValue
+            (by simpa using hnoBot) (by simpa using hnoVar)
+            (hpath.tail rfl) (hsupport.tail rfl) hwfRoot.1 rfl
+          exact .ifThenElse rfl rfl hchild (.refl rfl)
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
@@ -1083,6 +1092,13 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
   | ifThenElse hroot hPi hout hinner ih =>
       subst hroot; subst hPi
       cases hread with
+      | ifThenElse hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hhead hrest
+          subst hrest
+          exact ⟨ih hreadInner hwfRoot.1 hwfOut.1
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl, hwfOut.2⟩
       | base hp hv => cases hp
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv

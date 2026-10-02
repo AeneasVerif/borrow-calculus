@@ -132,13 +132,18 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.toBC]
     exact ⟨trivial, .symbolic rfl (.refl rfl)⟩
   case symbolicSubtype =>
-    intros
-    subst_vars
-    rename_i ih hw
+    intro Α Λ source target s vis l l' he he' h ih hw
+    subst source; subst target
     have hc := (ih trivial).2
-    simp only [Value.toBC] at hc ⊢
-    exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
-      (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+    simp only [Value.toBC] at hc
+    cases vis with
+    | false =>
+        simp only [Value.toBC]
+        exact ⟨trivial, hc⟩
+    | true =>
+        simp only [Value.toBC]
+        exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
+          (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
   case ifThenElse =>
     intro Α Λ source target inner inner' s b τ τ' hv hw' hr ht ih hw
     subst source; subst target
@@ -537,7 +542,6 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
-  case symbolic => intros; trivial
   case ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA

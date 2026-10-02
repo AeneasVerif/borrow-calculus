@@ -513,6 +513,9 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hp : PlaceEval Γ Ω π v P k out π') (pre : Path) :
     ∃ ρ, PlaceEval Γ Ω' pre v P k out ρ := by
   induction hp generalizing pre with
+  | ifThenElse hv hi ih =>
+      obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.ifThenElse])
+      exact ⟨ρ, .ifThenElse hv hr⟩
   | base hP hv => exact ⟨pre, .base hP hv⟩
   | derefBox hv hP hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])

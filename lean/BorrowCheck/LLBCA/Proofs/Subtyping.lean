@@ -201,7 +201,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
-    intro Α Λ' v v' s v_lit v'_lit hv hv' hsub ih Λ hΛ
+    intro Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
     exact .symbolicSubtype hv hv' (ih Λ hΛ)
   case ifThenElse =>
     intro Α Λ' source target v v' s b τ τ' hsource htarget hsub hτ ih Λ hΛ
@@ -271,7 +271,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case deadShrBorrow => intros; trivial
   case box => intros; trivial
   case bot => intros; trivial
-  case symbolic => intros; trivial
   case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}

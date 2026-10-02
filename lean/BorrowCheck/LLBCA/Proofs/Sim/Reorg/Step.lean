@@ -218,74 +218,108 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
           hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩),
     rfl⟩
+private theorem symbols_lifetimes_commute (σ : SymbolId → SymbolId)
+    (ρ : Lifetime → Lifetime) (v : BC.Value) :
+    (v.substLifetimes ρ).substSymbols σ = (v.substSymbols σ).substLifetimes ρ := by
+  induction v using BC.Value.induct with
+  | lit | var | symbolic | bot =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols]
+  | mutBorrow α p c ihp ihc =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihp, ihc]
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihp, ihc, ihf]
+  | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih | box v ih =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ih]
+  | ifThenElse s t f iht ihf =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, iht, ihf]
+  | tuple vs ih =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, List.map_map]
+      congr 1
+      exact List.map_congr_left ih
+  | adt T αs vs ih =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, List.map_map]
+      congr 1
+      exact List.map_congr_left ih
+  | cons T n ts vs iht ihv =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, List.map_map]
+      congr 1
+      exact List.map_congr_left ihv
+
+private theorem env_symbols_lifetimes_commute (σ : SymbolId → SymbolId)
+    (ρ : Lifetime → Lifetime) (Ω : BC.Env) :
+    (Ω.substLifetimes ρ).substSymbols σ = (Ω.substSymbols σ).substLifetimes ρ := by
+  simp only [BC.Env.substLifetimes, BC.Env.substSymbols, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  exact congrArg (fun v => (p.1, v)) (symbols_lifetimes_commute σ ρ p.2)
+
 /-- One BC reorganization step, simulated in LLBCα. -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
-    {Ω_r' : BC.Env}
+    {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
+    (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbc : BC.DirectReorg D Δ.toBC Γ Ω.toBC Γ' Ω_r')
+    (hbc : BC.DirectReorg D Δ.toBC Γ (Ω.toBCWithSymbols σ) Γ' Ω_r')
     (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      Ω'.toBC = Ω_r' := by
+      (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
+        Ω'.toBCWithSymbols σ' = Ω_r') := by
   cases hbc with
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ
-      rename_i s p π τ
-      by_cases hruntime : s ∉ Ω.symbols
-      · exact freshSymbolic_sim_of_runtime_fresh hinv hplace hruntime hwrite
-      · /- TODO (owner decision): this exact-identity conclusion is false.
-        Tests/SymbolicIdentityReorgCounterexamples.lean proves
-        opaque_payload_refutes_exact_identity_freshSymbolic with full source
-        invariant, well-formed declarations, genuine BC mutable literal
-        access/write and visible freshness. Every finite actual Reorg,
-        including arbitrary intermediate contexts and ending phases, retains
-        the hidden symbolic-true occurrence originating in var X. Every full-invariant
-        exact-image endpoint forces symbolic-false with the same ID, violating
-        symbolic agreement. Runtime freshness or an existential result map
-        suffices for separate proved theorems, not this frozen statement. -/
-        sorry
+      exact freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite
   | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      /- TODO (owner decision): both original exact-identity cases are false.
-      Tests/SymbolicIdentityConditionalCounterexamples.lean proves
-      frozen_opaque_shared_flag_refutes_exact_identity_conditional for both
-      Boolean flags, with every original premise and the full source invariant.
-      A frozen shared loan under var X retains an unresolved conditional.
-      Every finite actual Reorg, including arbitrary intermediate contexts and
-      ending phases, preserves the absence of accessible literals/symbolic
-      flags and of physical conditionals outside var. The exact BC endpoint
-      requires a new named-root conditional; the entire final invariant rules
-      out hidden-loan alternatives. This refutes the full existential, not
-      merely direct flag reflection or one preparatory strategy. -/
+      /- Namespace transport remains unfinished: realize the conditional BC
+      write from Ω.toBCWithSymbols σ by an actual source reorganization,
+      preserving the full invariant and producing an injective output map.
+      The flag read may refer to a symbol outside the identity namespace;
+      no identity specialization or unrestricted expansion is assumed. -/
       sorry
   | subtype hΓ hsub hall =>
       subst hΓ
-      exact reorganization_subtype_sim hinv hsub hall hD
+      /- The existing retargeting helper consumes Ω.toBC. Here the input is
+      Ω.toBCWithSymbols σ; transport of EnvSubtype and its chosen target into
+      an actual runtime retargeting with an injective output map is unfinished. -/
+      sorry
   | equiv hle hge hΩ =>
       subst hΩ
-      exact reorganization_equiv_sim hinv hle hge
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_equiv_sim hinv hle hge
+      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | freshLifetime hfresh hΓ hΩ =>
       subst hΓ
       subst hΩ
-      exact reorganization_freshLifetime_sim hinv hfresh
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_freshLifetime_sim hinv hfresh
+      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | addConstraint hα hβ hΓ hΩ =>
       subst hΓ
       subst hΩ
-      exact reorganization_addConstraint_sim hinv hα hβ
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_addConstraint_sim hinv hα hβ
+      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | collapseLifetimes hσ heq hfrz hfix hΓ hΩ =>
       subst hΓ
       subst hΩ
-      exact reorganization_collapseLifetimes_sim
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_collapseLifetimes_sim
         hσ heq hfrz hfix hinv
-  | substLifetimes hinjective hfixes hΓ hΩ =>
+      exact ⟨Ω', hr, hi, σ, hinjective,
+        (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
+  | substLifetimes hinjLft hfixes hΓ hΩ =>
       subst hΓ
       subst hΩ
-      exact reorganization_substLifetimes_sim _ hinjective hfixes hinv
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_substLifetimes_sim _ hinjLft hfixes hinv
+      exact ⟨Ω', hr, hi, σ, hinjective,
+        (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
   | endLifetimes hgroup hall hend hΓ =>
       subst hΓ
-      exact reorganization_endLifetimes_sim hinv hgroup hall hend
+      /- Ending currently has an identity-image simulation helper. Transport
+      of the Endable and EndLifetimes witnesses from the arbitrary input
+      namespace to that helper, retaining an injective output map, is unfinished. -/
+      sorry
 
 theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}
@@ -316,7 +350,12 @@ theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         obtain ⟨Γ₁, Ω₁⟩ := b
         simp only [r] at hstep hto ⊢
         rw [← hto] at hstep
-        exact reorganization_step_sim hinv hstep hD
+        /- The namespace-aware step theorem returns an existential output map.
+        This legacy exact-image closure requires Ω'.toBC = Ω₁, not merely
+        Ω'.toBCWithSymbols σ' = Ω₁. An exact-image realization of this step
+        remains unproved; the current main-step contract is not specialized
+        to an unjustified identity output map. -/
+        sorry
     | @trans a b c h₀ h₁ ih₀ ih₁ =>
         intro Ω hinv hto
         obtain ⟨Ω₁, hreorg₁, hinv₁, hto₁⟩ := ih₀ hinv hto

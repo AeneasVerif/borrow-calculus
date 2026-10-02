@@ -13,8 +13,8 @@ private inductive ReturnObservation where
   | conditional (s : SymbolId) (b : Bool)
 
 private def Value.returnObservations : Value → List ReturnObservation
-  | .lit lv => [.literal lv.lit]
-  | .symbolic s lv => [.literal lv.lit, .symbolic s lv.lit]
+  | .lit none lv => [.literal lv.lit]
+  | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
   | .ifThenElse s b child _ => .conditional s b :: child.returnObservations
   | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.returnObservations
   | .var _ child | .box child | .mutBorrow _ _ _ _ child
@@ -29,15 +29,26 @@ private def Value.returnObservations : Value → List ReturnObservation
   | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => []
 
 private def ReturnObservation.At : ReturnObservation → Value → Prop
-  | .literal raw, .lit lv | .literal raw, .symbolic _ lv => raw = lv.lit
-  | .symbolic s raw, .symbolic t lv => s = t ∧ raw = lv.lit
+  | .literal raw, .lit _ lv => raw = lv.lit
+  | .symbolic s raw, .lit (some (t, _)) lv => s = t ∧ raw = lv.lit
   | .conditional s b, .ifThenElse t c _ _ => s = t ∧ b = c
   | _, _ => False
 
 private theorem ReturnObservation.mem_head {a : ReturnObservation} {v : Value}
     (ha : a.At v) : a ∈ v.returnObservations := by
   cases v with
-  | lit | symbolic | ifThenElse =>
+  | lit q lv =>
+      cases q with
+      | none =>
+          cases a with
+          | literal | symbolic | conditional =>
+              simp_all [ReturnObservation.At, Value.returnObservations]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases a with
+          | literal | symbolic | conditional =>
+              simp_all [ReturnObservation.At, Value.returnObservations]
+  | ifThenElse =>
       cases a with
       | literal | symbolic | conditional =>
           simp_all [ReturnObservation.At, Value.returnObservations]
@@ -58,15 +69,18 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
   induction hn : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit lv =>
-          simp only [Value.returnObservations, List.mem_singleton] at ha
-          subst a
-          exact ⟨[], _, .base rfl rfl, rfl⟩
-      | symbolic s lv =>
-          simp only [Value.returnObservations, List.mem_cons, List.not_mem_nil, or_false] at ha
-          rcases ha with rfl | rfl
-          · exact ⟨[], _, .base rfl rfl, rfl⟩
-          · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
+      | lit q lv =>
+          cases q with
+          | none =>
+              simp only [Value.returnObservations, List.mem_singleton] at ha
+              subst a
+              exact ⟨[], _, .base rfl rfl, rfl⟩
+          | some tag =>
+              rcases tag with ⟨s, vis⟩
+              simp only [Value.returnObservations, List.mem_cons, List.not_mem_nil, or_false] at ha
+              rcases ha with rfl | rfl
+              · exact ⟨[], _, .base rfl rfl, rfl⟩
+              · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
       | ifThenElse s b child other =>
           simp only [Value.returnObservations, List.mem_cons] at ha
           rcases ha with rfl | ha
@@ -202,9 +216,8 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
   case symbolicElim =>
     intros; subst_vars
-    simp only [Value.returnObservations]
-    intro a ha
-    exact List.mem_cons.mpr (Or.inl (List.mem_singleton.mp ha))
+
+    simp only [Value.returnObservations, List.Subset.refl]
   case symbolicSubtype =>
     intros; subst_vars
     rename_i ih
@@ -226,7 +239,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
   case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-    | box | bot | tuple | mutBorrow | adt | symbolic | ifThenElse =>
+    | box | bot | tuple | mutBorrow | adt | ifThenElse =>
     intros
     trivial
 
@@ -272,12 +285,16 @@ private theorem EnvWrite.returnObservation_origin {Ω₀ Ω Ω' : Env} {π : Pat
 
 private theorem ReturnObservation.symbolic_at {s : SymbolId} {raw : BC.Literal.Val} {v : Value}
     (h : (ReturnObservation.symbolic s raw).At v) :
-    ∃ lv, v = .symbolic s lv ∧ raw = lv.lit := by
+    ∃ vis lv, v = .lit (some (s, vis)) lv ∧ raw = lv.lit := by
   cases v with
-  | symbolic t lv =>
-      obtain ⟨rfl, he⟩ := h
-      exact ⟨lv, rfl, he⟩
-  | lit | ifThenElse | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | lit q lv =>
+      cases q with
+      | none => cases h
+      | some tag =>
+          rcases tag with ⟨t, vis⟩
+          obtain ⟨rfl, he⟩ := h
+          exact ⟨vis, lv, rfl, he⟩
+  | ifThenElse | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow | adt | bot => cases h
@@ -289,7 +306,7 @@ private theorem ReturnObservation.conditional_at {s : SymbolId} {b : Bool} {v : 
   | ifThenElse t c child other =>
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨child, other, rfl⟩
-  | lit | symbolic | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | lit | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow | adt | bot => cases h
@@ -399,12 +416,12 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact hs_c.subtypeSteps.returnObservations (hs_f.subtypeSteps.returnObservations ha)
 
 private theorem Env.ReturnOrigins.symbolicOrigin {Ω Ω' : Env}
-    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {lv : Literal}
-    (hr : EnvRead Ω' π (.symbolic s lv)) :
-    ∃ ρ lv₀, EnvRead Ω ρ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit := by
+    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+    (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
+    ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit := by
   obtain ⟨ρ, w, hs, hat⟩ := h hr (a := .symbolic s lv.lit) ⟨rfl, rfl⟩
-  obtain ⟨lv₀, rfl, he⟩ := ReturnObservation.symbolic_at hat
-  exact ⟨ρ, lv₀, hs, he⟩
+  obtain ⟨vis₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at hat
+  exact ⟨ρ, vis₀, lv₀, hs, he⟩
 
 private theorem Env.ReturnOrigins.conditionalOrigin {Ω Ω' : Env}
     (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
@@ -417,8 +434,9 @@ private theorem Env.ReturnOrigins.conditionalOrigin {Ω Ω' : Env}
 /-- Ending operations never introduce a physical symbolic identifier or change its raw literal. -/
 theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
-    {π : Path} {s : SymbolId} {lv : Literal} (hr : EnvRead Ω' π (.symbolic s lv)) :
-    ∃ ρ lv₀, EnvRead Ω ρ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit :=
+    {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+    (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
+    ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit :=
   Env.ReturnOrigins.symbolicOrigin h.returnOrigins hr
 
 /-- Ending operations retain every surviving conditional's guard and selected bit. -/
@@ -453,8 +471,8 @@ theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
     (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
-    (∀ {π s lv}, EnvRead Ω₂ π (.symbolic s lv) →
-      ∃ ρ lv₀, EnvRead Ω ρ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit) ∧
+    (∀ {π s vis lv}, EnvRead Ω₂ π (.lit (some (s, vis)) lv) →
+      ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit) ∧
     (∀ {π s b v τ}, EnvRead Ω₂ π (.ifThenElse s b v τ) →
       ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) := by
   have h : Ω.ReturnOrigins Ω₂ := hw₁.returnedOrigins hw₂ hr hs

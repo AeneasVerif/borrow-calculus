@@ -115,8 +115,6 @@ private theorem Value.hardCount_pos_ready_read
       generalizing v with
   | h n ih =>
     cases v with
-    | symbolic =>
-        simp [Value.hardCountIn, Value.endingLifetimes] at hpos
     | ifThenElse s b current τ =>
         have hc : 0 < current.hardCountIn Ξ := by
           simpa only [Value.hardCountIn, Value.endingLifetimes] using hpos
@@ -445,7 +443,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ Α inside values[i] := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | var htarget hconstraint => cases htarget
@@ -479,7 +477,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ Α inside values[i] := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | adt htarget _ _ _ _ _ _ hfields =>
@@ -2705,11 +2703,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           obtain ⟨Q, w, hr, hat⟩ := Value.returnObservations_read hcutMem
           obtain ⟨R, u, hu, hau⟩ := hcutOrigin hr hat
           exact ⟨π_l ++ (.loan :: R), u, hloan.append (.cyclicResLoan rfl rfl hu), hau⟩
-        have hsymOrigin {ρ s lv} (hr : EnvRead Ω' ρ (.symbolic s lv)) :
-            ∃ ρ₀ lv₀, EnvRead Ω ρ₀ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit := by
+        have hsymOrigin {ρ s visible lv} (hr : EnvRead Ω' ρ (.lit (some (s, visible)) lv)) :
+            ∃ ρ₀ visible₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, visible₀)) lv₀) ∧ lv.lit = lv₀.lit := by
           obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
-          obtain ⟨lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
-          exact ⟨ρ₀, lv₀, hs, he⟩
+          obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+          exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
         have hcondOrigin {ρ s b child other} (hr : EnvRead Ω' ρ (.ifThenElse s b child other)) :
             ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
           obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
@@ -2720,13 +2718,17 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             tyVarsWf := hinv.wellFormed.tyVarsWf
             bindingsWf := hlocal.bindingsWf
             symbolicAgreement := fun hr hr' => by
-              obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
-              obtain ⟨ρ', lv', hs', he'⟩ := hsymOrigin hr'
+              obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
+              obtain ⟨ρ', visible', lv', hs', he'⟩ := hsymOrigin hr'
               exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
             symbolicConditionalAgreement := fun hr hr' => by
-              obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
+              obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
               obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
               exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+            conditionalAgreement := fun hr hr' => by
+              obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
+              obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+              exact hinv.wellFormed.conditionalAgreement hs hs'
             mlToMb := Env.returnReserved_mlToMb hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             mbToMl := Env.returnReserved_mbToMl hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             cmlToCmb := Env.returnReserved_cmlToCmb hloan hinner hwrite hlinks houterWrite

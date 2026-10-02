@@ -30,7 +30,7 @@ abbrev Projs := BC.Projs
 
 /-- LLBC^α values, including concrete symbolic literals and conditional views. -/
 inductive Value where
-  | lit : Literal → Value
+  | lit : Option (SymbolId × Bool) → Literal → Value
   | var : String → Value → Value
   | tuple : List Value → Value
   /-- Mutable loan `ML vis ℓ α₀ α τ_f τs`: a base future type and its successive
@@ -108,14 +108,13 @@ inductive Value where
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
-  | symbolic : SymbolId → Literal → Value
   | ifThenElse : SymbolId → Bool → Value → BC.Value → Value
   deriving Inhabited
 
 mutual
 /-- Loan identifiers occurring in a value, including values hidden by virtual wrappers. -/
 def Value.loans : Value → List LoanId
-  | .lit _ => []
+  | .lit _ _ => []
   | .var _ v => v.loans
   | .tuple vs => Values.loans vs
   | .mutLoan _ ℓ _ _ _ _ => [ℓ]
@@ -140,7 +139,6 @@ def Value.loans : Value → List LoanId
   | .adt _ _ _ _ _ vs => Values.loans vs
   | .bot none _ => []
   | .bot (some v) _ => v.loans
-  | .symbolic _ _ => []
   | .ifThenElse _ _ v _ => v.loans
 
 def Values.loans : List Value → List LoanId
@@ -185,7 +183,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 
 /-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
 def Value.lifetimes : Value → Finset Lifetime
-  | .lit _ => ∅
+  | .lit _ _ => ∅
   | .var _ v => v.lifetimes
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -240,7 +238,6 @@ def Value.lifetimes : Value → Finset Lifetime
   | .box v => v.lifetimes
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes
-  | .symbolic _ _ => ∅
   | .ifThenElse _ _ v τ => v.lifetimes ∪ τ.lifetimes
 
 /-- `lifetimes(v)`: every lifetime occurring in an LLBC^α value, *including* the
@@ -248,7 +245,7 @@ def Value.lifetimes : Value → Finset Lifetime
     `BC.Value.allLifetimes`. -/
 @[typst "plfts" [true] false]
 def Value.allLifetimes : Value → Finset Lifetime
-  | .lit _ => ∅
+  | .lit _ _ => ∅
   | .var _ v => v.allLifetimes
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -303,13 +300,13 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .box v => v.allLifetimes
   | .bot none τ => τ.allLifetimes
   | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
-  | .symbolic _ _ => ∅
   | .ifThenElse _ _ v τ => v.allLifetimes ∪ τ.allLifetimes
 
 /-- Symbols in all concrete payloads and non-layout BC annotations. -/
 @[typst "symbof" [true] false]
 def Value.symbols : Value → Finset SymbolId
-  | .lit _ => ∅
+  | .lit none _ => ∅
+  | .lit (some (s, _)) _ => {s}
   | .var _ v | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v => v.symbols
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .mutLoan _ _ _ _ τ_f τs | .cyclicMutLoan _ _ _ τ_f τs =>
@@ -339,13 +336,65 @@ def Value.symbols : Value → Finset SymbolId
         vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .bot none _ => ∅
   | .bot (some v) _ => v.symbols
-  | .symbolic s _ => {s}
   | .ifThenElse s _ v τ => {s} ∪ v.symbols ∪ τ.symbols
+
+/-- Rename physical identities and non-layout annotations without changing runtime data. -/
+def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
+  | .lit q v_lit => .lit (q.map fun (s, vis) => (σ s, vis)) v_lit
+  | .var a v => .var a (v.substSymbols σ)
+  | .tuple vs => .tuple (vs.map (Value.substSymbols σ))
+  | .mutLoan vis ℓ α₀ α τ_f τs =>
+      .mutLoan vis ℓ α₀ α (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
+  | .mutBorrow ℓ α₀ α τ_p v =>
+      .mutBorrow ℓ α₀ α (τ_p.substSymbols σ) (v.substSymbols σ)
+  | .deadMutBorrow α τ_p τ_c none =>
+      .deadMutBorrow α (τ_p.substSymbols σ) (τ_c.substSymbols σ) none
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow α (τ_p.substSymbols σ) (τ_c.substSymbols σ)
+        (some (v.substSymbols σ))
+  | .cyclicMutLoan vis ℓ α τ_f τs =>
+      .cyclicMutLoan vis ℓ α (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
+  | .cyclicMutBorrow ℓ α τ_p τ_c v =>
+      .cyclicMutBorrow ℓ α (τ_p.substSymbols σ) (τ_c.substSymbols σ) (v.substSymbols σ)
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α (v.substSymbols σ) (τ_f.substSymbols σ)
+        (τs.map (BC.Value.substSymbols σ))
+  | .fakeMutLoan α v => .fakeMutLoan α (v.substSymbols σ)
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.substSymbols σ)
+  | .shrBorrow ℓ P α₀ τ₀ α τ =>
+      .shrBorrow ℓ P α₀ (τ₀.substSymbols σ) α (τ.substSymbols σ)
+  | .deadShrBorrow α τ none => .deadShrBorrow α (τ.substSymbols σ) none
+  | .deadShrBorrow α τ (some v) =>
+      .deadShrBorrow α (τ.substSymbols σ) (some (v.substSymbols σ))
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+      .resBorrow res ℓ α₀ α (τ_p.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
+        β₀ β (τ_f.substSymbols σ)
+  | .activatedResBorrow α τ_p β τ_f v =>
+      .activatedResBorrow α (τ_p.substSymbols σ) β (τ_f.substSymbols σ) (v.substSymbols σ)
+  | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      .cyclicResBorrow ℓ β₀ β (τ_f.substSymbols σ) (τ_p.substSymbols σ)
+        (τs.map (BC.Value.substSymbols σ))
+  | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α (τ_p.substSymbols σ) (v.substSymbols σ)
+        vis β₀ β (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
+  | .activatedResLoan α τ_p τ_c β τ_f v =>
+      .activatedResLoan α (τ_p.substSymbols σ) (τ_c.substSymbols σ) β
+        (τ_f.substSymbols σ) (v.substSymbols σ)
+  | .cyclicResLoan vis ℓ β₀ β τ_f τs v =>
+      .cyclicResLoan vis ℓ β₀ β (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
+        (v.substSymbols σ)
+  | .box v => .box (v.substSymbols σ)
+  | .adt T n cons αs τs vs =>
+      .adt T n cons αs (if cons then τs else τs.map (BC.Value.substSymbols σ))
+        (vs.map (Value.substSymbols σ))
+  | .bot none τ => .bot none τ
+  | .bot (some v) τ => .bot (some (v.substSymbols σ)) τ
+  | .ifThenElse s b v τ => .ifThenElse (σ s) b (v.substSymbols σ) (τ.substSymbols σ)
 
 /-- Simplify conditional guards, including hidden payloads and non-layout types. -/
 @[typst "expandsymb" [true, true, true] false]
 def Value.expandSymb (s : SymbolId) (b : Bool) : Value → Value
-  | .lit v_lit => .lit v_lit
+  | .lit q v_lit => .lit q v_lit
   | .var a v => .var a (expandSymb s b v)
   | .tuple vs => .tuple (vs.map (expandSymb s b))
   | .mutLoan vis ℓ α₀ α τ_f τs =>
@@ -394,7 +443,6 @@ def Value.expandSymb (s : SymbolId) (b : Bool) : Value → Value
         (vs.map (expandSymb s b))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandSymb s b v)) τ
-  | .symbolic s' v_lit => .symbolic s' v_lit
   | .ifThenElse s' b' v τ =>
       if s = s' then expandSymb s b v
       else .ifThenElse s' b' (expandSymb s b v) (τ.expandSymb s b)
@@ -455,6 +503,11 @@ def Env.bindings (Ω : Env) : List (Binder × Value) :=
 @[typst "symbof" [true] false]
 def Env.symbols (Ω : Env) : Finset SymbolId :=
   Ω.bindings.foldl (fun acc (_, v) => acc ∪ v.symbols) ∅
+
+def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
+  ⟨Ω.elems.map fun
+    | .binding binder v => .binding binder (v.substSymbols σ)
+    | .frame => .frame⟩
 
 @[typst "expandsymb" [true, true, true] false]
 def Env.expandSymb (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
@@ -576,8 +629,7 @@ attribute [typst "eframe"] EnvElem.frame
 attribute [typst "ebinding" [true, true]] EnvElem.binding
 attribute [typst "llbcEnv" [true] false] Env.mk
 attribute [typst "llbcEnv" [true] false] Env.elems
-attribute [typst "avlit" [true] false] Value.lit
-attribute [typst "avliteral" [true, false] false] Literal.mk
+attribute [typst "avlit" [true, true] true] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "avml" [true, true, true, true, true, true]] Value.mutLoan
@@ -600,7 +652,6 @@ attribute [typst "avcrl" [true, true, true, true, true, true, true]] Value.cycli
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot
-attribute [typst "tsymb" [true, true] false] Value.symbolic
 attribute [typst "avite" [true, true, true, true] false] Value.ifThenElse
 attribute [typst "lvbool" [false] false] BorrowCheck.BC.Literal.Val.bool
 attribute [typst "lvu32" [false] false] BorrowCheck.BC.Literal.Val.u32

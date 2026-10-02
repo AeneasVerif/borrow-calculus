@@ -127,7 +127,7 @@ private theorem SharedSubtypeVT.loanPayload {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem SharedSubtypeVT.literal_view {Δ : TyVarCtx} {Γ : LftCtx}
     {lv : Literal} {l : BC.Literal.Ty}
-    (h : SharedSubtypeVT D Δ Γ (.lit lv) (.lit l)) :
+    (h : SharedSubtypeVT D Δ Γ (.lit none lv) (.lit l)) :
     BC.SharedSubtype D Δ.toBC Γ (.lit lv.toBC) (.lit l) := by
   cases h with
   | lit hv ht hs => cases hv; cases ht; exact hs
@@ -2675,9 +2675,16 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     | succ n ih =>
         intro Α v hwf hsize
         cases v with
-        | lit lv => exact .lit rfl (by simp only [Value.toBC]) (.refl rfl)
-        | symbolic s lv =>
-            exact .symbolicSubtype rfl (by simp only [Value.toBC]) (.lit rfl rfl (.refl rfl))
+        | lit q lv =>
+            cases q with
+            | none => exact .lit rfl (by simp only [Value.toBC]) (.refl rfl)
+            | some tag =>
+                obtain ⟨s, visible⟩ := tag
+                cases visible with
+                | false =>
+                    exact .symbolicElim rfl (by simp only [Value.toBC]) (.lit rfl rfl (.refl rfl))
+                | true =>
+                    exact .symbolicSubtype rfl (by simp only [Value.toBC]) (.lit rfl rfl (.refl rfl))
         | ifThenElse s b v τ =>
             have hinner := ih hwf.1 (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
             cases b with

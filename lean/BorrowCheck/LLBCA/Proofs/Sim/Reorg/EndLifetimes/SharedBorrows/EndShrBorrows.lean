@@ -11,7 +11,7 @@ open Classical
 mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
-  | .lit lv => .lit lv
+  | .lit q lv => .lit q lv
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f => .resBorrow res_b ℓ α₀ α p ts β₀ β f
@@ -60,7 +60,6 @@ noncomputable def Value.endHardShrBorrows
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Γ)) τ
-  | .symbolic s lv => .symbolic s lv
   | .ifThenElse s b v τ => .ifThenElse s b (v.endHardShrBorrows Γ) τ
 
 noncomputable def Values.endHardShrBorrows
@@ -121,7 +120,7 @@ noncomputable def Env.endHardShrBorrows
 mutual
 def Value.NoHardShrBorrow
     (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
   | .resBorrow .. | .cyclicResBorrow .. => True
@@ -151,7 +150,6 @@ def Value.NoHardShrBorrow
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Γ
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v _ => v.NoHardShrBorrow Γ
 
 def Values.NoHardShrBorrow
@@ -185,7 +183,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
     | activatedResBorrow α p β f v | cyclicResLoan vis ℓ β₀ β f ts v =>
         exact ih (v := v) (sizeOf v) (by simp at hsize ⊢; omega) rfl
     | resBorrow | cyclicResBorrow => trivial
-    | lit | mutLoan | cyclicMutLoan | symbolic =>
+    | lit | mutLoan | cyclicMutLoan =>
         trivial
     | var name v =>
         exact ih (v := v) (sizeOf v) (by
@@ -346,7 +344,7 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       Read v Pi (.shrBorrow ℓ P α₀ τ₀ α τ) → BC.LftLive Γ α₀) :
     v.NoHardShrBorrow Γ := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | symbolic => trivial
+  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => trivial
   | var name inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.var rfl rfl hr))
   | box inner =>

@@ -60,7 +60,6 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (he : Value.EndLifetimes D Γ v w) : Value.EndLifetimes D Γ v v := by
   induction he with
   | lit hs ht => subst_vars; exact .lit rfl rfl
-  | symbolic hs ht => subst_vars; exact .symbolic rfl rfl
   | ifThenElse hs ht hc hτ ih =>
       subst_vars
       exact .ifThenElse rfl rfl (ih h.1) (bc_ending_refl_of_valid _ h.2)

@@ -79,14 +79,21 @@ private theorem ToBC.sizeOf_le_transportWork
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit lv =>
+      | lit q lv =>
           have hl := literal_toBC_size_le lv
-          simpa only [Value.toBC, Value.transportWork, BC.Value.lit.sizeOf_spec,
-            Nat.add_le_add_iff_left] using hl
-      | symbolic s lv =>
-          have hl := literal_toBC_size_le lv
-          simp only [Value.toBC, Value.transportWork, BC.Value.symbolic.sizeOf_spec]
-          omega
+          cases q with
+          | none =>
+              simpa only [Value.toBC, Value.transportWork, BC.Value.lit.sizeOf_spec,
+                Nat.add_le_add_iff_left] using hl
+          | some tag =>
+              obtain ⟨s, visible⟩ := tag
+              cases visible with
+              | false =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.lit.sizeOf_spec]
+                  omega
+              | true =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.symbolic.sizeOf_spec]
+                  omega
       | ifThenElse s b inner τ =>
           have hi := ih (sizeOf inner) (by simp at hsize; omega) rfl
           cases b with

@@ -63,8 +63,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
   | h n ih =>
       subst τ
       cases v with
-      | lit lv => exact .lit rfl
-      | symbolic s lv => exact .symbolic rfl
+      | lit q lv => exact .lit rfl
       | ifThenElse s b inner τ =>
           cases b with
           | false =>

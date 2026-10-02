@@ -1863,16 +1863,16 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow | box | adt | bot | symbolic =>
+        | cyclicResLoan | cyclicResBorrow | box | adt | bot =>
             simp [Value.childAt] at hc
     | var =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | var _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
             exact Read.var rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1891,14 +1891,14 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
         | mutBorrow _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
             exact Read.derefMutBorrow rfl rfl hr
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1915,7 +1915,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
         | virtualMutLoan _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
@@ -1936,7 +1936,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicResLoan rfl rfl hr
         | resBorrow | cyclicResBorrow => simp [Value.childAt] at hc
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1951,7 +1951,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | bot v _ =>
             cases v with
             | none => simp [Value.childAt] at hc
@@ -1970,7 +1970,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
             | some _ =>
                 simp only [Value.childAt, Option.some.injEq] at hc; subst hc
                 exact Read.deadShrBorrow rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1987,11 +1987,11 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
     | cycle =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicMutBorrow rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -2010,10 +2010,10 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
-        | symbolic | ifThenElse => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
         | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
@@ -2892,6 +2892,7 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction h with
+  | ifThenElse hv _ ih => exact .ifThenElse hv ih
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP ih
   | derefMutBorrow hv hP hallow _ ih =>
@@ -2947,6 +2948,7 @@ private theorem PlaceEval.deref_mono_aux
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω π v P (.deref α) v' π' := by
   induction h generalizing α β with
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hle hk)
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP (ih hle hk)
   | derefMutBorrow hv hP hallow _ ih =>
@@ -3023,6 +3025,7 @@ private theorem PlaceEval.deref_to_immut_aux
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω π v P .immut v' π' := by
   induction h with
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hk)
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hallow _ ih =>

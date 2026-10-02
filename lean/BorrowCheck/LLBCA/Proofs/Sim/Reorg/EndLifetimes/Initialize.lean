@@ -83,6 +83,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       borrowUnique := h.borrowUnique
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
+      conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset hDeadBack

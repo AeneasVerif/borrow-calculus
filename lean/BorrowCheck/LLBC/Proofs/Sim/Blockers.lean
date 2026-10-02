@@ -44,13 +44,13 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
       exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
-  | boolNeg hrv hop hv =>
+  | boolNeg hrv hop hscalar hv =>
       subst hv
-      exact (WeakOperands.cons_lit ((hop.weak_preserves hs).2 _ rfl) _).1
-  | u32Add hrv hop₁ hop₂ hv =>
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
+  | u32Add hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
-      have hs₁ := (hop₁.weak_preserves hs).2 _ rfl
-      exact (WeakOperands.cons_lit ((hop₂.weak_preserves hs₁).2 _ rfl) _).1
+      have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
   | new hrv hop hv =>
       subst hv
       exact (ExecutionState.box (hop.weak_preserves hs).1).1

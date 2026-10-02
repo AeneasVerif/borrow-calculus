@@ -171,7 +171,7 @@ theorem Write.refine_cyclicBase_forgettable
       have he := hread.det (.base rfl rfl)
       subst he
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | cyclicResBorrow hv hfb =>
           cases hv
           have hnwf := htarget.toBC
@@ -186,7 +186,7 @@ theorem Write.refine_cyclicBase_forgettable
   | var hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | var hv hflag => cases hv; exact .var rfl hflag
       | lit hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -196,7 +196,7 @@ theorem Write.refine_cyclicBase_forgettable
   | derefBox hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | box hv hi => cases hv; exact .box rfl (ih (hread.after_child rfl) hsource htarget hi rfl)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -206,7 +206,7 @@ theorem Write.refine_cyclicBase_forgettable
   | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | fakeMutLoan hv ha hi =>
           cases hv
           exact .fakeMutLoan rfl ha (ih (hread.after_child rfl) hsource htarget hi rfl)
@@ -220,7 +220,7 @@ theorem Write.refine_cyclicBase_forgettable
       have hr := hread.after_child rfl
       have hb := hw.refine_cyclicBase_image hD hr hsource.2.2.1 hcf
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | mutBorrow hv ht hi =>
           cases hv
           exact .mutBorrow rfl (.trans (hb _ ∅) ht)
@@ -235,7 +235,7 @@ theorem Write.refine_cyclicBase_forgettable
       have hr := hread.after_child rfl
       have hb := hw.refine_cyclicBase_image hD hr hsource.2.2.2.1 hcf
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | resLoan hv ht hi hf =>
           cases hv
           exact .resLoan rfl (.trans (hb _ ∅) ht)
@@ -248,7 +248,7 @@ theorem Write.refine_cyclicBase_forgettable
   | deadMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | deadMutBorrow hv ht => cases hv; exact .deadMutBorrow rfl ht
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -261,7 +261,7 @@ theorem Write.refine_cyclicBase_forgettable
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | cyclicMutBorrow hv ht hf => cases hv; exact .cyclicMutBorrow rfl ht hf
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -271,7 +271,7 @@ theorem Write.refine_cyclicBase_forgettable
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | cyclicResLoan hv hf => cases hv; exact .cyclicResLoan rfl hf
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -281,7 +281,7 @@ theorem Write.refine_cyclicBase_forgettable
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | activatedResLoan hv hf hi =>
           cases hv
           exact .activatedResLoan rfl hf (ih (hread.after_child rfl) hsource.2.2.1 htarget.2.2.1 hi rfl)
@@ -293,7 +293,7 @@ theorem Write.refine_cyclicBase_forgettable
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | activatedResBorrow hv hf hi =>
           cases hv
           exact .activatedResBorrow rfl hf (ih (hread.after_child rfl) hsource.2.1 htarget.2.1 hi rfl)
@@ -305,7 +305,7 @@ theorem Write.refine_cyclicBase_forgettable
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | virtualMutLoan hv hf hi =>
           cases hv
           exact .virtualMutLoan rfl hf (ih (hread.after_child rfl) hsource.1 htarget.1 hi rfl)
@@ -317,7 +317,7 @@ theorem Write.refine_cyclicBase_forgettable
   | shrLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | shrLoan hv ha hi =>
           cases hv
           exact .shrLoan rfl ha (ih (hread.after_child rfl) hsource.2 htarget.2 hi rfl)
@@ -338,7 +338,7 @@ theorem Write.refine_cyclicBase_forgettable
       rw [he] at hs
       rw [List.getElem_set_self] at ht
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | tuple hv hf =>
           cases hv
           refine .tuple rfl ?_
@@ -364,7 +364,7 @@ theorem Write.refine_cyclicBase_forgettable
       rw [he] at hs
       rw [List.getElem_set_self] at ht
       cases hf with
-      | symbolic hv | ifThenElse hv => cases hv
+      | ifThenElse hv => cases hv
       | adt hv hd hshape hargs hn hlen hfold hf =>
           cases hv
           refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold ?_
@@ -389,7 +389,7 @@ theorem Write.refine_cyclicBase_forgettable
           cases hv
           exact .ifThenElse rfl
             (ih (hread.after_child rfl) hsource.1 htarget.1 hc rfl) ht
-      | lit hv | symbolic hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
+      | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv
       | box hv | adt hv | bot hv | resBorrow hv | resLoan hv | activatedResBorrow hv

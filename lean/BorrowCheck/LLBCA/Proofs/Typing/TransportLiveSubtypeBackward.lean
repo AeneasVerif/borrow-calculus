@@ -25,8 +25,8 @@ open BorrowCheck.BC (LftCtx)
 
 mutual
 noncomputable def Value.liveTransportWork : Value → Nat
-  | .lit lv => 1 + sizeOf lv
-  | .symbolic s lv => 2 + sizeOf s + sizeOf lv
+  | .lit none lv => 1 + sizeOf lv
+  | .lit (some (s, vis)) lv => (if vis then 2 else 1) + sizeOf s + sizeOf lv
   | .ifThenElse s b v τ => 1 + sizeOf s + sizeOf b + v.liveTransportWork + sizeOf τ
   | .var name v => 1 + sizeOf name + v.liveTransportWork
   | .tuple vs => 2 + Values.liveTransportWork vs + vs.length
@@ -368,7 +368,7 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | symbolic => trivial
+      | lit => trivial
       | ifThenElse s b w τ =>
           exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.1 rfl
       | var name w | box w =>
@@ -488,7 +488,7 @@ private theorem Literal.singleton_inv {lv : Literal} {lit : BC.Literal.Val}
 private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {lv : Literal} {l : BC.Literal.Ty}
     (h : BC.SubtypeTF D Δ.toBC Γ Α (.lit lv.toBC) (.lit l)) :
-    ∃ lv', Subtype D Δ Γ Α Λ (.lit lv) (.lit lv') ∧
+    ∃ lv', Subtype D Δ Γ Α Λ (.lit none lv) (.lit none lv') ∧
       lv'.toBC = l ∧ sizeOf lv' = sizeOf lv := by
   cases h with
   | refl he => exact ⟨lv, .refl rfl, BC.Value.lit.inj he, rfl⟩
@@ -649,20 +649,20 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
             intro s l hτ hcont
             subst hτ
             apply Value.toBC_cases hto
-            case symbolic =>
+            case litVisible =>
                 intro s' lv hv he
                 subst hv
                 cases he
                 obtain ⟨out, hs, he, hw, hwork, hlive, hcount⟩ :=
-                  ih.1 (v := .lit lv) (Λ := Λ)
+                  ih.1 (v := .lit (some (s, false)) lv) (Λ := Λ)
                     (by simp [Value.loanSet, Value.loans])
                     (by simp only [Value.toBC]) trivial trivial hallτ' hcont (by
-                      simp only [Value.liveTransportWork] at hsize ⊢
+                      simp [Value.liveTransportWork] at hsize ⊢
                       omega)
                 refine ⟨out, .transRule (.symbolicElim rfl rfl)
                   (by simpa [Value.loanSet, Value.loans] using hs),
                   he, hw, ?_, hlive, ?_⟩
-                · simp only [Value.liveTransportWork] at hwork ⊢
+                · simp [Value.liveTransportWork] at hwork ⊢
                   omega
                 · intro Alpha hdead
                   simpa only [Value.hardCount] using hcount Alpha hdead
@@ -701,7 +701,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
             case tuple =>
                 intro vs ts hv ht hlen hfields
                 cases ht
-            case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+            case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                 | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                 | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                 | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
@@ -718,11 +718,20 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource; subst htarget
               rename_i actual
               apply Value.toBC_cases hto
-              case lit =>
+              case litUntagged =>
                   intro lv hv he
                   subst hv
                   obtain rfl := Literal.singleton_inv (BC.Value.lit.inj he).symm
-                  refine ⟨.lit ⟨false, actual⟩, .literalValue rfl rfl, ?_,
+                  refine ⟨.lit none ⟨false, actual⟩, .literalValue rfl rfl, ?_,
+                    trivial, ?_, trivial, fun _ _ => Nat.le_refl _⟩
+                  · simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType]
+                  · simp [Value.liveTransportWork]
+              case litHidden =>
+                  intro s lv hv he
+                  subst hv
+                  obtain rfl := Literal.singleton_inv (BC.Value.lit.inj he).symm
+                  refine ⟨.lit (some (s, false)) ⟨false, actual⟩,
+                    .symbolicSubtype rfl rfl (.literalValue rfl rfl), ?_,
                     trivial, ?_, trivial, fun _ _ => Nat.le_refl _⟩
                   · simp only [Value.toBC, Literal.toBC, BC.Literal.Val.toType]
                   · simp [Value.liveTransportWork]
@@ -765,7 +774,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | symbolic
+                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | litVisible
                   | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -773,12 +782,12 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
           | symbolicSubtype hsource htarget hinner =>
               subst hsource; subst htarget
               apply Value.toBC_cases hto
-              case symbolic =>
+              case litVisible =>
                   intro s' lv hv he
                   subst hv
                   cases he
                   obtain ⟨lv', hs, htype, hsizeLit⟩ := Literal.materialize_tf (Λ := Λ) hinner
-                  refine ⟨.symbolic _ lv', .symbolicSubtype rfl rfl hs, ?_,
+                  refine ⟨.lit (some (_, true)) lv', .symbolicSubtype rfl rfl hs, ?_,
                     trivial, ?_, trivial, fun _ _ => Nat.le_refl _⟩
                   · simp only [Value.toBC, htype]
                   · simp only [Value.liveTransportWork, hsizeLit]
@@ -818,7 +827,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
@@ -904,11 +913,11 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | symbolic =>
+                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | litVisible =>
                   intros
                   rename_i he
                   cases he
@@ -982,11 +991,11 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | symbolic =>
+                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | litVisible =>
                   intros
                   rename_i he
                   cases he
@@ -1037,7 +1046,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' c c' f f'
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -1141,7 +1150,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resBorrowReserved | activatedResBorrow
@@ -1153,7 +1162,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' f f'
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -1266,7 +1275,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
@@ -1287,7 +1296,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he =>
                     cases he
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -1394,7 +1403,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resBorrowReserved | activatedResBorrow
@@ -1405,7 +1414,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               rename_i α β p f
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -1500,7 +1509,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
@@ -1676,7 +1685,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
                 (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ').2.2
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -1893,7 +1902,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htype
                   simp at htype
-              case lit =>
+              case litUntagged | litHidden =>
                   intros
                   rename_i hv htype
                   simp at htype
@@ -1964,7 +1973,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               have hwfI' : BC.Value.WellFormed D Δ.toBC τ'_inner :=
                 BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -2070,7 +2079,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -2089,7 +2098,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -2505,7 +2514,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -2607,7 +2616,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -2700,7 +2709,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -2719,7 +2728,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i τb τb'
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -2797,7 +2806,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -2815,7 +2824,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3027,7 +3036,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3046,7 +3055,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3215,7 +3224,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3277,7 +3286,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3366,7 +3375,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3392,7 +3401,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3468,7 +3477,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ _ => Nat.le_refl _⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -3489,7 +3498,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3656,7 +3665,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3675,7 +3684,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource; subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3766,7 +3775,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -3788,7 +3797,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hfieldTypes
               clear ih hsize
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -3893,7 +3902,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3912,7 +3921,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -4157,7 +4166,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -4192,7 +4201,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               subst hftypes
               apply Value.toBC_cases hto
-              case symbolic | ifThenElseTrue | ifThenElseFalse =>
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
@@ -4462,7 +4471,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case lit | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *

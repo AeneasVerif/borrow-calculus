@@ -24,7 +24,7 @@ private theorem Values.endHardShrBorrows_eq_map
   | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => rfl
-  | lit | symbolic => rfl
+  | lit => rfl
   | ifThenElse =>
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => rfl

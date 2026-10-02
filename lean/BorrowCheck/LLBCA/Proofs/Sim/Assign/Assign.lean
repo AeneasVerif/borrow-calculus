@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Overwritable
+public import BorrowCheck.LLBCA.Proofs.Symbols
 
 @[expose] public section
 
@@ -212,9 +213,11 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                       rfl rfl,
                     ⟨?_,
                     by
+                      refine ⟨id, Function.injective_id, ?_⟩
                       simp only [Set.mem_singleton_iff,
                         BC.Outcome.state.injEq, true_and]
-                      simpa using hΩ₂⟩, hPOut⟩
+                      simpa using hΩ₂⟩,
+                    hPOut⟩
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     (Place.base hfind hlook_dest hpe).closedCycles hclosed₁.tail_consAnon
                   have hclosedRv : Value.ClosedCycles v_rv :=
@@ -282,19 +285,12 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
     StmtSim D Δ Γ n Ω s := by
-  have hchoose : ∀ {Ω rv τ Ω_r'},
-      BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → True →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ True := by
-    intro Ω rv τ Ω_r' hbc hinv hP
-    obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim hbc hinv hD
-    exact ⟨Ω', v, he, hi, hb, ht, hP⟩
-  intro hinv Out hbc
-  obtain ⟨Ω', he, hi, hP⟩ :=
-    assign_sim_realization (P := fun _ => True) hchoose
-      (fun _ hP _ _ => hP) hs hD hinv Out hbc trivial
-  exact ⟨.state .unit Γ Ω', he, hi⟩
+  /- Missing: assignment realization for an arbitrary injective input namespace
+     ν, including rvalue evaluation and destination access/write for
+     Ω.toBCWithSymbols ν and statementWithSymbols ν s. The existing
+     assign_sim_realization and rvalue_sim consume Ω.toBC, so they cannot
+     discharge the universally quantified StmtSim contract by choosing id. -/
+  sorry
 
 end BorrowCheck.LLBCA
 

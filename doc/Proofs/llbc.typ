@@ -121,7 +121,7 @@ a conversion of program syntax by `toLLBC`.
     $ #nrule(
       name: [ToLLBC-Literal],
       $$,
-      $#toLLBC($#avliteral($#kw("transparent")$, $l i t$)$, $v_(l i t)$)$,
+      $#toLLBC($#avliteral($#kw("transparent")$, $l i t$, symbol: $(s, #kw("vis"))^?$)$, $v_(l i t)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-Var],
@@ -266,12 +266,6 @@ a conversion of program syntax by `toLLBC`.
       name: [ToLLBC-Bottom-Some],
       $#toLLBC($v$, $w$)$,
       $#toLLBC($#avbot($#psome($v$)$, $tau$)$, $w$)$,
-    ) $,
-    $ #nrule(
-      name: [ToLLBC-Symbolic],
-      $$,
-      $#toLLBC($#tsymb($s$, $#avliteral($#kw("transparent")$, $l i t$)$)$,
-        $v_(l i t)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-IfThenElse],

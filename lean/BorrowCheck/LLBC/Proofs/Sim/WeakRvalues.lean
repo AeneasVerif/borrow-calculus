@@ -33,10 +33,10 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hv =>
       subst hv
       exact hc.consAnon Value.ClosedCycles.shrBorrow
-  | boolNeg hrv hop hv =>
+  | boolNeg hrv hop hscalar hv =>
       subst hv
       exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
-  | u32Add hrv hop₁ hop₂ hv =>
+  | u32Add hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
       have hheld₁ := hop₁.closed_preserves hc
       have hheld₂ := hop₂.closed_preserves hheld₁.tail_consAnon
@@ -100,11 +100,11 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
       have hτ := (BC.Compat.wellFormed_iff hD (hs.toBC_compat_weak hD hva)).mp hva.toBC
       exact WeakOperands.bindings_cons hb ⟨.refl rfl, hτ, hτ⟩
-  | boolNeg hrv hop hv =>
+  | boolNeg hrv hop hscalar hv =>
       subst hv
       have hheld := hop.weak_bindings_preserves hD hΔ hb
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld) trivial
-  | u32Add hrv hop₁ hop₂ hv =>
+  | u32Add hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
       have hheld₁ := hop₁.weak_bindings_preserves hD hΔ hb
       have hheld₂ := hop₂.weak_bindings_preserves hD hΔ (WeakOperands.bindings_tail (vs := [_]) hheld₁)

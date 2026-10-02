@@ -13,8 +13,7 @@ def varPayloads : Value → List Value
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
-  | .lit _ => []
-  | .symbolic _ _ => []
+  | .lit _ _ => []
   | .ifThenElse _ _ v _ => varPayloads v
   | .var _ v => v :: varPayloads v
   | .tuple vs => vs.flatMap varPayloads
@@ -192,12 +191,11 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros
     trivial
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
 
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
   cases v with
-  | symbolic => simp only [varPayloads, List.not_mem_nil] at h
   | ifThenElse s b v τ =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
@@ -219,7 +217,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h
       exact ⟨name, .loan :: P, .activatedResBorrow rfl rfl hr⟩
-  | lit l => simp only [varPayloads, List.not_mem_nil] at h
+  | lit q l => simp only [varPayloads, List.not_mem_nil] at h
   | var name v =>
       simp only [varPayloads, List.mem_cons] at h
       rcases h with rfl | h

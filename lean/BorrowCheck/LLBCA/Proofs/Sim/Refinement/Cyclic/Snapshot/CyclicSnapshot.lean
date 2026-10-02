@@ -19,8 +19,7 @@ mutual
     enable constructor exposure, synchronization of current shared views, and
     materialization of activated annotations and reserved-borrow base-aligned suffixes. -/
 def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value → Value
-  | .lit l => .lit l
-  | .symbolic s lv => .symbolic s lv
+  | .lit q lv => .lit q lv
   | .ifThenElse s b v τ => .ifThenElse s b (v.cyclicSnapshot bases hidden) τ
   | .var x v => .var x (v.cyclicSnapshot bases hidden)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden vs)
@@ -221,7 +220,6 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
-  | symbolic s l => exact ⟨rfl, rfl⟩
   | ifThenElse s b c τ =>
       exact ⟨rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.1 hw.1
         (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))⟩
@@ -297,7 +295,7 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           | cons τ ts ih =>
               exact .cons (hbelow τ (by simp))
                 (ih (fun σ hσ => hbelow σ (by simp [hσ])))
-  | lit l => rfl
+  | lit q lv => exact ⟨rfl, rfl⟩
   | var x c =>
       obtain ⟨τ, hτ, hc, hrest⟩ := hv
       obtain ⟨τ', hτ', hc', hrest'⟩ := hw

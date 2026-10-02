@@ -42,8 +42,10 @@ private noncomputable def Values.resolveReservedAt (consumed : LoanId) (returned
   | v :: vs => Value.resolveReservedAt consumed returned v :: Values.resolveReservedAt consumed returned vs
 end
 
-private theorem resolve_symbolic (k : LoanId) (r : Value) (s : SymbolId) (lv : Literal) :
-    Value.resolveReservedAt k r (.symbolic s lv) = .symbolic s lv := rfl
+private theorem resolve_symbolic (k : LoanId) (r : Value) (s : SymbolId)
+    (transparent : Bool) (lv : Literal) :
+    Value.resolveReservedAt k r (.lit (some (s, transparent)) lv) =
+      .lit (some (s, transparent)) lv := rfl
 
 private theorem resolve_ifThenElse (k : LoanId) (r : Value)
     (s : SymbolId) (b : Bool) (v : Value) (τ : BC.Value) :
@@ -98,7 +100,7 @@ private theorem Value.resolveReservedAt_id {consumed : LoanId} {returned v : Val
       Values.resolveReservedAt consumed returned vs = vs)
     (motive_3 := fun ov => (∀ v, ov = some v → NoConsumedReserved consumed v) →
       ov.map (Value.resolveReservedAt consumed returned) = ov)
-  case lit | symbolic | mutLoan | cyclicMutLoan | shrBorrow | resBorrow => intros; rfl
+  case lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow => intros; rfl
   case ifThenElse =>
       intro s b child other ih hn
       have he := ih (hn.child (e := .ifThenElse) rfl)
@@ -737,6 +739,13 @@ private theorem resolve_replay
       ∀ {τ}, SharedSubtypeVT D Δ Γ originalOut τ → SharedSubtypeVT D Δ Γ out τ := by
   generalize hcapa : Capa.deref δ = capa at hp
   induction hp generalizing ρ v' pre' with
+  | ifThenElse hv hi ih =>
+      subst hv
+      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out, π, hp, hrest⟩ := ih
+        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        .refl (pre' ++ [PathElem.ifThenElse]) hcapa
+      exact ⟨out, π, .ifThenElse rfl hp, hrest⟩
   | base hP hout =>
       subst_vars
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨δ, rfl⟩) ?_

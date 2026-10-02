@@ -49,8 +49,8 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hfwd : ∀ {π v}, EnvRead Ω π v → EnvRead Ω' (rootPath ρ π) v)
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
       ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π)
-    (hsymbol : ∀ {π s lit}, EnvRead Ω' π (.symbolic s lit) →
-      ∃ π₀, EnvRead Ω π₀ (.symbolic s lit))
+    (hsymbol : ∀ {π s vis lit}, EnvRead Ω' π (.lit (some (s, vis)) lit) →
+      ∃ π₀, EnvRead Ω π₀ (.lit (some (s, vis)) lit))
     (hconditional : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
       ∃ π₀ v₀ τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀)) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
@@ -84,6 +84,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       sbToSl := ?_
       symbolicAgreement := ?_
       symbolicConditionalAgreement := ?_
+      conditionalAgreement := ?_
       allLive := hl }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
@@ -114,14 +115,18 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π_l, π_r, vis, β, v_l, v_r, hloan, hle, hpe, hsub⟩ := h.sbToSl hr₀
     refine ⟨rootPath ρ π_l, rootPath ρ π_r, vis, β, v_l, v_r, hfwd hloan, hle, ?_, hsub⟩
     exact hpe.mapEnv (rootPath ρ) (fun _ _ => rfl) hfwd hfwd hfwd
-  · intro π π' s lit lit' hr hr'
+  · intro π π' s vis vis' lit lit' hr hr'
     obtain ⟨π₀, hr₀⟩ := hsymbol hr
     obtain ⟨π₁, hr₁⟩ := hsymbol hr'
     exact h.symbolicAgreement hr₀ hr₁
-  · intro π π' s lit b v τ hr hr'
+  · intro π π' s lit vis b v τ hr hr'
     obtain ⟨π₀, hr₀⟩ := hsymbol hr
     obtain ⟨π₁, v₁, τ₁, hr₁⟩ := hconditional hr'
     exact h.symbolicConditionalAgreement hr₀ hr₁
+  · intro π π' s b b' v v' τ τ' hr hr'
+    obtain ⟨π₀, v₀, τ₀, hr₀⟩ := hconditional hr
+    obtain ⟨π₁, v₁, τ₁, hr₁⟩ := hconditional hr'
+    exact h.conditionalAgreement hr₀ hr₁
 
 theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Ω.ClosedCycles)

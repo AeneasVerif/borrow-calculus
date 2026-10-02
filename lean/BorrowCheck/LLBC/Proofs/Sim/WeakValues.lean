@@ -50,16 +50,28 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst ht
       simpa only [Value.toBC] using hs.toCompat hD (by simp)
   | symbolicElim hv ht hs ih =>
+      rename_i Γ source target s vis lv lt
       subst hv; subst ht
       have hc := ih trivial
       simp only [Value.toBC] at hc ⊢
-      exact .symbolic rfl hc
+      cases vis with
+      | false => simpa only [Value.toBC] using hc
+      | true =>
+          simp only [Value.toBC]
+          exact .symbolic rfl hc
   | symbolicSubtype hv ht hs ih =>
+      rename_i Γ source target s vis lv lt
       subst hv; subst ht
       have hc := ih trivial
       simp only [Value.toBC] at hc ⊢
-      exact (BC.Compat.symbolic rfl hc).trans
-        (BC.Compat.symbolic rfl (.refl rfl)).symm
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hc.trans (BC.Compat.symbolic rfl (.refl rfl)).symm
+      | true =>
+          simp only [Value.toBC]
+          exact (BC.Compat.symbolic rfl hc).trans
+            (BC.Compat.symbolic rfl (.refl rfl)).symm
   | ifThenElseTrue hv ht hi ho ih =>
       subst hv; subst ht
       have hc := ih hw.1
@@ -346,9 +358,45 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hw : v.WeakWellFormed D Δ) :
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   induction h with
-  | symbolic hv hv' =>
+  | literalValue hv hv' =>
+      rename_i source target tag lv
       subst hv; subst hv'
-      exact ⟨trivial, .refl rfl⟩
+      refine ⟨trivial, ?_⟩
+      have hc : BC.Compat D (.lit (.val lv)) (.lit lv.ty) :=
+        .literalValue (lit := lv) rfl rfl
+      cases tag with
+      | none => simpa only [Value.toBC, Literal.toBC] using hc
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false => simpa only [Value.toBC, Literal.toBC] using hc
+          | true =>
+              simp only [Value.toBC, Literal.toBC]
+              exact (BC.Compat.symbolic rfl hc).trans
+                (BC.Compat.symbolic rfl (.refl rfl)).symm
+  | symbolicElim hv hv' hc ih =>
+      rename_i source target s vis lv lv'
+      subst hv; subst hv'
+      obtain ⟨hw', hc'⟩ := ih trivial
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC] at hc' ⊢
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true =>
+          simp only [Value.toBC]
+          exact .symbolic rfl hc'
+  | ifThenElseSkip hv hc ih =>
+      rename_i source child target s b other
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.1
+      refine ⟨hw', ?_⟩
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false]
+          exact .ifThenElse rfl (hw.2.2.symm.trans hc') hc'
+      | true =>
+          simp only [Value.toBC, if_true]
+          exact .ifThenElse rfl hc' (hw.2.2.symm.trans hc')
   | @ifThenElse source target child child' s b other other' hv hv' hi ho ih =>
       subst hv; subst hv'
       obtain ⟨hwChild, hcChild⟩ := ih hw.1

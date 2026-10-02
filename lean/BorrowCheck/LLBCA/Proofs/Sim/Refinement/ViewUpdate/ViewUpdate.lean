@@ -300,13 +300,10 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
   | ifThenElseElim hv hi ho ih =>
-      /- TODO: BorrowCheck.LLBCA.normalization_conditional_counterexample
-         in Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean constructs every
-         original premise, including full environment WF/agreement, acyclicity,
-         the exact fuel/cardinality bounds, actual root evaluation, and this
-         logical ADT view, but no physical ADT endpoint exists. PlaceEval has
-         no conditional descent; its original conclusion must remain admitted. -/
-      sorry
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1
+        (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
   | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
@@ -616,12 +613,10 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases htarget.trans ht
     | ifThenElseElim hv hi ho ih =>
-        /- TODO: BorrowCheck.LLBCA.normalization_conditional_counterexample
-           in Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean also supplies the
-           original constructor-view premise at index zero with every original
-           environment/fuel/read/evaluation premise. Even an ADT endpoint with
-           arbitrary index is impossible without a conditional PlaceEval rule. -/
-        sorry
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1
+          (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
     | cons hv ht hlenτ hc hlen hfields ih =>
         subst hv
         cases htarget.trans ht
@@ -950,16 +945,23 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
     UpdateViewOutcome D Δ Γ Α (.adt T αs τs) τ_n v P τ' := by
   subst τ
   cases v with
-  | lit l =>
-      have hb : (Value.lit l).toBC.BlockedAdtAccess Γ := by
-        simp only [Value.toBC, BC.Value.BlockedAdtAccess]
-      exact (ha.not_from_blocked hb).elim
-  | symbolic =>
-      simp only [Value.toBC] at ha
-      cases ha with
-      | base hp ht hPi => cases ht
-      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-      | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
+  | lit q l =>
+      cases q with
+      | none =>
+          exact (ha.not_from_blocked (by
+            simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+      | some tag =>
+          obtain ⟨s, transparent⟩ := tag
+          cases transparent with
+          | false =>
+              exact (ha.not_from_blocked (by
+                simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+          | true =>
+              simp only [Value.toBC] at ha
+              cases ha with
+              | base hp ht hPi => cases ht
+              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
+              | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
   | ifThenElse s b child other =>
       cases b with
       | false | true =>
@@ -1462,11 +1464,11 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         rename_i hv hinner hτ
         subst w
         exact (hnsl (by simp [Value.IsSharedLoan])).elim
-    case lit =>
+    case litUntagged | litHidden =>
         intros
         rename_i hv hτ
         cases hτ
-    case symbolic | ifThenElseTrue | ifThenElseFalse =>
+    case litVisible | ifThenElseTrue | ifThenElseFalse =>
         intros
         rename_i hτ
         cases hτ

@@ -64,30 +64,30 @@ theorem Outcome.Sim.lift
       subst o'
       exact ⟨.abort, h, rfl⟩
   | state r Γ Ω =>
-      obtain ⟨hinv, hmem⟩ := h
+      obtain ⟨hinv, σ, hσ, hmem⟩ := h
       cases r with
       | unit => cases hlift
       | «return» =>
           simp only [Outcome.lift, Option.some.injEq] at hlift
           subst o'
-          exact ⟨hinv, _, hmem, rfl⟩
+          exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
       | «break» n =>
           cases n with
           | zero =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, _, hmem, rfl⟩
+              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, _, hmem, rfl⟩
+              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
       | «continue» n =>
           cases n with
           | zero => cases hlift
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, _, hmem, rfl⟩
+              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
 
 end BorrowCheck.LLBCA
 

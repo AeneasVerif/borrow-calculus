@@ -87,6 +87,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
@@ -206,6 +207,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     | true => simp only [↓reduceIte, Value.toBC, hto, BC.Value.shape]
   · intro Ω π π_out Q δ out hδ hp
     cases hp with
+    | ifThenElse hv => cases hv
     | base hQ ho =>
         cases ho
         exact ⟨_, π, .base hQ rfl,

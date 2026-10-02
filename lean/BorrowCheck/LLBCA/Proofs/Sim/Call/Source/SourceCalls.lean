@@ -8,7 +8,14 @@ namespace BorrowCheck.LLBCA.Call
 
 def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
   ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome},
+    Function.Injective ν₀ →
+    Function.Injective ν →
+    NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
+    sourceCallerSymbols f_d σ saved ⊆ imported →
+    statementSymbols s ⊆ protectedSymbols →
+    PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.live →
@@ -16,18 +23,25 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    E.toBC = substEnv σ Ω_s →
+    E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
-    BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s s Out →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
     ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
-/-- Strong induction proposition at one actual runtime fuel. All syntax and
-typing premises refer to the original source body, before substitution. -/
+/-- Strong induction at actual runtime fuel. Checking syntax is namespace-interpreted
+    before type instantiation; runtime syntax and lifetime substitution are unchanged. -/
 def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
   ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {b : BC.Block} {Out : Set BC.Outcome},
+    Function.Injective ν₀ →
+    Function.Injective ν →
+    NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
+    sourceCallerSymbols f_d σ saved ⊆ imported →
+    blockSymbols b ⊆ protectedSymbols →
+    PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.live →
@@ -35,12 +49,12 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    E.toBC = substEnv σ Ω_s →
+    E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
-    BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s b Out →
+    BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
 /-- Interface for the actual CALL proof in the strong induction. It may use
 source-block realization only at strictly smaller fuel, including for a
@@ -51,15 +65,18 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
     ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {f : String}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
-      {Out : Set BC.Outcome},
+      {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
+    Function.Injective ν →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
-    BC.EvalStmt D Δ.toBC Γ Ω.toBC (.call p f αs τs ops) Out →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (statementWithSymbols ν (.call p f αs τs ops)) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
-      Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out
+      Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
+      OutcomeFrame Γ₀ Ω out
 
 /-- The actual nested-call use has the stronger frozen provenance inclusion,
 not just liveness: liftContext puts all CALL-base live names in its frozen
@@ -69,19 +86,22 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
     ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {f : String}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
-      {Out : Set BC.Outcome},
+      {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
+    Function.Injective ν →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
-    BC.EvalStmt D Δ.toBC Γ Ω.toBC (.call p f αs τs ops) Out →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (statementWithSymbols ν (.call p f αs τs ops)) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
-      Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out
+      Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
+      OutcomeFrame Γ₀ Ω out
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Ω p f αs τs ops Out ht hf hc hi hv hbc
-  exact h ih ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
+  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj ht hf hc hi hv hbc
+  exact h ih hinj ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
 
 end BorrowCheck.LLBCA.Call

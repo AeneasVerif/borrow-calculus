@@ -166,6 +166,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -465,6 +466,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -782,6 +784,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1073,6 +1076,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1356,6 +1360,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1550,6 +1555,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1814,6 +1820,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -2041,6 +2048,10 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
           BC.Subtype.ifThenElse rfl rfl h.subtypeBack (.refl rfl)
   · intro Ω π π_out P capa out hp hcap
     cases hp with
+    | ifThenElse hv hi =>
+        cases hv
+        obtain ⟨out', π', hi', hpres⟩ := h.placeEval hi hcap
+        exact ⟨out', π', .ifThenElse rfl hi', hpres⟩
     | base hP hout =>
         subst out
         exact ⟨.ifThenElse s b target other, π, .base hP rfl,
@@ -2564,8 +2575,8 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
         target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-    (hsymbols : ∀ {ρ s lv}, EnvRead Ω' ρ (.symbolic s lv) →
-      ∃ ρ₀ lv₀, EnvRead Ω ρ₀ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit)
+    (hsymbols : ∀ {ρ s vis lv}, EnvRead Ω' ρ (.lit (some (s, vis)) lv) →
+      ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {ρ s b v τ}, EnvRead Ω' ρ (.ifThenElse s b v τ) →
       ∃ ρ₀ v₀ τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧

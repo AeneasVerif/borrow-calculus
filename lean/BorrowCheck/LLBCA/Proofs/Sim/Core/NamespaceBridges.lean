@@ -8,16 +8,10 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Statement Block)
 
-/-- An exact identity outcome supplies an injective identity result namespace. -/
+/-- Both public outcome interfaces share the injective result-namespace contract. -/
 theorem Outcome.Sim.withSymbols {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Out : Set BC.Outcome} {out : Outcome} (h : out.Sim D Δ Out) :
-    out.SimWithSymbols D Δ Out := by
-  cases out with
-  | outOfFuel => trivial
-  | abort => exact h
-  | state r Γ' Ω' =>
-      refine ⟨h.1, id, Function.injective_id, ?_⟩
-      simpa only [Env.toBCWithSymbols_id] using h.2
+    out.SimWithSymbols D Δ Out := h
 
 /-- Enlarging the allowed BC outcomes does not change either namespace or invariant. -/
 theorem Outcome.SimWithSymbols.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -31,25 +25,15 @@ theorem Outcome.SimWithSymbols.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hinv, σ', hinj, hmem⟩ := h
       exact ⟨hinv, σ', hinj, hOut hmem⟩
 
-/-- Identity-only statement simulation gives only the identity-source target. -/
+/-- Specialize the universally quantified input namespace to identity. -/
 theorem StmtSim.withSymbols_id {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {n : Nat} {Ω : Env} {s : Statement} (h : StmtSim D Δ Γ n Ω s) :
-    StmtSimWithSymbols D Δ Γ n id Ω s := by
-  intro hinj hinv Out heval
-  have heval' : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out := by
-    simpa only [Env.toBCWithSymbols_id] using heval
-  obtain ⟨out, hrun, hout⟩ := h hinv Out heval'
-  exact ⟨out, hrun, hout.withSymbols⟩
+    StmtSimWithSymbols D Δ Γ n id Ω s := h id
 
-/-- Identity-only block simulation gives only the identity-source target. -/
+/-- Specialize the universally quantified input namespace to identity. -/
 theorem BlockSim.withSymbols_id {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {n : Nat} {Ω : Env} {b : Block} (h : BlockSim D Δ Γ n Ω b) :
-    BlockSimWithSymbols D Δ Γ n id Ω b := by
-  intro hinj hinv Out heval
-  have heval' : BC.EvalBlock D Δ.toBC Γ Ω.toBC b Out := by
-    simpa only [Env.toBCWithSymbols_id] using heval
-  obtain ⟨out, hrun, hout⟩ := h hinv Out heval'
-  exact ⟨out, hrun, hout.withSymbols⟩
+    BlockSimWithSymbols D Δ Γ n id Ω b := h id
 
 /-- An existing exact reorganization witness supplies the identity result map.
     No new operational step or invariant is inferred by this bridge. -/
@@ -78,29 +62,29 @@ theorem DirectReorg.freshSymbolic_headWithSymbols
     (x : String) (v_lit : Literal) (Ω : Env) {σ : SymbolId → SymbolId}
     (hinj : Function.Injective σ) {s : SymbolId}
     (hs : s ∉
-      ((Env.mk (.binding (.named x) (.lit v_lit) :: Ω.elems)).toBCWithSymbols σ).symbols) :
+      ((Env.mk (.binding (.named x) (.lit none v_lit) :: Ω.elems)).toBCWithSymbols σ).symbols) :
     ∃ (t : SymbolId) (σ' : SymbolId → SymbolId),
-      t ∉ (Env.mk (.binding (.named x) (.lit v_lit) :: Ω.elems)).symbols ∧
+      t ∉ (Env.mk (.binding (.named x) (.lit none v_lit) :: Ω.elems)).symbols ∧
       Function.Injective σ' ∧ σ' t = s ∧
-      (Env.mk (.binding (.named x) (.lit v_lit) :: Ω.elems)).toBCWithSymbols σ' =
-        (Env.mk (.binding (.named x) (.lit v_lit) :: Ω.elems)).toBCWithSymbols σ ∧
+      (Env.mk (.binding (.named x) (.lit none v_lit) :: Ω.elems)).toBCWithSymbols σ' =
+        (Env.mk (.binding (.named x) (.lit none v_lit) :: Ω.elems)).toBCWithSymbols σ ∧
       DirectReorg D Δ Γ
-        ⟨.binding (.named x) (.lit v_lit) :: Ω.elems⟩ Γ
-        ⟨.binding (.named x) (.symbolic t v_lit) :: Ω.elems⟩ ∧
-      (Env.mk (.binding (.named x) (.symbolic t v_lit) :: Ω.elems)).toBCWithSymbols σ' =
-        ((Env.mk (.binding (.named x) (.lit v_lit) :: Ω.elems)).toBCWithSymbols σ).update
+        ⟨.binding (.named x) (.lit none v_lit) :: Ω.elems⟩ Γ
+        ⟨.binding (.named x) (.lit (some (t, true)) v_lit) :: Ω.elems⟩ ∧
+      (Env.mk (.binding (.named x) (.lit (some (t, true)) v_lit) :: Ω.elems)).toBCWithSymbols σ' =
+        ((Env.mk (.binding (.named x) (.lit none v_lit) :: Ω.elems)).toBCWithSymbols σ).update
           0 (.symbolic s v_lit.toBC) := by
-  let source : Env := ⟨.binding (.named x) (.lit v_lit) :: Ω.elems⟩
+  let source : Env := ⟨.binding (.named x) (.lit none v_lit) :: Ω.elems⟩
   obtain ⟨t, σ', ht, hi, he, hfix, hsource⟩ :=
     source.fresh_toBCWithSymbols hinj (Finset.Subset.refl _) hs
-  have hplace : Place Γ source ⟨x, []⟩ .mut (.lit v_lit) ⟨0, []⟩ := by
+  have hplace : Place Γ source ⟨x, []⟩ .mut (.lit none v_lit) ⟨0, []⟩ := by
     refine .base ?_ rfl (.base rfl rfl)
     simp [source, Env.findVarPos, List.findIdx?_eq_some_iff_getElem]
-  have hwrite : EnvWrite source ⟨0, []⟩ (.symbolic t v_lit)
-      ⟨.binding (.named x) (.symbolic t v_lit) :: Ω.elems⟩ :=
+  have hwrite : EnvWrite source ⟨0, []⟩ (.lit (some (t, true)) v_lit)
+      ⟨.binding (.named x) (.lit (some (t, true)) v_lit) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
   refine ⟨t, σ', ht, hi, he, hsource,
-    .freshSymbolic ht hplace hwrite rfl, ?_⟩
+    .freshSymbolic ht hplace (Or.inl rfl) hwrite rfl, ?_⟩
   rw [← hsource]
   simp only [source, toBCWithSymbols_named, Value.toBCWithSymbols,
     Value.toBC, BC.Value.substSymbols, he, BC.Env.update,

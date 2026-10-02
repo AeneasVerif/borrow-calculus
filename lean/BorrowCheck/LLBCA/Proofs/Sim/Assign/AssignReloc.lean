@@ -109,6 +109,9 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         (Env.consAnon b (Env.consAnon a Ω))
         target v P capa out targetOut := by
   induction hpe generalizing target with
+  | ifThenElse hv hi ih =>
+      obtain ⟨out, hc, hp⟩ := ih (hcorr.append .ifThenElse)
+      exact ⟨out, hc, .ifThenElse hv hp⟩
   | enterReservedLoan hv hk hi ih =>
       obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
       exact ⟨out, hc, .enterReservedLoan hv hk hp⟩
@@ -234,6 +237,10 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
       obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
       obtain ⟨π', hc', hs'⟩ := envRead_swap_heads hr'
       exact hwf.symbolicConditionalAgreement hs hs'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
+      obtain ⟨π', hc', hs'⟩ := envRead_swap_heads hr'
+      exact hwf.conditionalAgreement hs hs'
   }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
@@ -349,6 +356,7 @@ private theorem PlaceEval.consAnon_to_pushAnon
     PlaceEval Γ (Ω.pushAnon head)
       π v P capa out π' := by
   induction hpe with
+  | ifThenElse hv hi ih => exact .ifThenElse hv ih
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk ih
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv ih
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv ih
@@ -413,6 +421,8 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hwf.symbolicAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
     symbolicConditionalAgreement := fun hr hr' =>
       hwf.symbolicConditionalAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
+    conditionalAgreement := fun hr hr' =>
+      hwf.conditionalAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
   }
   · intro entry hmem
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
@@ -1035,6 +1045,9 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     ∃ σ', Relocated i Pi σ' ρ' ∧
       PlaceEval Γ Ω σ u P k u' σ' := by
   induction h generalizing σ with
+  | ifThenElse hv hi ih =>
+      obtain ⟨σ', hr, hp⟩ := ih (hrel.append .ifThenElse)
+      exact ⟨σ', hr, .ifThenElse hv hp⟩
   | enterReservedLoan hv hk hi ih =>
       obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
       exact ⟨σ', hr, .enterReservedLoan hv hk hp⟩
@@ -1344,6 +1357,10 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
       obtain ⟨π', hc', hs'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr'
       exact hwf.symbolicConditionalAgreement hs hs'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      obtain ⟨π', hc', hs'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr'
+      exact hwf.conditionalAgreement hs hs'
   }
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=

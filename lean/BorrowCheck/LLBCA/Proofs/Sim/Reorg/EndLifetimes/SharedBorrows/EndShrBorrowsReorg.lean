@@ -355,7 +355,7 @@ private theorem Value.endHardShrBorrows_steps
         simpa only [Value.endHardShrBorrows] using hc.wrap
           (fun w => Value.cyclicResLoan vis ℓ β₀ β f ts w)
           (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
-    | lit | mutLoan | cyclicMutLoan | symbolic =>
+    | lit | mutLoan | cyclicMutLoan =>
         exact .refl
     | ifThenElse s b inner τ =>
         have hi := ih (sizeOf inner) (by simp at hsize; omega) inner rfl

@@ -10,7 +10,6 @@ namespace BorrowCheck.LLBCA
 /-- The pre-substitution base/current shape agreement needed when raw cyclic
     refinement replaces a future list. This is derived, not a SimInv conjunct. -/
 def Value.CyclicBaseShape : Value → Prop
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v _ => v.CyclicBaseShape
   | .cyclicMutLoan _ _ _ τ ts => (latestFuture τ ts).shape = τ.shape
   | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
@@ -20,7 +19,7 @@ def Value.CyclicBaseShape : Value → Prop
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.CyclicBaseShape
   | .deadMutBorrow _ _ _ ov | .deadShrBorrow _ _ ov | .bot ov _ =>
       ∀ v, ov = some v → v.CyclicBaseShape
-  | .lit _ | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => True
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => True
 
 theorem Value.CyclicBaseShape.read {v u : Value} {P : PathElems}
     (h : v.CyclicBaseShape) (hr : Read v P u) : u.CyclicBaseShape := by
@@ -60,11 +59,10 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
     (h : ∀ {P vis ℓ α τ ts}, Read v P (.cyclicMutLoan vis ℓ α τ ts) →
       (latestFuture τ ts).shape = τ.shape) : v.CyclicBaseShape := by
   cases v with
-  | symbolic => simp only [Value.CyclicBaseShape]
   | ifThenElse s b v τ =>
       simp only [Value.CyclicBaseShape]
       exact of_reads (fun hr => h (.ifThenElse rfl rfl hr))
-  | lit lv => simp [Value.CyclicBaseShape]
+  | lit tag lv => simp [Value.CyclicBaseShape]
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.CyclicBaseShape]
   | shrBorrow ℓ P α₀ τ₀ α τ => simp [Value.CyclicBaseShape]
   | resBorrow | cyclicResBorrow => simp [Value.CyclicBaseShape]
@@ -371,7 +369,6 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intro Α Λ v v' vi vi' vis ℓ α hv hv' hf₁ hf₂ hd hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case lit => intros; trivial
-  case symbolic => intros; trivial
   case ifThenElse => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial

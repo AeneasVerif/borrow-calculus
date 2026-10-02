@@ -111,6 +111,14 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
       obtain ⟨child, he, hc⟩ := hrel'.invert_back
       rw [he] at ho'
       exact hwf.symbolicConditionalAgreement ho ho'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨child, he, hc⟩ := hrel.invert_back
+      rw [he] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      obtain ⟨child', he', hc'⟩ := hrel'.invert_back
+      rw [he'] at ho'
+      exact hwf.conditionalAgreement ho ho'
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl

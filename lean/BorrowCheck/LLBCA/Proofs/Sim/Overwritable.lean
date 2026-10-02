@@ -81,9 +81,6 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | symbolic hv =>
-            subst hv
-            exact .symbolic rfl
         | @ifThenElse _ _ source inner s b τ hv hi hτ =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ) _ inner :=

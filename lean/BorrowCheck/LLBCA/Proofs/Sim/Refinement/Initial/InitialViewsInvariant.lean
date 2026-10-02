@@ -58,8 +58,27 @@ theorem Env.InitialViews.wellFormed
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     sbToSl := ?_
-    symbolicAgreement := ?_
-    symbolicConditionalAgreement := ?_ }
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.invert_back] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      rw [hrel'.invert_back] at ho'
+      exact hwf.symbolicAgreement ho ho'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.invert_back] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      obtain ⟨child, he, hc⟩ := hrel'.invert_back
+      rw [he] at ho'
+      exact hwf.symbolicConditionalAgreement ho ho'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨child, he, hc⟩ := hrel.invert_back
+      rw [he] at ho
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      obtain ⟨child', he', hc'⟩ := hrel'.invert_back
+      rw [he'] at ho'
+      exact hwf.conditionalAgreement ho ho' }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
@@ -138,21 +157,6 @@ theorem Env.InitialViews.wellFormed
         have hwout := Env.wellFormed_read_at hbindings hread
         exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
           hout.sharedSubtype hwf.declsWf hwout ht⟩
-  · intro π π' s lv lv' hr hr'
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨old', hr₁, hrel'⟩ := hΩ.read_back hr'
-    have he : old = .symbolic s lv := hrel.invert_back
-    have he' : old' = .symbolic s lv' := hrel'.invert_back
-    subst old
-    subst old'
-    exact hwf.symbolicAgreement hr₀ hr₁
-  · intro π π' s lv b v τ hr hr'
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨old', hr₁, hrel'⟩ := hΩ.read_back hr'
-    have he : old = .symbolic s lv := hrel.invert_back
-    subst old
-    obtain ⟨v₀, rfl, hv⟩ := hrel'.invert_back
-    exact hwf.symbolicConditionalAgreement hr₀ hr₁
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

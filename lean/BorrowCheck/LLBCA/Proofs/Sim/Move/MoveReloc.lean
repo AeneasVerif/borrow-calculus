@@ -1254,6 +1254,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       exact ⟨ρ', hrel', .cyclicResBorrow hu hP hc hr' hp⟩
   | base hP hu =>
       exact ⟨ρ, hrel, .base hP hu⟩
+  | ifThenElse hu hi ih =>
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .ifThenElse)
+      exact ⟨ρ', hrel', .ifThenElse hu hpe⟩
   | derefBox hu hP _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
       exact ⟨ρ', hrel', .derefBox hu hP hpe⟩
@@ -1477,7 +1480,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
   cases r with
-  | symbolic | ifThenElse => simp [Value.loanId] at h
+  | ifThenElse => simp [Value.loanId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
@@ -1500,7 +1503,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
 private theorem loanId_notBot {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
-  | symbolic | ifThenElse => simp [Value.loanId] at h
+  | ifThenElse => simp [Value.loanId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
@@ -1523,7 +1526,7 @@ private theorem loanId_notBot {r : Value} {ℓ : LoanId}
 private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
     (h : r.mutBorrowId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
-  | symbolic | ifThenElse => simp [Value.mutBorrowId] at h
+  | ifThenElse => simp [Value.mutBorrowId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.mutBorrowId]
   | lit => simp_all [Value.mutBorrowId]
@@ -1716,6 +1719,12 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               obtain ⟨π₁, hrel₁, hr₁⟩ :=
                 reloc_in_simple hlook hreadV hwrite (by simp) hr'
               exact hwf.symbolicConditionalAgreement hr₀ hr₁
+            conditionalAgreement := fun hr hr' => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              obtain ⟨π₁, hrel₁, hr₁⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr'
+              exact hwf.conditionalAgreement hr₀ hr₁
           }
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem

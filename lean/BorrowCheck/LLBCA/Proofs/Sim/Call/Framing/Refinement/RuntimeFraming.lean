@@ -40,7 +40,6 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
     (h : ∀ α ∈ v.allLifetimes, ρ α = α) : v.substLifetimes ρ = v := by
   cases v with
   | lit l => simp only [Value.substLifetimes]
-  | symbolic s l => simp only [Value.substLifetimes]
   | ifThenElse s b v τ =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h.1,

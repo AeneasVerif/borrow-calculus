@@ -79,7 +79,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
     (hid : v.toBorrowCurrent = some (ℓ, v_c)) :
     v_c.ZeroBound R ℓ := by
   cases v with
-  | symbolic | ifThenElse => cases hid
+  | ifThenElse => cases hid
   | resLoan | cyclicResLoan =>
       cases hid
       exact h.1
@@ -88,7 +88,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | cyclicMutBorrow id α τ_p τ_c current =>
       cases hid
       exact h.1
-  | lit l
+  | lit q l
   | var name v
   | tuple vs
   | box v
@@ -139,7 +139,6 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
         w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (t := v)
-  case symbolic => intros; trivial
   case ifThenElse =>
     intro s b v τ ih h
     exact ih (fun hr => h (.ifThenElse rfl rfl hr))
@@ -392,7 +391,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros; subst_vars
     rename_i ih hb
     exact ih hb
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h

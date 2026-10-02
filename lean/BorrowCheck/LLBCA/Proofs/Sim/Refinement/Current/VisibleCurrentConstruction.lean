@@ -159,6 +159,7 @@ theorem WriteRead.nonempty_not_cycle
     {v w : Value} {Pi : PathElems} (h : WriteRead v Pi w) (hn : Pi ≠ []) :
     v.notCycleOwner ∧ v.notCycleTarget := by
   cases h with
+  | ifThenElse hv hp hr => subst hv; trivial
   | base hp hv => exact (hn hp).elim
   | derefBox hv hp hr | derefMutBorrow hv hp hr | shrLoan hv hp hr
   | fakeMutLoan hv hp hr | resLoan hv hp hr | activatedResLoan hv hp hr

@@ -9,7 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 
 `Place.normalize_sharedBorrow`: a place whose value shared-subtypes a shared
 borrow can be re-evaluated to an actual shared borrow, by entering through the
-loans, bottoms and dead borrows the value may be wrapped in. The
+loans, bottoms, dead borrows, and actual conditional payloads the value may be
+wrapped in. The
 `Place.enter_output_*` lemmas are those entering steps. -/
 
 namespace BorrowCheck.LLBCA
@@ -22,6 +23,7 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
     PlaceEval Γ Ω π v P k out π'' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
@@ -70,6 +72,15 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
+
+theorem Place.enter_output_ifThenElse {Ω : Env} {p : BC.Place} {π : Path}
+    {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
+    (h : Place Γ Ω p .immut (.ifThenElse s b v τ) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.ifThenElse]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact .base hfind hlook
+        (hpe.then_empty (.ifThenElse rfl (.base rfl rfl)))
 
 theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {τ : BC.Value}
@@ -359,15 +370,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
       cases htarget.trans ht
   | ifThenElseElim hv hs ht ih =>
-      /- TODO(Place.normalize_sharedBorrow_aux):
-         BorrowCheck.LLBCA.SharedNormalizeCounterexample.full_invariant_counterexample
-         in Proofs/Tests/SymbolicSimulationAccessCounterexamples.lean satisfies
-         every original premise, even the full source simulation invariant:
-         an empty-projection place returns a conditional containing a live
-         shared borrow, and both alternatives have the required shared view.
-         Frozen PlaceEval cannot enter that conditional to return any actual
-         shared borrow. This refutes direct normalization, not multistep Reorg. -/
-      sorry
+      subst hv
+      exact ih hwf hpl.enter_output_ifThenElse hal.1 hβlive
+        (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

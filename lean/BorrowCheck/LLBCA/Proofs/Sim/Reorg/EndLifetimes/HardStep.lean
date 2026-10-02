@@ -168,17 +168,9 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild := hbase.append (.ifThenElse rfl rfl (.base rfl rfl))
       rcases ih hchild hwf.1 with ⟨P_src, hwalk⟩ |
         ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfrozen
-      · by_cases hΑ : Α = ∅
-        · subst Α
-          refine .inr (.inl ⟨_, _, P_src, hchild, ?_⟩)
-          rw [← path_append_cons]
-          exact hwalk
-        · /- TODO: BorrowCheck.LLBCA.Read.outerSharedLoans_conditional_counterexample
-             in Proofs/Tests/SymbolicSimulationReorgCounterexamples.lean satisfies
-             every original premise at index {none} and refutes all three
-             alternatives. OuterSharedLoans cannot cross a conditional, and
-             an empty-index restart cannot retain this nonempty index. -/
-          sorry
+      · refine .inl ⟨P_src, ?_⟩
+        rw [← path_append_cons]
+        exact .ifThenElse rfl hwalk
       · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
@@ -467,7 +459,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -500,7 +492,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan htarget hbc hinner =>

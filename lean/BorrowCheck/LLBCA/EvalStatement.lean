@@ -198,19 +198,20 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Branch -/
   | switchBranch : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p π lv b_i} {transparent : Bool} {i : Nat}
+      {o : Outcome} {p π lv b_i} {q : Option (SymbolId × Bool)}
+      {transparent : Bool} {i : Nat}
       {branches : List (BC.Literal.Val × Block)} {fallback : Option Block},
       s = .switch p branches fallback →
-      Place Γ Ω p .immut (.lit ⟨transparent, lv⟩) π →
+      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
       branches[i]? = some (lv, b_i) →
       EvalBlock D Δ Γ Ω n b_i o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Fallback -/
   | switchFallback : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p π lv b_other} {transparent : Bool}
+      {o : Outcome} {p π lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
       {branches : List (BC.Literal.Val × Block)},
       s = .switch p branches (some b_other) →
-      Place Γ Ω p .immut (.lit ⟨transparent, lv⟩) π →
+      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
@@ -357,13 +358,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω Ω' : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
-      {s : SymbolId} {v : Value} {v_lit : Literal} {transparent c : Bool}
+      {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
       {b_true b_false : Block},
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
-      Place Γ Ω p .immut v π →
-      v_lit = ⟨transparent, .bool c⟩ →
-      (v = .lit v_lit ∨ ∃ s', v = .symbolic s' v_lit) →
+      Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
       RawRefine D Δ Γ Ω Ω' →
       EvalBlock D Δ Γ (Ω'.expandSymb s c) n (if c then b_true else b_false) o →
       EvalStmt D Δ Γ Ω n stmt o

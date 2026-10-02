@@ -20,9 +20,9 @@ theorem tail_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {v : Value}
   fun b hb => h b (List.mem_cons_of_mem _ hb)
 
 theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {lv lv' : Literal}
-    (h : Env.SimInvariant D Δ Γ [.lit lv] Ω) :
-    Env.SimInvariant D Δ Γ [.lit lv'] Ω := by
+    {Γ : BC.LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
+    (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
+    Env.SimInvariant D Δ Γ [.lit none lv'] Ω := by
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha⟩ := h
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using wf_tail_loanFree hw (by simp [Value.loans])
@@ -30,7 +30,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
       ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_scalar (head := Value.lit lv') hwBase (Or.inl ⟨lv', rfl⟩)
+      wf_consAnon_scalar (head := Value.lit none lv') hwBase (Or.inl ⟨lv', rfl⟩)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
 
 /-- Arbitrary rvalues select the original-provenance operand witnesses.
@@ -101,10 +101,10 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
         operand_sim_held_framed hf hcs hty ho hinv hvars
-      obtain ⟨lv, heq, htype⟩ := hi.head_lit_inv ht
+      obtain ⟨q, lv, heq, htype⟩ := hi.head_lit_inv ht
       subst v
       obtain ⟨b, rfl⟩ := literal_bool_of_type htype
-      exact ⟨Ω', .lit ⟨false, .bool (!b)⟩, .boolNeg rfl he rfl,
+      exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, .boolNeg rfl he ht rfl,
         replace_literal_invariant hi, hb,
         by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty], hout,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
@@ -114,17 +114,17 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
         operand_sim_held_framed hf hcs hty ho₁ hinv hvars
-      obtain ⟨lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv ht₁
+      obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv ht₁
       subst v₁
       obtain ⟨n, rfl⟩ := literal_u32_of_type htype₁
       have hi₁' := simInvariant_tail_lit hi₁
       rw [← hb₁] at ho₂
       obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
         operand_sim_held_framed hf hcs hty ho₂ hi₁' (tail_var_frozen hv₁)
-      obtain ⟨lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv ht₂
+      obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv ht₂
       subst v₂
       obtain ⟨m, rfl⟩ := literal_u32_of_type htype₂
-      exact ⟨Ω₂, .lit ⟨false, .u32 (n + m)⟩, .u32Add rfl he₁ he₂ rfl,
+      exact ⟨Ω₂, .lit none ⟨false, .u32 (n + m)⟩, .u32Add rfl he₁ ht₁ he₂ ht₂ rfl,
         replace_literal_invariant hi₂, hb₂,
         by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty], hout₂.trans hout₁,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))

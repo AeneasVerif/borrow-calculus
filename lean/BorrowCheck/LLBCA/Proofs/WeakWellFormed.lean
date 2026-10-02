@@ -162,8 +162,14 @@ mutual
 theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.toBC.WellFormed D Δ.toBC := by
   cases v with
-  | lit lv => simp [Value.toBC]
-  | symbolic s lv => simp [Value.toBC]
+  | lit q lv =>
+      cases q with
+      | none => simp [Value.toBC]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases vis with
+          | false => simp [Value.toBC]
+          | true => simp [Value.toBC]
   | ifThenElse s b v τ =>
       have hw := Value.WeakWellFormed.toBC h.1
       cases b with

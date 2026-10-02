@@ -431,7 +431,7 @@ theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {v : Value} {τ : BC.Value} (he : v.reservedViewBase = some τ) :
     SharedSubtypeVT D Δ Γ v τ := by
   cases v with
-  | symbolic | ifThenElse => cases he
+  | ifThenElse => cases he
   | resBorrow =>
       cases Option.some.inj he
       exact .resBorrow rfl (.refl rfl) (.refl rfl) (List.mem_cons_self) (.refl rfl) (.refl rfl)
@@ -623,6 +623,74 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       cases hv
       cases he
 
+private theorem SharedSubtypeVT.conditional_constructor_child
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    ∀ {s b child other}, v = .ifThenElse s b child other →
+      τ.AllValidLifetimes Γ → τ.ConstructorHead →
+      SharedSubtypeVT D Δ Γ child τ := by
+  induction h with
+  | ifThenElseElim hv hc ho ih =>
+      intro s b child other he hl hh
+      cases hv
+      cases he
+      exact hc
+  | ifThenElseTrue hv ht hc ho ih | ifThenElseFalse hv ht ho hc ih =>
+      intro s b child other he hl hh
+      cases ht
+      exact hh.elim
+  | mutLoanRight ht hs ih =>
+      intro s b child other he hl hh
+      cases ht
+      rename_i α inner
+      cases α with
+      | none => exact .mutLoanRight rfl (ih he hl.2 hh)
+      | some α => exact hh.elim
+  | shrLoanRight ht hs ih =>
+      intro s b child other he hl hh
+      cases ht
+      exact .shrLoanRight rfl (ih he hl.2 hh)
+  | mutBorrowDeadRight ht hd hc =>
+      intro s b child other he hl hh
+      cases ht
+      rename_i α promise current
+      cases α with
+      | none => exact hh.elim
+      | some α => exact (hd.not_live hl.1).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro s b child other he hl hh
+      cases ht
+      rename_i α current
+      cases α with
+      | none => exact hh.elim
+      | some α => exact (hd.not_live hl.1).elim
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro s b child other he hl hh
+      cases ht
+      exact .resLoanDeadRight rfl hd hpc hcf
+        (ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
+  | resBorrowDeadRight ht hs ih =>
+      intro s b child other he hl hh
+      cases ht
+      exact .resBorrowDeadRight rfl
+        (ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
+  | bot ht hc =>
+      intro s b child other he hl hh
+      cases ht
+      exact hh.elim
+  | lit hv | var hv | tuple hv | box hv | adt hv | cons hv
+  | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv | deadMutBorrowSkip hv
+  | shrBorrow hv | deadShrBorrow hv | deadShrBorrowSkip hv
+  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
+  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | shrLoanLeft hv
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | botBot hv | botEnter hv | symbolicElim hv
+  | symbolicSubtype hv =>
+      intro s b child other he hl hh
+      cases hv
+      cases he
+
 /-- Constructor-sensitive shared observations move forward along an actual
     transparent continuation. This does not claim arbitrary shared-view
     determinism or a reverse image bound. -/
@@ -635,6 +703,10 @@ theorem PlaceEval.constructor_observation_forward
     (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead) :
     SharedSubtypeVT D Δ Γ out τ := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      cases hv
+      exact ih hP (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (hs.conditional_constructor_child rfl htl hh)
   | base hQ hv => cases hv; exact hs
   | derefBox hv hQ hp ih | derefMutBorrow hv hQ hk hp ih
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih

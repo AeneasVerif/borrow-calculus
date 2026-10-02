@@ -18,14 +18,14 @@ private theorem conditional_leaf_read {v w : Value} {P : PathElems}
 
 private def conditionalFixtureHead (b wrapped : Bool) : Value :=
   if wrapped then
-    .ifThenElse ⟨0⟩ b (.symbolic ⟨0⟩ ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool)
-  else .symbolic ⟨0⟩ ⟨true, .bool b⟩
+    .ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool)
+  else .lit (some (⟨0⟩, true)) ⟨true, .bool b⟩
 
 private def conditionalFixtureEnv (b wrapped : Bool) : Env := ⟨[
   .binding (.named "x") (conditionalFixtureHead b wrapped),
-  .binding (.named "visible") (.symbolic ⟨1⟩ ⟨false, .bool b⟩),
+  .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
   .frame,
-  .binding .anon (.symbolic ⟨2⟩ ⟨false, .bool b⟩)]⟩
+  .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
 
 private theorem conditionalFixture_compat (b : Bool) :
     BC.Compat BC.DeclCtx.empty (.symbolic ⟨0⟩ (.val (.bool b)))
@@ -36,10 +36,10 @@ private theorem conditionalFixture_compat (b : Bool) :
 
 private theorem conditionalFixture_read {b wrapped : Bool} {π : Path} {v : Value}
     (hr : EnvRead (conditionalFixtureEnv b wrapped) π v) :
-    v = .symbolic ⟨0⟩ ⟨true, .bool b⟩ ∨
-      v = .symbolic ⟨1⟩ ⟨false, .bool b⟩ ∨
-      v = .symbolic ⟨2⟩ ⟨false, .bool b⟩ ∨
-      v = .ifThenElse ⟨0⟩ b (.symbolic ⟨0⟩ ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool) := by
+    v = .lit (some (⟨0⟩, true)) ⟨true, .bool b⟩ ∨
+      v = .lit (some (⟨1⟩, true)) ⟨false, .bool b⟩ ∨
+      v = .lit (some (⟨2⟩, true)) ⟨false, .bool b⟩ ∨
+      v = .ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool) := by
   cases hr with
   | base hl hi =>
       obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
@@ -67,8 +67,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · rfl
     · rfl
     · rfl
-  have symbolRaw {π : Path} {s : SymbolId} {lv : Literal}
-      (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.symbolic s lv)) :
+  have symbolRaw {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+      (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.lit (some (s, vis)) lv)) :
       lv.lit = .bool b := by
     rcases conditionalFixture_read hr with he | he | he | he
     · cases he; rfl
@@ -109,6 +109,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       sbToSl := ?_
       symbolicAgreement := fun hr hr' => (symbolRaw hr).trans (symbolRaw hr').symm
       symbolicConditionalAgreement := fun hr hr' => (conditionBit hr') ▸ symbolRaw hr
+      conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
     · intro p hp
@@ -159,7 +160,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false,
       Prod.mk.injEq, reduceCtorEq, false_and, false_or, true_and] at hm
     subst v
-    exact .symbolic rfl
+    exact .lit rfl
   · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames,
       Env.bindings, Value.FrozenLifetimes, Value.AllValidLifetimes]
   · apply Env.ClosedCycles.of_roots
@@ -170,10 +171,10 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       List.filterMap_nil, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · cases wrapped with
-      | false => exact .symbolic
-      | true => exact .ifThenElse .symbolic
-    · exact .symbolic
-    · exact .symbolic
+      | false => exact .lit
+      | true => exact .ifThenElse .lit
+    · exact .lit
+    · exact .lit
   · apply Env.BorrowBound.acyclic (R := fun _ _ => False)
     · intro i v hl
       obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
@@ -196,10 +197,10 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     It is deliberately a concrete regression, not general-place simulation. -/
 theorem conditional_overlap_namespace_regression (b : Bool) :
     let Ω : Env := ⟨[
-      .binding (.named "x") (.symbolic ⟨0⟩ ⟨true, .bool b⟩),
-      .binding (.named "visible") (.symbolic ⟨1⟩ ⟨false, .bool b⟩),
+      .binding (.named "x") (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩),
+      .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
       .frame,
-      .binding .anon (.symbolic ⟨2⟩ ⟨false, .bool b⟩)]⟩
+      .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
     let σ : SymbolId → SymbolId := fun s => ⟨2 * s.id⟩
     let target : BC.Env := ⟨[
       ("x", if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)
@@ -238,13 +239,13 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     rw [hview]
     simp [BC.Env.symbols, BC.Value.symbols]
   have hplace (k : Capa) : Place BC.LftCtx.empty (conditionalFixtureEnv b false)
-      ⟨"x", []⟩ k (.symbolic ⟨0⟩ ⟨true, .bool b⟩) ⟨0, []⟩ := by
+      ⟨"x", []⟩ k (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) ⟨0, []⟩ := by
     exact .base rfl rfl (.base rfl rfl)
   have hwrite : EnvWrite (conditionalFixtureEnv b false) ⟨0, []⟩
-      (.ifThenElse ⟨0⟩ b (.symbolic ⟨0⟩ ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool))
+      (.ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool))
       (conditionalFixtureEnv b true) := .base rfl (.base rfl rfl) rfl
   have hcomp : BC.Compat BC.DeclCtx.empty
-      (Value.symbolic ⟨0⟩ ⟨true, .bool b⟩).toBC (.symbolic ⟨3⟩ .bool) := by
+      (Value.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩).toBC (.symbolic ⟨3⟩ .bool) := by
     simpa only [Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hstep : DirectReorg BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b false) BC.LftCtx.empty (conditionalFixtureEnv b true) := by
@@ -286,15 +287,20 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
           Function.comp_def, Equiv.swap_apply_def]
 
 
-/-- Source-place evaluation has no projection through an unresolved conditional.
-    The physical `.ifThenElse` path element does not add a PlaceEval rule. -/
+/-- A conditional-root place evaluation either stops at the wrapper or
+    evaluates its actual payload at the physical conditional child path. -/
 theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {s : SymbolId} {b : Bool} {v out : Value} {τ : BC.Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π (.ifThenElse s b v τ) P k out π') :
-    out = .ifThenElse s b v τ := by
+    (P = [] ∧ out = .ifThenElse s b v τ ∧ π' = π) ∨
+      PlaceEval Γ Ω (π ++ [PathElem.ifThenElse]) v P k out π' := by
   cases h with
-  | base hp hv => exact hv
+  | ifThenElse hv hi =>
+      injection hv
+      subst_vars
+      exact Or.inr hi
+  | base hp hv => exact Or.inl ⟨hp, hv, rfl⟩
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv

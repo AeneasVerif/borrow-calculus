@@ -25,7 +25,7 @@ mutual
     Unlike `AllValidLifetimes`, this deliberately imposes no condition on
     borrows, virtual/fake loans, shared loans, or BC-type annotations. -/
 def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.MutLoansLive Γ
   | .tuple vs => Values.MutLoansLive Γ vs
   | .mutLoan _ _ _ α _ _ => BC.LftLive Γ α
@@ -50,7 +50,6 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v _ => v.MutLoansLive Γ
 
 def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
@@ -196,7 +195,6 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         intro v hsize h
         cases v with
         | lit => trivial
-        | symbolic s l => trivial
         | ifThenElse s b v τ =>
             exact ⟨ih v (by simp at hsize; omega) h.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2⟩

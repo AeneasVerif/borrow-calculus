@@ -27,8 +27,7 @@ namespace OperandSimulation
 
 theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none τ := by
   cases v with
-  | lit lv => simp [Value.operandNodes] at h
-  | symbolic s lv => simp [Value.operandNodes] at h
+  | lit tag lv => simp [Value.operandNodes] at h
   | ifThenElse s b v τ => simp [Value.operandNodes] at h
   | var a v => simp [Value.operandNodes] at h
   | tuple vs => simp [Value.operandNodes] at h

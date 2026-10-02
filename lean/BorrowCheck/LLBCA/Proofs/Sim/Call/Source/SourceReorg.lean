@@ -53,21 +53,21 @@ theorem callee_directReorg_realization
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   cases h with
   | freshSymbolic =>
-      /- TODO: The unchanged conclusion is false under all original call premises.
-         Tests/SymbolicTwentyFourthCounterexamples.lean:
-         source_call_freshSymbolic_refutes_framed_realization constructs the full
-         premises and rules out every finite framed exact-image endpoint. -/
+      /- The namespace-aware conclusion additionally needs source substitution
+         transport for the fresh-symbol access/write and preservation of
+         frozen variable payloads and FrameTransport. The general
+         freshSymbolic_simWithSymbols result supplies a simulation endpoint,
+         not these source-callee framing obligations. -/
       sorry
   | addIfThenElseTrue =>
-      /- TODO: Tests/SymbolicTwentyFourthCounterexamples.lean:
-         source_call_conditional_refutes_framed_realization true satisfies every
-         original call premise, including frozen shared payloads, and negates the
-         entire ReorgFrameResult, not just a direct conditional step. -/
+      /- Missing source-substituted conditional insertion realization with an
+         injective output namespace, frozen-variable preservation, and
+         FrameTransport for the actual true payload. -/
       sorry
   | addIfThenElseFalse =>
-      /- TODO: Tests/SymbolicTwentyFourthCounterexamples.lean:
-         source_call_conditional_refutes_framed_realization false gives the
-         complete-premise, all-finite-reorganization counterexample. -/
+      /- Missing source-substituted conditional insertion realization with an
+         injective output namespace, frozen-variable preservation, and
+         FrameTransport for the actual false payload. -/
       sorry
   | subtype hΓ hs hv =>
       subst Ξ'
@@ -150,11 +150,13 @@ theorem callee_directReorg_realization
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hgroup hl ha hs.2⟩)
           hfinish ha
       rw [← himage] at he' hend
-      have hresult :=
+      obtain ⟨E, hr, hi, hb, hv, hframe⟩ :=
         reorganization_endLifetimes_frameTransport hf₀ hinv hgroup' he' hend hvars
-      change ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
+      have hresult : ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
         ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
-        (substEnv σ Ω_s') at hresult
+        (substEnv σ Ω_s') :=
+        ⟨E, hr, hi, ⟨id, Function.injective_id, (Env.toBCWithSymbols_id E).trans hb⟩,
+          hv, hframe⟩
       rw [liftContext_killSet hσlft hfresh hsig hgroup] at hresult
       exact hresult
 
@@ -204,20 +206,25 @@ theorem callee_reorg_realization
     induction hr with
     | refl =>
         intro hs hw E hi hb hv hframe
-        exact ⟨⟨E, .refl, hi, hb, hv, FrameTransport.refl _⟩, hs, hw⟩
+        exact ⟨⟨E, .refl, hi,
+          ⟨id, Function.injective_id, (Env.toBCWithSymbols_id E).trans hb⟩,
+          hv, FrameTransport.refl _⟩, hs, hw⟩
     | @tail t u hpre hstep ih =>
         intro hs hw₀ E hi hb hv hframe
         obtain ⟨⟨E', hpre', hi', hb', hv', hframe'⟩, hs', hw'⟩ :=
           ih hs hw₀ hi hb hv hframe
-        obtain ⟨E'', hstep', hi'', hb'', hv'', hframe''⟩ :=
-          callee_directReorg_realization hD hσlft hσty hfallback hfresh hs'
-            hw hl heargs hf (fun p hp => (hw' p hp).arityOk) hΓ₀ hi' hb' hv'
-            (hframe.trans hframe') hstep
-        refine ⟨⟨E'', hpre'.trans hstep', hi'', hb'', hv'', hframe'.trans hframe''⟩,
-          ?_, directReorg_wellFormed hD hstep hw'⟩
-        intro α ha
-        rw [directReorg_frozen_eq hstep]
-        exact hs' α ha
+        refine ⟨?_, ?_, directReorg_wellFormed hD hstep hw'⟩
+        · /- The prefix gives an arbitrary injective output namespace in hb',
+             not E'.toBC = substEnv σ t.2. Composing the next source step
+             requires a framed source-direct realization accepting
+             E'.toBCWithSymbols ν = substEnv σ t.2 for every injective ν,
+             returning another injective output map and both frame/frozen
+             transports. callee_directReorg_realization has exact-image input;
+             specializing ν to id here would discard the prefix obligation. -/
+          sorry
+        · intro α ha
+          rw [directReorg_frozen_eq hstep]
+          exact hs' α ha
   exact key h hsig hΩ hinv himage hvars hsaved
 
 end BorrowCheck.LLBCA.Call

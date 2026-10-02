@@ -22,9 +22,6 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Overwritable Ω v) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (he : ToLLBC D Δ v w) : LLBC.Overwritable Ω_l w := by
   induction h generalizing w with
-  | symbolic hv =>
-      subst hv
-      exact .lit (ToLLBC.cases_iff.mp he)
   | ifThenElse hv h ih =>
       subst hv
       exact ih (ToLLBC.cases_iff.mp he)

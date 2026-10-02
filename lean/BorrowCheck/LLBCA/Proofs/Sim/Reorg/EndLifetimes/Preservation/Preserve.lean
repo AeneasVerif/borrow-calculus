@@ -29,7 +29,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     TyVarForget Δ name := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | var htarget hconstraint =>
       injection htarget with hname _
       subst hname
@@ -56,7 +56,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ i (hi : i < vs.length), Forgettable D Δ Γ Α inside vs[i] := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | tuple htarget hcomponents =>
       injection htarget with hvs
       subst hvs
@@ -85,7 +85,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ ∅ true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | mutBorrow htarget hsub hinner =>
       injection htarget with _ _ hβ hp hv
       subst hβ
@@ -115,7 +115,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | deadMutBorrow htarget hbc =>
       injection htarget with hβ hp hc _
       subst hβ
@@ -146,7 +146,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       BC.Forgettable D Δ.toBC Γ Α true τ_c := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | cyclicMutBorrow htarget hsub hbc =>
       injection htarget with _ hβ hp hc _
       subst hβ
@@ -178,7 +178,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
       injection htarget with _ hβ hv hf hs
       subst hβ
@@ -208,7 +208,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (inside = true ∨ BC.LftDead Γ β) ∧ Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | fakeMutLoan htarget hallow hinner =>
       injection htarget with hβ hv
       subst hβ
@@ -239,7 +239,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | shrLoan htarget hallow hinner =>
       injection htarget with hvis _ hβ hv
       subst hvis
@@ -268,7 +268,7 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Forgettable D Δ Γ Α true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | box htarget hinner =>
       injection htarget with hv
       subst hv
@@ -305,7 +305,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv | symbolic hv | ifThenElse hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields =>
       injection htarget with hT hn hc hαs hτs hvs
       subst hT
@@ -343,7 +343,7 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | box hv | adt hv | bot hv | symbolic hv => cases hv
+  | box hv | adt hv | bot hv => cases hv
 
 /-- Side condition of `Value.EndWritePreserves.forgettable`: the write position
     carries the well-formedness index `Α`, while the forgettability obligation
@@ -1652,7 +1652,7 @@ theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : 
       | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-      | box | adt | bot | symbolic | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hchild
+      | box | adt | bot | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hchild
 
 theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
@@ -2476,6 +2476,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
   · exact h.deadMutBorrow_sharedView α τ_p τ_c
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -3530,7 +3531,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | deadShrBorrow => simp [Value.loanKindIdx] at h
   | box => simp [Value.loanKindIdx] at h
   | bot => simp [Value.loanKindIdx] at h
-  | symbolic | ifThenElse => simp [Value.loanKindIdx] at h
+  | ifThenElse => simp [Value.loanKindIdx] at h
 
 private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :

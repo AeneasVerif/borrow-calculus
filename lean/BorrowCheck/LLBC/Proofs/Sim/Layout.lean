@@ -137,13 +137,6 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
-  | symbolic s lv =>
-      rw [ToLLBC.cases_iff] at he
-      subst w
-      refine ⟨lv.lit.toType, ?_, ?_⟩
-      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
   | ifThenElse s b child other =>
       obtain ⟨τ_l, hl, hc⟩ :=
         Value.WellFormed.layout_toLLBC hD hΔ hw.1 (ToLLBC.cases_iff.mp he)
@@ -156,12 +149,21 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, if_true, BC.Value.subst]
           exact (BC.Compat.ifThenElse rfl hc.symm (ho.symm.trans hc.symm)).symm
-  | lit lv =>
+  | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
       refine ⟨lv.lit.toType, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-      · simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+      · cases tag with
+        | none => simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+        | some tag =>
+            obtain ⟨s, visible⟩ := tag
+            cases visible with
+            | false =>
+                simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+            | true =>
+                simp only [Value.toBC, BC.Value.subst]
+                exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
   | var name v =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.WellFormed] at hw
@@ -490,13 +492,6 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
-  | symbolic s lv =>
-      rw [ToLLBC.cases_iff] at he
-      subst w
-      refine ⟨lv.lit.toType, ?_, ?_⟩
-      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
   | ifThenElse s b child other =>
       obtain ⟨τ_l, hl, hc⟩ :=
         Value.WeakWellFormed.layout_toLLBC hD hΔ hw.1 (ToLLBC.cases_iff.mp he)
@@ -509,12 +504,21 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, if_true, BC.Value.subst]
           exact (BC.Compat.ifThenElse rfl hc.symm (ho.symm.trans hc.symm)).symm
-  | lit lv =>
+  | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
       refine ⟨lv.lit.toType, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-      · simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+      · cases tag with
+        | none => simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+        | some tag =>
+            obtain ⟨s, visible⟩ := tag
+            cases visible with
+            | false =>
+                simpa only [Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
+            | true =>
+                simp only [Value.toBC, BC.Value.subst]
+                exact (literal_layout_compat lv).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
   | var name v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ, hlookup, hτ, ht, hwv⟩ := hw

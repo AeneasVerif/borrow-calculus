@@ -12,8 +12,7 @@ mutual
 theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
-  | lit lv => exact .lit rfl rfl
-  | symbolic s lv => exact .symbolic rfl rfl (.lit rfl rfl)
+  | lit q lv => exact .lit rfl rfl
   | ifThenElse s b v τ =>
       exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
   | resLoan =>

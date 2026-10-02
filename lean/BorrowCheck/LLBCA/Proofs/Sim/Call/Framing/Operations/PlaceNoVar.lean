@@ -76,6 +76,11 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     PathElem.var ∉ π'.projs := by
   revert hr hsrc himm hderef
   induction h with
+  | ifThenElse hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | base hp hv => exact fun _ hsrc _ _ => hsrc
   | derefBox hs hp h ih =>
       intro hr hsrc himm hderef

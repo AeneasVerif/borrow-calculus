@@ -132,6 +132,14 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hP
       subst hw
       exact ⟨π_l, w, hπ, hrel, .base rfl rfl rfl, hl⟩
+  | ifThenElse hv hp ih =>
+      intro π_l w hr hl hπ hrel
+      subst hv
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
+        (.ifThenElse rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
   | derefBox hv hP hp ih =>
       intro π_l w hr hl hπ hrel
       subst hv
@@ -335,6 +343,9 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   induction hp generalizing ρ with
   | base hP hv =>
       exact ⟨ρ, hR, .base hP hv⟩
+  | ifThenElse hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .ifThenElse)
+      exact ⟨ρ', hR', .ifThenElse hv hp'⟩
   | derefBox hv hP hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
       exact ⟨ρ', hR', .derefBox hv hP hp'⟩
@@ -396,6 +407,7 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
     PlaceEval Γ' Ω π v P k v' π' := by
   induction hp with
   | base hP hv => exact .base hP hv
+  | ifThenElse hv hp ih => exact .ifThenElse hv (ih hk)
   | derefBox hv hP hp ih => exact .derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hcap hp ih => exact .derefMutBorrow hv hP hcap (ih hk)
   | derefMutBorrowDerefCapa hv hP hcap hl hp ih =>

@@ -302,7 +302,7 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
     BC.Forgettable D Δ.toBC Γ Α inside (latestFuture f ts) ∧
       (inside = true ∨ BC.LftDead Γ (some β)) := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | cyclicResLoan hv hf =>
       cases hv
       cases hf with

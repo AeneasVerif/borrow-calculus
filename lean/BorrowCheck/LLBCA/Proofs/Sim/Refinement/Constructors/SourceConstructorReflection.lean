@@ -79,13 +79,18 @@ private theorem source_constructor_reflection_exact
     rw [he]
     exact snapshot_source_bound hwf.declsWf hw hv hb
   cases v with
-  | lit l =>
-      exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
-  | symbolic s l =>
-      have he := source_refines_symbolic_or_conditional_eq hcf
-        (.inl ⟨s, l.toBC, by simp only [Value.toBC]⟩)
-      rw [he]
-      exact snapshot_source_bound hwf.declsWf hw hv hb
+  | lit tag l =>
+      cases tag with
+      | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+      | some tag =>
+          obtain ⟨s, visible⟩ := tag
+          cases visible with
+          | false => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+          | true =>
+              have he := source_refines_symbolic_or_conditional_eq hcf
+                (.inl ⟨s, l.toBC, by simp only [Value.toBC]⟩)
+              rw [he]
+              exact snapshot_source_bound hwf.declsWf hw hv hb
   | ifThenElse s b child other =>
       have he := source_refines_symbolic_or_conditional_eq hcf (by
         cases b with

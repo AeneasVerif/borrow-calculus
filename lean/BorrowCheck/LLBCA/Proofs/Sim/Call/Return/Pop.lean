@@ -135,6 +135,8 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     symbolicAgreement := fun h₀ h₁ => hw.symbolicAgreement (back h₀) (back h₁)
     symbolicConditionalAgreement := fun h₀ h₁ =>
       hw.symbolicConditionalAgreement (back h₀) (back h₁)
+    conditionalAgreement := fun h₀ h₁ =>
+      hw.conditionalAgreement (back h₀) (back h₁)
     allLive := ?_ }
   · intro p hp
     obtain ⟨q, hq, he⟩ := values hp

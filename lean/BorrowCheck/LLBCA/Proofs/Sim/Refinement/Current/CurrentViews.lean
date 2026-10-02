@@ -49,10 +49,10 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
       cases cons with
       | false => rfl
       | true => exact ⟨rfl, CurrentViewsList.refl vs⟩
-  | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs
+  | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
   | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
   | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
-  | deadShrBorrow α τ v | bot v τ | symbolic s lv | ifThenElse s b v τ => rfl
+  | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 termination_by sizeOf v
 
 theorem CurrentViewsList.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
@@ -328,10 +328,10 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
           cases cons with
           | false => rfl
           | true => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
-      | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs
+      | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
       | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
-      | deadShrBorrow α τ v | bot v τ | symbolic s lv | ifThenElse s b v τ => rfl
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}

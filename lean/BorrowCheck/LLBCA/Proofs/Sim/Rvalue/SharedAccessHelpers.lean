@@ -34,6 +34,9 @@ theorem PlaceEval.envRead_output {Ω : Env}
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -117,6 +120,7 @@ theorem PlaceEval.then {Ω : Env}
     (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
     PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)

@@ -14,6 +14,143 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 
 namespace BorrowCheck.LLBCA.Call
 
+private theorem instantiateValue_id (σ : BC.Subst) (τ : BC.Value) :
+    instantiateValueWithSymbols id σ τ = τ.subst σ := by
+  apply BC.Value.rec
+    (motive_1 := fun τ => instantiateValueWithSymbols id σ τ = τ.subst σ)
+    (motive_2 := fun τs =>
+      τs.map (instantiateValueWithSymbols id σ) = τs.map (BC.Value.subst σ))
+    (t := τ)
+  case lit | bot | symbolic =>
+    intros
+    simp only [instantiateValueWithSymbols, BC.Value.subst]
+  case var =>
+    intro a
+    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Subst.applyTy] using
+      BC.Value.substSymbols_id (σ.applyTy a)
+  case tuple =>
+    intro τs ih
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih]
+  case mutBorrow =>
+    intro α τp τc ihp ihc
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp, ihc]
+    rfl
+  case shrBorrow | mutLoan | shrLoan =>
+    intro α τ ih
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih]
+    rfl
+  case resBorrow =>
+    intro α τp β τf ihp ihf
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp, ihf]
+    rfl
+  case resLoan =>
+    intro α τp τc β τf ihp ihc ihf
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ihp, ihc, ihf]
+    rfl
+  case box =>
+    intro τ ih
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih]
+  case adt =>
+    intro T αs τs ih
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih]
+    rfl
+  case cons =>
+    intro T c τs υs iht ihv
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ihv]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ih₀, ih₁]
+  case nil => rfl
+  case cons =>
+    intro τ τs ih ihs
+    simp only [List.map_cons, ih, ihs]
+
+private theorem instantiateEnv_id (σ : BC.Subst) (Ω : BC.Env) :
+    instantiateEnvWithSymbols id σ Ω = substEnv σ Ω := by
+  unfold instantiateEnvWithSymbols substEnv
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  exact congrArg (Prod.mk p.1) (instantiateValue_id σ p.2)
+
+private theorem operandWithSymbols_identity (op : BC.Operand) :
+    operandWithSymbols id op = op := by
+  apply BC.Operand.rec
+    (motive_1 := fun op => operandWithSymbols id op = op)
+    (motive_2 := fun ops => ops.map (operandWithSymbols id) = ops)
+    (t := op)
+  case move | copy | lit => intros; simp only [operandWithSymbols]
+  case tuple =>
+    intro ops ih
+    simp only [operandWithSymbols, ih]
+  case cons =>
+    intro T c αs τs ops ih
+    simp only [operandWithSymbols, ih]
+  case nil => rfl
+  case cons =>
+    intro op ops ih ihs
+    simp only [List.map_cons, ih, ihs]
+
+private theorem rvalueWithSymbols_identity (rv : BC.Rvalue) :
+    rvalueWithSymbols id rv = rv := by
+  cases rv with
+  | op op | new op | unOp op a | binOp op a b =>
+      simp only [rvalueWithSymbols, operandWithSymbols_identity]
+  | mutBorrow | shrBorrow | resBorrow => rfl
+
+mutual
+private theorem statementWithSymbols_identity (s : BC.Statement) :
+    statementWithSymbols id s = s := by
+  cases s with
+  | assign p rv => simp only [statementWithSymbols, rvalueWithSymbols_identity]
+  | abort | free | «return» | «break» | «continue» | nop => rfl
+  | call p f αs τs ops =>
+      have htypes : BC.Value.substSymbols id = id := funext BC.Value.substSymbols_id
+      have hops : operandWithSymbols id = id := funext operandWithSymbols_identity
+      simp only [statementWithSymbols, htypes, hops, List.map_id]
+  | switch p bs fallback =>
+      rw [statementWithSymbols, literalBranchesWithSymbols_identity bs,
+        fallbackWithSymbols_identity fallback]
+  | «match» p bs => rw [statementWithSymbols, constructorBranchesWithSymbols_identity bs]
+  | loop b => rw [statementWithSymbols, blockWithSymbols_identity b]
+termination_by sizeOf s
+
+private theorem blockWithSymbols_identity (b : BC.Block) :
+    blockWithSymbols id b = b := by
+  cases b with
+  | nil => rfl
+  | cons s b =>
+      rw [blockWithSymbols, statementWithSymbols_identity s, blockWithSymbols_identity b]
+termination_by sizeOf b
+
+private theorem literalBranchesWithSymbols_identity (bs : List (BC.Literal.Val × BC.Block)) :
+    literalBranchesWithSymbols id bs = bs := by
+  cases bs with
+  | nil => rfl
+  | cons branch bs =>
+      obtain ⟨lv, b⟩ := branch
+      rw [literalBranchesWithSymbols, blockWithSymbols_identity b,
+        literalBranchesWithSymbols_identity bs]
+termination_by sizeOf bs
+
+private theorem constructorBranchesWithSymbols_identity (bs : List (Nat × BC.Block)) :
+    constructorBranchesWithSymbols id bs = bs := by
+  cases bs with
+  | nil => rfl
+  | cons branch bs =>
+      obtain ⟨c, b⟩ := branch
+      rw [constructorBranchesWithSymbols, blockWithSymbols_identity b,
+        constructorBranchesWithSymbols_identity bs]
+termination_by sizeOf bs
+
+private theorem fallbackWithSymbols_identity (fallback : Option BC.Block) :
+    fallbackWithSymbols id fallback = fallback := by
+  cases fallback with
+  | none => rfl
+  | some b => rw [fallbackWithSymbols, blockWithSymbols_identity b]
+termination_by sizeOf fallback
+end
+
 /-- Actual CALL construction from a strictly smaller-fuel source-body IH.
 Every framing premise is built from this call's clauses and held arguments. -/
 theorem call_realization_step
@@ -113,9 +250,23 @@ theorem call_realization_step
             rw [hf_e]
             exact FrameTransport.refl _
           obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk f f_d hdecl hwf
+          have hprepared := htransport.entry id Ω_e ∅
+          have himported : sourceCallerSymbols f_d σ (Ωls ops.length) ⊆
+              sourceEntryImportedSymbols f_d σ (Ωls ops.length) Ω_e ∅ := by
+            intro symbol hs
+            exact Finset.mem_union_left _ (Finset.mem_union_left _ hs)
+          have hentryPrepared : Ω_e.toBCWithSymbols id =
+              instantiateEnvWithSymbols id σ f_d.env := by
+            rw [Env.toBCWithSymbols_id, instantiateEnv_id]
+            exact hentryImage
+          have hbodyPrepared : BC.EvalBlock D f_d.tyVarCtx
+              (f_d.lftCtx hwf.validLftCtx) f_d.env (blockWithSymbols id f_d.body) Out_b := by
+            simpa only [blockWithSymbols_identity] using hbodyBC
           obtain ⟨o_b, hbodyLift, hbodyResult⟩ :=
-            hLower n' (Nat.lt_succ_self _) htransport hty hΓ₀ hcs₀ hsig
-              (funDecl_env_wellFormed hwf) hi_lift hentryImage hv_e hsaved hbodyBC
+            hLower n' (Nat.lt_succ_self _) Function.injective_id Function.injective_id
+              (fun _ _ => rfl) himported Finset.subset_union_left hprepared
+              htransport hty hΓ₀ hcs₀ hsig
+              (funDecl_env_wellFormed hwf) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
           have hprefix : Reorg D Δ Γ.freeze Ω_e
               (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
             Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
@@ -138,90 +289,16 @@ theorem call_realization_step
               rw [hOut]
               exact Set.mem_insert _ _
           | state r Γ_b Ω_b =>
-              obtain ⟨⟨hi_b, hsource_b⟩, hf_b, hv_b⟩ := hbodyResult
-              obtain ⟨Ξ_s, Ω_s, hmem_s, hΓ_b, hΩ_b, hsig_s, hw_s⟩ := hsource_b.preimage
-              rcases hbodyOut _ hmem_s with habort |
-                ⟨Ξ_r, Ω_r, he, hbottoms, houtput, hreturnCtx⟩
-              · cases habort
-              · injection he with hr hΞ hΩ
-                subst r; subst Ξ_r; subst Ω_r
-                have hreturnLe : Γ_b.Le Γ.freeze := by
-                  rw [hΓ_b]
-                  have hl := liftContext_le (Ξ' := f_d.lftCtx hwf.validLftCtx) hσlft hfresh
-                    (fun α hα => List.mem_toFinset.mpr hα) hreturnCtx
-                  exact ⟨fun α hα => hcontextEq.2.1 α (hl.1 α hα),
-                    fun α hα => hcontextEq.2.2.1 α (hl.2.1 α hα),
-                    fun α β he => hcontextEq.2.2.2 α β (hl.2.2 α β he)⟩
-                obtain ⟨τ_o, hlookup_o, hsub_o⟩ := houtput
-                obtain ⟨j_s, hfind_s, hget_s⟩ := bc_lookupVar_resolve hlookup_o
-                have hw_o := hw_s (BC.outVar, τ_o) (List.mem_of_getElem? hget_s)
-                have hw_output : f_d.output.WellFormed D f_d.tyVarCtx :=
-                  hwf.2.2.2.2.2.2.2.2.2.1 f_d.output
-                    (List.mem_append_right _ (List.mem_singleton_self _))
-                have houtputType : f_d.output.subst σ = τ_out :=
-                  (subst_eq_substFunDecl_of_signature hwf hσlft hσty
-                    (List.mem_append_right _ (List.mem_singleton_self _))).trans hout.symm
-                have hlookup_b : Ω_b.toBC.lookupVar BC.outVar = some (τ_o.subst σ) := by
-                  rw [hΩ_b, substEnv_lookupVar, hlookup_o]
-                  rfl
-                have hsub_b : BC.Subtype D Δ.toBC Γ_b ∅ (τ_o.subst σ) τ_out := by
-                  rw [hΓ_b, ← houtputType]
-                  simpa only [Finset.image_empty] using
-                    callee_subtype_subst hD hσlft hσty hfresh
-                      (fun α hα => Ξ_s.frozenLive (hsig_s α hα)) hwargs hτs hforget
-                      hw_o.arityOk hw_output.arityOk hsub_o
-                have hvalid_output : τ_out.AllValidLifetimes Γ_b := by
-                  rw [← houtputType]
-                  exact BC.Value.AllValidLifetimes.monoLive
-                    (Γ := Γ) (Γ' := Γ_b)
-                    (fun α hα => (lftCtx_le_live_iff hreturnLe α).mpr hα)
-                    (signature_subst_allValid hwf hσlft hσty hαs hτs
-                      (List.mem_append_right _ (List.mem_singleton_self _)))
-                have hmove_output : τ_out.isMoveable D Δ.toBC := by
-                  rw [← houtputType]
-                  exact callee_moveable_subst hσty hmove hwf.2.2.2.2.2.2.2.2.2.2.2.1
-                obtain ⟨i_o, j_o, v_o, v_out, Ω_w, Ω_r, hindex_o, hplace_o, hsub_out,
-                  hto_out, hwrite_out, hmove_out, hi_r, himage_r, hframe_r, hv_r⟩ :=
-                  widen_move_named_root_framed hi_b hv_b hlookup_b hsub_b
-                    hvalid_output hmove_output
-                have hbottoms_b : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
-                    ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ') := by
-                  intro x τ hp
-                  obtain ⟨τ', hbot⟩ := hbottoms x τ hp
-                  refine ⟨τ'.subst σ, ?_⟩
-                  rw [hΩ_b, substEnv_lookupVar, hbot]
-                  simp only [Option.map_some, BC.Value.subst]
-                have hdrop_r := (return_frame_cleanup_held hwf hentrySubtype hbodyExec
-                  hwrite_out hmove_out hi_r hbottoms_b hindex_o himage_r).1
-                have hframe : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
-                  rw [hframe_r]
-                  exact hsaved.trans hf_b
-                obtain ⟨hi_p, hb_p, hf_p, hv_p⟩ :=
-                  restore_call_return_framed hreturnLe hf₀ hargInv.core.wellFormedAndLive.tyVarsWf
-                    hv_r hframe hargInv.core.outerFrozen hi_r hdrop_r
-                have hacc_p : BC.EnvAccess Γ Ω_r.popFrame.toBC p .mut τ_dest π_dest := by
-                  rw [hb_p, hresidual]
-                  simpa only [hmops] using hacc
-                have hwrite_p : BC.EnvWrite Ω_r.popFrame.toBC π_dest τ_out Ω' := by
-                  rw [hb_p, hresidual]
-                  simpa only [hmops] using hwrite
-                obtain ⟨v_dest, π_l, Ω_f, hplace_dest, hforget_dest, hto_dest, hcompat_dest,
-                  hwrite_dest, hi_f, hb_f, hf_f, hv_f⟩ :=
-                  store_held_result hi_p hv_p hto_out hmove_output
-                    hacc_p hdrop hcompat hwrite_p
-                refine ⟨.state .unit Γ (Ω_f.pushAnon v_dest), ?_, ⟨hi_f, ?_⟩, ?_, hv_f⟩
-                · exact .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
-                    (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
-                    hinputTypesCaller hfresh rfl
-                    hentrySubtype hentryFrame hbodyExec hreturnLe hplace_o hsub_out hwrite_out
-                    hmove_out hdrop_r rfl hplace_dest hcompat_dest hforget_dest
-                    (hi_p.overwritable_held_place hplace_dest hforget_dest)
-                    hwrite_dest rfl rfl
-                · rw [hOut, hb_f]
-                  exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
-                · rw [hf_f, ← hargFrame]
-                  exact hf_p
+              obtain ⟨ρ, hρ, ⟨hi_b, ν_b, hinj_b, hsource_b⟩, hnamespace_b, hf_b, hv_b⟩ :=
+                hbodyResult
+              /- The body has genuinely executed from the actual prepared
+                 entry. Its result is represented by ν_b against the source
+                 outcome renamed by ρ, not by the old raw substEnv equality.
+                 Missing: namespace-aware output lookup/subtyping, cleanup and
+                 return restoration retaining caller support agreement. The
+                 raw widen_move_named_root_framed/return cleanup chain below
+                 the old preimage step cannot consume this mapped image. -/
+              sorry
 
 theorem call_frozen_induction_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -229,7 +306,17 @@ theorem call_frozen_induction_step
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops Out hty hf hc hi hv hbc
-  exact call_realization_step hD hbchk hLower rfl hty hf hc hi hv hbc
+  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  cases n with
+  | zero =>
+      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
+  | succ n =>
+      /- call_realization_step handles an exact raw checking input only.
+         The reviewed handler quantifies arbitrary injective ν and must retain
+         NamespaceResult ν protectedSymbols. arguments_sim_framed and the
+         raw output/restoration chain do not yet carry that physical agreement.
+         Applying the raw theorem with ν = id would change this obligation,
+         so the successor handler remains admitted without weakening it. -/
+      sorry
 
 end BorrowCheck.LLBCA.Call

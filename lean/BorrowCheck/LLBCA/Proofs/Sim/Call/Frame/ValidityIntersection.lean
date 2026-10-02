@@ -80,7 +80,6 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
     (hΓ : v.AllValidLifetimes Γ) (hΞ : v.AllValidLifetimes Ξ) :
     v.AllValidLifetimes (liveIntersection Γ Ξ) := by
   cases v with
-  | symbolic => trivial
   | ifThenElse s b child τ =>
       exact ⟨runtime_valid_intersection child hΓ.1 hΞ.1,
         bc_valid_intersection hΓ.2 hΞ.2⟩
@@ -118,7 +117,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
-  | lit l => trivial
+  | lit q l => trivial
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
       exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v

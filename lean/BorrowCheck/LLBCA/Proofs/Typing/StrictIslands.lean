@@ -50,7 +50,6 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | symbolic => trivial
       | ifThenElse s b v τ =>
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -102,7 +101,6 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intros; rename_i he hv ht ih h
       subst he
       exact ih h
-  case symbolic => intros; trivial
   case ifThenElse => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>

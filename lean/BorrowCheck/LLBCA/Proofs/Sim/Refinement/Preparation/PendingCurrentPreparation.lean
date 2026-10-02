@@ -33,6 +33,9 @@ theorem PlaceEval.sharedPreparationChild_adt
     (he : v.sharedPreparationChild = some (e, child)) :
     PlaceEval Γ Ω (pre ++ [e]) child Q .immut (.adt T n cons αs τs vs) π := by
   cases hp with
+  | ifThenElse hv hp =>
+      subst hv
+      simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | base hQ hv =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
@@ -253,7 +256,7 @@ theorem EnvRead.prepare_pending_current_constructor
     | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterVirtualBottom hv
     | cyclicMutLoan hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
-    | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
+    | enterActivatedResLoan hv | enterActivatedResBorrow hv | ifThenElse hv => cases hv
   have hrchild := hr.append (Read.resLoan rfl rfl (.base rfl rfl))
   obtain ⟨Ω', w, hprep, hr', hnew, hi, heq⟩ :=
     Call.prepare_shared_constructor_supported hinv hpc hrchild hT hc₀

@@ -10,12 +10,15 @@ def Value.snapshotChildMode : Value → Bool → Bool
   | .cyclicMutBorrow .., _ | .cyclicResLoan .., _ => true
   | _, hidden => hidden
 
-def Value.snapshotPathMode (v : Value) : PathElems → Bool → Bool
-  | [], hidden => hidden
-  | e :: P, hidden =>
-      match v.childAt e with
-      | none => hidden
-      | some child => child.snapshotPathMode P (v.snapshotChildMode hidden)
+def Value.snapshotPathMode (v : Value) : PathElems → Bool → Bool :=
+  fun P hidden =>
+    P.rec (motive := fun _ => Value → Bool → Bool)
+      (fun _ mode => mode)
+      (fun e _ next source mode =>
+        match source.childAt e with
+        | none => mode
+        | some child => next child (source.snapshotChildMode mode))
+      v hidden
 
 private theorem Value.snapshotChildMode_snapshot (v : Value)
     (bases : LoanId → BC.Value) (hidden mode : Bool) :
@@ -24,7 +27,7 @@ private theorem Value.snapshotChildMode_snapshot (v : Value)
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | bot | adt | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | symbolic | ifThenElse =>
+  | cyclicResLoan | cyclicResBorrow | ifThenElse =>
       simp only [Value.cyclicSnapshot, Value.snapshotChildMode]
 
 private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
@@ -39,7 +42,7 @@ private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode]
       | var | deref | bot | cycle | loan | field => cases hc
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | symbolic =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
       cases e with
       | var | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
   | var =>

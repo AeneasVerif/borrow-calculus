@@ -50,7 +50,6 @@ end
 
 @[simp] theorem Value.strictView_toBC (v : Value) : v.strictView.toBC = v.toBC := by
   cases v with
-  | symbolic => simp only [Value.strictView]
   | ifThenElse s b v τ =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
@@ -113,7 +112,6 @@ private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
 theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.strictView.AllValidLifetimes Γ := by
   cases v with
-  | symbolic => exact h
   | ifThenElse s b v τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
@@ -189,7 +187,6 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | symbolic => exact ⟨hw, fun Λ => .refl rfl⟩
       | ifThenElse s b v τ =>
           obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
           refine ⟨⟨hw', hw.2.1, ?_⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩

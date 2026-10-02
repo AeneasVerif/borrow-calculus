@@ -45,7 +45,7 @@ mutual
     ending may replace these annotations by compatible types. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.Frozen Γ
   | .tuple vs => Values.Frozen Γ vs
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -120,7 +120,6 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v τ => v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ
 
 def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop

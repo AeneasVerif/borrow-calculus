@@ -12,7 +12,6 @@ mutual
 theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
   cases v with
-  | symbolic => trivial
   | ifThenElse s b v τ => exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2⟩
   | lit => trivial
   | var name v =>
@@ -134,7 +133,6 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
     {v : Value} (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) :
     v.EndLifetimes D Ξ v := by
   cases v with
-  | symbolic => exact .symbolic rfl rfl
   | ifThenElse s b v τ =>
       exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.1)
         (bc_end_self hl.2)

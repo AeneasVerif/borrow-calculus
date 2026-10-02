@@ -214,7 +214,7 @@ end OperandSimulation
 
 theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : BC.Literal.Val}
-    (h : EvalOp D Δ Γ Ω op (.lit ⟨false, lv⟩) Ω')
+    (h : EvalOp D Δ Γ Ω op (.lit none ⟨false, lv⟩) Ω')
     (hcode : (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
       op_l.subst Program.eraseLifetimes)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :

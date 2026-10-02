@@ -65,7 +65,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
     w.toBC.shape = v.toBC.shape := by
   unfold CyclicRepr at h
   split at h
-  case h_1 => cases h; rfl
+  case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
   case h_2 => obtain ⟨rfl, hc⟩ := h; simp only [Value.toBC]
   case h_3 =>
       simp only [Value.toBC, BC.Value.shape, List.map_map, Function.comp_def,
@@ -131,14 +131,13 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       cases he
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
-  case h_23 => obtain ⟨rfl, rfl⟩ := h; rfl
-  case h_24 =>
+  case h_23 =>
       obtain ⟨rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC]
       split
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
       · simp only [BC.Value.shape]
-  case h_25 => cases h
+  case h_24 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}

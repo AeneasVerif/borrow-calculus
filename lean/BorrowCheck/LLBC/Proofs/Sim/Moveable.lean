@@ -32,11 +32,6 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       LLBC.Read w Pi (.shrBorrow ℓ P τ) →
       ∃ Q α₀ τ₀ α τ_s, Read v Q (.shrBorrow ℓ P α₀ τ₀ α τ_s) := by
   induction h with
-  | symbolic hv hw =>
-      intro Pi ℓ P τ hr
-      subst hw
-      have he := (target_read_leaf hr rfl).2
-      cases he
   | ifThenElse hv h ih =>
       intro Pi ℓ P τ hr
       subst hv
@@ -267,9 +262,8 @@ theorem Env.WellFormedAndLive.noSharedBorrowFor_emptyLoan
   exact hinv.no_sharedBorrow_for_emptyLoan hl hs
 
 private def moveShape (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v _ => moveShape D Δ Γ v
-  | .lit _ | .mutBorrow .. | .cyclicMutBorrow .. | .shrBorrow .. | .box _ => True
+  | .lit .. | .mutBorrow .. | .cyclicMutBorrow .. | .shrBorrow .. | .box _ => True
   | .resBorrow .. | .cyclicResBorrow .. => True
   | .resLoan .. | .cyclicResLoan .. => False
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => moveShape D Δ Γ v
@@ -321,7 +315,6 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
-  | symbolic hv => subst hv; simp only [moveShape]
   | ifThenElse hv hi ho =>
       subst hv
       simp only [moveShape]
@@ -427,8 +420,8 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) :
     wrapperSafe D Δ Γ v := by
   cases v with
-  | symbolic | ifThenElse => simp only [wrapperSafe]
-  | lit lv => simp only [wrapperSafe]
+  | ifThenElse => simp only [wrapperSafe]
+  | lit tag lv => simp only [wrapperSafe]
   | var a v =>
       simp only [wrapperSafe]
       obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc⟩ := hw
@@ -497,8 +490,8 @@ termination_by sizeOf v
 private theorem safe_of_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (h : moveShape D Δ Γ v) : wrapperSafe D Δ Γ v := by
   cases v with
-  | symbolic | ifThenElse => simp only [wrapperSafe]
-  | lit lv => simp only [wrapperSafe]
+  | ifThenElse => simp only [wrapperSafe]
+  | lit tag lv => simp only [wrapperSafe]
   | var a v =>
       simp only [moveShape] at h
       simp only [wrapperSafe]
@@ -669,7 +662,7 @@ private theorem write_safe {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact ih hn (hs _ (List.mem_of_getElem? hget))
 
 private def sourceLeaf : Value → Bool
-  | .lit _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .bot none _
+  | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .bot none _
   | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none => true
   | .resBorrow .. | .cyclicResBorrow .. => true
   | _ => false
@@ -1157,10 +1150,6 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
     (hπ : Ω.pathToLLBC π = some π_l) (he : ToLLBC D Δ v w)
     (hs : moveShape D Δ Γ v) : LLBC.Moveable Ω_l w := by
   cases v with
-  | symbolic s lv =>
-      rw [ToLLBC.cases_iff] at he
-      subst w
-      exact .lit rfl
   | ifThenElse s b child other =>
       rw [ToLLBC.cases_iff] at he
       simp only [moveShape] at hs
@@ -1172,7 +1161,7 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
         omega
       exact shape_moveable_bounded n (sizeOf child + 1) hΩ (Nat.lt_succ_self _)
         hf hEnv hr₀ hl₀ hπ₀ he hs
-  | lit lv =>
+  | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
       exact .lit rfl
@@ -1383,12 +1372,6 @@ private theorem moveable_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : En
       EnvRead Ω π v → LLBC.EnvRead Ω_l π_l w → Ω.pathToLLBC π = some π_l →
       ToLLBC D Δ v w → LLBC.Moveable Ω_l w := by
   induction hm with
-  | symbolic hv =>
-      intro Γ Ω_l π π_l w hf hEnv hr hl hπ he
-      subst hv
-      rw [ToLLBC.cases_iff] at he
-      subst w
-      exact .lit rfl
   | ifThenElse hv hm ih =>
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he
       subst hv
@@ -1804,8 +1787,8 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   rw [Mutable.eq_def]
   refine ⟨safe_of_wf hD hw hal, ?_⟩
   cases v with
-  | symbolic | ifThenElse => trivial
-  | lit lv => trivial
+  | ifThenElse => trivial
+  | lit tag lv => trivial
   | var a v => trivial
   | tuple vs =>
       intro u hm
@@ -1958,6 +1941,15 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hEnv : MutableEnv D Δ Γ Ω) (hp : PlaceEval Γ Ω π v P k v' π') :
     k = .mut → Mutable D Δ Γ v → Mutable D Δ Γ v' := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      intro hk hm
+      subst hv
+      /- The conditional PlaceEval rule descends into the actual payload, but
+      Mutable currently records no payload obligation for an ifThenElse value.
+      The IH needs Mutable D Δ Γ child; neither the wrapper hypothesis nor
+      MutableEnv supplies it without a read-origin premise. The maintained
+      invariant and theorem statement are left unchanged pending owner approval. -/
+      sorry
   | base hP hv =>
       intro hk hm
       subst hv
@@ -2039,9 +2031,8 @@ theorem MutableEnv.place {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | base hfind hl hp => exact Mutable.placeEval h hp rfl (h.root hl)
 
 def Copied : Value → Prop
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v _ => Copied v
-  | .lit _ | .shrBorrow .. => True
+  | .lit .. | .shrBorrow .. => True
   | .var _ v => Copied v
   | .tuple vs => ∀ v ∈ vs, Copied v
   | _ => False
@@ -2050,7 +2041,9 @@ termination_by v => sizeOf v
 theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') : Copied v' := by
   induction h with
-  | symbolic hv hv' => subst hv'; simp [Copied]
+  | literalValue hv hv' => subst hv'; simp [Copied]
+  | symbolicElim hv hv' hc ih => subst hv'; simp [Copied]
+  | ifThenElseSkip hv hc ih => exact ih
   | ifThenElse hv hv' hc halt ih =>
       subst hv'
       simpa only [Copied] using ih
@@ -2101,8 +2094,8 @@ theorem Copied.read {v u : Value} {P : PathElems} (h : Copied v) (hr : Read v P 
 
 theorem Copied.loanId {v : Value} (h : Copied v) : v.loanId = none := by
   cases v with
-  | symbolic | ifThenElse => rfl
-  | lit lv => rfl
+  | ifThenElse => rfl
+  | lit tag lv => rfl
   | var a v => rfl
   | tuple vs => rfl
   | mutLoan vis ℓ α₀ α τ ts => simp [Copied] at h
@@ -2129,12 +2122,12 @@ theorem Copied.no_cmb {v body : Value} {P : PathElems}
 
 theorem Copied.mutBorrowId {v : Value} (h : Copied v) : v.mutBorrowId = none := by
   cases v with
-  | symbolic | ifThenElse => rfl
+  | ifThenElse => rfl
   | mutBorrow ℓ α₀ α τ v | cyclicMutBorrow ℓ α tp tc v =>
       simp [Copied] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
       simp [Copied] at h
-  | lit lv | var a v | tuple vs | mutLoan vis ℓ α₀ α τ ts
+  | lit tag lv | var a v | tuple vs | mutLoan vis ℓ α₀ α τ ts
   | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
   | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | shrLoan vis ℓ α v
   | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov | box v
@@ -2143,12 +2136,11 @@ theorem Copied.mutBorrowId {v : Value} (h : Copied v) : v.mutBorrowId = none := 
 theorem Copied.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     (h : Copied v) : MoveShape D Δ Γ v := by
   cases v with
-  | symbolic s lv => simp [MoveShape, moveShape]
   | ifThenElse s b v alt =>
       simp only [Copied] at h
       simpa only [MoveShape, moveShape] using
         (Copied.shape (D := D) (Δ := Δ) (Γ := Γ) h)
-  | lit lv => simp [MoveShape, moveShape]
+  | lit tag lv => simp [MoveShape, moveShape]
   | var a v =>
       simp only [Copied] at h
       simpa only [MoveShape, moveShape] using (Copied.shape (D := D) (Δ := Δ) (Γ := Γ) h)
@@ -2179,8 +2171,8 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
   rw [Mutable.eq_def]
   refine ⟨safe_of_shape h.shape, ?_⟩
   cases v with
-  | symbolic | ifThenElse => trivial
-  | lit lv => trivial
+  | ifThenElse => trivial
+  | lit tag lv => trivial
   | var a v => trivial
   | tuple vs =>
       simp only [Copied] at h
@@ -2203,7 +2195,7 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
       simp [Copied] at h
 termination_by sizeOf v
 
-theorem copied_lit (lv : Literal) : Copied (.lit lv) := by simp [Copied]
+theorem copied_lit (lv : Literal) : Copied (.lit none lv) := by simp [Copied]
 
 theorem copied_shrBorrow (ℓ : LoanId) (P : Projs) (α₀ : Lifetime) (τ₀ : BC.Value)
     (α : Option Lifetime) (τ : BC.Value) : Copied (.shrBorrow ℓ P α₀ τ₀ α τ) := by
@@ -2223,11 +2215,16 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ P β₀ σ₀ β σ) := by
   induction hc with
-  | lit hv hv' | symbolic hv hv' =>
+  | lit hv hv' | literalValue hv hv' | symbolicElim hv hv' =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv'
       have he := (read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       cases he
+  | ifThenElseSkip hv hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
+      exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb⟩
   | ifThenElse hv hv' hc ho ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'

@@ -168,7 +168,7 @@ theorem Value.no_opaque_observation
       | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
   cases v with
-  | symbolic | ifThenElse => trivial
+  | ifThenElse => trivial
   | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       cases res with

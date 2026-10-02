@@ -88,7 +88,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Α Λ source target s lv hs ht Α' hΑ
     exact .symbolicElim hs ht
   case symbolicSubtype =>
-    intro Α Λ source target s lv lv' hs ht hi ih Α' hΑ
+    intro Α Λ source target s vis lv lv' hs ht hi ih Α' hΑ
     exact .symbolicSubtype hs ht (ih Α' hΑ)
   case ifThenElse =>
     intro Α Λ source target v v' s b τ τ' hs ht hi hb ih Α' hΑ
@@ -96,7 +96,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElseElim =>
     intro Α Λ source v target s b τ hs hi hb ih Α' hΑ
     exact .ifThenElseElim hs (ih Α' hΑ) (hb.mono_alpha hΑ)
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf Α' hΑ
@@ -345,17 +345,20 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ := by
-  /- TODO(SubtypeSteps.sharedSubtype_true): a single Symbolic-Elim step sends
-  symbolic ⟨0⟩ ⟨false, bool true⟩ to lit ⟨false, bool true⟩. In D.empty the
-  source is well formed at ∅ in either mode and has view symbolic ⟨0⟩ bool;
-  the target literal has no such shared view. Existential WF indices do not
-  preserve the required physical symbol. The former proof used the already
-  admitted SharedSubtypeVT.subtype; retain this false statement explicitly
-  rather than presenting that dependency as a proof. -/
+  /- TODO(SubtypeSteps.sharedSubtype_true): the reviewed Symbolic-Elim now
+  preserves the physical symbol at hidden visibility, so the former symbol-loss
+  obstruction is gone. Literal-Value still weakens `.lit none ⟨true, lit⟩` to
+  `.lit none ⟨false, lit⟩`. SharedSubtype-Literal observes `payload.toBC`:
+  the source admits the singleton `.lit (.val lit)`, whereas the target exposes
+  only `lit.ty`. BC shared subtyping widens singleton literals to scalar types,
+  not conversely. Existential WF indices cannot restore that singleton view.
+  SymbolicSubtype can lift the same payload weakening under either visibility.
+  Retain this historical direct admission without changing the shared-literal
+  policy or hiding the obligation behind another admitted theorem. -/
   sorry
 
 /-- Shared-view chain preservation obligation; inherits the documented
-    symbolic-elimination blocker of `sharedSubtype_true`. -/
+    literal-transparency blocker of `sharedSubtype_true`. -/
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {allowDead : Bool}
     (hD : D.WellFormed)
@@ -373,6 +376,9 @@ theorem PlaceEval.rebase
     (ρ : Path) :
     ∃ ρ', PlaceEval Γ Ω ρ v P k v' ρ' := by
   induction h generalizing ρ with
+  | ifThenElse hv hi ih =>
+      obtain ⟨ρ', hi'⟩ := ih (ρ ++ [PathElem.ifThenElse])
+      exact ⟨ρ', .ifThenElse hv hi'⟩
   | enterReservedLoan hv hk hi ih =>
       obtain ⟨ρ', hi'⟩ := ih (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterReservedLoan hv hk hi'⟩
@@ -447,6 +453,9 @@ theorem PlaceEval.outputEnvRead
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -814,7 +823,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Q ℓ P α₀ τ₀ β τ hr
     obtain ⟨Q₀, α, τ', hr₀, hb, hl, hs⟩ := (ih hw.1).read hr
     exact ⟨.ifThenElse :: Q₀, α, τ', .ifThenElse rfl rfl hr₀, hb, hl, hs⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf hwfS
@@ -1618,7 +1627,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', vis', β, c', hr', hb, hl, hs⟩ := ih.read hi hu
     exact ⟨Q', vis', β, c', hr', hb, hl, hs⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
@@ -2332,7 +2341,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
-    | fieldTuple hv | fieldAdt hv => cases hv
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case symbolicElim =>
     intro Α Λ source target s lv hs ht
     subst hs; subst ht
@@ -2346,9 +2355,9 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
-    | fieldTuple hv | fieldAdt hv => cases hv
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case symbolicSubtype =>
-    intro Α Λ source target s lv lv' hs ht hi ih
+    intro Α Λ source target s vis lv lv' hs ht hi ih
     subst hs; subst ht
     constructor
     intro π π_out P capa out he hcap pre'
@@ -2360,7 +2369,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
-    | fieldTuple hv | fieldAdt hv => cases hv
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case ifThenElse =>
     intro Α Λ source target v v' s b τ τ' hs ht hi hb ih
     subst hs; subst ht
@@ -2370,6 +2379,10 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | base hP ho =>
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl, .step (.ifThenElse rfl rfl hi hb)⟩
+    | ifThenElse hv he =>
+        cases hv
+        obtain ⟨out', π', he', ht⟩ := ih.eval he hcap (pre' ++ [PathElem.ifThenElse])
+        exact ⟨out', π', .ifThenElse rfl he', ht⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
@@ -2384,12 +2397,15 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | base hP ho =>
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl, .step (.ifThenElseElim rfl hi hb)⟩
+    | ifThenElse hv he =>
+        cases hv
+        exact ih.eval he hcap pre'
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv => cases hv
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
@@ -2409,7 +2425,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterActivatedResLoan hv
-    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | ifThenElse hv => cases hv
   case resBorrow =>
     intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hres
     subst hs; subst ht
@@ -2424,7 +2441,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
-    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | ifThenElse hv => cases hv
   case cyclicResLoan =>
     intro Α Λ source target c vis vis' ℓ β₀ β β' f ts ts' hs ht hb hp hseq hd
     subst hs; subst ht
@@ -2439,7 +2457,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
-    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | ifThenElse hv => cases hv
   case cyclicResBorrow =>
     intro Α Λ source target ℓ β₀ β β' f f' p ts ts' hs ht hb hp hf hseq
     subst hs; subst ht
@@ -2457,7 +2476,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
-    | enterActivatedResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoan =>
     intro Α Λ source target l l' α α' β β' p p' c c' f f' hs ht hb hd hl hty ih
     subst hs; subst ht
@@ -2475,7 +2494,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
-    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | ifThenElse hv => cases hv
   case activatedResBorrow =>
     intro Α Λ source target b b' α α' β β' p p' f f' hs ht hb hl hty ih
     subst hs; subst ht
@@ -2493,7 +2513,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
-    | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoanLeft =>
     intro Α Λ source target l α β p c f hs hf hd hl he ih
     subst hs
@@ -2510,7 +2530,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
-    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | ifThenElse hv => cases hv
   case activatedResBorrowLeft =>
     intro Α Λ source target b α β p f hs hd hl he ih
     subst hs
@@ -2527,7 +2548,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
-    | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+    | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   case activatedResLoanRight =>
     intro Α Λ source target α β p c f ht hd hpc hcf hs
     subst ht
@@ -2602,7 +2623,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case deadMutBorrow =>
     intro Α Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -2637,7 +2658,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case shrBorrow =>
     intro Α Λ source target ℓ P_b α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -2670,7 +2691,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case deadShrBorrow =>
     intro Α Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -2705,7 +2726,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case mutLoan =>
     intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead
@@ -2734,7 +2755,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case virtualMutLoan =>
     intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
@@ -2770,7 +2791,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case fakeMutLoan =>
     intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -2804,7 +2825,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case virtualMutLoanDeadLeft =>
     intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
@@ -2874,7 +2895,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case fakeMutLoanDeadLeft =>
     intro Α Λ source target inner α hsource hdead hinner ih
     constructor
@@ -2903,7 +2924,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case shrLoan =>
     intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget hle hguard hinner ih
@@ -2937,7 +2958,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case shrLoanDeadLeft =>
     intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih
@@ -2967,7 +2988,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case box =>
     intro Α Λ source target inner inner'
       hsource htarget hinner ih
@@ -3000,7 +3021,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case tuple =>
     intro Α Λ source target vs vs' hsource htarget hlen
       hcomponents ih
@@ -3041,7 +3062,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
       hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
@@ -3082,7 +3103,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case bot =>
     intro Α Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _
@@ -3122,7 +3143,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case botBotValue =>
     intro Α Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -3158,7 +3179,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterFakeMutLoan hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
   case mutBorrowDeadRight =>
     intro Α Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -3245,7 +3266,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
     | enterFakeMutLoan hv _ => simp at hv
-    | cyclicMutLoan hv _ _ => simp at hv
+    | ifThenElse hv _ | cyclicMutLoan hv _ _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv _ _ _ => simp at hv
@@ -3272,6 +3293,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst_vars
         exact ⟨out, π_out,
           .cyclicMutLoan rfl hread_b hinner, .refl⟩
+    | ifThenElse hv _ => cases hv
     | derefBox hv _ _ => simp at hv
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -3468,7 +3490,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     intro Q Q' vis vis' ℓ α α' c c' hr hr'
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
   case symbolicSubtype =>
-    intro Α Λ source target s lv lv' hs ht hi ih hu
+    intro Α Λ source target s vis lv lv' hs ht hi ih hu
     subst ht
     intro Q Q' vis vis' ℓ α α' c c' hr hr'
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
@@ -3480,7 +3502,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     intro Α Λ source v target s b τ hs hi hb ih hu
     subst hs
     exact ih (hu.physicalChild (e := .ifThenElse) rfl)
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf hu

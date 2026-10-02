@@ -86,6 +86,16 @@ theorem PlaceEval.sharedCorePrefix
     (hr : EnvRead Ω pre v) :
     BC.SharedCorePrefix D Δ.toBC Γ v.sharedCore out.sharedCore := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      subst hv
+      have hread := hr.append (.ifThenElse rfl rfl (.base rfl rfl))
+      have hprefix := ih hP hread
+      /- The available prefix follows the actual payload, while sharedCore
+      retains the conditional. SharedCorePrefix.shared would require a
+      shared subtype from the payload core into the conditional core; the
+      conditional elimination rule has the opposite direction and requires
+      both alternatives. No conditional-prefix rule is assumed here. -/
+      sorry
   | base hQ hv =>
       subst hv
       exact .refl rfl

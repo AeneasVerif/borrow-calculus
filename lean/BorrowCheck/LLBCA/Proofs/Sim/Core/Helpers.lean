@@ -12,8 +12,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
-private theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
-    (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
+private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
+    {projs : PathElems} {r : Value}
+    (h : Read (.lit q lv) projs r) : projs = [] ∧ r = .lit q lv := by
   cases h with
   | base hp he => exact ⟨hp, he⟩
   | var he0 _ _ => simp at he0
@@ -131,7 +132,7 @@ private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
 
 /-- Insert a locally well-formed, live, loan-free value whose physical symbolic
     reads originate in the source environment with the same identifier and full
-    literal, and whose physical conditional reads originate there with the same
+    literal and visibility, and whose physical conditional reads originate there with the same
     guard and Boolean bit (not necessarily the same payload or alternative).
     Loan-freedom transports ownership through the tail; the two provenance
     premises separately preserve internal and cross-environment agreement. -/
@@ -139,14 +140,14 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = [])
     (hwt : Value.WellFormed D Δ Γ ∅ v0)
     (hal : Value.AllValidLifetimes Γ v0)
-    (hsymbols : ∀ {P s lv}, Read v0 P (.symbolic s lv) →
-      ∃ π, EnvRead Ω π (.symbolic s lv))
+    (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
+      ∃ π, EnvRead Ω π (.lit (some (s, vis)) lv))
     (hconditionals : ∀ {P s b v τ}, Read v0 P (.ifThenElse s b v τ) →
       ∃ π v' τ', EnvRead Ω π (.ifThenElse s b v' τ')) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
-  have symbols : ∀ {π s lv}, EnvRead (Env.consAnon v0 Ω) π (.symbolic s lv) →
-      ∃ ρ, EnvRead Ω ρ (.symbolic s lv) := by
-    rintro ⟨i, P⟩ s lv hr
+  have symbols : ∀ {π s vis lv}, EnvRead (Env.consAnon v0 Ω) π (.lit (some (s, vis)) lv) →
+      ∃ ρ, EnvRead Ω ρ (.lit (some (s, vis)) lv) := by
+    rintro ⟨i, P⟩ s vis lv hr
     cases i with
     | zero => exact hsymbols (consAnon_envRead_zero.mp hr)
     | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hr⟩
@@ -187,7 +188,11 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
       symbolicConditionalAgreement := fun hr hr' => by
         obtain ⟨ρ, hs⟩ := symbols hr
         obtain ⟨ρ', v', τ', hs'⟩ := conditionals hr'
-        exact hwf.symbolicConditionalAgreement hs hs' }
+        exact hwf.symbolicConditionalAgreement hs hs'
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨ρ, v, τ, hs⟩ := conditionals hr
+        obtain ⟨ρ', v', τ', hs'⟩ := conditionals hr'
+        exact hwf.conditionalAgreement hs hs' }
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -340,7 +345,9 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       symbolicAgreement := fun hr hr' =>
         hwf.symbolicAgreement (consAnon_envRead_succ.mpr hr) (consAnon_envRead_succ.mpr hr')
       symbolicConditionalAgreement := fun hr hr' =>
-        hwf.symbolicConditionalAgreement (consAnon_envRead_succ.mpr hr) (consAnon_envRead_succ.mpr hr') }
+        hwf.symbolicConditionalAgreement (consAnon_envRead_succ.mpr hr) (consAnon_envRead_succ.mpr hr')
+      conditionalAgreement := fun hr hr' =>
+        hwf.conditionalAgreement (consAnon_envRead_succ.mpr hr) (consAnon_envRead_succ.mpr hr') }
   · intro p hp
     exact hwf.bindingsWf p (by
       simp only [Env.bindings_consAnon, List.mem_cons]
@@ -540,7 +547,11 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       symbolicConditionalAgreement := fun hr hr' => by
         obtain ⟨π, hπ, hr₀⟩ := boxShift_read_input hr (by intro w he; cases he)
         obtain ⟨π', hπ', hr₁⟩ := boxShift_read_input hr' (by intro w he; cases he)
-        exact hwf.symbolicConditionalAgreement hr₀ hr₁ }
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨π, hπ, hr₀⟩ := boxShift_read_input hr (by intro w he; cases he)
+        obtain ⟨π', hπ', hr₁⟩ := boxShift_read_input hr' (by intro w he; cases he)
+        exact hwf.conditionalAgreement hr₀ hr₁ }
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -628,6 +639,11 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
   | base hP hv =>
       intro ρ hρ
       exact ⟨ρ, hρ, PlaceEval.base hP hv⟩
+  | ifThenElse hv hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.ifThenElse]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.ifThenElse hv hpe⟩
   | derefBox hv hP _ ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
@@ -767,7 +783,9 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       symbolicAgreement := fun hr hr' =>
         hwf.symbolicAgreement (boxShift_read_output hr) (boxShift_read_output hr')
       symbolicConditionalAgreement := fun hr hr' =>
-        hwf.symbolicConditionalAgreement (boxShift_read_output hr) (boxShift_read_output hr') }
+        hwf.symbolicConditionalAgreement (boxShift_read_output hr) (boxShift_read_output hr')
+      conditionalAgreement := fun hr hr' =>
+        hwf.conditionalAgreement (boxShift_read_output hr) (boxShift_read_output hr') }
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -976,7 +994,11 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       symbolicConditionalAgreement := fun hr hr' => by
         obtain ⟨π, hπ, hr₀⟩ := varShift_read_input hr (by intro name inner he; cases he)
         obtain ⟨π', hπ', hr₁⟩ := varShift_read_input hr' (by intro name inner he; cases he)
-        exact hwf.symbolicConditionalAgreement hr₀ hr₁ }
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨π, hπ, hr₀⟩ := varShift_read_input hr (by intro name inner he; cases he)
+        obtain ⟨π', hπ', hr₁⟩ := varShift_read_input hr' (by intro name inner he; cases he)
+        exact hwf.conditionalAgreement hr₀ hr₁ }
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp

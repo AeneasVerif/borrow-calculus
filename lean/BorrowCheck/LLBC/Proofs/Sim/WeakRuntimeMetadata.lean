@@ -35,7 +35,7 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | symbolic | ifThenElse => rfl
+  | ifThenElse => rfl
 
 theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) := by
   cases v with
@@ -45,7 +45,7 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | symbolic | ifThenElse => rfl
+  | ifThenElse => rfl
 
 theorem mutLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
     (h : loan v = some (0, ℓ, s)) :
@@ -174,7 +174,7 @@ theorem of_reservedDescriptor {v : Value} {d : ReservedDescriptor}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | activatedResBorrow | activatedResLoan | box | adt | bot
-  | symbolic | ifThenElse => cases h
+  | ifThenElse => cases h
 
 theorem reserved_transport {v : Value} {d e : ReservedDescriptor}
     (hv : v.reservedDescriptor = some d)

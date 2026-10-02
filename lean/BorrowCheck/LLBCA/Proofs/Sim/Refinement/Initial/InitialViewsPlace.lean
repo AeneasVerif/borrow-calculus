@@ -58,11 +58,11 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_19 =>
       cases h
       cases v with
-      | resBorrow | cyclicResBorrow | symbolic => rfl
+      | resBorrow | cyclicResBorrow => rfl
       | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
       | activatedResLoan α p τ β f c | activatedResBorrow α p β f c =>
           exact ⟨_, rfl, InitialViews.refl c⟩
-      | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs => rfl
+      | lit q l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs => rfl
       | var x c | box c | mutBorrow ℓ α₀ α τ c | cyclicMutBorrow ℓ α τ_p τ_c c
       | virtualMutLoan α₀ α c τ_f τs | fakeMutLoan α c | shrLoan vis ℓ α c =>
           exact ⟨_, rfl, InitialViews.refl _⟩
@@ -120,7 +120,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   case h_19 =>
       cases h
       cases v with
-      | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | symbolic => rfl
+      | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => rfl
       | var x c | box c | mutBorrow ℓ a₀ α p c | cyclicMutBorrow ℓ α p t c
       | virtualMutLoan a₀ α c f ts | fakeMutLoan α c | shrLoan vis ℓ α c
       | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
@@ -185,6 +185,11 @@ theorem Env.InitialViews.placeEval
   | base hp hv =>
       subst_vars
       exact ⟨w, .base rfl rfl, hrel⟩
+  | ifThenElse hv hi ih =>
+      subst hv
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .ifThenElse rfl he, ho⟩
   | derefBox hv hp hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert

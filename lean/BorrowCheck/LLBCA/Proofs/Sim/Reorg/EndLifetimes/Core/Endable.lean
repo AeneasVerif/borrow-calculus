@@ -147,9 +147,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
     | succ n ih =>
         intro v Α allowDead hsize hwf hfrozen
         cases v with
-        | lit _ =>
-            simp only [Value.Endable]
-        | symbolic =>
+        | lit =>
             simp only [Value.Endable]
         | ifThenElse s b inner τ =>
             simp only [Value.Endable]
@@ -340,8 +338,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | lit lv => simp only [Value.Endable]
-      | symbolic => simp only [Value.Endable]
+      | lit => simp only [Value.Endable]
       | ifThenElse s b inner τ =>
           simp only [Value.Endable]
           have hsz : sizeOf inner < n := by
@@ -495,10 +492,14 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
     | succ n ih =>
         intro v Α hsize hwf hend
         cases v with
-        | lit lv =>
-            simp only [Value.toBC, BC.Value.Endable]
-        | symbolic =>
-            simp only [Value.toBC, BC.Value.Endable]
+        | lit q lv =>
+            cases q with
+            | none => simp only [Value.toBC, BC.Value.Endable]
+            | some tag =>
+                rcases tag with ⟨s, vis⟩
+                cases vis with
+                | false => simp only [Value.toBC, BC.Value.Endable]
+                | true => simp only [Value.toBC, BC.Value.Endable]
         | ifThenElse s b inner τ =>
             simp only [Value.Endable] at hend
             have hi := ih (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)

@@ -14,8 +14,7 @@ mutual
     can clear are omitted by hard cleanup. Embedded BC metadata is normalized
     separately. -/
 def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
-  | .lit _ => []
-  | .symbolic _ _ => []
+  | .lit _ _ => []
   | .ifThenElse _ _ v _ => v.endingLifetimes hard
   | .var _ v => v.endingLifetimes hard
   | .tuple vs => Values.endingLifetimes hard vs
@@ -65,8 +64,7 @@ noncomputable def Values.hardCountIn (Γ : BC.LftCtx) : List Value → Nat
 
 mutual
 def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
-  | .symbolic _ _ => True
+  | .lit _ _ => True
   | .ifThenElse _ _ v _ => v.NoHardPendingIn Γ
   | .var _ v => v.NoHardPendingIn Γ
   | .tuple vs => Values.NoHardPendingIn Γ vs
@@ -128,7 +126,6 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
   | h n ih =>
       cases v with
       | lit => rfl
-      | symbolic => rfl
       | ifThenElse s b w τ =>
           exact ih (sizeOf w) (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega) w rfl
       | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
@@ -308,7 +305,7 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
       | resBorrow | cyclicResBorrow =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
             or_imp, forall_and, optional_eq_all_live]
-      | lit | symbolic =>
+      | lit =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
       | ifThenElse s b w τ =>
           simpa only [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes] using
@@ -454,8 +451,7 @@ private theorem option_countP_dead (Γ : BC.LftCtx) (α : Option Lifetime) :
 open Classical in
 theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
     v.hardCountIn Γ = match v with
-      | .lit _ => 0
-      | .symbolic _ _ => 0
+      | .lit _ _ => 0
       | .ifThenElse _ _ w _ => w.hardCountIn Γ
       | .var _ w => w.hardCountIn Γ
       | .tuple vs => Values.hardCountIn Γ vs
@@ -498,7 +494,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
         Nat.add_comm, Nat.add_assoc]
-  | lit | symbolic | ifThenElse => rfl
+  | lit | ifThenElse => rfl
   | var => rfl
   | tuple vs => exact (Values.hardCountIn_eq_countP Γ vs).symm
   | mutLoan =>
@@ -533,11 +529,11 @@ section HardCountEquations
 open Classical
 
 @[simp] theorem Value.hardCountIn_lit :
-    (Value.lit lv).hardCountIn Γ = 0 :=
+    (Value.lit q lv).hardCountIn Γ = 0 :=
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_symbolic :
-    (Value.symbolic s lv).hardCountIn Γ = 0 :=
+    (Value.lit (some (s, vis)) lv).hardCountIn Γ = 0 :=
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_ifThenElse :

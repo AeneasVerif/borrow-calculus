@@ -183,7 +183,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
       exact scope_substLifetimes _ _
   | endLifetimes hc he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
-  | freshSymbolic hf hp hw hg => exact scope_write hw
+  | freshSymbolic hf hp hq hw hg => exact scope_write hw
   | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
   | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
 
@@ -325,8 +325,8 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
   | shrBorrowBorrow he hp hr hl hg hpe hs hv ho => rfl
   | shrBorrowLoan he hp hl hg hpe hs hv ho => rfl
-  | boolNeg he hop hv => exact scope_op hop
-  | u32Add he h₁ h₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | boolNeg he hop ht hv => exact scope_op hop
+  | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
 
 private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω)) :
@@ -410,7 +410,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact scope_block heval hout
   | switchFallback hs hop hb heval =>
       exact scope_block heval hout
-  | switchSymbolic hs hbc hp hl hv hr heval =>
+  | switchSymbolic hs hbc hp hr heval =>
       split at heval
       case isTrue hc =>
           exact (scope_block heval hout).trans

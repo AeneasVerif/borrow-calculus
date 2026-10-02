@@ -597,7 +597,15 @@
 
 #let ttuple(ts) = $\(#ts\)$
 
-#let avlit(lv) = $#lv$
+#let avlit(value, ..rest) = {
+  let args = rest.pos()
+  assert(args.len() <= 1, message: "avlit expects a literal or a tag and payload")
+  if args.len() == 0 {
+    $#value$
+  } else {
+    $#kw("Lit") thin #value thin #args.at(0)$
+  }
+}
 
 #let lvbool(b) = $#b$
 
@@ -664,7 +672,10 @@
 
 #let avbox(v) = $#kw("Box") #v$
 
-#let avliteral(transparent, v) = $#kw("Literal") thin #transparent thin #v$
+#let avliteral(transparent, v, symbol: none) = {
+  let tag = if symbol == none { $#kw("none")$ } else { symbol }
+  avlit(tag, $(#transparent, #v)$)
+}
 #let avite(s, b, v, t) = $sans("if") thin #s : #b thin (#v, #t)$
 
 #let avcons(v) = $#kw("Cons") (#v)$

@@ -61,9 +61,10 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List BC.Lifetime}
   exact .callOutOfFuel rfl rfl rfl
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
+    {q : Option (SymbolId × Bool)}
     {b : BC.Block} {i : Nat} {branches : List (BC.Literal.Val × BC.Block)}
     {fallback : Option BC.Block} (he : s = .switch p branches fallback)
-    (hp : Place Γ Ω p .immut (.lit lv) π)
+    (hp : Place Γ Ω p .immut (.lit q lv) π)
     (hb : branches[i]? = some (lv.lit, b))
     (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
@@ -81,9 +82,10 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
     rfl
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
+    {q : Option (SymbolId × Bool)}
     {b : BC.Block} {branches : List (BC.Literal.Val × BC.Block)}
     (he : s = .switch p branches (some b))
-    (hp : Place Γ Ω p .immut (.lit lv) π)
+    (hp : Place Γ Ω p .immut (.lit q lv) π)
     (hn : ∀ br ∈ branches, br.1 ≠ lv.lit)
     (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by

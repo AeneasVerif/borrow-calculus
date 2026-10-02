@@ -134,7 +134,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       simp only [Value.noLifetimeFor] at hno
       obtain ⟨hwc, hwf, hts⟩ := hweak
       exact ⟨ih hwc hno.2.2, weak_sequence_end hD hf hlen hs hwf hts⟩
-  | lit hv hw | symbolic hv hw =>
+  | lit hv hw =>
       intro hweak hno
       subst hv; subst hw
       trivial
@@ -326,7 +326,7 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
       cases e with
       | loan => exact .some he
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt]
-  | lit hv hw | symbolic hv hw | mutLoan hv hw | cyclicMutLoan hv hw | shrBorrow hv hw
+  | lit hv hw | mutLoan hv hw | cyclicMutLoan hv hw | shrBorrow hv hw
   | deadMutBorrowNone hv hw | deadShrBorrowNone hv hw | botNone hv hw =>
       subst hv; subst hw
       simp [Value.childAt]
@@ -414,7 +414,7 @@ theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
     v.loanId = w.loanId ∧ v.mutBorrowId = w.mutBorrowId := by
   cases h with
-  | lit hv hw | symbolic hv hw | ifThenElse hv hw
+  | lit hv hw | ifThenElse hv hw
   | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
   | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
@@ -443,7 +443,7 @@ theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | mutBorrow hv hw hp he => subst hv; exact ⟨_, _, hw, hp, he⟩
   | cyclicMutLoan hv hw hf hlen hts => subst hv; exact ⟨_, _, hw, hf⟩
   | cyclicMutBorrow hv hw hp hc he => subst hv; exact ⟨_, _, _, hw, he⟩
-  | lit hv hw | symbolic hv hw | ifThenElse hv hw
+  | lit hv hw | ifThenElse hv hw
   | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw | cons hv hw
@@ -469,7 +469,7 @@ theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | mutBorrow hv hw hp he => subst hw; exact ⟨_, _, hv, hp, he⟩
   | cyclicMutLoan hv hw hf hlen hts => subst hw; exact ⟨_, _, hv, hf⟩
   | cyclicMutBorrow hv hw hp hc he => subst hw; exact ⟨_, _, _, hv, he⟩
-  | lit hv hw | symbolic hv hw | ifThenElse hv hw
+  | lit hv hw | ifThenElse hv hw
   | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw | cons hv hw
@@ -488,7 +488,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : B
   cases h with
   | cyclicResBorrow hv hw => subst hv; exact ⟨_, _, _, hw⟩
   | cyclicResLoan hv hw => subst hv; exact ⟨_, _, _, hw⟩
-  | lit hv hw | symbolic hv hw | ifThenElse hv hw
+  | lit hv hw | ifThenElse hv hw
   | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
   | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
@@ -508,7 +508,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {�
   cases h with
   | cyclicResBorrow hv hw => subst hw; exact ⟨_, _, _, hv⟩
   | cyclicResLoan hv hw => subst hw; exact ⟨_, _, _, hv⟩
-  | lit hv hw | symbolic hv hw | ifThenElse hv hw
+  | lit hv hw | ifThenElse hv hw
   | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
   | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
@@ -634,7 +634,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.2.2.2.1
             have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.2.1
             exact hfl.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hfb)
-        | lit hv ht | symbolic hv ht | ifThenElse hv ht
+        | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
         | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
         | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
@@ -642,7 +642,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
         | activatedResBorrow hv ht | cyclicResBorrow hv ht | resLoan hv ht
         | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
-    | lit hv ht | symbolic hv ht | ifThenElse hv ht
+    | lit hv ht | ifThenElse hv ht
     | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
     | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
     | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
@@ -664,7 +664,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.1
             have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.1
             exact hfl.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hfb)
-        | lit hv ht | symbolic hv ht | ifThenElse hv ht
+        | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
         | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
         | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
@@ -672,7 +672,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
         | resBorrow hv ht | activatedResBorrow hv ht | resLoan hv ht
         | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
-    | lit hv ht | symbolic hv ht | ifThenElse hv ht
+    | lit hv ht | ifThenElse hv ht
     | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
     | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
     | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht

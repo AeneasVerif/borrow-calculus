@@ -93,20 +93,6 @@ private theorem repr_literal_compat {D : BC.DeclCtx} {lit : BC.Literal.Val}
       | false => exact .literalValue rfl rfl
       | true => exact .refl rfl
 
-private theorem repr_literal_image {D : BC.DeclCtx} {lv lv' : Literal}
-    (h : EqModComp D (.lit lv) (.lit lv')) :
-    BC.Compat D (.lit lv.toBC) (.lit lv'.toBC) := by
-  cases h with
-  | lit hv hw =>
-      cases hv
-      cases hw
-      exact repr_literal_compat
-  | var hv | tuple hv | box hv | mutLoan hv | mutBorrow hv
-  | deadMutBorrow hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
-  | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
-  | activatedResBorrow hv | cyclicResBorrow hv | resLoan hv | activatedResLoan hv
-  | cyclicResLoan hv | adt hv | bot hv | symbolic hv | ifThenElse hv => cases hv
-
 mutual
 
 theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -114,17 +100,24 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : v.WeakWellFormed D Δ) :
     w.WeakWellFormed D Δ ∧ BC.Compat D v.toBC w.toBC := by
   cases h with
-  | @lit v w transparent transparent' lit hv hw' =>
+  | @lit v w q transparent transparent' lit hv hw' =>
       subst v; subst w
-      simp only [Value.toBC]
-      exact ⟨trivial, repr_literal_compat (transparent := transparent)
-        (transparent' := transparent') (lit := lit)⟩
-  | symbolic hv hw' hr =>
-      subst v; subst w
-      have hc := repr_literal_image hr
-      simp only [Value.toBC]
-      exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
-        (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+      have hc := repr_literal_compat (D := D) (transparent := transparent)
+        (transparent' := transparent') (lit := lit)
+      cases q with
+      | none =>
+          simp only [Value.toBC]
+          exact ⟨trivial, hc⟩
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact ⟨trivial, hc⟩
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
+                (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
   | @ifThenElse v w inner inner' s b τ τ' hv hw' hr hc =>
       subst v; subst w
       obtain ⟨hinner, hchild⟩ := hr.weak_compat hD hw.1

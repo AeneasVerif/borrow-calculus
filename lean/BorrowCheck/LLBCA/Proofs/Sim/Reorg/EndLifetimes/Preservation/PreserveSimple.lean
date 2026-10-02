@@ -281,7 +281,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
+        | ifThenElse hv => cases hv
         | activatedResLoan hv hm hi =>
             cases hv
             exact .activatedResLoan rfl (bcForgettable_normalize_reservedLoan hm) hi
@@ -321,7 +321,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
+        | ifThenElse hv => cases hv
         | activatedResBorrow hv hm hi =>
             cases hv
             exact .activatedResBorrow rfl (bcForgettable_normalize_reservedBorrow hm) hi
@@ -355,7 +355,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
+        | ifThenElse hv => cases hv
         | resLoan hv ht hc hl =>
             cases hv
             rw [BC.LftCtx.kill_eq_of_dead hd] at ht
@@ -396,7 +396,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
+        | ifThenElse hv => cases hv
         | resBorrow hv hb =>
             cases hv
             apply Forgettable.resBorrow rfl
@@ -433,7 +433,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
       · intro Α inside hf
         cases hf with
-        | symbolic hv | ifThenElse hv => cases hv
+        | ifThenElse hv => cases hv
         | cyclicResBorrow hv hb =>
             cases hv
             apply Forgettable.cyclicResBorrow rfl

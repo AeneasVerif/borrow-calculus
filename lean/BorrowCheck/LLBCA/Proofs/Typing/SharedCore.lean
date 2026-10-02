@@ -10,7 +10,8 @@ namespace BorrowCheck.LLBCA
     with transparent retained values and actual constructor information.
     Symbolic identities and conditional guards/bits/alternatives are retained. -/
 def Value.sharedCore : Value → BC.Value
-  | .lit l => .lit l.toBC
+  | .lit none l => .lit l.toBC
+  | .lit (some (s, _)) l => .symbolic s l.toBC
   | .var a _ => .var a
   | .tuple vs => .tuple (vs.map Value.sharedCore)
   | .box c => .box c.sharedCore
@@ -31,7 +32,6 @@ def Value.sharedCore : Value → BC.Value
   | .adt T n _ _ args vs => .cons T n args (vs.map Value.sharedCore)
   | .bot none τ => .bot τ
   | .bot (some c) _ => c.sharedCore
-  | .symbolic s l => .symbolic s l.toBC
   | .ifThenElse s b c τ =>
       if b then .ifThenElse s c.sharedCore τ else .ifThenElse s τ c.sharedCore
 termination_by v => sizeOf v
@@ -41,7 +41,21 @@ theorem Value.sharedCore_toBC
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ v.sharedCore v.toBC := by
   cases v with
-  | lit | var | cyclicMutBorrow | symbolic =>
+  | lit q lv =>
+      cases q with
+      | none =>
+          simp only [Value.sharedCore, Value.toBC]
+          exact .refl rfl
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases vis with
+          | false =>
+              simp only [Value.sharedCore, Value.toBC]
+              exact .symbolicElim rfl rfl
+          | true =>
+              simp only [Value.sharedCore, Value.toBC]
+              exact .refl rfl
+  | var | cyclicMutBorrow =>
       simp only [Value.sharedCore, Value.toBC]
       exact .refl rfl
   | box c =>
@@ -446,9 +460,15 @@ theorem Value.sharedCore_shared
     {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow) :
     SharedSubtypeVT D Δ Γ v v.sharedCore := by
   cases v with
-  | lit l =>
-      simp only [Value.sharedCore]
-      exact .lit rfl rfl (.refl rfl)
+  | lit q l =>
+      cases q with
+      | none =>
+          simp only [Value.sharedCore]
+          exact .lit rfl rfl (.refl rfl)
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          simp only [Value.sharedCore]
+          exact .symbolicSubtype rfl rfl (.lit rfl rfl (.refl rfl))
   | var a child =>
       simp only [Value.sharedCore]
       obtain ⟨τ, ht, hrest⟩ := hw
@@ -528,9 +548,6 @@ theorem Value.sharedCore_shared
       | some child =>
           simpa only [Value.sharedCore] using
             SharedSubtypeVT.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
-  | symbolic s l =>
-      simp only [Value.sharedCore]
-      exact .symbolicSubtype rfl rfl (.lit rfl rfl (.refl rfl))
   | ifThenElse s b child τ =>
       have hi := child.sharedCore_shared D Δ Γ hw.1
       cases b with
@@ -562,7 +579,10 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.sharedCore.AllValidLifetimes Γ := by
   rw [Value.sharedCore.eq_def]
   cases v with
-  | lit | symbolic => trivial
+  | lit q lv =>
+      cases q with
+      | none => trivial
+      | some tag => cases tag; trivial
   | var => trivial
   | box child => exact child.sharedCore_allLive h
   | tuple vs =>

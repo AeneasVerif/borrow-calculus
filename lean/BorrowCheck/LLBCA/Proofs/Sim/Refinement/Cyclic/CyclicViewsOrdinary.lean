@@ -47,9 +47,6 @@ theorem CyclicRepr.toBC_subtype
     (hw : w.WellFormed D Δ Γ Α allow) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
   cases v with
-  | symbolic s l =>
-      rw [h.invert]
-      exact .refl rfl
   | ifThenElse s b c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hb' := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))

@@ -16,6 +16,9 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     π'.pos = π.pos := by
   generalize hk : Capa.mut = k at h
   induction h with
+  | ifThenElse hs h ih =>
+      subst_vars
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) rfl
   | base hp hv => rfl
   | derefBox hs hp h ih =>
       subst_vars

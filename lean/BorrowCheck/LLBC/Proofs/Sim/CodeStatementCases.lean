@@ -152,8 +152,9 @@ theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ �
   simpa only [BC.Statement.subst] using hfixed hs Ω_l hEnv
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
+    {q : Option (SymbolId × Bool)}
     {b : BC.Block} {i : Nat} {branches : List (BC.Literal.Val × BC.Block)} {fallback : Option BC.Block}
-    (he : s = .switch p branches fallback) (hp : Place Γ Ω p .immut (.lit lv) π)
+    (he : s = .switch p branches fallback) (hp : Place Γ Ω p .immut (.lit q lv) π)
     (hb : branches[i]? = some (lv.lit, b)) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
@@ -174,8 +175,9 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
   exact ⟨o_l, .switchBranch rfl (by simpa only [Capa.toLLBC] using hp_l) hbl hbody, ho, hout⟩
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Block}
+    {q : Option (SymbolId × Bool)}
     {branches : List (BC.Literal.Val × BC.Block)} (he : s = .switch p branches (some b))
-    (hp : Place Γ Ω p .immut (.lit lv) π)
+    (hp : Place Γ Ω p .immut (.lit q lv) π)
     (hn : ∀ br ∈ branches, br.1 ≠ lv.lit) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
@@ -211,7 +213,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     {b_true b_false : BC.Block}
     (he : s = .switch p [(.bool true, b_true), (.bool false, b_false)] none)
     (hp : Place Γ Ω p .immut v π) (hlv : lv = ⟨transparent, .bool c⟩)
-    (hv : v = .lit lv ∨ ∃ symbol', v = .symbolic symbol' lv)
+    (hv : ∃ q, v = .lit q lv)
     (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ (Ω'.expandSymb symbol c) n
       (if c then b_true else b_false) o)
@@ -227,9 +229,8 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
   have hw : w = .lit (.bool c) := by
     subst lv
-    rcases hv with rfl | ⟨symbol', rfl⟩
-    · exact ToLLBC.cases_iff.mp hrel
-    · exact ToLLBC.cases_iff.mp hrel
+    obtain ⟨q, rfl⟩ := hv
+    exact ToLLBC.cases_iff.mp hrel
   subst w
   let i : Nat := if c then 0 else 1
   have hb : [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)][i]? =

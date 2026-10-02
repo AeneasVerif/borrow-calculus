@@ -53,7 +53,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w s lv hv hw
     exact .symbolicElim hv hw
   case symbolicSubtype =>
-    intro Α Λ v w s lv lv' hv hw hs ih
+    intro Α Λ v w s vis lv lv' hv hw hs ih
     subst v; subst w
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .symbolicSubtype rfl rfl ih
@@ -249,7 +249,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | symbolic | ifThenElse =>
+  | ifThenElse =>
     intros
     trivial
 

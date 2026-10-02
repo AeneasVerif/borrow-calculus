@@ -81,7 +81,8 @@ private theorem PlaceEval.box_step
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
   | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
+  | ifThenElse hv hp => cases hv
 
 private theorem PlaceEval.not_conditional_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
@@ -91,6 +92,12 @@ private theorem PlaceEval.not_conditional_adt
     (h : PlaceEval Γ Ω pre (.ifThenElse s b child other) Q .immut
       (.adt T c cons αs τs vs) π) : False := by
   cases h with
+  | ifThenElse he hp =>
+      /- PlaceEval now traverses the actual conditional payload. The child
+      derivation reaching an ADT does not supply the contradiction required
+      by this legacy exclusion helper. No premise excludes such traversal;
+      its callers need a conditional preparation argument instead. -/
+      sorry
   | base hQ he => cases he
   | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
   | derefShrBorrow he | enterDeadMutBorrow he | enterDeadShrBorrow he
@@ -526,7 +533,7 @@ private theorem shared_access_preparation_fuel_supported
                             | enterVirtualMutLoan he | enterDeadMutBorrow he | enterDeadShrBorrow he
                             | enterVirtualBottom he | cyclicMutLoan he | cyclicResBorrow he
                             | fieldTuple he | fieldAdt he | enterActivatedResLoan he
-                            | enterActivatedResBorrow he => cases he
+                            | enterActivatedResBorrow he | ifThenElse he => cases he
                           have hread := hr.append (Read.resLoan rfl rfl (.base rfl rfl))
                           obtain ⟨currentOut, rfl, hwriteChild⟩ := hwrite.cons_inv
                           rw [Value.PreparationFuel] at hFuel

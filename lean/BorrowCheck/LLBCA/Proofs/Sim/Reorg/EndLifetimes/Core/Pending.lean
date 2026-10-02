@@ -13,7 +13,7 @@ noncomputable def Value.depth (v : Value) : Nat := sizeOf v
 mutual
 noncomputable def Value.pendingCount
     (Γ : BC.LftCtx) : Value → Nat
-  | .lit _ => 0
+  | .lit _ _ => 0
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
@@ -80,7 +80,6 @@ noncomputable def Value.pendingCount
   | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
-  | .symbolic _ _ => 0
   | .ifThenElse _ _ v _ => v.pendingCount Γ
 
 noncomputable def Values.pendingCount
@@ -172,7 +171,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         simp [Value.pendingCount, hi, Value.noLifetimeFor, and_assoc]
     | resBorrow | cyclicResBorrow =>
         simp [Value.pendingCount, Value.noLifetimeFor, and_assoc]
-    | lit | symbolic =>
+    | lit =>
         simp [Value.pendingCount, Value.noLifetimeFor]
     | var name w =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
@@ -364,7 +363,7 @@ private theorem Value.noLifetimeFor_noHardPending
     | cyclicResBorrow =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone.1
-    | lit | symbolic => trivial
+    | lit => trivial
     | var name w =>
         simp only [Value.noLifetimeFor] at hnone
         apply ih w.depth (v := w)
@@ -815,8 +814,6 @@ private theorem Value.pendingCount_pos_ready_read
             omega) hpos rfl
         exact ⟨.deref :: Q, r,
           .derefBox rfl rfl hr, hp, hf⟩
-    | symbolic =>
-        simp [Value.pendingCount] at hpos
     | ifThenElse s b w τ =>
         simp only [Value.pendingCount] at hpos
         obtain ⟨Q, r, hr, hp, hf⟩ :=

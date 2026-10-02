@@ -82,7 +82,7 @@ theorem InitialViews.visibleViewSpine
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-      | symbolic | ifThenElse =>
+      | ifThenElse =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
@@ -166,7 +166,7 @@ theorem CyclicRepr.visibleViewSpine
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-      | symbolic | ifThenElse =>
+      | ifThenElse =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 

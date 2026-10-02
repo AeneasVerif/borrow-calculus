@@ -101,6 +101,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨target, π, .base hQ rfl,
@@ -217,6 +218,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
@@ -475,12 +477,15 @@ theorem Env.activateReserved_wellFormed
     obtain ⟨P, w, hr, hm⟩ := Value.returnObservations_read
       (SubtypeSteps.returnObservations hseq.subtypeSteps ha')
     exact ⟨π_l ++ (.loan :: P), w, hloan.append (.resLoan rfl rfl hr), hm⟩
-  have hsymOrigin {ρ s lv} (hr : EnvRead Ω₂ ρ (.symbolic s lv)) :
-      ∃ ρ₀ lv₀, EnvRead Ω ρ₀ (.symbolic s lv₀) ∧ lv₀.lit = lv.lit := by
+  have hsymOrigin {ρ s transparent lv}
+      (hr : EnvRead Ω₂ ρ (.lit (some (s, transparent)) lv)) :
+      ∃ ρ₀ transparent₀ lv₀,
+        EnvRead Ω ρ₀ (.lit (some (s, transparent₀)) lv₀) ∧ lv₀.lit = lv.lit := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin hr
-      (show (ReturnObservation.symbolic s lv.lit).At (.symbolic s lv) from ⟨rfl, rfl⟩)
-    obtain ⟨lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
-    exact ⟨ρ₀, lv₀, hs, he.symm⟩
+      (show (ReturnObservation.symbolic s lv.lit).At
+        (.lit (some (s, transparent)) lv) from ⟨rfl, rfl⟩)
+    obtain ⟨transparent₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+    exact ⟨ρ₀, transparent₀, lv₀, hs, he.symm⟩
   have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
       ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin hr
@@ -492,13 +497,17 @@ theorem Env.activateReserved_wellFormed
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings₂
     symbolicAgreement := fun hr hr' => by
-      obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
-      obtain ⟨ρ', lv', hs', he'⟩ := hsymOrigin hr'
+      obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
+      obtain ⟨ρ', transparent', lv', hs', he'⟩ := hsymOrigin hr'
       exact he.symm.trans ((hwf.symbolicAgreement hs hs').trans he')
     symbolicConditionalAgreement := fun hr hr' => by
-      obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
+      obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
       obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
       exact he.symm.trans (hwf.symbolicConditionalAgreement hs hs')
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
+      obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+      exact hwf.conditionalAgreement hs hs'
     mlToMb := Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     mbToMl := Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     cmlToCmb := Env.activateReserved_cmlToCmb hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf

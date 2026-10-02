@@ -104,10 +104,6 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Subtype D Δ.toBC Ξ ∅ v'.toBC τ' := by
   intro v v' τ' hend hwf hbc
   induction hend generalizing τ' with
-  | symbolic he ho =>
-      subst he; subst ho
-      simp only [Value.toBC] at hwf hbc ⊢
-      exact ((BC.Value.EndLifetimes.symbolic rfl rfl).related hD hwf hbc).1
   | @ifThenElse source target v v' s b τ τ_alt he ho hv ht ih =>
       subst source; subst target
       cases b with
@@ -124,16 +120,24 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hw := BC.Value.WellFormed.ifThenElse_iff.mp hwf
           exact .ifThenElse rfl rfl (ih hw.2.1 ha) (ht.related hD hw.2.2 hc).1
   | lit hsource hout =>
-      rename_i l
+      rename_i q l
       subst_vars
-      have hexpected :
-          BC.Value.EndLifetimes D Ξ
-            (Value.lit l).toBC (.lit l.toBC) :=
-        .lit (by
-          simp only [Value.toBC])
-          rfl
-      simpa only [Value.toBC] using
-        (hexpected.related hD hwf hbc).1
+      have hexpected : BC.Value.EndLifetimes D Ξ
+          (Value.lit q l).toBC (Value.lit q l).toBC := by
+        cases q with
+        | none =>
+            simp only [Value.toBC]
+            exact .lit rfl rfl
+        | some tag =>
+            obtain ⟨s, vis⟩ := tag
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact .lit rfl rfl
+            | true =>
+                simp only [Value.toBC]
+                exact .symbolic rfl rfl
+      exact (hexpected.related hD hwf hbc).1
   | var hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc

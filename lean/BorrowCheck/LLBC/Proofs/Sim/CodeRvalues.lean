@@ -32,7 +32,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       clear hcode
       subst rv_l
       simpa only [BC.Rvalue.subst] using hold.context_toLLBC hs hEnv
-  | boolNeg hrv hop hv =>
+  | boolNeg hrv hop hscalar hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode
       obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
@@ -41,7 +41,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at hval
       subst w
       exact ⟨.lit _, Ω'_l, .boolNeg rfl hop_l rfl, .lit rfl rfl, hrel⟩
-  | u32Add hrv hop₀ hop₁ hv =>
+  | u32Add hrv hop₀ hscalar₀ hop₁ hscalar₁ hv =>
       subst hrv; subst hv
       rw [BC.Rvalue.subst] at hcode
       obtain ⟨op₀_l, op₁_l, rfl, hcode₀, hcode₁⟩ := Program.rvalue_erasure_inv hcode

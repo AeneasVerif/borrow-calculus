@@ -189,7 +189,7 @@ theorem Read.var_ancestor {v w : Value} {P : PathElems}
   | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow
-  | symbolic | ifThenElse =>
+  | ifThenElse =>
       simp [Value.childAt] at hc
 
 theorem EnvRead.var_ancestor {Ω : Env} {π : Path} {v : Value}

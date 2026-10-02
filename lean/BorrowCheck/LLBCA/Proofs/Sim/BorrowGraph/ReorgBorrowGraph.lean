@@ -41,11 +41,11 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hcurrent : current.ZeroBound R ℓ ∧ current.BorrowBound R := by
     have h := hb.read hborrow
     cases borrow with
-    | symbolic | ifThenElse => cases hbid
+    | ifThenElse => cases hbid
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
     | cyclicMutBorrow id β τ σ v => cases hbid; exact h
-    | lit l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
+    | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id P β₀ σ β τ | deadShrBorrow β τ v
@@ -257,7 +257,6 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
-  | symbolic hv hw => subst hv; subst hw; exact ⟨rfl, id⟩
   | ifThenElse hv hw hi ht ih => subst hv; subst hw; exact ih
   | resBorrow hv hw hp hlen hviews hf
   | cyclicResBorrow hv hw hp hlen hviews hf => subst hv; subst hw; exact ⟨rfl, id⟩
@@ -371,7 +370,6 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
       (v.substLifetimes σ).zeroLoans = v.zeroLoans ∧
         (v.BorrowBound R → (v.substLifetimes σ).BorrowBound R))
     (t := v)
-  case symbolic => intros; simp only [Value.substLifetimes]; exact ⟨trivial, id⟩
   case ifThenElse =>
     intros
     simp only [Value.substLifetimes]
@@ -480,6 +478,9 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
     (h : PlaceEval Γ Ω π v P k w π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' w := by
   induction h with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | base hp hv => subst hv; exact hr
   | derefBox hv hp hi ih =>
       subst hv
@@ -538,7 +539,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
-  | freshSymbolic hfresh hp hw he =>
+  | freshSymbolic hfresh hp hhidden hw he =>
       exact hb.write hw hp.borrowGraph_read
         (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
   | addIfThenElseTrue hflag hp hc hl hwf hw he

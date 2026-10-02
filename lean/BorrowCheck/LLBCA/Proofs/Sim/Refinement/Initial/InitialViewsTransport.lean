@@ -152,10 +152,10 @@ theorem InitialViews.currentViewSpine
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
-      | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
+      | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ α τ_f τs | cyclicMutBorrow ℓ α τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ P α₀ τ₀ α τ
-      | deadShrBorrow α τ v | bot v τ | symbolic s lv | ifThenElse s b v τ =>
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 

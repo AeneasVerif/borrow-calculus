@@ -1124,7 +1124,7 @@ private theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
         intro v hsize h
         cases v with
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-        | symbolic | ifThenElse =>
+        | ifThenElse =>
             exact Value.AllValidLifetimes.monoLive (fun _ hl => Finset.mem_insert_of_mem hl) h
         | lit => trivial
         | var name v =>
@@ -1254,6 +1254,7 @@ private theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval (Γ.addLive α) Ω π v P k v' π' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hk)
   | enterReservedLoan hv hne hi ih =>
       refine .enterReservedLoan hv ?_ (ih hk)
       rcases hne with hm | hi | hn | ⟨γ, he, hl⟩
@@ -1317,6 +1318,9 @@ private theorem PlaceEval.allValidLifetimes
     (h : PlaceEval Γ Ω π v P k v' π') :
     Value.AllValidLifetimes Γ v' := by
   induction h with
+  | ifThenElse he hi ih =>
+      subst he
+      exact ih hv.1
   | enterReservedLoan he hk hi ih =>
       subst he
       exact ih hv.2.2.2.2.1
@@ -1521,9 +1525,6 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (BC.Forgettable.addLive hD hfresh hΑ hw.1
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh htypeLive) hf)
       (ih hΑ hal.2.2.1 ⟨Α_w, hw.2.1⟩)
-  case symbolic =>
-    intro Α inside v s lv hv hΑ hal hw
-    exact .symbolic hv
   case ifThenElse =>
     intro Α inside source child s b τ hv hc ht ih hΑ hal hw
     subst hv
@@ -1532,7 +1533,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (BC.Forgettable.addLive hD hfresh hΑ hw.2.1
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2) ht)
   case lit =>
-    intro _ inside v lv hv _ _ _
+    intro _ inside v q lv hv _ _ _
     exact .lit hv
   case var =>
     intro _ inside v v_inner name hv hconstraint _ _ _
@@ -1771,7 +1772,6 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | succ n ih =>
         intro v Α allowDead hsize hΑ hal h
         cases v with
-        | symbolic => trivial
         | ifThenElse s b inner τ =>
             exact ⟨ih inner Α allowDead (by simp at hsize; omega) hΑ hal.1 h.1, h.2⟩
         | resLoan res ℓ a₀ γ p c vis b₀ b f ts =>
@@ -2241,20 +2241,18 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           (by simp [BC.Value.lifetimes]) (by simp [BC.Value.lifetimes]) hs)
   | symbolicElim heq hty hs =>
       subst heq
-      rename_i s lv τ_lit
-      have hsSize : 0 < sizeOf s := by cases s with | mk n => simp; omega
+      rename_i s vis lv τ_lit
       exact .symbolicElim rfl hty
         (recurse (Γw := Γwf) (Αw := Αwf) (ad := allowDead)
           hfreshΓ hfreshΓ' trivial trivial trivial hs
-          (by apply Prod.Lex.left; simpa using hsSize))
+          (by apply Prod.Lex.left; simp; omega))
   | symbolicSubtype heq hty hs =>
       subst heq
-      rename_i s lv τ_lit
-      have hsSize : 0 < sizeOf s := by cases s with | mk n => simp; omega
+      rename_i s vis lv τ_lit
       exact .symbolicSubtype rfl hty
         (recurse (Γw := Γwf) (Αw := Αwf) (ad := allowDead)
           hfreshΓ hfreshΓ' trivial trivial trivial hs
-          (by apply Prod.Lex.left; simpa using hsSize))
+          (by apply Prod.Lex.left; simp; omega))
   | ifThenElseTrue heq hty hs hother =>
       subst heq; subst hty
       exact .ifThenElseTrue rfl rfl
@@ -2613,6 +2611,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
       symbolicConditionalAgreement := fun hr hr' => h.symbolicConditionalAgreement hr hr'
+      conditionalAgreement := fun hr hr' => h.conditionalAgreement hr hr'
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp

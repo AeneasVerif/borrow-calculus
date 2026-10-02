@@ -43,7 +43,6 @@ theorem Value.cyclicSnapshot_toBC
     (bases : LoanId → BC.Value) (v : Value) (hh : v.CyclesHidden) :
     (v.cyclicSnapshot bases false).toBC = v.toBC := by
   cases v with
-  | symbolic => simp only [Value.cyclicSnapshot]
   | ifThenElse s b child τ =>
       have hc := hh.subread (.ifThenElse rfl rfl (.base rfl rfl)) (by simp)
       simp only [Value.cyclicSnapshot, Value.toBC, child.cyclicSnapshot_toBC bases hc]
@@ -63,7 +62,7 @@ theorem Value.cyclicSnapshot_toBC
       cases vis with
       | false => simp only [Value.cyclicSnapshot, Value.toBC]
       | true => simp only [Value.cyclicSnapshot, Value.toBC]
-  | lit l | var name c | mutLoan vis ℓ α₀ α τ_f τs
+  | lit q l | var name c | mutLoan vis ℓ α₀ α τ_f τs
   | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ
   | shrBorrow ℓ P α₀ τ₀ α τ =>

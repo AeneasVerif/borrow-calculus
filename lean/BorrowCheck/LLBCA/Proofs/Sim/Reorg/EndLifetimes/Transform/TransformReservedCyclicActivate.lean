@@ -270,7 +270,7 @@ private theorem activationEndpoint_nonempty {v : Value} {side : Bool} {k : LoanI
     (hi : v.reservedSideId side = some k) : v.activationEndpoint ≠ none := by
   intro he
   cases v with
-  | symbolic | ifThenElse =>
+  | ifThenElse =>
       simp only [Value.reservedSideId, Value.loanId, Value.mutBorrowId, ite_self, reduceCtorEq] at hi
   | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | shrLoan | resLoan
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp only [Value.activationEndpoint, reduceCtorEq] at he

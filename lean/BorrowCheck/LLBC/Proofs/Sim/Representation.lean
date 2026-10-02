@@ -14,16 +14,6 @@ private theorem repr_annotation {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Compat D (τ'.subst Δ.layoutSubst) τ_l :=
   (Call.compat_subst hD hw.arityOk hc).symm.trans hr
 
-private theorem EqModComp.literal_data_eq {D : BC.DeclCtx} {lv lv' : Literal}
-    (h : EqModComp D (.lit lv) (.lit lv')) : lv'.lit = lv.lit := by
-  cases h with
-  | lit hs ht => cases hs; cases ht; rfl
-  | var hs | tuple hs | box hs | mutLoan hs | mutBorrow hs | deadMutBorrow hs
-  | cyclicMutLoan hs | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs
-  | shrLoan hs | shrBorrow hs | deadShrBorrow hs | resBorrow hs | activatedResBorrow hs
-  | cyclicResBorrow hs | resLoan hs | activatedResLoan hs | cyclicResLoan hs
-  | adt hs | bot hs | symbolic hs | ifThenElse hs => cases hs
-
 mutual
 
 theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -31,10 +21,6 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EqModComp D v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hr : ToLLBC D Δ v w) : ToLLBC D Δ v' w := by
   cases h with
-  | symbolic hv hv' hl =>
-      subst v; subst v'
-      apply ToLLBC.symbolic rfl
-      simpa only [hl.literal_data_eq] using ToLLBC.cases_iff.mp hr
   | ifThenElse hv hv' hi hc =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢

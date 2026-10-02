@@ -131,7 +131,6 @@ private theorem Value.EndLifetimes.toBCShape
       v.toBC.shape = v'.toBC.shape := by
   intro v v' h
   induction h with
-  | symbolic he ho => subst_vars; rfl
   | @ifThenElse source target v v' s b τ τ' he ho hv ht ih =>
       subst source; subst target
       cases b with
@@ -580,11 +579,12 @@ private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : LftCtx}
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.symbolic_inv {Ξ : LftCtx} {s : SymbolId}
-    {l : Literal} {out : Value} (h : (Value.symbolic s l).EndLifetimes D Ξ out) :
-    out = .symbolic s l := by
+    {vis : Bool} {l : Literal} {out : Value}
+    (h : (Value.lit (some (s, vis)) l).EndLifetimes D Ξ out) :
+    out = .lit (some (s, vis)) l := by
   cases h with
-  | symbolic he ho => cases he; exact ho
-  | lit he | var he | tuple he | box he | botNone he | botSome he | adt he | cons he
+  | lit he ho => cases he; exact ho
+  | var he | tuple he | box he | botNone he | botSome he | adt he | cons he
   | mutLoan he | mutBorrow he | deadMutBorrowNone he | deadMutBorrowSome he
   | cyclicMutLoan he | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he
   | shrLoan he | shrBorrow he | deadShrBorrowNone he | deadShrBorrowSome he
@@ -603,7 +603,7 @@ private theorem Value.EndLifetimes.ifThenElse_inv {Ξ : LftCtx} {s : SymbolId}
   | cyclicMutLoan he | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he
   | shrLoan he | shrBorrow he | deadShrBorrowNone he | deadShrBorrowSome he
   | resLoan he | resBorrow he | activatedResLoan he | activatedResBorrow he
-  | cyclicResLoan he | cyclicResBorrow he | symbolic he => cases he
+  | cyclicResLoan he | cyclicResBorrow he => cases he
 
 private theorem bcSymbolicEnd_inv {Ξ : LftCtx} {s : SymbolId}
     {l : BC.Literal.Ty} {out : BC.Value}
@@ -846,7 +846,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             (ih hctx hwfv.2.1 hec hec' hwview.2.2.2.1)
             hmem' hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resBorrow hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
@@ -866,7 +866,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           exact .resBorrow rfl (hctx.lftLeRight ha) (hctx.lftLeLeft hb) hmem'
             (hf.endLifetimes hD hwfv.2.2.1 hef hef') hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
@@ -884,7 +884,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             (BC.Value.EndLifetimes.mutLoan_normalized heview) hend
           exact .cyclicResLoan rfl (hctx.lftLeRight hb) hmem' hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -908,7 +908,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             (hf.endLifetimes hD hwfv.2.1 hef hef')
             (hcurrent.endLifetimes hD hctx.endCtx hwview heview hec')
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -939,7 +939,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
               · simpa only [hα, BC.endLifetime] using hd'
               · simpa only [hβ, BC.endLifetime] using hi'
           | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-          | symbolic hv | ifThenElse hv
+          | ifThenElse hv
           | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
           | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
           | resLoan hv | resBorrow hv | activatedResBorrow hv | cyclicResLoan hv
@@ -969,7 +969,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
               refine .activatedResBorrow rfl rfl ?_
               simpa only [hβ, BC.endLifetime] using hi'
           | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-          | symbolic hv | ifThenElse hv
+          | ifThenElse hv
           | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
           | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
           | resLoan hv | resBorrow hv | activatedResLoan hv | cyclicResLoan hv
@@ -987,7 +987,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           subst ho
           exact .activatedResLoanSkip rfl (ih hctx hwfv.2 hel hend hwfτ)
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resLoan hv | resBorrow hv | activatedResBorrow hv | cyclicResLoan hv
@@ -1001,7 +1001,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           subst ho
           exact .activatedResBorrowSkip rfl (ih hctx hwfv.2 heb hend hwfτ)
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
-      | symbolic hv | ifThenElse hv
+      | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrowNone hv | deadShrBorrowSome hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | cyclicResLoan hv

@@ -72,7 +72,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros; subst_vars; simp only [Value.zeroLoans]
   case ifThenElse | ifThenElseElim =>
     intros; subst_vars; simp only [Value.zeroLoans]; assumption
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -172,7 +172,7 @@ theorem SubtypeSteps.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : ℓ ∈ v.zeroLoans := by
   cases v with
-  | symbolic | ifThenElse => cases h
+  | ifThenElse => cases h
   | resLoan | cyclicResLoan =>
       cases h
       simp [Value.zeroLoans]
@@ -251,7 +251,6 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
     | h n ih =>
       intro v hsize hmem
       cases v with
-      | symbolic => simp [Value.zeroLoans] at hmem
       | ifThenElse s b inner τ =>
           obtain ⟨P, w, hr, hid, hz⟩ := ih (sizeOf inner)
             (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega) inner le_rfl hmem
@@ -454,7 +453,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros; subst_vars; simp only [Value.ownerZeroKeys]
   case ifThenElse | ifThenElseElim =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]; assumption
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case refl => intros; subst_vars; rfl
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
@@ -511,7 +510,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, c)) : (ℓ, c.zeroLoans) ∈ v.ownerZeroKeys := by
   cases v with
-  | symbolic | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
+  | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
   | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan =>
       simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
@@ -546,7 +545,6 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
   induction hn : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | symbolic => cases h
       | ifThenElse s b inner τ =>
           obtain ⟨P, w, c, hr, hc, hz⟩ :=
             ih (sizeOf inner) (by simp at hn; omega) (v := inner) h rfl
@@ -676,7 +674,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       have hsub := hrel.2.2.1
       rw [htarget] at hsub
       cases v_b with
-      | symbolic | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at hid
+      | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at hid
       | resLoan | cyclicResLoan =>
           have hm := hinner.ownerZeroKeys_mem hid
           rw [hsub.ownerZeroKeys] at hm

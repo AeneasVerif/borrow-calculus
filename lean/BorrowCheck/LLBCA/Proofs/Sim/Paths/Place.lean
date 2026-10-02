@@ -99,6 +99,10 @@ theorem EnvWrite.read_written
 inductive WriteRead : Value → PathElems → Value → Prop where
   | base : ∀ {v out : Value} {Pi : PathElems},
       Pi = [] → out = v → WriteRead v Pi out
+  | ifThenElse : ∀ {v child out : Value} {s : SymbolId} {b : Bool}
+      {τ : BC.Value} {Pi Q : PathElems},
+      v = .ifThenElse s b child τ → Pi = .ifThenElse :: Q →
+      WriteRead child Q out → WriteRead v Pi out
   | derefBox : ∀ {v inner out : Value} {Pi Q : PathElems},
       v = .box inner → Pi = .deref :: Q →
       WriteRead inner Q out → WriteRead v Pi out
@@ -149,6 +153,7 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
     (hread : WriteRead v Pi out) : Read v Pi out := by
   induction hread with
   | base hPi hout => exact .base hPi hout
+  | ifThenElse hv hPi hinner ih => exact .ifThenElse hv hPi ih
   | derefBox hv hPi hinner ih => exact .derefBox hv hPi ih
   | derefMutBorrow hv hPi hinner ih =>
       exact .derefMutBorrow hv hPi ih
@@ -171,6 +176,12 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
   | cons e P ih =>
       cases hread with
       | base hP hv => simp at hP
+      | ifThenElse hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .ifThenElse hv rfl hleft, hright⟩
       | derefBox hv hP hinner =>
           injection hP with he hrest
           subst he
@@ -253,6 +264,15 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro _
       subst hv
       exact ⟨_, _, [], Or.inl ⟨rfl, rfl⟩, by simp, .base rfl rfl⟩
+  | ifThenElse hv hi ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.ifThenElse :: Pi, Or.inl ⟨rfl, rfl⟩, ?_, ?_⟩
+        · rw [hπ]
+          simp [List.append_assoc]
+        · exact .ifThenElse hv rfl hread
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -399,6 +419,15 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro _
       subst hv
       exact Or.inl ⟨[], by simp, .base rfl rfl⟩
+  | ifThenElse hv hi ih =>
+      intro hk
+      have hc : _ := hv ▸ hclosed
+      rcases ih (hc.child (e := .ifThenElse) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · refine Or.inl ⟨.ifThenElse :: Pi, ?_, ?_⟩
+        · rw [hπ]
+          simp [List.append_assoc]
+        · exact .ifThenElse hv rfl hread
+      · exact Or.inr hcyc
   | derefBox hv hP _ ih =>
       intro hk
       have hc : _ := hv ▸ hclosed
@@ -517,6 +546,15 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro _
       subst hv
       exact ⟨_, _, [], Or.inl ⟨rfl, rfl⟩, by simp, .base rfl rfl⟩
+  | ifThenElse hv hi ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.ifThenElse :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .ifThenElse hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk

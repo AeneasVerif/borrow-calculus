@@ -213,6 +213,10 @@ theorem Env.CurrentViews.placeEval
     (h : PlaceEval Γ Ω π v P k out π') :
     ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧ LLBCA.CurrentViews D Γ_s out out' := by
   induction h generalizing w with
+  | ifThenElse hv hi ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .ifThenElse rfl he, ho⟩
   | enterReservedLoan hv hk hi ih =>
       subst_vars
       obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)

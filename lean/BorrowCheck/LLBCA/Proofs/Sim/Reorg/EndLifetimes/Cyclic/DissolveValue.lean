@@ -34,7 +34,7 @@ mutual
 /-- The value rewriting of `ReorgEnd-CyclicMutableBorrow`, at the loan
     identifier `ℓ₀`, with `v_f` the restored value written back at the loan. -/
 noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → Value
-  | .lit l => .lit l
+  | .lit q l => .lit q l
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       .resLoan res ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) vis b₀ β f ts
   | .resBorrow res_b ℓ a₀ α p ts b₀ β f => .resBorrow res_b ℓ a₀ α p ts b₀ β f
@@ -73,7 +73,6 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
       .adt T n? cons αs τs (Values.dissolveAt ℓ₀ v_f vs)
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (Value.dissolveAt ℓ₀ v_f v)) τ
-  | .symbolic s lv => .symbolic s lv
   | .ifThenElse s b v τ => .ifThenElse s b (Value.dissolveAt ℓ₀ v_f v) τ
 
 /-- `Value.dissolveAt`, applied pointwise to the fields of a tuple or ADT. -/
@@ -166,7 +165,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
             have hc := ih (v := c) (by simp at hsize; omega)
               (fun hr => hloan (.cyclicResLoan rfl rfl hr)) (fun hr => hborrow (.cyclicResLoan rfl rfl hr))
             simp only [Value.dissolveAt, hc]
-        | lit _ | symbolic _ _ => rfl
+        | lit q lv => rfl
         | ifThenElse s b inner τ =>
             have hc := ih (v := inner) (by simp at hsize; omega)
               (fun hr => hloan (.ifThenElse rfl rfl hr))
@@ -518,7 +517,7 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         | cyclicResLoan vis ℓ b₀ β f ts c =>
             exact ⟨hfrozen.1, hfrozen.2.1, ih (by simp at hsize; omega) hwf.2.2.2.1
               (fun hr => hunique (.cyclicResLoan rfl rfl hr)) hfrozen.2.2.1, hfrozen.2.2.2⟩
-        | lit _ | symbolic _ _ => exact hfrozen
+        | lit q lv => exact hfrozen
         | ifThenElse s b inner τ =>
             exact ⟨ih (by simp at hsize; omega) hwf.1
               (fun hr => hunique (.ifThenElse rfl rfl hr)) hfrozen.1, hfrozen.2⟩
@@ -764,9 +763,6 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
-  | symbolic hv =>
-      subst hv
-      exact .symbolic rfl
   | @ifThenElse Α inside source inner s b τ hv hc ht =>
       subst hv
       exact .ifThenElse rfl
@@ -1084,7 +1080,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hi.1, hforget, hwf.2.2.2.2.2⟩, ?_⟩
           cases vis with
           | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
-      | lit lv | symbolic s lv => exact ⟨hwf, .refl rfl⟩
+      | lit q lv => exact ⟨hwf, .refl rfl⟩
       | ifThenElse s b inner τ =>
           have hinner := ihw (sizeOf inner) (by simp at hsize; omega) hwf.1
             (fun hr => hunique (.ifThenElse rfl rfl hr)) rfl

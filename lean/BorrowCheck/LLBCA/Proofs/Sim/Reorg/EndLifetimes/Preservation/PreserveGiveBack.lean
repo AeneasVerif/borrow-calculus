@@ -49,7 +49,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -504,16 +504,18 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
-    symbolicAgreement := by
-      intro π π' s lv lv' hr hr'
-      obtain ⟨ρ, lv₀, hs, he⟩ := symbolOrigin hr
-      obtain ⟨ρ', lv₁, hs', he'⟩ := symbolOrigin hr'
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
+      obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := symbolOrigin hr'
       exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
-    symbolicConditionalAgreement := by
-      intro π π' s lv b child other hr hr'
-      obtain ⟨ρ, lv₀, hs, he⟩ := symbolOrigin hr
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
       obtain ⟨ρ', child₀, other₀, hs'⟩ := conditionalOrigin hr'
       exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, child₀, other₀, hs⟩ := conditionalOrigin hr
+      obtain ⟨ρ', child₁, other₁, hs'⟩ := conditionalOrigin hr'
+      exact hinv.wellFormed.conditionalAgreement hs hs'
     rlToRb := hreservedPairs.rlToRb
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb

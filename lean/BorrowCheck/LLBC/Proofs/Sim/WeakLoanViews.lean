@@ -29,7 +29,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
       | [] => none
       | i :: Q =>
           if hi : i < vs.length then vs[i].mutLoanView Q else none
-  | .lit _ | .symbolic .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
+  | .lit .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
   | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ => none
 termination_by sizeOf v
 decreasing_by
@@ -168,7 +168,7 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
               congrArg (i :: ·) hP⟩
           · simp [mutLoanView, hi] at h
-  | lit l | symbolic s l | cyclicMutLoan vis k α tf ts
+  | lit tag l | cyclicMutLoan vis k α tf ts
   | shrBorrow k P α₀ τ₀ α τ | resBorrow | cyclicResBorrow =>
       simp [mutLoanView] at h
 termination_by sizeOf v
@@ -205,7 +205,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutLoanView]
   case symbolicSubtype =>
-    intro Α Λ v v' s lit lit' hv hv' hs ih Q
+    intro Α Λ v v' s visible lit lit' hv hv' hs ih Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case ifThenElse =>
@@ -388,7 +388,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | symbolic | ifThenElse =>
+  | ifThenElse =>
     intros
     trivial
 

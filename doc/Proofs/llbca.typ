@@ -11,7 +11,7 @@ wrapped value.
 *Values:*
 $
   v ::=& &"               "& "values" \
-    & v_"lit" && "literal value with a transparency flag" \
+    & #avlit($(s, #kw("vis"))^?$, $v_"lit"$) && "literal with an optional symbolic id" \
     & #avvar($a$, $v$) && "opaque type variable" \
     & (#ov($v$)) && "tuple" \
     & #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
@@ -38,12 +38,11 @@ $
     & #avbox($v$) && "box" \
     & #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT (or constructor application)" \
     & #avbot($v^?$, $tau$) && "bottom (with an optional value)" \
-    & #tsymb($s$, $v_"lit"$) && "symbolic literal" \
     & #avite($s$, $b$, $v$, $tau$) && "conditional value" \
 $
 
 $
-  v_"lit" ::= #avliteral($#kw("transparent")$, $l i t$) \
+  v_"lit" ::= (#kw("transparent"), l i t) \
   l i t ::= #lltrue | #llfalse | n_(sans("u32")) | n_(sans("i32")) | ...
 $
 
@@ -53,13 +52,15 @@ fields are concrete lifetimes.
 
 Here $l i t$ is a concrete literal and $#kw("transparent")$ is a boolean:
 BC sees the singleton $l i t$ when it is true, and the ordinary scalar type
-$tau_(l i t)$ otherwise. In $#avite($s$, $b$, $v$, $tau$)$, $b$ records
+$tau_(l i t)$ otherwise. The optional pair $(s, #kw("vis"))^?$ stores an identity $s$:
+$#kw("vis")$ controls whether we toBC should retain it.
+In $#avite($s$, $b$, $v$, $tau$)$, $b$ records
 which conditional branch contains the actual value $v$; $tau$ is the other
 branch's BC type. We overload $#symbof($v$)$ to collect symbolic identifiers
 in #llbca values. We show an excerpt of the rules here:
 $
-  #symbof($v_"lit"$) &::= emptyset \
-  #symbof($#tsymb($s$, $v_"lit"$)$) &::= {s} \
+  #symbof($#avlit($#pnone$, $v_"lit"$)$) &::= emptyset \
+  #symbof($#avlit($#psome($(s, #kw("vis"))$)$, $v_"lit"$)$) &::= {s} \
   #symbof($#avite($s$, $b$, $v$, $tau$)$)
     &::= {s} union #symbof($v$) union #symbof($tau$).
 $
@@ -552,12 +553,17 @@ we forbid looking up variables from outer frames.
       $#jplaceval($Gamma$, $Omega$, $pi$, $v$, $#pempty$, $k$, $v$, $pi$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-IfThenElse],
+      $#jplaceval($Gamma$, $Omega$, $pi pconcat [pif]$, $v$, $P$, $k$, $w$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$, $#avite($s$, $b$, $v$, $tau$)$,
+        $P$, $k$, $w$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Deref-Box],
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [*]$, $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$, $(#avbox($v$))$,
         $* :: P$, $k$, $v'$, $pi'$)$,
     ) $,
-    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Deref-MutableBorrow],
@@ -742,11 +748,18 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
       $#jouterloans($Omega$, $Alpha$, $pi$, $v$, $#pempty$, $Alpha$, $pi$)$,
     ) $,
     $ #nrule(
+      name: [OuterLoans-IfThenElse],
+      $#jouterloans($Omega$, $Alpha$, $pi pconcat [pif]$, $v$, $P$, $Alpha'$, $pi'$)$,
+      $#jouterloans($Omega$, $Alpha$, $pi$, $#avite($s$, $b$, $v$, $tau$)$,
+        $P$, $Alpha'$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [OuterLoans-Deref-Box],
       $#jouterloans($Omega$, $Alpha$, $pi pconcat [*]$, $v$, $P$, $Alpha'$, $pi'$)$,
       $#jouterloans($Omega$, $Alpha$, $pi$, $(#avbox($v$))$, $* :: P$,
         $Alpha'$, $pi'$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [OuterLoans-Enter-SharedLoan],
@@ -854,8 +867,13 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
   #show math.equation: set align(left)
   #grid(columns: (auto, auto, auto), align: left,
     column-gutter: 0.8em, row-gutter: 0.6em,
-    $ #tobc($(#avliteral($#lltrue$, $l i t$))$) $, $::=$, $l i t$,
-    $ #tobc($(#avliteral($#llfalse$, $l i t$))$) $, $::=$, $tau_(l i t)$,
+    $ #tobc($(#lltrue, l i t)$) $, $::=$, $l i t$,
+    $ #tobc($(#llfalse, l i t)$) $, $::=$, $tau_(l i t)$,
+    $ #tobc($(#avlit($#pnone$, $v_"lit"$))$) $, $::=$, $#tobc($v_"lit"$)$,
+    $ #tobc($(#avlit($#psome($(s, #llfalse)$)$, $v_"lit"$))$) $,
+      $::=$, $#tobc($v_"lit"$)$,
+    $ #tobc($(#avlit($#psome($(s, #lltrue)$)$, $v_"lit"$))$) $,
+      $::=$, $#tsymb($s$, $#tobc($v_"lit"$)$)$,
     $ #tobc($(#avvar($a$, $v$))$) $, $::=$, $a$,
     $ #tobc($(#ov($v_i$))$) $, $::=$, $(#ov($#tobc($v_i$)$))$,
     $ #tobc($(#avml($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$) $,
@@ -921,8 +939,6 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
         $#ov($tau$)$, $#ov($upsilon$)$))$) $,
       $::=$, $ #tadt($Tau$, $[]$, $#ov($tau$)$) $,
     $ #tobc($(#avbot($v^?$, $tau$))$) $, $::=$, $ #tbot($tau$) $,
-    $ #tobc($(#tsymb($s$, $v_"lit"$))$) $, $::=$,
-      $#tsymb($s$, $#tobc($v_"lit"$)$)$,
     $ #tobc($(#avite($s$, $#lltrue$, $v$, $tau$))$) $, $::=$,
       $#tite($s$, $#tobc($v$)$, $tau$)$,
     $ #tobc($(#avite($s$, $#llfalse$, $v$, $tau$))$) $, $::=$,
@@ -991,7 +1007,7 @@ live in $Gamma$.
     columns: 1,
     align: left,
     row-gutter: 1em,
-    $#jallvalid($Gamma$, $v_"lit"$) ::= top$,
+    $#jallvalid($Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$) ::= top$,
     $#jallvalid($Gamma$, $#avvar($a$, $v$)$) ::= #jallvalid($Gamma$, $v$)$,
     $#jallvalid($Gamma$, $(#ov($v_i$))$)
       ::= forall i. #jallvalid($Gamma$, $v_i$)$,
@@ -1081,7 +1097,6 @@ live in $Gamma$.
     & quad ::= (forall i. #plftvalid($Gamma$, $alpha^?_i$))
       and (forall j. #jallvalid($Gamma$, $tau_j$)) \
     & quad and forall k. #jallvalid($Gamma$, $upsilon_k$).$,
-    $#jallvalid($Gamma$, $#tsymb($s$, $v_"lit"$)$) ::= top$,
     $#jallvalid($Gamma$, $#avite($s$, $b$, $v$, $tau$)$)
       ::= #jallvalid($Gamma$, $v$) and #jallvalid($Gamma$, $tau$)$,
   ),
@@ -1124,7 +1139,8 @@ no rule looks up a matching loan.
       name: [SharedSubtype-Literal],
       $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $#tobc($v_"lit"$)$, $tau_"lit"$)$,
-      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_"lit"$, $tau_"lit"$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($#pnone$, $v_"lit"$)$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Var],
@@ -1428,16 +1444,19 @@ no rule looks up a matching loan.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
-      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_"lit"$, $tau_"lit"$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#tsymb($s$, $v_"lit"$)$, $tau_"lit"$)$,
+        $#avlit($#pnone$, $v_"lit"$)$, $tau_"lit"$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($#psome($(s, #kw("vis"))$)$, $v_"lit"$)$, $tau_"lit"$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-SymbolicSubtype],
-      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_"lit"$, $tau_"lit"$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#tsymb($s$, $v_"lit"$)$, $#tsymb($s$, $tau_"lit"$)$)$,
+        $#avlit($#pnone$, $v_"lit"$)$, $tau_"lit"$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($#psome($(s, #kw("vis"))$)$, $v_"lit"$)$,
+        $#tsymb($s$, $tau_"lit"$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1894,14 +1913,17 @@ $
       name: [Subtype-Symbolic-Elim],
       $$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#tsymb($s$, $v_"lit"$)$, $v_"lit"$)$,
+        $#avlit($#psome($(s, #lltrue)$)$, $v_"lit"$)$,
+        $#avlit($#psome($(s, #llfalse)$)$, $v_"lit"$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-SymbolicSubtype],
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_"lit"$, $v'_"lit"$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#tsymb($s$, $v_"lit"$)$, $#tsymb($s$, $v'_"lit"$)$)$,
+        $#avlit($#pnone$, $v_"lit"$)$, $#avlit($#pnone$, $v'_"lit"$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avlit($#psome($(s, #kw("vis"))$)$, $v_"lit"$)$,
+        $#avlit($#psome($(s, #kw("vis"))$)$, $v'_"lit"$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1951,7 +1973,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_"lit"$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
@@ -2119,13 +2142,6 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$))$,
     ) $),
-    $ #nrule(
-      name: [Forgettable-Symbolic],
-      $$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tsymb($s$, $v_"lit"$)$)$,
-    ) $,
-    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-IfThenElse],
@@ -2196,7 +2212,7 @@ $
   column-gutter: 0.5em,
   row-gutter: 0.9em,
   align: top,
-  [$#poverwritable($Omega$, $v_"lit"$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avvar($a$, $v$)$)$], [$::=$],
     [$#poverwritable($Omega$, $v$)$],
   [$#poverwritable($Omega$, $(#ov($v$))$)$], [$::=$],
@@ -2261,7 +2277,6 @@ $
       #linebreak()
       $quad and #poverwritable($Omega$, $v$)$
     ],
-  [$#poverwritable($Omega$, $#tsymb($s$, $v_"lit"$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avite($s$, $b$, $v$, $tau$)$)$],
     [$::=$], [$#poverwritable($Omega$, $v$)$],
 )
@@ -2293,8 +2308,18 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     $ #nrule(
       name: [Copy-Literal],
       $$,
-      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v_"lit"$, $v_"lit"$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copy-Literal-Value],
+      $$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avliteral($#lltrue$, $l i t$, symbol: $(s, #kw("vis"))^?$)$,
+        $#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)$,
+    ) $),
     $ #nrule(
       name: [Copy-SharedBorrow],
       $cal(D), #tobc($Delta$), Gamma tack.r tau_0 ssubtype tau'
@@ -2358,13 +2383,21 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avbot($v$, $tau$)$, $v'$)$,
     ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Copy-Symbolic],
-      $$,
-      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $v_"lit"$)$,
-        $#tsymb($s$, $v_"lit"$)$)$,
-    ) $,
-    [],
+      name: [Copy-Symbolic-Elim],
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($#pnone$, $v_"lit"$)$, $#avlit($#pnone$, $v'_"lit"$)$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avlit($#psome($(s, #kw("vis"))$)$, $v_"lit"$)$,
+        $#avlit($#pnone$, $v'_"lit"$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copy-IfThenElse-Skip],
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avite($s$, $b$, $v$, $tau$)$, $v'$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Copy-IfThenElse],
@@ -2410,7 +2443,7 @@ definition.
     $ #nrule(
       name: [Moveable-Literal],
       $$,
-      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v_"lit"$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-Var],
@@ -2521,11 +2554,6 @@ definition.
         quad #llbcNoSharedBorrow($Omega$, $ell$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Moveable-Symbolic],
-      $$,
-      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#tsymb($s$, $v_"lit"$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-IfThenElse],
@@ -2749,11 +2777,12 @@ judgement for both, there is no rule to state here.
 
 We define operations over literals in a straightforward manner:
 $
-  #vboolneg($#avliteral($#llfalse$, $l i t$)$)
-    &::= #avliteral($#llfalse$, $(#vboolneg($l i t$))$) \
-  #vu32add($#avliteral($#llfalse$, $l i t_0$)$,
-    $#avliteral($#llfalse$, $l i t_1$)$) &::= \
-  & quad #avliteral($#llfalse$, $(#vu32add($l i t_0$, $l i t_1$))$).
+  & #vboolneg($#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)
+    ::= #avliteral($#llfalse$, $(#vboolneg($l i t$))$) \
+  & #vu32add(
+      $#avliteral($#llfalse$, $l i t_0$, symbol: $(s_0, #kw("vis")_0)^?$)$,
+      $#avliteral($#llfalse$, $l i t_1$, symbol: $(s_1, #kw("vis")_1)^?$)$) \
+  & quad ::= #avliteral($#llfalse$, $(#vu32add($l i t_0$, $l i t_1$))$).
 $
 
 = Reorganizations <sec-llbca-reorganizations>
@@ -2811,7 +2840,7 @@ lifetime-ending judgement.
 #[
   #show math.equation: set block(breakable: true)
 $
-  #pnolft($Gamma$, $v_"lit"$) &::= top \
+  #pnolft($Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$) &::= top \
   #pnolft($Gamma$, $#avvar($a$, $v$)$)
     &::= #pnolft($Gamma$, $v$) \
   #pnolft($Gamma$, $(#ov($v_i$))$)
@@ -2896,7 +2925,6 @@ $
   #pnolft($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pnolft($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #pnolft($Gamma$, $v$) \
-  #pnolft($Gamma$, $#tsymb($s$, $v_"lit"$)$) &::= top \
   #pnolft($Gamma$, $#avite($s$, $b$, $v$, $tau$)$)
     &::= #pnolft($Gamma$, $v$).
 $
@@ -2935,7 +2963,9 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     $ #nrule(
       name: [EndValue-Literal],
       $$,
-      $#jend($cal(D)$, $Gamma$, $v_"lit"$, $v_"lit"$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Var],
@@ -3157,13 +3187,6 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
         avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($tau$)$, $#ov($upsilon$)$),
         avadt($Tau$, $n$, $#lltrue$, $#pnone$, $#ov($rho$)$, $#ov($upsilon'$)$))$,
     ) $),
-    $ #nrule(
-      name: [EndValue-Symbolic],
-      $$,
-      $#jend($cal(D)$, $Gamma$,
-        $#tsymb($s$, $v_"lit"$)$, $#tsymb($s$, $v_"lit"$)$)$,
-    ) $,
-    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-IfThenElse],
@@ -3190,7 +3213,7 @@ We mirror BC by traversing the values visible from BC while not entering
 the sub-values that are hidden.
 #[
   #show math.equation: set block(breakable: true)
-$  #pendablev($cal(D)$, $Delta$, $Gamma$, $v_"lit"$)
+$  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)
     &::= #kw("true") \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#avvar($a$, $v$)$)
     &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
@@ -3274,8 +3297,6 @@ $
     & quad
         #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $v_"lit"$)$)
-    &::= #kw("true") \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#avite($s$, $b$, $v$, $tau$)$)
     &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$)
       and #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau$)
@@ -3385,15 +3406,19 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-FreshSymbolic],
       $s in.not #symbof($Omega$)
-        quad #jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $v_"lit"$, $pi$)$,
-      $#jwrite($Omega$, $pi$, $#tsymb($s$, $v_"lit"$)$, $Omega'$)$,
+        quad #jplaceg($Gamma$, $Omega$, $p$, $#kmut$,
+          $#avlit($(s_0, #kw("vis"))^?$, $v_"lit"$)$, $pi$)$,
+      $(s_0, #kw("vis"))^? = #pnone
+        or (exists s_1, thin (s_0, #kw("vis"))^? = #psome($(s_1, #llfalse)$))$,
+      $#jwrite($Omega$, $pi$,
+        $#avlit($#psome($(s, #lltrue)$)$, $v_"lit"$)$, $Omega'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-AddIfThenElse-True],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#tsymb($s$, $#avliteral($#lltrue$, $#lltrue$)$)$, $pi$)
+        $#avliteral($#lltrue$, $#lltrue$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
         quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $v$, $pi'$)$,
       $#jcompat($cal(D)$, $#tobc($v$)$, $tau'$)
         quad #jallvalid($Gamma$, $tau'$)
@@ -3405,7 +3430,7 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-AddIfThenElse-False],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#tsymb($s$, $#avliteral($#lltrue$, $#llfalse$)$)$, $pi$)
+        $#avliteral($#lltrue$, $#llfalse$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
         quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $v$, $pi'$)$,
       $#jcompat($cal(D)$, $#tobc($v$)$, $tau'$)
         quad #jallvalid($Gamma$, $tau'$)
@@ -3846,19 +3871,21 @@ are equal modulo their type annotations, which must simply be compatible.
       columns: 2,
       column-gutter: 1.5em,
       row-gutter: 1.5em,
+      grid.cell(colspan: 2,
       $ #nrule(
         name: [EqModComp-Literal],
         $$,
         $#prawcyclicrepr($cal(D)$,
-          $#avliteral($#kw("transparent")$, $l i t$)$,
-          $#avliteral($#kw("transparent")'$, $l i t$)$)$,
-      ) $,
+          $#avliteral($#kw("transparent")$, $l i t$, symbol: $(s, #kw("vis"))^?$)$,
+          $#avliteral($#kw("transparent")'$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)$,
+      ) $),
+      grid.cell(colspan: 2,
       $ #nrule(
         name: [EqModComp-Var],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avvar($a$, $v$)$, $#avvar($a$, $v'$)$)$,
-      ) $,
+      ) $),
       $ #nrule(
         name: [EqModComp-Tuple],
         $#prawcyclicrepr($cal(D)$, $#ov($v$)$, $#ov($v'$)$)$,
@@ -4046,12 +4073,7 @@ are equal modulo their type annotations, which must simply be compatible.
         $#prawcyclicrepr($cal(D)$,
           $#avbot($v^?$, $tau$)$, $#avbot($v'^?$, $tau'$)$)$,
       ) $,
-      $ #nrule(
-        name: [EqModComp-Symbolic],
-        $#prawcyclicrepr($cal(D)$, $v_"lit"$, $v'_"lit"$)$,
-        $#prawcyclicrepr($cal(D)$,
-          $#tsymb($s$, $v_"lit"$)$, $#tsymb($s$, $v'_"lit"$)$)$,
-      ) $,
+      [],
       grid.cell(colspan: 2,
       $ #nrule(
         name: [EqModComp-IfThenElse],
@@ -4161,8 +4183,8 @@ values, including the hidden ones, and applies BC's expansion to every type whic
 is not used for layout information.
 We show an excerpt of the rules below:
 $
-  & #expandsymb($s$, $b$, $#tsymb($s'$, $v_"lit"$)$)
-    ::= #tsymb($s'$, $v_"lit"$) \
+  & #expandsymb($s$, $b$, $#avlit($(s', #kw("vis"))^?$, $v_"lit"$)$)
+    ::= #avlit($(s', #kw("vis"))^?$, $v_"lit"$) \
   & #expandsymb($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= \
   & quad #kw("if") thin s = s' thin #kw("then") thin #expandsymb($s$, $b$, $v$) \
   & quad #kw("else") thin #avite($s'$, $b'$,
@@ -4311,7 +4333,7 @@ $
     $ #nrule(
       name: [Eval-Switch-Branch],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avliteral($#kw("transparent")$, $l i t_i$)$, $pi$)
+        $#avliteral($#kw("transparent")$, $l i t_i$, symbol: $(s, #kw("vis"))^?$)$, $pi$)
         quad #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
           $b_i$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
@@ -4322,7 +4344,7 @@ $
     $ #nrule(
       name: [Eval-Switch-Fallback],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avliteral($#kw("transparent")$, $l i t$)$, $pi$)
+        $#avliteral($#kw("transparent")$, $l i t$, symbol: $(s, #kw("vis"))^?$)$, $pi$)
         quad forall i, thin l i t_i != l i t$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $b_"other"$, $o$)$,
@@ -4462,10 +4484,9 @@ $
       name: [Eval-Switch-Symbolic],
       $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$,
         $#tsymb($s$, $#tbool$)$, $pi_"BC"$)$,
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $pi$)
-        quad v_"lit" = #avliteral($#kw("transparent")$, $c$)
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#avliteral($#kw("transparent")$, $c$, symbol: $(s', #kw("vis"))^?$)$, $pi$)
         quad c in {#lltrue, #llfalse}$,
-      $v = v_"lit" or (exists s', thin v = #tsymb($s'$, $v_"lit"$))$,
       $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$,
         $#expandsymb($s$, $c$, $Omega'$)$, $n$, $b_c$, $o$)$,

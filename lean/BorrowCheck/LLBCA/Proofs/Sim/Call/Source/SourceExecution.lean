@@ -10,363 +10,203 @@ import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA.Call
 
-mutual
-
 /-- Construct source statement executions with complete caller evidence.
 The CALL interface can recurse only on strictly smaller runtime fuel. -/
 private theorem source_statement_step
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
-    {Ω_s : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
-    (hLower : ∀ m, m < n → SourceStatementAt D Δ Γ₀ m ∧ SourceBlockAt D Δ Γ₀ m)
-    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hf₀ : Γ₀.frozen ⊆ Γ.live) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : E.toBC = substEnv σ Ω_s)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved E.outFrames)
-    (hbc : BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s s Out) :
-    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out := by
-  have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
-    fun α hα => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ hα)
-  have hcs : ∀ c ∈ Γ₀.constraints,
-      BC.LftLe (liftContext Γ Ξ σ.applyLft) (some c.shorter) (some c.longer) :=
-    fun c hc => liftContext_caller_constraint (hcs₀ hc)
-  have hsource := hbc
-  cases hbc with
-  | assign he heval hacc hdrop hcompat hwrite hOut =>
-      subst s
-      obtain ⟨C, htarget, hC⟩ := ht.statement _ _ _ _ hsource hsig hw
-      simp only [BC.Statement.subst] at htarget ⊢
-      rw [← hb] at htarget
-      obtain ⟨E', he, hi, hout, hv'⟩ :=
-        assign_sim_framed hf hcs hty hinv hv htarget
-      refine ⟨_, he, SourceResult.of_sim hi hC ⟨?_, hv'⟩⟩
-      rw [hout]
-      exact FrameTransport.refl _
-  | abort he hOut =>
-      subst s; subst Out
-      exact ⟨.abort, .abort rfl rfl, ⟨SourceOutcome.abort (Set.mem_singleton _) , trivial⟩⟩
-  | nop he hOut =>
-      subst s; subst Out
-      exact ⟨_, .nop rfl rfl,
-        source_state_result hinv hb hv (Set.mem_singleton _) hsig hw⟩
-  | «return» he hOut =>
-      subst s; subst Out
-      exact ⟨_, .return rfl rfl,
-        source_state_result hinv hb hv (Set.mem_singleton _) hsig hw⟩
-  | «break» he hOut =>
-      subst s; subst Out
-      exact ⟨_, .break rfl rfl,
-        source_state_result hinv hb hv (Set.mem_singleton _) hsig hw⟩
-  | «continue» he hOut =>
-      subst s; subst Out
-      exact ⟨_, .continue rfl rfl,
-        source_state_result hinv hb hv (Set.mem_singleton _) hsig hw⟩
-  | free he hacc hdrop hcompat hwrite hOut =>
-      subst s
-      obtain ⟨C, htarget, hC⟩ := ht.statement _ _ _ _ hsource hsig hw
-      simp only [BC.Statement.subst] at htarget ⊢
-      rw [← hb] at htarget
-      cases htarget with
-      | free he ha' hd hc hw' hCeq =>
-          injection he with hp
-          cases hp
-          obtain ⟨E', he', hi', hb', hout, hv'⟩ :=
-            free_realization (n := n) hinv hv ha' hd hc hw'
-          have hi : Outcome.Sim D Δ C
-              (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
-            refine ⟨hi', ?_⟩
-            rw [hCeq, hb']
-            rfl
-          refine ⟨_, he', SourceResult.of_sim hi hC ⟨?_, hv'⟩⟩
-          rw [hout]
-          exact FrameTransport.refl _
-      | assign he => cases he
-      | abort he => cases he
-      | nop he => cases he
-      | «return» he => cases he
-      | «break» he => cases he
-      | «continue» he => cases he
-      | switch he => cases he
-      | switchSymbolic he => cases he
-      | matchCons he => cases he
-      | matchAdt he => cases he
-      | loop he => cases he
-      | call he => cases he
-  | @switch Ξ Ω_s s Out op τ Ω_s' branches fallback outs out_other
-      he hop hlit hcover hbranches hsubsets hfallback hfsubset =>
-      /- TODO(source_statement_step): the source now switches on a place, not an
-         operand. A BC literal access and SourceTransport.statement do not
-         supply the literal-valued immutable Place in the original runtime
-         environment needed for same-fuel branch execution. The empty-signature
-         shared-view fixture in Tests/SymbolicSourceSwitchIdentityCounterexamples.lean
-         satisfies all other source-step premises, but its universal
-         SourceTransport.reorg premise remains unresolved. This case is
-         provisionally admitted for build repair, not claimed false. -/
+    (hLower : ∀ m, m < n → SourceStatementAt D Δ Γ₀ m ∧ SourceBlockAt D Δ Γ₀ m) :
+    SourceStatementAt D Δ Γ₀ n := by
+  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s s Out
+    hinj₀ hinj hagree himported hsymbols hprepared ht hty hf₀ hcs₀ hsig hw
+    hinv hb hv hsaved hbc
+  have hρ := prepareCheckingMap_prepared hprepared
+  have hfixed := preparedCheckingMap_env hρ
+    (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
+  have hstate (r : BC.Result) (hm : BC.Outcome.state r Ξ Ω_s ∈ Out) :
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out
+        (.state r (liftContext Γ Ξ σ.applyLft) E) := by
+    apply source_state_result (Ω_s := Ω_s) hρ hinj hagree
+    · simpa only [hfixed] using hprepared
+    · exact hinv
+    · simpa only [hfixed] using hb
+    · exact hv
+    · exact hm
+    · exact hsig
+    · exact hw
+  cases s with
+  | abort =>
+      cases hbc with
+      | abort he hOut =>
+          subst Out
+          have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀
+              (prepareCheckingMap (imported.image ν₀)
+                (Ω_s.symbols ∪ protectedSymbols.image ν₀))
+              (imported.image ν₀) (protectedSymbols.image ν₀) {BC.Outcome.abort}
+              BC.Outcome.abort := by
+            refine ⟨.abort, Set.mem_singleton _, rfl, ?_⟩
+            intro r Ξ' Ω' he
+            cases he
+          exact ⟨.abort, .abort rfl rfl, _, hρ, ho, ho, trivial⟩
+      | assign he | nop he | «return» he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | nop =>
+      cases hbc with
+      | nop he hOut =>
+          subst Out
+          exact ⟨_, .nop rfl rfl, hstate .unit (Set.mem_singleton _)⟩
+      | assign he | abort he | «return» he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «return» =>
+      cases hbc with
+      | «return» he hOut =>
+          subst Out
+          exact ⟨_, .return rfl rfl, hstate .return (Set.mem_singleton _)⟩
+      | assign he | abort he | nop he | «break» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «break» m =>
+      cases hbc with
+      | «break» he hOut =>
+          injection he with hm
+          subst hm
+          subst Out
+          exact ⟨_, .break rfl rfl, hstate (.break m) (Set.mem_singleton _)⟩
+      | assign he | abort he | nop he | «return» he | «continue» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | «continue» m =>
+      cases hbc with
+      | «continue» he hOut =>
+          injection he with hm
+          subst hm
+          subst Out
+          exact ⟨_, .continue rfl rfl, hstate (.continue m) (Set.mem_singleton _)⟩
+      | assign he | abort he | nop he | «return» he | «break» he | free he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
+  | assign p rv =>
+      /- SourceTransport.statement supplies prepared checking evaluation and
+         outcome inclusion, but assign_sim_framed consumes E.toBC, not
+         E.toBCWithSymbols ν. The missing realization must execute the original
+         substituted rvalue and produce a physical map agreeing on imported ∪
+         protectedSymbols, together with its full invariant and frozen frame.
+         Neither an arbitrary-map-to-identity specialization nor dropping the
+         NamespaceResult field discharges this obligation. -/
       sorry
-  | switchSymbolic he ha htrue hfalse hbody_true hbody_false hsubset =>
-      /- TODO(source_statement_step): symbolic switching needs an original-state
-         Boolean Place, a real RawRefine step, and a selected expanded state
-         with the full invariant, exact BC image, frame transport and frozen
-         payloads before the same-fuel branch execution. SourceTransport.statement
-         supplies BC evaluation, not these concrete witnesses. No complete
-         counterexample to the original theorem has been established. -/
+  | free p =>
+      obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
+        Ξ Ω_s (.free p) Out hinj₀ himported (by simp only [statementSymbols, Finset.empty_subset])
+        hprepared hbc hsig hw
+      have hinput := preparedCheckingMap_env hρ
+        (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
+      simp only [statementWithSymbols, instantiateStatementWithSymbols, hinput] at htarget
+      rw [← hb] at htarget
+      suffices hrun : ∃ out,
+          EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
+          Outcome.Sim D Δ C out ∧
+          Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
+          OutcomeFrame Γ₀ E out by
+        obtain ⟨out, he, hi, hn, hf⟩ := hrun
+        exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
+      /- free_realization requires raw E.toBC access/write premises. Here the
+         transported premises concern instantiateEnvWithSymbols ν₀ σ Ω_s =
+         E.toBCWithSymbols ν. A namespace-aware framed free realization is
+         needed, including result-map agreement and prepared outcome inclusion;
+         raw framed free alone does not produce that certificate. -/
       sorry
-  | @matchCons Ξ Ω_s s Out p π T c τs υs branches b_l l Out_l
-      he hacc hget hbody hsubset =>
-      subst s
-      have hacc' := envAccess_subst_lift (ht.morph Ξ hsig) hacc
-      simp only [substCapa, BC.Value.subst] at hacc'
-      rw [← hb] at hacc'
-      obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
-        matchPlace_cons hinv hinv.borrowDepAcyclic hacc'
-      obtain ⟨out, heval, hresult⟩ :=
-        source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw
-          hinv hb hv hsaved hbody
-      refine ⟨out, .match (l := l) rfl hplace ?_ (.refl rfl) heval, hresult.mono hsubset⟩
-      rw [substCtorBranches_eq_map, List.getElem?_map, hget]
-      rfl
-  | @matchAdt Ξ Ω_s s Out p π T αs τs T_d branches Ωs outs
-      he hacc hT hbounds hcover hwrites hbranches hsubsets =>
-      subst s
-      have hL : σ.lft = σ.applyLft := rfl
-      have hacc' := envAccess_subst_lift (ht.morph Ξ hsig) hacc
-      simp only [substCapa, BC.Value.subst, hL] at hacc'
-      rw [← hb] at hacc'
-      have hwadt := envAccess_wellFormed hw hacc
-      have hparams : T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length := by
-        obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwadt
-        have he := hu.unique hT
-        subst U_d
-        exact ⟨hα, hτ⟩
-      have hlen := hparams.2
-      obtain ⟨c, cons, αs₀, τs₀, vs, π_v, hclt, hpl⟩ :=
-        matchPlace_adt hinv hacc' hT
-      obtain ⟨br, hm, he⟩ := hcover c hclt
-      obtain ⟨l, hget⟩ := List.getElem?_of_mem hm
-      obtain ⟨n_l, b_l⟩ := br
-      change n_l = c at he
-      subst n_l
-      have hwrite := envWrite_subst (σ := σ) (hwrites l (c, b_l) hget)
-      simp only [BC.Value.subst] at hwrite
-      rw [fieldTypes_subst hD hT (Nat.le_of_eq hlen), ← hb] at hwrite
-      have hw_l : ∀ q ∈ (Ωs l).bindings, q.2.WellFormed D f_d.tyVarCtx :=
-        envWrite_wellFormed hD (hwrites l (c, b_l) hget) (envAccess_read hacc) hw
-          (.consAdt rfl rfl hT hparams.1.symm rfl (fun j hj => .refl rfl)
-            (hbounds _ (List.mem_of_getElem? hget))
-            rfl rfl (fun _ _ => .refl rfl))
-      obtain ⟨E_l, href, hi_l, hb_l, hv_l, hf_l⟩ :=
-        refinePlace_frameTransport hD hinv hv hacc' hT hpl hwrite
-      obtain ⟨out, heval, hresult⟩ :=
-        source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw_l
-          hi_l hb_l hv_l (hsaved.trans hf_l) (hbranches l (c, b_l) hget)
-      refine ⟨out, .match (l := l) rfl hpl ?_ (href.toRaw hD hinv) heval,
-        (hresult.mono (hsubsets l (c, b_l) hget)).prepend hf_l⟩
-      rw [substCtorBranches_eq_map, List.getElem?_map, hget]
-      rfl
-  | @loop Ξ Ω_s s Out b Ξ_f Ω_f Out_b he hctx hsub hall hbody hnonunit hback hOut =>
-      subst s; subst Out
+  | switch p branches fallback =>
+      /- Literal and symbolic checking switches both require an immutable
+         original-runtime Place, with the actual literal payload. The symbolic
+         case also needs the selected RawRefine/full-invariant/frame witnesses.
+         In either case the selected prepared branch must be composed back to
+         the original Out under one checking map. SourceTransport.statement is
+         a BC transport certificate, not those runtime witnesses. The reviewed
+         arbitrary-namespace claim is not asserted false. -/
+      sorry
+  | «match» p branches =>
+      /- matchPlace_cons/matchPlace_adt and refinePlace_frameTransport consume
+         raw E.toBC access/write evidence. Prepared checking gives the image
+         under ν instead. Missing: original-runtime place/refinement evidence,
+         continuation support inclusion and composition of the recursive
+         branch's checking map with the match's prepared output family, while
+         retaining the fixed ν₀ and physical support agreement. -/
+      sorry
+  | loop b =>
       cases n with
-      | zero => exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, trivial, trivial⟩
+      | zero =>
+          exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, _, hρ,
+            trivial, trivial, trivial⟩
       | succ n' =>
-          have hctx' := ht.context Ξ Ξ_f hsig hctx
-          have hsub' := ht.subtype Ξ Ω_s Ω_f hsig hw hsub
-          rw [← hb] at hsub'
-          obtain ⟨E₁, hstep, hi₁, hb₁, hout, hv₁⟩ :=
-            loop_entry_realization hinv hv hctx' hsub' (ht.valid Ξ_f Ω_f hall)
-          have hfpre : FrameTransport E.outFrames E₁.outFrames := by
-            rw [hout]
-            exact FrameTransport.refl _
-          have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
-            fun α hα => hctx.2.1 α (hsig α hα)
-          have hw_f := envSubtype_wellFormed hD hsub hw
-          obtain ⟨o, heval, hresult⟩ :=
-            (hLower n' (Nat.lt_succ_self _)).2 ht hty hf₀ hcs₀ hsig_f hw_f
-              hi₁ hb₁ hv₁ (hsaved.trans hfpre) hbody
-          have hexit : ∀ o o',
-              EvalBlock D Δ (liftContext Γ Ξ_f σ.applyLft) E₁ n' (BC.Block.subst σ b) o →
-              SourceResult D Δ Γ₀ Γ f_d σ E₁ Out_b o →
-              o.lift = some o' →
-              ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E (n' + 1)
-                (BC.Statement.subst σ (.loop b)) out ∧
-                SourceResult D Δ Γ₀ Γ f_d σ E
-                  {q | ∃ p ∈ Out_b, p.lift = some q} out := by
-            intro o o' he hr hl
-            exact ⟨o', .loopExit rfl rfl hctx' hstep hi₁.core.wellFormedAndLive.allLive he hl,
-              (hr.lift hl).prepend hfpre⟩
-          cases o with
-          | outOfFuel => exact hexit _ _ heval hresult rfl
-          | abort => exact hexit _ _ heval hresult rfl
-          | state r Ξ_r E_r =>
-              obtain ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ := hresult
-              obtain ⟨Ξ_s, Ω_r, hm, hΞ, hb_r, hs_r, hw_r⟩ := hsource_r.preimage
-              cases r with
-              | unit => exact (hnonunit _ hm _ _ _ rfl rfl).elim
-              | «return» =>
-                  exact hexit _ _ heval ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ rfl
-              | «break» m =>
-                  cases m with
-                  | zero => exact hexit _ _ heval ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ rfl
-                  | succ m => exact hexit _ _ heval ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ rfl
-              | «continue» m =>
-                  cases m with
-                  | zero =>
-                      obtain ⟨hc_r, hs_r'⟩ := hback _ hm _ _ rfl
-                      subst Ξ_r
-                      have hloop : BC.EvalStmt D f_d.tyVarCtx Ξ_s Ω_r (.loop b)
-                          {q | ∃ p ∈ Out_b, p.lift = some q} :=
-                        .loop rfl hc_r hs_r' hall hbody hnonunit hback rfl
-                      obtain ⟨out, hloop', hr⟩ :=
-                        (hLower n' (Nat.lt_succ_self _)).1 ht hty hf₀ hcs₀
-                          hs_r hw_r hi_r hb_r hv_r ((hsaved.trans hfpre).trans hf_r) hloop
-                      exact ⟨out, .loopContinue rfl rfl hctx' hstep
-                        hi₁.core.wellFormedAndLive.allLive heval hloop',
-                        hr.prepend (hfpre.trans hf_r)⟩
-                  | succ m =>
-                      exact hexit _ _ heval ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ rfl
-  | call he =>
-      subst s
-      obtain ⟨C, htarget, hC⟩ := ht.statement _ _ _ _ hsource hsig hw
-      simp only [BC.Statement.subst] at htarget ⊢
-      rw [← hb] at htarget
-      have hcSub : Γ₀.constraints ⊆ (liftContext Γ Ξ σ.applyLft).constraints :=
-        fun c hc => Finset.mem_union_left _ (hcs₀ hc)
-      obtain ⟨out, he, hi, hframe⟩ :=
-        hcall (fun m hm => (hLower m hm).2) hty hf hcSub hinv hv htarget
-      exact ⟨out, he, SourceResult.of_sim hi hC hframe⟩
-termination_by sizeOf s
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    first
-      | decreasing_tactic
-      | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-         simp only [BC.Statement.«match».sizeOf_spec, Prod.mk.sizeOf_spec] at hmem ⊢
-         omega)
+          /- SourceTransport.subtype supplies a prepared renamed loop entry,
+             whereas loop_entry_realization consumes a raw canonical image.
+             After realizing that entry, the smaller-fuel result's checking
+             map must be composed through backedges and exits; its source
+             support is the loop-entry support, not the original Ω_s support.
+             The existing SourceResult.lift/prepend proofs preserve a map but
+             do not supply this cross-entry composition. -/
+          sorry
+  | call p f αs τs ops =>
+      /- CallFrozenInductionStep is available for the original CALL, with
+         physical map ν. To apply it, transported context-sensitive checking
+         syntax must be related to statementWithSymbols ν of that CALL after
+         ordinary σ substitution, using support agreement and caller images.
+         Its physical NamespaceResult must then compose with the selected
+         SourceTransport.statement checking map and inclusion. No certificate
+         of this syntax/agreement transport is assumed by the CALL interface. -/
+      sorry
 
-/-- The actual source block recursion selects its reorganization, head and
-continuation, threading the complete saved caller through each choice. -/
+/-- The source block chooses a prepared reorganization before its head. -/
 private theorem source_block_step
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
-    {Ω_s : BC.Env} {b : BC.Block} {Out : Set BC.Outcome} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
-    (hLower : ∀ m, m < n → SourceStatementAt D Δ Γ₀ m ∧ SourceBlockAt D Δ Γ₀ m)
-    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hf₀ : Γ₀.frozen ⊆ Γ.live) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : E.toBC = substEnv σ Ω_s)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved E.outFrames)
-    (hbc : BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s b Out) :
-    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out := by
-  cases hbc with
-  | empty he hreorg hOut =>
-      subst b; subst Out
-      obtain ⟨⟨E', hr, hi', hb', hv', hf'⟩, hs', hw'⟩ :=
-        ht.reorg _ _ _ _ E hsig hw hinv hb hv hsaved hreorg
-      exact ⟨_, .empty rfl hr rfl,
-        (source_state_result hi' hb' hv' (Set.mem_singleton _) hs' hw').prepend hf'⟩
-  | @seq Ξ Ω_s b Out s b_tail Ξ₁ Ω₁ Out_s cont he hreorg hstmt hcont hstop hOut =>
-      subst b; subst Out
-      obtain ⟨⟨E₁, hr, hi₁, hb₁, hv₁, hf₁⟩, hs₁, hw₁⟩ :=
-        ht.reorg _ _ _ _ E hsig hw hinv hb hv hsaved hreorg
-      obtain ⟨out_s, he_s, hs_s⟩ :=
-        source_statement_step hD hcall hLower ht hty hf₀ hcs₀ hs₁ hw₁
-          hi₁ hb₁ hv₁ (hsaved.trans hf₁) hstmt
-      cases out_s with
-      | outOfFuel =>
-          exact ⟨.outOfFuel, .seqExit rfl hr he_s (by simp [Outcome.isUnit]), trivial, trivial⟩
-      | abort =>
-          exact ⟨.abort, .seqExit rfl hr he_s (by simp [Outcome.isUnit]),
-            (hs_s.1.sequence_exit (by simp) hstop), trivial⟩
-      | state r Ξ_r E_r =>
-          obtain ⟨⟨hi_r, hsource_r⟩, hf_r, hv_r⟩ := hs_s
-          cases r with
-          | unit =>
-              obtain ⟨Ξ_s, Ω_r, hm, hΞ, hb_r, hs_r, hw_r⟩ := hsource_r.preimage
-              subst Ξ_r
-              obtain ⟨out, he_b, hs_b⟩ :=
-                source_block_step hD hcall hLower ht hty hf₀ hcs₀ hs_r hw_r hi_r
-                  hb_r hv_r ((hsaved.trans hf₁).trans hf_r) (hcont _ hm _ _ rfl)
-              exact ⟨out, .seqContinue rfl hr he_s he_b,
-                (hs_b.mono (Out' := {q | ∃ p ∈ Out_s, q ∈ cont p})
-                  (fun o ho => ⟨_, hm, ho⟩)).prepend (hf₁.trans hf_r)⟩
-          | «return» =>
-              exact ⟨_, .seqExit rfl hr he_s (by simp [Outcome.isUnit]),
-                ⟨hi_r, hsource_r.sequence_exit (by simp) hstop⟩,
-                hf₁.trans hf_r, hv_r⟩
-          | «break» m =>
-              exact ⟨_, .seqExit rfl hr he_s (by simp [Outcome.isUnit]),
-                ⟨hi_r, hsource_r.sequence_exit (by simp) hstop⟩,
-                hf₁.trans hf_r, hv_r⟩
-          | «continue» m =>
-              exact ⟨_, .seqExit rfl hr he_s (by simp [Outcome.isUnit]),
-                ⟨hi_r, hsource_r.sequence_exit (by simp) hstop⟩,
-                hf₁.trans hf_r, hv_r⟩
-termination_by sizeOf b
-
-end
+    (hLower : ∀ m, m < n → SourceStatementAt D Δ Γ₀ m ∧ SourceBlockAt D Δ Γ₀ m) :
+    SourceBlockAt D Δ Γ₀ n := by
+  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s b Out
+    hinj₀ hinj hagree himported hsymbols hprepared ht hty hf₀ hcs₀ hsig hw
+    hinv hb hv hsaved hbc
+  cases b with
+  | nil =>
+      cases hbc with
+      | empty he hreorg hOut =>
+          subst Out
+          obtain ⟨ρ, hρ, hsource, hchecking,
+            ⟨E', ν', hr, hi', hinj', hagree', hb', hv', hf'⟩, hs', hw', hp'⟩ :=
+            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E hinj₀ hinj hagree
+              himported hprepared hsig hw hinv hb hv hsaved hreorg
+          exact ⟨_, .empty rfl hr rfl,
+            (source_state_result hρ hinj' hagree' hp' hi' hb' hv'
+              (Set.mem_singleton _) hs' hw').prepend hf'⟩
+      | seq he => cases he
+  | cons s tail =>
+      /- Reorganization produces a map ρ fixing original input/protected
+         support and an endpoint Ω₁.substSymbols ρ. Executing the head and tail
+         needs BC checking derivations renamed by that same ρ, then composition
+         of their selected checking maps back to the original sequence's Out.
+         SourceResult.mono/prepend preserve an existing checking map, but do
+         not establish this source-family and fixed-support composition.
+         Physical map agreement must remain on imported ∪ protectedSymbols;
+         raw SourceOutcome.preimage/sequence_exit cannot replace it. -/
+      sorry
 
 private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementAt D Δ Γ₀ n ∧ SourceBlockAt D Δ Γ₀ n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
-      constructor
-      · intro Γ Ξ f_d σ saved E Ω_s s Out ht hty hf₀ hcs₀ hsig hw hi hb hv hframe hbc
-        exact source_statement_step hD hcall ih ht hty hf₀ hcs₀ hsig hw hi hb hv hframe hbc
-      · intro Γ Ξ f_d σ saved E Ω_s b Out ht hty hf₀ hcs₀ hsig hw hi hb hv hframe hbc
-        exact source_block_step hD hcall ih ht hty hf₀ hcs₀ hsig hw hi hb hv hframe hbc
+      exact ⟨source_statement_step hD hcall ih, source_block_step hD hcall ih⟩
 
-theorem source_statement_with_calls
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
-    {Ω_s : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome} {n : Nat}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
-    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hf₀ : Γ₀.frozen ⊆ Γ.live) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : E.toBC = substEnv σ Ω_s)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved E.outFrames)
-    (hbc : BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s s Out) :
-    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out :=
-  (source_at_with_calls hD hcall.frozen n).1 ht hty hf₀ hcs₀ hsig hw hinv hb hv hsaved hbc
+theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    SourceStatementAt D Δ Γ₀ n :=
+  (source_at_with_calls hD hcall.frozen n).1
 
-theorem source_block_with_calls
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
-    {Ω_s : BC.Env} {b : BC.Block} {Out : Set BC.Outcome} {n : Nat}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
-    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hf₀ : Γ₀.frozen ⊆ Γ.live) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
-    (hb : E.toBC = substEnv σ Ω_s)
-    (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hsaved : FrameTransport saved E.outFrames)
-    (hbc : BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s b Out) :
-    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
-      SourceResult D Δ Γ₀ Γ f_d σ E Out out :=
-  (source_at_with_calls hD hcall.frozen n).2 ht hty hf₀ hcs₀ hsig hw hinv hb hv hsaved hbc
+theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    SourceBlockAt D Δ Γ₀ n :=
+  (source_at_with_calls hD hcall.frozen n).2
 
 theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :

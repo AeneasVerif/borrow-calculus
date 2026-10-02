@@ -196,6 +196,10 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
       obtain ⟨q', hq'⟩ := stableOrigin hr' rfl (by simp [borrow]) (by simp [loan])
       exact hwf.symbolicConditionalAgreement hq hq'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      obtain ⟨q', hq'⟩ := stableOrigin hr' rfl (by simp [borrow]) (by simp [loan])
+      exact hwf.conditionalAgreement hq hq'
     allLive := ?_ }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem

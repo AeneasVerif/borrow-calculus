@@ -115,7 +115,7 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | symbolic | ifThenElse =>
+  | deadShrBorrow | box | adt | bot | ifThenElse =>
       simp [Value.ReservedImage] at h
 
 /-- **BC `mut` access is matched by LLBCα place evaluation.**
@@ -292,7 +292,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         intros; rename_i he hinner ht
         exact (hidden_absurd_empty hclosed hnc hread hwf hal
           (.inr (.inr ⟨_, _, _, he, hinner⟩))).elim
-      case lit =>
+      case litUntagged | litHidden =>
         intros; rename_i he ht
         simp only [reduceCtorEq] at ht
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
@@ -300,7 +300,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
         | resBorrowReserved | resBorrowMutable
         | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot
-        | symbolic | ifThenElseTrue | ifThenElseFalse =>
+        | litVisible | ifThenElseTrue | ifThenElseFalse =>
         intros
         simp only [reduceCtorEq] at *
       case resLoanHidden =>

@@ -563,7 +563,7 @@ private theorem Value.reservedDescriptor_owned {v : Value} {d : ReservedDescript
     (hd : v.reservedDescriptor = some d) :
     v.loanId = some d.loan ∨ v.mutBorrowId = some d.loan := by
   cases v with
-  | symbolic | ifThenElse => cases hd
+  | ifThenElse => cases hd
   | resLoan | cyclicResLoan => cases hd; exact .inl rfl
   | resBorrow | cyclicResBorrow => cases hd; exact .inr rfl
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow

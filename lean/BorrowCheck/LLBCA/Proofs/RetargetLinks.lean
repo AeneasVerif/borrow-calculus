@@ -283,7 +283,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih hw.1).read hi
     exact ⟨Q', vis', β, ts', hr', hb, ha, ht⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -1148,7 +1148,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Q vis ℓ α₀ β f ts hr
     obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih hw.1).read hr
     exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -2044,7 +2044,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih hw.1).read hi
     exact ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -2873,7 +2873,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     intro Q ℓ α₀ α p c hr
     obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hr
     exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -3714,7 +3714,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     rcases ih.read hr with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
     · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
     · exact Or.inr hf
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars
@@ -5115,7 +5115,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · intro Q; rfl
     · intro Q; rfl
     · exact ih
-  case symbolic | ifThenElse => intros; trivial
+  case ifThenElse => intros; trivial
   case resLoan =>
     intros
     subst_vars

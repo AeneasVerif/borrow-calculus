@@ -44,7 +44,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | symbolic | ifThenElse =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 /-! ### Values that can never be the source of a dependency edge -/
@@ -56,8 +56,8 @@ def Value.NoMutOrCyclicBorrow (v : Value) : Prop :=
   ∀ {Q : PathElems} {w w_c : Value} {ℓ : LoanId},
     Read v Q w → w.toBorrowCurrent ≠ some (ℓ, w_c)
 
-theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
-    (Value.lit lv).NoMutOrCyclicBorrow := by
+theorem Value.NoMutOrCyclicBorrow.lit {q : Option (SymbolId × Bool)} {lv : Literal} :
+    (Value.lit q lv).NoMutOrCyclicBorrow := by
   intro Q w w_c ℓ hread
   cases hread with
   | base hQ hw =>
@@ -65,15 +65,15 @@ theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
   | _ => simp only [reduceCtorEq] at *
 
-/-- `Copy` builds only literals, type-variable wrappers, shared borrows and
-    tuples, so its result contains no mutable borrow and — since there is no
-    `Copy` rule producing one — no cyclic mutable borrow either. -/
+/-- `Copy` builds only literals, type-variable wrappers, shared borrows,
+    tuples and conditional wrappers over copied payloads. Erasing fresh-result
+    metadata or wrappers cannot introduce a mutable or cyclic borrow. -/
 theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
     (hcopy : Copy D Δ Γ v out) : out.NoMutOrCyclicBorrow := by
   induction hcopy with
   | activatedResLoanSkip hv hi ih
   | activatedResBorrowSkip hv hi ih => exact ih
-  | lit hv hout | symbolic hv hout =>
+  | lit hv hout | literalValue hv hout =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread
@@ -125,6 +125,10 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | deadMutBorrowSkip hv _ ih => exact ih
   | deadShrBorrowSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
+  | symbolicElim hv hout hi ih =>
+      subst hout
+      exact Value.NoMutOrCyclicBorrow.lit
+  | ifThenElseSkip hv hi ih => exact ih
   | ifThenElse hv hout hc hbc ih =>
       subst hout
       intro Q w w_c ℓ hread

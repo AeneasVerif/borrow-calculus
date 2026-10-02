@@ -52,10 +52,6 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case ifThenElseElim => intros; trivial
-  case symbolic =>
-      intros; subst_vars
-      simp only [Value.toBC]
-      exact .symbolic rfl
   case ifThenElse =>
       intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
       subst source
@@ -104,10 +100,21 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case activatedResLoanRight => intros; trivial
   case activatedResBorrowRight => intros; trivial
   case lit =>
-      intros
-      subst_vars
-      simp only [Value.toBC]
-      exact .lit rfl
+      intro Α inside source q lv he Αwf allowDead hwf
+      subst source
+      cases q with
+      | none =>
+          simp only [Value.toBC]
+          exact .lit rfl
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact .lit rfl
+          | true =>
+              simp only [Value.toBC]
+              exact .symbolic rfl
   case var =>
       intros
       subst_vars

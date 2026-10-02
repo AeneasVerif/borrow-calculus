@@ -26,10 +26,18 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
         vs.foldl (fun acc (v : Value) => acc ∪ v.symbols) ∅)
     (motive_3 := fun _ => True)
     (t := v)
-  case lit | var | bot =>
+  case lit =>
+    intro q lv
+    cases q with
+    | none => simp [Value.toBC, Value.symbols, BC.Value.symbols]
+    | some tag =>
+        obtain ⟨s, visible⟩ := tag
+        cases visible with
+        | false => simp [Value.toBC, Value.symbols, BC.Value.symbols]
+        | true => simp [Value.toBC, Value.symbols, BC.Value.symbols]
+  case var | bot =>
     intros
     simp only [Value.toBC, BC.Value.symbols, Finset.empty_subset]
-  case symbolic => intros; simp only [Value.toBC, Value.symbols, BC.Value.symbols, Finset.Subset.refl]
   case tuple =>
     intro vs ih
     simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using ih

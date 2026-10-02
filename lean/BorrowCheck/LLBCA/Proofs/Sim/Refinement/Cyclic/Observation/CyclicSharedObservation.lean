@@ -109,6 +109,16 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
+  | ifThenElse hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs hidden
+      subst hv
+      /- SharedSubtypeVT.ifThenElseElim requires the unchanged other BC branch
+         to share the selected constructor target. Its existing abstract-ADT
+         bound does not supply that constructor certificate, and cyclic
+         snapshots preserve that branch. The payload induction hypothesis
+         alone therefore does not discharge this unchanged observation
+         contract; a branch-constructor derivation remains missing. -/
+      sorry
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs hidden
       subst hv

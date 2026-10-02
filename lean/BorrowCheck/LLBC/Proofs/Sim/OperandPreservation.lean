@@ -24,7 +24,7 @@ def Value.operandLifetimes (D : BC.DeclCtx) (T : String)
 
 /-- A proof-only layout expression, not a choice of an erased runtime value. -/
 def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
-  | .lit lv | .symbolic _ lv => lv.lit.toType
+  | .lit _ lv => lv.lit.toType
   | .ifThenElse _ _ v _ => v.operandLayout D Δ
   | .var _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v => v.operandLayout D Δ
@@ -124,11 +124,6 @@ mutual
 theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     (hd : Declared D v) (he : ToLLBC D Δ v w) : w.Compatible D (v.operandLayout D Δ) := by
   cases v with
-  | symbolic s lv =>
-      rw [ToLLBC.cases_iff] at he
-      subst w
-      exact ⟨lv.lit.toType, by simp [LLBC.Value.HasLayout, LLBC.Value.layout],
-        .refl (by simp only [Value.operandLayout])⟩
   | ifThenElse s b child other =>
       simp only [Value.operandLayout]
       exact layout_of_related (hd.read (.ifThenElse rfl rfl (.base rfl rfl)))
@@ -150,7 +145,7 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       simp only [Value.operandLayout]
       exact layout_of_related (hd.read (.activatedResLoan rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
-  | lit lv =>
+  | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
       refine ⟨lv.lit.toType, ?_, .refl ?_⟩
@@ -726,7 +721,7 @@ theorem LayoutTree.of_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   cases hg
 
 theorem LayoutTree.lit {D : BC.DeclCtx} {Δ : TyVarCtx} (lv : Literal) :
-    LayoutTree D Δ (.lit lv) := by
+    LayoutTree D Δ (.lit none lv) := by
   apply LayoutTree.of_leaf
   · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
     · simp [Value.toBC]
@@ -735,6 +730,30 @@ theorem LayoutTree.lit {D : BC.DeclCtx} {Δ : TyVarCtx} (lv : Literal) :
       cases he
   · intro e
     simp [Value.childAt]
+
+theorem LayoutTree.taggedLit {D : BC.DeclCtx} {Δ : TyVarCtx}
+    (q : Option (SymbolId × Bool)) (lv : Literal) :
+    LayoutTree D Δ (.lit q lv) := by
+  cases q with
+  | none => exact LayoutTree.lit lv
+  | some tag =>
+      obtain ⟨s, vis⟩ := tag
+      apply LayoutTree.of_leaf
+      · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+        · cases vis with
+          | false => simp [Value.toBC]
+          | true => simp [Value.toBC]
+        · cases vis with
+          | false =>
+              simpa only [Value.operandLayout, Value.toBC, BC.Value.subst] using
+                literal_layout_compat (D := D) lv
+          | true =>
+              simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
+              exact (BC.Compat.symbolic rfl (literal_layout_compat lv).symm).symm
+        · intro ℓ P α₀ τ₀ α τ he
+          cases he
+      · intro e
+        simp [Value.childAt]
 
 theorem LayoutTree.bot {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Value}
     (hw : τ.WellFormed D Δ.toBC) : LayoutTree D Δ (.bot none τ) := by
@@ -863,14 +882,31 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · intro w he
         obtain ⟨w', hc', he'⟩ := htransfer (ToLLBC.cases_iff.mp he)
         exact ⟨w', hc', .ifThenElse rfl he'⟩
-  | symbolic hv hv' =>
+  | literalValue hv hv' =>
       intro ht hw
       subst hv; subst hv'
-      refine ⟨ht, .refl rfl, ?_⟩
+      refine ⟨LayoutTree.taggedLit _ _, .refl (by simp only [Value.operandLayout]), ?_⟩
       intro w he
       rw [ToLLBC.cases_iff] at he
       subst w
-      exact ⟨_, .lit rfl rfl, .symbolic rfl rfl⟩
+      exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
+  | symbolicElim hv hv' hc ih =>
+      intro ht hw
+      subst hv; subst hv'
+      obtain ⟨ht', hl, htransfer⟩ := ih (LayoutTree.lit _) (by trivial)
+      refine ⟨ht', ?_, ?_⟩
+      · simpa only [Value.operandLayout] using hl
+      · intro w he
+        exact htransfer (.lit rfl (ToLLBC.cases_iff.mp he))
+  | ifThenElseSkip hv hc ih =>
+      intro ht hw
+      subst hv
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.ifThenElse rfl rfl (.base rfl rfl))) hw.1
+      refine ⟨ht', ?_, ?_⟩
+      · simpa only [Value.operandLayout] using hl
+      · intro w he
+        exact htransfer (ToLLBC.cases_iff.mp he)
   | activatedResBorrowSkip hv hc ih =>
       intro ht hw
       subst hv
@@ -894,7 +930,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | lit hv hv' =>
       intro ht hw
       subst hv; subst hv'
-      refine ⟨LayoutTree.lit _, .refl rfl, ?_⟩
+      refine ⟨ht, .refl rfl, ?_⟩
       intro w he
       rw [ToLLBC.cases_iff] at he
       subst w
@@ -1404,7 +1440,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     OperandSafety.Mutable D Δ Γ v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
   induction h with
-  | lit hv ht | symbolic hv ht | shrBorrow hv ht =>
+  | lit hv ht | literalValue hv ht | shrBorrow hv ht =>
       subst ht
       refine ⟨by simp [OperandSafety.Mutable, wrapperSafe], owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
       intro e u he
@@ -1444,7 +1480,11 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | var | deref | loan | cycle | bot | ifThenElse => cases he
   | shrLoan hv hc ih | virtualMutLoanSkip hv hc ih | fakeMutLoanSkip hv hc ih
   | deadMutBorrowSkip hv hc ih | deadShrBorrowSkip hv hc ih | botSkip hv hc ih
-  | activatedResBorrowSkip hv hc ih | activatedResLoanSkip hv hc ih => exact ih
+  | activatedResBorrowSkip hv hc ih | activatedResLoanSkip hv hc ih
+  | ifThenElseSkip hv hc ih => exact ih
+  | symbolicElim hv ht hc ih =>
+      subst ht
+      exact ih
 
 structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
   declsWf : D.WellFormed
@@ -1457,7 +1497,7 @@ theorem Context.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
   ⟨h.declsWf, EnvLayout.of_wf h, OperandSafety.facts_of_wf h, OperandSafety.MutableEnv.of_wf h⟩
 
 theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit lv) Ω) := by
+    (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   have hcopy := OperandSafety.copied_lit lv
   refine ⟨h.declsWf, EnvLayout.cons h.layout (LayoutTree.lit lv), ?_, mutable_cons_copied h.mutable hcopy⟩
   apply facts_cons_copied h.runtime hcopy
@@ -1768,7 +1808,7 @@ theorem sequence_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   simpa only [← hvalues, List.take_length] using hlast
 
 theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {lv : Literal} (h : Context D Δ Γ (Env.consAnon (.lit lv) Ω)) :
+    {Ω : Env} {lv : Literal} (h : Context D Δ Γ (Env.consAnon (.lit none lv) Ω)) :
     Context D Δ Γ Ω := by
   refine ⟨h.declsWf, EnvLayout.tail h.layout, ?_, ?_⟩
   · apply OperandSafety.Facts.intro
@@ -1793,7 +1833,7 @@ theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa only [Path.mk.injEq, Nat.add_right_cancel_iff] using he
   · constructor
     · intro i v hl
-      have hl' : (Env.consAnon (.lit lv) Ω).lookup (i + 1) = some v := by
+      have hl' : (Env.consAnon (.lit none lv) Ω).lookup (i + 1) = some v := by
         simpa only [consAnon_lookup_succ] using hl
       exact h.mutable.root hl'
     · intro π ℓ β τ_p τ_c body hr

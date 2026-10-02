@@ -18,7 +18,7 @@ mutual
     Bottom and unfolded constructor layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.AllValidLifetimes Γ
   | .tuple vs => Values.AllValidLifetimes Γ vs
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -80,7 +80,6 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
-  | .symbolic _ _ => True
   | .ifThenElse _ _ v τ => v.AllValidLifetimes Γ ∧ τ.AllValidLifetimes Γ
 
 def Values.AllValidLifetimes (Γ : BC.LftCtx) : List Value → Prop

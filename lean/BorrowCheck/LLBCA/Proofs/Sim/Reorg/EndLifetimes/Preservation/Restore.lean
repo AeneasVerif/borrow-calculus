@@ -143,7 +143,7 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
         exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
           hall.2.2.1 hnone.2.2 rfl
     | resBorrow | cyclicResBorrow => trivial
-    | lit | symbolic =>
+    | lit =>
         trivial
     | var name v =>
         simp only [Value.AllValidLifetimes, Value.noLifetimeFor] at hall hnone

@@ -145,11 +145,11 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     obtain ⟨Q, w, hr, ha⟩ := Value.returnObservations_read
       (SubtypeSteps.returnObservations hsequence.subtypeSteps ha')
     exact ⟨π_l ++ (.loan :: Q), w, hloan.append (.cyclicResLoan rfl rfl hr), ha⟩
-  have hsymOrigin {ρ s lv} (hr : EnvRead Ω₂ ρ (.symbolic s lv)) :
-      ∃ ρ₀ lv₀, EnvRead Ω ρ₀ (.symbolic s lv₀) ∧ lv.lit = lv₀.lit := by
+  have hsymOrigin {ρ s visible lv} (hr : EnvRead Ω₂ ρ (.lit (some (s, visible)) lv)) :
+      ∃ ρ₀ visible₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, visible₀)) lv₀) ∧ lv.lit = lv₀.lit := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
-    obtain ⟨lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
-    exact ⟨ρ₀, lv₀, hs, he⟩
+    obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+    exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
   have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
       ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
@@ -160,13 +160,17 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       tyVarsWf := hinv.wellFormed.tyVarsWf
       bindingsWf := hlocal.bindingsWf
       symbolicAgreement := fun hr hr' => by
-        obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
-        obtain ⟨ρ', lv', hs', he'⟩ := hsymOrigin hr'
+        obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
+        obtain ⟨ρ', visible', lv', hs', he'⟩ := hsymOrigin hr'
         exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
       symbolicConditionalAgreement := fun hr hr' => by
-        obtain ⟨ρ, lv, hs, he⟩ := hsymOrigin hr
+        obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
         obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
         exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
+        obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+        exact hinv.wellFormed.conditionalAgreement hs hs'
       mlToMb := Env.resolveReserved_mlToMb hinv.wellFormed
         hloan hborrow hdisj hfuture hwLoan hwBorrow hlinks
       mbToMl := Env.resolveReserved_mbToMl hinv.wellFormed

@@ -30,7 +30,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
     (hf : ∀ w ∈ varPayloads v, w.Frozen Γ) :
     ∀ w ∈ varPayloads v', w.Frozen Γ := by
   induction h with
-  | lit hs ht | symbolic hs ht =>
+  | lit hs ht =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
   | ifThenElse hs ht hi ho ih =>

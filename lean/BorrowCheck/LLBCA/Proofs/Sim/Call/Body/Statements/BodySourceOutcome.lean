@@ -1,13 +1,33 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyOutcome
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Proof bookkeeping for a represented source outcome. This is an output
-certificate of derivation transport, not an additional simulation assumption. -/
+/-- Preserve the existing control/context translation, using layout-aware
+    instantiation for the already-renamed checking environment. -/
+def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
+    (σ : BC.Subst) : BC.Outcome → BC.Outcome
+  | .abort => .abort
+  | .state r Ξ Ω =>
+      .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbols ν σ Ω)
+
+/-- A checking derivation is renamed before caller type arguments are instantiated.
+    The checking map is shared by the entire transported outcome family. -/
+def SourceOutcomeWithSymbols (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
+    (σ : BC.Subst) (ν ρ : SymbolId → SymbolId)
+    (forbidden protectedSymbols : Finset SymbolId)
+    (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
+  ∃ o₀ ∈ Out, o = instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀) ∧
+    ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
+      (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
+      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
+      PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ)
+
+/-- Exact source outcomes are the identity-namespace specialization. -/
 def SourceOutcome (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
     (σ : BC.Subst) (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
   ∃ o₀ ∈ Out, o = substOutcome Γ σ o₀ ∧

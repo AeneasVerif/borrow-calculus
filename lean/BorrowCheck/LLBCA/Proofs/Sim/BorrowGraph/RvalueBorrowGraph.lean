@@ -12,6 +12,9 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' v' := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      subst hv
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hp ih =>
       subst hv
       exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
