@@ -1,6 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 
 @[expose] public section

@@ -249,8 +249,9 @@ theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}
         (.inr ⟨q, hq, hs⟩))) hs
 
 /-- Range avoidance supplies the FreshSymbolic premise which raw callee
-    substitution lacks. This is ordinary substitution after checking renaming. -/
-theorem callee_directReorg_checking
+    substitution lacks. The CALL auxiliary operates after checking renaming;
+    lifetime-only SubstFresh is not a symbol-freshness premise. -/
+theorem callee_directReorg
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
@@ -355,7 +356,12 @@ theorem callee_directReorg_checking
         (fun p hp => (hwθ p hp).arityOk) hg (he.substSymbols hD hwΩ θ)
         (hfinish.substSymbols θ)
 
-theorem callee_reorg_checking
+/-- Compatibility name for prepared direct checking transport. -/
+alias callee_directReorg_checking := callee_directReorg
+
+/-- Transport the prepared source closure, deriving intermediate signature
+    and value premises from preservation rather than assuming them. -/
+theorem callee_reorg_preserving_source
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
@@ -375,7 +381,9 @@ theorem callee_reorg_checking
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbols θ))
-      (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) := by
+      (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) ∧
+      (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
+      (∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx) := by
   have key : ∀ {s t : BC.LftCtx × BC.Env},
       Relation.ReflTransGen (fun s t : BC.LftCtx × BC.Env =>
         BC.DirectReorg D f_d.tyVarCtx s.1 s.2 t.1 t.2) s t →
@@ -391,13 +399,40 @@ theorem callee_reorg_checking
     | @tail t u hpre hstep ih =>
         intro hs hw₀
         obtain ⟨hr, hs', hw'⟩ := ih hs hw₀
-        refine ⟨hr.tail (callee_directReorg_checking hD hσlft hσty hfallback hfresh
+        refine ⟨hr.tail (callee_directReorg hD hσlft hσty hfallback hfresh
           hs' hw hl heargs hf hθ havoid hw' hstep), ?_,
           directReorg_wellFormed hD hstep hw'⟩
         intro α ha
         rw [directReorg_frozen_eq hstep]
         exact hs' α ha
-  exact (key h hsig hwΩ).1
+  exact key h hsig hwΩ
+
+theorem callee_reorg
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
+    {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
+    (hD : D.WellFormed)
+    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
+    (hfresh : SubstFresh σ f_d Γ αs τs saved)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
+    (hθ : Function.Injective θ)
+    (havoid : ∀ s a, θ s ∉ (σ.applyTy a).symbols)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (h : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
+    BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ω.substSymbols θ))
+      (liftContext Γ Ξ' σ.applyLft) (substEnv σ (Ω'.substSymbols θ)) :=
+  (callee_reorg_preserving_source hD hσlft hσty hfallback hfresh hsig hw hl heargs hf
+    hθ havoid hwΩ h).1
+
+/-- Compatibility name used by prepared statement transport. -/
+alias callee_reorg_checking := callee_reorg
 
 /-- Both checking derivations and their prepared endpoint, without a runtime
     map or frame claim. Caller-image avoidance is derived from original support. -/

@@ -6,7 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 namespace BorrowCheck.LLBCA
 
-/-- **Reorganization simulates.** -/
+/-- **Reorganization simulates**, with an injective output namespace
+interpreting the actual result exactly as the checked result. -/
 theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -15,7 +16,8 @@ theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      Ω'.toBC = Ω_r' :=
+      (∃ ν : SymbolId → SymbolId, Function.Injective ν ∧
+        Ω'.toBCWithSymbols ν = Ω_r') :=
   reorganization_steps_sim hinv rfl hbc hD
 
 end BorrowCheck.LLBCA

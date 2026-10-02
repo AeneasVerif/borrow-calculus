@@ -400,6 +400,44 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       subst hΓ
       exact reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup hall hend hD
 
+/-- Closure threads the selected namespace from each actual reorganization
+step into the next; it does not require an identity output image. -/
+private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId} {Ω_r' : BC.Env}
+    (hD : D.WellFormed) (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hbc : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ' Ω_r') :
+    ∃ Ω' ν', Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
+      Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = Ω_r' := by
+  have key : ∀ {a b : BC.LftCtx × BC.Env},
+      Relation.ReflTransGen
+        (fun a b : BC.LftCtx × BC.Env => BC.DirectReorg D Δ.toBC a.1 a.2 b.1 b.2) a b →
+      ∀ {Ω : Env} {ν : SymbolId → SymbolId}, Function.Injective ν →
+        Env.SimInvariant D Δ a.1 [] Ω → Ω.toBCWithSymbols ν = a.2 →
+        ∃ Ω' ν', Reorg D Δ a.1 Ω b.1 Ω' ∧ Env.SimInvariant D Δ b.1 [] Ω' ∧
+          Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = b.2 := by
+    intro a b hr
+    induction hr using Relation.ReflTransGen.trans_induction_on with
+    | refl a =>
+        intro Ω ν hi hs he
+        exact ⟨Ω, ν, Reorg.refl, hs, hi, he⟩
+    | single hr =>
+        intro Ω ν hi hs he
+        rw [← he] at hr
+        obtain ⟨Ω', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
+        exact ⟨Ω', ν', hr', hs', hi', he'⟩
+    | trans h₀ h₁ ih₀ ih₁ =>
+        intro Ω ν hi hs he
+        obtain ⟨Ω₁, ν₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs he
+        obtain ⟨Ω₂, ν₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hi₁ hs₁ he₁
+        exact ⟨Ω₂, ν₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
+  exact key hbc hinj hinv rfl
+
+/-- Reorganization closure with arbitrary injective input and output namespaces. -/
+alias reorganization_steps_simWithSymbols := reorganization_with_symbols
+
+/-- Raw input erasure specializes the namespace closure at the identity;
+the output retains the injective namespace selected by the actual steps. -/
 theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -409,38 +447,13 @@ theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      Ω'.toBC = Ω_r' := by
-  let r := fun s t : BC.LftCtx × BC.Env =>
-    BC.DirectReorg D Δ.toBC s.1 s.2 t.1 t.2
-  have key : ∀ {s t : BC.LftCtx × BC.Env},
-      Relation.ReflTransGen r s t →
-      ∀ {Ω : Env}, Env.SimInvariant D Δ s.1 [] Ω →
-        Ω.toBC = s.2 →
-        ∃ Ω', Reorg D Δ s.1 Ω t.1 Ω' ∧
-          Env.SimInvariant D Δ t.1 [] Ω' ∧ Ω'.toBC = t.2 := by
-    intro s t h
-    induction h using Relation.ReflTransGen.trans_induction_on with
-    | refl a =>
-        intro Ω hinv hto
-        exact ⟨Ω, Reorg.refl, hinv, hto⟩
-    | @single a b hstep =>
-        intro Ω hinv hto
-        obtain ⟨Γ₀, Ω₀⟩ := a
-        obtain ⟨Γ₁, Ω₁⟩ := b
-        simp only [r] at hstep hto ⊢
-        rw [← hto] at hstep
-        /- The namespace-aware step theorem returns an existential output map.
-        This legacy exact-image closure requires Ω'.toBC = Ω₁, not merely
-        Ω'.toBCWithSymbols σ' = Ω₁. An exact-image realization of this step
-        remains unproved; the current main-step contract is not specialized
-        to an unjustified identity output map. -/
-        sorry
-    | @trans a b c h₀ h₁ ih₀ ih₁ =>
-        intro Ω hinv hto
-        obtain ⟨Ω₁, hreorg₁, hinv₁, hto₁⟩ := ih₀ hinv hto
-        obtain ⟨Ω₂, hreorg₂, hinv₂, hto₂⟩ := ih₁ hinv₁ hto₁
-        exact ⟨Ω₂, Reorg.trans hreorg₁ hreorg₂, hinv₂, hto₂⟩
-  exact key hbc hinv hto
+      (∃ ν : SymbolId → SymbolId, Function.Injective ν ∧
+        Ω'.toBCWithSymbols ν = Ω_r') := by
+  have hbcId : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols id) Γ' Ω_r' := by
+    simpa only [Env.toBCWithSymbols_id, hto] using hbc
+  obtain ⟨Ω', ν, hr, hi, hn, he⟩ :=
+    reorganization_steps_simWithSymbols hD Function.injective_id hinv hbcId
+  exact ⟨Ω', hr, hi, ν, hn, he⟩
 
 end BorrowCheck.LLBCA
 

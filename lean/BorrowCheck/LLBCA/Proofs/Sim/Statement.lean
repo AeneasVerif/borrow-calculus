@@ -29,6 +29,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTra
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Simulation
+import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -36,6 +37,146 @@ import BorrowCheck.Tactics.Termination
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Statement Block)
+open private source_loop_entry from BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
+
+mutual
+private theorem statementWithSymbols_congr (s : Statement)
+    {ν μ : SymbolId → SymbolId}
+    (h : ∀ a ∈ statementSymbols s, ν a = μ a) :
+    statementWithSymbols ν s = statementWithSymbols μ s := by
+  cases s with
+  | assign p rv => simp only [statementWithSymbols, Call.rvalueWithSymbols_eq_self]
+  | abort | free p | «return» | «break» m | «continue» m | nop => rfl
+  | call p f αs τs ops =>
+      have hops (η : SymbolId → SymbolId) :
+          ops.map (operandWithSymbols η) = ops := by
+        have he : operandWithSymbols η = id :=
+          funext (Call.operandWithSymbols_eq_self η)
+        rw [he, List.map_id]
+      simp only [statementWithSymbols, hops]
+      congr 1
+      apply List.map_congr_left
+      intro τ hτ
+      apply BC.Value.substSymbols_congr
+      intro a ha
+      apply h a
+      exact Finset.mem_union_left _ ((mem_foldl_union
+        (fun τ : BC.Value => τ.symbols) τs ∅ a).mpr (Or.inr ⟨τ, hτ, ha⟩))
+  | switch p bs fallback =>
+      exact congrArg₂ (Statement.switch p)
+        (literalBranchesWithSymbols_congr bs
+          (fun a ha => h a (Finset.mem_union_left _ ha)))
+        (fallbackWithSymbols_congr fallback
+          (fun a ha => h a (Finset.mem_union_right _ ha)))
+  | «match» p bs => exact congrArg (Statement.match p) (constructorBranchesWithSymbols_congr bs h)
+  | loop b => exact congrArg Statement.loop (blockWithSymbols_congr b h)
+
+private theorem blockWithSymbols_congr (b : Block)
+    {ν μ : SymbolId → SymbolId}
+    (h : ∀ a ∈ blockSymbols b, ν a = μ a) :
+    blockWithSymbols ν b = blockWithSymbols μ b := by
+  cases b with
+  | nil => rfl
+  | cons s b =>
+      exact congrArg₂ List.cons
+        (statementWithSymbols_congr s (fun a ha => h a (Finset.mem_union_left _ ha)))
+        (blockWithSymbols_congr b (fun a ha => h a (Finset.mem_union_right _ ha)))
+
+private theorem literalBranchesWithSymbols_congr (bs : List (BC.Literal.Val × Block))
+    {ν μ : SymbolId → SymbolId}
+    (h : ∀ a ∈ literalBranchSymbols bs, ν a = μ a) :
+    literalBranchesWithSymbols ν bs = literalBranchesWithSymbols μ bs := by
+  cases bs with
+  | nil => rfl
+  | cons br bs =>
+      exact congrArg₂ List.cons
+        (congrArg (Prod.mk br.1)
+          (blockWithSymbols_congr br.2 (fun a ha => h a (Finset.mem_union_left _ ha))))
+        (literalBranchesWithSymbols_congr bs
+          (fun a ha => h a (Finset.mem_union_right _ ha)))
+
+private theorem constructorBranchesWithSymbols_congr (bs : List (Nat × Block))
+    {ν μ : SymbolId → SymbolId}
+    (h : ∀ a ∈ constructorBranchSymbols bs, ν a = μ a) :
+    constructorBranchesWithSymbols ν bs = constructorBranchesWithSymbols μ bs := by
+  cases bs with
+  | nil => rfl
+  | cons br bs =>
+      exact congrArg₂ List.cons
+        (congrArg (Prod.mk br.1)
+          (blockWithSymbols_congr br.2 (fun a ha => h a (Finset.mem_union_left _ ha))))
+        (constructorBranchesWithSymbols_congr bs
+          (fun a ha => h a (Finset.mem_union_right _ ha)))
+
+private theorem fallbackWithSymbols_congr (b : Option Block)
+    {ν μ : SymbolId → SymbolId}
+    (h : ∀ a ∈ fallbackSymbols b, ν a = μ a) :
+    fallbackWithSymbols ν b = fallbackWithSymbols μ b := by
+  cases b with
+  | none => rfl
+  | some b => exact congrArg some (blockWithSymbols_congr b h)
+end
+
+private theorem constructorBranchesWithSymbols_eq_map (ν : SymbolId → SymbolId)
+    (bs : List (Nat × Block)) :
+    constructorBranchesWithSymbols ν bs = bs.map (fun br => (br.1, blockWithSymbols ν br.2)) := by
+  induction bs with
+  | nil => rfl
+  | cons br bs ih => simp only [constructorBranchesWithSymbols, List.map_cons, ih]
+
+private theorem namespace_image_wellFormed_live
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings,
+      p.2.WellFormed D Δ.toBC ∧ p.2.AllValidLifetimes Γ := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hmem := Env.mem_bindings_of_mem_curFrame hm
+  have hw := hi.core.wellFormedAndLive.bindingsWf (b, v) hmem
+  have hl := hi.core.wellFormedAndLive.allLive (b, v) hmem
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact ⟨hw.toBC.substSymbols ν,
+        (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
+          (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)⟩
+
+/- A layout-only mismatch at MATCH entry is absorbed by the branch's existing
+   initial BC reorganization, keeping its checked outcomes exactly unchanged. -/
+private theorem block_checking_of_layout
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Ω_r : BC.Env} {b : Block} {Out : Set BC.Outcome}
+    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hl : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν) Ω_r)
+    (hb : BC.EvalBlock D Δ.toBC Γ Ω_r b Out) :
+    BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) b Out := by
+  have hw := namespace_image_wellFormed_live hi ν
+  have hpair : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols ν) Ω_r ∧
+      BC.Env.AllValidLifetimes Γ Ω_r := by
+    unfold BC.Env.LayoutEquivalent at hl
+    unfold BC.EnvSubtype BC.Env.AllValidLifetimes
+    generalize (Ω.toBCWithSymbols ν).bindings = ps at *
+    generalize Ω_r.bindings = qs at *
+    induction hl with
+    | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
+    | @cons p q ps qs hp hs ih =>
+        obtain ⟨hw₀, hv₀⟩ := hw p (List.mem_cons_self ..)
+        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀
+        obtain ⟨ht, hv⟩ := ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+        refine ⟨.cons ⟨hp.1, (hp.2.subtype hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
+        intro p hm
+        rcases List.mem_cons.mp hm with he | hm
+        · subst p
+          exact (hp.2.allValidLifetimes Γ).mp hv₀
+        · exact hv p hm
+  have hr : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ Ω_r :=
+    Relation.ReflTransGen.single (.subtype rfl hpair.1 hpair.2)
+  cases hb with
+  | empty he hreorg ho => exact .empty he (hr.trans hreorg) ho
+  | seq he hreorg hh ht hx ho => exact .seq he (hr.trans hreorg) hh ht hx ho
 
 /-- Enlarging the checked outcome set preserves the actual result namespace. -/
 private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -49,39 +190,7 @@ private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hinv, ν, hinj, hmem⟩ := h
       exact ⟨hinv, ν, hinj, hsub hmem⟩
 
-/-- Closure threads the selected namespace from each actual reorganization
-step into the next; it does not require an identity output image. -/
-private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId} {Ω_r' : BC.Env}
-    (hD : D.WellFormed) (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbc : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ' Ω_r') :
-    ∃ Ω' ν', Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
-      Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = Ω_r' := by
-  have key : ∀ {a b : LftCtx × BC.Env},
-      Relation.ReflTransGen
-        (fun a b : LftCtx × BC.Env => BC.DirectReorg D Δ.toBC a.1 a.2 b.1 b.2) a b →
-      ∀ {Ω : Env} {ν : SymbolId → SymbolId}, Function.Injective ν →
-        Env.SimInvariant D Δ a.1 [] Ω → Ω.toBCWithSymbols ν = a.2 →
-        ∃ Ω' ν', Reorg D Δ a.1 Ω b.1 Ω' ∧ Env.SimInvariant D Δ b.1 [] Ω' ∧
-          Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = b.2 := by
-    intro a b hr
-    induction hr using Relation.ReflTransGen.trans_induction_on with
-    | refl a =>
-        intro Ω ν hi hs he
-        exact ⟨Ω, ν, Reorg.refl, hs, hi, he⟩
-    | single hr =>
-        intro Ω ν hi hs he
-        rw [← he] at hr
-        obtain ⟨Ω', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
-        exact ⟨Ω', ν', hr', hs', hi', he'⟩
-    | trans h₀ h₁ ih₀ ih₁ =>
-        intro Ω ν hi hs he
-        obtain ⟨Ω₁, ν₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs he
-        obtain ⟨Ω₂, ν₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hi₁ hs₁ he₁
-        exact ⟨Ω₂, ν₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
-  exact key hbc hinj hinv rfl
-
+mutual
 /-- **LLBC^α statement evaluation simulates BC statement evaluation.** -/
 theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : Statement}
@@ -165,22 +274,122 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          former literal-place and symbolic-switch gaps are not closed here. -/
       sorry
   | «match» p branches =>
-      /- matchPlace_cons/matchPlace_adt and refinePlace_sim currently consume
-         raw Ω.toBC access/write evidence. Realizing the arbitrary-namespace
-         access/refinement and relating the selected result namespace to the
-         original branch's mapped syntax remain unproved. The exact-image
-         branch proof cannot supply these certificates by choosing id. -/
-      sorry
+      simp only [statementWithSymbols, constructorBranchesWithSymbols_eq_map] at hbc
+      cases hbc with
+      | matchCons he hacc hget hbody hout =>
+          injection he with hp hbranches
+          subst hp
+          subst hbranches
+          rename_i π T c τs υs b l Out_b
+          rw [List.getElem?_map] at hget
+          obtain ⟨br, hget₀, he⟩ := Option.map_eq_some_iff.mp hget
+          obtain ⟨hc, hb⟩ := Prod.mk.inj he
+          obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
+            Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
+          rw [← hb] at hbody
+          obtain ⟨out, hebody, hresult⟩ :=
+            block_sim hD hbchk ν hinj hinv Out_b hbody
+          refine ⟨out, .match (l := l) rfl hplace ?_ (.refl rfl) hebody,
+            hresult.mono hout⟩
+          rw [← hc]
+          exact hget₀
+      | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
+          injection he with hp hbranches
+          subst hp
+          subst hbranches
+          rename_i π T αs ts T_d Ωs outs
+          have hv : ∀ b ∈ Ω.bindings, ∀ {P name w},
+              Read b.2 P (.var name w) → w.Frozen Γ := by
+            intro b hb P name w hr
+            exact Call.var_payload_frozen_of_wf
+              (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
+          obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
+            Call.source_match_folded (constructorBranchSymbols branches) hD hinj hinv hv hacc hdecl
+          obtain ⟨br, hmem, htag⟩ := hcover c hc
+          obtain ⟨br₀, hmem₀, rfl⟩ := List.mem_map.mp hmem
+          change br₀.1 = c at htag
+          obtain ⟨l, hl, hbr⟩ := List.mem_iff_getElem.mp hmem₀
+          have hget₀ : branches[l]? = some br₀ := by
+            simpa only [List.getElem?_eq_getElem hl] using congrArg some hbr
+          have hget : (branches.map (fun br => (br.1, blockWithSymbols ν br.2)))[l]? =
+              some (br₀.1, blockWithSymbols ν br₀.2) := by
+            simp only [List.getElem?_map, hget₀, Option.map_some]
+          have hwrite := hwrites l _ hget
+          rw [htag] at hwrite
+          obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf'⟩ :=
+            hbranch (Ωs l) hwrite
+          have hsyntax : blockWithSymbols η br₀.2 = blockWithSymbols ν br₀.2 :=
+            blockWithSymbols_congr br₀.2
+              (fun s hs => hagree s (Call.constructor_branch_symbols hmem₀ hs))
+          have hbody := block_checking_of_layout hD hi' hlayout (hbodies l _ hget)
+          rw [← hsyntax] at hbody
+          obtain ⟨out, hebody, hresult⟩ :=
+            block_sim hD hbchk η hη hi' (outs l) hbody
+          refine ⟨out, .match (l := l) rfl hplace ?_ (href.toRaw hD hinv) hebody,
+            hresult.mono (hout l _ hget)⟩
+          rw [← htag]
+          exact hget₀
+      | assign he | abort he | nop he | «return» he | «break» he | «continue» he
+      | free he | switch he | switchSymbolic he | loop he | call he => cases he
   | loop b =>
       cases n with
       | zero => exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, trivial⟩
       | succ n' =>
-          /- exists_loop_entry_source consumes a raw-image subtype witness.
-             The input here is Ω.toBCWithSymbols ν. A namespace-aware loop
-             entry and coherent smaller-fuel body/backedge checking are
-             unproved: Outcome.Sim's existential result map alone does not
-             identify the map used by the checked loop-body syntax. -/
-          sorry
+          simp only [statementWithSymbols] at hbc
+          cases hbc with
+          | loop he hle hsub hvalid hbody hnot hback hOut =>
+              injection he with hb
+              subst hb
+              subst Out
+              have hv : ∀ p ∈ Ω.bindings, ∀ {P name w},
+                  Read p.2 P (.var name w) → w.Frozen Γ := by
+                intro p hp P name w hr
+                exact Call.var_payload_frozen_of_wf
+                  (hinv.core.wellFormedAndLive.bindingsWf p hp) hr
+              obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
+                source_loop_entry (blockSymbols b) hinv hinj hv hle hsub hvalid
+              have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
+                blockWithSymbols_congr b hagree
+              rw [← himage, ← hsyntax] at hbody
+              obtain ⟨out, hebody, hresult⟩ :=
+                block_sim (n := n') hD hbchk η hη hi₁ _ hbody
+              cases hlift : out.lift with
+              | some out' =>
+                  exact ⟨out', .loopExit rfl rfl hle hentry
+                    hi₁.core.wellFormedAndLive.allLive hebody hlift,
+                    hresult.lift hlift⟩
+              | none =>
+                  cases out with
+                  | abort => cases hlift
+                  | outOfFuel => cases hlift
+                  | state r Γ' Ω' =>
+                      obtain ⟨hi', μ, hμ, hmem⟩ := hresult
+                      cases r with
+                      | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
+                      | «return» => cases hlift
+                      | «break» k =>
+                          cases k with
+                          | zero => cases hlift
+                          | succ k => cases hlift
+                      | «continue» k =>
+                          cases k with
+                          | succ k => cases hlift
+                          | zero =>
+                              cases n' with
+                              | zero =>
+                                  exact ⟨.outOfFuel, .loopContinue rfl rfl hle hentry
+                                    hi₁.core.wellFormedAndLive.allLive hebody
+                                    (.loopOutOfFuel rfl rfl rfl), trivial⟩
+                              | succ m =>
+                                  /- The backedge gives checking for the original
+                                     ν-mapped body at Ω'.toBCWithSymbols μ.
+                                     Outcome.Sim does not retain agreement of μ
+                                     with ν on blockSymbols b; a coherent body
+                                     result construction is still required. -/
+                                  sorry
+          | assign he | abort he | nop he | «return» he | «break» he | «continue» he
+          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he =>
+              cases he
 
 /-- **LLBC^α block evaluation simulates BC block evaluation.** -/
 theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
@@ -196,12 +405,12 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | empty hb hreorg hOut =>
           subst Out
           obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
-            reorganization_with_symbols hD hinj hinv hreorg
+            reorganization_steps_simWithSymbols hD hinj hinv hreorg
           refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
           simp only [Set.mem_singleton_iff, he]
       | seq hb => cases hb
   | cons s tail =>
-      /- Initial reorganization can be composed with reorganization_with_symbols,
+      /- Initial reorganization can be composed with reorganization_steps_simWithSymbols,
          but its existential endpoint map need not agree with ν on the head
          or tail's symbolic syntax. Likewise the head's Outcome.Sim supplies
          an arbitrary result map, while BC's continuation is checked with the
@@ -209,6 +418,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          required for both boundaries, not equality of arbitrary selected maps.
          No support-agreement premise is added to the reviewed BlockSim. -/
       sorry
+end
 
 end BorrowCheck.LLBCA
 

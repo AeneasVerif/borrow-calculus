@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimeReorganization
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
 
 @[expose] public section
 
@@ -570,10 +570,9 @@ theorem callee_sourceTransport
       hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
-    obtain ⟨ρ, hρ, hchecking, hinst, hfix, hs', hwΩ', hprepared'⟩ :=
+    obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
       callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
         hw hl heargs hf hν₀ himport hprepared hwΩ he
-    refine ⟨ρ, hρ, hchecking, hinst, ?_, hs', hwΩ', hprepared'⟩
     have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
       intro a s hs
       by_cases ha : a ∈ f_d.typeVars
@@ -599,10 +598,11 @@ theorem callee_sourceTransport
         (runtimeSourceEnv η θ σ Ω_s) := by
       rw [hconj, hfix]
       exact hb
-    obtain ⟨E_a, hactual, hlayout, hrt⟩ :=
-      callee_runtime_reorg η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
+    obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
+      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
         hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
     rw [hconj] at hlayout
-    exact ⟨E_a, hactual, hlayout, hrt⟩
+    exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
+      hs', hwΩ', hprepared'⟩
 
 end BorrowCheck.LLBCA.Call
