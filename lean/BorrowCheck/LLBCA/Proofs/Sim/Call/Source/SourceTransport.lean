@@ -1,6 +1,9 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedSubtyping
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 
 @[expose] public section
@@ -422,13 +425,13 @@ theorem callee_sourceTransport
   · intro ν imported protectedSymbols Ξ Ω Ω' op τ hν himport hprotected hprepared hs hwΩ he
     obtain ⟨hraw, hτ, hwΩ'⟩ := hop Ξ Ω Ω' op τ hs hwΩ he
     refine ⟨?_, hτ, hwΩ', ?_⟩
-    /- The raw `hop` result substitutes caller images without interpreting their
-       semantic symbols by ν. Prepared operand transport must retain layouts
-       while interpreting only inserted semantic images. -/
+    /- MOVE requires writing `.bot (instantiateValueWithSymbols ν σ τ)`,
+       whereas transport of its source write produces `.bot (τ.subst σ)`.
+       The missing exact annotation agreement is not supplied by prepared
+       semantic-support disjointness; subtyping conjugation alone does not
+       transport this rule. The source/result WF postconditions remain proved. -/
     · sorry
-    /- Missing preservation of the prepared domain through operand evaluation,
-       including disjointness of returned τ.symbols from imported.image ν. -/
-    · sorry
+    · exact evalOp_prepared hprepared he
   · intro ν imported protectedSymbols Ξ Ω s Out hν himport hprotected hprepared he hs hwΩ
     /- Missing prepared statement substitution: select a checking map fixing
        Ω.symbols and protected symbols and avoiding imported symbols, construct
@@ -436,20 +439,30 @@ theorem callee_sourceTransport
        The raw callee_evalStmt_subst interface does not supply these witnesses. -/
     sorry
   · intro ν imported protectedSymbols Ξ Ω Ω' hν himport hprepared hs hwΩ he
-    /- Missing prepared environment-subtyping transport, including its renamed
-       source derivation and disjoint target. Raw hsub cannot rename inserted
-       caller images only in semantic positions. -/
-    sorry
+    exact callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
+      hw hl hf hν hprepared hs hwΩ he
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (instantiate_allValid_iff ν σ _ q.2).mpr (hlv Ξ q.2 (hv q hq))
   · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
       hprepared hs hwΩ hi hb hv hframe he
-    /- Missing prepared framed reorganization for arbitrary input ν agreeing
-       with ν₀ on imported/protected support. It must select a checking map,
-       construct both source derivations, and produce an output physical map
-       with the same agreement. The exact-input raw realization cannot consume
-       hb, and its existential output map does not establish agreement. -/
+    obtain ⟨ρ, hρ, hchecking, hinst, hfix, hs', hwΩ', hprepared'⟩ :=
+      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
+        hw hl heargs hf hν₀ himport hprepared hwΩ he
+    refine ⟨ρ, hρ, hchecking, hinst, ?_, hs', hwΩ', hprepared'⟩
+    obtain ⟨η, hηinput, hηagree, hηavoid⟩ :=
+      prepared_runtime_permutation E hν hagree hρ
+    /- Both BC derivations, the range-avoiding checking map, signature freezing,
+       source WF and prepared endpoint are proved. Remaining: realize hinst
+       from the namespaced runtime input hb, preserving frozen variables and
+       frames, with an injective physical output map agreeing with ν₀ on
+       imported ∪ protectedSymbols. The permutation η retains this agreement
+       and the input image, but FreshSymbolic still needs a physical fresh
+       preimage: hηavoid excludes imported identities, not hidden E.symbols.
+       The alternative fresh_namespace allocator fixes the support only with
+       external freshness on its image; the protected-symbol case is not
+       discharged by hρ. Neither weak output-map existence nor local WF gives
+       the required agreement-preserving framed runtime construction. -/
     sorry
 
 end BorrowCheck.LLBCA.Call
