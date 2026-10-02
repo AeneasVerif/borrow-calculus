@@ -1,12 +1,14 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ReservedBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowGraphCut
+public import BorrowCheck.BC.Proofs.SymbolsSubtyping
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
 
 @[expose] public section
 
@@ -117,6 +119,28 @@ theorem Env.SimInvariant.head_lit_inv {Δ : TyVarCtx}
       (by simp [Env.consAnonList, Env.consAnon])
     exact hr.not_plain hw hl trivial
 
+/-- A plain literal image under an injective namespace is already the same
+plain literal before renaming. This recovers the runtime scalar-operation guard. -/
+theorem Value.toBC_lit_of_toBCWithSymbols {v : Value}
+    {ν : SymbolId → SymbolId} {τ : BC.Literal.Ty}
+    (hinj : Function.Injective ν) (hto : v.toBCWithSymbols ν = .lit τ) :
+    v.toBC = .lit τ := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have h := congrArg (BC.Value.substSymbols ρ) hto
+  simpa only [Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
+    BC.Value.substSymbols_id, BC.Value.substSymbols] using h
+
+theorem Env.SimInvariant.head_lit_inv_of_namespace {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Literal.Ty}
+    {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (h : Env.SimInvariant D Δ Γ [v] Ω)
+    (hto : v.toBCWithSymbols ν = .lit τ) :
+    ∃ q lv, v = .lit q lv ∧ lv.toType = .lit τ := by
+  exact h.head_lit_inv (Value.toBC_lit_of_toBCWithSymbols hinj hto)
+
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {q : Option (SymbolId × Bool)} {lv : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
@@ -178,20 +202,65 @@ theorem rvOp_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   obtain ⟨Ω', v, he, hinv, hΩ, hto⟩ := h
   exact ⟨Ω', v, EvalRv.op rfl he, hinv, hΩ, hto⟩
 
+theorem rvBoolNeg_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
+    {Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o (.lit .bool) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.unOp .neg o) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      v.toBCWithSymbols ν = .lit .bool := by
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
+    operand_sim_of_namespace hinj ho hinv
+  have hraw := Value.toBC_lit_of_toBCWithSymbols hinj hto
+  obtain ⟨q, lv, hv, hty⟩ :=
+    hinv'.head_lit_inv hraw
+  subst hv
+  obtain ⟨b, rfl⟩ := literal_bool_of_type hty
+  exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he hraw rfl,
+    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv'), hΩ,
+    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Value.substSymbols]⟩
+
 theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o (.lit .bool) Ω_r') :
     RvSim D Δ Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
-  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
-    operand_sim ho hinv
-  obtain ⟨q, lv, hv, hty⟩ :=
-    hinv'.head_lit_inv hto
-  subst hv
-  obtain ⟨b, rfl⟩ := literal_bool_of_type hty
-  exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, EvalRv.boolNeg rfl he hto rfl,
-    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv'), hΩ,
-    by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
+  simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+    rvBoolNeg_sim_of_namespace Function.injective_id hinv
+      (by simpa only [Env.toBCWithSymbols_id] using ho)
+
+theorem rvU32Add_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o₁ (.lit .u32) Ω_r₁)
+    (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp .add o₁ o₂) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      v.toBCWithSymbols ν = .lit .u32 := by
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
+    operand_sim_of_namespace hinj ho₁ hinv
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj hto₁
+  obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
+    hinv₁.head_lit_inv hraw₁
+  subst hv₁
+  obtain ⟨n, rfl⟩ := literal_u32_of_type hty₁
+  have hinv₁' := simInvariant_tail_lit hinv₁
+  rw [← hΩ₁] at ho₂
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
+    operand_sim_of_namespace hinj ho₂ hinv₁'
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj hto₂
+  obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
+    hinv₂.head_lit_inv hraw₂
+  subst hv₂
+  obtain ⟨m, rfl⟩ := literal_u32_of_type hty₂
+  exact ⟨Ω₂, .lit none ⟨false, .u32 (n + m)⟩,
+    EvalRv.u32Add rfl he₁ hraw₁ he₂ hraw₂ rfl,
+    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
+    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Value.substSymbols]⟩
 
 theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {o₁ o₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
@@ -199,42 +268,128 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (ho₁ : BC.EvalOp D Δ.toBC Γ Ω.toBC o₁ (.lit .u32) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
     RvSim D Δ Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
-  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
-    operand_sim ho₁ hinv
-  obtain ⟨q₁, lv₁, hv₁, hty₁⟩ :=
-    hinv₁.head_lit_inv hto₁
-  subst hv₁
-  obtain ⟨n, rfl⟩ := literal_u32_of_type hty₁
-  have hinv₁' := simInvariant_tail_lit hinv₁
-  rw [← hΩ₁] at ho₂
-  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
-    operand_sim ho₂ hinv₁'
-  obtain ⟨q₂, lv₂, hv₂, hty₂⟩ :=
-    hinv₂.head_lit_inv hto₂
-  subst hv₂
-  obtain ⟨m, rfl⟩ := literal_u32_of_type hty₂
-  exact ⟨Ω₂, .lit none ⟨false, .u32 (n + m)⟩,
-    EvalRv.u32Add rfl he₁ hto₁ he₂ hto₂ rfl,
-    simInvariant_cons_opaque_lit _ (simInvariant_tail_lit hinv₂), hΩ₂,
-    by simp [Value.toBC, Literal.toBC, BC.Literal.Val.ty]⟩
+  simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+    rvU32Add_sim_of_namespace Function.injective_id hinv
+      (by simpa only [Env.toBCWithSymbols_id] using ho₁) ho₂
 
-theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
+theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o τ Ω_r') :
-    RvSim D Δ Γ Ω (.new o) (.box τ) Ω_r' := by
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) o τ Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.new o) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      v.toBCWithSymbols ν = .box τ := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
-    operand_sim ho hinv
+    operand_sim_of_namespace hinj ho hinv
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -⟩ := hinv'
   have hwfResult := wf_consAnon_box hwf
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     ⟨⟨by simpa [Env.consAnonList] using hwfResult, hanon, hfrozen⟩, ?_,
       EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
         hwfResult.toWellFormed⟩,
-    hΩ, (by simp only [Value.toBC, hto])⟩
+    hΩ, (by simpa only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] using
+      congrArg BC.Value.box hto)⟩
   exact Env.ClosedCycles.consAnon (w := Value.box v)
     hclosed'.tail_consAnonList
     (Value.ClosedCycles.box hclosed'.head_consAnon)
+
+theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
+    {τ : BC.Value} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (ho : BC.EvalOp D Δ.toBC Γ Ω.toBC o τ Ω_r') :
+    RvSim D Δ Γ Ω (.new o) (.box τ) Ω_r' := by
+  simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+    rvNew_sim_of_namespace Function.injective_id hinv
+      (by simpa only [Env.toBCWithSymbols_id] using ho)
+
+/-- Pull mutable access back to the original runtime; forward determinism
+recovers the original namespace image without renaming runtime payloads. -/
+theorem access_toBC_mut_supported_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {ν : SymbolId → SymbolId}
+    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    (hinj : Function.Injective ν)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
+    (hbc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ ⟨i_r, Pi⟩) :
+    ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+      v.toBCWithSymbols ν = τ ∧ Value.AllValidLifetimes Γ v ∧
+      Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+      Env.MutablePath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hacc : BC.EnvAccess Γ Ω.toBC p .mut (τ.substSymbols ρ) ⟨i_r, Pi⟩ := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hbc.substSymbols ρ
+  have hback : (τ.substSymbols ρ).substSymbols ν = τ :=
+    BC.EnvAccess.det (hacc.substSymbols ν) hbc
+  obtain ⟨v, i_l, hp, ht, hl, hu, hm⟩ :=
+    access_toBC_mut_supported hwf hclosed hacc
+  exact ⟨v, i_l, hp, (congrArg (BC.Value.substSymbols ν) ht).trans hback,
+    hl, hu, hm⟩
+
+/-- Namespace-aware write transport on the actual runtime path. The inserted
+value must realize the checker replacement; no support of arbitrary metadata
+is inferred from compatibility. -/
+theorem envWrite_toBC_of_namespace {Γ : LftCtx}
+    {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
+    {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value}
+    {τ nt : BC.Value} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hpl : Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ ⟨i_r, Pi⟩)
+    (hwl : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ nv Ω_l')
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) ⟨i_r, Pi⟩ nt Ω_r')
+    (hto_new : nv.toBCWithSymbols ν = nt)
+    (hclosed : Env.ClosedCycles Ω)
+    (hmut : Env.MutablePath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v)
+    (hu : Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩) :
+    Ω_l'.toBCWithSymbols ν = Ω_r' := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hacc₀ : BC.EnvAccess Γ Ω.toBC p .mut (τ.substSymbols ρ) ⟨i_r, Pi⟩ := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hacc.substSymbols ρ
+  have hwr₀ : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ (nt.substSymbols ρ)
+      (Ω_r'.substSymbols ρ) := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hwr.substSymbols ρ
+  have ht₀ : nv.toBC = nt.substSymbols ρ := by
+    simpa only [Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
+      BC.Value.substSymbols_id] using congrArg (BC.Value.substSymbols ρ) hto_new
+  have hb₀ := envWrite_toBC hpl hacc₀ hwl hwr₀ ht₀ hclosed hmut hu
+  have htarget : (nt.substSymbols ρ).substSymbols ν = nt :=
+    (congrArg (BC.Value.substSymbols ν) ht₀).symm.trans hto_new
+  have hforward : BC.EnvWrite (Ω.toBCWithSymbols ν) ⟨i_r, Pi⟩ nt
+      ((Ω_r'.substSymbols ρ).substSymbols ν) := by
+    simpa only [Env.toBCWithSymbols, htarget] using hwr₀.substSymbols ν
+  exact (congrArg (BC.Env.substSymbols ν) hb₀).trans
+    (BC.EnvWrite.det hforward hwr)
+
+theorem access_toBC_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (hw : Env.WellFormedAndLive D Δ Γ Ω)
+    (ha : BC.EnvAccess Γ Ω.toBC p k τ π) :
+    τ.WellFormed D Δ.toBC := by
+  cases ha with
+  | base hf hl ha hp =>
+      obtain ⟨i, v, hfind, hlook, hto⟩ := Ω.toBC_resolve hf hl
+      obtain ⟨b, hb, he⟩ := Option.map_eq_some_iff.mp hlook
+      have hv := hw.bindingsWf b (List.mem_of_getElem? hb)
+      rw [he] at hv
+      exact ha.wellFormed (hto ▸ hv.toBC)
+
+theorem access_toBCWithSymbols_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (η : Equiv.Perm SymbolId)
+    (hw : Env.WellFormedAndLive D Δ Γ Ω)
+    (ha : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p k τ π) :
+    τ.WellFormed D Δ.toBC := by
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p k (τ.substSymbols η.symm) π := by
+    simpa only [toBCWithSymbols_perm_pullback] using ha.substSymbols η.symm
+  have ht := (access_toBC_wellFormed hw ha₀).substSymbols η
+  simpa only [substSymbols_perm_symm] using ht
 
 theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
@@ -624,6 +779,198 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     heval.borrowDepAcyclic hacyc hwfTarget.toWellFormed⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     Value.ClosedCycles.shrBorrow
+
+theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {τ_p τ_c : BC.Value} {π : BC.Path}
+    {α β : Lifetime} {Ω_r' : BC.Env} (η : Equiv.Perm SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut τ_c π)
+    (hcompat : BC.Compat D τ_p τ_c)
+    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π (.mutLoan (some α) τ_p) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.mutBorrow p) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols η = Ω_r' ∧
+      v.toBCWithSymbols η = .mutBorrow (some β) τ_p τ_c := by
+  have hw := hinv.core.wellFormedAndLive
+  have hwc := access_toBCWithSymbols_wellFormed η hw hacc
+  have hwp := (BC.Compat.wellFormed_iff hw.declsWf hcompat).mpr hwc
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p .mut (τ_c.substSymbols η.symm) π := by
+    simpa only [toBCWithSymbols_perm_pullback] using hacc.substSymbols η.symm
+  have hwr₀ : BC.EnvWrite Ω.toBC π (.mutLoan (some α) (τ_p.substSymbols η.symm))
+      (Ω_r'.substSymbols η.symm) := by
+    simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
+      hwr.substSymbols η.symm
+  have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ_p).mpr hwfτ
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvMutBorrow_sim hinv ha₀
+    (hcompat.substSymbols hwp hwc η.symm) hl₀ hβ hαβ hwr₀
+  refine ⟨Ω', v, he, hi, ?_, ?_⟩
+  · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
+  · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
+      congrArg (BC.Value.substSymbols η) ht
+
+theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {τ_p τ_c τ_f : BC.Value} {π : BC.Path}
+    {α β : Lifetime} {Ω_r' : BC.Env} (η : Equiv.Perm SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .mut τ_c π)
+    (hα : LftLive Γ α) (hβ : LftLive Γ β) (hab : BC.LftLe Γ (some α) (some β))
+    (hpc : BC.Compat D τ_p τ_c) (hpf : BC.Compat D τ_p τ_f)
+    (halp : τ_p.AllValidLifetimes Γ) (half : τ_f.AllValidLifetimes Γ)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π
+      (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.resBorrow p) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols η = Ω_r' ∧
+      v.toBCWithSymbols η = .resBorrow (some α) τ_p (some β) τ_f := by
+  have hw := hinv.core.wellFormedAndLive
+  have hwc := access_toBCWithSymbols_wellFormed η hw hacc
+  have hwp := (BC.Compat.wellFormed_iff hw.declsWf hpc).mpr hwc
+  have hwf := (BC.Compat.wellFormed_iff hw.declsWf hpf).mp hwp
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p .mut (τ_c.substSymbols η.symm) π := by
+    simpa only [toBCWithSymbols_perm_pullback] using hacc.substSymbols η.symm
+  have hwr₀ : BC.EnvWrite Ω.toBC π
+      (.resLoan (some α) (τ_p.substSymbols η.symm) (τ_c.substSymbols η.symm)
+        (some β) (τ_f.substSymbols η.symm)) (Ω_r'.substSymbols η.symm) := by
+    simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
+      hwr.substSymbols η.symm
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvResBorrow_sim hinv ha₀ hα hβ hab
+    (hpc.substSymbols hwp hwc η.symm) (hpf.substSymbols hwp hwf η.symm)
+    ((allValidLifetimes_substSymbols η.symm Γ τ_p).mpr halp)
+    ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half) hwr₀
+  refine ⟨Ω', v, he, hi, ?_, ?_⟩
+  · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
+  · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
+      congrArg (BC.Value.substSymbols η) ht
+
+theorem rvShrBorrowFresh_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {τ_a τ_c : BC.Value} {π : BC.Path}
+    {α β : Lifetime} {Ω_r' : BC.Env} (η : Equiv.Perm SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .noShrDeref τ_a π)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
+    (hal_c : τ_c.AllValidLifetimes Γ)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols η) π (.shrLoan (some α) τ_a) Ω_r') :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.shrBorrow p) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧ Ω'.toBCWithSymbols η = Ω_r' ∧
+      v.toBCWithSymbols η = .shrBorrow (some β) τ_c := by
+  have hw := hinv.core.wellFormedAndLive
+  have hwa := access_toBCWithSymbols_wellFormed η hw hacc
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p .noShrDeref (τ_a.substSymbols η.symm) π := by
+    simpa only [toBCWithSymbols_perm_pullback] using hacc.substSymbols η.symm
+  have hwr₀ : BC.EnvWrite Ω.toBC π (.shrLoan (some α) (τ_a.substSymbols η.symm))
+      (Ω_r'.substSymbols η.symm) := by
+    simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
+      hwr.substSymbols η.symm
+  have hs₀ := hss.substSymbols_of_compat hw.declsWf
+    (fun hw => hw.compat_substSymbols η.symm) hwa
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowFresh_sim hinv ha₀ hβ hαβ hs₀
+    ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c) hwr₀ hw.declsWf
+  refine ⟨Ω', v, he, hi, ?_, ?_⟩
+  · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
+  · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
+      congrArg (BC.Value.substSymbols η) ht
+
+theorem rvShrBorrowBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
+    {τ_l τ_a τ_c : BC.Value} {π_b : BC.Path} {Pi : BC.PathElems}
+    (η : Equiv.Perm SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .immut
+      (.shrBorrow (some α) τ_l) π_b)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
+    (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
+    (hal_c : τ_c.AllValidLifetimes Γ) :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols η = Ω.toBCWithSymbols η ∧
+      v.toBCWithSymbols η = .shrBorrow (some β) τ_c := by
+  have hw := hinv.core.wellFormedAndLive
+  have hwl := BC.Value.WellFormed.shrBorrow_iff.mp
+    (access_toBCWithSymbols_wellFormed η hw hacc)
+  have hwa := hproj.wellFormed hwl
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p .immut
+      (.shrBorrow (some α) (τ_l.substSymbols η.symm)) π_b := by
+    simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
+      hacc.substSymbols η.symm
+  have hs₀ := hss.substSymbols_of_compat hw.declsWf
+    (fun hw => hw.compat_substSymbols η.symm) hwa
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowBorrow_sim hinv ha₀ hβ hαβ
+    (hproj.substSymbols η.symm) hs₀
+    ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
+  refine ⟨Ω', v, he, hi, congrArg (BC.Env.substSymbols η) hb, ?_⟩
+  simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
+    congrArg (BC.Value.substSymbols η) ht
+
+theorem rvShrBorrowLoan_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
+    {τ_l τ_a τ_c : BC.Value} {π : BC.Path} {Pi : BC.PathElems}
+    (η : Equiv.Perm SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p .noShrDeref
+      (.shrLoan (some α) τ_l) π)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
+    (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
+    (hal_c : τ_c.AllValidLifetimes Γ) :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols η = Ω.toBCWithSymbols η ∧
+      v.toBCWithSymbols η = .shrBorrow (some β) τ_c := by
+  have hw := hinv.core.wellFormedAndLive
+  have hwl := BC.Value.WellFormed.shrLoan_iff.mp
+    (access_toBCWithSymbols_wellFormed η hw hacc)
+  have hwa := hproj.wellFormed hwl
+  have ha₀ : BC.EnvAccess Γ Ω.toBC p .noShrDeref
+      (.shrLoan (some α) (τ_l.substSymbols η.symm)) π := by
+    simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
+      hacc.substSymbols η.symm
+  have hs₀ := hss.substSymbols_of_compat hw.declsWf
+    (fun hw => hw.compat_substSymbols η.symm) hwa
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowLoan_sim hinv ha₀ hβ hαβ
+    (hproj.substSymbols η.symm) hs₀
+    ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
+  refine ⟨Ω', v, he, hi, congrArg (BC.Env.substSymbols η) hb, ?_⟩
+  simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
+    congrArg (BC.Value.substSymbols η) ht
+
+theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
+    (η : Equiv.Perm SymbolId)
+    (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) rv τ Ω_r')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ := by
+  cases hbc with
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+      subst hrv; subst hτ
+      exact rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
+  | op hrv ho =>
+      subst hrv
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := operand_sim_of_namespace η.injective ho hinv
+      exact ⟨Ω', v, .op rfl he, hi, hb, ht⟩
+  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
+      subst hrv; subst hτ
+      exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
+  | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
+      subst hrv; subst hτ
+      exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      subst hrv; subst hτ; subst hΩ
+      exact rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
+      subst hrv; subst hτ; subst hΩ
+      exact rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
+  | boolNeg hrv ho hτ =>
+      subst hrv; subst hτ
+      exact rvBoolNeg_sim_of_namespace η.injective hinv ho
+  | u32Add hrv ho₁ ho₂ hτ =>
+      subst hrv; subst hτ
+      exact rvU32Add_sim_of_namespace η.injective hinv ho₁ ho₂
+  | new hrv ho hτ =>
+      subst hrv; subst hτ
+      exact rvNew_sim_of_namespace η.injective hinv ho
 
 theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}

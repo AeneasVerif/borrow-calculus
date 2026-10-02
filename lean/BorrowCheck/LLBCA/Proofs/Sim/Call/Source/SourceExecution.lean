@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.FreeFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.LoopFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
@@ -9,6 +10,32 @@ import BorrowCheck.Tactics.Termination
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
+
+private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅ := by
+  apply BC.Operand.rec
+    (motive_1 := fun op => operandSymbols op = ∅)
+    (motive_2 := fun ops => ∀ acc,
+      ops.foldl (fun acc op => acc ∪ operandSymbols op) acc = acc)
+  case move => intro p; simp only [operandSymbols]
+  case copy => intro p; simp only [operandSymbols]
+  case lit => intro lv; simp only [operandSymbols]
+  case tuple => intro ops ih; simpa only [operandSymbols] using ih ∅
+  case cons => intro T n αs τs ops ih; simpa only [operandSymbols] using ih ∅
+  case nil => intro acc; rfl
+  case cons =>
+    intro op ops ih ihs acc
+    simp only [List.foldl_cons, ih, Finset.union_empty, ihs]
+
+private theorem rvalueSymbols_empty (rv : BC.Rvalue) : rvalueSymbols rv = ∅ := by
+  cases rv with
+  | op op => exact operandSymbols_empty op
+  | mutBorrow p => rfl
+  | resBorrow p => rfl
+  | shrBorrow p => rfl
+  | binOp op a b =>
+      simp only [rvalueSymbols, operandSymbols_empty, Finset.union_empty]
+  | unOp op a => exact operandSymbols_empty a
+  | new a => exact operandSymbols_empty a
 
 /-- Construct source statement executions with complete caller evidence.
 The CALL interface can recurse only on strictly smaller runtime fuel. -/
@@ -88,14 +115,36 @@ private theorem source_statement_step
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
           cases he
   | assign p rv =>
-      /- SourceTransport.statement supplies prepared checking evaluation and
-         outcome inclusion, but assign_sim_framed consumes E.toBC, not
-         E.toBCWithSymbols ν. The missing realization must execute the original
-         substituted rvalue and produce a physical map agreeing on imported ∪
-         protectedSymbols, together with its full invariant and frozen frame.
-         Neither an arbitrary-map-to-identity specialization nor dropping the
-         NamespaceResult field discharges this obligation. -/
-      sorry
+      obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
+        Ξ Ω_s (.assign p rv) Out hinj₀ himported
+        (by simp only [statementSymbols, rvalueSymbols_empty, Finset.empty_subset])
+        hprepared
+        (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using hbc) hsig hw
+      have hinput := preparedCheckingMap_env hρ
+        (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
+      simp only [statementWithSymbols, rvalueWithSymbols_eq_self,
+        instantiateStatementWithSymbols, instantiateRvalueWithSymbols_eq_subst, hinput] at htarget
+      rw [← hb] at htarget
+      have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
+        fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
+      have hcs : ∀ c ∈ Γ₀.constraints,
+          BC.LftLe (liftContext Γ Ξ σ.applyLft) (some c.shorter) (some c.longer) :=
+        fun c hc => liftContext_caller_constraint (hcs₀ hc)
+      obtain ⟨η, E', hη, he, hi, hm, hout, hv'⟩ :=
+        assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
+          hf hcs hty hinv hv
+          (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget)
+      have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
+          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+        refine ⟨η, η.injective, ?_, hm⟩
+        intro s hs
+        exact (hη s hs).trans (hagree s hs)
+      have hframe : OutcomeFrame Γ₀ E
+          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+        refine ⟨?_, hv'⟩
+        rw [hout]
+        exact FrameTransport.refl _
+      exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
         Ξ Ω_s (.free p) Out hinj₀ himported (by simp only [statementSymbols, Finset.empty_subset])

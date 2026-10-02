@@ -627,7 +627,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
 
-private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
+theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
     (h : EnvRead env ⟨pos, π⟩ r) (h' : EnvRead env ⟨pos, π⟩ r') : r = r' := by
   cases h with
   | base hl hr =>

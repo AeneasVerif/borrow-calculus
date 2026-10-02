@@ -3,6 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditionalConstruction
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
+public import BorrowCheck.BC.Proofs.SymbolsEnding
 
 @[expose] public section
 
@@ -100,6 +103,34 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
       (LftSubstCompat.of_collapse hσ heq hfix)
       hfixes
 
+private theorem envSubtype_substSymbols
+    {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
+    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
+    (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
+    BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
+  unfold BC.EnvSubtype BC.Env.substSymbols at *
+  generalize Ω.bindings = ps at *
+  generalize Ω'.bindings = qs at *
+  induction hsub with
+  | nil => exact .nil
+  | @cons p q ps qs hp hs ih =>
+      exact .cons ⟨hp.1, hp.2.substSymbols_of_compat hD
+        (fun hw => hw.compat_substSymbols ρ) (hw p (List.mem_cons_self ..))⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)))
+
+private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
+    ∀ p ∈ Ω.toBC.bindings, p.2.WellFormed D Δ.toBC := by
+  intro p hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
+  have hv := (hw.bindingsWf (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      exact he ▸ hv
+
 private theorem reorganization_subtype_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -110,6 +141,61 @@ private theorem reorganization_subtype_sim {Δ : TyVarCtx}
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   exact Env.exists_retargeted_sim hinv hsub hall hD
+
+private theorem bindings_toBCWithSymbols_wellFormed
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
+    ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.WellFormed D Δ.toBC := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact (bindings_toBC_wellFormed hw q hq).substSymbols σ
+
+theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
+    (hinjective : Function.Injective σ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols σ) Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r') (hD : D.WellFormed) :
+    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
+  have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+    Ω.toBCWithSymbols_congr_of_symbols hη
+  rw [← hinput] at hsub
+  have hw := bindings_toBCWithSymbols_wellFormed hinv.core.wellFormedAndLive η
+  have hsub₀ := envSubtype_substSymbols η.symm hD hw hsub
+  rw [toBCWithSymbols_perm_pullback] at hsub₀
+  have hall₀ : BC.Env.AllValidLifetimes Γ (Ω_r'.substSymbols η.symm) := by
+    intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hall q hq)
+  obtain ⟨Ω', hr, hi, he⟩ := reorganization_subtype_sim hinv hsub₀ hall₀ hD
+  exact ⟨Ω', hr, hi, η, η.injective,
+    (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
+
+theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
+    (hinjective : Function.Injective σ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) (Ω.toBCWithSymbols σ))
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) (Ω.toBCWithSymbols σ) Ω_r')
+    (hD : D.WellFormed) :
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbols σ' = Ω_r' := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbols
+  have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols σ :=
+    Ω.toBCWithSymbols_congr_of_symbols hη
+  rw [← hinput] at hall hend
+  have hw := bindings_toBCWithSymbols_wellFormed hinv.core.wellFormedAndLive η
+  have hall₀ := hall.substSymbols hD hw η.symm
+  have hend₀ := hend.substSymbols η.symm
+  rw [toBCWithSymbols_perm_pullback] at hall₀ hend₀
+  obtain ⟨Ω', hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hall₀ hend₀
+  exact ⟨Ω', hr, hi, η, η.injective,
+    (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
 /-- **The simulation invariant transports along a two-way lifetime-context
     inclusion.** Every component of `Env.SimInvariant` that mentions the
@@ -272,21 +358,17 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ
       exact freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite
-  | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ
+  | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ =>
+      subst hΓ
+      exact addIfThenElse_simWithSymbols hinjective true hinv
+        hflag hplace hcompat hlive hwf hwrite
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      /- Namespace transport remains unfinished: realize the conditional BC
-      write from Ω.toBCWithSymbols σ by an actual source reorganization,
-      preserving the full invariant and producing an injective output map.
-      The flag read may refer to a symbol outside the identity namespace;
-      no identity specialization or unrestricted expansion is assumed. -/
-      sorry
+      exact addIfThenElse_simWithSymbols hinjective false hinv
+        hflag hplace hcompat hlive hwf hwrite
   | subtype hΓ hsub hall =>
       subst hΓ
-      /- The existing retargeting helper consumes Ω.toBC. Here the input is
-      Ω.toBCWithSymbols σ; transport of EnvSubtype and its chosen target into
-      an actual runtime retargeting with an injective output map is unfinished. -/
-      sorry
+      exact reorganization_subtype_simWithSymbols hinjective hinv hsub hall hD
   | equiv hle hge hΩ =>
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_equiv_sim hinv hle hge
@@ -316,10 +398,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
   | endLifetimes hgroup hall hend hΓ =>
       subst hΓ
-      /- Ending currently has an identity-image simulation helper. Transport
-      of the Endable and EndLifetimes witnesses from the arbitrary input
-      namespace to that helper, retaining an injective output map, is unfinished. -/
-      sorry
+      exact reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup hall hend hD
 
 theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}

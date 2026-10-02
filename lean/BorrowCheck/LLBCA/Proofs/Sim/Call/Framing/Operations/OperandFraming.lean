@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.CopyFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MutableFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
@@ -30,6 +31,90 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop
 
+theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {p : BC.Place} {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
+    {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π)
+    (hmv : τ.isMoveable D Δ.toBC)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ) Ω_r') :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.move p) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+    opMove_sim_held_of_namespace hinj hinv hacc hmv hwr
+  have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
+    hinv.closedCycles he
+  exact ⟨Ω', v, he, hi, hb, ht,
+    by simpa only [outFrames_consAnonList] using hout,
+    move_operand_var_frozen hvars he⟩
+
+theorem literal_operand_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {lv : BC.Literal.Val} {v : Value}
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (he : EvalOp D Δ Γ Ω (.lit lv) v Ω') :
+    Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  cases he with
+  | lit hop hv henv | literalValue hop hv henv =>
+      subst v
+      subst Ω'
+      refine ⟨rfl, consAnon_var_frozen ?_ hvars⟩
+      intro P name w hr
+      have hm := read_var_mem_payloads hr
+      simp only [varPayloads, List.not_mem_nil] at hm
+  | move hop | copy hop | tuple hop | cons hop => cases hop
+
+theorem opLit_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
+    (ν : SymbolId → SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = lv.toType ∧ Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held_of_namespace (lv := lv) ν hinv
+  obtain ⟨hout, hv⟩ := literal_operand_framed hvars he
+  exact ⟨Ω', v, he, hi, hb, ht,
+    by simpa only [outFrames_consAnonList] using hout, hv⟩
+
+theorem opLiteralValue_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {lv : BC.Literal.Val}
+    (ν : SymbolId → SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = .lit (.val lv) ∧ Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+    opLiteralValue_sim_held_of_namespace (lv := lv) ν hinv
+  obtain ⟨hout, hv⟩ := literal_operand_framed hvars he
+  exact ⟨Ω', v, he, hi, hb, ht,
+    by simpa only [outFrames_consAnonList] using hout, hv⟩
+
 theorem stack_pack_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {vals : List Value}
     {out : Value} (hp : varPayloads out = vals.flatMap varPayloads)
     (hvars : ∀ b ∈ (Env.consAnonList vals.reverse Ω).bindings, ∀ {P name w},
@@ -49,6 +134,109 @@ theorem stack_pack_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {vals : List Value}
   · intro b hb P name w hr
     exact hvars b (mem_consAnonList_of_mem hb) hr
 
+/-- The original-provenance COPY chooser transported through one namespace.
+The exact copy itself still inherits `Value.sharedCopy`'s existing admission. -/
+theorem opCopy_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π)
+    (hcopy : BC.Copy Δ.toBC τ τ') :
+    ∃ out,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) out (Env.consAnonList held Ω) ∧
+      Env.SimInvariant D Δ Γ (out :: held) Ω ∧
+      out.toBCWithSymbols ν = τ' ∧
+      (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hacc₀ : BC.EnvAccess Γ Ω.toBC p .immut (τ.substSymbols ρ) π := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hacc.substSymbols ρ
+  have hback : (τ.substSymbols ρ).substSymbols ν = τ :=
+    BC.EnvAccess.det (hacc₀.substSymbols ν) hacc
+  have htarget : (τ'.substSymbols ρ).substSymbols ν = τ' := by
+    rw [BC.Value.substSymbols_comp] at hback ⊢
+    exact copy_substSymbols_eq_of_source_eq hcopy (ν ∘ ρ) hback
+  obtain ⟨out, he, hi, ht, hv⟩ :=
+    opCopy_sim_held_framed hf hcs hty hinv hvars hacc₀ (hcopy.substSymbols ρ)
+  exact ⟨out, he, hi, (congrArg (BC.Value.substSymbols ν) ht).trans htarget, hv⟩
+
+/-- Framed primitive choices in a fixed injective namespace. MOVE and literals
+are independently proved; COPY explicitly inherits the existing exact-copy gap. -/
+theorem operand_choices_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {ν : SymbolId → SymbolId} (saved : Env)
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀) :
+    OperandRealizationWithNamespace D Δ Γ ν (fun Ω =>
+      Ω.outFrames = saved ∧
+      ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  constructor
+  · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opMove_sim_held_framed_of_namespace hinj hinv hP.2 hacc hm hw
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
+  · intro held Ω p τ τ' π hinv hP hacc hc
+    obtain ⟨v, he, hi, ht, hv⟩ :=
+      opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hP.2 hacc hc
+    exact ⟨Ω, v, he, hi, rfl, ht, hP.1, hv⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLit_sim_held_framed_of_namespace (lv := lv) ν hinv hP.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
+  · intro held Ω lv hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLiteralValue_sim_held_framed_of_namespace (lv := lv) ν hinv hP.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
+  · intro Ω vals hP
+    exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
+      stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
+  · intro Ω vals T n αs τargs hP
+    exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
+      stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩
+
+theorem operand_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env} {ν : SymbolId → SymbolId}
+    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀)
+    (hbc : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (operandWithSymbols ν op) τ Ω_r')
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Ω'.outFrames = Ω.outFrames ∧
+      (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  rw [operandWithSymbols_eq_self] at hbc
+  obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+    operand_sim_held_realization_of_namespace
+      (operand_choices_framed_of_namespace Ω.outFrames hinj hf hcs hty)
+      hbc hinv rfl ⟨outFrames_consAnonList held Ω, hvars⟩
+  exact ⟨Ω', v, he, hi, hb, ht,
+    (outFrames_consAnonList (v :: held) Ω').symm.trans hout, hv⟩
+
 /-- Select all primitive witnesses needed by the actual arbitrary-operand
 recursion. Its additional predicate records the literal complete caller tail,
 not merely a marker shape, and original opaque-payload provenance. -/
@@ -62,55 +250,37 @@ theorem operand_choices_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   constructor
   · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
-    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opMove_sim_held hinv hacc hm hw
-    have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
-      hinv.closedCycles he
-    have hv := move_operand_var_frozen hP.2 he
-    exact ⟨Ω', v, he, hi, hb, ht, hout.trans hP.1, hv⟩
+    have haccν : BC.EnvAccess Γ (Ω.toBCWithSymbols id) p .mut τ π := by
+      simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc
+    have hwν : BC.EnvWrite (Ω.toBCWithSymbols id) π (.bot τ) Ω_r' := by
+      simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hw
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opMove_sim_held_framed_of_namespace Function.injective_id hinv hP.2 haccν hm hwν
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    simp only [Env.toBCWithSymbols, Value.toBCWithSymbols,
+      BC.Env.substSymbols_id, BC.Value.substSymbols_id] at hb ht
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
   · intro held Ω p τ τ' π hinv hP hacc hc
     obtain ⟨v, he, hi, ht, hv⟩ :=
       opCopy_sim_held_framed hf hcs hty hinv hP.2 hacc hc
     exact ⟨Ω, v, he, hi, rfl, ht, hP.1, hv⟩
   · intro held Ω lv hinv hP
-    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held (lv := lv) hinv
-    have hv : ∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀ := by
-      cases he with
-      | lit hop hv heq | literalValue hop hv heq =>
-          subst v
-          rw [Env.consAnonList_cons, heq]
-          apply consAnon_var_frozen
-          · intro P name w hr
-            have hm := read_var_mem_payloads hr
-            simp only [varPayloads, List.not_mem_nil] at hm
-          · exact hP.2
-      | move hop => cases hop
-      | copy hop => cases hop
-      | tuple hop => cases hop
-      | cons hop => cases hop
-    have hout : (Env.consAnonList (v :: held) Ω').outFrames = saved := by
-      cases he with
-      | lit hop hv heq | literalValue hop hv heq =>
-          change (Env.consAnonList held Ω').outFrames = saved
-          rw [heq]
-          exact hP.1
-      | move hop => cases hop
-      | copy hop => cases hop
-      | tuple hop => cases hop
-      | cons hop => cases hop
-    exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLit_sim_held_framed_of_namespace (lv := lv) id hinv hP.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    simp only [Env.toBCWithSymbols, Value.toBCWithSymbols,
+      BC.Env.substSymbols_id, BC.Value.substSymbols_id] at hb ht
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
   · intro held Ω lv hinv hP
-    obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held (lv := lv) hinv
-    refine ⟨Ω', v, he, hi, hb, ht, ?_⟩
-    cases he with
-    | literalValue hop hv henv | lit hop hv henv =>
-        subst v
-        rw [Env.consAnonList_cons, henv]
-        refine ⟨hP.1, consAnon_var_frozen ?_ hP.2⟩
-        intro P name w hr
-        have hm := read_var_mem_payloads hr
-        simp only [varPayloads, List.not_mem_nil] at hm
-    | move hop | copy hop | tuple hop | cons hop => cases hop
+    obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+      opLiteralValue_sim_held_framed_of_namespace (lv := lv) id hinv hP.2
+    have hframes := (outFrames_consAnonList (v :: held) Ω').trans
+      (hout.trans ((outFrames_consAnonList held Ω).symm.trans hP.1))
+    simp only [Env.toBCWithSymbols, Value.toBCWithSymbols,
+      BC.Env.substSymbols_id, BC.Value.substSymbols_id] at hb ht
+    exact ⟨Ω', v, he, hi, hb, ht, hframes, hv⟩
   · intro Ω vals hP
     exact ⟨(outFrames_consAnonList vals.reverse Ω).symm.trans hP.1,
       stack_pack_var_frozen (by simp [varPayloads]) hP.2⟩

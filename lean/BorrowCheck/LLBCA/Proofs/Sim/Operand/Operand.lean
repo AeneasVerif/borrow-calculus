@@ -8,6 +8,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.BC.Proofs.SymbolsAccess
+public import BorrowCheck.BC.Proofs.SymbolsCompat
+public import BorrowCheck.BC.Proofs.SymbolsMoveable
+public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Realization
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
@@ -168,30 +172,130 @@ private theorem wf_consAnon_scalar {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
   exact wf_consAnon_loanFree hwf hlf hwt hal symbols conditionals
 
-theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
-    {Ω : Env} {lv : BC.Literal.Val}
+theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} {lv : BC.Literal.Val} (ν : SymbolId → SymbolId)
     (hinv : Env.SimInvariant D Δ Γ held Ω) :
-    OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = lv.toType := by
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   refine ⟨Ω, .lit none ⟨false, lv⟩, EvalOp.lit rfl rfl rfl, ?_, rfl,
-    (by simp [Value.toBC, Literal.toBC, BC.Literal.Val.toType])⟩
+    (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Literal.Val.toType, BC.Value.substSymbols])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
   · exact Env.ClosedCycles.consAnon (w := .lit none ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
 
-theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ held Ω) :
-    OpSimHeld D Δ Γ held Ω (.lit lv) (.lit (.val lv)) Ω.toBC := by
+    OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
+  simpa only [OpSimHeld, Env.toBCWithSymbols, Value.toBCWithSymbols,
+    BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
+    opLit_sim_held_of_namespace (lv := lv) id hinv
+
+theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} {lv : BC.Literal.Val} (ν : SymbolId → SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ held Ω) :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = .lit (.val lv) := by
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   refine ⟨Ω, .lit none ⟨true, lv⟩, EvalOp.literalValue rfl rfl rfl, ?_, rfl,
-    (by simp [Value.toBC, Literal.toBC])⟩
+    (by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
+      BC.Value.substSymbols])⟩
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), hanon, hfrozen⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
+
+theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} {lv : BC.Literal.Val}
+    (hinv : Env.SimInvariant D Δ Γ held Ω) :
+    OpSimHeld D Δ Γ held Ω (.lit lv) (.lit (.val lv)) Ω.toBC := by
+  simpa only [OpSimHeld, Env.toBCWithSymbols, Value.toBCWithSymbols,
+    BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
+    opLiteralValue_sim_held_of_namespace (lv := lv) id hinv
+
+theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
+    {Ω : Env} {p : BC.Place} {τ : BC.Value}
+    {π : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π)
+    (hmv : τ.isMoveable D Δ.toBC)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ) Ω_r') :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.move p) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hacc₀ : BC.EnvAccess Γ Ω.toBC p .mut (τ.substSymbols ρ) π := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hacc.substSymbols ρ
+  have hwr₀ : BC.EnvWrite Ω.toBC π (.bot τ) (Ω_r'.substSymbols ρ) := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id, BC.Value.substSymbols] using hwr.substSymbols ρ
+  have hback : (τ.substSymbols ρ).substSymbols ν = τ :=
+    (hacc₀.substSymbols ν).det hacc
+  have henvBack : (Ω_r'.substSymbols ρ).substSymbols ν = Ω_r' := by
+    have hw : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ)
+        ((Ω_r'.substSymbols ρ).substSymbols ν) := by
+      simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hwr₀.substSymbols ν
+    exact hw.det hwr
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨i_r, Pi⟩ := π
+  obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
+    access_toBC_mut_held_supported hwf hclosed.tail_consAnonList hacc₀
+  have hpl := place_mut_lift (held := held) hpl_base
+  have hwf_v : v.WellFormed D Δ Γ ∅ true := place_wellFormed hwf.bindingsWf hpl
+  have htoν : v.toBCWithSymbols ν = τ := by
+    simpa only [Value.toBCWithSymbols, hto] using hback
+  have hcompat : BC.Compat D v.toBC τ := by
+    simpa only [← htoν, Value.toBCWithSymbols] using hwf_v.toBC.compat_substSymbols ν
+  have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
+    toBC_moveable hwf hwf.tyVarsWf.move (place_envRead hpl) hwf_v hal hto
+      ((τ.isMoveable_substSymbols ρ).mpr hmv)
+  obtain ⟨Ω_full', hwl⟩ :=
+    writeExists_of_place hpl (.bot none τ)
+  obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl
+  subst hΩ'
+  have hacc_full :
+      BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
+        p .mut (τ.substSymbols ρ) ⟨i_r, Pi⟩ := by
+    simpa using hacc₀
+  have hwr_full :
+      BC.EnvWrite (Env.consAnonList held Ω).toBC
+        ⟨i_r, Pi⟩ (.bot τ) (Ω_r'.substSymbols ρ) := by
+    simpa using hwr₀
+  have hto_env :=
+    envWrite_toBC hpl hacc_full hwl hwr_full (by simp only [Value.toBC])
+      hclosed (hmut.consAnonList (held := held)) (hup.consAnonList (held := held))
+  refine ⟨Ω', v,
+    EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν⟩
+  · refine ⟨⟨wf_move_relocate hwf rfl hcompat.symm hwl
+      (Env.UnfoldedPath.consAnonList (held := held) hup)
+      (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
+      hanon.write_place hpl_base hclosed.tail_consAnonList hwl_base,
+      hfrozen.write_place hpl_base hclosed.tail_consAnonList hwl_base⟩, ?_,
+      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl⟩
+    exact Env.ClosedCycles.movePlace hclosed hpl hwl
+      (Value.ClosedCycles.bot (by simp))
+  · change Ω'.toBC.substSymbols ν = Ω_r'
+    have hto_env₀ : Ω'.toBC = Ω_r'.substSymbols ρ := by
+      simpa using hto_env
+    rw [hto_env₀, henvBack]
 
 theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
@@ -201,42 +305,13 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSimHeld D Δ Γ held Ω (.move p) τ Ω_r' := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
-  obtain ⟨i_r, Pi⟩ := π
-  obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
-    access_toBC_mut_held_supported hwf hclosed.tail_consAnonList hacc
-  have hpl := place_mut_lift (held := held) hpl_base
-  have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
-    BC.PathElems.cycle_not_mem_toLLBCA Pi
-  have hwf_v : v.WellFormed D Δ Γ ∅ true := place_wellFormed hwf.bindingsWf hpl
-  have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
-    toBC_moveable hwf hwf.tyVarsWf.move (place_envRead hpl) hwf_v hal hto hmv
-  obtain ⟨Ω_full', hwl⟩ :=
-    writeExists_of_place hpl (.bot none τ)
-  obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl
-  subst hΩ'
-  have hacc_full :
-      BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
-        p .mut τ ⟨i_r, Pi⟩ := by
-    simpa using hacc
-  have hwr_full :
-      BC.EnvWrite (Env.consAnonList held Ω).toBC
-        ⟨i_r, Pi⟩ (.bot τ) Ω_r' := by
-    simpa using hwr
-  have hto_env :=
-    envWrite_toBC hpl hacc_full hwl hwr_full (by simp only [Value.toBC])
-      hclosed (hmut.consAnonList (held := held)) (hup.consAnonList (held := held))
-  refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v (.refl hto) hwl, ?_, ?_, hto⟩
-  · refine ⟨⟨wf_move_relocate hwf hto (BC.Compat.refl rfl) hwl
-      (Env.UnfoldedPath.consAnonList (held := held) hup)
-      (hmut.consAnonList (held := held)) (BC.PathElems.bot_not_mem_toLLBCA Pi),
-      hanon.write_place hpl_base hclosed.tail_consAnonList hwl_base,
-      hfrozen.write_place hpl_base hclosed.tail_consAnonList hwl_base⟩, ?_,
-      hacyc.move_relocate (hmut.consAnonList (held := held)) hwl⟩
-    exact Env.ClosedCycles.movePlace hclosed hpl hwl
-      (Value.ClosedCycles.bot (by simp))
-  · simpa using hto_env
+  have haccν : BC.EnvAccess Γ (Ω.toBCWithSymbols id) p .mut τ π := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hacc
+  have hwrν : BC.EnvWrite (Ω.toBCWithSymbols id) π (.bot τ) Ω_r' := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_id] using hwr
+  simpa only [OpSimHeld, Env.toBCWithSymbols, Value.toBCWithSymbols,
+    BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
+    opMove_sim_held_of_namespace Function.injective_id hinv haccν hmv hwrν
 
 private theorem consAnon_shrBorrow_read
     {Ω : Env} {head r : Value} {π : Path}
@@ -2622,6 +2697,59 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
 
   -/
 
+/-- Copy introduces no new semantic symbols. Layout annotations are untouched
+by `substSymbols` on both sides. -/
+theorem copy_substSymbols_eq_of_source_eq {Δ : BC.TyVarCtx}
+    {τ τ' : BC.Value} (h : BC.Copy Δ τ τ') (σ : SymbolId → SymbolId) :
+    τ.substSymbols σ = τ → τ'.substSymbols σ = τ' := by
+  induction h with
+  | lit hs ht =>
+      intro he
+      subst ht
+      simp only [BC.Value.substSymbols]
+  | var hs ht hc =>
+      intro he
+      subst ht
+      simp only [BC.Value.substSymbols]
+  | symbolic hs ht =>
+      intro he
+      rw [ht, ← hs]
+      exact he
+  | shrBorrow hs ht =>
+      intro he
+      rw [ht, ← hs]
+      exact he
+  | shrLoan hs hc ih =>
+      intro he
+      subst hs
+      simp only [BC.Value.substSymbols] at he
+      exact ih (BC.Value.shrLoan.inj he).2
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      intro he
+      subst hs
+      subst ht
+      simp only [BC.Value.substSymbols] at he
+      obtain ⟨hs, h₀, h₁⟩ := BC.Value.ifThenElse.inj he
+      simp only [BC.Value.substSymbols, hs, ih₀ h₀, ih₁ h₁]
+  | tuple hs ht hlen hc ih =>
+      intro he
+      subst hs
+      subst ht
+      rename_i τs τs'
+      simp only [BC.Value.substSymbols] at he
+      have hmap := BC.Value.tuple.inj he
+      simp only [BC.Value.substSymbols]
+      apply congrArg BC.Value.tuple
+      apply List.ext_getElem
+      · simp only [List.length_map]
+      · intro i hi hi'
+        have hiSource : i < τs.length := by omega
+        have hget := congrArg (fun xs : List BC.Value => xs[i]?) hmap
+        have hfixed : τs[i].substSymbols σ = τs[i] := by
+          simpa only [List.getElem?_map, List.getElem?_eq_getElem hiSource,
+            Option.map_some, Option.some.injEq] using hget
+        simpa only [List.getElem_map] using ih i hiSource hfixed
+
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
@@ -2649,18 +2777,51 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles
 
+/-- Namespace bookkeeping for the existing exact COPY realization. This
+inherits `Value.sharedCopy`'s admission; it does not repair its hidden-tag gap. -/
+theorem opCopy_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
+    {π : BC.Path} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .immut τ π)
+    (hcp : BC.Copy Δ.toBC τ τ') :
+    ∃ Ω' v,
+      EvalOp D Δ Γ (Env.consAnonList held Ω) (.copy p) v
+        (Env.consAnonList held Ω') ∧
+      Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = τ' := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hacc₀ : BC.EnvAccess Γ Ω.toBC p .immut (τ.substSymbols ρ) π := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id] using hacc.substSymbols ρ
+  have hback : (τ.substSymbols ρ).substSymbols ν = τ := by
+    exact BC.EnvAccess.det (hacc₀.substSymbols ν) hacc
+  have htarget : (τ'.substSymbols ρ).substSymbols ν = τ' := by
+    rw [BC.Value.substSymbols_comp] at hback ⊢
+    exact copy_substSymbols_eq_of_source_eq hcp (ν ∘ ρ) hback
+  obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+    opCopy_sim_held hinv hacc₀ (hcp.substSymbols ρ)
+  refine ⟨Ω', v, he, hi, ?_, ?_⟩
+  · exact congrArg (BC.Env.substSymbols ν) hb
+  · exact (congrArg (BC.Value.substSymbols ν) ht).trans htarget
+
 /-- Build composite witnesses from a complete primitive-choice certificate.
 The singleton-literal branch requires its own `literalValue` choice: the
 opaque `lit` choice alone does not preserve an arbitrary output property. -/
-theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
-    {P : Env → Prop} (hchoices : OperandRealization D Δ Γ P)
+theorem operand_sim_held_realization_of_namespace
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env} {ν : SymbolId → SymbolId}
+    {P : Env → Prop} (hchoices : OperandRealizationWithNamespace D Δ Γ ν P)
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
-      Ω.toBC = Ω_r →
+      Ω.toBCWithSymbols ν = Ω_r →
       P (Env.consAnonList held Ω) →
-      OpSimHeldWith D Δ Γ P held Ω op τ Ω_r' := by
+      OpSimHeldWithNamespace D Δ Γ ν P held Ω op τ Ω_r' := by
   induction hbc with
   | literalValue hop hτ hΩ' =>
       intro held Ω hinv hΩ hP
@@ -2700,8 +2861,8 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
-            cur.toBC = Ωs[i] ∧
-            (∀ j (hj : j < i), vals[j].toBC = τs[j]) ∧
+            cur.toBCWithSymbols ν = Ωs[i] ∧
+            (∀ j (hj : j < i), vals[j].toBCWithSymbols ν = τs[j]) ∧
             P (Env.consAnonList (vals.reverse ++ held) cur) := by
         intro i hi
         induction i with
@@ -2825,7 +2986,7 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
-                exact congrArg Value.toBC (List.getElem_append_left (by omega))
+                exact congrArg (Value.toBCWithSymbols ν) (List.getElem_append_left (by omega))
               · have hjiEq : j = i := by omega
                 subst j
                 simpa [hlenVals] using htoValue
@@ -2864,9 +3025,14 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
-        simp only [Value.toBC]
+        simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols]
         exact congrArg BC.Value.tuple
-          (Values.toBC_map_eq (by omega) (fun i hi => htos i (by omega)))
+          (by
+            apply List.ext_getElem
+            · simp only [List.length_map]
+              omega
+            · intro i hi hi'
+              simpa only [List.getElem_map, Value.toBCWithSymbols] using htos i (by omega))
       · exact hchoices.tuple (by simpa [consAnonList_append] using hPFinal)
   | cons hop hτ hd hn hlenα hlenτ hαsLive hτargsWf henvs
       hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
@@ -2886,8 +3052,8 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
-            cur.toBC = Ωs[i] ∧
-            (∀ j (hj : j < i), vals[j].toBC = υs[j]) ∧
+            cur.toBCWithSymbols ν = Ωs[i] ∧
+            (∀ j (hj : j < i), vals[j].toBCWithSymbols ν = υs[j]) ∧
             P (Env.consAnonList (vals.reverse ++ held) cur) := by
         intro i hi
         induction i with
@@ -3011,7 +3177,7 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
-                exact congrArg Value.toBC (List.getElem_append_left (by omega))
+                exact congrArg (Value.toBCWithSymbols ν) (List.getElem_append_left (by omega))
               · have hjiEq : j = i := by omega
                 subst j
                 simpa [hlenVals] using htoValue
@@ -3041,14 +3207,21 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
           (Value.ClosedCycles.adt (fun i hi =>
             hclosedPrefix.mem_consAnonList
               (List.mem_reverse.mpr (List.getElem_mem hi))))
-      -- the field values are compatible with the declared field types: the BC
-      -- premise gives `Compat τf[k] τs[k]` and `htos` converts `vals[k]` to
-      -- `τs[k]`
+      /- Declaration fields are layouts. Relate the original field image to
+         its namespaced image using well-formedness, without renaming layouts. -/
       have hcompat : ∀ k (hk : k < vals.length) (hk' : k < τf.length),
           CompatType D vals[k] τf[k] := by
         intro k hk hk'
         have hto := htos k (by omega)
-        simpa only [CompatType, hto] using BC.Compat.symm (hcompatBC k (by omega))
+        have hmem : (.anon, vals[k]) ∈
+            (Env.consAnonList vals.reverse (Env.consAnonList held cur)).bindings := by
+          simp only [Env.bindings_consAnonList, List.mem_append, List.mem_map]
+          exact Or.inl ⟨vals[k], List.mem_reverse.mpr (List.getElem_mem hk), rfl⟩
+        have hw := (hwfPrefix.bindingsWf _ hmem).toBC
+        have hnamespace := hw.compat_substSymbols ν
+        change BC.Compat D vals[k].toBC (vals[k].toBCWithSymbols ν) at hnamespace
+        rw [hto] at hnamespace
+        exact hnamespace.trans (BC.Compat.symm (hcompatBC k (by omega)))
       have hwfCons :=
         wf_cons_of_stack (T := T) (n := n) (αs := αs.map Option.some)
           (τargs := τargs)
@@ -3069,10 +3242,77 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
-        simp only [Value.toBC]
+        simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols]
         exact congrArg (BC.Value.cons T n τargs)
-          (Values.toBC_map_eq (by omega) (fun k hk => htos k (by omega)))
+          (by
+            apply List.ext_getElem
+            · simp only [List.length_map]
+              omega
+            · intro k hk hk'
+              simpa only [List.getElem_map, Value.toBCWithSymbols] using htos k (by omega))
       · exact hchoices.cons (by simpa [consAnonList_append] using hPFinal)
+
+theorem OperandRealization.withNamespace_id {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {P : Env → Prop} (h : OperandRealization D Δ Γ P) :
+    OperandRealizationWithNamespace D Δ Γ id P := by
+  constructor
+  · simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,
+      Value.toBCWithSymbols, BC.Env.substSymbols_id, BC.Value.substSymbols_id]
+      using @h.move
+  · simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,
+      Value.toBCWithSymbols, BC.Env.substSymbols_id, BC.Value.substSymbols_id]
+      using @h.copy
+  · simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,
+      Value.toBCWithSymbols, BC.Env.substSymbols_id, BC.Value.substSymbols_id]
+      using @h.lit
+  · simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,
+      Value.toBCWithSymbols, BC.Env.substSymbols_id, BC.Value.substSymbols_id]
+      using @h.literalValue
+  · exact h.tuple
+  · exact h.cons
+
+theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
+    {P : Env → Prop} (hchoices : OperandRealization D Δ Γ P)
+    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
+    ∀ {held : List Value} {Ω : Env},
+      Env.SimInvariant D Δ Γ held Ω →
+      Ω.toBC = Ω_r →
+      P (Env.consAnonList held Ω) →
+      OpSimHeldWith D Δ Γ P held Ω op τ Ω_r' := by
+  simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,
+    Value.toBCWithSymbols, BC.Env.substSymbols_id, BC.Value.substSymbols_id] using
+    @operand_sim_held_realization_of_namespace D Δ Γ Ω_r id P
+      hchoices.withNamespace_id op τ Ω_r' hbc
+
+theorem operand_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
+    {ν : SymbolId → SymbolId} (hinj : Function.Injective ν)
+    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
+    ∀ {held : List Value} {Ω : Env},
+      Env.SimInvariant D Δ Γ held Ω →
+      Ω.toBCWithSymbols ν = Ω_r →
+      OpSimHeldWithNamespace D Δ Γ ν (fun _ => True) held Ω op τ Ω_r' := by
+  have hchoices : OperandRealizationWithNamespace D Δ Γ ν (fun _ => True) := by
+    constructor
+    · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opMove_sim_held_of_namespace hinj hinv hacc hm hw
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω p τ τ' π hinv hP hacc hc
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opCopy_sim_held_of_namespace hinj hinv hacc hc
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω lv hinv hP
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held_of_namespace ν hinv
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω lv hinv hP
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held_of_namespace ν hinv
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro Ω vals hP
+      trivial
+    · intro Ω vals T n αs τargs hP
+      trivial
+  intro held Ω hinv he
+  exact operand_sim_held_realization_of_namespace hchoices hbc hinv he trivial
 
 theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
@@ -3081,26 +3321,23 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       Env.SimInvariant D Δ Γ held Ω →
       Ω.toBC = Ω_r →
       OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
-  have hchoices : OperandRealization D Δ Γ (fun _ => True) := by
-    constructor
-    · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opMove_sim_held hinv hacc hm hw
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
-    · intro held Ω p τ τ' π hinv hP hacc hc
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opCopy_sim_held hinv hacc hc
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
-    · intro held Ω lv hinv hP
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held hinv
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
-    · intro held Ω lv hinv hP
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLiteralValue_sim_held hinv
-      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
-    · intro Ω vals hP
-      trivial
-    · intro Ω vals T n αs τargs hP
-      trivial
-  intro held Ω hinv he
-  exact (operand_sim_held_realization hchoices hbc hinv he trivial).sim
+  intro held Ω hi hb
+  have hb₀ : Ω.toBCWithSymbols id = Ω_r := by
+    simpa only [Env.toBCWithSymbols_id] using hb
+  obtain ⟨Ω', v, he, hi', hb', ht, hp⟩ :=
+    operand_sim_held_of_namespace Function.injective_id hbc hi hb₀
+  exact ⟨Ω', v, he, hi', by simpa only [Env.toBCWithSymbols_id] using hb',
+    by simpa only [Value.toBCWithSymbols_id] using ht⟩
+
+theorem operand_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {ν : SymbolId → SymbolId} {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    (hinj : Function.Injective ν)
+    (hbc : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op τ Ω_r')
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    ∃ Ω' v, EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ := by
+  obtain ⟨Ω', v, he, hi, hb, ht, hp⟩ := operand_sim_held_of_namespace hinj hbc hinv rfl
+  exact ⟨Ω', v, he, hi, hb, ht⟩
 
 theorem operand_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
