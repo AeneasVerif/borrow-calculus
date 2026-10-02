@@ -636,7 +636,7 @@ private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : E
         rw [hl] at hl'; injection hl' with ht; subst ht
         exact Read.det hr hr'
 
-private theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env}
+theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env}
     (h : EnvWrite env ⟨pos, π⟩ nt env') (h' : EnvWrite env ⟨pos, π⟩ nt env'') :
     env' = env'' := by
   cases h with

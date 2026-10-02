@@ -37,7 +37,7 @@ set_option maxHeartbeats 3000000 in
     one, so `V` strictly grows at every jump.
 
     Every step that leaves the access fuel unchanged extends the environment read
-    path by a `.bot` or a `.loan`, neither of which `PathElems.derefCount`
+    path by a `.bot`, `.loan`, or `.ifThenElse`, none of which `PathElems.derefCount`
     counts, so `Env.ZeroReach` survives them (`Env.ZeroReach.elem`). Every step
     that consumes fuel resets `V` to `∅`. -/
 private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
@@ -950,17 +950,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
       | fieldTuple hv | fieldCons hv => cases hv
   | ifThenElseElim hv hs ht ih =>
-      /- TODO(placeEval_shared_subtype_aux):
-         BorrowCheck.LLBCA.SharedAccessCounterexample.kernel_counterexample in
-         Proofs/Tests/SymbolicSimulationAccessCounterexamples.lean
-         satisfies all original premises with a physical conditional whose actual
-         and alternative values have tuple[bool] shared views, and a nonempty
-         field0 projection. Frozen PlaceEval cannot cross that conditional.
-         BorrowCheck.LLBCA.SharedAccessCounterexample.full_invariant_counterexample
-         in the same test module independently exhibits a full source
-         invariant and BC (*r).field0 access with no concrete Place result.
-         This refutes this elimination arm, not multi-step Reorg simulation. -/
-      sorry
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf _ hσ₀ (pre ++ [PathElem.ifThenElse]) _ hal.1 halσ
+          (hread.append (Read.ifThenElse rfl rfl (Read.base rfl rfl)))
+          (hzr.elem (Read.ifThenElse rfl rfl (Read.base rfl rfl)) rfl)
+          hacc hs
+      exact ⟨v_a, π', .ifThenElse rfl hpe, hrel, hal_a⟩
   }
   }
 

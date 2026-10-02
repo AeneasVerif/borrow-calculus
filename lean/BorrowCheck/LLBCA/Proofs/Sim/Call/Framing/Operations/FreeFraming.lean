@@ -80,4 +80,32 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     ?_, hout, hv⟩
   simpa using hΩ₁
 
+/-- Pull back the access and bottom write of a namespaced free operation.
+    Bottom layouts are not renamed. Forward write determinism recovers the
+    exact output without assuming its symbols lie in the input image. -/
+theorem free_access_write_of_namespace {Γ : BC.LftCtx} {Ω : Env}
+    {ν : SymbolId → SymbolId} {p : BC.Place} {τ τ_b : BC.Value}
+    {π : BC.Path} {Ω_r' : BC.Env}
+    (hinj : Function.Injective ν)
+    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
+    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
+    ∃ ρ : SymbolId → SymbolId, Function.LeftInverse ρ ν ∧
+      BC.EnvAccess Γ Ω.toBC p .mut (.box (τ.substSymbols ρ)) π ∧
+      BC.EnvWrite Ω.toBC π (.bot τ_b) (Ω_r'.substSymbols ρ) ∧
+      (Ω_r'.substSymbols ρ).substSymbols ν = Ω_r' := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have ha : BC.EnvAccess Γ Ω.toBC p .mut (.box (τ.substSymbols ρ)) π := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id, BC.Value.substSymbols] using hacc.substSymbols ρ
+  have hw : BC.EnvWrite Ω.toBC π (.bot τ_b) (Ω_r'.substSymbols ρ) := by
+    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
+      BC.Env.substSymbols_id, BC.Value.substSymbols] using hwr.substSymbols ρ
+  refine ⟨ρ, hρ, ha, hw, ?_⟩
+  have hback : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b)
+      ((Ω_r'.substSymbols ρ).substSymbols ν) := by
+    simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hw.substSymbols ν
+  exact BC.EnvWrite.det hback hwr
+
 end BorrowCheck.LLBCA.Call

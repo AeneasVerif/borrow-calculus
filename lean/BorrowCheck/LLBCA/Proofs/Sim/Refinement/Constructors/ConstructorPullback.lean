@@ -697,6 +697,7 @@ private theorem SharedSubtypeVT.constructor_source
     (hcyclic : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix)
     (hactivatedLoan : ∀ α p c β f child, v ≠ .activatedResLoan α p c β f child)
     (hactivatedBorrow : ∀ α p β f child, v ≠ .activatedResBorrow α p β f child)
+    (hconditional : ¬ ∃ s b child other, v = .ifThenElse s b child other)
     (h : SharedSubtypeVT D Δ Γ v τ) :
     match τ with
     | .box _ => ∃ child, v = .box child
@@ -710,12 +711,8 @@ private theorem SharedSubtypeVT.constructor_source
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
-  | ifThenElseElim =>
-      /- TODO: See `BorrowCheck.LLBCA.constructor_source_conditional_counterexample`
-      in `BorrowCheck/LLBCA/Proofs/Tests/SymbolicSeventeenthCounterexamples.lean`.
-      The original WF/live/excluded-wrapper premises do not turn a logical
-      tuple view into a physical tuple. -/
-      sorry
+  | ifThenElseElim hv hi ho =>
+      exact (hconditional ⟨_, _, _, _, hv⟩).elim
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hf hlen hs
@@ -1036,10 +1033,11 @@ theorem SharedSubtypeVT.constructor_pullback
       BC.SharedSubtype D Δ.toBC Γ ζ target := by
   classical
   by_cases hconditional : ∃ s b child other, v = .ifThenElse s b child other
-  · /- TODO: See `BorrowCheck.LLBCA.constructor_pullback_conditional_counterexample`
-    in `BorrowCheck/LLBCA/Proofs/Tests/SymbolicSeventeenthCounterexamples.lean`.
-    Under all original environment/read/view hypotheses, ConstructorRefines
-    cannot refine the conditional initial to the required constructor. -/
+  · /- Missing: simultaneous constructor refinement of the actual child and
+    stored alternative through a retained conditional initial. ConstructorRefines
+    fixes conditional initials by equality, while SharedSubtypeVT can eliminate
+    the runtime conditional. Reading its actual child does not refine the stored
+    alternative or supply SharedSubtype from the unchanged initial to target. -/
     sorry
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
@@ -1270,7 +1268,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_1 =>
       rename_i oldChild newChild
       obtain ⟨i, rfl, hbi⟩ := hbase.box_source hmi hsi hri
-      obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+      obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback (initial := i) (base := oldChild) (target := newChild)
           hwf (hr.append (Read.derefBox rfl rfl (.base rfl rfl)))
@@ -1283,7 +1281,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
       obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmi hsi hri hrbi
-      rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb with
+      rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional with
         ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, α, promise, current, child, rfl⟩ |
         ⟨ℓ, β₀, β, future, promise, suffix, rfl⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
@@ -1324,7 +1322,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, hctor⟩ := hctor
       obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi hri
       obtain ⟨ℓ, P, α₀, stored, α, current, rfl⟩ :=
-        hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+        hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hli.1
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hlt.1
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1355,7 +1353,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hlenBT, hcf⟩ := hctor
       rename_i baseFields targetFields
       obtain ⟨initialFields, rfl, hlenIB, hbi⟩ := hbase.tuple_source hmi hsi hri
-      obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+      obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hlenVI, hsI⟩ := hold.tuple_fields
       obtain ⟨hlenVT, hsT⟩ := hnew.tuple_fields
       have hresult (i : Fin values.length) :
@@ -1392,7 +1390,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨τs, initialFields, hform, hbase', hnorm⟩ :=
         hbase.cons_pullback_form hD hw hmi hsi hri (BC.SharedSubtype.refl rfl) hbase
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb hconditional
       have hold' := SharedSubtypeVT.trans hD hvw hold hnorm
       have hw' := ((hform.sharedSubtype (Γ := Γ) hD hw).wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
@@ -1414,7 +1412,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, rfl, T_d, hT, hc, hlenBT, hcf⟩ := hctor
       rename_i βs U n υs targetFields
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb hconditional
       obtain ⟨τs, initialFields, hform, hbase', hold'⟩ :=
         hold.adt_pullback_form hwf hr hw hmi hsi hri hT hc hbase hnew
       have hw' := ((hform.sharedSubtype (Γ := Γ) hD hw).wellFormed_iff hD).mpr hw
