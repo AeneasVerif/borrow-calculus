@@ -347,8 +347,8 @@ private theorem LiveInitialLoan.extract
          can be identical live reserved loans with dead future lifetimes.
          InitialLoanPath has only loan-peeling and reflexivity constructors,
          so it cannot reach a reserved-loan root from this conditional.
-         BorrowCheck.BC.conditionalInitialLoanCounterexample in
-         Proofs/Tests/SymbolicTypingCounterexamples.lean independently proves the
+         BorrowCheck.BC.conditionalInitialLoan_path_blocked in
+         Proofs/Tests/IndependentProjectionBlockers.lean independently proves the
          positive observation and absence of any such path. -/
       sorry
   | resLoan α p c β f =>

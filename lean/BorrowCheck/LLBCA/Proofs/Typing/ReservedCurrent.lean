@@ -121,8 +121,8 @@ theorem SharedSubtype.live_reserved_source
       /- TODO(conditional_live_reserved_source): IfThenElse-Elim permits a
          conditional of two identical live reserved-loan branches to reach
          that loan. Its source root is neither reserved, mutable, nor shared
-         loan. BorrowCheck.BC.conditionalReservedRootCounterexample in
-         Proofs/Tests/SymbolicTypingCounterexamples.lean verifies all premises
+         loan. BorrowCheck.BC.conditionalReservedRoot_classification_blocked in
+         Proofs/Tests/IndependentProjectionBlockers.lean verifies all premises
          and negates this classification; no root restriction is added. -/
       sorry
   | resLoan a p c b f => exact .inl ⟨a, p, c, b, f, rfl⟩

@@ -2264,7 +2264,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
      tag with the exact symbolic BC image required by ExactCopyResult.
      The environment's agreement/read/liveness premises do not supply such
      a copy. Preserve the original contract and existing admission pending
-     an owner decision; do not introduce an unapproved tag-revealing rule. -/
+     an owner decision; do not introduce an unapproved tag-revealing rule.
+     Tests/IndependentCopyBlocker.lean verifies the local shared-view/copy
+     premises and the impossibility of the exact output in any environment. -/
   sorry
   /- Inactive pre-symbolic proof: the independent exactCopy proof above is
      retained and proved, but this unrestricted shared-view result is false.

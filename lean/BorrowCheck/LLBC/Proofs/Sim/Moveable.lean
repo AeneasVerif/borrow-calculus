@@ -1948,7 +1948,9 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       Mutable currently records no payload obligation for an ifThenElse value.
       The IH needs Mutable D Δ Γ child; neither the wrapper hypothesis nor
       MutableEnv supplies it without a read-origin premise. The maintained
-      invariant and theorem statement are left unchanged pending owner approval. -/
+      invariant and theorem statement are left unchanged pending owner approval.
+      LLBCA/Proofs/Tests/IndependentMutableBlocker.lean independently verifies
+      all premises and negates the conclusion with an unsafe actual payload. -/
       sorry
   | base hP hv =>
       intro hk hm

@@ -284,13 +284,15 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ := by
-  /- TODO(SharedSubtypeVT.subtype_structural): frozen Subtype-Symbolic-Elim
-  sends symbolic ⟨0⟩ ⟨false, bool true⟩ to lit ⟨false, bool true⟩.
-  In the empty declaration context the source is well formed in either mode
-  and has shared view symbolic ⟨0⟩ bool, but the target literal has no such
-  view by constructor inversion. Take Γ = Γwf = Γ' and empty Α/Λ; all context
-  inclusions hold. Preservation of the physical symbol demanded by the view
-  is missing. The public subtype/subtype_of_le wrappers inherit this blocker. -/
+  /- TODO(SharedSubtypeVT.subtype_structural): Subtype-Symbolic-Elim now
+  preserves the physical tag with hidden visibility, so the old tag-loss
+  counterexample no longer applies. Subtype-Literal-Value still sends
+  lit none ⟨true, bool true⟩ to lit none ⟨false, bool true⟩. The source has
+  singleton shared view lit (val (bool true)); the target exposes only bool.
+  Shared subtyping widens singletons to scalar types, not conversely.
+  Both values are well formed with empty Α/Λ and reflexive context inclusions.
+  Tests/IndependentSharedViewBlocker.lean verifies the local counterexample.
+  The public subtype/subtype_of_le wrappers require this same exact view. -/
   sorry
   /- Inactive pre-symbolic structural proof retained for future repair.
   have key : ∀ {Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},

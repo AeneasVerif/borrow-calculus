@@ -230,8 +230,8 @@ private theorem CurrentObservation.project
       /- TODO(conditional_current_projection): Logical current observations
          hold on both branches, but borrowCurrent is a loan-only spine and
          returns none for a conditional.
-         BorrowCheck.BC.conditionalCurrentProjectionCounterexample in
-         Proofs/Tests/SymbolicTypingCounterexamples.lean
+         BorrowCheck.BC.conditionalCurrent_projection_blocked in
+         Proofs/Tests/IndependentProjectionBlockers.lean
          supplies two identical live-borrow branches refuting this extraction.
          No branch is arbitrarily selected and the conclusion is unchanged. -/
       sorry

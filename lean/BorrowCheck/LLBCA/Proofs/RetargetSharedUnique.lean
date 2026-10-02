@@ -353,6 +353,8 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
   only `lit.ty`. BC shared subtyping widens singleton literals to scalar types,
   not conversely. Existential WF indices cannot restore that singleton view.
   SymbolicSubtype can lift the same payload weakening under either visibility.
+  Tests/IndependentSharedViewBlocker.lean independently verifies the source
+  well-formedness, literal step, old shared view, and absent target view.
   Retain this historical direct admission without changing the shared-literal
   policy or hiding the obligation behind another admitted theorem. -/
   sorry

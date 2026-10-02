@@ -119,8 +119,8 @@ private theorem InitialBorrowView.project
   | ifThenElse s a b =>
       /- TODO(conditional_initial_projection): Both branches can satisfy
          InitialBorrowView while borrowCurrent returns none for the root.
-         BorrowCheck.BC.conditionalInitialProjectionCounterexample in
-         Proofs/Tests/SymbolicTypingCounterexamples.lean gives identical reserved
+         BorrowCheck.BC.conditionalReservedCurrent_projection_blocked in
+         Proofs/Tests/IndependentProjectionBlockers.lean gives identical reserved
          branches with a live observer, so no single current is extractable.
          The public statement is not weakened with a source restriction. -/
       sorry
@@ -244,8 +244,8 @@ theorem SharedSubtype.resBorrow_nonloan_source
          identical reserved borrows eliminates to that borrow and is not
          any excluded loan/reserved-borrow root, yet is not a mutable-borrow
          root. The hypotheses do not exclude conditionals; see the verified
-         BorrowCheck.BC.conditionalNonloanSourceCounterexample in
-         Proofs/Tests/SymbolicTypingCounterexamples.lean. -/
+         BorrowCheck.BC.conditionalNonloanBorrow_classification_blocked in
+         Proofs/Tests/IndependentProjectionBlockers.lean. -/
       sorry
   | mutBorrow α p c =>
       cases α with

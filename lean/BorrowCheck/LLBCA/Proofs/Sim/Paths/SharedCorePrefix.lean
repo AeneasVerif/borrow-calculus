@@ -8,8 +8,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicAccessPr
 
 namespace BorrowCheck.BC
 
-/-- Proof evidence for zero-projection traversal: shared decreases or one
-    pending-current entry. Intermediate coherence is supplied by actual reads. -/
+/-- Proof evidence for zero-projection traversal: shared decreases,
+    pending-current entries, or the actual branch of a conditional.
+    Intermediate coherence is supplied by actual reads. Conditional entries
+    cannot occur when the source has a defined constructor depth. -/
 inductive SharedCorePrefix (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Value → Prop where
   | refl {source target : Value} : target = source → SharedCorePrefix D Δ Γ source target
   | shared {source target middle : Value} :
@@ -19,6 +21,9 @@ inductive SharedCorePrefix (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value �
   | current {source target : Value} {a b : Lifetime} {p c f : Value} :
       source = .resLoan (some a) p c (some b) f →
       SharedCorePrefix D Δ Γ c target → SharedCorePrefix D Δ Γ source target
+  | conditional {source target child other : Value} {s : SymbolId} {b : Bool} :
+      source = (if b then .ifThenElse s child other else .ifThenElse s other child) →
+      SharedCorePrefix D Δ Γ child target → SharedCorePrefix D Δ Γ source target
 
 theorem SharedCorePrefix.depth_le
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
@@ -41,6 +46,11 @@ theorem SharedCorePrefix.depth_le
       obtain ⟨m, hm, hmk⟩ := ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
         hl.2.2.2.1 (hc.resLoan_current hl) hk
       exact ⟨m, hm, by omega⟩
+  | @conditional source target child other s b he hp ih =>
+      subst source
+      cases b with
+      | false => cases hd
+      | true => cases hd
 
 theorem SharedCorePrefix.toShared_of_equal_depth
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
@@ -62,6 +72,11 @@ theorem SharedCorePrefix.toShared_of_equal_depth
         (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hl.2.2.2.1 (hc.resLoan_current hl) hk
       have heq := Option.some.inj (hm.symm.trans hdt)
       omega
+  | @conditional source target child other s b he hp ih =>
+      subst source
+      cases b with
+      | false => cases hds
+      | true => cases hds
 
 end BorrowCheck.BC
 
@@ -86,16 +101,12 @@ theorem PlaceEval.sharedCorePrefix
     (hr : EnvRead Ω pre v) :
     BC.SharedCorePrefix D Δ.toBC Γ v.sharedCore out.sharedCore := by
   induction hp with
-  | ifThenElse hv hp ih =>
+  | @ifThenElse pre endPath source child out s b other P k hv hp ih =>
       subst hv
       have hread := hr.append (.ifThenElse rfl rfl (.base rfl rfl))
       have hprefix := ih hP hread
-      /- The available prefix follows the actual payload, while sharedCore
-      retains the conditional. SharedCorePrefix.shared would require a
-      shared subtype from the payload core into the conditional core; the
-      conditional elimination rule has the opposite direction and requires
-      both alternatives. No conditional-prefix rule is assumed here. -/
-      sorry
+      simp only [Value.sharedCore]
+      exact .conditional (s := s) (b := b) (other := other) rfl hprefix
   | base hQ hv =>
       subst hv
       exact .refl rfl
