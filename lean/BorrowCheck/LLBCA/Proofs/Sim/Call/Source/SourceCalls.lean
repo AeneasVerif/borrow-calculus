@@ -6,6 +6,67 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- Internal composition for symbol-free declaration syntax uses the actual
+    checker image, related to the source image only in layout annotations.
+    Physical caller-continuation identities are reserved in `imported`. -/
+def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
+    (n : Nat) (s : BC.Statement) : Prop :=
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
+    {Ω_s : BC.Env} {Out : Set BC.Outcome},
+    Function.Injective ν₀ →
+    Function.Injective ν →
+    NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
+    sourceCallerSymbols f_d σ saved ⊆ imported →
+    statementSymbols s ⊆ protectedSymbols →
+    protectedSymbols = ∅ →
+    PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
+    SourceTransport D Δ Γ₀ Γ f_d σ saved →
+    TyVarCtx.WellFormed D Δ Γ₀ →
+    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.constraints ⊆ Γ.constraints →
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    FrameTransport saved E.outFrames →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
+    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
+
+def SourceStatementLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
+  ∀ s, SourceStatementLayoutFor D Δ Γ₀ n s
+
+def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
+    (n : Nat) (b : BC.Block) : Prop :=
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
+    {Ω_s : BC.Env} {Out : Set BC.Outcome},
+    Function.Injective ν₀ →
+    Function.Injective ν →
+    NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
+    sourceCallerSymbols f_d σ saved ⊆ imported →
+    blockSymbols b ⊆ protectedSymbols →
+    protectedSymbols = ∅ →
+    PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
+    SourceTransport D Δ Γ₀ Γ f_d σ saved →
+    TyVarCtx.WellFormed D Δ Γ₀ →
+    Γ₀.frozen ⊆ Γ.live →
+    Γ₀.constraints ⊆ Γ.constraints →
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
+    (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    FrameTransport saved E.outFrames →
+    BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
+    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
+      SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
+
+def SourceBlockLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
+  ∀ b, SourceBlockLayoutFor D Δ Γ₀ n b
+
 def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
   ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
@@ -15,6 +76,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     statementSymbols s ⊆ protectedSymbols →
+    protectedSymbols = ∅ →
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
@@ -30,8 +92,9 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
-/-- Strong induction at actual runtime fuel. Checking syntax is namespace-interpreted
-    before type instantiation; runtime syntax and lifetime substitution are unchanged. -/
+/-- Strong induction at actual runtime fuel for symbol-free declaration syntax.
+    Checking syntax is namespace-interpreted before type instantiation; runtime
+    syntax and lifetime substitution are unchanged. -/
 def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
   ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
@@ -41,6 +104,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     blockSymbols b ⊆ protectedSymbols →
+    protectedSymbols = ∅ →
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     SourceTransport D Δ Γ₀ Γ f_d σ saved →
     TyVarCtx.WellFormed D Δ Γ₀ →
@@ -55,6 +119,24 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
+
+theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceStatementLayoutAt D Δ Γ₀ n) :
+    SourceStatementAt D Δ Γ₀ n := by
+  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s s Out
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he
+  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he
+  rw [hb]
+  exact .refl _
+
+theorem SourceBlockLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceBlockLayoutAt D Δ Γ₀ n) :
+    SourceBlockAt D Δ Γ₀ n := by
+  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s b Out
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he
+  apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he
+  rw [hb]
+  exact .refl _
 
 /-- Interface for the actual CALL proof in the strong induction. It may use
 source-block realization only at strictly smaller fuel, including for a

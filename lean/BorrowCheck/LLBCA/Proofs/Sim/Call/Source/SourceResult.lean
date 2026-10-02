@@ -128,43 +128,51 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (hl : o.lift = some o') :
     SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K
       {q | ∃ p ∈ Out, p.lift = some q} o' := by
-  obtain ⟨p, hp, rfl, hw⟩ := h
+  obtain ⟨p, hp, hr, hw⟩ := h
   cases p with
   | abort =>
-      cases hl
-      refine ⟨.abort, ⟨.abort, hp, rfl⟩, rfl, ?_⟩
-      intro r Ξ Ω he
-      cases he
-  | state r Ξ Ω =>
-      have hstate (r' : BC.Result)
-          (hr : (BC.Outcome.state r Ξ Ω).lift = some (.state r' Ξ Ω)) :
-          SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K
-            {q | ∃ p ∈ Out, p.lift = some q}
-            (.state r' (liftContext Γ Ξ σ.applyLft)
-              (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) := by
-        refine ⟨.state r' Ξ Ω, ⟨.state r Ξ Ω, hp, hr⟩, rfl, ?_⟩
-        intro r'' Ξ' Ω' he
-        cases he
-        exact hw r Ξ Ω rfl
-      cases r with
-      | unit => cases hl
-      | «return» =>
+      cases o with
+      | abort =>
           cases hl
-          exact hstate .return rfl
-      | «break» n =>
-          cases n with
-          | zero =>
-              cases hl
-              exact hstate .unit rfl
-          | succ n =>
-              cases hl
-              exact hstate (.break n) rfl
-      | «continue» n =>
-          cases n with
-          | zero => cases hl
-          | succ n =>
-              cases hl
-              exact hstate (.continue n) rfl
+          refine ⟨.abort, ⟨.abort, hp, rfl⟩, trivial, ?_⟩
+          intro r Ξ Ω he
+          cases he
+      | state r Ξ E => cases hr
+  | state r Ξ Ω =>
+      cases o with
+      | abort => cases hr
+      | state r_a Ξ_a E =>
+        obtain ⟨hr, hΞ, hE⟩ := hr
+        subst r_a
+        subst Ξ_a
+        have hstate (r' : BC.Result)
+            (hr : (BC.Outcome.state r Ξ Ω).lift = some (.state r' Ξ Ω)) :
+            SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K
+              {q | ∃ p ∈ Out, p.lift = some q}
+              (.state r' (liftContext Γ Ξ σ.applyLft) E) := by
+          refine ⟨.state r' Ξ Ω, ⟨.state r Ξ Ω, hp, hr⟩, ⟨rfl, rfl, hE⟩, ?_⟩
+          intro r'' Ξ' Ω' he
+          cases he
+          exact hw r Ξ Ω rfl
+        cases r with
+        | unit => cases hl
+        | «return» =>
+            cases hl
+            exact hstate .return rfl
+        | «break» n =>
+            cases n with
+            | zero =>
+                cases hl
+                exact hstate .unit rfl
+            | succ n =>
+                cases hl
+                exact hstate (.break n) rfl
+        | «continue» n =>
+            cases n with
+            | zero => cases hl
+            | succ n =>
+                cases hl
+                exact hstate (.continue n) rfl
 
 private theorem namespace_result_lift
     {ν₀ : SymbolId → SymbolId} {support : Finset SymbolId}
@@ -223,7 +231,8 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (hp : PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
       (Ω_s.substSymbols ρ))
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
-    (hb : Ω.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ))
+    (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
+      (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
@@ -234,7 +243,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
       (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by
     refine ⟨.state r Ξ Ω_s, hm, ?_, ?_⟩
-    · exact congrArg (BC.Outcome.state r (liftContext Γ Ξ σ.applyLft)) hb
+    · exact ⟨rfl, rfl, hb⟩
     · intro r' Ξ' Ω' hstate
       cases hstate
       exact ⟨hs, hw, hp⟩

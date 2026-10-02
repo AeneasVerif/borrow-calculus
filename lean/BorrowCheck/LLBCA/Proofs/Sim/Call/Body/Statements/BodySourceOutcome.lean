@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyOutcome
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
+public import BorrowCheck.BC.Proofs.LayoutEquivalent
 
 @[expose] public section
 
@@ -15,19 +16,20 @@ def instantiateOutcomeWithSymbols (Γ : BC.LftCtx) (ν : SymbolId → SymbolId)
   | .state r Ξ Ω =>
       .state r (liftContext Γ Ξ σ.applyLft) (instantiateEnvWithSymbols ν σ Ω)
 
-/-- A checking derivation is renamed before caller type arguments are instantiated.
-    The checking map is shared by the entire transported outcome family. -/
+/-- Actual checking outcomes are layout-related to the renamed, instantiated
+    source family. Control/context and the family's checking map stay exact. -/
 def SourceOutcomeWithSymbols (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
     (σ : BC.Subst) (ν ρ : SymbolId → SymbolId)
     (forbidden protectedSymbols : Finset SymbolId)
     (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
-  ∃ o₀ ∈ Out, o = instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀) ∧
+  ∃ o₀ ∈ Out,
+    BC.Outcome.LayoutEquivalent D o (instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀)) ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
       (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
       PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ)
 
-/-- Exact source outcomes are the identity-namespace specialization. -/
+/-- The exact identity-namespace carrier used by raw substitution proofs. -/
 def SourceOutcome (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
     (σ : BC.Subst) (Out : Set BC.Outcome) (o : BC.Outcome) : Prop :=
   ∃ o₀ ∈ Out, o = substOutcome Γ σ o₀ ∧

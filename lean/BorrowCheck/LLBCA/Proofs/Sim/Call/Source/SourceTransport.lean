@@ -1,26 +1,10 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedReorganization
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedSubtyping
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimeReorganization
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
-
-/-- The original framed reorganization guarantees, with a selected result map
-    retaining the imported and continuation namespace. -/
-def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
-    (Ω : Env) (Γ' : BC.LftCtx) (Ω_r' : BC.Env)
-    (ν₀ : SymbolId → SymbolId) (support : Finset SymbolId) : Prop :=
-  ∃ (Ω' : Env) (ν' : SymbolId → SymbolId),
-    Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
-    Function.Injective ν' ∧ NamespaceAgrees support ν₀ ν' ∧
-    Ω'.toBCWithSymbols ν' = Ω_r' ∧
-    (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-    FrameTransport Ω.outFrames Ω'.outFrames
 
 /-- Source-body transport obligations. Checking maps are produced by transport;
     no runtime body execution is assumed. -/
@@ -35,7 +19,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   morph : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft)
   operand : ∀ (ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ω Ω' op τ,
+      Ξ Ω Ω' Ω_a op τ,
     Function.Injective ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     operandSymbols op ⊆ protectedSymbols.image ν →
@@ -43,16 +27,20 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     BC.EvalOp D f_d.tyVarCtx Ξ Ω op τ Ω' →
-    BC.EvalOp D Δ.toBC (liftContext Γ Ξ σ.applyLft)
-      (instantiateEnvWithSymbols ν σ Ω)
-      (instantiateOperandWithSymbols ν σ op)
-      (instantiateValueWithSymbols ν σ τ)
-      (instantiateEnvWithSymbols ν σ Ω') ∧
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
+    ∃ τ_a Ω_a',
+    BC.EvalOp D Δ.toBC (liftContext Γ Ξ σ.applyLft) Ω_a
+      (instantiateOperandWithSymbols ν σ op) τ_a Ω_a' ∧
+    BC.Value.LayoutEquivalent D τ_a (instantiateValueWithSymbols ν σ τ) ∧
+    BC.Env.LayoutEquivalent D Ω_a' (instantiateEnvWithSymbols ν σ Ω') ∧
+    τ_a.WellFormed D Δ.toBC ∧
+    (∀ p ∈ Ω_a'.bindings, p.2.WellFormed D Δ.toBC) ∧
     τ.WellFormed D f_d.tyVarCtx ∧
     (∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν ∪ τ.symbols) Ω'
   statement : ∀ (ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ω s Out,
+      Ξ Ω Ω_a s Out,
     Function.Injective ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     statementSymbols s ⊆ protectedSymbols.image ν →
@@ -60,28 +48,34 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ (ρ : SymbolId → SymbolId) (Out' : Set BC.Outcome),
       PreparedCheckingMap (imported.image ν) (Ω.symbols ∪ protectedSymbols.image ν) ρ ∧
-      BC.EvalStmt D f_d.tyVarCtx Ξ (Ω.substSymbols ρ) (statementWithSymbols ρ s)
-        {o | ∃ o₀ ∈ Out, o = outcomeWithSymbols ρ o₀} ∧
+      (∃ Out_r, BC.EvalStmt D f_d.tyVarCtx Ξ (Ω.substSymbols ρ)
+        (statementWithSymbols ρ s) Out_r ∧
+        ∀ o_r ∈ Out_r, ∃ o₀ ∈ Out,
+          BC.Outcome.LayoutEquivalent D o_r (outcomeWithSymbols ρ o₀)) ∧
       BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft)
-        (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
+        Ω_a
         (instantiateStatementWithSymbols ν σ (statementWithSymbols ρ s)) Out' ∧
       ∀ o ∈ Out',
         SourceOutcomeWithSymbols D f_d Γ σ ν ρ
           (imported.image ν) (protectedSymbols.image ν) Out o
-  subtype : ∀ (ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId) Ξ Ω Ω',
+  subtype : ∀ (ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId) Ξ Ω Ω' Ω_a,
     Function.Injective ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap (imported.image ν) (Ω.symbols ∪ protectedSymbols.image ν) ρ ∧
       BC.EnvSubtype D f_d.tyVarCtx Ξ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) ∧
       BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ σ.applyLft)
-        (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
+        Ω_a
         (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) ∧
       PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) (Ω'.substSymbols ρ)
   context : ∀ Ξ Ξ',
@@ -90,6 +84,8 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   valid : ∀ ν Ξ Ω, Function.Injective ν → BC.Env.AllValidLifetimes Ξ Ω →
     BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
       (instantiateEnvWithSymbols ν σ Ω)
+  /-- Runtime realization is needed only for symbol-free declaration syntax;
+      fixed physical caller identities remain in the finite imported support. -/
   reorg : ∀ (ν₀ ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
       Ξ Ξ' Ω_s Ω_s' E,
     Function.Injective ν₀ →
@@ -97,10 +93,11 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
     sourceCallerSymbols f_d σ saved ⊆ imported →
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
+    protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
+    BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s' →
@@ -111,9 +108,13 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
         (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ))
         (liftContext Γ Ξ' σ.applyLft)
         (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ Ξ' σ.applyLft)
-        (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ν₀ (imported ∪ protectedSymbols) ∧
+      (∃ Ω_a',
+        BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
+          (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+        BC.Env.LayoutEquivalent D Ω_a'
+          (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
+        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
+          (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
       PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
@@ -189,6 +190,12 @@ private theorem fallbackSymbols_eq (fallback : Option BC.Block) :
   | none => rfl
   | some b => exact blockSymbols_eq b
 end
+
+theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
+    (hwf : f_d.WellFormed D) : blockSymbols f_d.body ∪ f_d.output.symbols = ∅ := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsignature, hbody⟩ := hwf
+  rw [blockSymbols_eq, hbody,
+    hsignature _ (List.mem_append_right _ (List.mem_singleton_self _)), Finset.union_empty]
 
 private theorem substSymbols_allValid_iff (ν : SymbolId → SymbolId) (Ξ : BC.LftCtx)
     (τ : BC.Value) : (τ.substSymbols ν).AllValidLifetimes Ξ ↔ τ.AllValidLifetimes Ξ := by
@@ -422,47 +429,180 @@ theorem callee_sourceTransport
         · simp only [BC.Value.symbols, Finset.notMem_empty] at hs
     simp only [PreparedSourceNamespace, henv, blockSymbols_eq, hbody, hout,
       Finset.union_empty, Finset.image_empty, Finset.disjoint_empty_left]
-  · intro ν imported protectedSymbols Ξ Ω Ω' op τ hν himport hprotected hprepared hs hwΩ he
+  · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a op τ hν himport hprotected hprepared hs hwΩ he
+      hwa hr
     obtain ⟨hraw, hτ, hwΩ'⟩ := hop Ξ Ω Ω' op τ hs hwΩ he
-    refine ⟨?_, hτ, hwΩ', ?_⟩
-    /- MOVE requires writing `.bot (instantiateValueWithSymbols ν σ τ)`,
-       whereas transport of its source write produces `.bot (τ.subst σ)`.
-       The missing exact annotation agreement is not supplied by prepared
-       semantic-support disjointness; subtyping conjugation alone does not
-       transport this rule. The source/result WF postconditions remain proved. -/
-    · sorry
-    · exact evalOp_prepared hprepared he
-  · intro ν imported protectedSymbols Ξ Ω s Out hν himport hprotected hprepared he hs hwΩ
-    /- Missing prepared statement substitution: select a checking map fixing
-       Ω.symbols and protected symbols and avoiding imported symbols, construct
-       both renamed and instantiated derivations, and certify every outcome.
-       The raw callee_evalStmt_subst interface does not supply these witnesses. -/
-    sorry
-  · intro ν imported protectedSymbols Ξ Ω Ω' hν himport hprepared hs hwΩ he
-    exact callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
-      hw hl hf hν hprepared hs hwΩ he
+    obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
+    obtain ⟨τ_a, Ω_a', he', hτa, hΩa, hwτa, hwΩa⟩ :=
+      evalOp_instantiateWithSymbols_layout ν σ η hη hD (hm Ξ hs)
+        (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
+        hwv (fun υ hu => callee_moveable_subst hσty hmove hu)
+        (fun υ υ' hc => callee_copy_subst hc) he hwΩ Ω_a hwa hr
+    exact ⟨τ_a, Ω_a', he', hτa, hΩa, hwτa, hwΩa, hτ, hwΩ',
+      evalOp_prepared hprepared he⟩
+  · intro ν imported protectedSymbols Ξ Ω Ω_a s Out hν himport hprotected hprepared he hs hwΩ
+      hwa hr
+    have hrefl : BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω := by
+      apply List.forall₂_same.mpr
+      intro p hp
+      exact ⟨rfl, BC.Subtype.refl' p.2⟩
+    obtain ⟨ρ, hρ, hrename, hfix, hprepared₀⟩ :=
+      envSubtype_prepare hD hprepared hwΩ hrefl
+    have hpreparedEnd (E : BC.Env) :
+        PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν)
+          (E.substSymbols ρ) := by
+      apply Finset.disjoint_left.mpr
+      intro a ha hf
+      obtain ha | ha := Finset.mem_union.mp ha
+      · rw [BC.Env.symbols_substSymbols] at ha
+        obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp ha
+        exact hρ.2.2 b hf
+      · exact Finset.disjoint_left.mp hprepared (Finset.mem_union_right Ω.symbols ha) hf
+    have hrρ : BC.Env.LayoutEquivalent D Ω_a
+        (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) := by
+      simpa only [hfix] using hr
+    obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
+    have himages (a : String) : (σ.applyTy a).symbols ⊆ imported := by
+      intro symbol hsymbol
+      by_cases ha : a ∈ f_d.typeVars
+      · apply himport
+        apply Finset.mem_union_right
+        exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ symbol).mpr
+          (Or.inr ⟨a, ha, hsymbol⟩)
+      · simp only [hfallback a ha, BC.Value.symbols, Finset.notMem_empty] at hsymbol
+    have havoid : ∀ symbol a, ρ symbol ∉ ((σ.applyTy a).substSymbols ν).symbols := by
+      intro symbol a hmem
+      rw [BC.Value.symbols_substSymbols] at hmem
+      obtain ⟨t, ht, heq⟩ := Finset.mem_image.mp hmem
+      exact hρ.2.2 symbol (heq ▸ Finset.mem_image.mpr ⟨t, himages a ht, rfl⟩)
+    have hfixS : statementWithSymbols ρ s = s :=
+      checking_statement_fixed ρ s
+        (fun a ha => hρ.2.1 a (Finset.mem_union_right _ (hprotected ha)))
+    have hrawCall (Ξ₀ : BC.LftCtx) (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
+        {E E' p f αs τs ops}
+        (hwE : ∀ q ∈ E.bindings, q.2.WellFormed D f_d.tyVarCtx)
+        (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.call p f αs τs ops)
+          {.abort, .state .unit Ξ₀ E'}) :
+        BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
+          (.call p f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
+            (ops.map (BC.Operand.subst σ)))
+          {.abort, .state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
+      obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcall Ξ₀ E p f αs τs ops _ hs₀ hwE hE
+      have heq : E' = E'' := abort_state_pair_env_eq hOutE
+      subst E''
+      exact htarget
+    have hreorgMapped (Ξ₀ Ξ₁ : BC.LftCtx) (E E' : BC.Env)
+        (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
+        (hwE : ∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx)
+        (hE : BC.Reorg D f_d.tyVarCtx Ξ₀ E Ξ₁ E') :
+        BC.Reorg D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft)
+          (instantiateEnvWithSymbols ν σ (E.substSymbols ρ))
+          (liftContext Γ Ξ₁ σ.applyLft)
+          (instantiateEnvWithSymbols ν σ (E'.substSymbols ρ)) :=
+      callee_reorg_instantiateRenamed ν ρ η hη hρ.1 havoid hD hwv
+        hσlft hσty hfallback hfresh hs₀ hw hl heargs hf hwE hE
+    have hsubMapped (Ξ₀ : BC.LftCtx) (E E' : BC.Env)
+        (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
+        (hwE : ∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx)
+        (hE : BC.EnvSubtype D f_d.tyVarCtx Ξ₀ E E') :
+        BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft)
+          (instantiateEnvWithSymbols ν σ (E.substSymbols ρ))
+          (instantiateEnvWithSymbols ν σ (E'.substSymbols ρ)) :=
+      envSubtype_instantiateRenamed ν ρ σ η hη hD hwv
+        (fun F F' hwF hF => hsub Ξ₀ F F' hs₀ hwF hF) hwE hE
+    have hvalidMapped (Ξ₀ : BC.LftCtx) (E : BC.Env) (hv : BC.Env.AllValidLifetimes Ξ₀ E) :
+        BC.Env.AllValidLifetimes (liftContext Γ Ξ₀ σ.applyLft)
+          (instantiateEnvWithSymbols ν σ (E.substSymbols ρ)) := by
+      intro p hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
+      exact (instantiate_allValid_iff ν σ _ _).mpr
+        (hlv Ξ₀ _ ((allValidLifetimes_substSymbols ρ Ξ₀ r.2).mpr (hv r hr)))
+    have M_a := instantiatedCheckingBodyMap (f_d := f_d)
+      (fun Ξ₀ => liftContext Γ Ξ₀ σ.applyLft) ν ρ σ η hD hρ.1 hη havoid hwv hm
+      (fun Ξ₀ hs₀ α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
+      (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => (hrv Ξ₀ E E' rv τ hs₀ hwE hE).1)
+      hrawCall (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.arityOk hf')
+      hreorgMapped hsubMapped hle hvalidMapped
+    have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
+    obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hs hwΩ (Ω.substSymbols ρ)
+      (env_wellFormed_substSymbols ρ hwΩ) (.refl _)
+    obtain ⟨Out_a, htarget, hCa⟩ := M_a.statement hD he hs hwΩ Ω_a hwa hrρ
+    rw [hfixS] at hchecking htarget
+    refine ⟨ρ, Out_a, hρ, ⟨Out_r, ?_, ?_⟩, ?_, ?_⟩
+    · simpa only [hfixS, id_eq] using hchecking
+    · intro o ho
+      obtain ⟨o_s, hm, hrel, hsource, hwactual⟩ := hCr o ho
+      refine ⟨o_s, hm, ?_⟩
+      cases o_s with
+      | abort => exact hrel
+      | state r Ξ' E =>
+          simpa only [mappedCheckingOutcome, outcomeWithSymbols, id_eq] using hrel
+    · simpa only [hfixS] using htarget
+    · intro o ho
+      obtain ⟨o_s, hm, hrel, hsource, hwactual⟩ := hCa o ho
+      refine ⟨o_s, hm, ?_, ?_⟩
+      · cases o_s with
+        | abort => exact hrel
+        | state r Ξ' E => exact hrel
+      · intro r Ξ' E heq
+        obtain ⟨hs', hwE⟩ := hsource r Ξ' E heq
+        exact ⟨hs', hwE, hpreparedEnd E⟩
+  · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hwa hr
+    obtain ⟨ρ, hρ, hchecking, hinst, hp⟩ :=
+      callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
+        hw hl hf hν hprepared hs hwΩ he
+    have hfix : Ω.substSymbols ρ = Ω := by
+      calc
+        Ω.substSymbols ρ = Ω.substSymbols id :=
+          Ω.substSymbols_congr (fun s hs => hρ.2.1 s (Finset.mem_union_left _ hs))
+        _ = Ω := BC.Env.substSymbols_id Ω
+    rw [hfix] at hinst
+    obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
+    refine ⟨ρ, hρ, hchecking, hr.subtype_left hD hwa ?_ hinst, hp⟩
+    intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (instantiate_allValid_iff ν σ _ q.2).mpr (hlv Ξ q.2 (hv q hq))
   · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
-      hprepared hs hwΩ hi hb hv hframe he
+      hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
+    subst protectedSymbols
+    simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, hs', hwΩ', hprepared'⟩ :=
       callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hs
         hw hl heargs hf hν₀ himport hprepared hwΩ he
     refine ⟨ρ, hρ, hchecking, hinst, ?_, hs', hwΩ', hprepared'⟩
-    obtain ⟨η, hηinput, hηagree, hηavoid⟩ :=
-      prepared_runtime_permutation E hν hagree hρ
-    /- Both BC derivations, the range-avoiding checking map, signature freezing,
-       source WF and prepared endpoint are proved. Remaining: realize hinst
-       from the namespaced runtime input hb, preserving frozen variables and
-       frames, with an injective physical output map agreeing with ν₀ on
-       imported ∪ protectedSymbols. The permutation η retains this agreement
-       and the input image, but FreshSymbolic still needs a physical fresh
-       preimage: hηavoid excludes imported identities, not hidden E.symbols.
-       The alternative fresh_namespace allocator fixes the support only with
-       external freshness on its image; the protected-symbol case is not
-       discharged by hρ. Neither weak output-map existence nor local WF gives
-       the required agreement-preserving framed runtime construction. -/
-    sorry
+    have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
+      intro a s hs
+      by_cases ha : a ∈ f_d.typeVars
+      · apply himport
+        apply Finset.mem_union_right
+        exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
+          (.inr ⟨a, ha, hs⟩)
+      · simp only [hfallback a ha, BC.Value.symbols, Finset.notMem_empty] at hs
+    obtain ⟨η, hη⟩ := exists_namespace_permutation hν₀ imported
+    have hηimages : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν₀ :=
+      fun a => BC.Value.substSymbols_congr _ (fun s hs => hη s (himages a hs))
+    let θ : SymbolId → SymbolId := η.symm ∘ ρ
+    have hθ : Function.Injective θ := η.symm.injective.comp hρ.1
+    have havoid : ∀ s, η (θ s) ∉ imported.image ν₀ := by
+      intro s
+      simpa only [θ, Function.comp_apply, Equiv.apply_symm_apply] using hρ.2.2 s
+    have hconj (Ω : BC.Env) :
+        runtimeSourceEnv η θ σ Ω = instantiateEnvWithSymbols ν₀ σ (Ω.substSymbols ρ) := by
+      unfold runtimeSourceEnv θ
+      rw [← BC.Env.substSymbols_comp]
+      exact instantiateEnvWithSymbols_conjugate ν₀ σ η hηimages (Ω.substSymbols ρ)
+    have hb' : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν)
+        (runtimeSourceEnv η θ σ Ω_s) := by
+      rw [hconj, hfix]
+      exact hb
+    obtain ⟨E_a, hactual, hlayout, hrt⟩ :=
+      callee_runtime_reorg η θ hD hσlft hσty hfallback hfresh hs hw hl heargs hf
+        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
+    rw [hconj] at hlayout
+    exact ⟨E_a, hactual, hlayout, hrt⟩
 
 end BorrowCheck.LLBCA.Call

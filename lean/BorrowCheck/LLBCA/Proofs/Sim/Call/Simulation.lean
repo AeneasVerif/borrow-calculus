@@ -7,8 +7,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Arbitrary source-body realization with the actual CALL handler discharged.
-The source transport certificate is constructed from the CALL clauses by
+/-- Symbol-free declaration-body realization with the actual CALL handler discharged.
+The specialized source interface retains arbitrary injective runtime namespaces.
+Its transport certificate is constructed from the CALL clauses by
 callee_sourceTransport; no framed body witness is a premise. -/
 theorem callee_body_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
