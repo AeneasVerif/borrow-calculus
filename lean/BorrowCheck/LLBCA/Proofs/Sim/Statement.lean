@@ -11,6 +11,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
+public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
@@ -143,29 +144,15 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           injection he with hp
           subst hp
           subst Out
-          rename_i τ π τ_b Ω_r'
-          obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
-            Call.free_access_write_of_namespace hinj hacc hwr
-          suffices hraw : BC.Forgettable D Δ.toBC Γ ∅ false (τ.substSymbols ρ) ∧
-              BC.Compat D τ_b (.box (τ.substSymbols ρ)) by
-            have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-                Read b.2 P (.var name w) → w.Frozen Γ := by
-              intro b hb P name w hr
-              exact Call.var_payload_frozen_of_wf
-                (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
-            obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
-              Call.free_realization hinv hvars hacc₀ hraw.1 hraw.2 hwr₀
-            refine ⟨_, heval, hinv', ν, hinj, ?_⟩
-            have hout : Ω'.toBCWithSymbols ν = Ω_r' := by
-              unfold Env.toBCWithSymbols
-              rw [himage, hback]
-            simp only [Set.mem_singleton_iff, hout]
-          /- The raw access and bottom write now have exact namespace transport.
-             Still needed: Forgettable D Δ.toBC Γ ∅ false (τ.substSymbols ρ)
-             and Compat D τ_b (.box (τ.substSymbols ρ)).
-             Forgetting transport includes mutable-borrow subtyping and
-             declared struct fields; the bottom layout τ_b stays unchanged. -/
-          sorry
+          have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+              Read b.2 P (.var name w) → w.Frozen Γ := by
+            intro b hb P name w hr
+            exact Call.var_payload_frozen_of_wf
+              (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
+          obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
+            Call.free_realization_of_namespace hinj hinv hvars hacc hdrop hcompat hwr
+          refine ⟨_, heval, hinv', ν, hinj, ?_⟩
+          simp only [Set.mem_singleton_iff, himage]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
           cases he

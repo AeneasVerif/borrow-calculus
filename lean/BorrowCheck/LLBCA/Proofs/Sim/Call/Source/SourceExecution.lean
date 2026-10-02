@@ -111,12 +111,26 @@ private theorem source_statement_step
           OutcomeFrame Γ₀ E out by
         obtain ⟨out, he, hi, hn, hf⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
-      /- free_realization requires raw E.toBC access/write premises. Here the
-         transported premises concern instantiateEnvWithSymbols ν₀ σ Ω_s =
-         E.toBCWithSymbols ν. A namespace-aware framed free realization is
-         needed, including result-map agreement and prepared outcome inclusion;
-         raw framed free alone does not produce that certificate. -/
-      sorry
+      cases htarget with
+      | free he hacc hdrop hcompat hwr hOut =>
+          injection he with hp
+          subst hp
+          subst C
+          rename_i τ π τ_b Ω_r'
+          obtain ⟨E', heval, hinv', himage, hframes, hv'⟩ :=
+            free_realization_of_namespace hinj hinv hv hacc hdrop hcompat hwr
+          have hmem : BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft)
+              (E'.toBCWithSymbols ν) ∈
+              ({BC.Outcome.state .unit (liftContext Γ Ξ σ.applyLft) Ω_r'} :
+                Set BC.Outcome) := by
+            simp only [Set.mem_singleton_iff, himage]
+          refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
+            ⟨ν, hinj, hagree, hmem⟩, ?_, hv'⟩
+          rw [hframes]
+          exact FrameTransport.refl _
+      | assign he | abort he | nop he | «return» he | «break» he | «continue» he
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+          cases he
   | switch p branches fallback =>
       /- Literal and symbolic checking switches both require an immutable
          original-runtime Place, with the actual literal payload. The symbolic
