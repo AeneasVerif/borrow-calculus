@@ -1595,7 +1595,7 @@ theorem evalCall_renameSymbols_layout
       (∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ) ∧
       (∀ p ∈ Ω_a'.bindings, p.2.WellFormed D Δ) := by
   cases he with
-  | call he hd hα hty hmops hinputs hαlive hargsLive hargsWF hargsSymbols hargsEnd
+  | call he hd hα hty hmops hinputs hαlive hargsLive hargsWF hargsEnd
       hconstraints hmv hfg hzero hops hargs hout ha hdrop hc hwrite hOut =>
       cases he
       rename_i f_d m τ_out τ_dest π_dest Ω' Ωs υs
@@ -1675,13 +1675,10 @@ theorem evalCall_renameSymbols_layout
       refine .call (Ωs := E) (υs := values) rfl hd hα
         (by simpa only [List.length_map] using hty)
         (by simpa only [List.length_map] using hmops) hinputs hαlive ?_ hwargsρ
-        ?_ ?_ hconstraints ?_ ?_ ?_ ?_ ?_ rfl ha_a hdrop_a hc_a hwrite_a rfl
+        ?_ hconstraints ?_ ?_ ?_ ?_ ?_ rfl ha_a hdrop_a hc_a hwrite_a rfl
       · intro τ hτ
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
         exact (allValidLifetimes_substSymbols ρ _ _).mpr (hargsLive v hv)
-      · intro τ hτ
-        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
-        rw [BC.Value.symbols_substSymbols, hargsSymbols v hv, Finset.image_empty]
       · intro τ hτ
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
         exact (hargsEnd v hv).substSymbols hD (hargsWF v hv) ρ

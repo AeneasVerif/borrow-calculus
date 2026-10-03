@@ -187,7 +187,7 @@ theorem call_realization_step
   | matchAdt he => exact absurd (hShape.symm.trans he) (by simp)
   | loop he => exact absurd (hShape.symm.trans he) (by simp)
   | @call Γ Ω_bc s Out p f αs τs ops f_d m τ_out τ_dest π_dest Ω' Ωs υs
-      hs hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hsymbols heargs hconstraints
+      hs hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs heargs hconstraints
       hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
       cases n with
       | zero => exact ⟨.outOfFuel, .callOutOfFuel hs rfl rfl, trivial, trivial⟩
@@ -244,7 +244,7 @@ theorem call_realization_step
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf₀ hα)
           have htransport := callee_sourceTransport hD hwf hlenτ.symm hσlft hσty hfallback
-            hfresh hwargs hsymbols hτs heargs hmove hforget hΓ₀
+            hfresh hwargs hτs heargs hmove hforget hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -280,14 +280,14 @@ theorem call_realization_step
               exact ⟨.outOfFuel,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  hs rfl hdecl hlenα hlenτ hwargs hsymbols rfl hleninputs hσlft hσty hlstart hchain
+                  hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                   hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial⟩
           | abort =>
               refine ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  hs rfl hdecl hlenα hlenτ hwargs hsymbols rfl hleninputs hσlft hσty hlstart hchain
+                  hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                   hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), ?_, trivial⟩
               rw [hOut]
@@ -406,7 +406,7 @@ theorem call_realization_step
                 refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
                   .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    hs rfl hdecl hlenα hlenτ hwargs hsymbols rfl hleninputs hσlft hσty hlstart hchain
+                    hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                     hle_b hplace_out hwiden_out hwrite_out hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
@@ -432,7 +432,7 @@ theorem call_frozen_induction_step
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
       cases hbc with
-      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hsymbols heargs hconstraints
+      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs heargs hconstraints
           hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
           injection he with hp hf' hα ht' hop
           subst hp
@@ -454,10 +454,6 @@ theorem call_frozen_induction_step
             intro τ hτ
             exact wellFormed_of_namespace hinj
               (hwargs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          have hsymbolsRaw : ∀ τ ∈ τs, τ.symbols = ∅ := by
-            intro τ hτ
-            have hs := hsymbols _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩)
-            simpa only [BC.Value.symbols_substSymbols, Finset.image_eq_empty] using hs
           obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
             exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
               hwf.1 hwf.2.1 hlenα hlenτraw
@@ -538,7 +534,7 @@ theorem call_frozen_induction_step
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfresh hwargsRaw hsymbolsRaw hlargsRaw heargsRaw hmoveRaw hforgetRaw hΓ₀
+            hfresh hwargsRaw hlargsRaw heargsRaw hmoveRaw hforgetRaw hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -582,7 +578,7 @@ theorem call_frozen_induction_step
               exact ⟨.outOfFuel,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw hsymbolsRaw rfl hleninputs
+                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial⟩
@@ -593,7 +589,7 @@ theorem call_frozen_induction_step
               exact ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw hsymbolsRaw rfl hleninputs
+                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial⟩
@@ -736,7 +732,7 @@ theorem call_frozen_induction_step
                 refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
                   .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    rfl rfl hdecl hlenα hlenτraw hwargsRaw hsymbolsRaw rfl hleninputs hσlft hσty hlstart hchain
+                    rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                     hle_b hplace_out hwiden_out hwrite_out hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,

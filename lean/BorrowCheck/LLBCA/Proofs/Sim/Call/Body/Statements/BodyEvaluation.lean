@@ -955,7 +955,7 @@ theorem callee_evalStmt_subst
       obtain ⟨hl, hs⟩ := hback _ hmem Ξ₀ Ω₀ rfl
       exact ⟨hle Ξ₀ Ξ_f hsig₀ hl, henvsub Ξ₀ Ω₀ Ω_f hsig₀ hw₀ hs⟩
   | @call Ξ Ω s Out p g βs υs ops g_d m τ_out τ_dest π_dest Ω' Ωs values
-      he hd hα hτ hlen hinputs hαlive hτlive hwargs hsymbols heargs hconstraints hmove hfg
+      he hd hα hτ hlen hinputs hαlive hτlive hwargs heargs hconstraints hmove hfg
       hzero hops hargs hout ha hdrop hc hwrite hOut =>
       subst s
       obtain ⟨Ω₁, hOut₁, heval, hw₁⟩ := hcall Ξ Ω p g βs υs ops Out hsig hw hsource

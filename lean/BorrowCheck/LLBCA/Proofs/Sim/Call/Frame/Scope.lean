@@ -428,7 +428,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
-  | callBodyReturn hs hn hd hal htl hwargs hsymbols hm hi hsl hst hzero hops hinputs hf hg ht he
+  | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
       hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
@@ -440,7 +440,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans (congrArg envScope hzero))))
-  | callBodyStop hs hn hd hal htl hwargs hsymbols hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
+  | callBodyStop hs hn hd hal htl hwargs hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

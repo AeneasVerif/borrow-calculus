@@ -309,7 +309,6 @@ theorem callee_sourceTransport
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hsymbols : ∀ τ ∈ τs, τ.symbols = ∅)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hmove : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true → τ.isMoveable D Δ.toBC)
@@ -317,15 +316,6 @@ theorem callee_sourceTransport
       BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
-  have hsymbolSubst : ∀ a, (σ.applyTy a).symbols = ∅ := by
-    intro a
-    by_cases ha : a ∈ f_d.typeVars
-    · obtain ⟨j, hj, hja⟩ := List.mem_iff_getElem.mp ha
-      have hget : f_d.typeVars[j]? = some a := by
-        rw [List.getElem?_eq_getElem hj, hja]
-      exact hsymbols _ (List.mem_of_getElem? (hσty j a hget))
-    · rw [hfallback a ha]
-      simp only [BC.Value.symbols]
   have hsourceLive (Ξ : BC.LftCtx)
       (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) :
       ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α :=
@@ -383,7 +373,7 @@ theorem callee_sourceTransport
           {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
         ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx := by
     intro Ξ Ω p g βs υs ops Out hs hwΩ he
-    apply evalCall_subst hD hsymbolSubst (hm Ξ hs)
+    apply evalCall_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
       hwv (hlv Ξ) (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ υ' hc => callee_copy_subst hc) ?_ ?_ ?_ he hwΩ

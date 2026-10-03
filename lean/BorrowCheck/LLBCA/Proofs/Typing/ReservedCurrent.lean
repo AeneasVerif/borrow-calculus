@@ -107,6 +107,23 @@ theorem SharedSubtype.live_reserved_current
   · exact ho.2
   · exact (hβ hd).elim
 
+theorem SharedSubtype.resBorrow_not_live_resLoan
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a' β' : Option Lifetime} {τ τ' : Value}
+    {a : Lifetime} {b : Option Lifetime} {p c f : Value}
+    (h : SharedSubtype D Δ Γ (.resBorrow a' τ β' τ') (.resLoan (some a) p c b f))
+    (ha : LftLive Γ a) : False :=
+  CurrentReservedRoot.backward h
+    (.inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)
+
+theorem SharedSubtype.live_reserved_mutLoan_dead
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime}
+    {β b : Option Lifetime} {child p c f : Value}
+    (ha : LftLive Γ a)
+    (h : SharedSubtype D Δ Γ (.mutLoan β child) (.resLoan (some a) p c b f)) :
+    LftDead Γ β :=
+  (CurrentReservedRoot.backward h
+    (.inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)).1
+
 theorem SharedSubtype.live_reserved_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
     {α : Lifetime} {β : Option Lifetime}

@@ -11,20 +11,6 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 
 namespace BorrowCheck.LLBCA
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.live_reserved_mutLoan_dead
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {a : Lifetime}
-    {β b : Option Lifetime} {child p c f : BC.Value}
-    (ha : BC.LftLive Γ a)
-    (h : BC.SharedSubtype D Δ Γ (.mutLoan β child) (.resLoan (some a) p c b f)) :
-    BC.LftDead Γ β := by
-  by_contra hn
-  have blocked : SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan β child) :=
-    fun hd => (hn hd).elim
-  have hout := SharedReservedRoot.transport h blocked
-  rcases hout.1 with hd | hout
-  · exact hd.not_live ha
-  · cases hout.1
-
 theorem PlaceEval.sharedPreparationChild_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v child : Value}
     {Q : Projs} {e : PathElem} {T : String} {n : Nat} {cons : Bool}

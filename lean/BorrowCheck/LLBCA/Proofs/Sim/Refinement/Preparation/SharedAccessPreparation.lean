@@ -590,11 +590,7 @@ private theorem shared_access_preparation_fuel_supported
                           have hd := hs.live_reserved_mutLoan_dead hl₀.1
                           exact ((hd.leDead hβ).not_live (hwf.allLive_of_envRead hr).1).elim
                       | resBorrow he hα hβ hm hf hs =>
-                          rcases hs.live_reserved_source hl₀.1 with
-                            ⟨α, p, c, β, f, heq⟩ | ⟨α, c, heq⟩ | ⟨α, c, heq⟩
-                          · cases heq
-                          · cases heq
-                          · cases heq
+                          exact (hs.resBorrow_not_live_resLoan hl₀.1).elim
                       | activatedResLoan he ht hd hp hc hi | resLoanDeadRight ht hd hp hc hi =>
                           cases ht
                           exact (hd.not_live hl₀.1).elim

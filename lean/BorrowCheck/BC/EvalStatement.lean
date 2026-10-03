@@ -185,7 +185,6 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) →
       (∀ τ ∈ τs, Value.WellFormed D Δ τ) →
-      (∀ τ ∈ τs, τ.symbols = ∅) →
       (∀ τ ∈ τs, τ.Endable D Δ Γ) →
       (∀ c ∈ f_d.lifetimeConstraints,
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →

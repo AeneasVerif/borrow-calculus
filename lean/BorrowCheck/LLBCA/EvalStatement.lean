@@ -288,7 +288,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
-      (∀ τ ∈ τs, τ.symbols = ∅) →
       m = ops.length →
       m = f_d.inputs.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
@@ -336,7 +335,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
-      (∀ τ ∈ τs, τ.symbols = ∅) →
       m = ops.length →
       m = f_d.inputs.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α)) →
