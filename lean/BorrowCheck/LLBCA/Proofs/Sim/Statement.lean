@@ -336,21 +336,21 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
                 exact ⟨out, .switchFallback rfl hplace hnone heval,
                   hresult.mono (hfout b hfall)⟩
-      | switchSymbolic he hacc hwriteTrue hwriteFalse htrue hfalse hout =>
+      | switchSymbolic he hacc htrue hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
-          rename_i π s Ω_true Ω_false b_true b_false Out_true Out_false
+          rename_i π s b_true b_false Out_true Out_false
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
             Call.source_symbolicPlace_tagged hinj hinv hacc
           subst hguard
-          have hselect : ∃ Ω_w Out_c,
-              BC.EnvWrite (Ω.toBCWithSymbols ν) π (.lit (.val (.bool c))) Ω_w ∧
-              BC.EvalBlock D Δ.toBC Γ (Ω_w.expandSymb (ν s_r) c)
+          have hselect : ∃ Out_c,
+              BC.EvalBlock D Δ.toBC Γ
+                (((Ω.toBCWithSymbols ν).expand (ν s_r) c).simpIfs (ν s_r) c)
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
-            | true => exact ⟨_, _, hwriteTrue, htrue, fun o ho => hout (Or.inl ho)⟩
-            | false => exact ⟨_, _, hwriteFalse, hfalse, fun o ho => hout (Or.inr ho)⟩
-          obtain ⟨Ω_w, Out_c, hwr, hbody, hsub⟩ := hselect
+            | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩
+            | false => exact ⟨_, hfalse, fun o ho => hout (Or.inr ho)⟩
+          obtain ⟨Out_c, hbody, hsub⟩ := hselect
           have hmem : (BC.Literal.Val.bool c, if c then b_true else b_false) ∈
               [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)] := by
             cases c with
@@ -365,8 +365,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             intro a ha
             rw [hbsy] at ha
             exact (Finset.notMem_empty a ha).elim
-          obtain ⟨Ω', href, hi', himage, -⟩ :=
-            symbolic_switch_branch_state hD hinj hinv hrawAccess hplace hwr
+          obtain ⟨hi', himage, -⟩ := symbolic_switch_branch_state hinj hinv hplace
           rw [← himage, ← hbfixed] at hbody
           have hsmall : sizeOf (if c then b_true else b_false) ≤
               sizeOf b_true + sizeOf b_false := by
@@ -374,8 +373,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             | true => simp only [↓reduceIte, Nat.le_add_right]
             | false => simp only [Bool.false_eq_true, ↓reduceIte, Nat.le_add_left]
           obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hi' _ hbody
-          exact ⟨out, .switchSymbolic rfl hrawAccess hplace href heval,
-            hresult.mono hsub⟩
+          exact ⟨out, .switchSymbolic rfl hrawAccess hplace heval, hresult.mono hsub⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>

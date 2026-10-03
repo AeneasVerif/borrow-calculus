@@ -4164,20 +4164,47 @@ optional values, and environments.
 
 = Statement evaluation <sec-llbca-statements>
 
-For symbolic switching, $#expandsymb($s$, $b$, $v$)$ traverses all the concrete
-values, including the hidden ones, and applies BC's expansion to every type which
+For symbolic switching, $#pexpand($s$, $b$, $v$)$ traverses the values which
+appear in the BC image, and applies BC's $#kw("expand")$ to the types which
+appear at a current position in the BC image of the value (for instance
+the current views of the shared borrows, or the future types of the invisible
+loans) and to the initial views of the shared borrows.
+It turns the visible boolean literals annotated with $s$ into transparent
+literals whose annotation is hidden. It does not dive into the hidden values
+(e.g., the content of the virtual mutable loans, of the bottoms or of the dead
+borrows) nor into the fake mutable loans (their content appears in a future type
+in BC).
+We show an excerpt of the rules below:
+$
+  & #pexpand($s$, $b$, $#avliteral($#kw("transparent")$, $l i t$, symbol: $(s', #lltrue)$)$) ::= \
+  & quad #kw("if") thin s = s' and l i t in {#lltrue, #llfalse}
+    thin #kw("then") thin #avliteral($#lltrue$, $l i t$, symbol: $(s', #llfalse)$)
+    thin #kw("else") thin #avliteral($#kw("transparent")$, $l i t$, symbol: $(s', #lltrue)$) \
+  & #pexpand($s$, $b$, $#avsb($ell$, $p$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) ::=
+    #avsb($ell$, $p$, $alpha_0$, $#pexpand($s$, $b$, $tau_0$)$, $alpha^?$,
+      $#pexpand($s$, $b$, $tau$)$) \
+  & #pexpand($s$, $b$, $#avml($#kw("false")$, $ell$, $alpha_0$, $alpha^?$, $tau_f$, $#ov($tau$)$)$) ::=
+    #avml($#kw("false")$, $ell$, $alpha_0$, $alpha^?$, $#pexpand($s$, $b$, $tau_f$)$,
+      $#ov($#pexpand($s$, $b$, $tau$)$)$) \
+  & #pexpand($s$, $b$, $#avfml($alpha^?$, $v$)$) ::= #avfml($alpha^?$, $v$).
+$
+
+Similarly, $#simpifs($s$, $b$, $v$)$ traverses all the concrete values,
+including the hidden ones, and applies BC's $#kw("simp_ifs")$ to every type which
 is not used for layout information.
 We show an excerpt of the rules below:
 $
-  & #expandsymb($s$, $b$, $#avlit($(s', #kw("vis"))^?$, $v_"lit"$)$)
+  & #simpifs($s$, $b$, $#avlit($(s', #kw("vis"))^?$, $v_"lit"$)$)
     ::= #avlit($(s', #kw("vis"))^?$, $v_"lit"$) \
-  & #expandsymb($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= \
-  & quad #kw("if") thin s = s' thin #kw("then") thin #expandsymb($s$, $b$, $v$) \
+  & #simpifs($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= \
+  & quad #kw("if") thin s = s' thin #kw("then") thin #simpifs($s$, $b$, $v$) \
   & quad #kw("else") thin #avite($s'$, $b'$,
-    $#expandsymb($s$, $b$, $v$)$, $#expandsymb($s$, $b$, $tau$)$).
+    $#simpifs($s$, $b$, $v$)$, $#simpifs($s$, $b$, $tau$)$).
 $
-We lift this function and $#symbof($v$)$ to environments pointwise over all
-bindings, preserving binders and frame delimiters.
+We lift $#kw("simp_ifs")$ and $#symbof($v$)$ to environments pointwise over all
+bindings, preserving binders and frame delimiters. We lift $#kw("expand")$ to
+environments by applying it to the named bindings of the current frame only (the
+anonymous bindings and the outer frames are hidden from BC).
 
 As in BC, we only manipulate well-formed lifetime contexts.
 A context $Gamma$ is well-formed if, for concrete $alpha$ and $beta$:
@@ -4473,9 +4500,8 @@ $
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
         $#avliteral($#kw("transparent")$, $c$, symbol: $(s', #kw("vis"))^?$)$, $pi$)
         quad c in {#lltrue, #llfalse}$,
-      $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$,
-        $#expandsymb($s$, $c$, $Omega'$)$, $n$, $b_c$, $o$)$,
+        $#simpifs($s$, $c$, $#pexpand($s$, $c$, $Omega$)$)$, $n$, $b_c$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#eswitch($p$, $#lltrue arrow.r b_"true" | #llfalse arrow.r b_"false"$,
           $$)$, $o$)$,

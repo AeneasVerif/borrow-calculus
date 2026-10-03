@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySwitchCompos
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyMatchComposition
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.Symbols
+public import BorrowCheck.BC.Proofs.Expand
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 import all BorrowCheck.BC.Proofs.Path
 
@@ -18,25 +19,25 @@ open private cons_fields_compat
 open private BC.Env.lookup_update_self BC.Env.lookup_update_ne
   from BorrowCheck.BC.Proofs.Path
 
-private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+private theorem simpIfs_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
     (hw : v.WellFormed D Δ) :
-    BC.Compat D (v.expandSymb symbol b) v := by
+    BC.Compat D (v.simpIfs symbol b) v := by
   revert hw
   apply BC.Value.rec
     (motive_1 := fun v => v.WellFormed D Δ →
-      BC.Compat D (v.expandSymb symbol b) v)
+      BC.Compat D (v.simpIfs symbol b) v)
     (motive_2 := fun vs => ∀ i (hi : i < vs.length),
-      vs[i].WellFormed D Δ → BC.Compat D (vs[i].expandSymb symbol b) vs[i])
+      vs[i].WellFormed D Δ → BC.Compat D (vs[i].simpIfs symbol b) vs[i])
     (t := v)
   case lit | var | bot | symbolic =>
     intros
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact .refl rfl
   case tuple =>
     intro vs ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     refine .tuple rfl rfl (List.length_map ..) ?_
     intro i hi
     simpa only [List.getElem_map] using
@@ -44,29 +45,29 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case mutBorrow =>
     intro α p c ihp ihc hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
   case shrBorrow =>
     intro α v ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact .shrBorrow rfl rfl (ih hw)
   case mutLoan =>
     intro α v ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact (BC.Compat.mutLoan rfl (ih hw)).trans
       (BC.Compat.mutLoan rfl (.refl rfl)).symm
   case shrLoan =>
     intro α v ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact (BC.Compat.shrLoan rfl (ih hw)).trans
       (BC.Compat.shrLoan rfl (.refl rfl)).symm
   case resBorrow =>
     intro α p β f ihp ihf hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact (BC.Compat.resBorrow rfl
       (.mutBorrow rfl rfl (ihf hw.2.2) (ihp hw.2.1))).trans
       (BC.Compat.resBorrow rfl (.refl rfl)).symm
@@ -76,7 +77,7 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     have hp := ihp hw.2.2.1
     have hc := ihc hw.2.2.2.1
     have hf := ihf hw.2.2.2.2
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact (BC.Compat.resLoan rfl
       (hp.trans (hw.1.trans hc.symm))
       (hc.trans (hw.1.symm.trans (hw.2.1.trans hf.symm))) hc).trans
@@ -84,12 +85,12 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case box =>
     intro v ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     exact .box rfl rfl (ih hw)
   case adt =>
     intro T αs vs ih hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     refine .adt rfl rfl rfl (List.length_map ..) ?_
     intro i hi
     simpa only [List.getElem_map] using
@@ -97,7 +98,7 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case cons =>
     intro T n ts vs iht ihv hw
     have hwf := BC.Value.WellFormed.cons_iff.mp hw
-    simp only [BC.Value.expandSymb]
+    simp only [BC.Value.simpIfs]
     apply cons_fields_compat hw (List.length_map ..)
     intro i hi
     simpa only [List.getElem_map] using
@@ -111,12 +112,12 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     · subst s
       cases b with
       | false =>
-          simp only [BC.Value.expandSymb, ↓reduceIte, Bool.false_eq_true]
+          simp only [BC.Value.simpIfs, ↓reduceIte, Bool.false_eq_true]
           exact hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm
       | true =>
-          simp only [BC.Value.expandSymb, ↓reduceIte]
+          simp only [BC.Value.simpIfs, ↓reduceIte]
           exact hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm
-    · simp only [BC.Value.expandSymb, hs, ↓reduceIte]
+    · simp only [BC.Value.simpIfs, hs, ↓reduceIte]
       exact .ifThenElse rfl
         (hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
         (hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
@@ -129,14 +130,115 @@ private theorem expandSymb_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     | zero => exact ih hw
     | succ i => exact iht i (by simpa using hi) hw
 
-private theorem expandSymb_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+private theorem simpIfs_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (symbol : BC.SymbolId) (b : Bool) (Ω : BC.Env)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
-    ∀ p ∈ (Ω.expandSymb symbol b).bindings, p.2.WellFormed D Δ := by
+    ∀ p ∈ (Ω.simpIfs symbol b).bindings, p.2.WellFormed D Δ := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (BC.Compat.wellFormed_iff hD (expandSymb_compat symbol b q.2 (hw q hq))).mpr
+  exact (BC.Compat.wellFormed_iff hD (simpIfs_compat symbol b q.2 (hw q hq))).mpr
     (hw q hq)
+
+/-- Expansion keeps the layout: it only replaces Boolean symbolic values. -/
+private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
+    (hw : v.WellFormed D Δ) :
+    BC.Compat D (v.expand symbol b) v := by
+  revert hw
+  apply BC.Value.rec
+    (motive_1 := fun v => v.WellFormed D Δ → BC.Compat D (v.expand symbol b) v)
+    (motive_2 := fun vs => ∀ i (hi : i < vs.length),
+      vs[i].WellFormed D Δ → BC.Compat D (vs[i].expand symbol b) vs[i])
+    (t := v)
+  case lit | var | bot | mutLoan | resBorrow | adt =>
+    intros
+    simp only [BC.Value.expand]
+    exact .refl rfl
+  case symbolic =>
+    intro s τ _
+    by_cases hs : symbol = s ∧ τ.isBool = true
+    · have hτ : BC.Compat D (.lit .bool) (.lit τ) := by
+        cases τ with
+        | bool => exact .refl rfl
+        | val lit =>
+            cases lit with
+            | bool b' => exact (BC.Compat.literalValue (lit := .bool b') rfl rfl).symm
+            | u32 n =>
+                simp only [BC.Literal.Ty.isBool, BC.Literal.Val.isBool, Bool.false_eq_true,
+                  and_false] at hs
+            | i32 n =>
+                simp only [BC.Literal.Ty.isBool, BC.Literal.Val.isBool, Bool.false_eq_true,
+                  and_false] at hs
+        | u32 =>
+            simp only [BC.Literal.Ty.isBool, Bool.false_eq_true, and_false] at hs
+        | i32 =>
+            simp only [BC.Literal.Ty.isBool, Bool.false_eq_true, and_false] at hs
+      simp only [BC.Value.expand, hs, and_self, ↓reduceIte]
+      exact ((BC.Compat.literalValue rfl rfl).trans hτ).trans
+        (BC.Compat.symbolic rfl (.refl rfl)).symm
+    · simp only [BC.Value.expand, hs, ↓reduceIte]
+      exact .refl rfl
+  case tuple =>
+    intro vs ih hw
+    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.expand]
+    refine .tuple rfl rfl (List.length_map ..) ?_
+    intro i hi
+    have hi' : i < vs.length := by simpa using hi
+    simpa only [List.getElem_map] using ih i hi' (hw _ (List.getElem_mem hi'))
+  case mutBorrow =>
+    intro α p c ihp ihc hw
+    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.expand]
+    exact .mutBorrow rfl rfl (.refl rfl) (ihc hw.2.2)
+  case shrBorrow =>
+    intro α v ih hw
+    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.expand]
+    exact .shrBorrow rfl rfl (ih hw)
+  case shrLoan =>
+    intro α v ih hw
+    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.expand]
+    exact (BC.Compat.shrLoan rfl (ih hw)).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
+  case box =>
+    intro v ih hw
+    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.expand]
+    exact .box rfl rfl (ih hw)
+  case resLoan =>
+    intro α p c β f ihp ihc ihf hw
+    simp only [BC.Value.WellFormed] at hw
+    have hc := ihc hw.2.2.2.1
+    simp only [BC.Value.expand]
+    exact (BC.Compat.resLoan rfl (hw.1.trans hc.symm)
+      (hc.trans (hw.1.symm.trans hw.2.1)) hc).trans
+      (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
+  case cons =>
+    intro T n ts vs iht ihv hw
+    have hwf := BC.Value.WellFormed.cons_iff.mp hw
+    simp only [BC.Value.expand]
+    apply cons_fields_compat hw (List.length_map ..)
+    intro i hi
+    have hi' : i < vs.length := by simpa using hi
+    simpa only [List.getElem_map] using ihv i hi' (hwf.2.2 _ (List.getElem_mem hi'))
+  case ifThenElse =>
+    intro s left right ihl ihr hw
+    simp only [BC.Value.WellFormed] at hw
+    have hl := ihl hw.2.1
+    have hr := ihr hw.2.2
+    simp only [BC.Value.expand]
+    exact .ifThenElse rfl
+      (hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
+      (hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
+  case nil =>
+    intro i hi
+    simp at hi
+  case cons =>
+    intro v vs ih iht i hi hw
+    cases i with
+    | zero => exact ih hw
+    | succ i => exact iht i (by simpa using hi) hw
 
 private theorem values_valid_iff (Ξ : BC.LftCtx) (vs : List BC.Value) :
     BC.Values.AllValidLifetimes Ξ vs ↔ ∀ v ∈ vs, v.AllValidLifetimes Ξ := by
@@ -577,110 +679,110 @@ private theorem type_image_symbols_of_transport
       (by simp [target, substEnv, BC.Value.subst, BC.Subst.applyLft])
   exact (hdead α (.mem hα)).not_live hpoison.1
 
-private theorem expandSymb_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
-    s ∉ v.symbols → v.expandSymb s b = v := by
+private theorem simpIfs_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
+    s ∉ v.symbols → v.simpIfs s b = v := by
   apply BC.Value.rec
-    (motive_1 := fun v => s ∉ v.symbols → v.expandSymb s b = v)
+    (motive_1 := fun v => s ∉ v.symbols → v.simpIfs s b = v)
     (motive_2 := fun vs =>
       s ∉ vs.foldl (fun acc v => acc ∪ v.symbols) ∅ →
-        vs.map (BC.Value.expandSymb s b) = vs)
+        vs.map (BC.Value.simpIfs s b) = vs)
     (t := v)
   case lit | var | bot | symbolic =>
       intros
-      simp only [BC.Value.expandSymb]
+      simp only [BC.Value.simpIfs]
   case tuple =>
       intro vs ih hs
       simp only [BC.Value.symbols] at hs
-      simp only [BC.Value.expandSymb, ih hs]
+      simp only [BC.Value.simpIfs, ih hs]
   case mutBorrow =>
       intro α p c ihp ihc hs
       simp only [BC.Value.symbols, Finset.mem_union, not_or] at hs
-      simp only [BC.Value.expandSymb, ihp hs.1, ihc hs.2]
+      simp only [BC.Value.simpIfs, ihp hs.1, ihc hs.2]
   case shrBorrow | mutLoan | shrLoan | box =>
       intros
       rename_i ih hs
       simp only [BC.Value.symbols] at hs
-      simp only [BC.Value.expandSymb, ih hs]
+      simp only [BC.Value.simpIfs, ih hs]
   case resBorrow =>
       intro α p β f ihp ihf hs
       simp only [BC.Value.symbols, Finset.mem_union, not_or] at hs
-      simp only [BC.Value.expandSymb, ihp hs.1, ihf hs.2]
+      simp only [BC.Value.simpIfs, ihp hs.1, ihf hs.2]
   case resLoan =>
       intro α p c β f ihp ihc ihf hs
       simp only [BC.Value.symbols, Finset.mem_union, not_or] at hs
-      simp only [BC.Value.expandSymb, ihp hs.1.1, ihc hs.1.2, ihf hs.2]
+      simp only [BC.Value.simpIfs, ihp hs.1.1, ihc hs.1.2, ihf hs.2]
   case adt =>
       intro T αs vs ih hs
       simp only [BC.Value.symbols] at hs
-      simp only [BC.Value.expandSymb, ih hs]
+      simp only [BC.Value.simpIfs, ih hs]
   case cons =>
       intro T n ts vs iht ihv hs
       simp only [BC.Value.symbols] at hs
-      simp only [BC.Value.expandSymb, ihv hs]
+      simp only [BC.Value.simpIfs, ihv hs]
   case ifThenElse =>
       intro symbol left right ihl ihr hs
       simp only [BC.Value.symbols, Finset.mem_union, Finset.mem_singleton, not_or] at hs
-      simp only [BC.Value.expandSymb, hs.1.1, ↓reduceIte, ihl hs.1.2, ihr hs.2]
+      simp only [BC.Value.simpIfs, hs.1.1, ↓reduceIte, ihl hs.1.2, ihr hs.2]
   case nil => intro hs; rfl
   case cons =>
       intro v vs ih iht hs
       simp only [foldl_union_cons, Finset.mem_union, not_or] at hs
       simp only [List.map_cons, ih hs.1, iht hs.2]
 
-private theorem subst_expandSymb_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+private theorem subst_simpIfs_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : BC.Subst}
     (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
     (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
     v.WellFormed D Δ →
-      (v.expandSymb s b).subst σ = (v.subst σ).expandSymb s b := by
+      (v.simpIfs s b).subst σ = (v.subst σ).simpIfs s b := by
   apply BC.Value.rec
     (motive_1 := fun v => v.WellFormed D Δ →
-      (v.expandSymb s b).subst σ = (v.subst σ).expandSymb s b)
+      (v.simpIfs s b).subst σ = (v.subst σ).simpIfs s b)
     (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormed D Δ) →
-      (vs.map (BC.Value.expandSymb s b)).map (BC.Value.subst σ) =
-        (vs.map (BC.Value.subst σ)).map (BC.Value.expandSymb s b))
+      (vs.map (BC.Value.simpIfs s b)).map (BC.Value.subst σ) =
+        (vs.map (BC.Value.subst σ)).map (BC.Value.simpIfs s b))
     (t := v)
   case lit | symbolic | bot =>
       intros
-      simp only [BC.Value.expandSymb, BC.Value.subst]
+      simp only [BC.Value.simpIfs, BC.Value.subst]
   case var =>
       intro a hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst]
+      simp only [BC.Value.simpIfs, BC.Value.subst]
       apply Eq.symm
-      apply expandSymb_eq_of_not_mem
+      apply simpIfs_eq_of_not_mem
       rw [show (σ.ty a).symbols = ∅ from himages a hw]
       exact Finset.notMem_empty s
   case tuple =>
       intro vs ih hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst, ih hw]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ih hw]
   case mutBorrow =>
       intro α p c ihp ihc hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst, ihp hw.2.1, ihc hw.2.2]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ihp hw.2.1, ihc hw.2.2]
   case shrBorrow | mutLoan | shrLoan | box =>
       intros
       rename_i ih hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst, ih hw]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ih hw]
   case resBorrow =>
       intro α p β f ihp ihf hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst, ihp hw.2.1, ihf hw.2.2]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ihp hw.2.1, ihf hw.2.2]
   case resLoan =>
       intro α p c β f ihp ihc ihf hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst,
+      simp only [BC.Value.simpIfs, BC.Value.subst,
         ihp hw.2.2.1, ihc hw.2.2.2.1, ihf hw.2.2.2.2]
   case adt =>
       intro T αs vs ih hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expandSymb, BC.Value.subst, ih hw.2]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ih hw.2]
   case cons =>
       intro T n ts vs iht ihv hw
       have hwv := (BC.Value.WellFormed.cons_iff.mp hw).2.2
-      simp only [BC.Value.expandSymb, BC.Value.subst, ihv hwv]
+      simp only [BC.Value.simpIfs, BC.Value.subst, ihv hwv]
   case ifThenElse =>
       intro symbol left right ihl ihr hw
       simp only [BC.Value.WellFormed] at hw
@@ -688,11 +790,11 @@ private theorem subst_expandSymb_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       · subst symbol
         cases b with
         | false =>
-            simpa only [BC.Value.expandSymb, BC.Value.subst, ↓reduceIte, Bool.false_eq_true] using
+            simpa only [BC.Value.simpIfs, BC.Value.subst, ↓reduceIte, Bool.false_eq_true] using
               ihr hw.2.2
         | true =>
-            simpa only [BC.Value.expandSymb, BC.Value.subst, ↓reduceIte] using ihl hw.2.1
-      · simp only [BC.Value.expandSymb, BC.Value.subst, hs, ↓reduceIte,
+            simpa only [BC.Value.simpIfs, BC.Value.subst, ↓reduceIte] using ihl hw.2.1
+      · simp only [BC.Value.simpIfs, BC.Value.subst, hs, ↓reduceIte,
           ihl hw.2.1, ihr hw.2.2]
   case nil => intro hw; rfl
   case cons =>
@@ -701,16 +803,114 @@ private theorem subst_expandSymb_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       have hvs := fun u hu => hw u (List.mem_cons_of_mem v hu)
       simp only [List.map_cons, ih hv, iht hvs]
 
-private theorem substEnv_expandSymb_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+private theorem substEnv_simpIfs_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : BC.Subst} {Ω : BC.Env}
     (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) (s : BC.SymbolId) (b : Bool) :
-    substEnv σ (Ω.expandSymb s b) = (substEnv σ Ω).expandSymb s b := by
-  simp only [substEnv, BC.Env.expandSymb, List.map_map, Function.comp_def]
+    substEnv σ (Ω.simpIfs s b) = (substEnv σ Ω).simpIfs s b := by
+  simp only [substEnv, BC.Env.simpIfs, List.map_map, Function.comp_def]
   apply congrArg BC.Env.mk
   apply List.map_congr_left
   intro p hp
-  exact congrArg (Prod.mk p.1) (subst_expandSymb_comm himages s b p.2 (hw p hp))
+  exact congrArg (Prod.mk p.1) (subst_simpIfs_comm himages s b p.2 (hw p hp))
+
+private theorem subst_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {σ : BC.Subst}
+    (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
+    (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
+    v.WellFormed D Δ →
+      (v.expand s b).subst σ = (v.subst σ).expand s b := by
+  apply BC.Value.rec
+    (motive_1 := fun v => v.WellFormed D Δ →
+      (v.expand s b).subst σ = (v.subst σ).expand s b)
+    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormed D Δ) →
+      (vs.map (BC.Value.expand s b)).map (BC.Value.subst σ) =
+        (vs.map (BC.Value.subst σ)).map (BC.Value.expand s b))
+    (t := v)
+  case lit | bot | mutLoan | resBorrow | adt =>
+      intros
+      simp only [BC.Value.expand, BC.Value.subst]
+  case symbolic =>
+      intro s' τ _
+      simp only [BC.Value.expand]
+      split
+      · simp only [BC.Value.subst, BC.Value.expand]
+        rw [if_pos (by assumption)]
+      · simp only [BC.Value.subst, BC.Value.expand]
+        rw [if_neg (by assumption)]
+  case var =>
+      intro a hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst]
+      apply Eq.symm
+      apply BC.Value.expand_eq_self
+      rw [show (σ.ty a).symbols = ∅ from himages a hw]
+      exact Finset.notMem_empty s
+  case tuple =>
+      intro vs ih hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ih hw]
+  case mutBorrow =>
+      intro α p c ihp ihc hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ihc hw.2.2]
+  case shrBorrow | shrLoan | box =>
+      intros
+      rename_i ih hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ih hw]
+  case resLoan =>
+      intro α p c β f ihp ihc ihf hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ihc hw.2.2.2.1]
+  case cons =>
+      intro T n ts vs iht ihv hw
+      have hwv := (BC.Value.WellFormed.cons_iff.mp hw).2.2
+      simp only [BC.Value.expand, BC.Value.subst, ihv hwv]
+  case ifThenElse =>
+      intro symbol left right ihl ihr hw
+      simp only [BC.Value.WellFormed] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ihl hw.2.1, ihr hw.2.2]
+  case nil => intro hw; rfl
+  case cons =>
+      intro v vs ih iht hw
+      have hv := hw v (List.mem_cons_self ..)
+      have hvs := fun u hu => hw u (List.mem_cons_of_mem v hu)
+      simp only [List.map_cons, ih hv, iht hvs]
+
+private theorem substEnv_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {σ : BC.Subst} {Ω : BC.Env}
+    (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) (s : BC.SymbolId) (b : Bool) :
+    substEnv σ (Ω.expand s b) = (substEnv σ Ω).expand s b := by
+  simp only [substEnv, BC.Env.expand, List.map_map, Function.comp_def]
+  apply congrArg BC.Env.mk
+  apply List.map_congr_left
+  intro p hp
+  exact congrArg (Prod.mk p.1) (subst_expand_comm himages s b p.2 (hw p hp))
+
+end BorrowCheck.LLBCA.Call
+
+namespace BorrowCheck.BC
+
+/-- **Expansion preserves well-formedness**: it keeps the layout of every type
+    (`expand_compat`). -/
+theorem Env.expand_wellFormed {D : DeclCtx} {Δ : TyVarCtx} {Ω : Env} (hD : D.WellFormed)
+    (hw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ) (s : SymbolId) (b : Bool) :
+    ∀ q ∈ (Ω.expand s b).bindings, q.2.WellFormed D Δ := by
+  intro q hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  exact (Compat.wellFormed_iff hD
+    (LLBCA.Call.expand_compat s b q₀.2 (hw q₀ hq₀))).mpr (hw q₀ hq₀)
+
+end BorrowCheck.BC
+
+namespace BorrowCheck.LLBCA.Call
+
+open private cons_fields_compat
+  from BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
+open private BC.Env.lookup_update_self BC.Env.lookup_update_ne
+  from BorrowCheck.BC.Proofs.Path
 
 theorem bc_reorg_prefix {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} {b : BC.Block} {Out : Set BC.Outcome}
@@ -885,22 +1085,15 @@ theorem callee_evalStmt_subst
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
           hD hm hop hrv hcall hforget henvsub hle hvalid hreorg (hfallback b hf) hsig hw
         exact ⟨C, he, fun o ho => (hwC o ho).mono (hfsubset b hf)⟩
-  | @switchSymbolic Ξ Ω stmt Out p π symbol Ω_true Ω_false b_true b_false
-      Out_true Out_false hstmt ha htrue hfalse hbody_true hbody_false hsubset =>
+  | @switchSymbolic Ξ Ω stmt Out p π symbol b_true b_false
+      Out_true Out_false hstmt ha hbody_true hbody_false hsubset =>
       subst hstmt
       have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
-      have htrue' := envWrite_subst (σ := σ) htrue
-      have hfalse' := envWrite_subst (σ := σ) hfalse
-      simp only [BC.Value.subst] at htrue' hfalse'
-      have hcompat_true : BC.Compat D (.lit (.val (.bool true))) (.symbolic symbol .bool) :=
-        (BC.Compat.literalValue rfl rfl).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
-      have hcompat_false : BC.Compat D (.lit (.val (.bool false))) (.symbolic symbol .bool) :=
-        (BC.Compat.literalValue rfl rfl).trans (BC.Compat.symbolic rfl (.refl rfl)).symm
-      have hw_true := envWrite_wellFormed hD htrue (envAccess_read ha) hw hcompat_true
-      have hw_false := envWrite_wellFormed hD hfalse (envAccess_read ha) hw hcompat_false
-      have hw_branch_true := expandSymb_wellFormed hD symbol true Ω_true hw_true
-      have hw_branch_false := expandSymb_wellFormed hD symbol false Ω_false hw_false
+      have hw_true := BC.Env.expand_wellFormed hD hw symbol true
+      have hw_false := BC.Env.expand_wellFormed hD hw symbol false
+      have hw_branch_true := simpIfs_wellFormed hD symbol true _ hw_true
+      have hw_branch_false := simpIfs_wellFormed hD symbol false _ hw_false
       obtain ⟨C_true, heval_true, hsource_true⟩ := callee_evalBlock_subst
         hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
         hbody_true hsig hw_branch_true
@@ -911,9 +1104,11 @@ theorem callee_evalStmt_subst
         (fun α hd => by simpa only [Option.map_some] using (hm Ξ hsig).dead hd)
         (fun Ω₀ Ω₁ hw₀ hr => (hreorg Ξ Ξ Ω₀ Ω₁ hsig hw₀ hr).1)
       refine ⟨C_true ∪ C_false, ?_, ?_⟩
-      · refine .switchSymbolic rfl ha' htrue' hfalse' ?_ ?_ (fun _ h => h)
-        · simpa only [substEnv_expandSymb_comm himages hw_true symbol true] using heval_true
-        · simpa only [substEnv_expandSymb_comm himages hw_false symbol false] using heval_false
+      · refine .switchSymbolic rfl ha' ?_ ?_ (fun _ h => h)
+        · simpa only [substEnv_simpIfs_comm himages hw_true symbol true,
+            substEnv_expand_comm himages hw symbol true] using heval_true
+        · simpa only [substEnv_simpIfs_comm himages hw_false symbol false,
+            substEnv_expand_comm himages hw symbol false] using heval_false
       · intro o ho
         rcases ho with ht | hf
         · exact (hsource_true o ht).mono (fun _ h => hsubset (Or.inl h))

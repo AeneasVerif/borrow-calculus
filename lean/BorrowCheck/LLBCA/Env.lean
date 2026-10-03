@@ -391,61 +391,113 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .bot (some v) τ => .bot (some (v.substSymbols σ)) τ
   | .ifThenElse s b v τ => .ifThenElse (σ s) b (v.substSymbols σ) (τ.substSymbols σ)
 
-/-- Simplify conditional guards, including hidden payloads and non-layout types. -/
-@[typst "expandsymb" [true, true, true] false]
-def Value.expandSymb (s : SymbolId) (b : Bool) : Value → Value
-  | .lit q v_lit => .lit q v_lit
-  | .var a v => .var a (expandSymb s b v)
-  | .tuple vs => .tuple (vs.map (expandSymb s b))
-  | .mutLoan vis ℓ α₀ α τ_f τs =>
-      .mutLoan vis ℓ α₀ α (τ_f.expandSymb s b) (τs.map (BC.Value.expandSymb s b))
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow ℓ α₀ α (τ_p.expandSymb s b) (expandSymb s b v)
-  | .deadMutBorrow α τ_p τ_c none =>
-      .deadMutBorrow α (τ_p.expandSymb s b) (τ_c.expandSymb s b) none
-  | .deadMutBorrow α τ_p τ_c (some v) =>
-      .deadMutBorrow α (τ_p.expandSymb s b) (τ_c.expandSymb s b)
-        (some (expandSymb s b v))
-  | .cyclicMutLoan vis ℓ α τ_f τs =>
-      .cyclicMutLoan vis ℓ α (τ_f.expandSymb s b) (τs.map (BC.Value.expandSymb s b))
-  | .cyclicMutBorrow ℓ α τ_p τ_c v =>
-      .cyclicMutBorrow ℓ α (τ_p.expandSymb s b) (τ_c.expandSymb s b) (expandSymb s b v)
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      .virtualMutLoan α₀ α (expandSymb s b v) (τ_f.expandSymb s b)
-        (τs.map (BC.Value.expandSymb s b))
-  | .fakeMutLoan α v => .fakeMutLoan α (expandSymb s b v)
-  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expandSymb s b v)
+/-- `expand(s, b, v)`: apply BC's `expand` to the types which appear at a current
+    position of the BC image of `v` (and to the initial views of shared borrows), and
+    turn the visible Boolean literals annotated with `s` into transparent literals
+    whose annotation is hidden. Hidden values (absent from the BC image) and fake
+    mutable loans (whose content appears in a future type in BC) are not traversed. -/
+@[typst "pexpand" [true, true, true] false]
+def Value.expand (s : SymbolId) (b : Bool) : Value → Value
+  | .lit (some (s', true)) l =>
+      if s = s' ∧ l.lit.isBool then .lit (some (s', false)) ⟨true, l.lit⟩
+      else .lit (some (s', true)) l
+  | .lit q l => .lit q l
+  | .var a v => .var a v
+  | .tuple vs => .tuple (vs.map (expand s b))
+  | .mutLoan true ℓ α₀ α τ_f τs => .mutLoan true ℓ α₀ α τ_f τs
+  | .mutLoan false ℓ α₀ α τ_f τs =>
+      .mutLoan false ℓ α₀ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
+  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p (expand s b v)
+  | .deadMutBorrow α τ_p τ_c v => .deadMutBorrow α τ_p (τ_c.expand s b) v
+  | .cyclicMutLoan true ℓ α τ_f τs => .cyclicMutLoan true ℓ α τ_f τs
+  | .cyclicMutLoan false ℓ α τ_f τs =>
+      .cyclicMutLoan false ℓ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
+  | .cyclicMutBorrow ℓ α τ_p τ_c v => .cyclicMutBorrow ℓ α τ_p (τ_c.expand s b) v
+  | .virtualMutLoan α₀ α v τ_f τs => .virtualMutLoan α₀ α v τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α v
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expand s b v)
   | .shrBorrow ℓ P α₀ τ₀ α τ =>
-      .shrBorrow ℓ P α₀ (τ₀.expandSymb s b) α (τ.expandSymb s b)
-  | .deadShrBorrow α τ none => .deadShrBorrow α (τ.expandSymb s b) none
-  | .deadShrBorrow α τ (some v) =>
-      .deadShrBorrow α (τ.expandSymb s b) (some (expandSymb s b v))
-  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
-      .resBorrow res ℓ α₀ α (τ_p.expandSymb s b) (τs.map (BC.Value.expandSymb s b))
-        β₀ β (τ_f.expandSymb s b)
-  | .activatedResBorrow α τ_p β τ_f v =>
-      .activatedResBorrow α (τ_p.expandSymb s b) β (τ_f.expandSymb s b) (expandSymb s b v)
+      .shrBorrow ℓ P α₀ (τ₀.expand s b) α (τ.expand s b)
+  | .deadShrBorrow α τ v => .deadShrBorrow α (τ.expand s b) v
+  | .resBorrow true ℓ α₀ α τ_p τs β₀ β τ_f => .resBorrow true ℓ α₀ α τ_p τs β₀ β τ_f
+  | .resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f =>
+      .resBorrow false ℓ α₀ α (τ_p.expand s b) (τs.map (BC.Value.expand s b)) β₀ β τ_f
+  | .activatedResBorrow α τ_p β τ_f v => .activatedResBorrow α τ_p β τ_f v
   | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
-      .cyclicResBorrow ℓ β₀ β (τ_f.expandSymb s b) (τ_p.expandSymb s b)
-        (τs.map (BC.Value.expandSymb s b))
-  | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
-      .resLoan res ℓ α₀ α (τ_p.expandSymb s b) (expandSymb s b v)
-        vis β₀ β (τ_f.expandSymb s b) (τs.map (BC.Value.expandSymb s b))
+      .cyclicResBorrow ℓ β₀ β τ_f (τ_p.expand s b) (τs.map (BC.Value.expand s b))
+  | .resLoan true ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
+      .resLoan true ℓ α₀ α τ_p (expand s b v) vis β₀ β τ_f τs
+  | .resLoan false ℓ α₀ α τ_p v true β₀ β τ_f τs =>
+      .resLoan false ℓ α₀ α τ_p v true β₀ β τ_f τs
+  | .resLoan false ℓ α₀ α τ_p v false β₀ β τ_f τs =>
+      .resLoan false ℓ α₀ α τ_p v false β₀ β (τ_f.expand s b)
+        (τs.map (BC.Value.expand s b))
   | .activatedResLoan α τ_p τ_c β τ_f v =>
-      .activatedResLoan α (τ_p.expandSymb s b) (τ_c.expandSymb s b) β
-        (τ_f.expandSymb s b) (expandSymb s b v)
+      .activatedResLoan α τ_p (τ_c.expand s b) β τ_f v
+  | .cyclicResLoan true ℓ β₀ β τ_f τs v => .cyclicResLoan true ℓ β₀ β τ_f τs v
+  | .cyclicResLoan false ℓ β₀ β τ_f τs v =>
+      .cyclicResLoan false ℓ β₀ β (τ_f.expand s b) (τs.map (BC.Value.expand s b)) v
+  | .box v => .box (expand s b v)
+  | .adt T n true αs τs vs => .adt T n true αs τs (vs.map (expand s b))
+  | .adt T n false αs τs vs => .adt T n false αs τs vs
+  | .bot v τ => .bot v τ
+  | .ifThenElse s' b' v τ => .ifThenElse s' b' (expand s b v) (τ.expand s b)
+
+/-- Simplify conditional guards, including hidden payloads and non-layout types. -/
+@[typst "simpifs" [true, true, true] false]
+def Value.simpIfs (s : SymbolId) (b : Bool) : Value → Value
+  | .lit q v_lit => .lit q v_lit
+  | .var a v => .var a (simpIfs s b v)
+  | .tuple vs => .tuple (vs.map (simpIfs s b))
+  | .mutLoan vis ℓ α₀ α τ_f τs =>
+      .mutLoan vis ℓ α₀ α (τ_f.simpIfs s b) (τs.map (BC.Value.simpIfs s b))
+  | .mutBorrow ℓ α₀ α τ_p v =>
+      .mutBorrow ℓ α₀ α (τ_p.simpIfs s b) (simpIfs s b v)
+  | .deadMutBorrow α τ_p τ_c none =>
+      .deadMutBorrow α (τ_p.simpIfs s b) (τ_c.simpIfs s b) none
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow α (τ_p.simpIfs s b) (τ_c.simpIfs s b)
+        (some (simpIfs s b v))
+  | .cyclicMutLoan vis ℓ α τ_f τs =>
+      .cyclicMutLoan vis ℓ α (τ_f.simpIfs s b) (τs.map (BC.Value.simpIfs s b))
+  | .cyclicMutBorrow ℓ α τ_p τ_c v =>
+      .cyclicMutBorrow ℓ α (τ_p.simpIfs s b) (τ_c.simpIfs s b) (simpIfs s b v)
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α (simpIfs s b v) (τ_f.simpIfs s b)
+        (τs.map (BC.Value.simpIfs s b))
+  | .fakeMutLoan α v => .fakeMutLoan α (simpIfs s b v)
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (simpIfs s b v)
+  | .shrBorrow ℓ P α₀ τ₀ α τ =>
+      .shrBorrow ℓ P α₀ (τ₀.simpIfs s b) α (τ.simpIfs s b)
+  | .deadShrBorrow α τ none => .deadShrBorrow α (τ.simpIfs s b) none
+  | .deadShrBorrow α τ (some v) =>
+      .deadShrBorrow α (τ.simpIfs s b) (some (simpIfs s b v))
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+      .resBorrow res ℓ α₀ α (τ_p.simpIfs s b) (τs.map (BC.Value.simpIfs s b))
+        β₀ β (τ_f.simpIfs s b)
+  | .activatedResBorrow α τ_p β τ_f v =>
+      .activatedResBorrow α (τ_p.simpIfs s b) β (τ_f.simpIfs s b) (simpIfs s b v)
+  | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      .cyclicResBorrow ℓ β₀ β (τ_f.simpIfs s b) (τ_p.simpIfs s b)
+        (τs.map (BC.Value.simpIfs s b))
+  | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α (τ_p.simpIfs s b) (simpIfs s b v)
+        vis β₀ β (τ_f.simpIfs s b) (τs.map (BC.Value.simpIfs s b))
+  | .activatedResLoan α τ_p τ_c β τ_f v =>
+      .activatedResLoan α (τ_p.simpIfs s b) (τ_c.simpIfs s b) β
+        (τ_f.simpIfs s b) (simpIfs s b v)
   | .cyclicResLoan vis ℓ β₀ β τ_f τs v =>
-      .cyclicResLoan vis ℓ β₀ β (τ_f.expandSymb s b) (τs.map (BC.Value.expandSymb s b))
-        (expandSymb s b v)
-  | .box v => .box (expandSymb s b v)
+      .cyclicResLoan vis ℓ β₀ β (τ_f.simpIfs s b) (τs.map (BC.Value.simpIfs s b))
+        (simpIfs s b v)
+  | .box v => .box (simpIfs s b v)
   | .adt T n cons αs τs vs =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Value.expandSymb s b))
-        (vs.map (expandSymb s b))
+      .adt T n cons αs (if cons then τs else τs.map (BC.Value.simpIfs s b))
+        (vs.map (simpIfs s b))
   | .bot none τ => .bot none τ
-  | .bot (some v) τ => .bot (some (expandSymb s b v)) τ
+  | .bot (some v) τ => .bot (some (simpIfs s b v)) τ
   | .ifThenElse s' b' v τ =>
-      if s = s' then expandSymb s b v
-      else .ifThenElse s' b' (expandSymb s b v) (τ.expandSymb s b)
+      if s = s' then simpIfs s b v
+      else .ifThenElse s' b' (simpIfs s b v) (τ.simpIfs s b)
 
 /-- `is_shared_loan(v)`: `v` is a shared loan.
 
@@ -509,10 +561,23 @@ def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
     | .binding binder v => .binding binder (v.substSymbols σ)
     | .frame => .frame⟩
 
-@[typst "expandsymb" [true, true, true] false]
-def Env.expandSymb (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+/-- `expand` on the elements of an environment: only the named bindings of the
+    current frame (the prefix before the first `Frame`) are expanded. -/
+def EnvElem.expandCurrent (s : SymbolId) (b : Bool) : List EnvElem → List EnvElem
+  | [] => []
+  | .frame :: rest => .frame :: rest
+  | .binding (.named x) v :: rest =>
+      .binding (.named x) (v.expand s b) :: expandCurrent s b rest
+  | .binding .anon v :: rest => .binding .anon v :: expandCurrent s b rest
+
+@[typst "pexpand" [true, true, true] false]
+def Env.expand (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+  ⟨EnvElem.expandCurrent s b Ω.elems⟩
+
+@[typst "simpifs" [true, true, true] false]
+def Env.simpIfs (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
   ⟨Ω.elems.map fun
-    | .binding binder v => .binding binder (v.expandSymb s b)
+    | .binding binder v => .binding binder (v.simpIfs s b)
     | .frame => .frame⟩
 
 /-- `Ω_cur`: the prefix of `Ω` up to, and not including, its first `Frame` — the

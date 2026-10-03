@@ -599,7 +599,8 @@ def estWidth (s : String) : Nat :=
     ("#pissharedloan(", "is_shared_loan"),
     ("#pisfakemutloan(", "is_fake_mutable_loan"),
     ("#pstrongendable(", "strong_endable"),
-    ("#expandsymb(", "expand_symb"),
+    ("#simpifs(", "simp_ifs"),
+    ("#pexpand(", "expand"),
     ("#symbof(", "symbols"),
     ("#ppolarityok(", "polarity_ok"),
     ("#pwfvariance(", "wf_variance"),
@@ -630,8 +631,10 @@ def estWidth (s : String) : Nat :=
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
-#guard estWidth "#expandsymb($s$, $b$, $Omega$)" =
-  estWidth "#opaque($s$, $b$, $Omega$)" + 9
+#guard estWidth "#simpifs($s$, $b$, $Omega$)" =
+  estWidth "#opaque($s$, $b$, $Omega$)" + 6
+#guard estWidth "#pexpand($s$, $b$, $Omega$)" =
+  estWidth "#opaque($s$, $b$, $Omega$)" + 4
 #guard estWidth "#symbof($Omega$)" = estWidth "#opaque($Omega$)" + 5
 #guard estWidth "#denvcall($f_d$, $sigma$, $vs$)" =
   estWidth "#opaque($f_d$, $sigma$, $vs$)" + 8

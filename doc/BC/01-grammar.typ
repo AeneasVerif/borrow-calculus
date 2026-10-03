@@ -29,6 +29,10 @@ $
   s "symbolic identifier (distinct from program variables)"
 $
 
+#info[The same symbolic id $s$ can be used at the same time for literals of
+different types (e.g., #tbool and #tu32): we consider that symbolic ids used for
+different types belong to different namespaces.]
+
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 We write $#pislit($tau$)$ when $tau$ is one of the literal types:
 $

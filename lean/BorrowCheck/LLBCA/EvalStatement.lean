@@ -356,15 +356,14 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
       EvalStmt D Δ Γ Ω n s o
-  | switchSymbolic : ∀ {Γ : LftCtx} {Ω Ω' : Env} {n : Nat} {stmt : Statement}
+  | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
       {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
       {b_true b_false : Block},
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
       Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
-      RawRefine D Δ Γ Ω Ω' →
-      EvalBlock D Δ Γ (Ω'.expandSymb s c) n (if c then b_true else b_false) o →
+      EvalBlock D Δ Γ ((Ω.expand s c).simpIfs s c) n (if c then b_true else b_false) o →
       EvalStmt D Δ Γ Ω n stmt o
 
 /-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n b ⇓ o`. -/

@@ -204,16 +204,15 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EnvWrite (Ωs m) π_dest τ_out Ω' →
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
-  /-- Eval-Switch-Symbolic: refine the accessed view locally and simplify only conditional guards. -/
+  /-- Eval-Switch-Symbolic: expand the Boolean symbolic value in the current types,
+      then simplify the conditional types. -/
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
-      {p : Place} {π : Path} {s : SymbolId} {Ω_true Ω_false : Env}
+      {p : Place} {π : Path} {s : SymbolId}
       {b_true b_false : Block} {Out_true Out_false : Set Outcome},
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       EnvAccess Γ Ω p .immut (.symbolic s .bool) π →
-      EnvWrite Ω π (.lit (.val (.bool true))) Ω_true →
-      EnvWrite Ω π (.lit (.val (.bool false))) Ω_false →
-      EvalBlock D Δ Γ (Ω_true.expandSymb s true) b_true Out_true →
-      EvalBlock D Δ Γ (Ω_false.expandSymb s false) b_false Out_false →
+      EvalBlock D Δ Γ ((Ω.expand s true).simpIfs s true) b_true Out_true →
+      EvalBlock D Δ Γ ((Ω.expand s false).simpIfs s false) b_false Out_false →
       Out_true ∪ Out_false ⊆ Out →
       EvalStmt D Δ Γ Ω stmt Out
 

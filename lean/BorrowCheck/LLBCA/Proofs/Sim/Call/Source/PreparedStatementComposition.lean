@@ -308,26 +308,21 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormed D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormed D f_d.tyVarCtx)
-  symbolic : ∀ Ξ Ω Ω_a p π symbol Ω_true Ω_false,
+  symbolic : ∀ Ξ Ω Ω_a p π symbol,
     BC.EnvAccess Ξ Ω p .immut (.symbolic symbol .bool) π →
-    BC.EnvWrite Ω π (.lit (.val (.bool true))) Ω_true →
-    BC.EnvWrite Ω π (.lit (.val (.bool false))) Ω_false →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
-    ∃ symbol_a E_true E_false,
+    ∃ symbol_a,
       BC.EnvAccess (κ Ξ) Ω_a p .immut (.symbolic symbol_a .bool) π ∧
-      BC.EnvWrite Ω_a π (.lit (.val (.bool true))) E_true ∧
-      BC.EnvWrite Ω_a π (.lit (.val (.bool false))) E_false ∧
-      BC.Env.LayoutEquivalent D (E_true.expandSymb symbol_a true)
-        (Φ (Ω_true.expandSymb symbol true)) ∧
-      BC.Env.LayoutEquivalent D (E_false.expandSymb symbol_a false)
-        (Φ (Ω_false.expandSymb symbol false)) ∧
-      (∀ p ∈ (E_true.expandSymb symbol_a true).bindings, p.2.WellFormed D Δ) ∧
-      (∀ p ∈ (E_false.expandSymb symbol_a false).bindings, p.2.WellFormed D Δ) ∧
-      (∀ p ∈ (Ω_true.expandSymb symbol true).bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
-      (∀ p ∈ (Ω_false.expandSymb symbol false).bindings, p.2.WellFormed D f_d.tyVarCtx)
+      ∀ b : Bool,
+        BC.Env.LayoutEquivalent D ((Ω_a.expand symbol_a b).simpIfs symbol_a b)
+          (Φ ((Ω.expand symbol b).simpIfs symbol b)) ∧
+        (∀ p ∈ ((Ω_a.expand symbol_a b).simpIfs symbol_a b).bindings,
+          p.2.WellFormed D Δ) ∧
+        (∀ p ∈ ((Ω.expand symbol b).simpIfs symbol b).bindings,
+          p.2.WellFormed D f_d.tyVarCtx)
 
 private theorem mapped_branch_get {α : Type} {branches : List (α × BC.Block)}
     {B : BC.Block → BC.Block} {i : Nat} {br : α × BC.Block}
@@ -411,20 +406,21 @@ theorem CheckingBodyMap.statement
         · intro b hb o ho
           obtain ⟨b_s, hb_s, rfl⟩ := Option.map_eq_some_iff.mp hb
           exact (hother b_s hb_s).2 o ho
-    | @switchSymbolic Ξ Ω s Out p π symbol Ω_true Ω_false b_true b_false
-        Out_true Out_false hs ha htrue hfalse hbody_true hbody_false hsubset =>
+    | @switchSymbolic Ξ Ω s Out p π symbol b_true b_false
+        Out_true Out_false hs ha hbody_true hbody_false hsubset =>
         subst s
-        obtain ⟨symbol_a, E_true, E_false, ha_a, htrue_a, hfalse_a,
-          hr_true, hr_false, hw_true, hw_false, hws_true, hws_false⟩ :=
-          M.symbolic Ξ Ω Ω_a p π symbol Ω_true Ω_false ha htrue hfalse hsig hw hwa hr
+        obtain ⟨symbol_a, ha_a, hbranch⟩ :=
+          M.symbolic Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
+        obtain ⟨hr_true, hw_true, hws_true⟩ := hbranch true
+        obtain ⟨hr_false, hw_false, hws_false⟩ := hbranch false
         obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true hsig hws_true
-          (E_true.expandSymb symbol_a true) hw_true hr_true
+          _ hw_true hr_true
         obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false hsig hws_false
-          (E_false.expandSymb symbol_a false) hw_false hr_false
+          _ hw_false hr_false
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
           simp only [List.map_cons, List.map_nil, Option.map_none]
-          exact .switchSymbolic rfl ha_a htrue_a hfalse_a he_true he_false (fun _ h => h)
+          exact .switchSymbolic rfl ha_a he_true he_false (fun _ h => h)
         · intro o ho
           rcases ho with ht | hf
           · exact (hC_true o ht).mono (fun _ h => hsubset (Or.inl h))

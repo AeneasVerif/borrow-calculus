@@ -261,13 +261,11 @@ which it is undefined simply do not contribute to $#kw("Out")'$.
       name: [Eval-Switch-Symbolic],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
         $#tsymb($s$, $#tbool$)$, $pi$)$,
-      $#jwrite($Omega$, $pi$, $#ktrue$, $Omega_"true"$)
-        quad #jwrite($Omega$, $pi$, $#kfalse$, $Omega_"false"$)$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma$,
-        $#expandsymb($s$, $#ktrue$, $Omega_"true"$)$,
+        $#simpifs($s$, $#ktrue$, $#pexpand($s$, $#ktrue$, $Omega$)$)$,
         $b_"true"$, $#kw("Out")_"true"$)$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma$,
-        $#expandsymb($s$, $#kfalse$, $Omega_"false"$)$,
+        $#simpifs($s$, $#kfalse$, $#pexpand($s$, $#kfalse$, $Omega$)$)$,
         $b_"false"$, $#kw("Out")_"false"$)$,
       $#kw("Out")_"true" union #kw("Out")_"false" subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
@@ -278,25 +276,55 @@ which it is undefined simply do not contribute to $#kw("Out")'$.
   caption: [Statement evaluation: switching over a symbolic value],
 ) <fig-statement-eval-symbolic>
 
-The function $#expandsymb($s$, $b$, $tau$)$ simplifies the `if then else` types.
+The function $#pexpand($s$, $b$, $tau$)$ replaces the symbolic value $s$ with
+$b$ in the current types. It only explores the current types: it does not dive into
+promised types, future types (i.e., mutable loans), layouts or the type parameters of ADTs:
+$
+  #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
+    &::= #kw("if") thin s = s' and tau_"lit" in {#tbool, #ktrue, #kfalse}
+      thin #kw("then") thin b
+      thin #kw("else") thin #tsymb($s'$, $tau_"lit"$) \
+  #pexpand($s$, $b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+    &::= #tmutb($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$) \
+  #pexpand($s$, $b$, $#tmutl($alpha^?$, $tau$)$) &::= #tmutl($alpha^?$, $tau$) \
+  #pexpand($s$, $b$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #tresl($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $beta^?$, $tau_f$) \
+  #pexpand($s$, $b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) \
+  #pexpand($s$, $b$, $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$)
+    &::= #tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) \
+  #pexpand($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+    &::= #tcons($Tau$, $n$, $#ov($tau$)$,
+      $#ov($#pexpand($s$, $b$, $upsilon$)$)$) \
+  #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #pexpand($s$, $b$, $Omega$) &::=
+    [(x, #pexpand($s$, $b$, $tau$)) | (x, tau) in Omega].
+$
+It is homomorphic on the other types.
+
+#info[$#kw("expand")$ can update a symbolic singleton type in a non-consistent manner
+(e.g., by replacing $#tsymb($s$, $#ktrue$)$ with $#kfalse$). This is fine,
+because if it happens, it simply means the code path is actually unreachable.]
+
+The function $#simpifs($s$, $b$, $tau$)$ simplifies the `if then else` types.
 We show the most important rules below:
 $
-  #expandsymb($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
-  #expandsymb($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+  #simpifs($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #simpifs($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= #tcons($Tau$, $n$, $#ov($tau$)$,
-      $#ov($#expandsymb($s$, $b$, $upsilon$)$)$) \
-  #expandsymb($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
+      $#ov($#simpifs($s$, $b$, $upsilon$)$)$) \
+  #simpifs($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \
-  #expandsymb($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \
+  #simpifs($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \
   & quad #kw("if") thin s = s' thin #kw("then") \
   & quad quad #kw("if") thin b thin #kw("then") thin
-    #expandsymb($s$, $b$, $tau_0$) \
-  & quad quad #kw("else") thin #expandsymb($s$, $b$, $tau_1$) \
+    #simpifs($s$, $b$, $tau_0$) \
+  & quad quad #kw("else") thin #simpifs($s$, $b$, $tau_1$) \
   & quad #kw("else") \
   & quad quad #tite($s'$,
-      $#expandsymb($s$, $b$, $tau_0$)$, $#expandsymb($s$, $b$, $tau_1$)$) \
-  #expandsymb($s$, $b$, $Omega$) &::=
-    [(x, #expandsymb($s$, $b$, $tau$)) | (x, tau) in Omega].
+      $#simpifs($s$, $b$, $tau_0$)$, $#simpifs($s$, $b$, $tau_1$)$) \
+  #simpifs($s$, $b$, $Omega$) &::=
+    [(x, #simpifs($s$, $b$, $tau$)) | (x, tau) in Omega].
 $
 
 == Block evaluation rules

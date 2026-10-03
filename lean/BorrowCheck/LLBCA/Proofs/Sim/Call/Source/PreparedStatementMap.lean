@@ -232,34 +232,18 @@ theorem instantiatedCheckingBodyMap
     obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front Φ V hD hd ha ha_i hbounds
       hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
     exact ⟨_, us, Es, ha_a, hEs⟩
-  · intro Ξ Ω Ω_a p π symbol Ω_true Ω_false ha ht hf hsig hw hwa hr
+  · intro Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
     have ha_i := envAccess_instantiateWithSymbols ν σ η hη
       (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
     simp only [substCapa, BC.Value.substSymbols, instantiateValueWithSymbols] at ha_i
     obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
     obtain rfl := hv.eq_of_symbolic_right
-    have ht_i := envWrite_instantiateWithSymbols ν σ η hη (ht.substSymbols ρ)
-    have hf_i := envWrite_instantiateWithSymbols ν σ η hη (hf.substSymbols ρ)
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols] at ht_i hf_i
-    obtain ⟨E_true, ht_a, hr_true⟩ := hr.write (.refl rfl) ht_i
-    obtain ⟨E_false, hf_a, hr_false⟩ := hr.write (.refl rfl) hf_i
-    have hbool (s : SymbolId) (b : Bool) :
-        BC.Compat D (.lit (.val (.bool b))) (.symbolic s .bool) :=
-      (BC.Compat.literalValue rfl rfl).trans
-        (BC.Compat.symbolic rfl (.refl rfl)).symm
-    have hws_true := envWrite_wellFormed hD ht (envAccess_read ha) hw (hbool symbol true)
-    have hws_false := envWrite_wellFormed hD hf (envAccess_read ha) hw (hbool symbol false)
-    have hwa_true := envWrite_wellFormed hD ht_a (envAccess_read ha_a) hwa (hbool (ρ symbol) true)
-    have hwa_false := envWrite_wellFormed hD hf_a (envAccess_read ha_a) hwa (hbool (ρ symbol) false)
-    refine ⟨ρ symbol, E_true, E_false, ha_a, ht_a, hf_a, ?_, ?_,
-      BC.Env.expandSymb_wellFormed hD _ _ hwa_true,
-      BC.Env.expandSymb_wellFormed hD _ _ hwa_false,
-      BC.Env.expandSymb_wellFormed hD _ _ hws_true,
-      BC.Env.expandSymb_wellFormed hD _ _ hws_false⟩
-    · simpa only [Φ, instantiateRenamedEnv_expandSymb ν ρ σ hρ havoid] using
-        hr_true.expandSymb (ρ symbol) true
-    · simpa only [Φ, instantiateRenamedEnv_expandSymb ν ρ σ hρ havoid] using
-        hr_false.expandSymb (ρ symbol) false
+    refine ⟨ρ symbol, ha_a, fun b => ⟨?_,
+      BC.Env.simpIfs_wellFormed hD _ _ (BC.Env.expand_wellFormed hD hwa (ρ symbol) b),
+      BC.Env.simpIfs_wellFormed hD _ _ (BC.Env.expand_wellFormed hD hw symbol b)⟩⟩
+    simpa only [Φ, instantiateRenamedEnv_simpIfs ν ρ σ hρ havoid,
+      instantiateRenamedEnv_expand ν ρ σ hρ havoid] using
+      (hr.expand (ρ symbol) b).simpIfs (ρ symbol) b
 
 theorem instantiateValue_identity (v : BC.Value) :
     instantiateValueWithSymbols id ⟨id, BC.Value.var⟩ v = v := by

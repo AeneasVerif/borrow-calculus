@@ -205,20 +205,36 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
       obtain ⟨br₀, hbr₀, he⟩ := List.mem_map.mp hmem
       exact he ▸ hn br₀ hbr₀
 
-/-- The ordinary target switch observes the original store; refinement belongs
-    inside its selected block. Expansion's execution-state preservation is the
-    separately supplied semantic premise, not an extra target rule. -/
-theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
-    {v : Value} {lv : Literal} {transparent c : Bool} {Ω' : Env}
+/-- **Symbolic expansion preserves the LLBC execution state and conversion.**
+
+    TODO(symbolic-switch-expand-llbc): not proved (missing proof work, no
+    counterexample known). Since expansion only replaces Boolean symbolic values
+    by Boolean singletons and hides tags, it keeps every layout, so every
+    `Compat`/`CompatType` obligation of `Env.WeakWellFormed` and of `ToLLBC`
+    should transfer through `Compat ((v.expand s c).toBC) v.toBC`, every
+    path-based field through `EnvRead.of_expand`/`EnvRead.expand`, and
+    `ClosedCycles` through `Env.ClosedCycles.expand`; the LLBC image of a value
+    does not depend on symbolic tags. What is missing is the per-constructor
+    transport of `Value.WeakWellFormed` and `ToLLBC` (layout-substituted
+    annotations included). -/
+theorem expand_transfer {p : BC.Place} {π : Path} {π_BC : BC.Path} {symbol : SymbolId}
+    {q : Option (SymbolId × Bool)} {transparent c : Bool} {Ω_l : LLBC.Env}
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic symbol .bool) π_BC)
+    (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
+    (hs : ExecutionState D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
+    ExecutionState D Δ Γ (Ω.expand symbol c) ∧ EnvToLLBC D Δ (Ω.expand symbol c) Ω_l := by
+  sorry
+
+/-- The ordinary target switch observes the original store: expansion and the
+    simplification of the conditionals do not change the LLBC image. -/
+theorem switchSymbolic_case {p : BC.Place} {π : Path} {π_BC : BC.Path} {symbol : SymbolId}
+    {q : Option (SymbolId × Bool)} {transparent c : Bool}
     {b_true b_false : BC.Block}
     (he : s = .switch p [(.bool true, b_true), (.bool false, b_false)] none)
-    (hp : Place Γ Ω p .immut v π) (hlv : lv = ⟨transparent, .bool c⟩)
-    (hv : ∃ q, v = .lit q lv)
-    (hr : RawRefine D Δ Γ Ω Ω')
-    (ih : BlockCodeSimulation D Δ Γ (Ω'.expandSymb symbol c) n
-      (if c then b_true else b_false) o)
-    (hexpand : ExecutionState D Δ Γ Ω' →
-      ExecutionState D Δ Γ (Ω'.expandSymb symbol c)) :
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic symbol .bool) π_BC)
+    (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
+    (ih : BlockCodeSimulation D Δ Γ ((Ω.expand symbol c).simpIfs symbol c) n
+      (if c then b_true else b_false) o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
   intro sl hcode hs Ω_l hEnv
@@ -227,10 +243,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     Program.statement_erasure_inv hcode
   subst p_l
   obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
-  have hw : w = .lit (.bool c) := by
-    subst lv
-    obtain ⟨q, rfl⟩ := hv
-    exact ToLLBC.cases_iff.mp hrel
+  have hw : w = .lit (.bool c) := ToLLBC.cases_iff.mp hrel
   subst w
   let i : Nat := if c then 0 else 1
   have hb : [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)][i]? =
@@ -243,13 +256,16 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
       branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
     simpa only [Call.substLitBranches_eq_map, List.map_map, Function.comp_def] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
-  obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv
+  obtain ⟨hs', hEnv'⟩ := expand_transfer hacc hp hs hEnv
   have hExpanded := SymbolicExpansion.envToLLBC hs'.declsWf hs'.1.bindingsWf
     hEnv' symbol c
-  obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode (hexpand hs') Ω'_l hExpanded
+  have hstate : ExecutionState D Δ Γ ((Ω.expand symbol c).simpIfs symbol c) :=
+    ⟨SymbolicExpansion.env_weakWellFormed hs'.1 _ _,
+      SymbolicExpansion.env_closedCycles hs'.2 _ _⟩
+  obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hstate Ω_l hExpanded
   have hp_lit : LLBC.Place Ω_l p .immut (.lit (.bool c)) π_l := by
     simpa only [Capa.toLLBC] using hp_l
-  exact ⟨o_l, .switchBranch rfl hp_lit hbl (hbody.preReorg hr_l), ho, hout⟩
+  exact ⟨o_l, .switchBranch rfl hp_lit hbl hbody, ho, hout⟩
 
 theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
