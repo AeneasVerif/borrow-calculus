@@ -84,16 +84,12 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ := by
-  /- TODO(sharedSubtype_of_le_true): Symbolic-Elim now retains the physical
-  tag, invalidating the former tag-loss example. A single Literal-Value step
-  still changes lit none ⟨true, bool true⟩ to lit none ⟨false, bool true⟩.
-  The source admits singleton shared view lit (val (bool true)), while the
-  target exposes only bool. Take D empty and Γ = Γwf = Γ'; all context
-  inequalities are reflexive and the source is well formed at the empty index
-  in both modes. Weakening and existential indices do not restore the singleton.
-  Tests/IndependentSharedViewBlocker.lean verifies the local counterexample. -/
+  /- TODO(sharedSubtype_of_le_true): conditional elimination can lose a
+  conditional shared view even with all contexts equal; see
+  Tests/ConditionalSharedViewBoundary.lean. Scalar metadata is no longer the
+  obstruction. The structural dependency remains admitted. -/
   sorry
-  /- Inactive proof depended on the already refuted SharedSubtypeVT.subtype_of_le.
+  /- Inactive proof pending completion of SharedSubtypeVT.subtype_of_le.
   induction hsteps with
   | refl =>
       exact hview

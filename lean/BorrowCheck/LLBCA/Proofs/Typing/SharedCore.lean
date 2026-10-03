@@ -7,11 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 namespace BorrowCheck.LLBCA
 
 /-- The strongest local shared view: initial lifetimes and base promises,
-    with transparent retained values and actual constructor information.
+    with transparent retained values, actual literals and constructor information.
     Symbolic identities and conditional guards/bits/alternatives are retained. -/
 def Value.sharedCore : Value → BC.Value
-  | .lit none l => .lit l.toBC
-  | .lit (some (s, _)) l => .symbolic s l.toBC
+  | .lit none l => .lit (.val l.lit)
+  | .lit (some (s, _)) l => .symbolic s (.val l.lit)
   | .var a _ => .var a
   | .tuple vs => .tuple (vs.map Value.sharedCore)
   | .box c => .box c.sharedCore
@@ -42,19 +42,25 @@ theorem Value.sharedCore_toBC
     BC.SharedSubtype D Δ.toBC Γ v.sharedCore v.toBC := by
   cases v with
   | lit q lv =>
+      have hscalar : BC.SharedSubtype D Δ.toBC Γ
+          (.lit (.val lv.lit)) (.lit lv.toBC) := by
+        obtain ⟨transparent, lit⟩ := lv
+        cases transparent with
+        | false => exact .literalValue rfl rfl
+        | true => exact .refl rfl
       cases q with
       | none =>
           simp only [Value.sharedCore, Value.toBC]
-          exact .refl rfl
+          exact hscalar
       | some tag =>
           rcases tag with ⟨s, vis⟩
           cases vis with
           | false =>
               simp only [Value.sharedCore, Value.toBC]
-              exact .symbolicElim rfl rfl
+              exact .transRule (.symbolicElim rfl rfl) hscalar
           | true =>
               simp only [Value.sharedCore, Value.toBC]
-              exact .refl rfl
+              exact .symbolicSubtype rfl rfl hscalar
   | var | cyclicMutBorrow =>
       simp only [Value.sharedCore, Value.toBC]
       exact .refl rfl

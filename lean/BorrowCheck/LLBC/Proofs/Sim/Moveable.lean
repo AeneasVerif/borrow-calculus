@@ -1709,7 +1709,8 @@ theorem moveShape_bottom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (τ :
 def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop :=
   wrapperSafe D Δ Γ v ∧
     match v with
-    | .box u | .mutBorrow _ _ _ _ u | .fakeMutLoan _ u | .bot (some u) _ =>
+    | .box u | .mutBorrow _ _ _ _ u | .fakeMutLoan _ u | .bot (some u) _
+    | .ifThenElse _ _ u _ =>
         Mutable D Δ Γ u
     | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u =>
         Mutable D Δ Γ u
@@ -1787,7 +1788,7 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   rw [Mutable.eq_def]
   refine ⟨safe_of_wf hD hw hal, ?_⟩
   cases v with
-  | ifThenElse => trivial
+  | ifThenElse s b v τ => exact Mutable.of_wf hD hw.1 hal.1
   | lit tag lv => trivial
   | var a v => trivial
   | tuple vs =>
@@ -1833,8 +1834,9 @@ theorem Mutable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hnew : Mutable D Δ Γ new) (hv : Mutable D Δ Γ v) : Mutable D Δ Γ out := by
   induction hw with
   | ifThenElse he hP hout hw ih =>
-      subst hout
-      simp [Mutable, wrapperSafe]
+      subst he; subst hout
+      rw [Mutable.eq_def] at hv ⊢
+      exact ⟨by simp [wrapperSafe], ih hn hnew hv.2⟩
   | base hP hout => subst hout; exact hnew
   | var he hP hout hw ih =>
       subst he; subst hout
@@ -1944,14 +1946,8 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   | ifThenElse hv hp ih =>
       intro hk hm
       subst hv
-      /- The conditional PlaceEval rule descends into the actual payload, but
-      Mutable currently records no payload obligation for an ifThenElse value.
-      The IH needs Mutable D Δ Γ child; neither the wrapper hypothesis nor
-      MutableEnv supplies it without a read-origin premise. The maintained
-      invariant and theorem statement are left unchanged pending owner approval.
-      LLBCA/Proofs/Tests/IndependentMutableBlocker.lean independently verifies
-      all premises and negates the conclusion with an unsafe actual payload. -/
-      sorry
+      rw [Mutable.eq_def] at hm
+      exact ih hk hm.2
   | base hP hv =>
       intro hk hm
       subst hv
@@ -2173,7 +2169,9 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
   rw [Mutable.eq_def]
   refine ⟨safe_of_shape h.shape, ?_⟩
   cases v with
-  | ifThenElse => trivial
+  | ifThenElse s b v τ =>
+      simp only [Copied] at h
+      exact Copied.mutable h
   | lit tag lv => trivial
   | var a v => trivial
   | tuple vs =>

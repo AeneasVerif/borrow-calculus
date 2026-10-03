@@ -48,7 +48,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction h with
   | lit hv ht hs =>
       subst hv; subst ht
-      simpa only [Value.toBC] using hs.toCompat hD (by simp)
+      exact (Value.literal_toBC_compat D _ _).trans (hs.toCompat hD (by simp))
   | symbolicElim hv ht hs ih =>
       rename_i Γ source target s vis lv lt
       subst hv; subst ht
@@ -358,22 +358,11 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hw : v.WeakWellFormed D Δ) :
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   induction h with
-  | literalValue hv hv' =>
-      rename_i source target tag lv
+  | @literalValue source target q q' lit transparent transparent' vis vis' s hv hv' htags =>
       subst hv; subst hv'
       refine ⟨trivial, ?_⟩
-      have hc : BC.Compat D (.lit (.val lv)) (.lit lv.ty) :=
-        .literalValue (lit := lv) rfl rfl
-      cases tag with
-      | none => simpa only [Value.toBC, Literal.toBC] using hc
-      | some tag =>
-          obtain ⟨s, vis⟩ := tag
-          cases vis with
-          | false => simpa only [Value.toBC, Literal.toBC] using hc
-          | true =>
-              simp only [Value.toBC, Literal.toBC]
-              exact (BC.Compat.symbolic rfl hc).trans
-                (BC.Compat.symbolic rfl (.refl rfl)).symm
+      exact (Value.literal_toBC_compat D q ⟨transparent, lit⟩).trans
+        (Value.literal_toBC_compat D q' ⟨transparent', lit⟩).symm
   | symbolicElim hv hv' hc ih =>
       rename_i source target s vis lv lv'
       subst hv; subst hv'

@@ -82,28 +82,15 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact ⟨ihi hw, ihj hw⟩
   | covariant | contravariant | invariant => trivial
 
-private theorem Literal.singleton_inv {lv : Literal} {lit : BC.Literal.Val}
-    (h : lv.toBC = .val lit) : lv = ⟨true, lit⟩ := by
-  cases lv with
-  | mk transparent actual =>
-      cases transparent with
-      | false =>
-          cases actual with
-          | bool | u32 | i32 => simp [Literal.toBC, BC.Literal.Val.ty] at h
-      | true =>
-          simp only [Literal.toBC, BC.Literal.Ty.val.injEq] at h
-          subst actual
-          rfl
-
 private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {lv : Literal} {lit : BC.Literal.Val}
     (h : SharedSubtypeVT D Δ Γ (.lit none lv) (.lit (.val lit))) :
-    lv = ⟨true, lit⟩ := by
+    lv.lit = lit := by
   cases h with
   | lit hs ht hi =>
       cases hs
       cases ht
-      exact Literal.singleton_inv (scalarSingleton_backward hi rfl)
+      exact BC.Literal.Ty.val.inj (scalarSingleton_backward hi rfl)
   | var hs | mutBorrow hs | cyclicMutBorrow hs | deadMutBorrow hs
   | deadMutBorrowSkip hs | shrBorrow hs | deadShrBorrow hs | deadShrBorrowSkip hs
   | mutLoan hs | virtualMutLoan hs | cyclicMutLoan hs | fakeMutLoan hs
@@ -127,8 +114,8 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hread : EnvRead Ω ρ v) :
-    ∀ π, ∃ vis π', PlaceEval Γ Ω π v [] .immut
-      (.lit (some (s, vis)) ⟨true, lit⟩) π' := by
+    ∀ π, ∃ vis transparent π', PlaceEval Γ Ω π v [] .immut
+      (.lit (some (s, vis)) ⟨transparent, lit⟩) π' := by
   induction hview generalizing s lit ρ with
   | lit hs ht hi | var hs ht hc | mutBorrow hs ht hl hc hi ih
   | cyclicMutBorrow hs ht hl hc hi | deadMutBorrow hs ht hl hc hi
@@ -147,63 +134,63 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | symbolicSubtype hs ht hi ih =>
       subst hs
       cases ht.symm.trans heq
-      obtain rfl := hi.literal_singleton
+      have he := hi.literal_singleton
       intro π
-      exact ⟨_, π, .base rfl rfl⟩
+      exact ⟨_, _, π, .base rfl (by cases he; rfl)⟩
   | deadMutBorrowSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.deadMutBorrow rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
-      exact ⟨vis, π', .enterDeadMutBorrow rfl (Or.inl rfl) hp⟩
+      exact ⟨vis, transparent, π', .enterDeadMutBorrow rfl (Or.inl rfl) hp⟩
   | deadShrBorrowSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.deadShrBorrow rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
-      exact ⟨vis, π', .enterDeadShrBorrow rfl (Or.inl rfl) hp⟩
+      exact ⟨vis, transparent, π', .enterDeadShrBorrow rfl (Or.inl rfl) hp⟩
   | virtualMutLoanSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.virtualMutLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
-      exact ⟨vis, π', .enterVirtualMutLoan rfl (Or.inl rfl) hp⟩
+      exact ⟨vis, transparent, π', .enterVirtualMutLoan rfl (Or.inl rfl) hp⟩
   | fakeMutLoanSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.fakeMutLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
-      exact ⟨vis, π', .enterFakeMutLoan rfl hp⟩
+      exact ⟨vis, transparent, π', .enterFakeMutLoan rfl hp⟩
   | activatedResBorrowSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
-      exact ⟨vis, π', .enterActivatedResBorrow rfl hp⟩
+      exact ⟨vis, transparent, π', .enterActivatedResBorrow rfl hp⟩
   | activatedResLoanSkip hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.activatedResLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
-      exact ⟨vis, π', .enterActivatedResLoan rfl hp⟩
+      exact ⟨vis, transparent, π', .enterActivatedResLoan rfl hp⟩
   | botEnter hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.bot rfl rfl (.base rfl rfl))) (π ++ [PathElem.bot])
-      exact ⟨vis, π', .enterVirtualBottom rfl hp⟩
+      exact ⟨vis, transparent, π', .enterVirtualBottom rfl hp⟩
   | shrLoanLeft hs hi ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.shrLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
-      exact ⟨vis, π', .enterSharedLoan rfl (by decide) hp⟩
+      exact ⟨vis, transparent, π', .enterSharedLoan rfl (by decide) hp⟩
   | ifThenElseElim hs hi hj ih =>
       subst hs
       intro π
-      obtain ⟨vis, π', hp⟩ := ih heq hwf
+      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.ifThenElse rfl rfl (.base rfl rfl))) (π ++ [PathElem.ifThenElse])
-      exact ⟨vis, π', .ifThenElse rfl hp⟩
+      exact ⟨vis, transparent, π', .ifThenElse rfl hp⟩
   | mutLoan hs hl hm hi | virtualMutLoan hs hl hm hi =>
       subst hs
       subst heq
@@ -249,13 +236,13 @@ theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hp : Place Γ Ω p .immut v π)
     (hview : SharedSubtypeVT D Δ Γ v (.symbolic s (.val lit)))
     (hread : EnvRead Ω ρ v) :
-    ∃ vis π' ρ',
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨true, lit⟩) π' ∧
-      EnvRead Ω ρ' (.lit (some (s, vis)) ⟨true, lit⟩) := by
-  obtain ⟨vis, π', he⟩ := shared_symbolic_singleton_path hview rfl
+    ∃ vis transparent π' ρ',
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, lit⟩) π' ∧
+      EnvRead Ω ρ' (.lit (some (s, vis)) ⟨transparent, lit⟩) := by
+  obtain ⟨vis, transparent, π', he⟩ := shared_symbolic_singleton_path hview rfl
     hinv.core.wellFormedAndLive hinv.closedCycles hinv.borrowDepAcyclic hread π
   obtain ⟨ρ', hr⟩ := he.envRead_output hread
-  refine ⟨vis, π', ρ', ?_, hr⟩
+  refine ⟨vis, transparent, π', ρ', ?_, hr⟩
   cases hp with
   | base hf hl hp =>
       exact .base hf hl (by simpa only [List.append_nil] using hp.then he)
@@ -265,9 +252,9 @@ theorem access_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s : SymbolId} {lit : BC.Literal.Val}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (ha : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s (.val lit)) π) :
-    ∃ vis π' ρ',
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨true, lit⟩) π' ∧
-      EnvRead Ω ρ' (.lit (some (s, vis)) ⟨true, lit⟩) := by
+    ∃ vis transparent π' ρ',
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, lit⟩) π' ∧
+      EnvRead Ω ρ' (.lit (some (s, vis)) ⟨transparent, lit⟩) := by
   obtain ⟨v, π', ρ', hp, hv, hr, hl⟩ :=
     access_shared hinv.core.wellFormedAndLive hinv.borrowDepAcyclic ha
   exact shared_symbolic_singleton_place hinv hp hv hr
@@ -497,12 +484,12 @@ private theorem write_resLoan_source {old new : Value} {P : PathElems}
 
 private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {cut ρflag : Path} {root current : Value}
-    {s : SymbolId} {b vis : Bool} {τ : BC.Value}
+    {s : SymbolId} {b vis transparent : Bool} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hl : Ω.lookup cut.pos = some root) (hc : MutRead root cut.projs current)
     (hw : EnvWrite Ω cut (.ifThenElse s b current τ) Ω')
     (hu : root.UnfoldedPath cut.projs) (hn : PathElem.bot ∉ cut.projs)
-    (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨true, .bool b⟩))
+    (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D current.toBC τ)
     (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
@@ -721,12 +708,12 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {cut ρflag : Path} {v : Value}
-    {s : SymbolId} {b vis : Bool} {τ : BC.Value}
+    {s : SymbolId} {b vis transparent : Bool} {τ : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : Place Γ Ω p .mut v cut)
     (hu : Ω.UnfoldedPath cut) (hm : Ω.MutablePath cut v)
     (hn : PathElem.bot ∉ cut.projs)
-    (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨true, .bool b⟩))
+    (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D v.toBC τ)
     (hlive : τ.AllValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ) Ω') :
@@ -772,7 +759,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hw := hwrite.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hg ha hw
   simp only [BC.Value.substSymbols] at hg
-  obtain ⟨vis, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
+  obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, hp, hto, hl, hu, hm⟩ :=
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha

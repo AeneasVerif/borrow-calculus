@@ -91,8 +91,8 @@ theorem SharedSubtype.preserves_accessFields
       by_cases hn : accessFields kind Γ τ' = none
       · exact accessFieldsBelow_none hn
       · /- TODO(preserves_accessFields):
-           BorrowCheck.BC.SharedSubtype.accessFields_conditional_counterexample
-           in Proofs/Tests/SymbolicSimulationAccessCounterexamples.lean
+           BorrowCheck.BC.conditional_elimination_accessFields_boundary
+           in Proofs/Tests/ConditionalAccessFieldsBoundary.lean
            proves this exact failure with two identical empty tuple branches.
            Logical branch elimination exposes a target constructor although
            the unchanged physical-source observer returns none. Do not invent

@@ -1458,11 +1458,13 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         | deref | loan | cycle | bot | field | ifThenElse => cases he
   | ifThenElse hv ht hc ho ih =>
       subst ht
-      refine ⟨by simp [OperandSafety.Mutable, wrapperSafe], owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
-      intro e u he
-      cases e with
-      | ifThenElse => cases he; exact ih.2
-      | var | deref | loan | cycle | bot | field => cases he
+      refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      · rw [OperandSafety.Mutable.eq_def]
+        exact ⟨by simp only [wrapperSafe], ih.1⟩
+      · intro e u he
+        cases e with
+        | ifThenElse => cases he; exact ih.2
+        | var | deref | loan | cycle | bot | field => cases he
   | @tuple v v' vs vs' hv ht hlen hc ih =>
       subst ht
       have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ u ∧

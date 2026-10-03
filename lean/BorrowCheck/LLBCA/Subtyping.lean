@@ -28,10 +28,10 @@ def subtypeSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
 inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.Value → Prop where
   /-- SharedSubtype-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {lv : Literal} {τ_lit : BC.Literal.Ty},
-      v = .lit none lv →
+      {transparent : Bool} {lit : BC.Literal.Val} {τ_lit : BC.Literal.Ty},
+      v = .lit none ⟨transparent, lit⟩ →
       τ = .lit τ_lit →
-      BC.SharedSubtype D Δ.toBC Γ (.lit lv.toBC) (.lit τ_lit) →
+      BC.SharedSubtype D Δ.toBC Γ (.lit (.val lit)) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}

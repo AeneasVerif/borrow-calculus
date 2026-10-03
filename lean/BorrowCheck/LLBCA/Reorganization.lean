@@ -844,8 +844,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis : Bool},
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨true, .bool true⟩) π →
+      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →
@@ -854,8 +854,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
-      {v : Value} {τ' : BC.Value} {vis : Bool},
-      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨true, .bool false⟩) π →
+      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
       Place Γ Ω p' .mut v π' →
       BC.Compat D v.toBC τ' →
       τ'.AllValidLifetimes Γ →

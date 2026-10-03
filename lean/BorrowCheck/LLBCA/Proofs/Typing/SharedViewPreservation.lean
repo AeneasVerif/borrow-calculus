@@ -6,8 +6,8 @@
   shared view along a `Subtype` step, via the structural core
   `SharedSubtypeVT.subtype_structural` and the stored-view chain
   `SharedSubtypeVT.chain_from_stored_view`.
-  The structural core is currently admitted: symbolic elimination refutes
-  unconditional preservation. The explicit-premise stored-view chain is proved.
+  The structural core remains admitted at conditional elimination, which loses
+  a retained conditional shared view. The stored-view chain is conditional.
 
   Transport of plain well-formedness along the same `Subtype` step is a separate
   statement that needs none of the shared-subtyping theory; it lives in
@@ -284,17 +284,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ := by
-  /- TODO(SharedSubtypeVT.subtype_structural): Subtype-Symbolic-Elim now
-  preserves the physical tag with hidden visibility, so the old tag-loss
-  counterexample no longer applies. Subtype-Literal-Value still sends
-  lit none ⟨true, bool true⟩ to lit none ⟨false, bool true⟩. The source has
-  singleton shared view lit (val (bool true)); the target exposes only bool.
-  Shared subtyping widens singletons to scalar types, not conversely.
-  Both values are well formed with empty Α/Λ and reflexive context inclusions.
-  Tests/IndependentSharedViewBlocker.lean verifies the local counterexample.
-  The public subtype/subtype_of_le wrappers require this same exact view. -/
+  /- TODO(SharedSubtypeVT.subtype_structural): scalar metadata preservation is
+  repaired, but Subtype-IfThenElse-Elim removes the physical conditional while
+  SharedSubtypeVT has no conditional-right introduction from a literal.
+  Tests/ConditionalSharedViewBoundary.lean records the exact remaining case.
+  No guard-relative policy or stronger theorem premise is assumed. -/
   sorry
-  /- Inactive pre-symbolic structural proof retained for future repair.
+  /- Inactive structural proof retained for future repair.
   have key : ∀ {Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       BC.Ctx.Le Γ Γwf →
       Subtype D Δ Γ Α Λ v v' →
@@ -2201,14 +2197,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
   exact key hΓwf hsub (sizeOf τ + 1) Γ' τ (by omega) hΓΓ' hWfΓ' hwf hshared
   -/
 
-/-- Shared-view preservation obligation, currently dependent on the false
-structural core: symbolic elimination can discard a symbol required by a view.
-
-Ending a (virtual) mutable loan requires preserving stored shared views along
-the selected future sequence. The pre-symbolic proof used this unconditional
-claim for that purpose. Symbolic elimination refutes it; the explicit-premise
-stored-view chain theorem above remains valid when its preservation steps
-are supplied. -/
+/-- Shared-view preservation obligation, dependent on the conditional-elimination
+case of the structural core. The stored-view chain theorem above remains valid
+when its preservation steps are supplied. -/
 theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} {τ : BC.Value}

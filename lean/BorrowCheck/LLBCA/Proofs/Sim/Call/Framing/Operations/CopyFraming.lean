@@ -68,7 +68,7 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     Copy D Δ Γ' v v' := by
   induction h with
   | lit hs ht => exact .lit hs ht
-  | literalValue hs ht => exact .literalValue hs ht
+  | literalValue hs ht htags => exact .literalValue hs ht htags
   | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
   | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
   | ifThenElse hs ht hc hb ih => exact .ifThenElse hs ht ih hb

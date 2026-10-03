@@ -9,6 +9,24 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem Literal.toBC_compat (D : BC.DeclCtx) (lv : Literal) :
+    BC.Compat D (.lit lv.toBC) (.lit (.val lv.lit)) := by
+  obtain ⟨transparent, lit⟩ := lv
+  cases transparent with
+  | false => exact (BC.Compat.literalValue rfl rfl).symm
+  | true => exact .refl rfl
+
+theorem Value.literal_toBC_compat (D : BC.DeclCtx)
+    (q : Option (SymbolId × Bool)) (lv : Literal) :
+    BC.Compat D (Value.lit q lv).toBC (.lit (.val lv.lit)) := by
+  cases q with
+  | none => simpa only [Value.toBC] using lv.toBC_compat D
+  | some tag =>
+      obtain ⟨s, vis⟩ := tag
+      cases vis with
+      | false => simpa only [Value.toBC] using lv.toBC_compat D
+      | true => exact .symbolic (s := s) (by simp only [Value.toBC]) (lv.toBC_compat D)
+
 /-- Every raw ADT converts to a BC value whose `Shape` is
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
@@ -118,7 +136,8 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | lit hv hτ hs =>
       intro hwf
       subst_vars
-      simpa only [Value.toBC] using hs.toShape
+      rename_i Γ₀ transparent lit τ_lit
+      exact (Value.literal_toBC_compat D none ⟨transparent, lit⟩).toShape.trans hs.toShape
   | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
       intro hwf
       subst_vars

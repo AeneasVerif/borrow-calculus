@@ -170,7 +170,8 @@ theorem runtime_conditional_framed
   have hw₀ := hw.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hg₀ ha₀ hw₀
   simp only [BC.Value.substSymbols] at hg₀
-  obtain ⟨vis, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hi hg₀
+  obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ :=
+    access_symbolic_singleton_place hi hg₀
   obtain ⟨i, Pi⟩ := π'
   obtain ⟨v, j, hp, hto, hal, hu, hm⟩ :=
     access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀

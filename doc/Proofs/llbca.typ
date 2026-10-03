@@ -1138,9 +1138,9 @@ no rule looks up a matching loan.
     $ #nrule(
       name: [SharedSubtype-Literal],
       $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
-        $#tobc($v_"lit"$)$, $tau_"lit"$)$,
+        $l i t$, $tau_"lit"$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avlit($#pnone$, $v_"lit"$)$, $tau_"lit"$)$,
+        $#avliteral($#kw("transparent")$, $l i t$)$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Var],
@@ -2315,10 +2315,12 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Copy-Literal-Value],
-      $$,
+      $ & (q^? = #pnone and q'^? = #pnone) \
+        & quad or (q^? = #psome($(s, #kw("vis"))$)
+          and q'^? = #psome($(s, #kw("vis")')$)) $,
       $#jacopy($cal(D)$, $Delta$, $Gamma$,
-        $#avliteral($#lltrue$, $l i t$, symbol: $(s, #kw("vis"))^?$)$,
-        $#avliteral($#llfalse$, $l i t$, symbol: $(s, #kw("vis"))^?$)$)$,
+        $#avliteral($#kw("transparent")$, $l i t$, symbol: $q^?$)$,
+        $#avliteral($#kw("transparent")'$, $l i t$, symbol: $q'^?$)$)$,
     ) $),
     $ #nrule(
       name: [Copy-SharedBorrow],
@@ -3418,7 +3420,7 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-AddIfThenElse-True],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avliteral($#lltrue$, $#lltrue$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
+        $#avliteral($#kw("transparent")$, $#lltrue$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
         quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $v$, $pi'$)$,
       $#jcompat($cal(D)$, $#tobc($v$)$, $tau'$)
         quad #jallvalid($Gamma$, $tau'$)
@@ -3430,7 +3432,7 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-AddIfThenElse-False],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avliteral($#lltrue$, $#llfalse$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
+        $#avliteral($#kw("transparent")$, $#llfalse$, symbol: $#psome($(s, #kw("vis"))$)$)$, $pi$)
         quad #jplaceg($Gamma$, $Omega$, $p'$, $#kmut$, $v$, $pi'$)$,
       $#jcompat($cal(D)$, $#tobc($v$)$, $tau'$)
         quad #jallvalid($Gamma$, $tau'$)

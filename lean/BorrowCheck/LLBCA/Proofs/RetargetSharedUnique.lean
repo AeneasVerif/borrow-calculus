@@ -345,22 +345,14 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ := by
-  /- TODO(SubtypeSteps.sharedSubtype_true): the reviewed Symbolic-Elim now
-  preserves the physical symbol at hidden visibility, so the former symbol-loss
-  obstruction is gone. Literal-Value still weakens `.lit none ⟨true, lit⟩` to
-  `.lit none ⟨false, lit⟩`. SharedSubtype-Literal observes `payload.toBC`:
-  the source admits the singleton `.lit (.val lit)`, whereas the target exposes
-  only `lit.ty`. BC shared subtyping widens singleton literals to scalar types,
-  not conversely. Existential WF indices cannot restore that singleton view.
-  SymbolicSubtype can lift the same payload weakening under either visibility.
-  Tests/IndependentSharedViewBlocker.lean independently verifies the source
-  well-formedness, literal step, old shared view, and absent target view.
-  Retain this historical direct admission without changing the shared-literal
-  policy or hiding the obligation behind another admitted theorem. -/
+  /- TODO(SubtypeSteps.sharedSubtype_true): scalar metadata preservation is
+  repaired, but a single conditional-elimination step loses its conditional
+  shared view (Tests/ConditionalSharedViewBoundary.lean). An appeal to the
+  admitted structural theorem does not close this chain obligation. -/
   sorry
 
-/-- Shared-view chain preservation obligation; inherits the documented
-    literal-transparency blocker of `sharedSubtype_true`. -/
+/-- Shared-view chain preservation, pending the structural core used by
+    `sharedSubtype_true`. -/
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {allowDead : Bool}
     (hD : D.WellFormed)

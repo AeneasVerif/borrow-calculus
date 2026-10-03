@@ -180,9 +180,12 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {v v' : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
       v = .lit q lv → v' = .lit q lv → Copy D Δ Γ v v'
   | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {q : Option (SymbolId × Bool)} {lit : BC.Literal.Val},
-      v = .lit q ⟨true, lit⟩ →
-      v' = .lit q ⟨false, lit⟩ →
+      {v v' : Value} {q q' : Option (SymbolId × Bool)} {lit : BC.Literal.Val}
+      {transparent transparent' vis vis' : Bool} {s : SymbolId},
+      v = .lit q ⟨transparent, lit⟩ →
+      v' = .lit q' ⟨transparent', lit⟩ →
+      ((q = none ∧ q' = none) ∨
+        (q = some (s, vis) ∧ q' = some (s, vis'))) →
       Copy D Δ Γ v v'
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}

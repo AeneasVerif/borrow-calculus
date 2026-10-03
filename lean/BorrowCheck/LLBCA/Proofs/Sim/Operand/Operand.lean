@@ -2256,20 +2256,16 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcp : BC.Copy Δ.toBC τ τ') :
     Value.ExactCopyResult D Δ Γ Ω v τ' := by
-  /- TODO(sharedCopy): Copy-LiteralValue now handles the former transparent
-     literal-to-base case, and Copy-IfThenElseSkip can copy the actual payload.
-     However, SharedSubtype-SymbolicSubtype permits a hidden source tag to
-     have a symbolic shared view. Copy-Literal and Copy-LiteralValue retain
-     that hidden tag, while Copy-SymbolicElim drops it; none yields a visible
-     tag with the exact symbolic BC image required by ExactCopyResult.
-     The environment's agreement/read/liveness premises do not supply such
-     a copy. Preserve the original contract and existing admission pending
-     an owner decision; do not introduce an unapproved tag-revealing rule.
-     Tests/IndependentCopyBlocker.lean verifies the local shared-view/copy
-     premises and the impossibility of the exact output in any environment. -/
+  /- TODO(sharedCopy): scalar Copy metadata is repaired. The conditional
+     constructor still copies its inactive BC type directly; it cannot copy
+     a singleton inactive alternative to the widened bool shared view.
+     Tests/ConditionalCopyBoundary.lean proves the well-formed local source,
+     shared/BC.Copy premises, and absence of any exact Copy output.
+     The full environment postcondition is retained, with no additional
+     inactive-type conversion rule assumed. -/
   sorry
   /- Inactive pre-symbolic proof: the independent exactCopy proof above is
-     retained and proved, but this unrestricted shared-view result is false.
+     retained and proved; the shared-view reconstruction remains unfinished.
   induction hmeasure : (sizeOf v, sizeOf τ)
       using (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf.induction generalizing Γ Ω ρ v τ τ'
   rename_i rank ihRank
