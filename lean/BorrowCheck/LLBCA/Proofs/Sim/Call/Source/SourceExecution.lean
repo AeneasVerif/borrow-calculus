@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCheckingMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 
 @[expose] public section
 
@@ -311,23 +312,118 @@ private theorem source_statement_step
       | switchSymbolic he hacc hwriteTrue hwriteFalse htrue hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
+          rename_i π s Ω_true Ω_false b_true b_false Out_true Out_false
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
-          obtain ⟨s_r, q, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
-            source_symbolicPlace_layout hinj hinv hacc_a hlayout
+          have hτ : τ_a = .symbolic s .bool := by
+            cases hlayout with
+            | refl he => exact he
+            | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
+            | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
+            | adt he he' | cons he he' | bot he he' | ifThenElse he he' => cases he'
+          subst hτ
+          obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
+            source_symbolicPlace_tagged hinj hinv hacc_a
+          have hnotImported₀ : s ∉ imported.image ν₀ :=
+            source_guard_not_imported hprepared hacc
           have hnotImported : s_r ∉ imported :=
-            physical_guard_not_imported hguard hagree
-              (source_guard_not_imported hprepared hacc)
+            physical_guard_not_imported hguard hagree hnotImported₀
           have hnotSaved : s_r ∉ saved.symbols := by
             intro hm
             exact hnotImported (himported (Finset.mem_union_left _ hm))
-          /- TODO(source-symbolic-switch): construct an actual RawRefine
-             witness and the expanded Env.SimInvariant/checking image,
-             preserving SourceResult's namespace and caller-frame evidence.
-             The physical Boolean observation and guard avoidance of the
-             imported/saved support are established above. -/
-          sorry
+          have hselect : ∃ Ω_c Out_c,
+              BC.EnvWrite Ω_s π (.lit (.val (.bool c))) Ω_c ∧
+              BC.EvalBlock D f_d.tyVarCtx Ξ (Ω_c.expandSymb s c)
+                (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
+            cases c with
+            | true => exact ⟨_, _, hwriteTrue, htrue, fun o ho => hout (Or.inl ho)⟩
+            | false => exact ⟨_, _, hwriteFalse, hfalse, fun o ho => hout (Or.inr ho)⟩
+          obtain ⟨Ω_c, Out_c, hwr_s, hbody, hsub⟩ := hselect
+          obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
+            (sourceCallerSymbols f_d σ saved)
+          have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+              (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν₀ := by
+            apply BC.Value.substSymbols_congr
+            intro t ht
+            apply hη
+            apply Finset.mem_union_right
+            exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ t).mpr
+              (Or.inr ⟨a, ha, ht⟩)
+          have havoid : ∀ a ∈ f_d.tyVarCtx.names,
+              s ∉ ((σ.applyTy a).substSymbols ν₀).symbols := by
+            intro a ha hm
+            rw [BC.Value.symbols_substSymbols] at hm
+            obtain ⟨t, ht, hts⟩ := Finset.mem_image.mp hm
+            apply hnotImported₀
+            refine Finset.mem_image.mpr ⟨t, himported (Finset.mem_union_right _ ?_), hts⟩
+            exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ t).mpr
+              (Or.inr ⟨a, ha, ht⟩)
+          obtain ⟨Ω_a, hwr_a, hlayout_a, hw_c⟩ :=
+            source_literal_write ν₀ σ η himages hD hw hacc hb hwr_s
+          obtain ⟨E', href, hi', himage, hagreeE, hframes, hvars⟩ :=
+            symbolic_switch_branch_state hD hinj hinv hrawAccess hplace hwr_a
+          rw [hguard] at himage
+          have hb' : BC.Env.LayoutEquivalent D ((E'.expandSymb s_r c).toBCWithSymbols ν)
+              (instantiateEnvWithSymbols ν₀ σ (Ω_c.expandSymb s c)) := by
+            rw [himage, instantiateEnvWithSymbols_expandSymb c havoid hw_c]
+            exact hlayout_a.expandSymb s c
+          have hw' := BC.Env.expandSymb_wellFormed hD s c hw_c
+          have hsubset : (Ω_c.expandSymb s c).symbols ⊆ Ω_s.symbols :=
+            (BC.Env.symbols_expandSymb_subset s c Ω_c).trans
+              (envWrite_symbols_subset hwr_s
+                (by simp only [BC.Value.symbols, Finset.empty_subset]))
+          have hp' : PreparedSourceNamespace (imported.image ν₀)
+              ((∅ : Finset SymbolId).image ν₀) (Ω_c.expandSymb s c) := by
+            unfold PreparedSourceNamespace at hprepared ⊢
+            exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
+          have hguardsOut : ∀ q ∈ E'.outFrames.bindings, q.2.GuardsAgree s_r c :=
+            fun q hq => hagreeE.outFrames hq
+          have hsaved' : FrameTransport saved (E'.expandSymb s_r c).outFrames := by
+            rw [Env.expandSymb_outFrames]
+            exact (hsaved.trans hframes).expandSymb
+              (fun q hq hm => hnotSaved (Env.symbols_of_mem hq
+                (Value.toBC_symbols_subset q.2 hm))) hguardsOut
+          have hf' : FrameTransport E.outFrames (E'.expandSymb s_r c).outFrames := by
+            rw [Env.expandSymb_outFrames]
+            exact hframes.expandSymb (hsaved.toBC_symbols_not_mem hnotSaved) hguardsOut
+          have hmem : (BC.Literal.Val.bool c, if c then b_true else b_false) ∈
+              [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)] := by
+            cases c with
+            | true => exact List.mem_cons_self ..
+            | false => exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+          have hbsy : blockSymbols (if c then b_true else b_false) = ∅ := by
+            apply Finset.subset_empty.mp
+            simpa only [hparts.1] using literal_branch_symbols hmem
+          have hbfixed : blockWithSymbols ν₀ (if c then b_true else b_false) =
+              (if c then b_true else b_false) := by
+            apply checking_block_fixed
+            intro a ha
+            rw [hbsy] at ha
+            exact (Finset.notMem_empty a ha).elim
+          rw [← hbfixed] at hbody
+          have hsmall : sizeOf (if c then b_true else b_false) <
+              sizeOf (BC.Statement.switch p
+                [(.bool true, b_true), (.bool false, b_false)] none) := by
+            have hm := List.sizeOf_lt_of_mem hmem
+            simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
+            omega
+          obtain ⟨out, hebody, hresult⟩ :=
+            hBlocks _ hsmall hinj₀ hinj hagree himported
+              (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
+              hsig hw' hi' hb' (hvars Γ₀ hv) hsaved' hbody
+          have hroot := prepareCheckingMap_prepared hprepared
+          simp only [Finset.image_empty, Finset.union_empty] at hroot
+          have hfinal := SourceResult.recheck himported hroot (hresult.mono hsub)
+          have hsubst : BC.Block.subst σ (if c then b_true else b_false) =
+              if c then BC.Block.subst σ b_true else BC.Block.subst σ b_false := by
+            cases c with
+            | true => rfl
+            | false => rfl
+          rw [hsubst] at hebody
+          refine ⟨out, .switchSymbolic ?_ hrawAccess hplace href hebody, hfinal.prepend hf'⟩
+          simp only [BC.Statement.subst, substLitBranches_eq_map, List.map_cons, List.map_nil,
+            substFallback_eq_map, Option.map_none]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>

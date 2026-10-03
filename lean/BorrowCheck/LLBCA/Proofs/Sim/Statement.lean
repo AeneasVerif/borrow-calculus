@@ -10,6 +10,7 @@
 -/
 module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
+public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
@@ -338,13 +339,43 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | switchSymbolic he hacc hwriteTrue hwriteFalse htrue hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
-          obtain ⟨s_r, q, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
-            Call.source_symbolicPlace hinj hinv hacc
-          /- TODO(symbolic-switch): construct the actual RawRefine state and
-             full expanded invariant with its exact checking image before
-             applying the branch IH. The actual Boolean place and physical
-             guard preimage are established above. -/
-          sorry
+          rename_i π s Ω_true Ω_false b_true b_false Out_true Out_false
+          obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
+            Call.source_symbolicPlace_tagged hinj hinv hacc
+          subst hguard
+          have hselect : ∃ Ω_w Out_c,
+              BC.EnvWrite (Ω.toBCWithSymbols ν) π (.lit (.val (.bool c))) Ω_w ∧
+              BC.EvalBlock D Δ.toBC Γ (Ω_w.expandSymb (ν s_r) c)
+                (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
+            cases c with
+            | true => exact ⟨_, _, hwriteTrue, htrue, fun o ho => hout (Or.inl ho)⟩
+            | false => exact ⟨_, _, hwriteFalse, hfalse, fun o ho => hout (Or.inr ho)⟩
+          obtain ⟨Ω_w, Out_c, hwr, hbody, hsub⟩ := hselect
+          have hmem : (BC.Literal.Val.bool c, if c then b_true else b_false) ∈
+              [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)] := by
+            cases c with
+            | true => exact List.mem_cons_self ..
+            | false => exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+          have hbsy : blockSymbols (if c then b_true else b_false) = ∅ := by
+            apply Finset.subset_empty.mp
+            simpa only [hparts.1] using Call.literal_branch_symbols hmem
+          have hbfixed : blockWithSymbols ν (if c then b_true else b_false) =
+              (if c then b_true else b_false) := by
+            apply Call.checking_block_fixed
+            intro a ha
+            rw [hbsy] at ha
+            exact (Finset.notMem_empty a ha).elim
+          obtain ⟨Ω', href, hi', himage, -⟩ :=
+            symbolic_switch_branch_state hD hinj hinv hrawAccess hplace hwr
+          rw [← himage, ← hbfixed] at hbody
+          have hsmall : sizeOf (if c then b_true else b_false) ≤
+              sizeOf b_true + sizeOf b_false := by
+            cases c with
+            | true => simp only [↓reduceIte, Nat.le_add_right]
+            | false => simp only [Bool.false_eq_true, ↓reduceIte, Nat.le_add_left]
+          obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hi' _ hbody
+          exact ⟨out, .switchSymbolic rfl hrawAccess hplace href heval,
+            hresult.mono hsub⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>
