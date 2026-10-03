@@ -508,9 +508,6 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
         | ifThenElse hv ht h₀ h₁ =>
             cases hv; subst ht
             exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
-        | ifThenElseElim hv h₀ h₁ =>
-            cases hv
-            exact Or.inr ⟨⟨_, h₀.toSubtype, hm⟩, ⟨_, h₁.toSubtype, hm⟩⟩
         | bot hv ht hf hc => cases hv; exact Or.inl hf
         | mutBorrowDeadRight ht hd hf hpc hc | shrBorrowDeadRight ht hd hf hc =>
             exact Or.inl hf

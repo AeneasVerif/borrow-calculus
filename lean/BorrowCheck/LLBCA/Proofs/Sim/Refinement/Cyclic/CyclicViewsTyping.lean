@@ -381,10 +381,6 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨d, rfl, hr⟩ := hrel.invert
       exact .ifThenElseFalse rfl ht hs (ih hΓ hr hsrc.1 hw.1)
-  | ifThenElseElim hv hc hs ih =>
-      rw [hv] at hrel hsrc
-      obtain ⟨d, rfl, hr⟩ := hrel.invert
-      exact .ifThenElseElim rfl (ih hΓ hr hsrc.1 hw.1) hs
 
 end BorrowCheck.LLBCA
 

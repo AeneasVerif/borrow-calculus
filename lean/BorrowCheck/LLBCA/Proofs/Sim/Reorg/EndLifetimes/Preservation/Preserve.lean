@@ -2412,8 +2412,7 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 decreasing_by
   all_goals

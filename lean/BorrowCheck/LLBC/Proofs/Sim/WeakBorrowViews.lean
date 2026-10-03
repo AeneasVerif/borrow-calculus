@@ -213,10 +213,6 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ source target v v' s b τ τ' hv hv' hs ht ih
     subst source; subst target
     simpa only [Value.mutBorrowViews] using ih
-  case ifThenElseElim =>
-    intro Α Λ source v v' s b τ hv hs ht ih
-    subst source
-    simpa only [Value.mutBorrowViews] using ih
   case resBorrow =>
     intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     subst v; subst v'

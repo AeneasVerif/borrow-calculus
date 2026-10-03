@@ -120,13 +120,6 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i ih
       simp only [Value.namespaceAtoms]
       exact List.cons_subset_cons _ ih
-  case ifThenElseElim =>
-      intros
-      subst_vars
-      rename_i ih
-      simp only [Value.namespaceAtoms]
-      intro a ha
-      exact List.mem_cons_of_mem _ (ih ha)
   case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan

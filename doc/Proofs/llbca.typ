@@ -1474,14 +1474,6 @@ no rule looks up a matching loan.
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avite($s$, $#llfalse$, $v$, $tau$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [SharedSubtype-IfThenElse-Elim],
-      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau'$)
-        quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'$)$,
-      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avite($s$, $b$, $v$, $tau$)$, $tau'$)$,
-    ) $),
     ),
     caption: figure.caption(
       position: top,
@@ -1932,15 +1924,6 @@ $
         quad #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avite($s$, $b$, $v$, $tau$)$, $#avite($s$, $b$, $v'$, $tau'$)$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Subtype-IfThenElse-Elim],
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
-        quad #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$,
-          $tau$, $#tobc($v'$)$)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#avite($s$, $b$, $v$, $tau$)$, $v'$)$,
     ) $),),
   caption: [#llbca subtyping rules],
   )

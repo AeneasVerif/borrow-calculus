@@ -1018,12 +1018,6 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       have hwf := BC.Value.WellFormed.ifThenElse_iff.mp hwf
       exact ⟨BCValueEndableSource_mono hD hwf.2.1 h₀ hds.1,
         BCValueEndableSource_mono hD hwf.2.2 h₁ hds.2⟩
-  case ifThenElseElim =>
-      intro Γ₀ Α v w τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ hctx hes hds hwf
-      subst Γ₀; subst v
-      have hwf := BC.Value.WellFormed.ifThenElse_iff.mp hwf
-      exact ⟨BCValueEndableSource_mono hD hwf.2.1 h₀ hes,
-        BCValueEndableSource_mono hD hwf.2.2 h₁ hes⟩
   case resLoan =>
       intro Γ₀ Α v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihp ihc ihf
         hctx hes hds hw
@@ -1410,7 +1404,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       BCValueDeadBorrow D Δ Γ Alpha source)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | ifThenElseElim =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
       intros
       subst_vars
       trivial

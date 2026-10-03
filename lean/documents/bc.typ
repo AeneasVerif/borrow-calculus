@@ -367,11 +367,6 @@
       $#jssubtype($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'_(0)$) quad #jssubtype($D$, $Delta$, $Gamma$, $tau_(1)$, $tau'_(1)$)$,
       $#jssubtype($D$, $Delta$, $Gamma$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
     ) $,
-    $ #nrule(
-      name: [SharedSubtype-IfThenElse-Elim],
-      $#jssubtype($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$) quad #jssubtype($D$, $Delta$, $Gamma$, $tau_(1)$, $tau'$)$,
-      $#jssubtype($D$, $Delta$, $Gamma$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $tau'$)$,
-    ) $,
   )
 ],
   caption: [Shared subtyping rules],
@@ -568,11 +563,6 @@
       name: [Subtype-IfThenElse],
       $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $tau_(0)$, $tau'_(0)$) quad #jsubtype($D$, $Delta$, $Gamma$, $Α$, $tau_(1)$, $tau'_(1)$)$,
       $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-IfThenElse-Elim],
-      $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $tau_(0)$, $tau'$) quad #jsubtype($D$, $Delta$, $Gamma$, $Α$, $tau_(1)$, $tau'$)$,
-      $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $tau'$)$,
     ) $,
   )
 ],
@@ -3536,11 +3526,6 @@
       $#jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'_(0)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(1)$)$,
       $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $#llfalse$, $v$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
     ) $,
-    $ #nrule(
-      name: [SharedSubtype-IfThenElse-Elim],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'$) quad #jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $b$, $v$, $tau$)$, $tau'$)$,
-    ) $,
   )
 ],
   caption: [Shared subtyping from LLBCα values to BC types],
@@ -3807,11 +3792,6 @@
       name: [Subtype-IfThenElse],
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$) quad #jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $tau$, $tau'$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avite($s$, $b$, $v$, $tau$)$, $#avite($s$, $b$, $v'$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-IfThenElse-Elim],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$)$, $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $tau$, $#tobc($v'$)$)$),
-      $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avite($s$, $b$, $v$, $tau$)$, $v'$)$,
     ) $,
   )
 ],

@@ -97,10 +97,6 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intros; rename_i he₀ he₁ hv ht ih h
       subst he₀; subst he₁
       exact ih h
-  case ifThenElseElim =>
-      intros; rename_i he hv ht ih h
-      subst he
-      exact ih h
   case ifThenElse => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>

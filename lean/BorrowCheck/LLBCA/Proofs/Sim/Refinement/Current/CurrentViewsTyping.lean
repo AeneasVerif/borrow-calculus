@@ -197,10 +197,6 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .ifThenElseFalse rfl ht hBC hs
-  | ifThenElseElim hv hs hBC ih =>
-      rw [hv] at hrel
-      rw [hrel.invert]
-      exact .ifThenElseElim rfl hs hBC
 
 end BorrowCheck.LLBCA
 

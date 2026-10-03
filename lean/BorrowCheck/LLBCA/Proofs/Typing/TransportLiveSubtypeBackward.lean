@@ -496,7 +496,7 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i actual
       obtain rfl := Literal.singleton_inv (BC.Value.lit.inj hs)
       exact ⟨⟨false, actual⟩, .literalValue rfl rfl, (BC.Value.lit.inj ht).symm, rfl⟩
-  | symbolicElim hs | symbolicSubtype hs | symbolicLeft hs | ifThenElse hs | ifThenElseElim hs
+  | symbolicElim hs | symbolicSubtype hs | symbolicLeft hs | ifThenElse hs
   | mutBorrow hs | shrBorrow hs | mutLoan hs | shrLoan hs | resLoan hs | resBorrow hs
   | resLoanLeft hs | resBorrowLeft hs | shrLoanSubsumed hs | box hs | tuple hs
   | mutLoanDeadLeft hs | shrLoanDeadLeft hs | adt hs | cons hs | consAdt hs
@@ -875,84 +875,6 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, he']
                   · simp only [Value.liveTransportWork, bcValueWork,
                       BC.Value.ifThenElse.sizeOf_spec] at hwork ⊢
-                    omega
-                  · intro Alpha hdead
-                    simpa only [Value.hardCount] using hcount Alpha hdead
-              case mutLoanHidden =>
-                  intros
-                  rename_i hv he
-                  subst hv
-                  obtain ⟨hs, he', hw', hl'⟩ :=
-                    hideMutLoanStep he (hwf.2.1 rfl) hwf hvalid hwfτ' hallτ' hsubBC
-                  refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _⟩
-                  simp only [Value.liveTransportWork, bcListWork_append_one]
-                  omega
-              case cyclicMutLoanHidden =>
-                  intros
-                  rename_i hv he
-                  subst hv
-                  obtain ⟨hs, he', hw', hl'⟩ :=
-                    hideCyclicMutLoanStep he (hwf.1 rfl) hwf hvalid hwfτ' hallτ' hsubBC
-                  refine ⟨_, hs, he', hw', ?_, hl', fun _ _ => Nat.le_refl _⟩
-                  simp only [Value.liveTransportWork, bcListWork_append_one]
-                  omega
-              case resLoanHidden =>
-                  intros
-                  rename_i hv he
-                  subst hv
-                  exact hideReservedLoanStep hD hwf hvalid hallτ' hsubBC
-              case cyclicResLoanHidden =>
-                  intros
-                  rename_i hv he
-                  subst hv
-                  exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hsubBC
-              case shrLoanHidden =>
-                  intros
-                  rename_i hv he ht
-                  exact hiddenShrLoan hv he ht
-              case tuple =>
-                  intro vs ts hv ht hlen hfields
-                  cases ht
-              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
-                  | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-                  | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
-                  | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | litVisible =>
-                  intros
-                  rename_i he
-                  cases he
-          | ifThenElseElim hsource h₀ h₁ =>
-              subst hsource
-              apply Value.toBC_cases hto
-              case ifThenElseTrue =>
-                  intro s inner τinner τother hv htoInner he
-                  subst hv
-                  cases he
-                  have hΛinner : inner.loanSet ⊆ Λ := by
-                    simpa only [Value.loanSet, Value.loans] using hΛ
-                  obtain ⟨out, hs, he', hw', hwork, hl', hcount⟩ :=
-                    ih.1 hΛinner htoInner hwf.1 hvalid.1 hallτ' h₀ (by
-                      simp only [Value.liveTransportWork] at hsize ⊢
-                      omega)
-                  refine ⟨out, .ifThenElseElim rfl hs (by simpa only [he'] using h₁.toSubtype),
-                    he', hw', ?_, hl', ?_⟩
-                  · simp only [Value.liveTransportWork] at hwork ⊢
-                    omega
-                  · intro Alpha hdead
-                    simpa only [Value.hardCount] using hcount Alpha hdead
-              case ifThenElseFalse =>
-                  intro s inner τinner τother hv htoInner he
-                  subst hv
-                  cases he
-                  have hΛinner : inner.loanSet ⊆ Λ := by
-                    simpa only [Value.loanSet, Value.loans] using hΛ
-                  obtain ⟨out, hs, he', hw', hwork, hl', hcount⟩ :=
-                    ih.1 hΛinner htoInner hwf.1 hvalid.1 hallτ' h₁ (by
-                      simp only [Value.liveTransportWork] at hsize ⊢
-                      omega)
-                  refine ⟨out, .ifThenElseElim rfl hs (by simpa only [he'] using h₀.toSubtype),
-                    he', hw', ?_, hl', ?_⟩
-                  · simp only [Value.liveTransportWork] at hwork ⊢
                     omega
                   · intro Alpha hdead
                     simpa only [Value.hardCount] using hcount Alpha hdead

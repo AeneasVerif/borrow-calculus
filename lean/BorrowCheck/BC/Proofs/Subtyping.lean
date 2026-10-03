@@ -301,7 +301,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -326,11 +326,6 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ x hx
       subst he₀
       subst he₁
-      exact ih₀ x hx
-  case ifThenElseElim =>
-      intros
-      rename_i he₀ h₀ h₁ ih₀ ih₁ x hx
-      subst he₀
       exact ih₀ x hx
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
@@ -512,11 +507,6 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ x hx
     subst he₀
     subst he₁
-    exact ih₀ x hx
-  case ifThenElseElim =>
-    intros
-    rename_i he₀ h₀ h₁ ih₀ ih₁ x hx
-    subst he₀
     exact ih₀ x hx
   case resLoan =>
     intros
@@ -933,7 +923,7 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
   case literalValue =>
       intros
@@ -953,11 +943,6 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀
       subst he₁
-      simpa only [Value.shape] using ih₀
-  case ifThenElseElim =>
-      intros
-      rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
       simpa only [Value.shape] using ih₀
   case refl => intro _ _ _ heq; subst heq; rfl
   case resLoan =>
@@ -1099,7 +1084,7 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1122,11 +1107,6 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
       rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀
       subst he₁
-      simpa only [Value.shape] using ih₀
-  case ifThenElseElim =>
-      intros
-      rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
       simpa only [Value.shape] using ih₀
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
@@ -1489,7 +1469,7 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h Γ' hΓΓ'
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
@@ -1499,9 +1479,6 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
   case ifThenElse =>
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ
       exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ
-      exact .ifThenElseElim he₀ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case refl => intros; rename_i heq _ hle; exact SharedSubtype.refl heq
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf _ hΓ
@@ -1613,7 +1590,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1626,9 +1603,6 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
   case ifThenElse =>
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Γ' hΓ
       exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ
-      exact .ifThenElseElim he₀ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case fSymbolic => intros; exact .symbolic (by assumption)
   case fIfThenElse =>
       intros; rename_i hv h₀ h₁ ih₀ ih₁ Γ' hΓ
@@ -1778,7 +1752,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1787,7 +1761,6 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case fSymbolic => intros; exact .symbolic (by assumption)
   case fIfThenElse =>
       intros; rename_i hv h₀ h₁ ih₀ ih₁ Γ' hΓ
@@ -1913,7 +1886,7 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1922,7 +1895,6 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case fSymbolic => intros; exact .symbolic (by assumption)
   case fIfThenElse =>
       intros; rename_i hv h₀ h₁ ih₀ ih₁ Α'' hΑ''
@@ -2064,7 +2036,7 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -2077,9 +2049,6 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Α'' hΑ''
       exact .ifThenElse he₀ he₁ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Α'' hΑ''
-      exact .ifThenElseElim he₀ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
@@ -2252,7 +2221,7 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -2265,9 +2234,6 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ Α'' hΑ''
       exact .ifThenElse he₀ he₁ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ Α'' hΑ''
-      exact .ifThenElseElim he₀ (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
@@ -2449,7 +2415,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -2458,7 +2424,6 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case fSymbolic => intros; exact .symbolic (by assumption)
   case fIfThenElse =>
       intros; rename_i hv h₀ h₁ ih₀ ih₁ hins
@@ -2958,8 +2923,7 @@ private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
 /-- **Inverting a subtyping step whose target peels to a box.**
 
 The source admits a boxed observation too, and the two contents are related.
-Conditional congruence follows the target observation's matching alternative;
-conditional elimination can use either source alternative. The statement
+Conditional congruence follows the target observation's matching alternative. The statement
 is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
 whose premise lives at `Γ.kill α`, can re-enter at the ambient context.
 
@@ -2988,7 +2952,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -3031,12 +2995,6 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           subst_vars
           obtain ⟨σ, hp, hs⟩ := ih₁ hΓ hdeadΑ hrest
           exact ⟨σ, .ifThenElseRight rfl hp, hs⟩
-  case ifThenElseElim =>
-      intros
-      rename_i he₀ h₀ h₁ ih₀ ih₁ Γ' hΓ hdeadΑ τ hpeel
-      subst he₀
-      obtain ⟨σ, hp, hs⟩ := ih₀ hΓ hdeadΑ hpeel
-      exact ⟨σ, .ifThenElseLeft rfl hp, hs⟩
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case refl =>

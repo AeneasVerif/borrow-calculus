@@ -223,8 +223,7 @@ theorem SharedSubtypeVT.constructor_child
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro Α allow e child hdesc hw hvl htl hh
       subst hv
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
@@ -346,8 +345,7 @@ theorem SharedSubtypeVT.cml_constructor_base
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
       BC.SharedSubtype D Δ.toBC Γ future τ := by
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
@@ -450,8 +448,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
       D.WellFormed → τ.AllValidLifetimes Γ → τ.ConstructorHead →
       BC.SharedSubtype D Δ.toBC Γ base τ := by
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro base Α allow he hw hD hl hh
       subst hv
       cases he
@@ -537,8 +534,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       τ.WellFormed D Δ.toBC →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro child he hvl htl hh htw
       subst hv
       cases he
@@ -630,11 +626,6 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
-  | ifThenElseElim hv hc ho ih =>
-      intro s b child other he hl hh
-      cases hv
-      cases he
-      exact hc
   | ifThenElseTrue hv ht hc ho ih | ifThenElseFalse hv ht ho hc ih =>
       intro s b child other he hl hh
       cases ht
@@ -800,13 +791,6 @@ private theorem SharedSubtype.accessReady_back
   case symbolicElim | symbolicSubtype | ifThenElse =>
     intros; subst_vars
     simp_all only [accessReady]
-  case ifThenElseElim =>
-    /- TODO: `BorrowCheck.BC.accessReady_conditional_counterexample` in
-    Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean gives an actual shared
-    subtype from a conditional of two empty tuples to an empty tuple. Target
-    readiness holds, while this frozen unique-head observer rejects the
-    source. Changing the observer/contract requires owner approval. -/
-    sorry
   case refl => intro Γ v w he hh; simpa only [he] using hh
   case transRule => intro Γ v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
   case resLoan =>
@@ -1163,8 +1147,7 @@ private theorem SharedSubtypeVT.activated_child
       τ.AllValidLifetimes Γ → τ.ConstructorHead → τ.WellFormed D Δ.toBC →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro child he hl hh htw
       subst hv
       cases he

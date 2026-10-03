@@ -97,7 +97,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros
     subst_vars
     simp only [varPayloads]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse =>
     intros
     subst_vars
     simp only [varPayloads]

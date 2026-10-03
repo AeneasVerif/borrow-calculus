@@ -120,8 +120,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}

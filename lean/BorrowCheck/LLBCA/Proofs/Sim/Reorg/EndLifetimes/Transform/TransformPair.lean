@@ -124,8 +124,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem List.set_lookup_cases
     {vs : List Value} {i j : Nat} {target component : Value}
@@ -719,8 +718,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.adt {Δ : TyVarCtx}

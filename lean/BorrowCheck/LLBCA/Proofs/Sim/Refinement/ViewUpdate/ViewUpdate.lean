@@ -299,11 +299,6 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
-  | ifThenElseElim hv hi ho ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1
-        (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
   | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
@@ -612,11 +607,6 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     induction hrel generalizing pre ρ root P k π with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases htarget.trans ht
-    | ifThenElseElim hv hi ho ih =>
-        subst hv
-        exact ih hwf hcap hroot
-          (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1
-          (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
     | cons hv ht hlenτ hc hlen hfields ih =>
         subst hv
         cases htarget.trans ht

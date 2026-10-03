@@ -949,14 +949,6 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv
       | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
       | fieldTuple hv | fieldCons hv => cases hv
-  | ifThenElseElim hv hs ht ih =>
-      subst hv
-      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih hwf _ hσ₀ (pre ++ [PathElem.ifThenElse]) _ hal.1 halσ
-          (hread.append (Read.ifThenElse rfl rfl (Read.base rfl rfl)))
-          (hzr.elem (Read.ifThenElse rfl rfl (Read.base rfl rfl)) rfl)
-          hacc hs
-      exact ⟨v_a, π', .ifThenElse rfl hpe, hrel, hal_a⟩
   }
   }
 

@@ -1066,10 +1066,6 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
       exact .ifThenElseFalse rfl ht hBC (ih hr hw.1)
-  | ifThenElseElim hv hs hBC ih =>
-      rw [hv] at hrel
-      obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
-      exact .ifThenElseElim rfl (ih hr hw.1) hBC
 
 /-- Symbolic initial-view preparation preserves identity and the entire
     concrete literal, including its transparency bit. -/

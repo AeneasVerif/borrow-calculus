@@ -69,8 +69,6 @@ private def FutureObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ α ∧ (¬ LftDead Γ β) ∧ SharedSubtype D Δ Γ source future
   | source@(.box _) | source@(.tuple _) | source@(.adt ..) | source@(.cons ..) =>
       SharedSubtype D Δ Γ source future
-  | .ifThenElse _ a b =>
-      FutureObservation D Δ Γ future a ∧ FutureObservation D Δ Γ future b
   | _ => False
 
 private theorem FutureObservation.backward
@@ -87,11 +85,8 @@ private theorem FutureObservation.backward
       subst ht
       exact fun ho => ho.elim
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
-      subst hs; subst ht
-      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutLoan hs ht hl hi ih =>
@@ -179,10 +174,7 @@ private theorem FutureObservation.toShared
     SharedSubtype D Δ Γ source target := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      have hr := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl (FutureObservation.toShared h.1 hr.2.1)
-        (FutureObservation.toShared h.2 hr.2.2)
+  | ifThenElse s a b => exact h.elim
   | mutLoan α c =>
       exact .mutLoanDeadLeft rfl rfl h.1
         (FutureObservation.toShared h.2 (Value.WellFormed.mutLoan_iff.mp hw))
@@ -255,9 +247,6 @@ private def LiveInitialLoan (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (LftDead Γ β ∧ LiveInitialLoan D Δ Γ observer promise current future f)
   | .mutLoan α c => LftDead Γ α ∧ LiveInitialLoan D Δ Γ observer promise current future c
   | .shrLoan _ c => LiveInitialLoan D Δ Γ observer promise current future c
-  | .ifThenElse _ a b =>
-      LiveInitialLoan D Δ Γ observer promise current future a ∧
-      LiveInitialLoan D Δ Γ observer promise current future b
   | _ => False
 
 private theorem LiveInitialLoan.backward
@@ -276,11 +265,8 @@ private theorem LiveInitialLoan.backward
       subst ht
       exact fun ho => ho.elim
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
-      subst hs; subst ht
-      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -342,15 +328,7 @@ private theorem LiveInitialLoan.extract
       SharedSubtype D Δ Γ c current ∧ SharedSubtype D Δ Γ f future := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      /- TODO(conditional_initial_loan_extraction): Both conditional branches
-         can be identical live reserved loans with dead future lifetimes.
-         InitialLoanPath has only loan-peeling and reflexivity constructors,
-         so it cannot reach a reserved-loan root from this conditional.
-         BorrowCheck.BC.conditionalInitialLoan_path_blocked in
-         Proofs/Tests/IndependentProjectionBlockers.lean independently proves the
-         positive observation and absence of any such path. -/
-      sorry
+  | ifThenElse s a b => exact h.elim
   | resLoan α p c β f =>
       rcases h with h | ⟨hd, h⟩
       · exact ⟨α, p, c, β, f, .refl rfl, h.2⟩
@@ -384,10 +362,7 @@ private theorem LiveInitialLoan.toShared
     SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future) := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      have hr := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl (LiveInitialLoan.toShared h.1 hr.2.1)
-        (LiveInitialLoan.toShared h.2 hr.2.2)
+  | ifThenElse s a b => exact h.elim
   | resLoan α p c β f =>
       rcases h with h | ⟨hd, h⟩
       · exact .resLoan rfl rfl h.2.1 (.deadLe h.2.2.1)

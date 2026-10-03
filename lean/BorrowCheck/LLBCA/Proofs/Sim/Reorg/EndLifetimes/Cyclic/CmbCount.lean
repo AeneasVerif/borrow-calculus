@@ -128,7 +128,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     intros
     subst_vars
     exact Nat.le_refl _
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse =>
     intros
     subst_vars
     simp only [Value.cmbCount]

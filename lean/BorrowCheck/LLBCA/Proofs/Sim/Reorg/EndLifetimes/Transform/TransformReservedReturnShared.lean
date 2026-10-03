@@ -21,8 +21,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro he hΓ
       cases hv
       cases he
@@ -136,8 +135,7 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => exact hviews σ hσ
     | true => exact .fakeMutLoanSkip rfl (hviews σ hσ)
   induction h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv =>
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro he hΓ
       cases hv
       cases he

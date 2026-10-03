@@ -326,14 +326,6 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
         quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'_1$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [SharedSubtype-IfThenElse-Elim],
-      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau'$)
-        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'$)$,
-      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
-        $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
@@ -610,17 +602,23 @@ p1 = &**p0;
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Subtype-IfThenElse-Elim],
-      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'$)$,
-      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
-        $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
-    ) $),
 ),
   caption: [Subtyping rules (definition)],
 )
+
+#info[
+We used to have the following rule, which eliminates a conditional type, together
+with a similar shared-subtyping rule (`SharedSubtype-IfThenElse-Elim`):
+$ #nrule(
+  name: [Subtype-IfThenElse-Elim],
+  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'$)
+    quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'$)$,
+  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+    $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
+) $
+We dropped both rules: they are not necessary in practice, and they made the
+simulation proofs significantly more complex for technical reasons.
+]
 
 #info[
 Some of the rules that introduce dead borrows on the right

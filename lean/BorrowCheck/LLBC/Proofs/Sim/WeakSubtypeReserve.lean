@@ -62,11 +62,6 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst source; subst target
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .ifThenElse rfl rfl ih ho
-  case ifThenElseElim =>
-    intro Α Λ source v v' s b τ hs hi ho ih
-    subst source
-    simp only [Value.loanSet, Value.loans] at ih ⊢
-    exact .ifThenElseElim rfl ih ho
   case refl =>
     intro Α Λ v w he
     exact .refl he

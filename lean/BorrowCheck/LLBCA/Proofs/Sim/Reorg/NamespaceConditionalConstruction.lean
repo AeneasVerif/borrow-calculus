@@ -77,9 +77,6 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | ifThenElse hs ht hi hj ihi ihj =>
       subst hs; subst ht
       exact ⟨ihi hw.1, ihj hw.2⟩
-  | ifThenElseElim hs hi hj ihi ihj =>
-      subst hs
-      exact ⟨ihi hw, ihj hw⟩
   | covariant | contravariant | invariant => trivial
 
 private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -98,7 +95,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | cyclicResBorrow hs | activatedResBorrow hs | activatedResBorrowSkip hs
   | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
-  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | ifThenElseElim hs =>
+  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs =>
       cases hs
   | resBorrowDeadRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht =>
@@ -185,12 +182,6 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
         (hread.append (.shrLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
       exact ⟨vis, transparent, π', .enterSharedLoan rfl (by decide) hp⟩
-  | ifThenElseElim hs hi hj ih =>
-      subst hs
-      intro π
-      obtain ⟨vis, transparent, π', hp⟩ := ih heq hwf
-        (hread.append (.ifThenElse rfl rfl (.base rfl rfl))) (π ++ [PathElem.ifThenElse])
-      exact ⟨vis, transparent, π', .ifThenElse rfl hp⟩
   | mutLoan hs hl hm hi | virtualMutLoan hs hl hm hi =>
       subst hs
       subst heq

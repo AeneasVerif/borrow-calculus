@@ -206,9 +206,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case ifThenElse =>
     intro Α Λ' source target v v' s b τ τ' hsource htarget hsub hτ ih Λ hΛ
     exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
-  case ifThenElseElim =>
-    intro Α Λ' source v v' s b τ hsource hsub hτ ih Λ hΛ
-    exact .ifThenElseElim hsource (ih Λ hΛ) hτ
   case lit => intros; trivial
   case resLoan =>
     intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'

@@ -369,10 +369,6 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
   | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
       cases htarget.trans ht
-  | ifThenElseElim hv hs ht ih =>
-      subst hv
-      exact ih hwf hpl.enter_output_ifThenElse hal.1 hβlive
-        (hzr.elem (.ifThenElse rfl rfl (.base rfl rfl)) rfl) htarget
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

@@ -37,7 +37,7 @@ theorem SubtypeTF.normalize_observation
       rw [ho.accessHead_eq]
       exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
   | literalValue hs ht | symbolicElim hs ht | symbolicSubtype hs ht hi
-  | ifThenElse hs ht h₀ h₁ | ifThenElseElim hs h₀ h₁ | symbolicLeft hs hi =>
+  | ifThenElse hs ht h₀ h₁ | symbolicLeft hs hi =>
       subst hs
       exact ⟨.refl rfl, original, .refl rfl⟩
   | mutBorrow hs ht ha hp hc | shrBorrow hs ht ha hc | box hs ht hc

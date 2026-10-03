@@ -81,10 +81,6 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     exact ⟨hinnerWf, (ht.wellFormed_iff hD).mp hwf.2.1,
       (hwf.2.2.subtype hD hinner hwf.1 hinnerWf).compat
         (ht.toCompat hD hwf.2.1)⟩
-  case ifThenElseElim =>
-    intro Α Λ source v v' s b τ hv hinner ht ih hwf
-    subst source
-    exact ih hwf.1
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hsubInner ih hwf

@@ -442,12 +442,6 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       rw [ho₀, ho₁]
       have hr := Value.WellFormed.ifThenElse_iff.mp hw
       exact .ifThenElse rfl rfl (ih₀ hctx hr.2.1 ha₀ hb₀) (ih₁ hctx hr.2.2 ha₁ hb₁)
-  | ifThenElseElim he hs₀ hs₁ ih₀ ih₁ =>
-      subst he
-      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := h₀.ifThenElse_inv
-      rw [ho]
-      have hr := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl (ih₀ hctx hr.2.1 ha₀ h₁) (ih₁ hctx hr.2.2 ha₁ h₁)
   | resLoan he₀ he₁ hα hβ hpc hc hf ihc ihf =>
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
@@ -836,7 +830,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
     ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1
     ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1
@@ -866,13 +860,6 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       rw [ho₀, ho₁]
       have hr := Value.WellFormed.ifThenElse_iff.mp hw
       exact .ifThenElse rfl rfl (ih₀ hctx hr.2.1 ha₀ hb₀) (ih₁ hctx hr.2.2 ha₁ hb₁)
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
-      subst he
-      obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := h₀.ifThenElse_inv
-      rw [ho]
-      have hr := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl (ih₀ hctx hr.2.1 ha₀ h₁) (ih₁ hctx hr.2.2 ha₁ h₁)
   case symbolic =>
       intros; rename_i he Γ' σ₀ σ₁ hctx hw hend heq
       subst he; subst heq
@@ -1511,7 +1498,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1520,7 +1507,6 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case fSymbolic =>
       intros; rename_i he Γ' out hctx hw hend
       subst he

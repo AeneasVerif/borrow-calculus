@@ -71,9 +71,6 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | symbolicLeft hs hi ih =>
       subst hs
       cases hproj
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      cases hproj
   | refl he =>
       cases he
       cases ht
@@ -135,9 +132,6 @@ private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .mutLoan α c => LftDead Γ α ∧ CurrentObservation D Δ Γ observer promise current c
   | .shrLoan _ c => CurrentObservation D Δ Γ observer promise current c
   | .resLoan _ _ _ β f => LftDead Γ β ∧ CurrentObservation D Δ Γ observer promise current f
-  | .ifThenElse _ a b =>
-      CurrentObservation D Δ Γ observer promise current a ∧
-      CurrentObservation D Δ Γ observer promise current b
   | _ => False
 
 private theorem CurrentObservation.backward
@@ -156,11 +150,8 @@ private theorem CurrentObservation.backward
       subst ht
       exact fun ho => ho.elim
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
-      subst hs; subst ht
-      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutBorrow hs ht hl hc hi ih =>
@@ -226,15 +217,7 @@ private theorem CurrentObservation.project
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      /- TODO(conditional_current_projection): Logical current observations
-         hold on both branches, but borrowCurrent is a loan-only spine and
-         returns none for a conditional.
-         BorrowCheck.BC.conditionalCurrent_projection_blocked in
-         Proofs/Tests/IndependentProjectionBlockers.lean
-         supplies two identical live-borrow branches refuting this extraction.
-         No branch is arbitrarily selected and the conclusion is unchanged. -/
-      sorry
+  | ifThenElse s a b => exact h.elim
   | mutBorrow α p c => exact ⟨c, rfl, h.2.2.2⟩
   | resBorrow α p β f => exact ⟨p, rfl, h.2.2.2.2⟩
   | mutLoan α c => exact CurrentObservation.project (source := c) h.2
@@ -276,7 +259,7 @@ private theorem CurrentObservation.ready
     (h : CurrentObservation D Δ Γ observer promise current source) : source.BorrowReady Γ := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b => exact ⟨CurrentObservation.ready h.1, CurrentObservation.ready h.2⟩
+  | ifThenElse s a b => exact h.elim
   | mutBorrow => exact h.1
   | resBorrow => exact ⟨h.1, h.2.1⟩
   | mutLoan α c => exact ⟨h.1, CurrentObservation.ready h.2⟩

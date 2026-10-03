@@ -132,11 +132,6 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     subst_vars
     rw [constructorTag] at hn ⊢
     exact ihl hD (BC.Value.WellFormed.ifThenElse_iff.mp hsrc).2.1 n hn
-  case ifThenElseElim =>
-    intro Γ v w left right s hv hl hr ihl ihr hD hsrc n hn
-    subst_vars
-    rw [constructorTag]
-    exact ihl hD (BC.Value.WellFormed.ifThenElse_iff.mp hsrc).2.1 n hn
   case covariant | contravariant | invariant =>
     intros
     trivial
@@ -167,7 +162,7 @@ private theorem SharedSubtypeVT.cons_transparent
     (hc : v.consTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ child (.cons T c τs fields) := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
@@ -199,8 +194,7 @@ private theorem SharedSubtypeVT.cml_cons_future
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.cons T c τs' fields) := by
   cases h with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs => cases hv; exact ⟨_, hm, hs.mutLoan_cons_inv.2⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
@@ -219,7 +213,6 @@ private theorem SharedSubtypeVT.conditional_cons
     (h : SharedSubtypeVT D Δ Γ (.ifThenElse s b child other) (.cons T c ts fields)) :
     SharedSubtypeVT D Δ Γ child (.cons T c ts fields) := by
   cases h with
-  | ifThenElseElim hv hi ho => cases hv; exact hi
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht
   | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
   | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
@@ -245,16 +238,11 @@ theorem SharedSubtypeVT.cons_index_eq
   cases h with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases ht
-  | ifThenElseElim hv hi ho =>
-      subst v
-      exact hi.cons_index_eq hΩ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
-        h'.conditional_cons
   | cons hv ht hlenτ hh hlen hs =>
       subst v
       cases ht
       cases h' with
-      | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-      | ifThenElseElim hv => cases hv
+      | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
       | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; rfl
       | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
       | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip

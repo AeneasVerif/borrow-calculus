@@ -203,7 +203,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -215,10 +215,6 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hkill hc
       subst he₀; subst he₁
       exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
-  case ifThenElseElim =>
-      intros; rename_i he h₀ h₁ ih₀ ih₁ hkill hc
-      subst he
-      exact ⟨ih₀ hkill hc, ih₁ hkill hc⟩
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>
@@ -350,7 +346,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
@@ -359,10 +355,6 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hkill hc
       subst he₀; subst he₁
       exact ⟨ih₀ hkill hc.1, ih₁ hkill hc.2⟩
-  case ifThenElseElim =>
-      intros; rename_i he h₀ h₁ ih₀ ih₁ hkill hc
-      subst he
-      exact ⟨ih₀ hkill hc, ih₁ hkill hc⟩
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁

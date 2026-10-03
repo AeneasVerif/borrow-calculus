@@ -50,7 +50,7 @@ private theorem sealedSafe_subtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   case transRule =>
     intro Α Λ v w mid hs ht ihs iht hv
     exact iht (ihs hv)
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | ifThenElseElim =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
     intros
     subst_vars
     simp only [sealedSafe] at *

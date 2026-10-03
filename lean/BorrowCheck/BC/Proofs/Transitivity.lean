@@ -142,7 +142,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -156,11 +156,6 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       rw [Value.WellFormed.ifThenElse_iff] at hw
       have hparts := hb.ifThenElse_inv
       exact .ifThenElse rfl (ih₀ hw.2.1 hΓ hΑ hparts.1) (ih₁ hw.2.2 hΓ hΑ hparts.2)
-  case ifThenElseElim =>
-      intros; rename_i he₀ hs₀ hs₁ ih₀ ih₁ hw Γ' Α' ins hΓ hΑ hb
-      subst he₀
-      rw [Value.WellFormed.ifThenElse_iff] at hw
-      exact .ifThenElse rfl (ih₀ hw.2.1 hΓ hΑ hb) (ih₁ hw.2.2 hΓ hΑ hb)
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>

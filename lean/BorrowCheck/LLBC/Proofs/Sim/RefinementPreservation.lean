@@ -217,11 +217,6 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     subst source; subst target
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
-  case ifThenElseElim =>
-    intro Α Λ source v v' s b τ hv hs ht ih h
-    subst source
-    simp only [Value.CyclicBaseShape] at h
-    exact ih h
   case refl => intro Α Λ v v' he h; subst v'; exact h
   case transRule => intro Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
   case resBorrow =>

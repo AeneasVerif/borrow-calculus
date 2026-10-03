@@ -92,17 +92,6 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
             (hcOther.wellFormed_iff hD).mp hw.2.1,
             (hc.wellFormed_iff hD).mp hw.1.toBC⟩)
       simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
-  | @ifThenElseElim Γ source child other target s b hv hi ho ih =>
-      subst hv
-      have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
-      cases b with
-      | false =>
-          simp only [Value.toBC, Bool.false_eq_true, if_false]
-          exact .ifThenElse rfl hcOther hc
-      | true =>
-          simp only [Value.toBC, if_true]
-          exact .ifThenElse rfl hc hcOther
   | var hv ht hc =>
       subst hv; subst ht
       simp only [Value.toBC]

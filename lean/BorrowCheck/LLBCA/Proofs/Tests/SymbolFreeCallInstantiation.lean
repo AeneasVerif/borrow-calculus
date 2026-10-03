@@ -61,9 +61,11 @@ theorem nested_call_type_instantiation_symbolFree
   rw [hw.symbols_layoutSubst]
   simp only [BC.Value.symbols, List.foldl_cons, List.foldl_nil, Finset.union_empty]
 
+/-- A symbol-free instantiation `X ↦ ⊥ bool` still admits a payload whose hidden
+    conditional guard is a symbol: the conditional is forgotten into the bottom. -/
 theorem symbolFree_concretization_does_not_forbid_hidden_payload_guards
     (D : BC.DeclCtx) (Γ : BC.LftCtx) (s : SymbolId) :
-    let Δ : TyVarCtx := ⟨fun _ => some (.lit .bool), ∅⟩
+    let Δ : TyVarCtx := ⟨fun _ => some (.bot (.lit .bool)), ∅⟩
     TyVarCtx.WellFormed D Δ Γ ∧
     (Value.var "X" (.ifThenElse s true (.lit none ⟨false, .bool true⟩)
       (.lit .bool))).WellFormed D Δ Γ ∅ ∧
@@ -91,14 +93,13 @@ theorem symbolFree_concretization_does_not_forbid_hidden_payload_guards
     · intro name hf
       cases hf
   refine ⟨hΔ, ?_, ?_⟩
-  · refine ⟨.lit .bool, rfl, ?_, ?_, ?_, ?_, fun h => h.elim⟩
+  · refine ⟨.bot (.lit .bool), rfl, ?_, ?_, ?_, ?_, fun h => h.elim⟩
     · refine ⟨trivial, ?_, .refl ?_⟩
       · simp only [BC.Value.WellFormed]
       · simp only [Value.toBC, Literal.toBC, BC.Literal.Val.ty]
     · simp only [HasType, Value.toBC, Literal.toBC, BC.Literal.Val.ty, ite_true]
-      apply BC.Subtype.ifThenElseElim rfl
-      · exact .refl rfl
-      · exact .refl rfl
+      exact .bot rfl rfl (.ifThenElse rfl (.lit rfl) (.lit rfl))
+        (BC.Compat.symm (.ifThenElse rfl (.refl rfl) (.refl rfl)))
     · simp [Value.Frozen, BCValueAllFrozenDeep]
     · simp only [BC.Value.WellFormed]
   · simp only [Value.symbols, BC.Value.symbols, Finset.union_empty, Finset.mem_singleton]

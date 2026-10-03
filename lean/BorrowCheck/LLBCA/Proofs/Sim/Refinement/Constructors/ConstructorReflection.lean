@@ -238,11 +238,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
-          subst v
-          have hh := himage.observed_head ho hl
-          cases b with
-          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -307,11 +302,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
-          subst v
-          have hh := himage.observed_head ho hl
-          cases b with
-          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -364,11 +354,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
-          subst v
-          have hh := himage.observed_head ho hl
-          cases b with
-          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -435,11 +420,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
-          subst v
-          have hh := himage.observed_head ho hl
-          cases b with
-          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -501,11 +481,6 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
-          subst v
-          have hh := himage.observed_head ho hl
-          cases b with
-          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -642,8 +617,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | cyclicResBorrow ℓ b₀ b future p ts =>
             have hnew : BC.SharedSubtype D Δ.toBC Γ p new := by
               cases hs with
-              | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he
-              | ifThenElseElim he => cases he
+              | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
               | resBorrowDeadRight ht hi =>
                   cases ht
                   exact hi.cyclicBorrow_live_current hD hw hl.2.1

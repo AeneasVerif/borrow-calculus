@@ -469,7 +469,7 @@ private theorem Forgettable.substDecl_endable_equiv
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
-    ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?forgetVar ?forgetBox ?forgetTuple ?forgetLit ?forgetMutBorrow ?forgetShrBorrow
     ?forgetMutLoan ?forgetShrLoan ?forgetResBorrow ?forgetResLoan
@@ -479,7 +479,6 @@ private theorem Forgettable.substDecl_endable_equiv
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case forgetSymbolic =>
       intros; rename_i he
       subst_vars

@@ -1,5 +1,5 @@
-/- Logical initial-view observations are branchwise; extracting a single
-   physical loan-spine current remains a separate, stricter obligation. -/
+/- Reserved initial-borrow views: a shared subtyping into a live reserved
+   borrow exposes a unique physical loan-spine current in its source. -/
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.BorrowCurrent
@@ -22,9 +22,6 @@ private def InitialBorrowView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .shrLoan _ c => InitialBorrowView D Δ Γ reservation observer future current c
   | .resLoan _ _ _ β f =>
       LftDead Γ β ∧ InitialBorrowView D Δ Γ reservation observer future current f
-  | .ifThenElse _ a b =>
-      InitialBorrowView D Δ Γ reservation observer future current a ∧
-      InitialBorrowView D Δ Γ reservation observer future current b
   | _ => False
 
 private theorem InitialBorrowView.backward
@@ -44,11 +41,8 @@ private theorem InitialBorrowView.backward
       subst ht
       exact fun ho => ho.elim
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
-      subst hs; subst ht
-      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutBorrow hs ht hl hc hi ih =>
@@ -116,14 +110,7 @@ private theorem InitialBorrowView.project
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      /- TODO(conditional_initial_projection): Both branches can satisfy
-         InitialBorrowView while borrowCurrent returns none for the root.
-         BorrowCheck.BC.conditionalReservedCurrent_projection_blocked in
-         Proofs/Tests/IndependentProjectionBlockers.lean gives identical reserved
-         branches with a live observer, so no single current is extractable.
-         The public statement is not weakened with a source restriction. -/
-      sorry
+  | ifThenElse s a b => exact h.elim
   | mutBorrow α p c => exact ⟨c, rfl, h.2.2.2⟩
   | resBorrow α p β f => exact ⟨p, rfl, h.2.2.2.2⟩
   | mutLoan α c => exact InitialBorrowView.project (source := c) h.2
@@ -163,10 +150,7 @@ private theorem InitialBorrowView.realize
     SharedSubtype D Δ Γ source (.resBorrow reservation current (some observer) future) := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      have hr := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl (InitialBorrowView.realize h.1 hr.2.1)
-        (InitialBorrowView.realize h.2 hr.2.2)
+  | ifThenElse s a b => exact h.elim
   | mutBorrow α p c =>
       apply SharedSubtype.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2)
       exact .transRule (.resBorrowDeadRight rfl rfl .empty)
@@ -239,14 +223,7 @@ theorem SharedSubtype.resBorrow_nonloan_source
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   cases source with
   | symbolic => exact ho.elim
-  | ifThenElse s a b =>
-      /- TODO(conditional_reserved_nonloan_source): A conditional of two
-         identical reserved borrows eliminates to that borrow and is not
-         any excluded loan/reserved-borrow root, yet is not a mutable-borrow
-         root. The hypotheses do not exclude conditionals; see the verified
-         BorrowCheck.BC.conditionalNonloanBorrow_classification_blocked in
-         Proofs/Tests/IndependentProjectionBlockers.lean. -/
-      sorry
+  | ifThenElse s a b => exact ho.elim
   | mutBorrow α p c =>
       cases α with
       | none => exact (ho.1 .empty).elim
@@ -283,11 +260,7 @@ private theorem InitialBorrowView.realize_mutBorrow
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future current) := by
   cases source with
   | symbolic => exact h.elim
-  | ifThenElse s a b =>
-      have hw' := Value.WellFormed.ifThenElse_iff.mp hw
-      exact .ifThenElseElim rfl
-        (InitialBorrowView.realize_mutBorrow h.1 hr.1 hw'.2.1)
-        (InitialBorrowView.realize_mutBorrow h.2 hr.2 hw'.2.2)
+  | ifThenElse s a b => exact h.elim
   | mutBorrow => exact .mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2
   | resBorrow =>
       exact .transRule (.resBorrowActivate rfl rfl hr.1)

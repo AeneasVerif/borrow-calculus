@@ -122,13 +122,11 @@ private theorem PlaceEval.snapshot_constructor_aux
   | ifThenElse hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst hv
-      /- The actual payload may expose constructor `c`, but cyclic snapshots
-         preserve the conditional's other BC branch. Lifting the payload's
-         constructor observation needs a shared-subtype derivation from that
-         unchanged branch to the same constructor, not just to the abstract
-         ADT supplied by `hs`. No such branch-constructor premise is available
-         here; the namespace-independent observation contract is retained. -/
-      sorry
+      have hh' := sharedAdtHead_back hs (by simp only [sharedAdtHead])
+      simp only [Value.toBC] at hh'
+      split at hh'
+      · simp only [sharedAdtHead, Bool.false_eq_true] at hh'
+      · simp only [sharedAdtHead, Bool.false_eq_true] at hh'
   | @enterReservedLoan pre endPath source child out res vis ℓ α₀ β₀ α β p f ts P k
       hv hcap hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs

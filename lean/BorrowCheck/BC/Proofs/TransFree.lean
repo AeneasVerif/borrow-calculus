@@ -84,10 +84,6 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
       SubtypeTF D Δ Γ Α τ₀ τ'₀ → SubtypeTF D Δ Γ Α τ₁ τ'₁ →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | ifThenElseElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ' τ₀ τ₁ : Value} {s : SymbolId},
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      SubtypeTF D Δ Γ Α τ₀ τ' → SubtypeTF D Δ Γ Α τ₁ τ' →
-      SubtypeTF D Δ Γ Α v₀ τ'
   /-- Focus symbolic elimination at the literal annotation of the source. -/
   | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}
       {s : SymbolId} {τ_lit : Literal.Ty},
@@ -372,10 +368,6 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
       SubtypeTFHeight D Δ n Γ Α τ₀ τ'₀ → SubtypeTFHeight D Δ n Γ Α τ₁ τ'₁ →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
-  | ifThenElseElim {n Γ Α v₀ τ' τ₀ τ₁ s} :
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      SubtypeTFHeight D Δ n Γ Α τ₀ τ' → SubtypeTFHeight D Δ n Γ Α τ₁ τ' →
-      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ τ'
   | symbolicLeft {n Γ Α v w s τ_lit} :
       v = .symbolic s τ_lit →
       SubtypeTFHeight D Δ n Γ Α (.lit τ_lit) w →
@@ -549,7 +541,7 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => Subtype D Δ Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => SubtypeV D Δ Γ q τ τ')
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -589,9 +581,6 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
       exact .ifThenElse he₀ he₁ ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁
-      exact .ifThenElseElim he ih₀ ih₁
   case symbolicLeft =>
       intros; rename_i he hs ih
       exact .transRule (.symbolicElim he rfl) ih
@@ -684,7 +673,7 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeTF D Δ Γ' Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeVTF D Δ Γ' q τ τ')
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -718,9 +707,6 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Γ' hΓ
       exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁ Γ' hΓ
-      exact .ifThenElseElim he (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
   case symbolicLeft =>
       intros; rename_i he hs ih Γ' hΓ
       exact .symbolicLeft he (ih Γ' hΓ)
@@ -902,7 +888,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α v₀ v₁ _ =>
       ∀ Α' : LftSet, AlphaRetarget Γ Α Α' → SubtypeTF D Δ Γ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -936,9 +922,6 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Α' hΑ
       exact .ifThenElse he₀ he₁ (ih₀ Α' hΑ) (ih₁ Α' hΑ)
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁ Α' hΑ
-      exact .ifThenElseElim he (ih₀ Α' hΑ) (ih₁ Α' hΑ)
   case symbolicLeft =>
       intros; rename_i he hs ih Α' hΑ
       exact .symbolicLeft he (ih Α' hΑ)
@@ -1039,7 +1022,7 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   refine SubtypeTFHeight.rec
     (motive_1 := fun _ Γ Α v w _ => SubtypeTF D Δ Γ Α v w)
     (motive_2 := fun _ Γ p v w _ => SubtypeVTF D Δ Γ p v w)
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -1073,9 +1056,6 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
       exact .ifThenElse he₀ he₁ ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁
-      exact .ifThenElseElim he ih₀ ih₁
   case symbolicLeft =>
       intros; rename_i he hs ih
       exact .symbolicLeft he ih
@@ -1162,7 +1142,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
         SubtypeTFHeight D Δ m Γ' Α' v w)
     (motive_2 := fun n Γ p v w _ =>
       ∀ {m Γ'}, n ≤ m → Ctx.Le Γ Γ' → SubtypeVTFHeight D Δ m Γ' p v w)
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -1216,10 +1196,6 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .ifThenElse he₀ he₁ (ih₀ (by omega) hΓ hΑ) (ih₁ (by omega) hΓ hΑ)
-  case ifThenElseElim =>
-    intros; rename_i he hs₀ hs₁ ih₀ ih₁ m Γ' Α' hn hΓ hΑ
-    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .ifThenElseElim he (ih₀ (by omega) hΓ hΑ) (ih₁ (by omega) hΓ hΑ)
   case symbolicLeft =>
     intros; rename_i he hs ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1368,7 +1344,7 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v w _ => ∃ n, SubtypeTFHeight D Δ n Γ Α v w)
     (motive_2 := fun Γ p v w _ => ∃ n, SubtypeVTFHeight D Δ n Γ p v w)
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -1420,12 +1396,6 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨n₀, hn₀⟩ := ih₀
     obtain ⟨n₁, hn₁⟩ := ih₁
     exact ⟨max n₀ n₁ + 1, .ifThenElse he₀ he₁
-      (hn₀.widen (Nat.le_max_left ..)) (hn₁.widen (Nat.le_max_right ..))⟩
-  case ifThenElseElim =>
-    intros; rename_i he hs₀ hs₁ ih₀ ih₁
-    obtain ⟨n₀, hn₀⟩ := ih₀
-    obtain ⟨n₁, hn₁⟩ := ih₁
-    exact ⟨max n₀ n₁ + 1, .ifThenElseElim he
       (hn₀.widen (Nat.le_max_left ..)) (hn₁.widen (Nat.le_max_right ..))⟩
   case mutBorrow =>
     intros; rename_i he₀ he₁ hle _ _ ihp ihc
@@ -2476,7 +2446,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs τs) b) ∧
         (q.reverse ≤ p → a = f.substDecl T_d αs τs →
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs' τs') b))
-    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
@@ -2565,23 +2535,6 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
-  case ifThenElseElim =>
-      intro Γ' Α v w τ₀ τ₁ s he hs₀ hs₁ ih₀ ih₁ hΓ p f hf
-      have d : SubtypeTF D Δ Γ' Α v w := .ifThenElseElim he hs₀ hs₁
-      refine ⟨fun hp hw => .ifThenElseElim he
-          ((ih₀ hΓ hf).1 hp hw) ((ih₁ hΓ hf).1 hp hw),
-        fun hp hw => .ifThenElseElim he
-          ((ih₀ hΓ hf).2.1 hp hw) ((ih₁ hΓ hf).2.1 hp hw), ?_⟩
-      subst he
-      cases f with
-      | var a => exact (hdr.varTrans hΓ hf d).2.2
-      | symbolic s' l => exact hf.variance.staticHead.elim
-      | ifThenElse s' f₀ f₁ => exact hf.variance.staticHead.elim
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
-      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
-      | bot _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case resLoanLeft =>
       intro Γ' Α₀ v w α β τp τc τf he hpc₀ hcf₀ hguard hs ih hΓ p f hf
@@ -4126,12 +4079,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | resLoanLeft he hp hc hf g =>
           subst he
           exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
@@ -4169,12 +4116,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | resLoanLeft he hp hc hf g =>
           subst he
           exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
@@ -4212,12 +4153,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | resLoanLeft he hp hc hf g =>
           subst he
           exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
@@ -4261,12 +4196,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | resLoanLeft he hp hc hf g =>
           subst he
           exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
@@ -4308,59 +4237,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
-      | resLoanLeft he hp hc hf g =>
-          subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
-      | resBorrowLeft he hd g =>
-          subst he
-          have hr := Value.WellFormed.resBorrow_iff.mp hw
-          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
-      | mutLoanDeadLeft he₀ he hd g =>
-          subst he₀; subst he
-          exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
-      | shrLoanDeadLeft he₀ he hd g =>
-          subst he₀; subst he
-          exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
-      | shrLoanSubsumed he₀ he hm hl g =>
-          subst he₀; subst he
-          exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
-      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
-      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
-      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
-  | ifThenElseElim he h₀' h₁' =>
-      subst he
-      cases h₀ with
-      | refl he => subst he; exact hright.erase
-      | ifThenElse he₀ he g₀ g₁ =>
-          cases he
-          subst he₀
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ h₀' hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ h₁' hr.2.2 focus)
-      | symbolicLeft he g =>
-          subst he
-          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | resLoanLeft he hp hc hf g =>
           subst he
           exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
@@ -4398,12 +4274,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
@@ -4454,12 +4324,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
@@ -4508,12 +4372,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
@@ -4566,12 +4424,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
@@ -4627,12 +4479,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -4697,12 +4543,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -4761,12 +4601,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -4832,12 +4666,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -4901,12 +4729,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -4971,12 +4793,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5035,12 +4851,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5110,12 +4920,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5178,12 +4982,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5272,12 +5070,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | symbolicLeft he g =>
               subst he
               exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) true)
-          | ifThenElseElim he g₀ g₁ =>
-              subst he
-              have hr := Value.WellFormed.ifThenElse_iff.mp hw
-              exact .ifThenElseElim rfl
-                (SubtypeTFHeight.cut hD g₀ hright hr.2.1 true)
-                (SubtypeTFHeight.cut hD g₁ hright hr.2.2 true)
           | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
           | ifThenElse _ he => cases he
           | resLoan _ he _ _ _ _ _ => cases he
@@ -5360,12 +5152,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5429,12 +5215,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5500,12 +5280,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5602,12 +5376,6 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | ifThenElseElim he g₀ g₁ =>
-          subst he
-          have hr := Value.WellFormed.ifThenElse_iff.mp hw
-          exact .ifThenElseElim rfl
-            (SubtypeTFHeight.cut hD g₀ hright hr.2.1 focus)
-            (SubtypeTFHeight.cut hD g₁ hright hr.2.2 focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
@@ -5740,7 +5508,7 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -5755,11 +5523,6 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       subst he₀
       rw [Value.WellFormed.ifThenElse_iff] at hw
       exact .ifThenElse rfl he₁ (ih₀ hw.2.1) (ih₁ hw.2.2)
-  case ifThenElseElim =>
-      intros; rename_i he hs₀ hs₁ ih₀ ih₁ hw
-      subst he
-      rw [Value.WellFormed.ifThenElse_iff] at hw
-      exact .ifThenElseElim rfl (ih₀ hw.2.1) (ih₁ hw.2.2)
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>

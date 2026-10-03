@@ -688,6 +688,71 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- A physical conditional has no constructor-sensitive shared view with valid
+    lifetimes: its views are conditional types, bottoms, ended borrows, and loan
+    or reserved wrappers around such views. -/
+private theorem SharedSubtypeVT.conditional_not_constructorHead
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    ∀ {s b child other}, v = .ifThenElse s b child other →
+      τ.AllValidLifetimes Γ → ¬ τ.ConstructorHead := by
+  induction h with
+  | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
+      intro s b child other he hl hh
+      subst ht
+      simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | bot ht =>
+      intro s b child other he hl hh
+      subst ht
+      simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | @mutBorrowDeadRight _ _ _ α _ _ ht hd hc =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some α => exact hd.not_live hl.1
+  | @shrBorrowDeadRight _ _ _ α _ ht hd hc =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some α => exact hd.not_live hl.1
+  | @mutLoanRight _ _ _ α _ ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => exact ih he hl.2 hh
+      | some α => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | shrLoanRight ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      exact ih he hl.2 hh
+  | @resLoanDeadRight _ _ _ _ _ _ α β ht hd hpc hcf hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases β with
+      | none => exact ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh
+      | some β => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | @resBorrowDeadRight _ _ _ _ _ α β ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases β with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some β =>
+          exact ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩
+            (by simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead])
+  | lit hv | var hv | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
+  | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv | deadShrBorrowSkip hv
+  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
+  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resBorrow hv
+  | cyclicResBorrow hv | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv
+  | cyclicResLoan hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
+  | botBot hv | botEnter hv | shrLoanLeft hv | adt hv | cons hv | symbolicElim hv
+  | symbolicSubtype hv =>
+      intro s b child other he
+      rw [hv] at he
+      cases he
+
 private theorem SharedSubtypeVT.constructor_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
@@ -711,8 +776,6 @@ private theorem SharedSubtypeVT.constructor_source
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
-  | ifThenElseElim hv hi ho =>
-      exact (hconditional ⟨_, _, _, _, hv⟩).elim
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hf hlen hs
@@ -832,7 +895,7 @@ private theorem SharedSubtypeVT.box_components
     (h : SharedSubtypeVT D Δ Γ (.box v) (.box τ)) :
     SharedSubtypeVT D Δ Γ v τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | box hv ht hs => cases hv; cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
@@ -851,7 +914,7 @@ private theorem SharedSubtypeVT.mutBorrow_components
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ child τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | mutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
@@ -871,7 +934,7 @@ private theorem SharedSubtypeVT.cmb_components
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧ BC.SharedSubtype D Δ.toBC Γ current τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | cyclicMutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
@@ -896,7 +959,7 @@ private theorem SharedSubtypeVT.crb_components
     BC.LftGe Γ (some β₀) (some β) ∧ BC.Compat D future p ∧
       BC.SharedSubtype D Δ.toBC Γ promise τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases hv; cases ht
@@ -918,7 +981,7 @@ theorem SharedSubtypeVT.shrBorrow_components
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | shrBorrow hv ht hge hs => cases hv; cases ht; exact ⟨hge, hs⟩
   | shrBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
@@ -1033,12 +1096,20 @@ theorem SharedSubtypeVT.constructor_pullback
       BC.SharedSubtype D Δ.toBC Γ ζ target := by
   classical
   by_cases hconditional : ∃ s b child other, v = .ifThenElse s b child other
-  · /- Missing: simultaneous constructor refinement of the actual child and
-    stored alternative through a retained conditional initial. ConstructorRefines
-    fixes conditional initials by equality, while SharedSubtypeVT can eliminate
-    the runtime conditional. Reading its actual child does not refine the stored
-    alternative or supply SharedSubtype from the unchanged initial to target. -/
-    sorry
+  · obtain ⟨s, b, child, other, rfl⟩ := hconditional
+    by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
+    · exact ⟨initial, .refl D initial, hold, hready⟩
+    have hD := hwf.declsWf
+    have hchanged : target ≠ base := by
+      intro he
+      subst target
+      exact hready hbase
+    have hheadB := hctor.head_of_ne hchanged
+    have hwb := (hbase.wellFormed_iff hD).mp hw
+    have hlt := (hctor.initial_support hD hwb).1 Γ hlb
+    have hheadT :=
+      (hctor.sharedSubtype hD hwb).constructor_head hlt hlb hheadB
+    exact (hnew.conditional_not_constructorHead rfl hlt hheadT).elim
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
   have hD := hwf.declsWf
@@ -1152,8 +1223,6 @@ theorem SharedSubtypeVT.constructor_pullback
               cases hold with
               | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
               | ifThenElseFalse he ht => cases ht
-              | ifThenElseElim he hi ho =>
-                  exact (hconditional ⟨_, _, _, _, he⟩).elim
               | resLoan he hge hle hc hi hm hs =>
                   subst v
                   have hws := (hs.wellFormed_iff hD).mpr hw
@@ -1207,8 +1276,6 @@ theorem SharedSubtypeVT.constructor_pullback
             cases hold with
             | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
             | ifThenElseFalse he ht => cases ht
-            | ifThenElseElim he hi ho =>
-                exact (hconditional ⟨_, _, _, _, he⟩).elim
             | resBorrowDeadRight ht hi => cases ht; exact hi
             | resBorrow he ha hb hm hf hs =>
                 subst v

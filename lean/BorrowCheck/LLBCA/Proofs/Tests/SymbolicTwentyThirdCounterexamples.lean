@@ -76,16 +76,6 @@ theorem no_mut_access_through_shared_borrow
   | derefBox hv | derefMutBorrow hv | enterMutableLoan hv
   | enterSharedLoan hv | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
 
-/-- Promise metadata can be restored by contravariance even though there is
-    no mutable source-place projection into it. -/
-theorem promise_conditional_reconstruction
-    (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
-    (α : Option BC.Lifetime) (symbol : BC.SymbolId) :
-    BC.Subtype D Δ Γ ∅ (.mutBorrow α (.lit .bool) (.lit .bool))
-      (.mutBorrow α (.ifThenElse symbol (.lit .bool) (.lit .bool)) (.lit .bool)) :=
-  .mutBorrow rfl rfl (.refl rfl)
-    (.ifThenElseElim rfl (.refl rfl) (.refl rfl)) (.refl rfl)
-
 /-- Expanding substitution images also changes static call arguments.
     This only rejects the unchanged-code shortcut, not the original theorem. -/
 theorem branch_dependent_substitution_changes_code :

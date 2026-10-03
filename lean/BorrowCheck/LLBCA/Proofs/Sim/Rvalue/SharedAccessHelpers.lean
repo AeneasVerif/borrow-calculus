@@ -243,7 +243,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hw
       exact fun _ => hd
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
-  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv | ifThenElseElim hv =>
+  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv =>
       subst hv
       simp only [sharedAccessBlockedAux, false_implies]
   | covariant hs ih => trivial

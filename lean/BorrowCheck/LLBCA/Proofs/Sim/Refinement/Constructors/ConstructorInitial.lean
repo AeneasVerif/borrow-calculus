@@ -288,10 +288,6 @@ private theorem shared_constructorFieldsSource
       intros
       subst_vars
       contradiction
-  case ifThenElseElim =>
-      intros
-      subst_vars
-      contradiction
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -524,10 +520,6 @@ private theorem shared_constructorFields
       intros
       subst_vars
       exact ⟨none, rfl, fieldsBelow_none _⟩
-  case ifThenElseElim =>
-      intros
-      subst_vars
-      contradiction
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -817,14 +809,6 @@ theorem sharedAdtHead_back
       subst_vars
       rename_i hh
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
-  case ifThenElseElim =>
-      /- TODO(sharedAdtHead_back):
-         BorrowCheck.LLBCA.constructor_conditional_head_counterexample in
-         Proofs/Tests/SymbolicSimulationRefinementCounterexamples.lean
-         satisfies even declaration/source WF and gives an actual shared
-         elimination from a conditional of identical constructors to one
-         constructor. The fixed source classifier is false and target true. -/
-      sorry
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -905,7 +889,7 @@ theorem SharedSubtypeVT.adt_constructor
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_cons_index
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -928,7 +912,7 @@ private theorem SharedSubtypeVT.adt_cons_index
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_mutLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -948,7 +932,7 @@ private theorem SharedSubtypeVT.adt_mutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_shrLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -968,7 +952,7 @@ private theorem SharedSubtypeVT.adt_shrLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 /-- Pull a selected constructor back into any supported initial view of an
     actual ADT. The witness retains its own header arguments and loan wrappers.
@@ -1025,7 +1009,7 @@ theorem SharedSubtypeVT.constructor_initial
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
       | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
-      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
           simp_all only [reduceCtorEq]
   | adt U bs us =>
       have hshape := hs.toShape

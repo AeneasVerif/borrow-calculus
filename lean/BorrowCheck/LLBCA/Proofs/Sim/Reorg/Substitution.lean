@@ -505,10 +505,6 @@ private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       subst hs; subst ht
       simp only [BC.Value.substLifetimes]
       exact .ifThenElse rfl rfl ih₀ ih₁
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      simp only [BC.Value.substLifetimes]
-      exact .ifThenElseElim rfl ih₀ ih₁
   | resLoan hv hw ha hb hp hc hf ihc ihf =>
       subst_vars
       simp only [BC.Value.substLifetimes]
@@ -708,7 +704,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?fsymbolic ?fifThenElse h
@@ -736,12 +732,6 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       subst hs; subst ht
       simp only [BC.Value.substLifetimes]
       exact .ifThenElse rfl rfl ih₀ ih₁
-  case ifThenElseElim =>
-      intros
-      rename_i hs h₀ h₁ ih₀ ih₁ hcompat
-      subst hs
-      simp only [BC.Value.substLifetimes]
-      exact .ifThenElseElim rfl ih₀ ih₁
   case fsymbolic =>
       intros
       rename_i hs hcompat
@@ -1132,11 +1122,11 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?fsymbolic ?fifThenElse h
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | ifThenElseElim =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
       intros; trivial
   case fsymbolic =>
       intros
@@ -1314,7 +1304,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (motive_2 := fun Α inside v _ =>
       Forgettable D Δ (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ))
         inside (v.substLifetimes σ))
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | ifThenElseElim =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
     intros; trivial
   case ifThenElse =>
     intro Α inside source child s b τ hv hc ht ih
@@ -2535,10 +2525,6 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
       exact .ifThenElseFalse rfl rfl (BC.SharedSubtype.substLifetimes σ ha) ih
-  | ifThenElseElim hv hc ha ih =>
-      subst hv
-      simp only [Value.substLifetimes]
-      exact .ifThenElseElim rfl ih (BC.SharedSubtype.substLifetimes σ ha)
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       simp only [Value.substLifetimes]

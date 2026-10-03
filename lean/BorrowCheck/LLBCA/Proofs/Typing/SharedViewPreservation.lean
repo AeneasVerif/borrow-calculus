@@ -6,8 +6,9 @@
   shared view along a `Subtype` step, via the structural core
   `SharedSubtypeVT.subtype_structural` and the stored-view chain
   `SharedSubtypeVT.chain_from_stored_view`.
-  The structural core remains admitted at conditional elimination, which loses
-  a retained conditional shared view. The stored-view chain is conditional.
+  The structural core remains admitted: its statement is refuted by
+  `Subtype-IfThenElse`, whose BC premise may forget the stored alternative
+  (Tests/ConditionalSharedViewBoundary.lean). The stored-view chain is conditional.
 
   Transport of plain well-formedness along the same `Subtype` step is a separate
   statement that needs none of the shared-subtyping theory; it lives in
@@ -212,7 +213,7 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
-  | ifThenElseTrue hv | ifThenElseFalse hv | ifThenElseElim hv =>
+  | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro α β p c f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -269,7 +270,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
-  | ifThenElseTrue hv | ifThenElseFalse hv | ifThenElseElim hv =>
+  | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro α β p f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -284,11 +285,16 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ := by
-  /- TODO(SharedSubtypeVT.subtype_structural): scalar metadata preservation is
-  repaired, but Subtype-IfThenElse-Elim removes the physical conditional while
-  SharedSubtypeVT has no conditional-right introduction from a literal.
-  Tests/ConditionalSharedViewBoundary.lean records the exact remaining case.
-  No guard-relative policy or stronger theorem premise is assumed. -/
+  /- TODO(SharedSubtypeVT.subtype_structural): the statement is false.
+  `Subtype-IfThenElse` relates the stored BC alternatives by ordinary BC
+  subtyping `τ ≤ τ'`, and BC `Subtype-Bot` may forget `τ` (`τ' = ⊥ τ`). A shared
+  view `IfThenElse-True`/`-False` of the source stores `τ ⊑ τ'₁`, and nothing
+  derives `⊥ τ ⊑ τ'₁`. `conditional_bot_sharedView_blocked` in
+  Tests/ConditionalSharedViewBoundary.lean verifies a well-formed instance
+  (`if s then 42 else bool` ≤ `if s then 42 else ⊥ bool`, view
+  `if s then bool else bool`) with `Γ = Γ' = Γwf` and empty `Α`, `Λ`.
+  Closing this needs an owner decision on the rule `Subtype-IfThenElse` (e.g. a
+  premise transporting shared views of the alternative) or on this statement. -/
   sorry
   /- Inactive structural proof retained for future repair.
   have key : ∀ {Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
@@ -2197,9 +2203,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
   exact key hΓwf hsub (sizeOf τ + 1) Γ' τ (by omega) hΓΓ' hWfΓ' hwf hshared
   -/
 
-/-- Shared-view preservation obligation, dependent on the conditional-elimination
-case of the structural core. The stored-view chain theorem above remains valid
-when its preservation steps are supplied. -/
+/-- Shared-view preservation obligation, dependent on the admitted (and, as
+stated, refuted) structural core; see `SharedSubtypeVT.subtype_structural`. The
+stored-view chain theorem above remains valid when its preservation steps are
+supplied. -/
 theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} {τ : BC.Value}

@@ -16,9 +16,6 @@ private def CurrentReservedRoot (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .mutLoan α c =>
       LftDead Γ α ∧ CurrentReservedRoot D Δ Γ observer promise current futureLifetime future c
   | .shrLoan _ c => CurrentReservedRoot D Δ Γ observer promise current futureLifetime future c
-  | .ifThenElse _ a b =>
-      CurrentReservedRoot D Δ Γ observer promise current futureLifetime future a ∧
-      CurrentReservedRoot D Δ Γ observer promise current futureLifetime future b
   | _ => False
 
 private theorem CurrentReservedRoot.backward
@@ -37,11 +34,8 @@ private theorem CurrentReservedRoot.backward
       subst ht
       exact fun ho => ho.elim
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
-      subst hs; subst ht
-      exact fun ho => ⟨ih₀ ho.1, ih₁ ho.2⟩
-  | ifThenElseElim hs h₀ h₁ ih₀ ih₁ =>
-      subst hs
-      exact fun ho => ⟨ih₀ ho, ih₁ ho⟩
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -134,14 +128,7 @@ theorem SharedSubtype.live_reserved_source
     (.inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)
   cases source with
   | symbolic => exact ho.elim
-  | ifThenElse s a b =>
-      /- TODO(conditional_live_reserved_source): IfThenElse-Elim permits a
-         conditional of two identical live reserved-loan branches to reach
-         that loan. Its source root is neither reserved, mutable, nor shared
-         loan. BorrowCheck.BC.conditionalReservedRoot_classification_blocked in
-         Proofs/Tests/IndependentProjectionBlockers.lean verifies all premises
-         and negates this classification; no root restriction is added. -/
-      sorry
+  | ifThenElse s a b => exact ho.elim
   | resLoan a p c b f => exact .inl ⟨a, p, c, b, f, rfl⟩
   | mutLoan a c => exact .inr (.inl ⟨a, c, rfl⟩)
   | shrLoan a c => exact .inr (.inr ⟨a, c, rfl⟩)

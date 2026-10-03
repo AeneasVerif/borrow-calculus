@@ -180,7 +180,6 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -251,7 +250,6 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -330,7 +328,6 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -410,7 +407,6 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -508,7 +504,6 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -601,7 +596,6 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
         | symbolicLeft he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
-        | ifThenElseElim he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he

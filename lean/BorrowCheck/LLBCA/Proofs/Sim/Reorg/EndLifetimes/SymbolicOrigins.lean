@@ -230,12 +230,6 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i ih
     simp only [Value.returnObservations]
     exact List.cons_subset_cons _ ih
-  case ifThenElseElim =>
-    intros; subst_vars
-    rename_i ih
-    simp only [Value.returnObservations]
-    intro a ha
-    exact List.mem_cons_of_mem _ (ih ha)
   case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan

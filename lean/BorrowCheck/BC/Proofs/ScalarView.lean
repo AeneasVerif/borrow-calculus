@@ -101,10 +101,6 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     subst ha
     subst hb
     exact ⟨ih₀ hs.1, ih₁ hs.2⟩
-  case ifThenElseElim =>
-    intro Γ a b s a₀ a₁ ha h₀ h₁ ih₀ ih₁ hs
-    subst ha
-    exact ih₀ hs.1
   case covariant | contravariant | invariant =>
     intros
     trivial

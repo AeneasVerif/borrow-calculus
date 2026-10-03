@@ -482,7 +482,7 @@ theorem SharedSubtype.substSymbols_of_compat
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h hw hw'
   case refl =>
     intro Γ v w he hw hw'
@@ -706,12 +706,6 @@ theorem SharedSubtype.substSymbols_of_compat
     simp only [Value.WellFormed] at hw hw'
     simp only [Value.substSymbols]
     exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1) (ih₁ hw.2.2 hw'.2.2)
-  case ifThenElseElim =>
-    intro Γ v w v₀ v₁ s he h₀ h₁ ih₀ ih₁ hw hw'
-    subst he
-    simp only [Value.WellFormed] at hw
-    simp only [Value.substSymbols]
-    exact .ifThenElseElim rfl (ih₀ hw.2.1 hw') (ih₁ hw.2.2 hw')
   case covariant =>
     intro Γ v w ht ih hw hw'
     exact .covariant (ih hw hw')
@@ -745,7 +739,7 @@ theorem Subtype.substSymbols_of_compat
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
     ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype
-    ?ifThenElse ?ifThenElseElim ?covariant ?contravariant ?invariant
+    ?ifThenElse ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan
     ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fSymbolic ?fIfThenElse
     h hw hw'
@@ -986,12 +980,6 @@ theorem Subtype.substSymbols_of_compat
     simp only [Value.WellFormed] at hw hw'
     simp only [Value.substSymbols]
     exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1) (ih₁ hw.2.2 hw'.2.2)
-  case ifThenElseElim =>
-    intro Γ Α v w v₀ v₁ s he h₀ h₁ ih₀ ih₁ hw hw'
-    subst he
-    simp only [Value.WellFormed] at hw
-    simp only [Value.substSymbols]
-    exact .ifThenElseElim rfl (ih₀ hw.2.1 hw') (ih₁ hw.2.2 hw')
   case covariant =>
     intro Γ v w ht ih hw hw'
     exact .covariant (ih hw hw')

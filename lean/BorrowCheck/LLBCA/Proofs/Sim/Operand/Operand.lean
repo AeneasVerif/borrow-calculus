@@ -1005,12 +1005,6 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
       | lit he | var he | shrBorrow he | tuple he | shrLoan he | symbolic he => cases he
     exact .ifThenElse rfl rfl
       (ih₀ hshape.1 hc.1 hf.1 Α') (ih₁ hshape.2 hc.2 hf.2 Α')
-  case ifThenElseElim =>
-    intro Γ Α v τ' τ₀ τ₁ s hs h₀ h₁ ih₀ ih₁ hshape hcopy hf Α'
-    subst hs
-    simp only [BCCopyShape] at hshape
-    exact .ifThenElseElim rfl
-      (ih₀ hshape.1 hcopy hf Α') (ih₁ hshape.2 hcopy hf Α')
   case resLoan =>
     intro Γ Α v₀ v₁ α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihp ihc ihf hshape hcopy hfrozen Α'
     subst hs
@@ -2275,8 +2269,7 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | activatedResLoanSkip hv | activatedResBorrowSkip hv | shrLoan hv | box hv
   | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
   | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
 
@@ -2344,13 +2337,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨Α, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
   have hviewWf := hrel.wellFormed hD hsourceWf
   cases hrel with
-  | ifThenElseElim hv hinner hother =>
-      subst hv
-      obtain ⟨out, hc, hto, hw⟩ := recurse hwf hclosed hacyc
-        (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
-        hal.1 hinner halτ hcp
-        (by apply Prod.Lex.left; simp; omega)
-      exact ⟨out, .ifThenElseSkip rfl hc, hto, hw⟩
   | ifThenElseTrue hv ht hinner hother =>
       subst hv
       subst ht

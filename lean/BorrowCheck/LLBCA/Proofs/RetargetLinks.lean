@@ -274,15 +274,6 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih hw.1).read hi
     exact ⟨.ifThenElse :: Q', vis', β, ts', .ifThenElse rfl rfl hr', hb, ha, ht⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih hw
-    constructor
-    intro Q vis ℓ α₀ α f ts hr
-    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
-    obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := (ih hw.1).read hi
-    exact ⟨Q', vis', β, ts', hr', hb, ha, ht⟩
   case ifThenElse => intros; trivial
   case resLoan =>
     intros
@@ -1139,14 +1130,6 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Q vis ℓ α₀ β f ts hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih hw.1).read hi
-    exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih hw
-    constructor
-    intro Q vis ℓ α₀ β f ts hr
-    obtain ⟨Q₀, vis₀, α, ts₀, hr₀, hb, ha, ht⟩ := (ih hw.1).read hr
     exact ⟨.ifThenElse :: Q₀, vis₀, α, ts₀, .ifThenElse rfl rfl hr₀, hb, ha, ht⟩
   case ifThenElse => intros; trivial
   case resLoan =>
@@ -2035,15 +2018,6 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih hw.1).read hi
     exact ⟨.ifThenElse :: Q', β, p', c', .ifThenElse rfl rfl hr', hb, ha, hp, hc⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih hw
-    constructor
-    intro Q ℓ α₀ α p c hr
-    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
-    obtain ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩ := (ih hw.1).read hi
-    exact ⟨Q', β, p', c', hr', hb, ha, hp, hc⟩
   case ifThenElse => intros; trivial
   case resLoan =>
     intros
@@ -2864,14 +2838,6 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     intro Q ℓ α₀ α p c hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hi
-    exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih
-    constructor
-    intro Q ℓ α₀ α p c hr
-    obtain ⟨Q₀, β₀, β, p₀, c₀, hr₀, hb⟩ := ih.read hr
     exact ⟨.ifThenElse :: Q₀, β₀, β, p₀, c₀, .ifThenElse rfl rfl hr₀, hb⟩
   case ifThenElse => intros; trivial
   case resLoan =>
@@ -3703,15 +3669,6 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     intro Q vis ℓ α c hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     rcases ih.read hi with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
-    · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
-    · exact Or.inr hf
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih
-    constructor
-    intro Q vis ℓ α c hr
-    rcases ih.read hr with ⟨Q₀, vis₀, β, c₀, hr₀, hb⟩ | hf
     · exact Or.inl ⟨.ifThenElse :: Q₀, vis₀, β, c₀, .ifThenElse rfl rfl hr₀, hb⟩
     · exact Or.inr hf
   case ifThenElse => intros; trivial
@@ -5100,20 +5057,6 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     · rfl
     · trivial
     · trivial
-    · exact ih
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih
-    apply Value.CyclicLinks.wrapLeft (e := .ifThenElse)
-    · apply Value.single_child_of_equations
-      intro e
-      cases e with
-      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-    · rfl
-    · trivial
-    · intro Q; rfl
-    · intro Q; rfl
     · exact ih
   case ifThenElse => intros; trivial
   case resLoan =>

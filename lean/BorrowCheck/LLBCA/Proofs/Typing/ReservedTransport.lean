@@ -170,10 +170,6 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intros; subst_vars
     apply ReservedRecords.prefix_both
     assumption
-  case ifThenElseElim =>
-    intros; subst_vars
-    apply ReservedRecords.prefix_left (e := .ifThenElse) (he := rfl)
-    assumption
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf

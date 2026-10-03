@@ -157,13 +157,6 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
-  | @ifThenElseElim Γ source inner τ τ' s b hv hi ht ih =>
-      intro hwf
-      subst source
-      cases b with
-      | false =>
-          simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
-      | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
   | var hv hτ hcontains =>
       intro hwf
       subst_vars
@@ -470,10 +463,6 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
         (hwf.2.2.toShape.symm.trans (hi.toBC_shape hwf.1))
       simp only [BC.Value.WellFormed]
       exact ⟨BC.Compat.ofShape halternative hactual hshape, halternative, hactual⟩
-  | ifThenElseElim hv hi ht ih =>
-      intro hwf
-      subst_vars
-      exact ih hwf.1
   | var hv hτ hcontains =>
       intro _
       subst_vars

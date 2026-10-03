@@ -354,13 +354,6 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ n₀ Γ Α τ₀ τ'₀ →
       SubtypeH D Δ n₁ Γ Α τ₁ τ'₁ →
       SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₁
-  /-- Subtype-IfThenElse-Elim -/
-  | ifThenElseElim : ∀ {Γ : LftCtx} {Α : LftSet}
-      {v₀ τ' τ₀ τ₁ : Value} {s : SymbolId} {n₀ n₁ : Nat},
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      SubtypeH D Δ n₀ Γ Α τ₀ τ' →
-      SubtypeH D Δ n₁ Γ Α τ₁ τ' →
-      SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ τ'
 
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
@@ -420,8 +413,6 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ h.toSubtype
   | ifThenElse he₀ he₁ h₀ h₁ =>
       exact .ifThenElse he₀ he₁ h₀.toSubtype h₁.toSubtype
-  | ifThenElseElim he₀ h₀ h₁ =>
-      exact .ifThenElseElim he₀ h₀.toSubtype h₁.toSubtype
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ hlft hp.toSubtype hc.toSubtype
   | shrBorrow he₀ he₁ hlft hss => exact .shrBorrow he₀ he₁ hlft hss
@@ -508,8 +499,6 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ (h.mono hΓΓ')
   | ifThenElse he₀ he₁ h₀ h₁ =>
       exact .ifThenElse he₀ he₁ (h₀.mono hΓΓ') (h₁.mono hΓΓ')
-  | ifThenElseElim he₀ h₀ h₁ =>
-      exact .ifThenElseElim he₀ (h₀.mono hΓΓ') (h₁.mono hΓΓ')
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ (hΓΓ'.lftLe hlft) (hp.mono hΓΓ') (hc.mono hΓΓ')
   | shrBorrow he₀ he₁ hlft hss =>
@@ -739,7 +728,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -759,11 +748,6 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨n₀, hn₀⟩ := ih₀
       obtain ⟨n₁, hn₁⟩ := ih₁
       exact ⟨1 + n₀ + n₁, .ifThenElse he₀ he₁ hn₀ hn₁⟩
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁
-      obtain ⟨n₀, hn₀⟩ := ih₀
-      obtain ⟨n₁, hn₁⟩ := ih₁
-      exact ⟨1 + n₀ + n₁, .ifThenElseElim he₀ hn₀ hn₁⟩
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case refl =>

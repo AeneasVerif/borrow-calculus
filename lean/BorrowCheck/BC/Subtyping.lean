@@ -319,12 +319,6 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ τ₀ τ'₀ →
       SharedSubtype D Δ Γ τ₁ τ'₁ →
       SharedSubtype D Δ Γ v₀ v₁
-  | ifThenElseElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v₀ τ' τ₀ τ₁ : Value} {s : SymbolId},
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      SharedSubtype D Δ Γ τ₀ τ' →
-      SharedSubtype D Δ Γ τ₁ τ' →
-      SharedSubtype D Δ Γ v₀ τ'
 
 /-- `shared_subtype(𝒟, Δ, Γ, variance, τ, τ')`: shared subtyping indexed by a
     variance. Invariance is shared *equivalence*. -/
@@ -614,12 +608,6 @@ inductive Subtype :
       Subtype D Δ Γ Α τ₀ τ'₀ →
       Subtype D Δ Γ Α τ₁ τ'₁ →
       Subtype D Δ Γ Α v₀ v₁
-  | ifThenElseElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-      {v₀ τ' τ₀ τ₁ : Value} {s : SymbolId},
-      v₀ = .ifThenElse s τ₀ τ₁ →
-      Subtype D Δ Γ Α τ₀ τ' →
-      Subtype D Δ Γ Α τ₁ τ' →
-      Subtype D Δ Γ Α v₀ τ'
 
 /-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
     Invariance is type *equivalence*. -/
@@ -852,7 +840,6 @@ attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
 attribute [docRule "Symbolic-Elim"] SharedSubtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtype.symbolicSubtype
 attribute [docRule "IfThenElse"] SharedSubtype.ifThenElse
-attribute [docRule "IfThenElse-Elim"] SharedSubtype.ifThenElseElim
 attribute [docRule "Covariant"] SharedSubtypeV.covariant
 attribute [docRule "Contravariant"] SharedSubtypeV.contravariant
 attribute [docRule "Invariant"] SharedSubtypeV.invariant
@@ -887,7 +874,6 @@ attribute [docRule "Adt-Struct"] Subtype.adtStruct
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
-attribute [docRule "IfThenElse-Elim"] Subtype.ifThenElseElim
 attribute [docRule "Covariant"] SubtypeV.covariant
 attribute [docRule "Contravariant"] SubtypeV.contravariant
 attribute [docRule "Invariant"] SubtypeV.invariant

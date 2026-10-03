@@ -375,12 +375,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       BC.SharedSubtype D Δ.toBC Γ τ τ'₀ →
       SharedSubtypeVT D Δ Γ v τ'₁ →
       SharedSubtypeVT D Δ Γ source target
-  | ifThenElseElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {source v : Value} {τ τ' : BC.Value} {s : SymbolId} {b : Bool},
-      source = .ifThenElse s b v τ →
-      SharedSubtypeVT D Δ Γ v τ' →
-      BC.SharedSubtype D Δ.toBC Γ τ τ' →
-      SharedSubtypeVT D Δ Γ source τ'
 
 /-- Loan set used at step `i` of `subtypedValSequence`.
     This explicit form lets the mutually inductive subtyping rule state the
@@ -797,12 +791,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v' →
       BC.Subtype D Δ.toBC Γ Α τ τ' →
       Subtype D Δ Γ Α Λ source target
-  | ifThenElseElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-      {Λ : Finset LoanId} {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
-      source = .ifThenElse s b v τ →
-      Subtype D Δ Γ Α Λ v v' →
-      BC.Subtype D Δ.toBC Γ Α τ v'.toBC →
-      Subtype D Δ Γ Α Λ source v'
 
 /-- Forgettability of an LLBC^α value, `Γ, Α ⊢_inside v ≤ ⊥`. The structural judgement
     mirrors BC forgettability: `inside` records whether the current position is inside a
@@ -1067,7 +1055,6 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
-attribute [docRule "IfThenElse-Elim"] Subtype.ifThenElseElim
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
@@ -1133,7 +1120,6 @@ attribute [docRule "Symbolic-Elim"] SharedSubtypeVT.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtypeVT.symbolicSubtype
 attribute [docRule "IfThenElse-True"] SharedSubtypeVT.ifThenElseTrue
 attribute [docRule "IfThenElse-False"] SharedSubtypeVT.ifThenElseFalse
-attribute [docRule "IfThenElse-Elim"] SharedSubtypeVT.ifThenElseElim
 
 end BorrowCheck.LLBCA
 

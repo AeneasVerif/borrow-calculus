@@ -1419,7 +1419,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Value.AllValidLifetimes Γ v →
       (∃ Α_w : BC.LftSet, Value.WellFormed D Δ Γ Α_w v allowDead) →
       Forgettable D Δ (Γ.addLive α) Α inside v)
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | ifThenElseElim =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
     intros; trivial
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight | activatedResBorrowRight =>
@@ -2269,14 +2269,6 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ.1) hother)
         (recurse hfreshΓ hfreshΓ' hw.1 hv.1 hτ.2 hs
           (by apply Prod.Lex.left; simp; omega))
-  | ifThenElseElim heq hs hother =>
-      subst heq
-      exact .ifThenElseElim rfl
-        (recurse hfreshΓ hfreshΓ' hw.1 hv.1 hτ hs
-          (by apply Prod.Lex.left; simp; omega))
-        (BC.SharedSubtype.addLive hD hw.2.1 hfreshΓ
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2)
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) hother)
   | var heq hty hcontains => exact .var heq hty hcontains
   | tuple heq hty hlen hcomponents =>
       subst heq

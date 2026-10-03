@@ -1737,11 +1737,6 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       subst hv
       exact .ifThenElseFalse rfl ht hBC
         (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩)
-  | ifThenElseElim hv hs hBC ih =>
-      rintro hΓ ⟨Α, hw, hocc⟩
-      subst hv
-      exact .ifThenElseElim rfl
-        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hBC
 
 /-! ## 7 — the bundle -/
 

@@ -690,13 +690,6 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       exact .ifThenElseFalse rfl rfl
         (ht.endLifetimes hD hctx.endCtx hwfv.2.1 ha hea)
         (ih hctx hwfv.1 hw heb hwt.2.2)
-  | ifThenElseElim hv hs ht ih =>
-      intro v' τ' hendv hend hwfτ
-      subst hv
-      obtain ⟨w, alt, ho, hw, ha⟩ := hendv.ifThenElse_inv
-      rw [ho]
-      exact .ifThenElseElim rfl (ih hctx hwfv.1 hw hend hwfτ)
-        (ht.endLifetimes hD hctx.endCtx hwfv.2.1 ha hend)
   | var hv hτ hcontains =>
       intro v' τ' hendv hend hwfτ
       subst hv

@@ -41,10 +41,6 @@ theorem normalize_literal_place
       cases htarget.trans ht
       subst ht
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
-  | ifThenElseElim hv hi ho ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1 htarget
   | botEnter hv hi ih =>
       subst hv
       exact ih hwf hcap hroot

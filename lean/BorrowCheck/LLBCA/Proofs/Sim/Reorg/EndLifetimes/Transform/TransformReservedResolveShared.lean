@@ -430,11 +430,6 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       subst hv
       exact .ifThenElseFalse rfl ht ho
         (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl))))
-  | ifThenElseElim hv hi ho ih =>
-      intro hΓ π hr
-      subst hv
-      exact .ifThenElseElim rfl
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho
   | lit hv ht hs =>
       intro hΓ π hr
       subst hv

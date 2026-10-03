@@ -44,7 +44,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -59,11 +59,6 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       rw [Value.WellFormed.ifThenElse_iff] at hw₀ hw₁
       exact .ifThenElse rfl rfl (ih₀ hw₀.2.1 hw₁.2.1) (ih₁ hw₀.2.2 hw₁.2.2)
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁ hw₀ hw₁
-      subst he₀
-      rw [Value.WellFormed.ifThenElse_iff] at hw₀
-      exact .ifThenElseElim rfl (ih₀ hw₀.2.1 hw₁) (ih₁ hw₀.2.2 hw₁)
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
   case resLoan =>

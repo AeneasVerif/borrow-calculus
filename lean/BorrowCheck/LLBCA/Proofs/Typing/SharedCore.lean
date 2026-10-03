@@ -451,15 +451,6 @@ theorem SharedSubtypeVT.sharedCore
       subst hv; subst ht
       simp only [Value.sharedCore, Bool.false_eq_true, if_false]
       exact .ifThenElse rfl rfl hBC (ih hw.1 hΓ)
-  | @ifThenElseElim Γ source inner τ τ' s b hv hs hBC ih =>
-      subst hv
-      cases b with
-      | false =>
-          simp only [Value.sharedCore, Bool.false_eq_true, if_false]
-          exact .ifThenElseElim rfl hBC (ih hw.1 hΓ)
-      | true =>
-          simp only [Value.sharedCore, if_true]
-          exact .ifThenElseElim rfl (ih hw.1 hΓ) hBC
 
 theorem Value.sharedCore_shared
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)

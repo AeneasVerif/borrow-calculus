@@ -1481,7 +1481,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
   case literalValue =>
       intros; rename_i he₀ he₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
@@ -1521,17 +1521,6 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           exact .ifThenElse rfl rfl
             (ih₀ hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 ha₀ hb₀)
             (ih₁ hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 ha₁ hb₁)
-  case ifThenElseElim =>
-      intros; rename_i he h₀ h₁ ih₀ ih₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
-      subst he
-      match a' with
-      | .ifThenElse _ _ _ =>
-          obtain ⟨hs, ha₀, ha₁⟩ := hra
-          subst hs
-          rw [Value.WellFormed.ifThenElse_iff] at hwa hwa'
-          exact .ifThenElseElim rfl
-            (ih₀ hclosed hlive hwa.2.1 hwb hwa'.2.1 hwb' ha₀ hrb)
-            (ih₁ hclosed hlive hwa.2.2 hwb hwa'.2.2 hwb' ha₁ hrb)
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
@@ -1966,17 +1955,6 @@ macro_rules
               exact .ifThenElse rfl rfl
                 (ih₀ hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 ha₀ hb₀)
                 (ih₁ hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 ha₁ hb₁)
-      case ifThenElseElim =>
-          intros; rename_i he h₀ h₁ ih₀ ih₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
-          subst he
-          match a' with
-          | .ifThenElse _ _ _ =>
-              obtain ⟨hs, ha₀, ha₁⟩ := hra
-              subst hs
-              rw [Value.WellFormed.ifThenElse_iff] at hwa hwa'
-              exact .ifThenElseElim rfl
-                (ih₀ hclosed hlive hwa.2.1 hwb hwa'.2.1 hwb' ha₀ hrb)
-                (ih₁ hclosed hlive hwa.2.2 hwb hwa'.2.2 hwb' ha₁ hrb)
       case fSymbolic =>
           intros; rename_i he hclosed hlive a' hwa hwa' hra
           subst he
@@ -2627,7 +2605,7 @@ private theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -2673,7 +2651,7 @@ private theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot

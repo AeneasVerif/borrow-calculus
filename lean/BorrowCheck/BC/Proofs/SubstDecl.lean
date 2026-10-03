@@ -1231,7 +1231,7 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
   case literalValue =>
       intros; subst_vars
@@ -1242,10 +1242,6 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀; subst he₁
       exact and_congr ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
-      exact ⟨fun h => ih₀.mp h.1, fun h => ⟨ih₀.mpr h, ih₁.mpr h⟩⟩
   case refl => intro _ _ _ heq; subst heq; exact Iff.rfl
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ hp _ _ ihc ihf
@@ -1415,7 +1411,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -1429,10 +1425,6 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀; subst he₁
       exact and_congr ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
-      exact ⟨fun h => ih₀.mp h.1, fun h => ⟨ih₀.mpr h, ih₁.mpr h⟩⟩
   case fSymbolic => intros; subst_vars; trivial
   case fIfThenElse => intros; subst_vars; trivial
   case refl =>
@@ -1862,24 +1854,6 @@ private theorem ifThenElse_wellFormed_compat {D : DeclCtx} {Δ : TyVarCtx}
   refine ⟨hw, fun h => Compat.ofShape h (hw.mp h) ?_⟩
   simpa only [Value.shape] using (ih₀.2 (Value.WellFormed.ifThenElse_iff.mp h).2.1).toShape
 
-private theorem ifThenElseElim_wellFormed_compat {D : DeclCtx} {Δ : TyVarCtx}
-    {s : SymbolId} {τ₀ τ₁ τ' : Value}
-    (ih₀ : (τ₀.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
-      (τ₀.WellFormed D Δ → Compat D τ₀ τ'))
-    (ih₁ : (τ₁.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
-      (τ₁.WellFormed D Δ → Compat D τ₁ τ')) :
-    ((Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
-    ((Value.ifThenElse s τ₀ τ₁).WellFormed D Δ →
-      Compat D (.ifThenElse s τ₀ τ₁) τ') := by
-  refine ⟨?_, ?_⟩
-  · rw [Value.WellFormed.ifThenElse_iff]
-    exact ⟨fun h => ih₀.1.mp h.2.1,
-      fun h => ⟨(ih₀.2 (ih₀.1.mpr h)).trans (ih₁.2 (ih₁.1.mpr h)).symm,
-        ih₀.1.mpr h, ih₁.1.mpr h⟩⟩
-  · intro h
-    have hw := Value.WellFormed.ifThenElse_iff.mp h
-    exact .ifThenElse rfl (ih₀.2 hw.2.1) (ih₁.2 hw.2.2)
-
 /-- **Shared subtyping preserves well-formedness, and a shared-subtyping
 derivation between well-formed values is a compatibility.**
 
@@ -1902,7 +1876,7 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
   case literalValue =>
       intros; rename_i he₀ he₁
@@ -1920,10 +1894,6 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀; subst he₁
       exact ifThenElse_wellFormed_compat ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
-      exact ifThenElseElim_wellFormed_compat ih₀ ih₁
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ hp _ _ ihc ihf
       subst he₀; subst he₁
@@ -2204,7 +2174,7 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
@@ -2225,10 +2195,6 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
       subst he₀; subst he₁
       exact ifThenElse_wellFormed_compat ih₀ ih₁
-  case ifThenElseElim =>
-      intros; rename_i he₀ h₀ h₁ ih₀ ih₁
-      subst he₀
-      exact ifThenElseElim_wellFormed_compat ih₀ ih₁
   case fSymbolic => intros; subst_vars; trivial
   case fIfThenElse => intros; subst_vars; trivial
   case resLoan =>

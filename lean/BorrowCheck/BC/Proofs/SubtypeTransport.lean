@@ -424,7 +424,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot
@@ -433,7 +433,6 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case fsymbolic =>
       intro Γ' Α₀ ins v s l he hΓ p f hf
       have d : Forgettable D Δ Γ' Α₀ ins v := .symbolic he

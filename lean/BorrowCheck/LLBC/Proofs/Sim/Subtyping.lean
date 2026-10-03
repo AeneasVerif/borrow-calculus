@@ -682,11 +682,6 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hu : u = v' := by unfold Value.childAt at he; grind
     subst u
     exact hm'
-  case ifThenElseElim =>
-    intro Α Λ source v v' s b τ hv hsub hτ ih hm w hr hweak
-    subst source
-    exact ih (hm.read (.ifThenElse rfl rfl (.base rfl rfl)))
-      (ToLLBC.cases_iff.mp hr) hweak.1
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm w hr hweak
     obtain ⟨w₁, hr₁, hc₁, hm₁⟩ := ih₀ hm hr hweak

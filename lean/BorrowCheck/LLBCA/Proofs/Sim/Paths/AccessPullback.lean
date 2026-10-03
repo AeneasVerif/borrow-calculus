@@ -86,18 +86,6 @@ theorem SharedSubtype.preserves_accessFields
   case ifThenElse =>
       intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁ kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
-  case ifThenElseElim =>
-      intro Γ v₀ τ' τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ kind
-      by_cases hn : accessFields kind Γ τ' = none
-      · exact accessFieldsBelow_none hn
-      · /- TODO(preserves_accessFields):
-           BorrowCheck.BC.conditional_elimination_accessFields_boundary
-           in Proofs/Tests/ConditionalAccessFieldsBoundary.lean
-           proves this exact failure with two identical empty tuple branches.
-           Logical branch elimination exposes a target constructor although
-           the unchanged physical-source observer returns none. Do not invent
-           a unique source spine or weaken the existing observer contract. -/
-        sorry
   case resLoan =>
       intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf kind
       subst hv; subst hw

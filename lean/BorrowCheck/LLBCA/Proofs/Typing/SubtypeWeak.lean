@@ -156,19 +156,6 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     cases b with
     | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
     | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
-  case ifThenElseElim =>
-    intro Α Λ source inner target s b τ hv hr ht ih hw
-    subst source
-    obtain ⟨hnew, hchild⟩ := ih hw.1
-    have hc := ht.toCompat hD hw.2.1
-    refine ⟨hnew, ?_⟩
-    cases b with
-    | false =>
-        simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-        exact .ifThenElse rfl hc hchild
-    | true =>
-        simp only [Value.toBC, ↓reduceIte]
-        exact .ifThenElse rfl hchild hc
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih hw
     subst v; subst v'

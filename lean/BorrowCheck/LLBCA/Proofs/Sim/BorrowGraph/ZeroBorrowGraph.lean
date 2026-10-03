@@ -387,7 +387,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; trivial
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse =>
     intros; subst_vars
     rename_i ih hb
     exact ih hb

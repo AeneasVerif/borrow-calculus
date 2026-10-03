@@ -279,7 +279,7 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
   case literalValue =>
       intros; rename_i he₀ he₁ Δ' Γ hΓ h₀ h₁
@@ -302,11 +302,6 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       simp only [Value.substDecl]
       exact .ifThenElse rfl rfl
         (ih₀ Δ' Γ hΓ h₀.1 h₁.1) (ih₁ Δ' Γ hΓ h₀.2 h₁.2)
-  case ifThenElseElim =>
-      intros; rename_i he₀ hs₀ hs₁ ih₀ ih₁ Δ' Γ hΓ h₀ h₁
-      subst he₀
-      simp only [Value.substDecl]
-      exact .ifThenElseElim rfl (ih₀ Δ' Γ hΓ h₀.1 h₁) (ih₁ Δ' Γ hΓ h₀.2 h₁)
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf Δ' Γ hΓ h₀ h₁
       subst he₀; subst he₁
@@ -573,11 +568,6 @@ macro_rules
           subst he₀; subst he₁
           simp only [Value.substDecl]
           exact .ifThenElse rfl rfl (ih₀ Γ hΓ h₀.1 h₁.1) (ih₁ Γ hΓ h₀.2 h₁.2)
-      case ifThenElseElim =>
-          intros; rename_i he₀ hs₀ hs₁ ih₀ ih₁ Γ hΓ h₀ h₁
-          subst he₀
-          simp only [Value.substDecl]
-          exact .ifThenElseElim rfl (ih₀ Γ hΓ h₀.1 h₁) (ih₁ Γ hΓ h₀.2 h₁)
       case symbolic =>
           intros; subst_vars
           simp only [Value.substDecl]
@@ -974,7 +964,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
@@ -1033,7 +1023,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?symbolicElim ?symbolicSubtype ?ifThenElse ?ifThenElseElim
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1

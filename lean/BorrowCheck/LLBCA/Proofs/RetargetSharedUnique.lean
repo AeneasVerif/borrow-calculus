@@ -93,9 +93,6 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
     intro Α Λ source target v v' s b τ τ' hs ht hi hb ih Α' hΑ
     exact .ifThenElse hs ht (ih Α' hΑ) (hb.mono_alpha hΑ)
-  case ifThenElseElim =>
-    intro Α Λ source v target s b τ hs hi hb ih Α' hΑ
-    exact .ifThenElseElim hs (ih Α' hΑ) (hb.mono_alpha hΑ)
   case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
@@ -345,10 +342,12 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ := by
-  /- TODO(SubtypeSteps.sharedSubtype_true): scalar metadata preservation is
-  repaired, but a single conditional-elimination step loses its conditional
-  shared view (Tests/ConditionalSharedViewBoundary.lean). An appeal to the
-  admitted structural theorem does not close this chain obligation. -/
+  /- TODO(SubtypeSteps.sharedSubtype_true): the statement is false. A single
+  `Subtype-IfThenElse` step whose BC premise is `Subtype-Bot` forgets the stored
+  alternative and loses the conditional shared view; see
+  `conditional_bot_sharedView_blocked` in Tests/ConditionalSharedViewBoundary.lean
+  (one step, `Α = ∅`). Closing this needs an owner decision on the rule
+  `Subtype-IfThenElse` or on this statement. -/
   sorry
 
 /-- Shared-view chain preservation, pending the structural core used by
@@ -808,14 +807,6 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Q ℓ P α₀ τ₀ β τ hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q₀, α, τ', hr₀, hb, hl, hs⟩ := (ih hw.1).read hi
-    exact ⟨.ifThenElse :: Q₀, α, τ', .ifThenElse rfl rfl hr₀, hb, hl, hs⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih hw
-    constructor
-    intro Q ℓ P α₀ τ₀ β τ hr
-    obtain ⟨Q₀, α, τ', hr₀, hb, hl, hs⟩ := (ih hw.1).read hr
     exact ⟨.ifThenElse :: Q₀, α, τ', .ifThenElse rfl rfl hr₀, hb, hl, hs⟩
   case ifThenElse => intros; trivial
   case resLoan =>
@@ -1612,15 +1603,6 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
     obtain ⟨Q', vis', β, c', hr', hb, hl, hs⟩ := ih.read hi hu
     exact ⟨.ifThenElse :: Q', vis', β, c', .ifThenElse rfl rfl hr', hb, hl, hs⟩
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih
-    constructor
-    intro Q vis ℓ α c hr hu
-    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
-    obtain ⟨Q', vis', β, c', hr', hb, hl, hs⟩ := ih.read hi hu
-    exact ⟨Q', vis', β, c', hr', hb, hl, hs⟩
   case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
@@ -2377,23 +2359,6 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         cases hv
         obtain ⟨out', π', he', ht⟩ := ih.eval he hcap (pre' ++ [PathElem.ifThenElse])
         exact ⟨out', π', .ifThenElse rfl he', ht⟩
-    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-    | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
-    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
-    | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
-    | fieldTuple hv | fieldAdt hv => cases hv
-  case ifThenElseElim =>
-    intro Α Λ source v target s b τ hs hi hb ih
-    subst hs
-    constructor
-    intro π π_out P capa out he hcap pre'
-    cases he with
-    | base hP ho =>
-        subst hP; subst ho
-        exact ⟨_, pre', .base rfl rfl, .step (.ifThenElseElim rfl hi hb)⟩
-    | ifThenElse hv he =>
-        cases hv
-        exact ih.eval he hcap pre'
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
@@ -3492,10 +3457,6 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     intro Α Λ source target v v' s b τ τ' hs ht hi hb ih hu
     subst hs; subst ht
     exact Value.SharedLoanUnique.ifThenElse (ih (hu.physicalChild (e := .ifThenElse) rfl))
-  case ifThenElseElim =>
-    intro Α Λ source v target s b τ hs hi hb ih hu
-    subst hs
-    exact ih (hu.physicalChild (e := .ifThenElse) rfl)
   case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'

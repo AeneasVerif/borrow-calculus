@@ -808,7 +808,6 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case ifThenElse =>
       intros; rename_i he hv ht ih Α' hΑ
       exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha hΑ)
@@ -1234,7 +1233,6 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case ifThenElse =>
       intros; rename_i he hv ht ih
       exact .ifThenElse he ih (ht.mono hΓΓ')
@@ -1843,7 +1841,6 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ')
   | ifThenElseTrue hv hτ hs ht ih => exact .ifThenElseTrue hv hτ (ih hΓΓ') (ht.mono hΓΓ')
   | ifThenElseFalse hv hτ ht hs ih => exact .ifThenElseFalse hv hτ (ht.mono hΓΓ') (ih hΓΓ')
-  | ifThenElseElim hv hs ht ih => exact .ifThenElseElim hv (ih hΓΓ') (ht.mono hΓΓ')
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | tuple hv hτ hlen _ ih =>
       exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ')
@@ -1956,10 +1953,6 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
       intros; rename_i he₀ he₁ hs ht ih h
       subst he₀; subst he₁
-      exact ih h
-  case ifThenElseElim =>
-      intros; rename_i he hs ht ih h
-      subst he
       exact ih h
   case ifThenElse => intros; trivial
   case refl =>

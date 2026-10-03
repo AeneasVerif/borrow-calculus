@@ -84,11 +84,6 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .ifThenElse) rfl)
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih h
-    exact ih (h.child (e := .ifThenElse) rfl)
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih h
     subst v; subst v'

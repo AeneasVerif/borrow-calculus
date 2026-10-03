@@ -51,7 +51,6 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
-  case ifThenElseElim => intros; trivial
   case ifThenElse =>
       intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
       subst source

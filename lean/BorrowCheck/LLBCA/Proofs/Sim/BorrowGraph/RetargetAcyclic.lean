@@ -70,7 +70,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; simp only [Value.zeroLoans]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse =>
     intros; subst_vars; simp only [Value.zeroLoans]; assumption
   case ifThenElse => intros; trivial
   case resLoan =>
@@ -451,7 +451,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]; assumption
   case ifThenElse => intros; trivial
   case refl => intros; subst_vars; rfl

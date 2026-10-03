@@ -617,11 +617,6 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     subst_vars
     rename_i ih h
     exact .ifThenElse (ih (h.child (e := .ifThenElse) trivial rfl))
-  case ifThenElseElim =>
-    intros
-    subst_vars
-    rename_i ih h
-    exact ih (h.child (e := .ifThenElse) trivial rfl)
   case mutBorrow =>
     intros
     subst_vars
