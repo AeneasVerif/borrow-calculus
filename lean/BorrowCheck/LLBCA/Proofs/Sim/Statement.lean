@@ -9,6 +9,7 @@
   at their individual obligations, not replaced by identity-image claims.
 -/
 module
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
@@ -267,13 +268,85 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
           cases he
   | switch p branches fallback =>
-      /- Eval-Switch requires actual immutable literal-place realization;
-         the symbolic alternative additionally requires the selected payload's
-         RawRefine/full-invariant evidence. Branch checking uses
-         blockWithSymbols ν of the original branch, not the already-mapped
-         branch as runtime syntax. These realizations remain unproved; the
-         former literal-place and symbolic-switch gaps are not closed here. -/
-      sorry
+      have hparts : literalBranchSymbols branches = ∅ ∧ fallbackSymbols fallback = ∅ := by
+        simpa only [statementSymbols, Finset.union_eq_empty] using hsymbols
+      have hfixed : statementWithSymbols ν (.switch p branches fallback) =
+          .switch p branches fallback := by
+        apply Call.checking_statement_fixed
+        intro a ha
+        rw [hsymbols] at ha
+        exact (Finset.notMem_empty a ha).elim
+      rw [hfixed] at hbc
+      cases hbc with
+      | switch he hacc hlit hcover hbodies houts hfbody hfout =>
+          injection he with hp hbranches hfall
+          subst hp; subst hbranches; subst hfall
+          rename_i π τ_lit outs out_other
+          obtain ⟨ty, rfl⟩ := Call.literal_type_exists hlit
+          obtain ⟨q, ⟨transparent, lv⟩, π_v, hplace, htype⟩ :=
+            Call.source_literalPlace hinj hinv hacc
+          by_cases hbranch : ∃ b, (lv, b) ∈ branches
+          · obtain ⟨b, hmem⟩ := hbranch
+            obtain ⟨i, hi, hbr⟩ := List.mem_iff_getElem.mp hmem
+            have hget : branches[i]? = some (lv, b) := by
+              simpa only [List.getElem?_eq_getElem hi] using congrArg some hbr
+            have hbsy : blockSymbols b = ∅ := by
+              apply Finset.subset_empty.mp
+              simpa only [hparts.1] using Call.literal_branch_symbols hmem
+            have hbfixed : blockWithSymbols ν b = b := by
+              apply Call.checking_block_fixed
+              intro a ha
+              rw [hbsy] at ha
+              exact (Finset.notMem_empty a ha).elim
+            have hbody := hbodies i (lv, b) hget
+            rw [← hbfixed] at hbody
+            have hsmall : sizeOf b < sizeOf (Statement.switch p branches fallback) := by
+              have hm := List.sizeOf_lt_of_mem hmem
+              simp only [Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
+              omega
+            obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
+            exact ⟨out, .switchBranch rfl hplace hget heval,
+              hresult.mono (houts i (lv, b) hget)⟩
+          · cases hfall : fallback with
+            | none =>
+                obtain ⟨⟨lit, b⟩, hmem, he⟩ := hcover hfall lv htype
+                dsimp at he
+                subst lit
+                exact (hbranch ⟨b, hmem⟩).elim
+            | some b =>
+                have hnone : ∀ br ∈ branches, br.1 ≠ lv := by
+                  rintro ⟨lit, body⟩ hm he
+                  dsimp at he
+                  subst lit
+                  exact hbranch ⟨body, hm⟩
+                have hbsy : blockSymbols b = ∅ := by
+                  simpa only [hfall, fallbackSymbols] using hparts.2
+                have hbfixed : blockWithSymbols ν b = b := by
+                  apply Call.checking_block_fixed
+                  intro a ha
+                  rw [hbsy] at ha
+                  exact (Finset.notMem_empty a ha).elim
+                have hbody := hfbody b hfall
+                rw [← hbfixed] at hbody
+                have hsmall : sizeOf b < sizeOf (Statement.switch p branches fallback) := by
+                  rw [hfall]
+                  simp only [Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
+                  omega
+                obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
+                exact ⟨out, .switchFallback rfl hplace hnone heval,
+                  hresult.mono (hfout b hfall)⟩
+      | switchSymbolic he hacc hwriteTrue hwriteFalse htrue hfalse hout =>
+          injection he with hp hbranches hfall
+          subst hp; subst hbranches; subst hfall
+          obtain ⟨s_r, q, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
+            Call.source_symbolicPlace hinj hinv hacc
+          /- TODO(symbolic-switch): construct the actual RawRefine state and
+             full expanded invariant with its exact checking image before
+             applying the branch IH. The actual Boolean place and physical
+             guard preimage are established above. -/
+          sorry
+      | assign he | abort he | nop he | «return» he | «break» he | «continue» he
+      | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>
       simp only [statementWithSymbols, constructorBranchesWithSymbols_eq_map] at hbc
       cases hbc with
@@ -430,7 +503,7 @@ decreasing_by
     simp_wf
     first
     | omega
-    | simp only [Statement.match.sizeOf_spec] at hsmall
+    | simp only [Statement.match.sizeOf_spec, Statement.switch.sizeOf_spec] at hsmall
       omega
 
 /-- **LLBC^α block evaluation simulates BC block evaluation.** -/

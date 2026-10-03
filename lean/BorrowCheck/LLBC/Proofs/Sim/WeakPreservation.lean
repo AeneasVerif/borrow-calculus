@@ -279,7 +279,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
-  | ifThenElse hv hv' hc hcτ ih =>
+  | ifThenElse hv hv' hc hcompat hvalid ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)

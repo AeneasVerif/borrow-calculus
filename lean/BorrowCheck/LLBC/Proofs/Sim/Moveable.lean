@@ -2042,7 +2042,7 @@ theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | literalValue hv hv' => subst hv'; simp [Copied]
   | symbolicElim hv hv' hc ih => subst hv'; simp [Copied]
   | ifThenElseSkip hv hc ih => exact ih
-  | ifThenElse hv hv' hc halt ih =>
+  | ifThenElse hv hv' hc hcompat hvalid ih =>
       subst hv'
       simpa only [Copied] using ih
   | lit hv hv' => subst hv'; simp [Copied]
@@ -2225,7 +2225,7 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb⟩
-  | ifThenElse hv hv' hc ho ih =>
+  | ifThenElse hv hv' hc hcompat hvalid ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨S, hQ, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)

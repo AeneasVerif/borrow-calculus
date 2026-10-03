@@ -252,7 +252,8 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       source = .ifThenElse s b v τ →
       target = .ifThenElse s b v' τ' →
       Copy D Δ Γ v v' →
-      BC.Copy Δ.toBC τ τ' →
+      BC.Compat D τ τ' →
+      BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
 
 /-! ### Operand evaluation

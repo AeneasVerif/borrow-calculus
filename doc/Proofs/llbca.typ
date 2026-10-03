@@ -2404,7 +2404,8 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     $ #nrule(
       name: [Copy-IfThenElse],
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)
-        quad #jcopy($#tobc($Delta$)$, $tau$, $tau'$)$,
+        quad #jcompat($cal(D)$, $tau$, $tau'$)
+        quad #jallvalid($Gamma$, $tau'$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avite($s$, $b$, $v$, $tau$)$, $#avite($s$, $b$, $v'$, $tau'$)$)$,
     ) $),

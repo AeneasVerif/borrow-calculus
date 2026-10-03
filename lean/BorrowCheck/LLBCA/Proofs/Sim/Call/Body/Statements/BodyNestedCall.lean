@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyRvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyInstantiation
+public import BorrowCheck.BC.Proofs.SymbolsSubstitution
 
 @[expose] public section
 
@@ -22,6 +23,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
     {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {f : String}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
+    (hsymbols : ∀ a, (σ.applyTy a).symbols = ∅)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hwf : ∀ υ : BC.Value, υ.WellFormed D Δ_d → (υ.subst σ).WellFormed D Δ)
@@ -43,7 +45,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
         {.abort, .state .unit Γ (substEnv σ Ω')} ∧
       ∀ q ∈ Ω'.bindings, q.2.WellFormed D Δ_d := by
   cases h with
-  | call he hd hα hty hmops hinputs hαlive hargsLive hargsWF hargsEnd
+  | call he hd hα hty hmops hinputs hαlive hargsLive hargsWF hargsSymbols hargsEnd
       hconstraints hmv hfg hzero hops hargs hout ha hdrop hc hwrite hOut =>
       injection he with hp hf hαeq hτeq hopeq
       subst hp; subst hf; subst hαeq; subst hτeq; subst hopeq
@@ -85,7 +87,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
         (hstates m (by omega)) hc⟩
       refine .call (Ωs := fun k => substEnv σ (Ωs k)) (υs := fun k => (υs k).subst σ)
         rfl hd (by simpa using hα) (by simpa using hty)
-        (by simpa using hmops) hinputs ?_ ?_ ?_ ?_ ?_ ?_ ?_
+        (by simpa using hmops) hinputs ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
         (congrArg (substEnv σ) hzero) ?_ ?_ houtputEq ha'
         (hforget _ false hwdest hdrop) (compat_subst hD hwout.arityOk hc)
         (envWrite_subst hwrite) rfl
@@ -98,6 +100,10 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
       · intro τ hτ
         obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hτ
         exact hwf υ (hargsWF υ hυ)
+      · intro τ hτ
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hτ
+        rw [BC.Value.symbols_subst_of_symbolFree σ hsymbols]
+        exact hargsSymbols υ hυ
       · intro τ hτ
         obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hτ
         exact hend υ (hargsWF υ hυ) (hargsEnd υ hυ)

@@ -63,7 +63,7 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy depends on semantic lifetime order, not on the frozen-set field. -/
 theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ')
+    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
     (h : Copy D Δ Γ v v') :
     Copy D Δ Γ' v v' := by
   induction h with
@@ -71,7 +71,9 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | literalValue hs ht htags => exact .literalValue hs ht htags
   | symbolicElim hs ht hc ih => exact .symbolicElim hs ht ih
   | ifThenElseSkip hs hc ih => exact .ifThenElseSkip hs ih
-  | ifThenElse hs ht hc hb ih => exact .ifThenElse hs ht ih hb
+  | ifThenElse hs ht hc hcompat hvalid ih =>
+      exact .ifThenElse hs ht ih hcompat
+        (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
   | var hs ht hc h ih => exact .var hs ht hc ih
   | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
   | tuple hs ht hl h ih => exact .tuple hs ht hl ih
@@ -132,7 +134,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
     wellFormedAndLive_restore hback (fun _ h => hforward.lftDead h) (fun _ h => h)
       hw.tyVarsWf houtVarsΓ hout
-  exact ⟨out, copy_mono hback hcopied, hto, houtAmbient, houtVars⟩
+  exact ⟨out, copy_mono hback (fun _ ha => ha) hcopied, hto, houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/

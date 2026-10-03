@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCheckingMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 
 @[expose] public section
 
@@ -221,17 +222,114 @@ private theorem source_statement_step
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
           cases he
   | switch p branches fallback =>
-      /- The same-interface symbolic branch worker has a verified obstruction:
-         see Proofs/Tests/SourceExpansionObstruction.lean.
-         SourceExpansionObstruction.no_symbolic_branch_entry rules out every
-         refined/expanded branch image retaining X when Δ[X] has the selected
-         conditional guard. Its source_interface_instance checks the current
-         source premises. Expansion traverses the opaque payload but leaves Δ
-         unchanged. An owner decision on the source carrier or the maintained
-         typing/expansion contract is needed before adding a preservation
-         assumption. This is not a claimed refutation of every possible
-         non-compositional execution using the ordinary SWITCH rules. -/
-      sorry
+      subst protectedSymbols
+      have hparts : literalBranchSymbols branches = ∅ ∧ fallbackSymbols fallback = ∅ := by
+        exact Finset.union_eq_empty.mp (Finset.subset_empty.mp hsymbols)
+      have hfixed : statementWithSymbols ν₀ (.switch p branches fallback) =
+          .switch p branches fallback := by
+        apply checking_statement_fixed
+        intro a ha
+        exact (Finset.notMem_empty a (hsymbols ha)).elim
+      rw [hfixed] at hbc
+      cases hbc with
+      | switch he hacc hlit hcover hbodies houts hfbody hfout =>
+          injection he with hp hbranches hfall
+          subst hp; subst hbranches; subst hfall
+          rename_i π τ_lit outs out_other
+          obtain ⟨ty, rfl⟩ := literal_type_exists hlit
+          obtain ⟨τ_a, hacc_a, hlayout⟩ :=
+            source_access_layout ht hinj₀ hsig hw hb hacc
+          simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
+          obtain ⟨q, ⟨transparent, lv⟩, π_v, hplace, htype⟩ :=
+            source_literalPlace_layout hinj hinv hacc_a hlayout
+          by_cases hbranch : ∃ b, (lv, b) ∈ branches
+          · obtain ⟨b, hmem⟩ := hbranch
+            obtain ⟨i, hi, hbr⟩ := List.mem_iff_getElem.mp hmem
+            have hget : branches[i]? = some (lv, b) := by
+              simpa only [List.getElem?_eq_getElem hi] using congrArg some hbr
+            have hbsy : blockSymbols b = ∅ := by
+              apply Finset.subset_empty.mp
+              simpa only [hparts.1] using literal_branch_symbols hmem
+            have hbfixed : blockWithSymbols ν₀ b = b := by
+              apply checking_block_fixed
+              intro a ha
+              rw [hbsy] at ha
+              exact (Finset.notMem_empty a ha).elim
+            have hbody := hbodies i (lv, b) hget
+            rw [← hbfixed] at hbody
+            have hsmall : sizeOf b < sizeOf (BC.Statement.switch p branches fallback) := by
+              have hm := List.sizeOf_lt_of_mem hmem
+              simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
+              omega
+            obtain ⟨out, hebody, hresult⟩ :=
+              hBlocks b hsmall hinj₀ hinj hagree himported
+                (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
+                hsig hw hinv hb hv hsaved hbody
+            refine ⟨out, .switchBranch (i := i)
+              (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+              (fallback := BC.Statement.substFallback σ fallback)
+              ?_ hplace ?_ hebody, hresult.mono (houts i (lv, b) hget)⟩
+            · simp only [BC.Statement.subst, substLitBranches_eq_map]
+            · simp only [List.getElem?_map, hget, Option.map_some]
+          · cases hfall : fallback with
+            | none =>
+                obtain ⟨⟨lit, b⟩, hmem, he⟩ := hcover hfall lv htype
+                dsimp at he
+                subst lit
+                exact (hbranch ⟨b, hmem⟩).elim
+            | some b =>
+                have hnone : ∀ br ∈ branches, br.1 ≠ lv := by
+                  rintro ⟨lit, body⟩ hm he
+                  dsimp at he
+                  subst lit
+                  exact hbranch ⟨body, hm⟩
+                have hbsy : blockSymbols b = ∅ := by
+                  simpa only [hfall, fallbackSymbols] using hparts.2
+                have hbfixed : blockWithSymbols ν₀ b = b := by
+                  apply checking_block_fixed
+                  intro a ha
+                  rw [hbsy] at ha
+                  exact (Finset.notMem_empty a ha).elim
+                have hbody := hfbody b hfall
+                rw [← hbfixed] at hbody
+                have hsmall : sizeOf b < sizeOf (BC.Statement.switch p branches fallback) := by
+                  rw [hfall]
+                  simp only [BC.Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
+                  omega
+                obtain ⟨out, hebody, hresult⟩ :=
+                  hBlocks b hsmall hinj₀ hinj hagree himported
+                    (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
+                    hsig hw hinv hb hv hsaved hbody
+                refine ⟨out, .switchFallback
+                  (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+                  ?_ hplace ?_ hebody, hresult.mono (hfout b hfall)⟩
+                · simp only [BC.Statement.subst, substLitBranches_eq_map,
+                    substFallback_eq_map, Option.map_some]
+                · intro br hm
+                  obtain ⟨old, hold, rfl⟩ := List.mem_map.mp hm
+                  exact hnone old hold
+      | switchSymbolic he hacc hwriteTrue hwriteFalse htrue hfalse hout =>
+          injection he with hp hbranches hfall
+          subst hp; subst hbranches; subst hfall
+          obtain ⟨τ_a, hacc_a, hlayout⟩ :=
+            source_access_layout ht hinj₀ hsig hw hb hacc
+          simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
+          obtain ⟨s_r, q, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
+            source_symbolicPlace_layout hinj hinv hacc_a hlayout
+          have hnotImported : s_r ∉ imported :=
+            physical_guard_not_imported hguard hagree
+              (source_guard_not_imported hprepared hacc)
+          have hnotSaved : s_r ∉ saved.symbols := by
+            intro hm
+            exact hnotImported (himported (Finset.mem_union_left _ hm))
+          /- TODO(source-symbolic-switch): construct an actual RawRefine
+             witness and the expanded Env.SimInvariant/checking image,
+             preserving SourceResult's namespace and caller-frame evidence.
+             The physical Boolean observation and guard avoidance of the
+             imported/saved support are established above. -/
+          sorry
+      | assign he | abort he | nop he | «return» he | «break» he | «continue» he
+      | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>
       subst protectedSymbols
       have hmatch : statementWithSymbols ν₀ (.match p branches) = .match p branches := by

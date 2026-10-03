@@ -1,0 +1,120 @@
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- Proof-only scalar observation through loan and symbolic wrappers. -/
+def Value.ScalarAdmits (lit : Literal.Val) : Value → Prop
+  | .lit ty | .symbolic _ ty => ty = .val lit ∨ ty = lit.ty
+  | .mutLoan _ τ | .shrLoan _ τ => τ.ScalarAdmits lit
+  | .resLoan _ _ _ _ τ => τ.ScalarAdmits lit
+  | .ifThenElse _ a b => a.ScalarAdmits lit ∧ b.ScalarAdmits lit
+  | _ => True
+
+theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a b : Value} (h : SharedSubtype D Δ Γ a b)
+    (lit : Literal.Val) : a.ScalarAdmits lit → b.ScalarAdmits lit := by
+  apply SharedSubtype.rec
+    (motive_1 := fun _ a b _ => a.ScalarAdmits lit → b.ScalarAdmits lit)
+    (motive_2 := fun _ _ _ _ _ => True)
+    (t := h)
+  case refl =>
+    intro Γ a b he ha
+    simpa only [he] using ha
+  case transRule =>
+    intro Γ a b c hab hbc ihab ihbc ha
+    exact ihbc (ihab ha)
+  case literalValue =>
+    intro Γ a b actual ha hb
+    subst ha
+    subst hb
+    intro hs
+    change Literal.Ty.val actual = .val lit ∨ Literal.Ty.val actual = lit.ty at hs
+    change actual.ty = .val lit ∨ actual.ty = lit.ty
+    rcases hs with he | he
+    · cases he
+      exact Or.inr rfl
+    · cases lit with
+      | bool b => cases he
+      | u32 n => cases he
+      | i32 n => cases he
+  case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowDeadRight
+  | box | tuple | bot
+  | mutBorrowDeadRight | shrBorrowDeadRight | adt | cons | consAdt | adtStruct =>
+    intros
+    subst_vars
+    trivial
+  case resLoan =>
+    intros
+    subst_vars
+    rename_i ihf hsource
+    exact ihf hsource
+  case resLoanActivate | resLoanDeadRight =>
+    intros
+    subst_vars
+    assumption
+  case mutLoan =>
+    intro Γ a b α β τ τ' ha hb hl hs ih
+    subst ha
+    subst hb
+    exact ih
+  case shrLoan =>
+    intro Γ a b α β τ τ' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case mutLoanDeadLeft =>
+    intro Γ a b α τ τ' ha hb hd hs ih
+    subst ha
+    subst hb
+    exact ih
+  case shrLoanLeft =>
+    intro Γ a b α τ τ' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case mutLoanRight =>
+    intro Γ a b α τ τ' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case shrLoanRight =>
+    intro Γ a b α τ τ' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case symbolicElim =>
+    intro Γ a b s ty ha hb
+    subst ha
+    subst hb
+    exact id
+  case symbolicSubtype =>
+    intro Γ a b s ty ty' ha hb hs ih
+    subst ha
+    subst hb
+    exact ih
+  case ifThenElse =>
+    intro Γ a b s a₀ a₁ b₀ b₁ ha hb h₀ h₁ ih₀ ih₁ hs
+    subst ha
+    subst hb
+    exact ⟨ih₀ hs.1, ih₁ hs.2⟩
+  case ifThenElseElim =>
+    intro Γ a b s a₀ a₁ ha h₀ h₁ ih₀ ih₁ hs
+    subst ha
+    exact ih₀ hs.1
+  case covariant | contravariant | invariant =>
+    intros
+    trivial
+
+theorem SharedSubtype.literal_view {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {lit : Literal.Val} {ty : Literal.Ty}
+    (h : SharedSubtype D Δ Γ (.lit (.val lit)) (.lit ty)) :
+    ty = .val lit ∨ ty = lit.ty :=
+  h.scalarAdmits lit (Or.inl rfl)
+
+end BorrowCheck.BC
+
+end

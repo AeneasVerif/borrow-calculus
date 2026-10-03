@@ -131,26 +131,26 @@ private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
       exact ⟨i, rfl, h⟩
 
 /-- Insert a locally well-formed, live, loan-free value whose physical symbolic
-    reads originate in the source environment with the same identifier and full
-    literal and visibility, and whose physical conditional reads originate there with the same
+    reads originate in the source environment with the same identifier and
+    literal value, and whose physical conditional reads originate there with the same
     guard and Boolean bit (not necessarily the same payload or alternative).
     Loan-freedom transports ownership through the tail; the two provenance
     premises separately preserve internal and cross-environment agreement. -/
-theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
+theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = [])
     (hwt : Value.WellFormed D Δ Γ ∅ v0)
     (hal : Value.AllValidLifetimes Γ v0)
     (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
-      ∃ π, EnvRead Ω π (.lit (some (s, vis)) lv))
+      ∃ π vis' lv', lv.lit = lv'.lit ∧ EnvRead Ω π (.lit (some (s, vis')) lv'))
     (hconditionals : ∀ {P s b v τ}, Read v0 P (.ifThenElse s b v τ) →
       ∃ π v' τ', EnvRead Ω π (.ifThenElse s b v' τ')) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
   have symbols : ∀ {π s vis lv}, EnvRead (Env.consAnon v0 Ω) π (.lit (some (s, vis)) lv) →
-      ∃ ρ, EnvRead Ω ρ (.lit (some (s, vis)) lv) := by
+      ∃ ρ vis' lv', lv.lit = lv'.lit ∧ EnvRead Ω ρ (.lit (some (s, vis')) lv') := by
     rintro ⟨i, P⟩ s vis lv hr
     cases i with
     | zero => exact hsymbols (consAnon_envRead_zero.mp hr)
-    | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hr⟩
+    | succ i => exact ⟨⟨i, P⟩, vis, lv, rfl, consAnon_envRead_succ.mp hr⟩
   have conditionals : ∀ {π s b v τ},
       EnvRead (Env.consAnon v0 Ω) π (.ifThenElse s b v τ) →
       ∃ ρ v' τ', EnvRead Ω ρ (.ifThenElse s b v' τ') := by
@@ -182,13 +182,13 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
       sbToSl := ?_
       allLive := ?_
       symbolicAgreement := fun hr hr' => by
-        obtain ⟨ρ, hs⟩ := symbols hr
-        obtain ⟨ρ', hs'⟩ := symbols hr'
-        exact hwf.symbolicAgreement hs hs'
+        obtain ⟨ρ, vis, lv, he, hs⟩ := symbols hr
+        obtain ⟨ρ', vis', lv', he', hs'⟩ := symbols hr'
+        exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
       symbolicConditionalAgreement := fun hr hr' => by
-        obtain ⟨ρ, hs⟩ := symbols hr
+        obtain ⟨ρ, vis, lv, he, hs⟩ := symbols hr
         obtain ⟨ρ', v', τ', hs'⟩ := conditionals hr'
-        exact hwf.symbolicConditionalAgreement hs hs'
+        exact he.trans (hwf.symbolicConditionalAgreement hs hs')
       conditionalAgreement := fun hr hr' => by
         obtain ⟨ρ, v, τ, hs⟩ := conditionals hr
         obtain ⟨ρ', v', τ', hs'⟩ := conditionals hr'
@@ -266,6 +266,22 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
     · subst hp
       exact hal
     · exact hwf.allLive p hp
+
+theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = [])
+    (hwt : Value.WellFormed D Δ Γ ∅ v0)
+    (hal : Value.AllValidLifetimes Γ v0)
+    (hsymbols : ∀ {P s vis lv}, Read v0 P (.lit (some (s, vis)) lv) →
+      ∃ π, EnvRead Ω π (.lit (some (s, vis)) lv))
+    (hconditionals : ∀ {P s b v τ}, Read v0 P (.ifThenElse s b v τ) →
+      ∃ π v' τ', EnvRead Ω π (.ifThenElse s b v' τ')) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
+  apply wf_consAnon_loanFree_literalValues hwf hlf hwt hal
+  · intro P s vis lv hr
+    obtain ⟨π, hπ⟩ := hsymbols hr
+    exact ⟨π, vis, lv, rfl, hπ⟩
+  · exact hconditionals
+
 def tailPath : Path → Path
   | ⟨0, P⟩ => ⟨0, P⟩
   | ⟨i + 1, P⟩ => ⟨i, P⟩

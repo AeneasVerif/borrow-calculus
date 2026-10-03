@@ -386,11 +386,11 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       | true =>
           simp only [Value.toBC, if_true]
           exact .ifThenElse rfl hc' (hw.2.2.symm.trans hc')
-  | @ifThenElse source target child child' s b other other' hv hv' hi ho ih =>
+  | @ifThenElse source target child child' s b other other'
+      hv hv' hi hcOther hvalid ih =>
       subst hv; subst hv'
       obtain ⟨hwChild, hcChild⟩ := ih hw.1
-      obtain ⟨hwOther, hshape⟩ := bcCopy_wf_shape ho hw.2.1
-      have hcOther := BC.Compat.ofShape hw.2.1 hwOther hshape.symm
+      have hwOther := (BC.Compat.wellFormed_iff hD hcOther).mp hw.2.1
       have hnew : (Value.ifThenElse s b child' other').WeakWellFormed D Δ :=
         ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.trans hcOther)⟩
       refine ⟨hnew, BC.Compat.ofShape hw.toBC hnew.toBC ?_⟩

@@ -129,7 +129,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       subst hout
       exact Value.NoMutOrCyclicBorrow.lit
   | ifThenElseSkip hv hi ih => exact ih
-  | ifThenElse hv hout hc hbc ih =>
+  | ifThenElse hv hout hc hcompat hvalid ih =>
       subst hout
       intro Q w w_c ℓ hread
       cases hread with

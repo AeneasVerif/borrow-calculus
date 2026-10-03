@@ -853,14 +853,16 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     LayoutTree D Δ v' ∧ BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ) ∧
       ∀ {w}, ToLLBC D Δ v w → ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   induction hc with
-  | @ifThenElse source target child child' s b other other' hv hv' hc ho ih =>
+  | @ifThenElse source target child child' s b other other'
+      hv hv' hc hcompat hvalid ih =>
       intro ht hw
       subst hv; subst hv'
       have hread : Read (.ifThenElse s b child other) [.ifThenElse] child :=
         .ifThenElse rfl rfl (.base rfl rfl)
       obtain ⟨ht', hl, htransfer⟩ := ih (ht.read hread) (hw.read hread)
       have hcopy : Copy D Δ Γ (.ifThenElse s b child other)
-          (.ifThenElse s b child' other') := .ifThenElse rfl rfl hc ho
+          (.ifThenElse s b child' other') :=
+        .ifThenElse rfl rfl hc hcompat hvalid
       obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
       have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hbc
       have hlayout : BC.Compat D
@@ -1456,7 +1458,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         cases e with
         | var => cases he; exact ih.2
         | deref | loan | cycle | bot | field | ifThenElse => cases he
-  | ifThenElse hv ht hc ho ih =>
+  | ifThenElse hv ht hc hcompat hvalid ih =>
       subst ht
       refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
       · rw [OperandSafety.Mutable.eq_def]

@@ -12,13 +12,16 @@ public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 namespace BorrowCheck.LLBCA
 
 /-- The type-variable context invariant from `doc/Proofs/llbca.typ`,
-    "Well-formed type-variable contexts". It covers every concretization,
+    "Type-variable context". It covers every concretization,
     including entries not used by the runtime environment. -/
 structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Γ : BC.LftCtx) : Prop where
   /-- Every concretization contains no type variables. -/
   concrete : ∀ {name : String} {τ : BC.Value},
     Δ.types name = some τ → τ.hasNoVariable
+  /-- Every concretization has empty semantic symbolic support. -/
+  symbols : ∀ {name : String} {τ : BC.Value},
+    Δ.types name = some τ → τ.symbols = ∅
   /-- BC well-formedness also checks bottom layout annotations. -/
   typesWf : ∀ {name : String} {τ : BC.Value},
     Δ.types name = some τ → τ.WellFormed D BC.TyVarCtx.empty
@@ -42,6 +45,7 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
 theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
     TyVarCtx.WellFormed D TyVarCtx.empty Γ where
   concrete := fun h => by cases h
+  symbols := fun h => by cases h
   typesWf := fun h => by cases h
   frozen := fun h => by cases h
   copy := fun h => h.elim
@@ -60,6 +64,7 @@ theorem TyVarCtx.WellFormed.withLifetimes
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ) :
     TyVarCtx.WellFormed D Δ Γ' where
   concrete := h.concrete
+  symbols := h.symbols
   typesWf := h.typesWf
   frozen := hfrozen
   copy := h.copy

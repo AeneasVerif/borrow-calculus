@@ -242,7 +242,7 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | symbolicElim hv hw hi ih => subst hw; rfl
   | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
-  | ifThenElse hv hw hi hbc ih => subst hw; exact ih
+  | ifThenElse hv hw hi hcompat hvalid ih => subst hw; exact ih
   | tuple hv hw hlen hfields ih =>
       subst hw
       apply Values.zeroLoans_eq_nil_iff.mpr

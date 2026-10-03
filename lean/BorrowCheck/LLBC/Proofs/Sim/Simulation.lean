@@ -84,7 +84,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callOutOfFuel_case hs hn ho
   case callBodyReturn =>
     intros
-    rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
+    rename_i hs hn hd hα hτ hwargs hsymbols hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
     intro sl hcode hstate Ω_l hEnv
@@ -128,7 +128,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
     intros
-    rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
+    rename_i hs hn hd hα hτ hwargs hsymbols hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hstop ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
