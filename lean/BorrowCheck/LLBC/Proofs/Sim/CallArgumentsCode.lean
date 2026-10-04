@@ -11,7 +11,7 @@ theorem argument_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ωs : Nat → Env} {values : Nat → Value}
     (hm : m = ops.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < m, ∀ op, ops[k]? = some op →
-      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map values).reverse (Ωs k))
+      EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map values).reverse (Ωs k))
         op (values k) (Env.consAnonList ((List.range k).map values).reverse (Ωs (k + 1))))
     (hcode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map (BC.Operand.subst Program.eraseLifetimes) =
       ops_l.map (BC.Operand.subst Program.eraseLifetimes))
@@ -27,7 +27,7 @@ theorem argument_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hzero : envs[0] = Ω := by simpa [envs] using hstart
   have hlast : envs[ops.length] = Ωs m := by simp [envs, ← hm]
   have hrun : ∀ i (hi : i < ops.length),
-      EvalOp D Δ Γ (Env.consAnonList (vs.take i).reverse envs[i]) ops[i] vs[i]
+      EvalOp D Δ Γ S (Env.consAnonList (vs.take i).reverse envs[i]) ops[i] vs[i]
         (Env.consAnonList (vs.take i).reverse envs[i + 1]) := by
     intro i hi
     have hik : i < m := by omega

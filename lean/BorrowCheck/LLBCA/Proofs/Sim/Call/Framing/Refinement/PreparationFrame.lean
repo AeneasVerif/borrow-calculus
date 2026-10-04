@@ -15,7 +15,7 @@ theorem write_frames {Ω Ω' : Env} {π : Path} {v : Value}
       exact Env.frames_update ..
 
 theorem refine_frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.frames = Ω.frames := by
+    {Ω Ω' : Env} (h : Refine D Δ Γ S Ω Ω') : Ω'.frames = Ω.frames := by
   induction h with
   | refl he => rw [he]
   | step hd ht ih =>
@@ -44,7 +44,7 @@ theorem bindingImages_trans {Ω Ω₁ Ω₂ : Env}
       | some hr' => exact .some ⟨hr.1.trans hr'.1, hr'.2.trans hr.2⟩
 
 theorem preparation_bindingImages {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : MatchPreparation D Δ Γ Ω Ω') :
+    {Ω Ω' : Env} (h : MatchPreparation D Δ Γ S Ω Ω') :
     Env.BindingImages Ω Ω' := by
   induction h with
   | initial h => exact h.views.bindingImages
@@ -113,7 +113,7 @@ theorem bindingImages_frame_images :
 /-- Actual finite shared-access preparation preserves the caller's BC image,
 even when it changes hidden cyclic representation or initial shared views. -/
 theorem preparation_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : MatchPreparation D Δ Γ Ω Ω') :
+    {Ω Ω' : Env} (h : MatchPreparation D Δ Γ S Ω Ω') :
     Ω'.outFrames.toBC = Ω.outFrames.toBC :=
   (bindingImages_frame_images Ω.elems Ω'.elems (refine_frames h.refinement).symm
     (preparation_bindingImages h)).2

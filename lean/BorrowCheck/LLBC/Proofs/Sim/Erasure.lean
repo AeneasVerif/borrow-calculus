@@ -687,7 +687,7 @@ theorem OutcomeToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (o : Outcome) :
   cases o with
   | abort => exact ⟨.abort, .abort rfl rfl⟩
   | outOfFuel => exact ⟨.outOfFuel, .outOfFuel rfl rfl⟩
-  | state r Γ Ω =>
+  | state r Γ S Ω =>
       obtain ⟨Ω_l, h⟩ := EnvToLLBC.exists D Δ Ω
       exact ⟨.state r Ω_l, .state rfl rfl h⟩
 

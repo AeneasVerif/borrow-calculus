@@ -22,22 +22,22 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τs τs₀ : List BC.Value}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l,
-      Refine D Δ Γ Ω Ω_l ∧
-      Env.SimInvariant D Δ Γ [] Ω_l ∧
+      Refine D Δ Γ S Ω Ω_l ∧
+      Env.SimInvariant D Δ Γ S [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hinv
     exact ⟨Ω_l, hr, hi, he⟩
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, -, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
-    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
     have hal := hwf.allLive_of_envRead hread
@@ -46,9 +46,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hacc_w : BC.Access Γ (.shrBorrow (some α₀) σ) (.deref :: Q) .immut
         (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
-    have hview_w : SharedSubtypeVT D Δ Γ
+    have hview_w : SharedSubtypeVT D Δ Γ S
         (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+        (BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.2)
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
@@ -61,35 +62,25 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         hread hview hlv Env.ZeroReach.empty
     obtain ⟨heq, -⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
-    have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
-      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
-    have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
-      ⟨hal.1, hal.2.1⟩
-    have hbelow : BC.SharedSubtype D Δ.toBC Γ
-        (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
         (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, -, hη, -, -, -⟩ :=
-      shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
-        hbelow hacc_w hT hc hpe' hwrite_w
+      shared_access_preparation hinv hread hview_w
+        (BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.2) hal_w hal_w (.refl rfl) hacc_w hT hc hpe' hwrite_w
     obtain ⟨τ₁, hr₁, -, -⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
-    have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+    have hwf₁ : Env.WellFormedAndLive D Δ Γ S Ω₁ := by
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
     apply hprep.finish_visible_constructor hinv hfind hread hspine
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
-    intro initial hbelow hready
-    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
+    intro initial _ _
+    obtain ⟨selected, hbc, hw⟩ := hcont initial
     exact ⟨selected, hw, hbc⟩
 
 end BorrowCheck.LLBCA

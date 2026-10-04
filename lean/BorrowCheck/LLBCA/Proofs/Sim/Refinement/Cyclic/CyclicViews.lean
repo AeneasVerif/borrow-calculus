@@ -236,11 +236,11 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 mutual
 /-- Translate checked view bounds at the same runtime endpoints. Source weak
     WF excludes malformed ADT flag/metadata pairs not excluded by the raw relation. -/
-theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value}
     (h : CyclicRepr D Δ Γ v w) (hD : D.WellFormed)
     (hv : v.WeakWellFormed D Δ)
-    (hw : w.WellFormed D Δ Γ Α allowDead) : EqModComp D v w := by
+    (hw : w.WellFormed D Δ Γ S Α allowDead) : EqModComp D v w := by
   cases v with
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, rfl, hc⟩ := h.invert
@@ -304,7 +304,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadMutBorrow α τ_p τ_c v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       refine .deadMutBorrow rfl (.refl rfl) (.refl rfl)
-        (hc.toRaw (Α := Α) (allowDead := true) hD ?_ ?_) rfl
+        (hc.toRaw (S := S) (Α := Α) (allowDead := true) hD ?_ ?_) rfl
       · intro u he
         subst v
         exact hv.2.2.1
@@ -338,7 +338,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrow α τ v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       refine .deadShrBorrow rfl (.refl rfl)
-        (hc.toRaw (Α := Α) (allowDead := true) hD ?_ ?_) rfl
+        (hc.toRaw (S := S) (Α := Α) (allowDead := true) hD ?_ ?_) rfl
       · intro u he
         subst v
         exact hv.2.1
@@ -348,7 +348,8 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hw.2.2.2.1
   | bot v τ =>
       obtain ⟨w, rfl, hc⟩ := h.invert
-      refine .bot rfl (.refl rfl) (hc.toRaw (Α := Α) (allowDead := allowDead) hD ?_ ?_) rfl
+      refine .bot rfl (.refl rfl)
+        (hc.toRaw (S := S) (Α := Α) (allowDead := allowDead) hD ?_ ?_) rfl
       · intro u he
         subst v
         exact hv.2.1
@@ -384,11 +385,11 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (.refl rfl)
 termination_by sizeOf v
 
-theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {vs ws : List Value}
     (h : CyclicReprList D Δ Γ vs ws) (hD : D.WellFormed)
     (hv : Values.WeakWellFormed D Δ vs)
-    (hw : Values.WellFormed D Δ Γ Α ws allowDead) :
+    (hw : Values.WellFormed D Δ Γ S Α ws allowDead) :
     EqModCompList D vs ws := by
   cases vs with
   | nil =>
@@ -403,11 +404,11 @@ theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact .cons rfl (h.1.toRaw hD hv.1 hw.1) (h.2.toRaw hD hv.2 hw.2) rfl
 termination_by sizeOf vs
 
-theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Option Value}
     (h : CyclicReprOpt D Δ Γ v w) (hD : D.WellFormed)
     (hv : ∀ v₀, v = some v₀ → v₀.WeakWellFormed D Δ)
-    (hw : ∀ w₀, w = some w₀ → w₀.WellFormed D Δ Γ Α allowDead) :
+    (hw : ∀ w₀, w = some w₀ → w₀.WellFormed D Δ Γ S Α allowDead) :
     EqModCompOpt D v w := by
   cases v with
   | none =>

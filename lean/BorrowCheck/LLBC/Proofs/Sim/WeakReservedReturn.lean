@@ -217,8 +217,8 @@ theorem Env.reservedReturn_weak
     (hl : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β_l f ts current))
     (hb : Read current P (.cyclicResBorrow ℓ β₀ β_b b p ps))
     (hcut : Write current P (.deadMutBorrow none b (latestFuture p ps) none) cut)
-    (hsp : subtypedValSequence D Δ Γ ∅ Ω.loanSet cut (p :: ps) vp)
-    (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet vp (f :: ts) vf)
+    (hsp : subtypedValSequence D Δ Γ ∅ Ω.loanSet S cut (p :: ps) vp)
+    (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet S vp (f :: ts) vf)
     (hw : EnvWrite Ω π (if vis then .fakeMutLoan β' vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωcut, hrootCut⟩ := hl.write_exists (new := .cyclicResLoan vis ℓ β₀ β_l f ts cut)
@@ -256,7 +256,7 @@ theorem Env.reservedReturn_weak
     cases vis with
     | false => exact hsF
     | true =>
-        exact hsF.subtype_root (i := 0) (Α := ∅) rfl
+        exact hsF.subtype_root (i := 0) (Α := ∅) (S := ∅) rfl
           (.fakeMutLoanRight rfl rfl (.refl rfl)) (Finset.Subset.refl _)
   have hwFinal := hbare.replace (hrootCut.replace hw)
   have hcFinal : BC.Compat D (if vis then Value.fakeMutLoan β' vf else vf).toBC cut.toBC := by

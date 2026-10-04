@@ -27,6 +27,11 @@ private def conditionalFixtureEnv (b wrapped : Bool) : Env := ⟨[
   .frame,
   .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
 
+/-- Symbol facts for the conditional regression: every physical tag `0,1,2`
+    carries the literal `b`. -/
+def conditionalFixtureFacts (b : Bool) : SymbolFacts :=
+  (((∅ : SymbolFacts).insert ⟨0⟩ (.bool b)).insert ⟨1⟩ (.bool b)).insert ⟨2⟩ (.bool b)
+
 private theorem conditionalFixture_compat (b : Bool) :
     BC.Compat BC.DeclCtx.empty (.symbolic ⟨0⟩ (.val (.bool b)))
       (.symbolic ⟨3⟩ .bool) := by
@@ -58,8 +63,8 @@ private theorem conditionalFixture_read {b wrapped : Bool} {π : Path} {v : Valu
       · exact Or.inr (Or.inr (Or.inl (conditional_leaf_read (by intro e; simp [Value.childAt]) hi)))
 
 private theorem conditionalFixture_invariant (b wrapped : Bool) :
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
-      (conditionalFixtureEnv b wrapped) := by
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+      (conditionalFixtureFacts b) [] (conditionalFixtureEnv b wrapped) := by
   have noLoans {π : Path} {v : Value} (hr : EnvRead (conditionalFixtureEnv b wrapped) π v) :
       v.loans = [] := by
     rcases conditionalFixture_read hr with rfl | rfl | rfl | rfl
@@ -83,7 +88,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases he
     · cases he; rfl
   have hhead : (conditionalFixtureHead b wrapped).WellFormed BC.DeclCtx.empty
-      TyVarCtx.empty BC.LftCtx.empty ∅ := by
+      TyVarCtx.empty BC.LftCtx.empty (conditionalFixtureFacts b) ∅ := by
     cases wrapped with
     | false => trivial
     | true =>
@@ -91,7 +96,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
         · simp
         · simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      (conditionalFixtureEnv b wrapped) := by
+      (conditionalFixtureFacts b) (conditionalFixtureEnv b wrapped) := by
     refine {
       declsWf := ?_
       tyVarsWf := TyVarCtx.WellFormed.empty _ _
@@ -110,6 +115,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       symbolicAgreement := fun hr hr' => (symbolRaw hr).trans (symbolRaw hr').symm
       symbolicConditionalAgreement := fun hr hr' => (conditionBit hr') ▸ symbolRaw hr
       conditionalAgreement := fun hr hr' => (conditionBit hr).trans (conditionBit hr').symm
+      symbolFacts := ?_
+      guardFacts := ?_
       allLive := ?_ }
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
     · intro p hp
@@ -149,6 +156,22 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       · cases hi
     · intro π ℓ P a₀ τ₀ a τ hr
       simpa [Value.loans] using noLoans hr
+    · intro π s vis lv hr
+      rcases conditionalFixture_read hr with he | he | he | he
+      · cases he
+        simp [conditionalFixtureFacts]
+      · cases he
+        simp [conditionalFixtureFacts]
+      · cases he
+        simp [conditionalFixtureFacts]
+      · cases he
+    · intro π s b' v τ hr
+      rcases conditionalFixture_read hr with he | he | he | he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+        simp [conditionalFixtureFacts]
     · cases wrapped with
       | false | true =>
           simp [Env.AllValidLifetimes, conditionalFixtureEnv, Env.bindings,
@@ -206,7 +229,8 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       ("x", if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)
         else .ifThenElse ⟨0⟩ (.symbolic ⟨4⟩ .bool) (.symbolic ⟨0⟩ (.val (.bool b)))),
       ("visible", .symbolic ⟨2⟩ .bool)]⟩
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+        (conditionalFixtureFacts b) [] Ω ∧
       Function.Injective σ ∧ ¬ Function.Surjective σ ∧
       (⟨2⟩ : SymbolId) ∈ Ω.symbols ∧ σ ⟨2⟩ = ⟨4⟩ ∧
       (Ω.toBCWithSymbols σ).symbols = {⟨0⟩, ⟨2⟩} ∧
@@ -214,7 +238,7 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       BC.DirectReorg BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
         (Ω.toBCWithSymbols σ) BC.LftCtx.empty target ∧
       ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-        Ω BC.LftCtx.empty target := by
+        (conditionalFixtureFacts b) Ω BC.LftCtx.empty target := by
   dsimp only
   let σ : SymbolId → SymbolId := fun s => ⟨2 * s.id⟩
   let σ' : SymbolId → SymbolId := Equiv.swap ⟨4⟩ ⟨6⟩ ∘ σ
@@ -248,10 +272,15 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       (Value.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩).toBC (.symbolic ⟨3⟩ .bool) := by
     simpa only [Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hstep : DirectReorg BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      (conditionalFixtureEnv b false) BC.LftCtx.empty (conditionalFixtureEnv b true) := by
+      (conditionalFixtureFacts b) (conditionalFixtureEnv b false) BC.LftCtx.empty
+      (conditionalFixtureFacts b) (conditionalFixtureEnv b true) := by
     cases b with
-    | false => exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (by trivial) (by simp) hwrite rfl
-    | true => exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (by trivial) (by simp) hwrite rfl
+    | false =>
+        exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (by trivial) (by simp)
+          hwrite rfl rfl
+    | true =>
+        exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (by trivial) (by simp)
+          hwrite rfl rfl
   have ha (k : BC.Capa) : BC.EnvAccess BC.LftCtx.empty
       ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
@@ -270,7 +299,7 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     rw [hview]
     exact .base rfl (.base rfl rfl) rfl
   refine ⟨conditionalFixture_invariant b false, hi, hns, ?_, rfl,
-    hsymbols, ?_, ?_, conditionalFixtureEnv b true, .single hstep,
+    hsymbols, ?_, ?_, conditionalFixtureFacts b, conditionalFixtureEnv b true, .single hstep,
     conditionalFixture_invariant b true, σ', hi', ?_⟩
   · simp [Env.symbols, Env.bindings, Value.symbols]
   · change (⟨4⟩ : SymbolId) ∉ ((conditionalFixtureEnv b false).toBCWithSymbols σ).symbols

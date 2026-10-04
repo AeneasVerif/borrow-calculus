@@ -423,11 +423,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
     (show sharedAccessBlocked Γ (.mutLoan α τ) from fun hd => (hnotDead hd).elim)
   exact hb.not_live hβlive
 
-theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
-    SharedSubtypeVT D Δ Γ v τ := by
+    SharedSubtypeVT D Δ Γ S v τ := by
   rw [← hto]
   cases hread with
   | base hlook hinner =>
@@ -455,19 +455,19 @@ theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
     future view of that loan. -/
-theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
+theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Αwf Α Α' : BC.LftSet}
     {allowDead : Bool} {v : Value}
     {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ S Αwf allowDead)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ_f)
     (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
-    SharedSubtypeVT D Δ Γ v τ_view := by
+    SharedSubtypeVT D Δ Γ S v τ_view := by
   have hsub : BC.Subtype D Δ.toBC Γ Α' v.toBC τ_f := h
-  have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
+  have hbase : SharedSubtypeVT D Δ Γ S v v.toBC := hwf.shared_toBC hD
   have hwfBC : BC.Value.WellFormed D Δ.toBC v.toBC := hwf.toBC
-  have hf : SharedSubtypeVT D Δ Γ v τ_f :=
+  have hf : SharedSubtypeVT D Δ Γ S v τ_f :=
     SharedSubtypeVT.trans hD hwf hbase (hsub.toShared hD hwfBC)
   exact SharedSubtypeVT.trans hD hwf hf
     ((hseq.mem_subtype hmem).toShared hD hwfτ)
@@ -520,6 +520,72 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
     | lit | var | tuple | box | adt | cons | symbolic | ifThenElse =>
         simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
+
+/-- `mutLoan_source_inv` for a resolved comparison, classified by the *raw*
+    target: resolution keeps every head except a conditional, which BC cannot
+    project through. -/
+theorem ResolvedSharedSubtype.mutLoan_source_inv_raw {Δ : TyVarCtx}
+    {Γ : LftCtx} {S : SymbolFacts} {β : Option Lifetime} {τ_view σ : BC.Value}
+    (h : ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) σ) :
+    (∃ β' σ', σ = .mutLoan β' σ' ∧
+        ResolvedSharedSubtype D Δ.toBC (Γ.kill β') S (.mutLoan β τ_view) σ') ∨
+    (∃ ρ σ', σ = .shrLoan ρ σ' ∧
+        ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) σ') ∨
+    (∃ τ_b, σ = .bot τ_b) ∨
+    (∃ α τ_p τ_c, σ = .mutBorrow α τ_p τ_c ∧ BC.LftDead Γ α) ∨
+    (∃ α τ', σ = .shrBorrow α τ' ∧ BC.LftDead Γ α) ∨
+    (BC.LftDead Γ β ∧ ResolvedSharedSubtype D Δ.toBC Γ S τ_view σ) ∨
+    (∃ α p c β f, σ = .resLoan α p c β f ∧ BC.LftDead Γ α) ∨
+    (∃ α p β f, σ = .resBorrow α p β f ∧ BC.LftDead Γ β) ∨
+    (∃ s a b, σ = .ifThenElse s a b) := by
+  unfold ResolvedSharedSubtype at h ⊢
+  by_cases hd : BC.LftDead Γ β
+  · refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨hd, ?_⟩)))))
+    simp only [SymbolFacts.resolve] at h
+    exact .transRule (.mutLoanRight rfl rfl (.refl rfl)) h
+  · simp only [SymbolFacts.resolve] at h
+    have hb := sharedAccessBlocked_transport h
+      (show sharedAccessBlocked Γ (.mutLoan β (S.resolve τ_view)) from
+        fun hdead => (hd hdead).elim)
+    cases σ with
+    | resLoan α p c β f =>
+        simp only [SymbolFacts.resolve] at hb
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          (Or.inl ⟨α, p, c, β, f, rfl, hb.1⟩))))))
+    | resBorrow α p β f =>
+        simp only [SymbolFacts.resolve] at hb
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          (Or.inr (Or.inl ⟨α, p, β, f, rfl, hb⟩)))))))
+    | mutLoan α τ =>
+        refine Or.inl ⟨α, τ, rfl, ?_⟩
+        simp only [SymbolFacts.resolve] at h ⊢
+        exact .transRule (h.mono (BC.Ctx.Le.kill_self Γ α))
+          (.mutLoanDeadLeft rfl rfl (BC.LftDead.killed Γ α) (.refl rfl))
+    | shrLoan α τ =>
+        refine Or.inr (Or.inl ⟨α, τ, rfl, ?_⟩)
+        simp only [SymbolFacts.resolve] at h ⊢
+        exact .transRule h (.shrLoanLeft rfl rfl (.refl rfl))
+    | bot τ => exact Or.inr (Or.inr (Or.inl ⟨τ, rfl⟩))
+    | mutBorrow α tp tc =>
+        simp only [SymbolFacts.resolve] at hb
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
+    | shrBorrow α τ =>
+        simp only [SymbolFacts.resolve] at hb
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
+    | ifThenElse s a b =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          ⟨s, a, b, rfl⟩)))))))
+    | lit | var | tuple | box | adt | cons | symbolic =>
+        simp only [SymbolFacts.resolve, sharedAccessBlocked, sharedAccessBlockedAux] at hb
+
+/-- Every conditional inside an environment value records the guard that the
+    symbol facts know (`Env.WellFormed.guardFacts`). -/
+theorem Env.WellFormedAndLive.guardsKnown {Δ : TyVarCtx} {Γ : LftCtx}
+    {S : SymbolFacts} {Ω : Env} {ρ : Path} {v : Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (hread : EnvRead Ω ρ v) :
+    Value.GuardsKnown S v := by
+  intro π s b v' τ hr
+  simp only [SymbolFacts.guard, hwf.guardFacts (hread.append hr)]
 
 /-- A depth-indexed copy of `BC.Access`.
 

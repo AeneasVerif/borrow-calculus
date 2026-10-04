@@ -9,11 +9,11 @@ namespace BorrowCheck.LLBCA
 /-- Compatibility follows from preserved shapes and the two genuine local
     well-formedness facts, not from an assumed ordinary subtype. -/
 theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γwf : BC.LftCtx} {S : SymbolFacts} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CurrentViews D Γ_s v w)
-    (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
-    (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
+    (hv : v.WellFormed D Δ Γwf S Α₀ allow₀)
+    (hw : w.WellFormed D Δ Γwf S Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
   have hold : BC.Compat D v.toBC τ := hc
   have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
@@ -22,37 +22,37 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s Γ Γwf : BC.LftCtx} {S : SymbolFacts} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
-    (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
-    (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
+    (hsrc : v.WellFormed D Δ Γwf S Α₀ allow₀)
+    (hw : w.WellFormed D Δ Γwf S Α₁ allow₁)
+    (h : SharedSubtypeVT D Δ Γ S v σ) : SharedSubtypeVT D Δ Γ S w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
   | resBorrowDeadRight ht hi ih =>
       exact .resBorrowDeadRight ht (ih hrel hsrc hw)
-  | resLoan hv ha hb hp hc hm hs ih =>
+  | resLoan hv ha hb hp hc hm hs hwt ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resLoan rfl ha hb hp hc hm hs
-  | resBorrow hv ha hb hm hf hs =>
+      exact .resLoan rfl ha hb hp hc hm hs hwt
+  | resBorrow hv ha hb hm hf hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .resBorrow rfl ha hb hm hf hs
-  | cyclicResLoan hv hb hm hs =>
+      exact .resBorrow rfl ha hb hm hf hs hwt
+  | cyclicResLoan hv hb hm hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicResLoan rfl hb hm hs
-  | cyclicResBorrow hv ht hb hm hf hc =>
+      exact .cyclicResLoan rfl hb hm hs hwt
+  | cyclicResBorrow hv ht hb hm hf hc hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicResBorrow rfl ht hb hm hf hc
-  | activatedResLoan hv ht hd hp hc hl ih =>
+      exact .cyclicResBorrow rfl ht hb hm hf hc hwt
+  | activatedResLoan hv ht hd hp hc hwt hl ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .activatedResLoan rfl ht hd hp hc hl
+      exact .activatedResLoan rfl ht hd hp hc hwt hl
   | activatedResBorrow hv ht hb ih =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -86,42 +86,42 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .mutBorrow rfl hσ hge hp (ih hr hsrc.2.2.1 hw.2.2.1)
-  | cyclicMutBorrow hv hσ hge hp hc =>
+  | cyclicMutBorrow hv hσ hge hp hc hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicMutBorrow rfl hσ hge hp hc
-  | deadMutBorrow hv hσ hge hp hc =>
+      exact .cyclicMutBorrow rfl hσ hge hp hc hwt
+  | deadMutBorrow hv hσ hge hp hc hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .deadMutBorrow rfl hσ hge hp hc
+      exact .deadMutBorrow rfl hσ hge hp hc hwt
   | deadMutBorrowSkip hv hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .deadMutBorrowSkip rfl hs
-  | shrBorrow hv hσ hge hs =>
+  | shrBorrow hv hσ hge hs hwt =>
       rw [hv] at hrel
       obtain ⟨τ', rfl, hc⟩ := hrel.invert
-      exact .shrBorrow rfl hσ hge hs
-  | deadShrBorrow hv hσ hge hs =>
+      exact .shrBorrow rfl hσ hge hs hwt
+  | deadShrBorrow hv hσ hge hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .deadShrBorrow rfl hσ hge hs
+      exact .deadShrBorrow rfl hσ hge hs hwt
   | deadShrBorrowSkip hv hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .deadShrBorrowSkip rfl hs
-  | mutLoan hv hge hmem hs =>
+  | mutLoan hv hge hmem hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .mutLoan rfl hge hmem hs
-  | virtualMutLoan hv hge hmem hs =>
+      exact .mutLoan rfl hge hmem hs hwt
+  | virtualMutLoan hv hge hmem hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .virtualMutLoan rfl hge hmem hs
-  | cyclicMutLoan hv hmem hs =>
+      exact .virtualMutLoan rfl hge hmem hs hwt
+  | cyclicMutLoan hv hmem hs hwt =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .cyclicMutLoan rfl hmem hs
+      exact .cyclicMutLoan rfl hmem hs hwt
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
@@ -189,18 +189,26 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hs hBC ih =>
+  | ifThenElseTrue hv ht hs hBC hwt ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseTrue rfl ht hs hBC
-  | ifThenElseFalse hv ht hBC hs ih =>
+      exact .ifThenElseTrue rfl ht hs hBC hwt
+  | ifThenElseFalse hv ht hBC hs hwt ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseFalse rfl ht hBC hs
+      exact .ifThenElseFalse rfl ht hBC hs hwt
   | ifThenElseElim hv hs hBC ih =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .ifThenElseElim rfl hs hBC
+  | ifThenElseKnownElim hv hg hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .ifThenElseKnownElim rfl hg hs
+  | ifThenElseKnownIntroTrue ht hg hs hc hwt ih =>
+      exact .ifThenElseKnownIntroTrue ht hg (ih hrel hsrc hw) hc hwt
+  | ifThenElseKnownIntroFalse ht hg hs hc hwt ih =>
+      exact .ifThenElseKnownIntroFalse ht hg (ih hrel hsrc hw) hc hwt
 
 end BorrowCheck.LLBCA
 

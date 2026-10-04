@@ -11,12 +11,12 @@ namespace BorrowCheck.LLBCA
     Cyclic retained values are equal, so their ordinary typing contracts are
     reused unchanged, rather than inferred from compatible BC views. -/
 theorem Env.CurrentViews.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hwf : Env.WellFormed D Δ Γ S Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ S ∅ false)
     (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
-    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ Ω) :
-    Env.WellFormed D Δ Γ Ω' := by
+    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ S Ω) :
+    Env.WellFormed D Δ Γ S Ω' := by
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -49,6 +49,14 @@ theorem Env.CurrentViews.wellFormed
       rw [hrel.symm.invert] at ho
       rw [hrel'.symm.invert] at ho'
       exact hwf.conditionalAgreement ho ho'
+    symbolFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.symm.invert] at ho
+      exact hwf.symbolFacts ho
+    guardFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.symm.invert] at ho
+      exact hwf.guardFacts ho
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl

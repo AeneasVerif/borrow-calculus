@@ -46,35 +46,36 @@ private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h
 
-def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Α : BC.LftSet)
     (Ω : Env) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
-    Subtype D Δ Γ Α Λ source target ∧
+    Subtype D Δ Γ Α Λ S source target ∧
     target.toBC = targetTy ∧
     Value.AllValidLifetimes Γ target ∧
-    Value.WellFormed D Δ Γ Α target allowDead ∧
+    Value.WellFormed D Δ Γ S Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
     target.MutBorrowLinked D Δ Γ Ω ∧
-    target.SharedBorrowLinked D Δ Γ Ω
+    target.SharedBorrowLinked D Δ Γ S Ω
 
-def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Α : BC.LftSet) (Ω : Env)
     (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value)
     (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
-    Subtype D Δ Γ Α Λ source target ∧
+    Subtype D Δ Γ Α Λ S source target ∧
     target.toBC = targetTy ∧
     target.FieldsLive Γ ∧
-    Value.WellFormed D Δ Γ Α target allowDead ∧
+    Value.WellFormed D Δ Γ S Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
     target.MutBorrowLinked D Δ Γ Ω ∧
-    target.SharedBorrowLinked D Δ Γ Ω
+    target.SharedBorrowLinked D Δ Γ S Ω
 
 theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
-    (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
-    (hread : EnvRead Ω π v) : ∃ Α : BC.LftSet, Value.WellFormed D Δ Γ Α v true := by
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (h : Env.WellFormedAndLive D Δ Γ S Ω allowDead) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) : ∃ Α : BC.LftSet, Value.WellFormed D Δ Γ S Α v true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -82,8 +83,8 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
-    (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) {π : Path} {v : Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (h : Env.WellFormedAndLive D Δ Γ S Ω allowDead) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) : Value.AllValidLifetimes Γ v :=
   h.allLive_read hread
 
@@ -101,16 +102,16 @@ theorem EnvRead.loanSet_subset {Ω : Env} {ρ : Path} {v : Value}
       simpa [Env.loanSet] using henv
 
 theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) :
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    (h : v.WellFormed D Δ Γ S Α allowDead) :
     v.MutLoanLinked D Δ Γ := by
   intro Q vis ℓ α₀ α τ_f τs hread
   obtain ⟨Α', hloan⟩ := h.read hread
   exact ⟨hloan.1, Α', hloan.2.2.1⟩
 
 theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.MutBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α_b₀ α_b τ_p v_c hr
@@ -119,10 +120,10 @@ theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
 
 theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.SharedBorrowLinked D Δ Γ Ω := by
+    v.SharedBorrowLinked D Δ Γ S Ω := by
   intro Q ℓ P α₀ τ₀ α τ hr
   obtain ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩ :=
     h.sbToSl (hread.append hr)

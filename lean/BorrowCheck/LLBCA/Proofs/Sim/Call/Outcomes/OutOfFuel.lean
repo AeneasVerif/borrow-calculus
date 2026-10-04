@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Outcomes.Abort
 namespace BorrowCheck.LLBCA.Call
 
 /-- Typed held arguments followed by a leading loop at zero body fuel. -/
-theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b tail : BC.Block}
@@ -17,13 +17,13 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
-      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+      EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k)
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .loop b :: tail) :
-    EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
+    EvalStmt D Δ Γ S Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs (Ωs ops.length) hwf.1 hwf.2.1 hlenα hlenτ
   let Ω_c := FunDecl.envCall f_d σ υs
@@ -43,7 +43,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- At call fuel1 a callee's leading loop has zero fuel. The resulting
     out-of-fuel outcome is transmitted after evaluating typed nontransparent literal arguments. -/
-theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b tail : BC.Block}
@@ -57,7 +57,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (.lit none ⟨false, lv⟩) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .loop b :: tail) :
-    EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
+    EvalStmt D Δ Γ S Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω hwf.1 hwf.2.1 hlenα hlenτ
   let υs : Nat → Value := fun k =>

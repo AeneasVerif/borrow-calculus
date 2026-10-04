@@ -83,7 +83,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hs
 
 private theorem ReservedShell.shape {D Δ Γ source target}
-    (s : ReservedShell) (h : Value.SharedTransform D Δ Γ source target) :
+    (s : ReservedShell) (h : Value.SharedTransform D Δ Γ S source target) :
     (s.wrap target).toBC.shape = (s.wrap source).toBC.shape := by
   cases s with
   | loan res ℓ α₀ α p vis β₀ β f ts =>
@@ -100,35 +100,35 @@ private theorem ReservedShell.shape {D Δ Γ source target}
 
 private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (s : ReservedShell) (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
-    (hs : (s.wrap source).WellFormed D Δ Γ Α true)
-    (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
+    (h : Value.SharedTransform D Δ Γ S source target)
+    (hs : (s.wrap source).WellFormed D Δ Γ S Α true)
+    (ht : (s.wrap target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' τ}, BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
-      SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
+      SharedSubtypeVT D Δ Γ' S (s.wrap source) τ →
+      SharedSubtypeVT D Δ Γ' S (s.wrap target) τ := by
   intro Γ' τ hΓ hv
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
     exact BC.Compat.ofShape ht.toBC (hc.wellFormed_target hD hs)
       ((s.shape h).trans hc.toShape)
   cases hv with
-  | resLoan he ha hb hp hi hm hsub =>
+  | resLoan he ha hb hp hi hm hsub hwt =>
       cases s with
       | loan =>
           cases he
-          exact .resLoan rfl ha hb hp (h.sharedView hΓ hi) hm hsub
+          exact .resLoan rfl ha hb hp (h.sharedView hΓ hi) hm hsub hwt
       | cyclicLoan | activatedLoan | activatedBorrow => cases he
-  | cyclicResLoan he hb hm hsub =>
+  | cyclicResLoan he hb hm hsub hwt =>
       cases s with
       | cyclicLoan =>
           cases he
-          exact .cyclicResLoan rfl hb hm hsub
+          exact .cyclicResLoan rfl hb hm hsub hwt
       | loan | activatedLoan | activatedBorrow => cases he
-  | activatedResLoan he hτ hd hp hcur hi =>
+  | activatedResLoan he hτ hd hp hcur hwt hi =>
       cases s with
       | activatedLoan =>
           cases he
-          exact .activatedResLoan rfl hτ hd hp hcur (h.sharedView hΓ hi)
+          exact .activatedResLoan rfl hτ hd hp hcur hwt (h.sharedView hΓ hi)
       | loan | cyclicLoan | activatedBorrow => cases he
   | activatedResBorrow he hτ hi =>
       cases s with
@@ -166,6 +166,12 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
       exact .resBorrowDeadRight rfl (s.sharedView hD h hs ht hΓ hi)
+  | ifThenElseKnownIntroTrue hτ hg hi hcompat hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (s.sharedView hD h hs ht hΓ hi) hcompat hw
+  | ifThenElseKnownIntroFalse hτ hg hi hcompat hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (s.sharedView hD h hs ht hΓ hi) hcompat hw
   | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he
   | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
@@ -173,17 +179,17 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
   | resBorrow he | cyclicResBorrow he
   | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
-  | ifThenElseFalse he | ifThenElseElim he =>
+  | ifThenElseFalse he | ifThenElseElim he | ifThenElseKnownElim he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (s : ReservedShell) (hD : D.WellFormed)
-    (hs : (s.wrap source).WellFormed D Δ Γ Α true)
-    (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ (s.wrap source) (s.wrap target) where
+    (hs : (s.wrap source).WellFormed D Δ Γ S Α true)
+    (ht : (s.wrap target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S (s.wrap source) (s.wrap target) where
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
   shape := s.shape h

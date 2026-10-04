@@ -55,8 +55,8 @@ private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option Lifetime}
   | mem hn => exact hn hl
 
 theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {p c : BC.Value}
-    (h : v.ReservedImage (.mutBorrow α p c)) (hw : v.WellFormed D Δ Γ Α)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {p c : BC.Value}
+    (h : v.ReservedImage (.mutBorrow α p c)) (hw : v.WellFormed D Δ Γ S Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles) : False := by
   cases v with
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
@@ -82,8 +82,8 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadShrBorrow | box | adt | bot | ifThenElse => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
-    (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ Α)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
+    (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ S Α)
     (hal : v.AllValidLifetimes Γ) (hd : BC.LftDead Γ α) : False := by
   cases v with
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
@@ -116,8 +116,8 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
 theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
-    {p c f : BC.Value} (hw : v.WellFormed D Δ Γ Α)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
+    {p c f : BC.Value} (hw : v.WellFormed D Δ Γ S Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :

@@ -24,16 +24,16 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
     (hf : Forgettable D Δ Γ ∅ false v)
-    (hEnv : Env.WellFormedAndLive D Δ Γ Ω)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
+    (hEnv : Env.WellFormedAndLive D Δ Γ S Ω)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hr : EnvRead Ω π v) : Overwritable Ω v := by
-  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
+  have hwf : v.WellFormed D Δ Γ S ∅ true := hwf.to_allowDead
   have key : ∀ n, ∀ {v : Value} {π : Path}, sizeOf v < n →
-      v.WellFormed D Δ Γ ∅ true → v.AllValidLifetimes Γ →
+      v.WellFormed D Δ Γ S ∅ true → v.AllValidLifetimes Γ →
       v.ClosedCycles → EnvRead Ω π v →
       Forgettable D Δ Γ ∅ false v → Overwritable Ω v := by
     intro n
@@ -163,7 +163,7 @@ theorem Forgettable.overwritable_of_wellFormed
             have hno : Ω.NoSharedBorrowFor ℓ := by
               intro π_b P α₀ τ₀ α τ hb
               exact hEnv.no_sharedBorrow_for_emptyLoan hreadEmpty hb
-            have hwi : v_inner.WellFormed D Δ Γ ∅ true := by
+            have hwi : v_inner.WellFormed D Δ Γ S ∅ true := by
               refine hwf.2.to_empty_alpha (fun γ hγ => ?_)
               cases vis with
               | true =>
@@ -223,9 +223,9 @@ theorem Forgettable.overwritable_of_wellFormed
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hc hr hf
 
 theorem Env.SimInvariant.overwritable_held_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {held : List Value}
     {p : BC.Place} {v : Value} {π : Path}
-    (h : Env.SimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
+    (h : Env.SimInvariant D Δ Γ S held Ω) (hp : Place Γ Ω p .mut v π)
     (hf : Forgettable D Δ Γ ∅ false v) :
     Overwritable (Env.consAnonList held Ω) v := by
   have hp' := place_mut_lift (held := held) hp
@@ -234,9 +234,9 @@ theorem Env.SimInvariant.overwritable_held_place
   exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_box_payload
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {p : BC.Place} {v : Value} {π : Path}
-    (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
+    (h : Env.SimInvariant D Δ Γ S [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (hf : Forgettable D Δ Γ ∅ false v) : Overwritable Ω v := by
   have hwf := h.core.wellFormedAndLive
   obtain ⟨hw, ha⟩ := hwf.mutable_place_wf hp

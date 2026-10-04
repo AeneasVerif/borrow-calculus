@@ -12,10 +12,10 @@ theorem MatchPreparation.read_crl
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ b₀ β future suffix current)) :
     ∃ w, EnvRead Ω' pre (.cyclicResLoan vis ℓ b₀ β future suffix w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ c, v = .cyclicResLoan vis ℓ b₀ β future suffix c) :
       ∃ c, w = .cyclicResLoan vis ℓ b₀ β future suffix c := by
     obtain ⟨c, rfl⟩ := hp
@@ -34,8 +34,8 @@ theorem MatchPreparation.read_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future initial : BC.Value} {suffix : List BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ b₀ β future initial suffix)) :
     ∃ initial' suffix', EnvRead Ω' pre (.cyclicResBorrow ℓ b₀ β future initial' suffix') ∧
       BC.Subtype D Δ.toBC Γ ∅ initial' initial := by
@@ -89,21 +89,21 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
     {future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ b₀ β future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β_l f_l ts_l current))
-    (hbase : BC.SharedSubtype D Δ.toBC Γ base initial)
+    (hbase : ResolvedSharedSubtype D Δ.toBC Γ S base initial)
     (hli : initial.AllValidLifetimes Γ)
-    (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
+    (hprep : Call.SupportedMatchPreparation D Δ Γ S Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_l ++ [PathElem.loan]) w)
-    (hnew : SharedSubtypeVT D Δ Γ w η)
+    (hnew : SharedSubtypeVT D Δ Γ S w η)
     (hcf : BC.SourceConstructorRefines D Γ initial η) :
     ∃ Ω₂ base₂ suffix₂,
-      Call.SupportedMatchPreparation D Δ Γ Ω Ω₂ ∧
+      Call.SupportedMatchPreparation D Δ Γ S Ω Ω₂ ∧
       EnvRead Ω₂ pre (.cyclicResBorrow ℓ b₀ β future base₂ suffix₂) ∧
-      BC.SharedSubtype D Δ.toBC Γ base₂ η := by
+      ResolvedSharedSubtype D Δ.toBC Γ S base₂ η := by
   have hi₁ := hprep.refinement.preserves hinv
-  have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+  have hwf₁ : Env.WellFormedAndLive D Δ Γ S Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
   obtain ⟨base₁, suffix₁, hr₁, hbase₁⟩ := hprep.preparation.read_crb hinv hr
   obtain ⟨w', hloan₁⟩ := hprep.preparation.read_crl hloan
@@ -113,9 +113,12 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   subst π_l'
   cases hloan₁.det hloan'
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
-  have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
-    .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
-      (.transRule (hbase₁.toShared hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.1) hbase)
+  have himage : ResolvedSharedSubtype D Δ.toBC Γ S w.toBC initial :=
+    BC.SharedSubtype.transRule
+      (ResolvedSharedSubtype.of_sharedSubtype hwf₁.declsWf S
+        (.transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
+          (hbase₁.toShared hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.1))
+        hcurrentW.toBC) hbase
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hbounds : w.SnapshotBounds D Δ Γ bases := by
     cases hwread with

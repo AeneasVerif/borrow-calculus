@@ -16,57 +16,57 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx Operand Rvalue Statement Block)
 
 /-- Core operand simulation with exact value and environment conversion. -/
-def CoreOpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def CoreOpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp D Δ Γ Ω op v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
+    EvalOp D Δ Γ S Ω op v Ω' ∧ Env.CoreSimInvariant D Δ Γ S [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Core operand simulation under a prefix of held intermediate values. -/
-def CoreOpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def CoreOpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
-    Env.CoreSimInvariant D Δ Γ (v :: held) Ω' ∧
+    EvalOp D Δ Γ S (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.CoreSimInvariant D Δ Γ S (v :: held) Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Core rvalue simulation with exact value and environment conversion. -/
-def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalRv D Δ Γ Ω rv v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
+    EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.CoreSimInvariant D Δ Γ S [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 
 /-- Operand simulation including cycle containment and counted
     borrow-dependency acyclicity in the result's simulation invariant. -/
-def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+    EvalOp D Δ Γ S Ω op v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Operand simulation under held intermediate values, including WF-CYCLE and
     the counted borrow-dependency invariant. -/
-def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
-    Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+    EvalOp D Δ Γ S (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.SimInvariant D Δ Γ S (v :: held) Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Rvalue simulation including cycle containment and counted
     borrow-dependency acyclicity in the result's simulation invariant. -/
-def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+    EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-! ### Statement and block simulation
@@ -91,38 +91,38 @@ def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
     Outcome → Prop
   | .outOfFuel => True
   | .abort => BC.Outcome.abort ∈ Out
-  | .state r Γ' Ω' =>
-      Env.SimInvariant D Δ Γ' [] Ω' ∧
+  | .state r Γ' S' Ω' =>
+      Env.SimInvariant D Δ Γ' S' [] Ω' ∧
       ∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
         BC.Outcome.state r Γ' (Ω'.toBCWithSymbols σ') ∈ Out
 
 /-- Statement simulation at one injective input namespace and fuel `n`. -/
 def StmtSimWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (ν : SymbolId → SymbolId) (Ω : Env) (s : Statement) : Prop :=
+    (ν : SymbolId → SymbolId) (S : SymbolFacts) (Ω : Env) (s : Statement) : Prop :=
   Function.Injective ν →
-  Env.SimInvariant D Δ Γ [] Ω →
+  Env.SimInvariant D Δ Γ S [] Ω →
   ∀ Out : Set BC.Outcome,
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν) (statementWithSymbols ν s) Out →
-    ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
+    ∃ out : Outcome, EvalStmt D Δ Γ S Ω n s out ∧ Outcome.Sim D Δ Out out
 
 /-- Block simulation at one injective input namespace and fuel `n`. -/
 def BlockSimWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (ν : SymbolId → SymbolId) (Ω : Env) (b : Block) : Prop :=
+    (ν : SymbolId → SymbolId) (S : SymbolFacts) (Ω : Env) (b : Block) : Prop :=
   Function.Injective ν →
-  Env.SimInvariant D Δ Γ [] Ω →
+  Env.SimInvariant D Δ Γ S [] Ω →
   ∀ Out : Set BC.Outcome,
     BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) (blockWithSymbols ν b) Out →
-    ∃ out : Outcome, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out
+    ∃ out : Outcome, EvalBlock D Δ Γ S Ω n b out ∧ Outcome.Sim D Δ Out out
 
 /-- **Statement simulation** at fuel `n`, for every injective input namespace. -/
 def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (Ω : Env) (s : Statement) : Prop :=
-  ∀ ν : SymbolId → SymbolId, StmtSimWithSymbols D Δ Γ n ν Ω s
+    (S : SymbolFacts) (Ω : Env) (s : Statement) : Prop :=
+  ∀ ν : SymbolId → SymbolId, StmtSimWithSymbols D Δ Γ n ν S Ω s
 
 /-- **Block simulation** at fuel `n`, for every injective input namespace. -/
 def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (Ω : Env) (b : Block) : Prop :=
-  ∀ ν : SymbolId → SymbolId, BlockSimWithSymbols D Δ Γ n ν Ω b
+    (S : SymbolFacts) (Ω : Env) (b : Block) : Prop :=
+  ∀ ν : SymbolId → SymbolId, BlockSimWithSymbols D Δ Γ n ν S Ω b
 
 end BorrowCheck.LLBCA
 

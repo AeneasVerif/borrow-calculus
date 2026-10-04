@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hclosed : Ω.ClosedCycles)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead) (hclosed : Ω.ClosedCycles)
     {π : Path} {name : String} {payload : Value}
     (hvar : EnvRead Ω π (.var name payload)) : payload.ClosedCycles := by
   obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read hvar
@@ -54,7 +54,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
@@ -123,7 +123,7 @@ theorem Env.var_payload_property_of_lookup {Ω Ω' : Env} {P : Value → Prop}
               exact hp (EnvRead.base (π := ⟨π.pos, Q⟩) hs hq)
 
 theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ad : Bool} (hw : Env.WellFormed D Δ Γ Ω ad)
+    {Ω : Env} {ad : Bool} (hw : Env.WellFormed D Δ Γ S Ω ad)
     {ρ : Path} {name : String} {payload : Value}
     (hr : EnvRead Ω ρ (.var name payload)) : payload.Frozen Γ := by
   obtain ⟨Α, τ, ht, hp, htype, hf, hτ, hforget⟩ := hw.wellFormed_read hr
@@ -162,11 +162,11 @@ private theorem frozen_not_dead {Γ : BC.LftCtx} {α : Option Lifetime}
 
 theorem DirectReorgEnd.var_payload_property_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hparity : Ω.CyclicResPairsUnderVar)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
-    (h : DirectReorgEnd D Δ Γ Ω Ω') :
+    (h : DirectReorgEnd D Δ Γ S Ω Ω') :
     ∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
       (¬ old.Frozen Γ) → (∀ payload ∈ Call.varPayloads new, P payload) →
@@ -340,7 +340,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
 
 theorem ReorgEnd.Checked.var_payload_property
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
-    (h : ReorgEnd.Checked D Δ Γ Ω Ω')
+    (h : ReorgEnd.Checked D Δ Γ S Ω Ω')
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload) :
     (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧

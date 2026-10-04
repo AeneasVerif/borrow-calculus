@@ -38,8 +38,8 @@ theorem Env.WeakWellFormed.giveBack_extracted
     (hdeadCompat : BC.Compat D b.toBC bDead.toBC)
     (hdeadNoPtrs : ∀ {Q r}, Read bDead Q r → r.loanId = none ∧ r.mutBorrowId = none)
     (hwrite_b : EnvWrite Ω π_b bDead Ω₁)
-    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet v ts vf)
-    (hwrap : ∀ Λ, Subtype D Δ Γ ∅ Λ vf returned)
+    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet S v ts vf)
+    (hwrap : ∀ Λ, Subtype D Δ Γ ∅ Λ S vf returned)
     (hreturnShape : returned.toBC.shape = l.toBC.shape)
     (hwrite_l : EnvWrite Ω₁ π_l returned Ω') : Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωhole, hparent⟩ := hb.write_exists (new := bHole)
@@ -126,7 +126,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp vc.toBC none) Ω₁)
-    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
+    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet S vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan β vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
@@ -159,7 +159,7 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α tf ts))
     (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp tc none) Ω₁)
-    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
+    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet S vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb

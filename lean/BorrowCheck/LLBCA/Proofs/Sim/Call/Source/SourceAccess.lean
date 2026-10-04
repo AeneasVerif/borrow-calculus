@@ -73,7 +73,7 @@ theorem source_matchPlace_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {T : String} {c : Nat} {τs υs : List BC.Value}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.cons T c τs υs)) :
     ∃ (cons : Bool) (αs : Option (List (Option Lifetime)))

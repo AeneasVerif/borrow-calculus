@@ -28,16 +28,16 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ ops.length,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -45,11 +45,11 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ i,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧

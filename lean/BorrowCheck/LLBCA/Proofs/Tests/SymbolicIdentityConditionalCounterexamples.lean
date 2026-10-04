@@ -42,7 +42,7 @@ private def sealedSafe (b : Bool) : Value → Prop
 private theorem sealedSafe_subtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v w : Value} {b : Bool}
-    (hs : Subtype D Δ Γ Α Λ v w) (h : sealedSafe b v) : sealedSafe b w := by
+    (hs : Subtype D Δ Γ Α Λ S v w) (h : sealedSafe b v) : sealedSafe b w := by
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ v w _ => sealedSafe b v → sealedSafe b w)
     (motive_2 := fun _ _ _ _ => True)
@@ -335,7 +335,7 @@ private theorem sealed_outside {Ω : Env} {π : Path} {v : Value} {b : Bool}
 private theorem sealed_sequence {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v w : Value} {τs : List BC.Value} {b : Bool}
-    (hs : subtypedValSequence D Δ Γ Α Λ v τs w) (h : sealedSafe b v) :
+    (hs : subtypedValSequence D Δ Γ Α Λ S v τs w) (h : sealedSafe b v) :
     sealedSafe b w := by
   induction τs generalizing Λ v with
   | nil => subst w; exact h
@@ -345,7 +345,7 @@ private theorem sealed_sequence {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem sealed_directEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {b : Bool} (h : sealedEnv b Ω)
-    (ha : BC.LftLive Γ ⟨"a"⟩) (he : DirectReorgEnd D Δ Γ Ω Ω') :
+    (ha : BC.LftLive Γ ⟨"a"⟩) (he : DirectReorgEnd D Δ Γ S Ω Ω') :
     sealedEnv b Ω' := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
       (old ≠ sealedPayload b ∧
@@ -562,7 +562,7 @@ private theorem sealed_envEnd {D : BC.DeclCtx} {Γ : BC.LftCtx}
   exact sealed_forall₂ he.2 (fun _ _ hr hv => sealed_valueEnd hr.2 hv) h
 
 private theorem sealed_envSubtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {b : Bool} (hs : EnvSubtype D Δ Γ Ω Ω')
+    {Ω Ω' : Env} {b : Bool} (hs : EnvSubtype D Δ Γ S Ω Ω')
     (h : sealedEnv b Ω) : sealedEnv b Ω' := by
   exact sealed_forall₂ hs.forall₂ (fun _ _ hr hv => sealedSafe_subtype hr.2 hv) h
 
@@ -667,7 +667,7 @@ private theorem sealed_envSubst {Ω : Env} {b : Bool} {σ : Lifetime → Lifetim
 
 private theorem sealed_direct {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {b : Bool}
-    (he : DirectReorg D Δ Γ Ω Γ' Ω') (h : sealedEnv b Ω)
+    (he : DirectReorg D Δ Γ S Ω Γ' S' Ω') (h : sealedEnv b Ω)
     (hf : (⟨"a"⟩ : Lifetime) ∈ Γ.frozen) :
     sealedEnv b Ω' ∧ (⟨"a"⟩ : Lifetime) ∈ Γ'.frozen := by
   cases he with
@@ -716,7 +716,7 @@ private theorem sealed_direct {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem sealed_reorg {D : BC.DeclCtx} {Δ : TyVarCtx}
     {a c : BC.LftCtx × Env} {b : Bool}
     (he : Relation.ReflTransGen
-      (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) a c)
+      (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 S s.2 t.1 S' t.2) a c)
     (h : sealedEnv b a.2) (hf : (⟨"a"⟩ : Lifetime) ∈ a.1.frozen) :
     sealedEnv b c.2 ∧ (⟨"a"⟩ : Lifetime) ∈ c.1.frozen := by
   induction he with
@@ -966,7 +966,7 @@ private theorem sealed_source_invariant (b : Bool) :
 private theorem sealed_root_not_conditional {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value} {b : Bool}
     {s : SymbolId} {τ₀ τ₁ : BC.Value}
-    (hw : v.WellFormed D Δ Γ ∅ false) (hl : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γ S ∅ false) (hl : v.AllValidLifetimes Γ)
     (hc : Ω.ClosedCycles) (hr : EnvRead Ω ⟨i, []⟩ v)
     (hs : sealedSafe b v) (he : v.toBC = .ifThenElse s τ₀ τ₁) : False := by
   cases v with
@@ -1013,7 +1013,7 @@ private theorem sealed_root_not_conditional {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem sealed_endpoint_impossible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {b : Bool} {s : SymbolId} {τ₀ τ₁ : BC.Value}
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (hs : sealedEnv b Ω)
+    (hi : Env.SimInvariant D Δ Γ S [] Ω) (hs : sealedEnv b Ω)
     (hm : ("r", BC.Value.ifThenElse s τ₀ τ₁) ∈ Ω.toBC.bindings) : False := by
   obtain ⟨⟨binder, v⟩, hb, hv⟩ := List.mem_filterMap.mp hm
   cases binder with

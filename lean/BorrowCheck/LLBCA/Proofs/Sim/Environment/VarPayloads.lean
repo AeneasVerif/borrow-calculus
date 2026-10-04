@@ -83,21 +83,21 @@ private theorem flatMap_payloads_eq {vs vs' : List Value}
 
 /-- Every operational subtype preserves all opaque payloads literally.
 This includes newly introduced ghost wrappers and finite future-view chains. -/
-theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype D Δ Γ Α Λ v v') : varPayloads v' = varPayloads v := by
+    (h : Subtype D Δ Γ Α Λ S v v') : varPayloads v' = varPayloads v := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v v' _ => varPayloads v' = varPayloads v)
+    (motive_1 := fun _ _ _ v v' _ => varPayloads v' = varPayloads v)
     (motive_2 := fun _ _ _ _ => True)
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ hs ht ihs iht
+    intro Α Λ S₀ v₀ v₁ v₂ hs ht ihs iht
     exact iht.trans ihs
   case literalValue | symbolicElim | symbolicSubtype =>
     intros
     subst_vars
     simp only [varPayloads]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse | ifThenElseElim | ifThenElseKnownElim | ifThenElseKnownIntro =>
     intros
     subst_vars
     simp only [varPayloads]
@@ -133,7 +133,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case virtualMutLoan => intros; subst_vars; simp only [varPayloads]; assumption
   case fakeMutLoan => intros; subst_vars; simp only [varPayloads]; assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v v' vi α₀ α τ_f τs vl hs hd hlen hstart hlast hsub hto ih
+    intro Α Λ S₀ v v' vi α₀ α τ_f τs vl hs hd hlen hstart hlast hsub hto ih
     subst v
     have hall : ∀ i (hi : i < vl.length),
         varPayloads vl[i] = varPayloads vl[0] := by
@@ -298,9 +298,9 @@ theorem read_varPayloads_subset {v w : Value} {P : PathElems}
   obtain ⟨name, Q, hq⟩ := mem_payloads_read w hp
   exact read_var_mem_payloads (hr.append hq)
 
-theorem sequence_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem sequence_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τs : List BC.Value}
-    (h : subtypedValSequence D Δ Γ Α Λ v τs v') :
+    (h : subtypedValSequence D Δ Γ Α Λ S v τs v') :
     varPayloads v' = varPayloads v := by
   induction τs generalizing Λ v with
   | nil => exact congrArg varPayloads h.symm
@@ -311,8 +311,8 @@ theorem sequence_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Subtyping cannot manufacture opaque-payload frozenness merely by
 freezing the caller context: its payloads are the original literal values. -/
 theorem subtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    (hs : Subtype D Δ Ξ Α Λ v v')
+    {Γ Ξ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hs : Subtype D Δ Ξ Α Λ S v v')
     (hf : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ) :
     ∀ {P name w}, Read v' P (.var name w) → w.Frozen Γ := by
   intro P name w hr
@@ -324,8 +324,8 @@ theorem subtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Environment subtyping preserves original-context payload provenance in
 every frame, independently of its choices for nonvariable bottom metadata. -/
 theorem envSubtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {Ω Ω' : Env}
-    (hs : EnvSubtype D Δ Ξ Ω Ω')
+    {Γ Ξ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    (hs : EnvSubtype D Δ Ξ S Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
   have hp := hs.forall₂

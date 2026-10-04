@@ -12,7 +12,7 @@ simulation contract. Stops carry no residual heap obligation. -/
 def OutcomeFrame (Γ₀ : BC.LftCtx) (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
-  | .state _ _ Ω' =>
+  | .state _ _ _ Ω' =>
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀
 
@@ -230,7 +230,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (ha : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν)
     (hp : PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
       (Ω_s.substSymbols ρ))
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] Ω)
     (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
       (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -238,7 +238,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out
-      (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
+      (.state r (liftContext Γ Ξ σ.applyLft) S Ω) := by
   have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
       (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbols ν)) := by

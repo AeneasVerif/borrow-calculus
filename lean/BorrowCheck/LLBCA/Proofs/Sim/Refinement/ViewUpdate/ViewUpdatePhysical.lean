@@ -22,9 +22,9 @@ private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
         simp only [List.getElem_cons_succ])⟩
 
 private theorem Values.WellFormed.of_get {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), Value.WellFormed D Δ Γ Α vs[i]) :
-    Values.WellFormed D Δ Γ Α vs := by
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), Value.WellFormed D Δ Γ S Α vs[i]) :
+    Values.WellFormed D Δ Γ S Α vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -49,14 +49,14 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
     to the original environment; no shared-typing-to-ordinary-subtyping
     implication is assumed. -/
 theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {Α : BC.LftSet} {π : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
-    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ S Ω)
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs)) :
-    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs)
+    (hwf : Value.WellFormed D Δ Γ S Α (.adt T c false αs τs vs)) :
+    Value.Retargets D Δ Γ S Α Ω Ω.loanSet (.adt T c false αs τs vs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   have hal := hΩ.allLive_of_envRead hr
   obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, hfields⟩, hwfs, hhead⟩ := hwf
@@ -70,12 +70,12 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hiOut : i < outs.length) =>
     Subtype D Δ Γ Α
         ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
-          (Value.tuple (outs.take i)).loanSet) vs[i] outs[i] ∧
+          (Value.tuple (outs.take i)).loanSet) S vs[i] outs[i] ∧
       outs[i].toBC = targetTypes[i] ∧
       Value.AllValidLifetimes Γ outs[i] ∧
-      Value.WellFormed D Δ Γ Α outs[i] ∧
+      Value.WellFormed D Δ Γ S Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
-      outs[i].SharedBorrowLinked D Δ Γ Ω
+      outs[i].SharedBorrowLinked D Δ Γ S Ω
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -122,12 +122,12 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             List.take_append_of_le_length (show i ≤ outs.length by omega)] using
             (show Subtype D Δ Γ Α
                 ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
-                  (Value.tuple (outs.take i)).loanSet) vs[i] target ∧
+                  (Value.tuple (outs.take i)).loanSet) S vs[i] target ∧
               target.toBC = targetTypes[i] ∧
               Value.AllValidLifetimes Γ target ∧
-              Value.WellFormed D Δ Γ Α target ∧
+              Value.WellFormed D Δ Γ S Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
-              target.SharedBorrowLinked D Δ Γ Ω from
+              target.SharedBorrowLinked D Δ Γ S Ω from
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by dsimp [targetTypes]; omega
@@ -145,7 +145,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hlenLayout : targetTypes.length =
       (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
     simp only [targetTypes, BC.TypeDecl.fieldTypes, List.length_map]
-  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs outs) := by
+  have hwf_out : Value.WellFormed D Δ Γ S Α (.adt T c true none τs outs) := by
     refine ⟨⟨T_d, hT, by simp, by simp, hτs, hclt, ?_⟩,
       Values.WellFormed.of_get (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩

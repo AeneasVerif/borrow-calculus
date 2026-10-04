@@ -107,7 +107,7 @@ theorem Declared.read {D : BC.DeclCtx} {v u : Value} {P : PathElems}
 
 theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hw : v.WellFormed D Δ Γ Α allowDead) : Declared D v := by
+    (hw : v.WellFormed D Δ Γ S Α allowDead) : Declared D v := by
   intro P T tag cons αs τs vs hr
   obtain ⟨Α', hu⟩ := hw.read hr
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hu
@@ -310,7 +310,7 @@ theorem LayoutTree.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : Path
 theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) : LayoutFacts D Δ v := by
+    (hw : v.WellFormed D Δ Γ S Α allowDead) : LayoutFacts D Δ v := by
   obtain ⟨w, he⟩ := ToLLBC.exists D Δ v
   obtain ⟨τ, hl, hc⟩ := layout_of_related (Declared.of_wf hw) he
   obtain ⟨τ', hl', hc'⟩ := hw.layout_toLLBC hD hΔ he
@@ -319,7 +319,7 @@ theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_⟩
   · intro ℓ P α₀ τ₀ α τ heq
     subst v
-    exact ⟨hw.2.2.1, hw.2.1.toCompat hD hw.2.2.1⟩
+    exact ⟨hw.2.2.1, rss_compat hD hw.2.1 hw.2.2.1 hw.2.2.2⟩
   · intros; rename_i heq
     subst v
     have hw' := hw.weak hD
@@ -328,7 +328,7 @@ theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem LayoutTree.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) : LayoutTree D Δ v := by
+    (hw : v.WellFormed D Δ Γ S Α allowDead) : LayoutTree D Δ v := by
   intro P u hr
   obtain ⟨Α', hu⟩ := hw.read hr
   exact LayoutFacts.of_wf hD hΔ hu
@@ -848,7 +848,7 @@ private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Copy preservation needs the source's raw local consistency as well as its
     instantiated layout certificate; conditional alternatives use both. -/
 theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v') :
+    {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ S v v') :
     LayoutTree D Δ v → v.WeakWellFormed D Δ →
     LayoutTree D Δ v' ∧ BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ) ∧
       ∀ {w}, ToLLBC D Δ v w → ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
@@ -860,7 +860,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hread : Read (.ifThenElse s b child other) [.ifThenElse] child :=
         .ifThenElse rfl rfl (.base rfl rfl)
       obtain ⟨ht', hl, htransfer⟩ := ih (ht.read hread) (hw.read hread)
-      have hcopy : Copy D Δ Γ (.ifThenElse s b child other)
+      have hcopy : Copy D Δ Γ S (.ifThenElse s b child other)
           (.ifThenElse s b child' other') :=
         .ifThenElse rfl rfl hc hcompat hvalid
       obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
@@ -883,6 +883,32 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | var | deref | loan | cycle | bot | field => cases he
       · intro w he
         obtain ⟨w', hc', he'⟩ := htransfer (ToLLBC.cases_iff.mp he)
+        exact ⟨w', hc', .ifThenElse rfl he'⟩
+  | @ifThenElseKnownIntro source child' target s b other' htarget hg hc hcompat hwt hvalid ih =>
+      intro ht hw
+      subst htarget
+      obtain ⟨ht', hl, htransfer⟩ := ih ht hw
+      have hcopy : Copy D Δ Γ S source (.ifThenElse s b child' other') :=
+        .ifThenElseKnownIntro rfl hg hc hcompat hwt hvalid
+      obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
+      have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hbc
+      have hlayout : BC.Compat D (source.operandLayout D Δ)
+          ((Value.ifThenElse s b child' other').operandLayout D Δ) := by
+        simpa only [Value.operandLayout] using hl
+      refine ⟨LayoutTree.of_children ?_ ?_, hlayout, ?_⟩
+      · refine ⟨hw'.toBC, hlayout.symm.trans (ht.root.aligned.trans hsubst), ?_, ?_⟩
+        · intro ℓ P α₀ τ₀ α τ he
+          cases he
+        · intro res vis ℓ α₀ α p c β₀ β f ts he
+          cases he
+      · intro e u he
+        cases e with
+        | ifThenElse =>
+            cases he
+            exact ht'
+        | var | deref | loan | cycle | bot | field => cases he
+      · intro w he
+        obtain ⟨w', hc', he'⟩ := htransfer he
         exact ⟨w', hc', .ifThenElse rfl he'⟩
   | literalValue hv hv' =>
       intro ht hw
@@ -949,12 +975,11 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [ToLLBC.cases_iff] at he
         obtain ⟨w', hc', he'⟩ := htransfer he
         exact ⟨w', hc', .var rfl he'⟩
-  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle =>
+  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle hw' =>
       intro ht hw
       subst hv; subst hv'
       obtain ⟨hw₀, hcurrent⟩ := ht.root.copyView rfl
-      have hnew := hsub.toCompat hD hw₀
-      have hw' := (BC.Compat.wellFormed_iff hD hnew).mp hw₀
+      have hnew := rss_compat hD hsub hw₀ hw'
       have hs₀ := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk hcurrent
       have hs' := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk hnew
       have hs := hs₀.symm.trans hs'
@@ -1086,7 +1111,7 @@ theorem EnvLayout.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
   exact LayoutFacts.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hr)
 
 theorem EnvLayout.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : EnvLayout D Δ Ω := by
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) : EnvLayout D Δ Ω := by
   intro π v hr
   obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
   exact LayoutFacts.of_wf h.declsWf h.tyVarsWf hw
@@ -1438,7 +1463,7 @@ private theorem owners_none_of_children {v : Value}
       exact hc hg hi
 
 private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') :
+    {v v' : Value} (h : Copy D Δ Γ S v v') :
     OperandSafety.Mutable D Δ Γ v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
   induction h with
@@ -1458,7 +1483,8 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         cases e with
         | var => cases he; exact ih.2
         | deref | loan | cycle | bot | field | ifThenElse => cases he
-  | ifThenElse hv ht hc hcompat hvalid ih =>
+  | ifThenElse hv ht hc hcompat hvalid ih
+  | ifThenElseKnownIntro ht hg hc hcompat hwt hvalid ih =>
       subst ht
       refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
       · rw [OperandSafety.Mutable.eq_def]
@@ -1497,7 +1523,7 @@ structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
   mutable : OperandSafety.MutableEnv D Δ Γ Ω
 
 theorem Context.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : Context D Δ Γ Ω :=
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) : Context D Δ Γ Ω :=
   ⟨h.declsWf, EnvLayout.of_wf h, OperandSafety.facts_of_wf h, OperandSafety.MutableEnv.of_wf h⟩
 
 theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -1511,7 +1537,7 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
-    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
+    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ S v v')
     (hw : v.WeakWellFormed D Δ) :
     Context D Δ Γ (Env.consAnon v' Ω) := by
   have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (EnvLayout.read h.layout hr) hw).1

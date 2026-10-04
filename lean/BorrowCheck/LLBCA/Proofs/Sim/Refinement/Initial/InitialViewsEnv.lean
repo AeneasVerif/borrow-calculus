@@ -10,14 +10,14 @@ namespace BorrowCheck.LLBCA
 
 /-- Binding positions and bare binders are fixed while initial views decrease. -/
 def Env.InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (Ω Ω' : Env) : Prop :=
+    (S : SymbolFacts) (Ω Ω' : Env) : Prop :=
   ∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
-    x.1 = y.1 ∧ LLBCA.InitialViews D Δ Γ x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
+    x.1 = y.1 ∧ LLBCA.InitialViews D Δ Γ S x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
 
 theorem Env.InitialViews.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
-    (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.InitialViews D Δ Γ v w) :
-    Env.InitialViews D Δ Γ Ω (Ω.update i w) := by
+    (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.InitialViews D Δ Γ S v w) :
+    Env.InitialViews D Δ Γ S Ω (Ω.update i w) := by
   intro j
   rw [Env.bindings_update Ω i w hget]
   by_cases hij : i = j
@@ -34,8 +34,8 @@ theorem Env.InitialViews.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem Env.InitialViews.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v : Value}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hv : Ω.lookup i = some v) :
-    ∃ w, Ω'.lookup i = some w ∧ LLBCA.InitialViews D Δ Γ v w := by
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hv : Ω.lookup i = some v) :
+    ∃ w, Ω'.lookup i = some w ∧ LLBCA.InitialViews D Δ Γ S v w := by
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hv
   simp only at heq
   subst old
@@ -55,8 +55,8 @@ theorem Env.InitialViews.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem Env.InitialViews.lookup_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {w : Value}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hw : Ω'.lookup i = some w) :
-    ∃ v, Ω.lookup i = some v ∧ LLBCA.InitialViews D Δ Γ v w := by
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hw : Ω'.lookup i = some w) :
+    ∃ v, Ω.lookup i = some v ∧ LLBCA.InitialViews D Δ Γ S v w := by
   obtain ⟨⟨b, old⟩, hget', heq⟩ := Option.map_eq_some_iff.mp hw
   simp only at heq
   subst old
@@ -75,8 +75,8 @@ theorem Env.InitialViews.lookup_back
 
 theorem Env.InitialViews.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hv : EnvRead Ω π v) :
-    ∃ w, EnvRead Ω' π w ∧ LLBCA.InitialViews D Δ Γ v w := by
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hv : EnvRead Ω π v) :
+    ∃ w, EnvRead Ω' π w ∧ LLBCA.InitialViews D Δ Γ S v w := by
   cases hv with
   | base hlook hr =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
@@ -85,8 +85,8 @@ theorem Env.InitialViews.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem Env.InitialViews.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {w : Value}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hw : EnvRead Ω' π w) :
-    ∃ v, EnvRead Ω π v ∧ LLBCA.InitialViews D Δ Γ v w := by
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hw : EnvRead Ω' π w) :
+    ∃ v, EnvRead Ω π v ∧ LLBCA.InitialViews D Δ Γ S v w := by
   cases hw with
   | base hlook hr =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup_back hlook
@@ -95,9 +95,9 @@ theorem Env.InitialViews.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 
 /-- Pointwise initial changes cannot merge or duplicate runtime loans. -/
 theorem Env.InitialViews.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {allowDead : Bool} (h : Env.InitialViews D Δ Γ Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    {allowDead : Bool} (h : Env.InitialViews D Δ Γ S Ω Ω')
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
     (hv : EnvRead Ω' π v) (hw : EnvRead Ω' π' w)
     (hid : v.loanId = some ℓ) (hid' : w.loanId = some ℓ) : π' = π := by
@@ -107,9 +107,9 @@ theorem Env.InitialViews.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.InitialViews.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {allowDead : Bool} (h : Env.InitialViews D Δ Γ Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    {allowDead : Bool} (h : Env.InitialViews D Δ Γ S Ω Ω')
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
     (hv : EnvRead Ω' π v) (hw : EnvRead Ω' π' w)
     (hid : v.mutBorrowId = some ℓ) (hid' : w.mutBorrowId = some ℓ) : π' = π := by
@@ -120,9 +120,9 @@ theorem Env.InitialViews.borrowUnique
 
 theorem InitialViews.borrowRecognizer
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : InitialViews D Δ Γ v w) :
+    {v w : Value} (h : InitialViews D Δ Γ S v w) :
     Option.Rel (fun x y : LoanId × Value =>
-      x.1 = y.1 ∧ InitialViews D Δ Γ x.2 y.2)
+      x.1 = y.1 ∧ InitialViews D Δ Γ S x.2 y.2)
       v.toBorrowCurrent w.toBorrowCurrent := by
   unfold InitialViews at h
   split at h
@@ -145,9 +145,9 @@ theorem InitialViews.borrowRecognizer
 
 theorem InitialViews.borrow_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w w_c : Value} {ℓ : LoanId} (h : InitialViews D Δ Γ v w)
+    {v w w_c : Value} {ℓ : LoanId} (h : InitialViews D Δ Γ S v w)
     (hw : w.toBorrowCurrent = some (ℓ, w_c)) :
-    ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ InitialViews D Δ Γ v_c w_c := by
+    ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ InitialViews D Δ Γ S v_c w_c := by
   have hp := h.borrowRecognizer
   rw [hw] at hp
   cases hv : v.toBorrowCurrent with
@@ -165,7 +165,7 @@ theorem InitialViews.borrow_back
 
 theorem InitialViews.loanRecognizer
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : InitialViews D Δ Γ v w) :
+    {v w : Value} (h : InitialViews D Δ Γ S v w) :
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold InitialViews at h
   split at h
@@ -183,7 +183,7 @@ theorem InitialViews.loanRecognizer
 theorem Env.InitialViews.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {ℓ ℓ' : LoanId} {n : Nat}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hd : DirectBorrowDep Ω' ℓ ℓ' n) :
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hd : DirectBorrowDep Ω' ℓ ℓ' n) :
     DirectBorrowDep Ω ℓ ℓ' n := by
   cases hd with
   | borrow hroot hborrow hread htarget hn =>
@@ -200,7 +200,7 @@ theorem Env.InitialViews.directBorrowDep_back
 theorem Env.InitialViews.borrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {ℓ ℓ' : LoanId} {n : Nat}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (hd : BorrowDep Ω' ℓ ℓ' n) :
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (hd : BorrowDep Ω' ℓ ℓ' n) :
     BorrowDep Ω ℓ ℓ' n := by
   induction hd with
   | single hd => exact .single (h.directBorrowDep_back hd)
@@ -208,7 +208,7 @@ theorem Env.InitialViews.borrowDep_back
 
 theorem Env.InitialViews.borrowDepAcyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.InitialViews D Δ Γ Ω Ω') (ha : Ω.BorrowDepAcyclic) :
+    (h : Env.InitialViews D Δ Γ S Ω Ω') (ha : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   intro ℓ n hd
   exact ha (h.borrowDep_back hd)

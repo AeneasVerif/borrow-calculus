@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hc : Ω.ClosedCycles) :
+    (h : EvalRv D Δ Γ S Ω rv v Ω') (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
   cases h with
   | op hrv hop => exact hop.closed_preserves hc
@@ -48,7 +48,7 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hD : D.WellFormed)
+    (h : EvalRv D Δ Γ S Ω rv v Ω') (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
@@ -117,7 +117,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (h : EvalRv D Δ Γ Ω (.mutBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
+    (h : EvalRv D Δ Γ S Ω (.mutBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.2⟩
   cases h with
@@ -130,7 +130,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 
 theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (h : EvalRv D Δ Γ Ω (.resBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
+    (h : EvalRv D Δ Γ S Ω (.resBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.2⟩
   cases h with

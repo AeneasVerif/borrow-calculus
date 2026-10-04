@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 shared borrow. Closed cyclic pairs keep the remaining jump at the same root. -/
 theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P .noShrDeref v' π') (hr : EnvRead Ω π v) :
     π'.pos = π.pos := by
   generalize hk : Capa.noShrDeref = k at h
@@ -88,7 +88,7 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem noShrDeref_place_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (h : Place Γ Ω p .noShrDeref v π) :
     π.pos < Ω.curFrame.bindings.length := by
   cases h with
@@ -99,7 +99,7 @@ theorem noShrDeref_place_current {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem noShrDeref_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (hp : Place Γ Ω p .noShrDeref v π) (he : EnvWrite Ω π new Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   have hi := noShrDeref_place_current hw hc hp
@@ -112,8 +112,8 @@ theorem noShrDeref_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
 The reuse rules can traverse caller loans, but do not write the environment. -/
 theorem shared_borrow_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : EvalRv D Δ Γ Ω (.shrBorrow p) v Ω') :
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
+    (h : EvalRv D Δ Γ S Ω (.shrBorrow p) v Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   cases h with
   | op he hop => cases he

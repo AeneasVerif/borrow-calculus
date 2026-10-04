@@ -45,7 +45,7 @@ private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs))
@@ -78,7 +78,7 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b p : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
@@ -149,12 +149,12 @@ valid and caller binding roots retain their closed cycles. This does not
 assert physical framing for metadata ending, subtype, or view refinement. -/
 theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hwf' : Env.WellFormed D Δ Γ Ω' true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
+    (hwf' : Env.WellFormed D Δ Γ S Ω' true)
     (hpairs : Ω.CyclicPairsSameFrame)
     (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.AllValidLifetimes Γ)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
-    (h : DirectReorgEnd D Δ Γ Ω Ω') :
+    (h : DirectReorgEnd D Δ Γ S Ω Ω') :
     Ω'.outFrames = Ω.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   cases h with
   | @deadMutBorrow π α τp τc inner hr hw =>
@@ -274,8 +274,8 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hpairs : Ω.CyclicPairsSameFrame)
     (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.AllValidLifetimes Γ)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
-    (h : ReorgEnd.Checked D Δ Γ Ω Ω')
-    (hwf' : Env.WellFormed D Δ Γ Ω' true) :
+    (h : ReorgEnd.Checked D Δ Γ S Ω Ω')
+    (hwf' : Env.WellFormed D Δ Γ S Ω' true) :
     Ω'.outFrames = Ω.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   revert hwf'
   induction h with

@@ -416,7 +416,7 @@ private def environmentPayloads (es : List EnvElem) : List Value :=
     | .binding _ v => Call.varPayloads v
 
 private theorem environmentPayloads_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Λ : Finset LoanId} {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es') :
+    {Λ : Finset LoanId} {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ S es es') :
     environmentPayloads es' = environmentPayloads es := by
   induction es generalizing Λ es' with
   | nil => cases es' with
@@ -431,7 +431,7 @@ private theorem environmentPayloads_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
           | frame =>
               cases e' with
               | frame =>
-                  change EnvSubtypeAux D Δ Γ Λ es es' at h
+                  change EnvSubtypeAux D Δ Γ Λ S es es' at h
                   simpa only [environmentPayloads, List.flatMap_cons, List.nil_append] using ih h
               | binding b v => cases h
           | binding b v =>
@@ -581,7 +581,7 @@ private theorem recovery_inner_payloads {Ω : Env} {π : Path} {v out old new : 
 
 private theorem recovery_directEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hp : recoveryPure Ω) (hm : recoveryPresent Ω)
-    (h : DirectReorgEnd D Δ Γ Ω Ω') :
+    (h : DirectReorgEnd D Δ Γ S Ω Ω') :
     recoveryPure Ω' ∧ recoveryPresent Ω' := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
       old ≠ recoveryMarker → Call.varPayloads new = Call.varPayloads old →
@@ -670,7 +670,7 @@ private theorem recovery_directEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 
 private theorem recovery_reorgEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hp : recoveryPure Ω) (hm : recoveryPresent Ω)
-    (h : ReorgEnd D Δ Γ Ω Ω') :
+    (h : ReorgEnd D Δ Γ S Ω Ω') :
     recoveryPure Ω' ∧ recoveryPresent Ω' := by
   induction h with
   | refl => exact ⟨hp, hm⟩
@@ -845,7 +845,7 @@ private theorem recovery_envPayloads (es : List EnvElem) :
 
 private theorem recovery_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hp : recoveryPure Ω) (hm : recoveryPresent Ω)
-    (h : EnvSubtype D Δ Γ Ω Ω') :
+    (h : EnvSubtype D Δ Γ S Ω Ω') :
     recoveryPure Ω' ∧ recoveryPresent Ω' := by
   apply recovery_transport hp hm
   have he := environmentPayloads_subtype h
@@ -942,7 +942,7 @@ private theorem recovery_place {Γ : BC.LftCtx} {Ω : Env}
 
 private theorem recovery_direct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env} (hp : recoveryPure Ω) (hm : recoveryPresent Ω)
-    (h : DirectReorg D Δ Γ Ω Γ' Ω') :
+    (h : DirectReorg D Δ Γ S Ω Γ' S' Ω') :
     recoveryPure Ω' ∧ recoveryPresent Ω' := by
   cases h with
   | equiv hle hge he | freshLifetime hf hΓ he | addConstraint ha hb hΓ he =>
@@ -973,7 +973,7 @@ private theorem recovery_direct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.Lf
 private theorem recovery_reorg {D : BC.DeclCtx} {Δ : TyVarCtx}
     {a b : BC.LftCtx × Env}
     (h : Relation.ReflTransGen
-      (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) a b)
+      (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 S s.2 t.1 S' t.2) a b)
     (hp : recoveryPure a.2) (hm : recoveryPresent a.2) :
     recoveryPure b.2 ∧ recoveryPresent b.2 := by
   induction h with
@@ -1000,7 +1000,7 @@ private theorem recovery_opaque_reorg {Γ' : BC.LftCtx} {Ω' : Env}
 
 private theorem recovery_root_symbolic {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} {i : Nat} {v : Value}
-    (hw : v.WellFormed D Δ BC.LftCtx.empty ∅ false)
+    (hw : v.WellFormed D Δ BC.LftCtx.empty S ∅ false)
     (hl : v.AllValidLifetimes BC.LftCtx.empty)
     (hc : Ω.ClosedCycles) (hr : EnvRead Ω ⟨i, []⟩ v)
     (he : v.toBC = .symbolic ⟨0⟩ (.val (.bool false))) :

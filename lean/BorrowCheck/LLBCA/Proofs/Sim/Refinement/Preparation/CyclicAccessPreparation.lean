@@ -33,26 +33,26 @@ theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β γ : Option Lifetime}
     {future view promise current target : BC.Value} {suffix : List BC.Value} {child : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow) (hD : D.WellFormed)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
     (hm : view ∈ future :: suffix)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan γ view) target) :
-    BC.SharedSubtype D Δ.toBC Γ child.toBC target := by
+    (hs : ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan γ view) target) :
+    ResolvedSharedSubtype D Δ.toBC Γ S child.toBC target := by
   have hread := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨Α, hcw⟩ := hwf.wellFormed_read hread
   have hview := hwf.cml_payload_view hD hr hb hm
   have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
     .mutLoanRight rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
-  exact BC.SharedSubtype.trans hD hcw.toBC hloan hs
+  exact BC.SharedSubtype.transRule (ResolvedSharedSubtype.of_sharedSubtype hD S hloan hcw.toBC) hs
 
 theorem MatchPreparation.read_cmb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise current : BC.Value} {child : Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ β promise current child)) :
     ∃ w, EnvRead Ω' π (.cyclicMutBorrow ℓ β promise current w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ c, v = .cyclicMutBorrow ℓ β promise current c) :
       ∃ c, w = .cyclicMutBorrow ℓ β promise current c := by
     obtain ⟨c, rfl⟩ := hp
@@ -71,10 +71,10 @@ theorem MatchPreparation.read_cml
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {future : BC.Value} {suffix : List BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ α future suffix)) :
     ∃ f s, EnvRead Ω' π (.cyclicMutLoan vis ℓ α f s) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ f s, v = .cyclicMutLoan vis ℓ α f s) :
       ∃ f s, w = .cyclicMutLoan vis ℓ α f s := by
     obtain ⟨f, s, rfl⟩ := hp
@@ -95,18 +95,18 @@ theorem MatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
-    (hprep : MatchPreparation D Δ Γ Ω Ω₁)
+    (hprep : MatchPreparation D Δ Γ S Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
-    ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
-      SharedSubtypeVT D Δ Γ root η := by
+    (hs : SharedSubtypeVT D Δ Γ S w η) (hcf : BC.ConstructorRefines D τ₀ η) :
+    ∃ Ω' root, MatchPreparation D Δ Γ S Ω Ω' ∧ EnvRead Ω' pre root ∧
+      SharedSubtypeVT D Δ Γ S root η := by
   have hi₁ := hprep.refinement.preserves hinv
-  have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+  have hwf₁ : Env.WellFormedAndLive D Δ Γ S Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
   have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨w', hwread', himage'⟩ := hprep.shared_image_bound hinv hchild himage
@@ -131,7 +131,9 @@ theorem MatchPreparation.finish_cyclic_observation
       (.cyclicMutLoan vis ℓ α (bases₂ ℓ) (List.replicate s.length (bases₂ ℓ))) :=
     hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
-  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
+  have hηw := hs.wellFormed hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
+  refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_ hηw
+  apply ResolvedSharedSubtype.of_sharedSubtype_target hwf₁.declsWf ?_ hηw
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)
   simpa only [hentry] using hreflect
 

@@ -16,7 +16,7 @@ private theorem fresh_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value} {τ : BC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (hs : SharedSubtypeVT D Δ Γ v τ) (he : ToLLBC D Δ v w) :
+    (hs : SharedSubtypeVT D Δ Γ S v τ) (he : ToLLBC D Δ v w) :
     w.Compatible D (τ.subst Δ.layoutSubst) := by
   exact hs.compatible_from_weak hinv.1.declsWf hinv.1.tyVarsWf (hinv.1.read hr) he
 
@@ -29,7 +29,7 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))
     (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
     (hp : PlaceEval Γ Ω_r (π ++ [PathElem.loan]) v_l P (.deref β) v_a π')
-    (hs : SharedSubtypeVT D Δ Γ v_a τ_c) :
+    (hs : SharedSubtypeVT D Δ Γ S v_a τ_c) :
     ∃ π'_l w_a, LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .immut w_a π'_l ∧
       w_a.Compatible D (τ_c.subst Δ.layoutSubst) := by
   obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := [.loan]) hl hπ
@@ -43,7 +43,7 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalRv D Δ Γ Ω_r rv v Ω'_r) :
+    (he : EvalRv D Δ Γ S Ω_r rv v Ω'_r) :
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
@@ -166,7 +166,7 @@ private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))
     (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
     (hp : PlaceEval Γ Ω_r (π ++ [PathElem.loan]) v_l P (.deref β) v_a π')
-    (hs : SharedSubtypeVT D Δ Γ v_a τ_c) :
+    (hs : SharedSubtypeVT D Δ Γ S v_a τ_c) :
     ∃ π'_l w_a, LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .immut w_a π'_l ∧
       w_a.Compatible D (τ_c.subst Δ.layoutSubst) := by
   obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := [.loan]) hl hπ
@@ -181,12 +181,12 @@ private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
     (hctx : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalRv D Δ Γ Ω_r rv v Ω'_r) :
+    (he : EvalRv D Δ Γ S Ω_r rv v Ω'_r) :
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
-      exact EvalRv.toLLBC hctx hEnv
+      exact EvalRv.toLLBC (S := S) hctx hEnv
         (.resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv)
   | op hrv hop =>
       subst hrv

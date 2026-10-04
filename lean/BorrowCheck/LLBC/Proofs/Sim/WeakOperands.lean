@@ -192,7 +192,7 @@ private theorem operand_sequence_preserves {S : Env → Prop}
 
 theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (h : EvalOp D Δ Γ Ω op v Ω') (hc : Ω.ClosedCycles) :
+    (h : EvalOp D Δ Γ S Ω op v Ω') (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
   induction h with
   | move hop hp hm hcompat hw =>
@@ -203,7 +203,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | lit hop hv henv | literalValue hop hv henv =>
       subst hv; subst henv
       exact Env.ClosedCycles.consAnon hc Value.ClosedCycles.lit
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ _ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       subst hv
       have hstack : (Env.consAnonList vs.reverse Ωs[ops.length]).ClosedCycles :=
         operand_sequence_preserves henvs hvalues (hstart ▸ hc) ih
@@ -213,7 +213,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         exact hstack.mem_consAnonList (by simpa only [List.mem_reverse] using hv)
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
         (Value.ClosedCycles.tuple (fun i hi => hvs _ (List.getElem_mem hi)))
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
+  | @cons _ _ Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have hstack : (Env.consAnonList vs.reverse Ωs[ops.length]).ClosedCycles :=
@@ -255,12 +255,12 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (h : EvalOp D Δ Γ Ω op v Ω') (hD : D.WellFormed)
+    (h : EvalOp D Δ Γ S Ω op v Ω') (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
   induction h with
-  | @move Ω op v Ω' p π τBot hop hp hm hcompat hw =>
+  | @move _ _ Ω op v Ω' p π τBot hop hp hm hcompat hw =>
       have hold := hp.read_at_output.weak_value hb
       have hτ := (BC.Compat.wellFormed_iff hD hcompat).mp hold.toBC
       have hbot : (Value.bot none τBot).WeakWellFormed D Δ := hτ
@@ -274,20 +274,22 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | lit hop hv he | literalValue hop hv he =>
       subst hv; subst he
       exact WeakOperands.bindings_cons hb trivial
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ _ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       subst hv
       have h₀ : ∀ p ∈ Ωs[0].bindings, p.2.WeakWellFormed D Δ := hstart ▸ hb
       have hstack := operand_sequence_preserves
-        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
+        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀
+        (fun i hi => ih i hi hΔ)
       rw [hend] at hstack
       exact WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
         (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
+  | @cons _ _ Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have h₀ : ∀ p ∈ Ωs[0].bindings, p.2.WeakWellFormed D Δ := hstart ▸ hb
       have hstack := operand_sequence_preserves
-        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
+        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀
+        (fun i hi => ih i hi hΔ)
       rw [hend] at hstack
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
       exact weak_cons hD hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
@@ -295,7 +297,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (h : EvalOp D Δ Γ Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
+    (h : EvalOp D Δ Γ S Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') ∧
       (∀ lv, v = .lit none lv → LLBC.SimInv D Δ Γ Ω') := by
   suffices hh : LLBC.SimInv D Δ Γ (Env.consAnon v Ω') from
@@ -310,7 +312,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | lit hop hv hΩ | literalValue hop hv hΩ =>
       subst hv; subst hΩ
       exact (WeakOperands.cons_lit hs _).1
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ Γ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ hs
       have hstack : LLBC.SimInv D Δ Γ (Env.consAnonList vs.reverse Ωs[ops.length]) :=
@@ -322,7 +324,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_tuple_to_stack' hr hn)
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
+  | @cons _ Γ Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ hs
@@ -341,7 +343,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     weak execution state, without strengthening the certificate itself. -/
 theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (he : EvalOp D Δ Γ Ω op v Ω') :
+    (he : EvalOp D Δ Γ S Ω op v Ω') :
     OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →
       OperandPreservation.Context D Δ Γ (Env.consAnon v Ω') := by
   induction he with
@@ -356,7 +358,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro h hs
       subst hv; subst hΩ
       exact h.lit _
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ Γ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro h hs
       subst hv
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
@@ -368,7 +370,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
       exact hstack.1.tuple
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+  | @cons _ Γ Ω op v Ω' T n αs τs ops vs τf Ωs T_d
       hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro h hs
       subst hv; subst τf

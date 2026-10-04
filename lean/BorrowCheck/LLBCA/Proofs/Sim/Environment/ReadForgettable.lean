@@ -8,10 +8,10 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
-theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α Α_w : BC.LftSet} {inside allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (h : Forgettable D Δ Γ Α inside v)
-    (hw : v.WellFormed D Δ Γ Α_w allowDead) :
+    (hw : v.WellFormed D Δ Γ S Α_w allowDead) :
     Forgettable D Δ Γ ∅ true v := by
   have hb : BC.Forgettable D Δ.toBC Γ Α true v.toBC := by
     cases inside with
@@ -22,8 +22,8 @@ theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   exact (Forgettable.of_toBC hD hw rfl hb').change_alpha (fun _ _ => Or.inl rfl)
 
 theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π : Path} {source target : Value} {P : PathElems}
     (henv : EnvRead Ω π source)
     (hf : Forgettable D Δ Γ ∅ true source)
@@ -182,8 +182,8 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
 
 theorem Env.WellFormed.crb_base_forgettable_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hclosed : Ω.ClosedCycles)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {ad : Bool}
+    (hwf : Env.WellFormed D Δ Γ S Ω ad) (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
     {τ_f τ_p : BC.Value} {τ_s : List BC.Value}
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_f τ_p τ_s)) :

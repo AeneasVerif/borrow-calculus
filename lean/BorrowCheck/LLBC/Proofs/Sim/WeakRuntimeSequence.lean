@@ -12,7 +12,7 @@ theorem Env.WeakWellFormed.virtual_giveBack
     {tf : BC.Value} {ts : List BC.Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π (.virtualMutLoan α₀ α v tf ts))
-    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet v (tf :: ts) vf)
+    (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet S v (tf :: ts) vf)
     (hw : EnvWrite Ω π (.fakeMutLoan β vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωprep, hparent⟩ :=

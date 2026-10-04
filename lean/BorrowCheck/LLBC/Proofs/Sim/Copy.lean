@@ -19,7 +19,7 @@ private theorem copy_list_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy preserves arbitrary supplied target layouts, including the SB view adjustment. -/
 theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') :
+    {v v' : Value} (h : Copy D Δ Γ S v v') :
     D.WellFormed → ∀ {w : LLBC.Value},
       v.WeakWellFormed D Δ → ToLLBC D Δ v w →
       ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
@@ -43,6 +43,11 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       obtain ⟨w', hc, ht⟩ := ih hD hw.1 (ToLLBC.cases_iff.mp he)
       exact ⟨w', hc, .ifThenElse rfl ht⟩
+  | ifThenElseKnownIntro ht hg hi hcompat hwt hvalid ih =>
+      intro hD w hw he
+      subst ht
+      obtain ⟨w', hc, ht⟩ := ih hD hw he
+      exact ⟨w', hc, .ifThenElse rfl ht⟩
   | lit hv hv' =>
       intro hD w hw he
       subst hv; subst hv'
@@ -56,7 +61,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨τ, ht, hτ, htype, hwv⟩ := hw
       obtain ⟨w', hc', he'⟩ := ih hD hwv he
       exact ⟨w', hc', .var rfl he'⟩
-  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hl =>
+  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hl hwt' =>
       intro hD w hw he
       subst hv; subst hv'
       rw [ToLLBC.cases_iff] at he
@@ -65,7 +70,9 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hc := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk
         hcurrent
       have hc' := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk
-        (hsub.toCompat hD hw₀)
+        ((SymbolFacts.compat_resolve _ hw₀).trans
+          ((hsub.toCompat hD (SymbolFacts.wellFormed_resolve hD _ hw₀)).trans
+            (SymbolFacts.compat_resolve _ hwt').symm))
       exact ⟨.shrBorrow ℓ P τ_w, .shrBorrow rfl rfl (.refl rfl),
         .shrBorrow rfl (hc'.symm.trans (hc.trans hAnn)) rfl⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
@@ -130,7 +137,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
+    (hc : Copy D Δ Γ S v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   exact hc.toLLBC hinv.1.declsWf (hinv.1.read hr) he
 

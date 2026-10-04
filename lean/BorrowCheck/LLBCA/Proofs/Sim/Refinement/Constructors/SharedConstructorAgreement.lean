@@ -162,12 +162,13 @@ private theorem SharedSubtypeVT.cons_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
+    (h : SharedSubtypeVT D Δ Γ S v (.cons T c τs fields))
     (hal : v.AllValidLifetimes Γ)
     (hc : v.consTransparentChild = some child) :
-    SharedSubtypeVT D Δ Γ child (.cons T c τs fields) := by
+    SharedSubtypeVT D Δ Γ S child (.cons T c τs fields) := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
@@ -179,6 +180,7 @@ private theorem SharedSubtypeVT.cons_transparent
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (hn hs.mutLoan_cons_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
@@ -194,14 +196,19 @@ private theorem SharedSubtypeVT.cml_cons_future
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String} {c : Nat}
     {τs' fields : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τs)
+    (h : SharedSubtypeVT D Δ Γ S (.cyclicMutLoan vis ℓ α τ_f τs)
       (.cons T c τs' fields)) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
-      BC.SharedSubtype D Δ.toBC Γ τ_view (.cons T c τs' fields) := by
+      ResolvedSharedSubtype D Δ.toBC Γ S τ_view (.cons T c τs' fields) := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
-  | cyclicMutLoan hv hm hs => cases hv; exact ⟨_, hm, hs.mutLoan_cons_inv.2⟩
+  | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+  | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
+  | cyclicMutLoan hv hm hs =>
+      cases hv
+      refine ⟨_, hm, ?_⟩
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs ⊢
+      exact hs.mutLoan_cons_inv.2
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
@@ -216,10 +223,12 @@ private theorem SharedSubtypeVT.conditional_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {s : SymbolId} {b : Bool} {child : Value} {other : BC.Value}
     {T : String} {c : Nat} {ts fields : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.ifThenElse s b child other) (.cons T c ts fields)) :
-    SharedSubtypeVT D Δ Γ child (.cons T c ts fields) := by
+    (h : SharedSubtypeVT D Δ Γ S (.ifThenElse s b child other) (.cons T c ts fields)) :
+    SharedSubtypeVT D Δ Γ S child (.cons T c ts fields) := by
   cases h with
   | ifThenElseElim hv hi ho => cases hv; exact hi
+  | ifThenElseKnownElim hv hg hi => cases hv; exact hi
+  | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht
   | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
   | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
@@ -239,13 +248,18 @@ theorem SharedSubtypeVT.cons_index_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v : Value} {T U : String} {c n : Nat}
     {τs σs fields fields' : List BC.Value}
-    (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
-    (h' : SharedSubtypeVT D Δ Γ v (.cons U n σs fields')) : c = n := by
+    (hΩ : Env.WellFormedAndLive D Δ Γ S Ω) (hr : EnvRead Ω π v)
+    (h : SharedSubtypeVT D Δ Γ S v (.cons T c τs fields))
+    (h' : SharedSubtypeVT D Δ Γ S v (.cons U n σs fields')) : c = n := by
   cases h with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases ht
+  | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
   | ifThenElseElim hv hi ho =>
+      subst v
+      exact hi.cons_index_eq hΩ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        h'.conditional_cons
+  | ifThenElseKnownElim hv hg hi =>
       subst v
       exact hi.cons_index_eq hΩ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
         h'.conditional_cons
@@ -254,7 +268,8 @@ theorem SharedSubtypeVT.cons_index_eq
       cases ht
       cases h' with
       | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-      | ifThenElseElim hv => cases hv
+      | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; rfl
       | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
       | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
@@ -278,16 +293,18 @@ theorem SharedSubtypeVT.cons_index_eq
   | resLoan hv ha hb hp hc hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).2.2.1
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       have hfalse : False :=
         SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
       exact hfalse.elim
   | cyclicResLoan hv hb hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).1
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
   | resBorrow hv ha hb hm hf hs =>
-      have hh := hs.toShape
-      simp only [BC.Value.shape, reduceCtorEq] at hh
+      have hh := BC.SharedSubtype.toShape hs
+      simp only [SymbolFacts.resolve, BC.Value.shape, reduceCtorEq] at hh
   | deadMutBorrowSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -322,6 +339,7 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       have hn : ¬ BC.LftDead Γ _ :=
         UsableSharedLifetime.not_dead ⟨_, (hΩ.allLive_of_envRead hr).1, hle⟩
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (hn hs.mutLoan_cons_inv.1).elim
   | cyclicMutLoan hv hm hs =>
       subst v
@@ -331,9 +349,14 @@ theorem SharedSubtypeVT.cons_index_eq
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hc
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm
       have hbase' := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm'
-      have hleft := BC.SharedSubtype.trans hΩ.declsWf hw.toBC hbase hs.mutLoan_cons_inv.2
-      have hright := BC.SharedSubtype.trans hΩ.declsWf hw.toBC hbase' hs'
-      exact hleft.common_source_cons_index hright hΩ.declsWf hw.toBC
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs hs'
+      have hleft := BC.SharedSubtype.transRule
+        (ResolvedSharedSubtype.of_sharedSubtype hΩ.declsWf S hbase hw.toBC)
+        hs.mutLoan_cons_inv.2
+      have hright := BC.SharedSubtype.transRule
+        (ResolvedSharedSubtype.of_sharedSubtype hΩ.declsWf S hbase' hw.toBC) hs'
+      exact hleft.common_source_cons_index hright hΩ.declsWf
+        (S.wellFormed_resolve hΩ.declsWf hw.toBC)
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot

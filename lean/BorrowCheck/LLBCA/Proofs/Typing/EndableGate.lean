@@ -12,7 +12,7 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ : Lifetime} {α β : Option Lifetime} {p f : BC.Value}
     {c : Value} {ts : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WellFormed D Δ Γ Α true)
+    (hw : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WellFormed D Δ Γ S Α true)
     (he : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).Endable D Δ Γ)
     (hd : BC.LftDead Γ α) :
     HasType D Δ Γ ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
@@ -28,7 +28,7 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
         Forgettable.of_toBC hD hw.2.2.2.1 rfl hf⟩
 
 theorem HasType.reservedEndableGate {α : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : c.WellFormed D Δ Γ ∅ true)
+    (hw : c.WellFormed D Δ Γ S ∅ true)
     (ht : HasType D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α p c.toBC) (.bot (.mutBorrow α p c.toBC)) :=
   ht.mutBorrow_selfBot (hf.toBC hw)

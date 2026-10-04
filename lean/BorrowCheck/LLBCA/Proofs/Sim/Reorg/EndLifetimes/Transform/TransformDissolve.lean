@@ -281,7 +281,7 @@ private theorem Env.dissolve_mutLoanOrigin
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {ℓ : LoanId} {γ₀ γ : Lifetime}
     {σ_f : BC.Value} {σs : List BC.Value}
     (hread : EnvRead Ω₂ π
@@ -323,7 +323,7 @@ private theorem Env.dissolve_mutBorrowOrigin
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
     {σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω₂ π
@@ -365,7 +365,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b
@@ -373,7 +373,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
     {σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω₂ π
@@ -435,7 +435,7 @@ private theorem Env.dissolve_shrLoanOriginOrFresh
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {ℓ : LoanId} {γ : Option Lifetime} {inner : Value}
     (hread : EnvRead Ω₂ π (.shrLoan vis ℓ γ inner)) :
     (∃ π₀ vis₀ δ sourceInner,
@@ -479,7 +479,7 @@ theorem Env.dissolve_shrBorrowOrigin
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₂ π
@@ -518,7 +518,7 @@ private theorem Env.dissolve_cyclicMutLoanOrigin
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {ℓ : LoanId} {γ : Option Lifetime}
     {σ_f : BC.Value} {σs : List BC.Value}
     (hread : EnvRead Ω₂ π (.cyclicMutLoan vis ℓ γ σ_f σs)) :
@@ -553,7 +553,7 @@ private theorem Env.dissolve_cyclicMutBorrowOriginTrace
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {γ : Option Lifetime}
     {σ_p σ_c : BC.Value} {w_c : Value}
     (hread : EnvRead Ω₂ π (.cyclicMutBorrow ℓ γ σ_p σ_c w_c)) :
@@ -595,7 +595,7 @@ private theorem Env.dissolve_cyclicMutBorrowOrigin
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {γ : Option Lifetime}
     {σ_p σ_c : BC.Value} {w_c : Value}
     (hread : EnvRead Ω₂ π (.cyclicMutBorrow ℓ γ σ_p σ_c w_c)) :
@@ -624,7 +624,7 @@ private theorem Env.dissolve_mutLoanTarget
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {ℓ : LoanId} {γ₀ γ : Lifetime}
     {σ_f : BC.Value} {σs : List BC.Value}
     (hread : EnvRead Ω π (.mutLoan vis ℓ γ₀ γ σ_f σs)) :
@@ -690,7 +690,7 @@ private theorem Env.dissolve_mutBorrowTarget
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
     {σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω π
@@ -752,7 +752,7 @@ private theorem Env.dissolve_cyclicMutLoanTarget
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {ℓ : LoanId} {γ : Option Lifetime}
     {σ_f : BC.Value} {σs : List BC.Value}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ γ σ_f σs))
@@ -807,9 +807,9 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
     {v_c v_f : Value}
     (hD : D.WellFormed)
     (hbindingsWf :
-      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ allowDead)
     (hbindingsWf₁ :
-      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -828,7 +828,7 @@ private theorem Env.dissolve_cyclicMutBorrowTarget {allowDead : Bool}
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
         (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
         (Value.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs).toBC)
-    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) S Λ v_c v_f)
     {ℓ : LoanId} {γ : Option Lifetime}
     {σ_p σ_c : BC.Value} {w_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ γ σ_p σ_c w_c))
@@ -876,7 +876,7 @@ theorem Env.dissolve_no_outer_cyclicMutLoan {allowDead : Bool}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -887,7 +887,7 @@ theorem Env.dissolve_no_outer_cyclicMutLoan {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {vis : Bool} {γ : Option Lifetime}
     {σ_f : BC.Value} {σs : List BC.Value}
     (hread : EnvRead Ω₂ π (.cyclicMutLoan vis ℓ₀ γ σ_f σs)) :
@@ -934,7 +934,7 @@ theorem Env.dissolve_no_outer_cyclicMutBorrow {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -943,7 +943,7 @@ theorem Env.dissolve_no_outer_cyclicMutBorrow {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {γ : Option Lifetime} {σ_p σ_c : BC.Value} {w_c : Value}
     (hread : EnvRead Ω₂ π (.cyclicMutBorrow ℓ₀ γ σ_p σ_c w_c)) :
     False := by
@@ -974,7 +974,7 @@ private theorem Env.dissolve_mlUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -983,7 +983,7 @@ private theorem Env.dissolve_mlUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {γ₀ γ γ'₀ γ' : Lifetime}
       {σ_f σ'_f : BC.Value} {σs σs' : List BC.Value},
@@ -1053,7 +1053,7 @@ private theorem Env.dissolve_cmlUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -1062,7 +1062,7 @@ private theorem Env.dissolve_cmlUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {γ γ' : Option Lifetime} {σ_f σ'_f : BC.Value}
       {σs σs' : List BC.Value},
@@ -1085,7 +1085,7 @@ private theorem Env.dissolve_cmbUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -1094,7 +1094,7 @@ private theorem Env.dissolve_cmbUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π π' : Path} {ℓ : LoanId} {γ γ' : Option Lifetime}
       {σ_p σ_c σ'_p σ'_c : BC.Value} {w_c w'_c : Value},
       EnvRead Ω₂ π (.cyclicMutBorrow ℓ γ σ_p σ_c w_c) →
@@ -1118,7 +1118,7 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -1127,7 +1127,7 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π π' : Path} {ℓ : LoanId}
       {γ₀ γ'₀ : Lifetime} {γ γ' : Option Lifetime}
       {σ_p σ'_p : BC.Value} {current current' : Value},
@@ -1234,7 +1234,7 @@ private theorem Env.dissolve_slUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hΛ : Ω.loanSet ⊆ Λ)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
@@ -1244,7 +1244,7 @@ private theorem Env.dissolve_slUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     (htargetUnique : v_f.SharedLoanUnique) :
     ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {γ γ' : Option Lifetime} {inner inner' : Value},
@@ -1376,12 +1376,12 @@ private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime} {τ_p τ_c : BC.Value}
     {v_c v_f v v' : Value} {d : ReservedDescriptor}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead) (hΛ : Ω.loanSet ⊆ Λ)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead) (hΛ : Ω.loanSet ⊆ Λ)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     {vis_l : Bool}
     (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
     (hs : d.Side true) (hr' : EnvRead Ω₂ π' v') (hid' : v'.loanId = some d.loan) :
     π' = π := by
@@ -1433,12 +1433,12 @@ private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime} {τ_p τ_c : BC.Value}
     {v_c v_f v v' : Value} {d : ReservedDescriptor}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     {vis_l : Bool}
     (hwl : EnvWrite Ω₁ π_l (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d)
     (hs : d.Side false) (hr' : EnvRead Ω₂ π' v') (hid' : v'.mutBorrowId = some d.loan) :
     π' = π := by
@@ -1475,7 +1475,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hΛ : Ω.loanSet ⊆ Λ)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
@@ -1485,7 +1485,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     (htargetUnique : v_f.SharedLoanUnique) :
     ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω₂ π v → EnvRead Ω₂ π' v' →
@@ -1615,7 +1615,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hdisj : Path.Disjoint π_l π_b)
@@ -1624,7 +1624,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω₂ π v → EnvRead Ω₂ π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
@@ -1700,7 +1700,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1711,7 +1711,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {γ₀ γ : Lifetime}
       {σ_f : BC.Value} {σs : List BC.Value},
       EnvRead Ω₂ π (.mutLoan vis ℓ γ₀ γ σ_f σs) →
@@ -1743,7 +1743,7 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1754,7 +1754,7 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     ∀ {π : Path} {ℓ : LoanId} {γ₀ : Lifetime}
       {γ : Option Lifetime} {σ_p : BC.Value} {current : Value},
       EnvRead Ω₂ π (.mutBorrow ℓ γ₀ γ σ_p current) →
@@ -1789,10 +1789,10 @@ private theorem Value.dissolve_hasType_of_subtype_toBC
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
     (hbindingsWf :
-      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ Γ ∅ allowDead)
+      ∀ x ∈ Ω.bindings, x.2.WellFormed D Δ Γ S ∅ allowDead)
     {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {w : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c w)) :
-    ∃ Α : BC.LftSet, w.WellFormed D Δ Γ Α true := by
+    ∃ Α : BC.LftSet, w.WellFormed D Δ Γ S Α true := by
   have hinnerRead :=
     hread.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
   cases hinnerRead with
@@ -1807,9 +1807,9 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     {τ_p τ_c τ_f₀ : BC.Value} {τs₀ : List BC.Value}
     {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω allowDead)
     (hbindingsWf₁ :
-      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1828,7 +1828,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
         (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
         (Value.cyclicMutLoan vis₀ ℓ₀ α_l τ_f₀ τs₀).toBC)
-    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) S Λ v_c v_f) :
     ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {γ : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω₂ π (.cyclicMutLoan vis ℓ γ τ_f τs) →
@@ -1862,9 +1862,9 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {τ_p τ_c τ_f₀ : BC.Value} {τs₀ : List BC.Value}
     {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω allowDead)
     (hbindingsWf₁ :
-      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+      ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1883,7 +1883,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
         (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
         (Value.cyclicMutLoan vis₀ ℓ₀ α_l τ_f₀ τs₀).toBC)
-    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) S Λ v_c v_f) :
     ∀ {π : Path} {ℓ : LoanId} {δ : Option Lifetime}
       {θ_p θ_c : BC.Value} {w_c : Value},
       EnvRead Ω₂ π (.cyclicMutBorrow ℓ δ θ_p θ_c w_c) →
@@ -1942,7 +1942,7 @@ theorem Env.dissolve_noHardShrBorrow
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω₂.NoHardShrBorrow Γ' := by
   intro π ℓ P γ₀ σ₀ γ σ hread

@@ -68,7 +68,7 @@ theorem Env.cyclicSnapshotPrefix_frameLength
 
 private theorem closedCycles_of_invariant
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) : Ω.ClosedCycles := by
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) : Ω.ClosedCycles := by
   simpa only [Env.consAnonList_nil] using hinv.closedCycles
 
 /-- Fixed source bounds remain available when preparing a later binding:
@@ -76,14 +76,14 @@ private theorem closedCycles_of_invariant
 theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
     (n : Nat) :
-    Refine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshotPrefix bases n) := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    Refine D Δ Γ S Ω (Ω.cyclicSnapshotPrefix bases n) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.cyclicSnapshotPrefix bases n) := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
   induction n with
@@ -105,7 +105,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds false
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
-          have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
+          have htail : Refine D Δ Γ S (Ω.cyclicSnapshotPrefix bases n)
               ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)) :=
             .step hstep (.refl rfl)
           exact ⟨href.trans htail, hi'⟩
@@ -113,14 +113,14 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
 theorem Env.SimInvariant.cyclicSnapshotPrefix_views
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
     (n : Nat) :
     Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshotPrefix bases n) := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
   have each (i : Nat) {b : Binder} {v : Value}
@@ -177,18 +177,18 @@ theorem Env.cyclicSnapshot_bindings
     assertion that any fixed number of passes suffices for matching. -/
 theorem Env.SimInvariant.cyclicSnapshot_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) :
     ∃ bases : LoanId → BC.Value,
       (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
         {τ_p τ_c : BC.Value} {c : Value},
         EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
-      Refine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
+      Refine D Δ Γ S Ω (Ω.cyclicSnapshot bases) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.cyclicSnapshot bases) ∧
       Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshot bases) ∧
       (Ω.cyclicSnapshot bases).curFrame.bindings.length = Ω.curFrame.bindings.length ∧
       (Ω.cyclicSnapshot bases).toBC = Ω.toBC := by
-  have hΩ : Env.WellFormed D Δ Γ Ω := by
+  have hΩ : Env.WellFormed D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
   obtain ⟨bases, htable⟩ := hΩ.snapshot_table
   obtain ⟨hr, hi⟩ := hinv.cyclicSnapshotPrefix_refines htable Ω.bindings.length

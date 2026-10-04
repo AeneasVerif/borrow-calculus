@@ -45,7 +45,7 @@ and oldest original payload provenance, in addition to every ordinary entry
 premise. The existing declared_entry contract remains unchanged. -/
 theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ []
+    (hinv : Env.SimInvariant D Δ Γ S []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -53,13 +53,13 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
-      EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
+      EnvSubtype D Δ Γ S ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
-      Env.SimInvariant D Δ Γ [] Ω_e ∧
+      Env.SimInvariant D Δ Γ S [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hw : Env.WellFormedAndLive D Δ Γ
+  have hw : Env.WellFormedAndLive D Δ Γ S
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
     hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 theorem InitialViews.loan_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value} {ℓ : LoanId}
-    (h : InitialViews D Δ Γ v w) (hl : w.toMutOrCyclicLoan = some ℓ)
+    (h : InitialViews D Δ Γ S v w) (hl : w.toMutOrCyclicLoan = some ℓ)
     (hleaf : ∀ e, w.childAt e = none) : v = w := by
   unfold InitialViews at h
   split at h
@@ -23,26 +23,26 @@ theorem InitialViews.loan_eq
 theorem InitialViews.cyclicBorrow_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value}
-    (h : InitialViews D Δ Γ v (.cyclicMutBorrow ℓ β τ_p τ_c w)) :
-    ∃ c, v = .cyclicMutBorrow ℓ β τ_p τ_c c ∧ InitialViews D Δ Γ c w :=
+    (h : InitialViews D Δ Γ S v (.cyclicMutBorrow ℓ β τ_p τ_c w)) :
+    ∃ c, v = .cyclicMutBorrow ℓ β τ_p τ_c c ∧ InitialViews D Δ Γ S c w :=
   h.invert_back
 
 theorem InitialViews.hasType
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w)
+    (h : InitialViews D Δ Γ S v w)
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht
 
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
 theorem Env.InitialViews.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    (hΩ : Env.InitialViews D Δ Γ S Ω Ω') (hwf : Env.WellFormed D Δ Γ S Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ S ∅ false)
     (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
-    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ Ω) :
-    Env.WellFormed D Δ Γ Ω' := by
+    (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ S Ω) :
+    Env.WellFormed D Δ Γ S Ω' := by
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -78,7 +78,16 @@ theorem Env.InitialViews.wellFormed
       obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
       obtain ⟨child', he', hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
-      exact hwf.conditionalAgreement ho ho' }
+      exact hwf.conditionalAgreement ho ho'
+    symbolFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.invert_back] at ho
+      exact hwf.symbolFacts ho
+    guardFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨child, he, hc⟩ := hrel.invert_back
+      rw [he] at ho
+      exact hwf.guardFacts ho }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
@@ -156,11 +165,11 @@ theorem Env.InitialViews.wellFormed
           hp'.outputEnvRead (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
         have hwout := Env.wellFormed_read_at hbindings hread
         exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
-          hout.sharedSubtype hwf.declsWf hwout ht⟩
+          hout.sharedSubtype hwout ht⟩
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hc : Env.ClosedCycles Ω) :
+    (hΩ : Env.InitialViews D Δ Γ S Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor
   · intro π vis ℓ α τ_f τs hl

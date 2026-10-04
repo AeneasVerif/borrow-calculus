@@ -13,8 +13,8 @@ namespace BorrowCheck.LLBCA
 theorem MatchPreparation.shared_image_bound
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {v : Value} {τ : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γ w.toBC τ := by
   induction h generalizing v with
@@ -23,15 +23,44 @@ theorem MatchPreparation.shared_image_bound
       exact ⟨w, hr', by simpa only [← hv.toBC_eq] using hs⟩
   | @cyclic source target h =>
       have hi := h.refinement.preserves hinv
-      have hwf : Env.WellFormedAndLive D Δ Γ source := by
+      have hwf : Env.WellFormedAndLive D Δ Γ S source := by
         simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-      have hwf' : Env.WellFormedAndLive D Δ Γ target := by
+      have hwf' : Env.WellFormedAndLive D Δ Γ S target := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
       have hww := Env.wellFormed_read_at hwf'.bindingsWf hr'
       exact ⟨w, hr', BC.SharedSubtype.trans hwf.declsWf hww.toBC
         (hv.toBC_shared hwf.declsWf hvw hww) hs⟩
+  | trans h₁ h₂ ih₁ ih₂ =>
+      have hi := h₁.refinement.preserves hinv
+      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs
+      exact ih₂ hi hr' hs'
+
+/-- Resolved-image form of `MatchPreparation.shared_image_bound`. -/
+theorem MatchPreparation.shared_image_bound_resolved
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {pre : Path} {v : Value} {τ : BC.Value}
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
+    (hr : EnvRead Ω pre v) (hs : ResolvedSharedSubtype D Δ.toBC Γ S v.toBC τ) :
+    ∃ w, EnvRead Ω' pre w ∧ ResolvedSharedSubtype D Δ.toBC Γ S w.toBC τ := by
+  induction h generalizing v with
+  | initial h =>
+      obtain ⟨w, hr', hv⟩ := h.views.read hr
+      exact ⟨w, hr', by simpa only [← hv.toBC_eq] using hs⟩
+  | @cyclic source target h =>
+      have hi := h.refinement.preserves hinv
+      have hwf : Env.WellFormedAndLive D Δ Γ S source := by
+        simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+      have hwf' : Env.WellFormedAndLive D Δ Γ S target := by
+        simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+      obtain ⟨w, hr', hv⟩ := h.views.read hr
+      have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+      have hww := Env.wellFormed_read_at hwf'.bindingsWf hr'
+      exact ⟨w, hr', BC.SharedSubtype.transRule
+        (ResolvedSharedSubtype.of_sharedSubtype hwf.declsWf S
+          (hv.toBC_shared hwf.declsWf hvw hww) hww.toBC) hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs
@@ -76,7 +105,7 @@ theorem SharedSubtypeVT.preparation_parent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {e : PathElem} {σ : BC.Value}
     (he : v.preparationChild = some (e, child))
-    (h : SharedSubtypeVT D Δ Γ child σ) : SharedSubtypeVT D Δ Γ v σ := by
+    (h : SharedSubtypeVT D Δ Γ S child σ) : SharedSubtypeVT D Δ Γ S v σ := by
   unfold Value.preparationChild at he
   split at he
   case h_1 => cases he; exact .shrLoanLeft rfl h
@@ -89,7 +118,7 @@ theorem SharedSubtypeVT.preparation_parent
 
 theorem InitialViews.preparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w child : Value} {e : PathElem} (h : InitialViews D Δ Γ v w)
+    {v w child : Value} {e : PathElem} (h : InitialViews D Δ Γ S v w)
     (he : v.preparationChild = some (e, child)) :
     ∃ child', w.preparationChild = some (e, child') := by
   unfold Value.preparationChild at he
@@ -148,11 +177,11 @@ theorem PlaceEval.preparationChild
 theorem MatchPreparation.rebuild_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω pre v)
+    (h : MatchPreparation D Δ Γ S Ω Ω') (hr : EnvRead Ω pre v)
     (he : v.preparationChild = some (e, child))
-    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ child' σ) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w σ := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ S child' σ) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ S w σ := by
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ c, v.preparationChild = some (e, c)) :
       ∃ c, w.preparationChild = some (e, c) := by
     obtain ⟨c, hc⟩ := hp
@@ -199,7 +228,7 @@ theorem SharedSubtypeVT.sharedPreparation_parent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {e : PathElem} {σ : BC.Value}
     (he : v.sharedPreparationChild = some (e, child))
-    (h : SharedSubtypeVT D Δ Γ child σ) : SharedSubtypeVT D Δ Γ v σ := by
+    (h : SharedSubtypeVT D Δ Γ S child σ) : SharedSubtypeVT D Δ Γ S v σ := by
   unfold Value.sharedPreparationChild at he
   split at he
   case h_1 => cases he; exact .activatedResLoanSkip rfl h
@@ -208,7 +237,7 @@ theorem SharedSubtypeVT.sharedPreparation_parent
 
 theorem InitialViews.sharedPreparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w child : Value} {e : PathElem} (h : InitialViews D Δ Γ v w)
+    {v w child : Value} {e : PathElem} (h : InitialViews D Δ Γ S v w)
     (he : v.sharedPreparationChild = some (e, child)) :
     ∃ child', w.sharedPreparationChild = some (e, child') := by
   unfold Value.sharedPreparationChild at he
@@ -284,11 +313,11 @@ theorem PlaceEval.sharedPreparationChild
 theorem MatchPreparation.rebuild_sharedTransparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω pre v)
+    (h : MatchPreparation D Δ Γ S Ω Ω') (hr : EnvRead Ω pre v)
     (he : v.sharedPreparationChild = some (e, child))
-    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ child' σ) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w σ := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+    (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ S child' σ) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ S w σ := by
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ c, v.sharedPreparationChild = some (e, c)) :
       ∃ c, w.sharedPreparationChild = some (e, c) := by
     obtain ⟨c, hc⟩ := hp
@@ -307,10 +336,10 @@ theorem MatchPreparation.read_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {promise : BC.Value} {v : Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α promise v)) :
     ∃ w, EnvRead Ω' π (.mutBorrow ℓ α₀ α promise w) := by
-  have hi {v w} (h : InitialViews D Δ Γ v w)
+  have hi {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise c) :
       ∃ c, w = .mutBorrow ℓ α₀ α promise c := by
     obtain ⟨c, rfl⟩ := hp
@@ -386,11 +415,12 @@ theorem PlaceEval.tuple_step
 theorem SharedSubtypeVT.tuple_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {values : List Value} {types : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.tuple values) (.tuple types)) :
+    (h : SharedSubtypeVT D Δ Γ S (.tuple values) (.tuple types)) :
     ∃ hlen : values.length = types.length,
-      ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
+      ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ S values[i] types[i] := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
@@ -406,14 +436,14 @@ theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {values : List Value} {types : List BC.Value}
     {i : Nat} {child : Value} {new : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre (.tuple values))
-    (hs : SharedSubtypeVT D Δ Γ (.tuple values) (.tuple types))
+    (hs : SharedSubtypeVT D Δ Γ S (.tuple values) (.tuple types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
-    (hs' : SharedSubtypeVT D Δ Γ child new) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.tuple (types.set i new)) := by
-  have hinit {v w} (h : InitialViews D Δ Γ v w) (hp : ∃ vs, v = .tuple vs) :
+    (hs' : SharedSubtypeVT D Δ Γ S child new) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ S w (.tuple (types.set i new)) := by
+  have hinit {v w} (h : InitialViews D Δ Γ S v w) (hp : ∃ vs, v = .tuple vs) :
       ∃ ws, w = .tuple ws := by
     obtain ⟨vs, rfl⟩ := hp
     obtain ⟨ws, rfl, hvs⟩ := h.invert
@@ -466,13 +496,14 @@ theorem SharedSubtypeVT.cons_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types)) :
+    (h : SharedSubtypeVT D Δ Γ S (.adt T n cons αs τs values) (.cons T n σs types)) :
     ∃ hlenτ : τs.length = σs.length,
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
       ∃ hlen : values.length = types.length,
-        ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
+        ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ S values[i] types[i] := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
@@ -489,14 +520,14 @@ theorem MatchPreparation.rebuild_cons
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
     {i : Nat} {child : Value} {new : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω pre (.adt T n cons αs τs values))
-    (hs : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types))
+    (hs : SharedSubtypeVT D Δ Γ S (.adt T n cons αs τs values) (.cons T n σs types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
-    (hs' : SharedSubtypeVT D Δ Γ child new) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.cons T n σs (types.set i new)) := by
-  have hinit {v w} (h : InitialViews D Δ Γ v w)
+    (hs' : SharedSubtypeVT D Δ Γ S child new) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ S w (.cons T n σs (types.set i new)) := by
+  have hinit {v w} (h : InitialViews D Δ Γ S v w)
       (hp : ∃ q as vs, v = .adt T n q as τs vs) :
       ∃ q as ws, w = .adt T n q as τs ws := by
     obtain ⟨q, as, vs, rfl⟩ := hp
@@ -530,7 +561,7 @@ theorem MatchPreparation.rebuild_cons
     assumed. -/
 theorem PlaceEval.adt_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allow)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow)
     {pre middle finish : Path} {v w : Value} {P Q : Projs} {k : Capa}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}

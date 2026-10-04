@@ -118,17 +118,17 @@ private theorem Values.cmbCount_chain_le {vl : List Value} (h0 : 0 < vl.length) 
     `.cyclicMutBorrow`, and its source is a `.cyclicMutBorrow` with the *same*
     retained value, so the count is preserved there; every other rule either
     keeps or drops sub-values. -/
-private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
+private theorem Subtype.cmbCount_le {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype D Δ Γ Α Λ S v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
+    (motive_1 := fun _ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros
     subst_vars
     exact Nat.le_refl _
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse | ifThenElseElim | ifThenElseKnownElim | ifThenElseKnownIntro =>
     intros
     subst_vars
     simp only [Value.cmbCount]
@@ -165,7 +165,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     exact Nat.le_refl _
   case deadMutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _ _
     subst_vars
     cases v_inner with
     | none => exact Nat.le_refl _
@@ -175,7 +175,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     exact Nat.le_refl _
   case deadShrBorrow =>
-    intro _ _ _ _ _ _ _ _ v_inner hv hv' _ _
+    intro _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _
     subst_vars
     cases v_inner with
     | none => exact Nat.le_refl _
@@ -199,7 +199,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
+    intro _ _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
     subst hv
     have h0 : 0 < vl.length := by
       simp only [List.length_cons] at hlen
@@ -231,7 +231,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case tuple =>
-    intro _ _ _ _ vs vs' hv hv' hlen _ ih
+    intro _ _ _ _ _ vs vs' hv hv' hlen _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -273,7 +273,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv'
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv'
       hshape hshape' hlenτ hcompat hfold hlen hfields htyped ih
     subst_vars
     simp only [Value.cmbCount]
@@ -297,10 +297,10 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
-theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
+theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet}
     {Λ : Finset LoanId}
     {v v_f : Value} {τs : List BC.Value}
-    (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :
+    (hseq : subtypedValSequence D Δ Γ Α Λ S v τs v_f) :
     v_f.cmbCount ≤ v.cmbCount := by
   induction τs generalizing v Λ with
   | nil =>
@@ -520,18 +520,18 @@ theorem Env.cmbCount_write_balance
 
 /-- Resolve the actual disjoint cyclic reservation using the borrow's return
     sequence. Only the legal step and its strict count decrease are claimed. -/
-theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
-    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out) :
+    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet S current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂ ∧
-      DirectReorgEnd D Δ Γ Ω Ω₂ ∧ Ω₂.cmbCount < Ω.cmbCount := by
+      DirectReorgEnd D Δ Γ S Ω Ω₂ ∧ Ω₂.cmbCount < Ω.cmbCount := by
   obtain ⟨Ω₁, hwLoan⟩ := hloan.write_exists (new := .mutLoan vis ℓ β₀ β_l f_l ts_l)
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
   obtain ⟨Ω₂, hwBorrow⟩ := hrBorrow.write_exists (new := .mutBorrow ℓ β₀ β_b f_b out)

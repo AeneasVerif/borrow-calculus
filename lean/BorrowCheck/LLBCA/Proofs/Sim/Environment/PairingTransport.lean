@@ -10,13 +10,13 @@ namespace BorrowCheck.LLBCA
 /-- A physical current whose BC image lowers a retained CRL current remains
     forgettable. Both local-WF indices are reset at the CRL boundary. -/
 theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {allowDead allowTarget : Bool}
-    (h : Env.WellFormed D Δ Γ Ω allowDead)
+    (h : Env.WellFormed D Δ Γ S Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {source target : Value}
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s source))
-    (hw : target.WellFormed D Δ Γ ∅ allowTarget)
+    (hw : target.WellFormed D Δ Γ S ∅ allowTarget)
     (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
     Forgettable D Δ Γ ∅ true target := by
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
@@ -53,8 +53,8 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l v_c) ∧
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
-theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
+theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
+    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ S ad) : Ω.ReservedPairs D Δ Γ :=
   ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
 
 theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

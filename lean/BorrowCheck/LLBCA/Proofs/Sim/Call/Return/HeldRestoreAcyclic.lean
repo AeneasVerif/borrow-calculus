@@ -30,8 +30,8 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {v : Value} (x : String)
-    (hi : Env.SimInvariant D Δ Γ [v] Ω) :
-    Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
+    (hi : Env.SimInvariant D Δ Γ S [v] Ω) :
+    Env.SimInvariant D Δ Γ S [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have he : ∀ i, (Env.consAnon v Ω).lookup i = target.lookup i := by
     intro i
@@ -53,7 +53,7 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact List.mem_map.mpr ⟨p, hp, rfl⟩
     obtain ⟨q, hq, heq⟩ := List.mem_map.mp hm
     exact ⟨q, hq, heq.symm⟩
-  have hw : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ := by
+  have hw : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ S ∅ := by
     intro p hp
     obtain ⟨q, hq, heq⟩ := hsource p hp
     rw [heq]
@@ -129,7 +129,7 @@ Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
-    (hi : Env.SimInvariant D Δ Γ [v] Ω)
+    (hi : Env.SimInvariant D Δ Γ S [v] Ω)
     (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
@@ -152,7 +152,7 @@ theorem held_moveable_write_acyclic
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using
       congrArg some ht
   obtain ⟨he, hi₁, hb₁⟩ := move_named_root hi₀ hf hl hfBC hlBC ht hm
-  have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v
+  have hr : EvalRv D Δ Γ S E (.op (.move ⟨x, []⟩)) v
       ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩ :=
     .op rfl he
   have hp₁ := place_named_shift (v := .bot none τ) hx hp

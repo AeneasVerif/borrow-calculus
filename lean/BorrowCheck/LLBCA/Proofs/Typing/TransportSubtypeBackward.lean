@@ -22,19 +22,19 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ Γ' : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
-    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
+    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ S v τs v' ∧
       (v'.toBC = (latestFuture τ τs)) ∧
-      v'.WellFormed D Δ Γ Α true ∧
+      v'.WellFormed D Δ Γ S Α true ∧
       v'.AllValidLifetimes Γ' ∧
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
@@ -43,19 +43,19 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ)).2 hΛ₀ hallτs hseq
 
 theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ Γ' : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hto : v.toBC = τ)
     (hvalid : v.AllValidLifetimes Γ')
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
-    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
+    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ S v τs v' ∧
       v'.toBC = latestFuture τ τs ∧
-      v'.WellFormed D Δ Γ Α true ∧
+      v'.WellFormed D Δ Γ S Α true ∧
       v'.AllValidLifetimes Γ' ∧
       v'.hardCountIn Γ ≤ v.hardCountIn Γ := by
   obtain ⟨v', hsub, hto', hwf', hvalid', hcount⟩ :=

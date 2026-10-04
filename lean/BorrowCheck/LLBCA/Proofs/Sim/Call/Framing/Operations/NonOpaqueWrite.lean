@@ -66,7 +66,7 @@ theorem write_subtype_var_frozen_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hpath : PathElem.var ∉ π.projs) (hsub : Subtype D Δ Γ Α Λ old new) :
+    (hpath : PathElem.var ∉ π.projs) (hsub : Subtype D Δ Γ Α Λ S old new) :
     ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀ := by
   apply write_var_frozen_no_var hvars hw hpath
   intro Q name w hread

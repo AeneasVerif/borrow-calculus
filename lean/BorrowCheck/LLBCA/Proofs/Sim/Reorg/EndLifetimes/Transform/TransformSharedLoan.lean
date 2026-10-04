@@ -29,15 +29,15 @@ private theorem Read.shrLoan_root_or_inner
       | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.shrLoan vis ℓ α source) τ →
+      SharedSubtypeVT D Δ Γ' S (.shrLoan vis ℓ α target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
@@ -121,19 +121,25 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+  | ifThenElseKnownIntroTrue ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroTrue rfl hg (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hin) hc hw
+  | ifThenElseKnownIntroFalse ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroFalse rfl hg (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hin) hc hw
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-    (h : Value.EndTransform D Δ Γ (if vis then insert α Α else Α) Λ
+    (h : Value.EndTransform D Δ Γ S (if vis then insert α Α else Α) Λ
       source target)
     (hℓ : ℓ ∈ Λ)
-    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ
+    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ S Α true) :
+    Value.EndTransform D Δ Γ S Α Λ
       (.shrLoan vis ℓ α source) (.shrLoan vis ℓ α target) := by
   refine {
     sourceWf := hsourceWf

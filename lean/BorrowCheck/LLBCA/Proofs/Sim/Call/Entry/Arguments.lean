@@ -25,26 +25,26 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ ops.length,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k)) ∧
       (∀ k < ops.length, (υs k).toBC = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ i,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k)) ∧
       (∀ k < i, (υs k).toBC = υr k) := by
     intro i hi
     induction i with
@@ -55,7 +55,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ [] Ω
+          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ S [] Ω
           exact ⟨hstart.symm, hinv⟩
         · intro k hk
           omega

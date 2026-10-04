@@ -38,7 +38,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
 
 theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω)
+    (hw : Env.WellFormed D Δ Γ S Ω)
     (hn : ¬ v.Frozen Γ) (hr : EnvRead Ω π v) : PathElem.var ∉ π.projs := by
   cases hr with
   | base hl hr =>
@@ -49,7 +49,7 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω)
+    (hw : Env.WellFormed D Δ Γ S Ω)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v)) :
     PathElem.var ∉ π.projs := by
   have hv := Env.wellFormed_read_at hw.bindingsWf hr
@@ -68,7 +68,7 @@ payload. Reserved-borrow jumps follow an actual source read back to its owner,
 whose retained-current path prefixes that source path. -/
 theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P k v' π')
     (hr : EnvRead Ω π v)
     (hsrc : PathElem.var ∉ π.projs)
@@ -174,7 +174,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles) (hp : Place Γ Ω p k v π)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles) (hp : Place Γ Ω p k v π)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :
     PathElem.var ∉ π.projs := by
   cases hp with

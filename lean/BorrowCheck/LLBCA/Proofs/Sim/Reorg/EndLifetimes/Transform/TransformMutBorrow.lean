@@ -31,17 +31,17 @@ private theorem Read.mutBorrow_root_or_inner
       | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.mutBorrow ℓ α₀ α τ_p source) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.mutBorrow ℓ α₀ α τ_p target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -116,20 +116,28 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+  | ifThenElseKnownIntroTrue ht hg hi hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroTrue rfl hg
+        (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hΓΓ' hi) hc hw
+  | ifThenElseKnownIntroFalse ht hg hi hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroFalse rfl hg
+        (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hΓΓ' hi) hc hw
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ ∅ Λ source target)
+    (h : Value.EndTransform D Δ Γ S ∅ Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ Α true)
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ S Α true) :
+    Value.EndTransform D Δ Γ S Α Λ
       (.mutBorrow ℓ α₀ α τ_p source)
       (.mutBorrow ℓ α₀ α τ_p target) := by
   refine {

@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     to identify that boundary. -/
 theorem Env.InitialViews.curFrame_map
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.InitialViews D Δ Γ Ω Ω')
+    (h : Env.InitialViews D Δ Γ S Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.curFrame.bindings.map (fun p => (p.1, p.2.toBC)) =
       Ω.curFrame.bindings.map (fun p => (p.1, p.2.toBC)) := by
@@ -30,7 +30,7 @@ theorem Env.InitialViews.curFrame_map
 
 theorem Env.InitialViews.toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.InitialViews D Δ Γ Ω Ω')
+    (h : Env.InitialViews D Δ Γ S Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
   let f := fun p : Binder × BC.Value =>
@@ -49,7 +49,7 @@ theorem Env.InitialViews.toBC_eq
 
 theorem Env.InitialViews.findVarPos_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.InitialViews D Δ Γ Ω Ω')
+    (h : Env.InitialViews D Δ Γ S Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
   have heq := congrArg
@@ -60,10 +60,10 @@ theorem Env.InitialViews.findVarPos_eq
 theorem Env.InitialViews.place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
-    (h : Env.InitialViews D Δ Γ Ω Ω')
+    (h : Env.InitialViews D Δ Γ S Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k v π) :
-    ∃ w, Place Γ Ω' p k w π ∧ LLBCA.InitialViews D Δ Γ v w := by
+    ∃ w, Place Γ Ω' p k w π ∧ LLBCA.InitialViews D Δ Γ S v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
@@ -76,11 +76,11 @@ theorem Env.InitialViews.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    (h : Env.InitialViews D Δ Γ Ω Ω')
+    (h : Env.InitialViews D Δ Γ S Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
-      InitialViewsList D Δ Γ vs ws := by
+      InitialViewsList D Δ Γ S vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert
   exact ⟨ws, hp', hfields⟩
@@ -90,8 +90,8 @@ theorem Env.InitialViews.place_adt
 theorem InitialViews.currentViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
     {v w out : Value} {Pi : PathElems}
-    (h : InitialViews D Δ Γ v w) (hs : CurrentViewSpine Γ_s v Pi out) :
-    ∃ out', CurrentViewSpine Γ_s w Pi out' ∧ InitialViews D Δ Γ out out' := by
+    (h : InitialViews D Δ Γ S v w) (hs : CurrentViewSpine Γ_s v Pi out) :
+    ∃ out', CurrentViewSpine Γ_s w Pi out' ∧ InitialViews D Δ Γ S out out' := by
   induction Pi generalizing v w with
   | nil =>
       change v = out at hs
@@ -165,10 +165,10 @@ theorem EnvWrite.initial_toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
-    {α : Option Lifetime}
+    {α : Option Lifetime} {S : SymbolFacts}
     (hlook : Ω.lookup i = some v)
     (hr : Read v Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hs : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hs : ResolvedSharedSubtype D Δ.toBC Γ S τ'₀ τ₀)
     (hw : Write v Pi (.shrBorrow ℓ P α₀ τ'₀ α τ) v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') : Ω'.toBC = Ω.toBC := by
   have henv := hroot.initialViews hlook (InitialViews.of_write hr hs hw)

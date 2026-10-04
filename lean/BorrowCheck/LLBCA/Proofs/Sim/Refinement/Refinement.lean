@@ -17,8 +17,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePrese
 namespace BorrowCheck.LLBCA
 
 theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω₁ Ω₂ : Env} (h : Refine D Δ Γ Ω Ω₁) (h' : Refine D Δ Γ Ω₁ Ω₂) :
-    Refine D Δ Γ Ω Ω₂ := by
+    {Ω Ω₁ Ω₂ : Env} (h : Refine D Δ Γ S Ω Ω₁) (h' : Refine D Δ Γ S Ω₁ Ω₂) :
+    Refine D Δ Γ S Ω Ω₂ := by
   induction h with
   | refl heq =>
       subst_vars
@@ -37,7 +37,7 @@ theorem EnvWrite.root_eq {Ω Ω' : Env} {i : Nat} {v v' : Value}
     selected binding lies in the current frame or an outer frame. -/
 theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
-    (h : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
+    (h : CheckBinding D Δ Γ S Ω i v') (hlook : Ω.lookup i = some v)
     (hf : Env.OuterFramesFrozen Γ Ω) :
     Env.OuterFramesFrozen Γ (Ω.update i v') := by
   by_cases hi : i < Ω.curFrame.bindings.length
@@ -49,12 +49,12 @@ theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     all outgoing pointers here are still checked against the source. -/
 theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {i : Nat} {v' : Value}
-    (h : CheckBinding D Δ Γ Ω i v')
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (h : CheckBinding D Δ Γ S Ω i v')
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hanon : Env.AnonDroppable D Δ Γ Ω) :
     ∀ p ∈ (Ω.update i v').bindings,
-      p.2.WellFormed D Δ Γ ∅ false ∧ p.2.AllValidLifetimes Γ ∧
-      p.2.MutBorrowLinked D Δ Γ Ω ∧ p.2.SharedBorrowLinked D Δ Γ Ω ∧
+      p.2.WellFormed D Δ Γ S ∅ false ∧ p.2.AllValidLifetimes Γ ∧
+      p.2.MutBorrowLinked D Δ Γ Ω ∧ p.2.SharedBorrowLinked D Δ Γ S Ω ∧
       (p.1 = .anon → Forgettable D Δ Γ ∅ false p.2) := by
   obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := h
   intro p hp
@@ -74,13 +74,13 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem DirectRefine.physical_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
-    (hcheck : CheckBinding D Δ Γ Ω i v')
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet S v v')
+    (hcheck : CheckBinding D Δ Γ S Ω i v')
     (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.SimInvariant D Δ Γ S [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
@@ -102,7 +102,7 @@ theorem DirectRefine.physical_preserves
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hwrite : EnvWrite Ω ⟨i, []⟩ w Ω') (hlook : Ω.lookup i = some v)
-    (hrel : InitialViews D Δ Γ v w) : Env.InitialViews D Δ Γ Ω Ω' := by
+    (hrel : InitialViews D Δ Γ S v w) : Env.InitialViews D Δ Γ S Ω Ω' := by
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
   subst old
@@ -120,7 +120,7 @@ theorem DirectRefine.initial_acyclic
     {α : Option Lifetime}
     (hacyc : Ω.BorrowDepAcyclic) (hlook : Ω.lookup i = some v)
     (hread : Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
-    (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hsub : ResolvedSharedSubtype D Δ.toBC Γ S τ'₀ τ₀)
     (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') : Ω'.BorrowDepAcyclic :=
   (hroot.initialViews hlook (InitialViews.of_write hread hsub hwrite)).borrowDepAcyclic hacyc
@@ -132,15 +132,15 @@ theorem DirectRefine.initial_preserves
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v)
     (hread : Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
-    (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hsub : ResolvedSharedSubtype D Δ.toBC Γ S τ'₀ τ₀)
     (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v')
-    (hcheck : CheckBinding D Δ Γ Ω i v')
+    (hcheck : CheckBinding D Δ Γ S Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.SimInvariant D Δ Γ S [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
@@ -154,7 +154,7 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).1)
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
-  have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
+  have hwal : Env.WellFormedAndLive D Δ Γ S (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
@@ -182,20 +182,20 @@ theorem DirectRefine.current_preserves
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v)
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ') v')
-    (hcheck : CheckBinding D Δ Γ Ω i v')
+    (hcheck : CheckBinding D Δ Γ S Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.SimInvariant D Δ Γ S [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
-  have hwfNew : v'.WellFormed D Δ Γ ∅ false := by
+  have hwfNew : v'.WellFormed D Δ Γ S ∅ false := by
     obtain ⟨b, old, hget, hnew⟩ := hcheck
     exact hnew.1
   have hwritten := hwfNew.read_at hwrite.readback
@@ -209,7 +209,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).1)
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
-  have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
+  have hwal : Env.WellFormedAndLive D Δ Γ S (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
@@ -235,12 +235,12 @@ theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem DirectRefine.cyclic_preserves_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
-    (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
+    (hcheck : CheckBinding D Δ Γ S Ω i v') (hpairs : CyclicPairs D Δ Γ v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.SimInvariant D Δ Γ S [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
@@ -256,7 +256,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
   have hwf' := henv.wellFormed_of_currentForget hwf.toWellFormed
     (fun p hp => (hguards p hp).1) hpairs'
-  have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
+  have hwal : Env.WellFormedAndLive D Δ Γ S (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
@@ -270,19 +270,19 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
 theorem DirectRefine.cyclic_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
-    (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
+    (hcheck : CheckBinding D Δ Γ S Ω i v') (hpairs : CyclicPairs D Δ Γ v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' := by
+    Env.SimInvariant D Δ Γ S [] Ω' := by
   exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot
 
 /-- Universal preservation for all four checked generators. -/
 theorem DirectRefine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : DirectRefine D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
+    (h : DirectRefine D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) :
+    Env.SimInvariant D Δ Γ S [] Ω' := by
   cases h with
   | physical hlook hs hc hw =>
       exact DirectRefine.physical_preserves hinv hlook hs hc hw
@@ -297,9 +297,9 @@ theorem DirectRefine.preserves
     invariant and the counted borrow-dependency acyclicity condition. -/
 theorem Refine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : Refine D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
+    (h : Refine D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) :
+    Env.SimInvariant D Δ Γ S [] Ω' := by
   revert hinv
   induction h with
   | refl heq =>
@@ -315,18 +315,18 @@ theorem Refine.preserves
     supplies the root subtype and all source-environment checks. -/
 theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet old new)
+    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet S old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt π))
+    (hwfNew : new.WellFormed D Δ Γ S (Ω.alphaAt π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
-    Refine D Δ Γ Ω Ω' := by
+    (hsbNew : new.SharedBorrowLinked D Δ Γ S Ω) :
+    Refine D Δ Γ S Ω Ω' := by
   have hbindings :=
     hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
   cases hwrite with
@@ -341,7 +341,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp [hi]
       obtain ⟨hi', hvalue'⟩ := List.getElem?_eq_some_iff.mp hget'
       have hroot := hbindings.forall₂.get hi hi'
-      change BindingRetargets D Δ Γ Ω Ω.bindings[π.pos]
+      change BindingRetargets D Δ Γ S Ω Ω.bindings[π.pos]
         (Ω.update π.pos out).bindings[π.pos] at hroot
       rw [hvalue, hvalue'] at hroot
       obtain ⟨hb, hdrop, hs, hal, hwfOut, hml, hmb, hsb⟩ := hroot

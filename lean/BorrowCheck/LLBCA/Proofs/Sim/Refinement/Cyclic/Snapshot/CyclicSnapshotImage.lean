@@ -122,17 +122,17 @@ decreasing_by
 theorem Env.SimInvariant.hiddenCyclicSnapshot
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hlook : Ω.lookup i = some v) :
     ∃ bases : LoanId → BC.Value,
       (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
         {τ_p τ_c : BC.Value} {c : Value},
         EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
-      DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
+      DirectRefine D Δ Γ S Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
       (Ω.update i (v.cyclicSnapshot bases false)).toBC = Ω.toBC := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
   have hclosed : Ω.ClosedCycles := by

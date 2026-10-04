@@ -13,13 +13,13 @@ then transport the full invariant to the guarded fixed-point context. -/
 theorem loop_entry_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
-    ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
+    ∃ Ω₁, EnvSubtype D Δ Γ S Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f S [] Ω₁ ∧
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -44,7 +44,7 @@ theorem loop_entry_realization
     cases α with
     | none => exact .empty
     | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
-  have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
+  have hi' : Env.SimInvariant D Δ Γ_f S [] (Ω.withCurFrame bs) := by
     apply hi.mono hc hle.2.1 hd hle.1
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1

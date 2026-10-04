@@ -23,7 +23,7 @@ private theorem Env.resolveReserved_identity_weak
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  have hlinks := identity_links D Δ Γ Ω.loanSet current
+  have hlinks := identity_links (S := ∅) D Δ Γ Ω.loanSet current
   have hlwf := hs.read hl
   have hbw := hs.read hb
   have hlatest := weak_latestFuture hbw.2.2.1 hbw.2.2.2
@@ -115,7 +115,7 @@ private theorem Env.resolveReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ S Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   cases h with
   | resBorrowKeep hr hd hl hw =>
@@ -248,7 +248,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan hr hd hw => exact hw.weak_fakeMutLoan_end hs hr
 
 theorem ReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ S Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   induction h with
   | refl => exact hs

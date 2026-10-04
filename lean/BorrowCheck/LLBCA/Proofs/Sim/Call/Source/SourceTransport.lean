@@ -87,7 +87,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- Runtime realization is needed only for symbol-free declaration syntax;
       fixed physical caller identities remain in the finite imported support. -/
   reorg : ∀ (ν₀ ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ξ' Ω_s Ω_s' E,
+      Ξ Ξ' Ω_s Ω_s' E (S : SymbolFacts),
     Function.Injective ν₀ →
     Function.Injective ν →
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
@@ -96,7 +96,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -113,7 +113,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a'
           (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
+        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S E
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
@@ -566,7 +566,7 @@ theorem callee_sourceTransport
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (instantiate_allValid_iff ν σ _ q.2).mpr (hlv Ξ q.2 (hv q hq))
-  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
+  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E S hν₀ hν hagree himport
       hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢

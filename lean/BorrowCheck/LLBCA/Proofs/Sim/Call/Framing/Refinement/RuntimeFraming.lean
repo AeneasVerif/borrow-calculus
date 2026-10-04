@@ -247,22 +247,22 @@ stage. Its exact suffix and counted acyclicity are part of the result. -/
 theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
-    (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))
+    (hinv : Env.SimInvariant D Δ Γ S [] (Ω_c.pushCallFrame Ω))
     (hs : BC.EnvSubtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
     (hv : BC.Env.AllValidLifetimes Γ Ω_t) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
-      Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ (Ω'_c.pushCallFrame Ω) ∧
-      Env.SimInvariant D Δ Γ [] (Ω'_c.pushCallFrame Ω) ∧
+      Reorg D Δ Γ S (Ω_c.pushCallFrame Ω) Γ S (Ω'_c.pushCallFrame Ω) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω'_c.pushCallFrame Ω) ∧
       (Ω'_c.pushCallFrame Ω).toBC = Ω_t := by
-  have hw : Env.WellFormedAndLive D Δ Γ (Ω_c.pushCallFrame Ω) := by
+  have hw : Env.WellFormedAndLive D Δ Γ S (Ω_c.pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
-  have hreorg : Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ
+  have hreorg : Reorg D Δ Γ S (Ω_c.pushCallFrame Ω) Γ S
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
-    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive)
+    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive rfl)
   rw [he] at hreorg hi ht
   refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht⟩
   simp only [List.mem_map]

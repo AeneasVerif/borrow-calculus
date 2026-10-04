@@ -11,22 +11,22 @@ open BorrowCheck.BC (LftCtx)
 
 /-- Reflexive-transitive closure of environment subtyping and compatible annotation changes. -/
 @[rules "LLBCα environment refinement", "Refine",
-  typst "jrefine" [true, true, true, false, false]]
-inductive RawRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+  typst "jrefine" [true, true, true, true, false, false]]
+inductive RawRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts) :
     Env → Env → Prop where
   | subtype : ∀ {Ω Ω' : Env},
-      EnvSubtype D Δ Γ Ω Ω' →
-      RawRefine D Δ Γ Ω Ω'
+      EnvSubtype D Δ Γ S Ω Ω' →
+      RawRefine D Δ Γ S Ω Ω'
   | eqModComp : ∀ {Ω Ω' : Env},
       EnvEqModComp D Ω Ω' →
-      RawRefine D Δ Γ Ω Ω'
+      RawRefine D Δ Γ S Ω Ω'
   | refl : ∀ {Ω Ω' : Env},
       Ω' = Ω →
-      RawRefine D Δ Γ Ω Ω'
+      RawRefine D Δ Γ S Ω Ω'
   | trans : ∀ {Ω₀ Ω₁ Ω₂ : Env},
-      RawRefine D Δ Γ Ω₀ Ω₁ →
-      RawRefine D Δ Γ Ω₁ Ω₂ →
-      RawRefine D Δ Γ Ω₀ Ω₂
+      RawRefine D Δ Γ S Ω₀ Ω₁ →
+      RawRefine D Δ Γ S Ω₁ Ω₂ →
+      RawRefine D Δ Γ S Ω₀ Ω₂
 
 attribute [docRule "Subtype"] RawRefine.subtype
 attribute [docRule "EqModComp"] RawRefine.eqModComp

@@ -9,7 +9,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.CodeErasure
 namespace BorrowCheck.LLBCA
 
 def Outcome.ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) : Outcome → Prop
-  | .state _ Γ Ω => LLBCA.ExecutionState D Δ Γ Ω
+  | .state _ Γ _ Ω => LLBCA.ExecutionState D Δ Γ Ω
   | .abort | .outOfFuel => True
 
 def StatementSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
@@ -54,7 +54,7 @@ theorem BlockCodeSimulation.fixed
 
 theorem OutcomeToLLBC.state_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {r : BC.Result} {Γ : BC.LftCtx} {Ω : Env} {o_l : LLBC.Outcome}
-    (h : OutcomeToLLBC D Δ (.state r Γ Ω) o_l) :
+    (h : OutcomeToLLBC D Δ (.state r Γ S Ω) o_l) :
     ∃ Ω_l, o_l = .state r Ω_l ∧ EnvToLLBC D Δ Ω Ω_l := by
   cases h with
   | abort he => cases he
@@ -77,7 +77,7 @@ theorem OutcomeToLLBC.lift_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Outcome.lift, Option.some.injEq] at hl
       subst o'
       exact ⟨.outOfFuel, rfl, .outOfFuel rfl rfl, trivial⟩
-  | @state r Γ Ω Ω_l hr ht hEnv =>
+  | @state r Γ S Ω Ω_l hr ht hEnv =>
       subst hr; subst ht
       cases r with
       | unit => cases hl

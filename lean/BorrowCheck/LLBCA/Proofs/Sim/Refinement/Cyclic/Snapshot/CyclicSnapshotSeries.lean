@@ -225,9 +225,9 @@ theorem Env.SnapshotTables.refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {tables : List (LoanId → BC.Value)}
     (h : Ω.SnapshotTables tables)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) :
+    Refine D Δ Γ S Ω (Ω.cyclicSnapshots tables) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
   induction h with
   | nil heq =>

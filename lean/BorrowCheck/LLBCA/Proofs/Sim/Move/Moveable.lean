@@ -198,10 +198,10 @@ private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool
     concrete value carried by a type variable, which is exactly what
     `Value.StructMoveable` inspects. Pending reserved loans are impossible here:
     their future mutable-loan lifetime would be both dead and live in Γ. -/
-private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead)
     (hal : Value.AllValidLifetimes Γ v)
     (h : Forgettable D Δ Γ ∅ false v) :
     v.StructMoveable D Δ Γ := by
@@ -209,9 +209,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
      dead lifetime has to give its payload's index back to `∅`, and
      `Value.WellFormed.to_empty_alpha` only holds there. The mode of the
      hypothesis is irrelevant, since the permissive one is implied by both. -/
-  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
+  have hwf : v.WellFormed D Δ Γ S ∅ true := hwf.to_allowDead
   have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-      v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
+      v.WellFormed D Δ Γ S ∅ true → Value.AllValidLifetimes Γ v →
       Forgettable D Δ Γ ∅ false v → v.StructMoveable D Δ Γ := by
     intro n
     induction n with
@@ -355,7 +355,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   rcases hwf.1 rfl with hdead | ⟨γ, hγ, -⟩
                   · exact hdead.2
                   · simp at hγ
-            have hwfInner : v_inner.WellFormed D Δ Γ ∅ true := by
+            have hwfInner : v_inner.WellFormed D Δ Γ S ∅ true := by
               refine hwf.2.to_empty_alpha (fun γ hγ => ?_)
               cases vis with
               | true =>
@@ -378,11 +378,11 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
-private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value}
     {Α : BC.LftSet} {allowDead : Bool}
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false αs τs vs) allowDead) :
+    (hwf : Value.WellFormed D Δ Γ S Α (.adt T n false αs τs vs) allowDead) :
     ∃ T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
       n < T_d.constructors.length ∧
       vs.length = (T_d.fieldTypes n αs τs).length ∧
@@ -475,9 +475,9 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 
 /-- Forgettable values have the structural moveability certificate, independently
     of where their cyclic partners are stored. -/
-theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead)
     (hal : Value.AllValidLifetimes Γ v)
     (h : Forgettable D Δ Γ ∅ false v) : v.StructMoveable D Δ Γ :=
   h.structMoveable hD hwf hal
@@ -568,18 +568,18 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
     — folding the folded-ADT value to a constructor application
     (`Subtype-Cons-Adt`) and consuming `Subtype.isMoveable_inv_cons`, whose fields
     are then genuinely field based on both sides of the unfold. -/
-private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {allowDead : Bool} {v : Value} {μ τ : BC.Value}
     (hD : D.WellFormed) (htyMove : TyVarsMoveAgree D Δ)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
     (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γ ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     v.StructMoveable D Δ Γ := by
   -- Permissive mode, for the same reason as in `Forgettable.structMoveable`.
-  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
+  have hwf : v.WellFormed D Δ Γ S ∅ true := hwf.to_allowDead
   have key : ∀ nv, ∀ {v : Value} {μ τ : BC.Value},
       sizeOf v < nv →
-      v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
+      v.WellFormed D Δ Γ S ∅ true → Value.AllValidLifetimes Γ v →
       (v.toBC = μ) → BC.Subtype D Δ.toBC Γ ∅ μ τ → τ.isMoveable D Δ.toBC →
       v.StructMoveable D Δ Γ := by
     intro nv
@@ -924,10 +924,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     LLBC^α moveability is the pointwise reading of the fields while
     `BC.Value.isMoveable` additionally requires the declaration to carry a move
     clause. -/
-private theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {allowDead : Bool} {v : Value} {τ_v : BC.Value}
     (hD : D.WellFormed) (htyMove : TyVarsMoveAgree D Δ)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
     (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC) :
     v.StructMoveable D Δ Γ :=
   hasType_structMoveable hD htyMove hwf hal h (.refl rfl) hmv
@@ -1443,14 +1443,14 @@ def Env.CmlCertified (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧ v_c.StructMoveable D Δ Γ
 
-private theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ) :
+private theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (htyMove : TyVarsMoveAgree D Δ) :
     Env.CmlCertified D Δ Γ Ω := by
   intro π_l vis ℓ τ_f τs hread hcert
   obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread
   refine ⟨π_b, β, τ_p, τ_c, v_c, hEb, ?_⟩
   obtain ⟨ρ, hsubρ, hmvρ⟩ := hcert
-  have hwfc : v_c.WellFormed D Δ Γ ∅ true := by
+  have hwfc : v_c.WellFormed D Δ Γ S ∅ true := by
     cases hEb with
     | base hlook hr =>
         obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -1706,11 +1706,11 @@ theorem place_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : 
     a field) or resets it to `∅` (`.mutBorrow`, and the jump into the matching
     `.cyclicMutBorrow`); the rules that would grow it are exactly the ones whose
     capability side condition excludes `.mut`. -/
-private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
-    (hwfΩ : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅)
+    (hwfΩ : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ S ∅)
     (h : PlaceEval Γ Ω π v P k v' π') :
-    k = .mut → v.WellFormed D Δ Γ ∅ true → v'.WellFormed D Δ Γ ∅ true := by
+    k = .mut → v.WellFormed D Δ Γ S ∅ true → v'.WellFormed D Δ Γ S ∅ true := by
   induction h with
   | enterReservedLoan hv hne hi ih =>
       intro hk hw
@@ -1812,11 +1812,11 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
 
 /-- Every value reached by a mutable place evaluation in a well-formed environment is
     itself well formed. -/
-theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path}
-    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅)
+    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ S ∅)
     (h : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ Γ ∅ true := by
+    v.WellFormed D Δ Γ S ∅ true := by
   cases h with
   | @base i₀ v₀ hfind hlook hpe =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -1826,17 +1826,17 @@ theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 /-- Mutable operational provenance supplies the empty local index, including
     cyclic redirection through a well-formed retained current value. -/
 theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hp : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+    (hinv : Env.WellFormedAndLive D Δ Γ S Ω) (hp : Place Γ Ω p .mut v π) :
+    v.WellFormed D Δ Γ S ∅ true ∧ v.AllValidLifetimes Γ :=
   ⟨place_wellFormed hinv.bindingsWf hp, hinv.allLive.read (place_envRead hp)⟩
 
 /-- **In LLBC^α, forgettability implies moveability.** -/
-private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {π : Path}
     {v : Value}
-    (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
+    (hwfΩ : Env.WellFormedAndLive D Δ Γ S Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅) (hal : Value.AllValidLifetimes Γ v)
     (h : Forgettable D Δ Γ ∅ false v) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable (hwfΩ.cmlCertified htyMove)
@@ -1846,11 +1846,11 @@ private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {�
     (Forgettable.structMoveable hwfΩ.declsWf hwf hal h)
 
 /-- **Subtyping reflects moveability in LLBC^α.** -/
-private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {π : Path}
     {v : Value} {μ τ : BC.Value} {allowDead : Bool}
-    (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
+    (hwfΩ : Env.WellFormedAndLive D Δ Γ S Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
     (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γ ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
@@ -1861,11 +1861,11 @@ private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : 
     (hasType_structMoveable hwfΩ.declsWf htyMove hwf hal hto hsub hmv)
 
 /-- A BC-moveable type has an LLBC^α-moveable value behind it. -/
-theorem toBC_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+theorem toBC_moveable {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {π : Path}
     {v : Value} {τ_v : BC.Value} {allowDead : Bool}
-    (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
+    (hwfΩ : Env.WellFormedAndLive D Δ Γ S Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅ allowDead) (hal : Value.AllValidLifetimes Γ v)
     (h : (v.toBC = τ_v)) (hmv : τ_v.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
   hasType_moveable hwfΩ htyMove hread hwf hal h (.refl rfl) hmv

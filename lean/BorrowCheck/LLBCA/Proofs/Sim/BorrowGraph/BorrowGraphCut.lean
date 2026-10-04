@@ -136,12 +136,12 @@ private theorem Value.zeroLoans_subset_loanSet {v : Value} {ℓ : LoanId}
 /-- Fresh mutable borrowing subdivides existing zero-distance dependencies.
     The held endpoint's uniqueness excludes a second source at the new id. -/
 theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {π : Path} {v : Value}
     {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
     (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
     (hfresh : Ω.FreshLoan ℓ)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω')
-    (hu : Env.WellFormed D Δ Γ
+    (hu : Env.WellFormed D Δ Γ S
       (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v) Ω')) :
     (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v) Ω').BorrowDepAcyclic := by
   let R : LoanId → LoanId → Prop := fun a b => BorrowDep Ω a b 0
@@ -236,11 +236,11 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact BorrowGraphCut.irrefl hirr
 
 theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α β : Lifetime}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α β : Lifetime}
     {p f : BC.Value} (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
     (hfresh : Ω.FreshLoan ℓ)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω')
-    (hu : Env.WellFormed D Δ Γ
+    (hu : Env.WellFormed D Δ Γ S
       (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω')) :
     (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω').BorrowDepAcyclic := by
   let R : LoanId → LoanId → Prop := fun a b => BorrowDep Ω a b 0
@@ -327,10 +327,10 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Actual rvalue evaluation preserves counted acyclicity when its held endpoint
     has unique mutable borrows. Other invariant fields are not needed here. -/
-theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (ha : Ω.BorrowDepAcyclic) (he : EvalRv D Δ Γ Ω rv v Ω')
-    (hu : Env.WellFormed D Δ Γ (Env.consAnon v Ω')) :
+    (ha : Ω.BorrowDepAcyclic) (he : EvalRv D Δ Γ S Ω rv v Ω')
+    (hu : Env.WellFormed D Δ Γ S (Env.consAnon v Ω')) :
     (Env.consAnon v Ω').BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
   cases he with

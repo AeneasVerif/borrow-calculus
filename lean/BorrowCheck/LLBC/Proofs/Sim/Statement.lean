@@ -21,15 +21,15 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     (hst : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hz : Ωs 0 = Ω)
     (hops : ∀ k < m, ∀ op, ops[k]? = some op →
-      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+      EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.subst σ))
     (hΓ : Γ₁ = Γ.freeze)
-    (hsub : EnvSubtype D Δ Γ₁
+    (hsub : EnvSubtype D Δ Γ₁ S
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) Ω_e)
-    (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
-    (ih : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b →
+    (hbody : EvalBlock D Δ Γ₁ S Ω_e n (BC.Block.subst σ f_d.body) o_b)
+    (ih : EvalBlock D Δ Γ₁ S Ω_e n (BC.Block.subst σ f_d.body) o_b →
       BlockCodeSimulation D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
     (htypesCode : (τs.map (BC.Value.subst Δ.layoutSubst)).map (BC.Value.subst Program.eraseLifetimes) =
       τs_l.map (BC.Value.subst Program.eraseLifetimes))

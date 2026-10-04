@@ -14,7 +14,7 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π) :
     τ.WellFormed D Δ.toBC := by
   have hbox : (BC.Value.box τ).WellFormed D Δ.toBC := by
@@ -42,7 +42,7 @@ through a namespace, while the bottom layout remains unchanged. -/
 theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ τ_b : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hcompat : BC.Compat D τ_b (.box τ)) (ρ : SymbolId → SymbolId) :
     BC.Compat D τ_b (.box (τ.substSymbols ρ)) := by
@@ -55,15 +55,15 @@ altering any caller frame or any original opaque payload. -/
 theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut (.box τ) π_r)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ))
     (hwr : BC.EnvWrite Ω.toBC π_r (.bot τ_b) Ω_r') :
-    ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r' ∧
+    ∃ Ω', EvalStmt D Δ Γ S Ω n (.free p) (.state .unit Γ S Ω') ∧
+      Env.SimInvariant D Δ Γ S [] Ω' ∧ Ω'.toBC = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -77,7 +77,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     BC.PathElems.cycle_not_mem_toLLBCA Pi
   obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
     access_toBC_mut_supported hwf hclosed hacc
-  have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
+  have hwf_box : v_box.WellFormed D Δ Γ S ∅ :=
     hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
   obtain ⟨v, rfl, hto_v⟩ :=
     (toBC_box_inv hto_box).resolve_right
@@ -87,13 +87,13 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
         · exact hr.not_plain hwf_box hal_box trivial)
-  have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
+  have hwf_v : v.WellFormed D Δ Γ S ∅ := hwf_box
   have hforget_v : Forgettable D Δ Γ ∅ false v :=
     Forgettable.of_toBC hD hwf_v hto_v hdrop
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
-  have hwfMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω₁) :=
+  have hwfMoved : Env.WellFormedAndLive D Δ Γ S (Env.consAnon (.box v) Ω₁) :=
     wf_move_relocate hwf hto_box hcompat hwl hup hmut hnb
   have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
     Env.ClosedCycles.movePlace hclosed hpl hwl
@@ -158,15 +158,15 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ))
     (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
-    ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+    ∃ Ω', EvalStmt D Δ Γ S Ω n (.free p) (.state .unit Γ S Ω') ∧
+      Env.SimInvariant D Δ Γ S [] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by

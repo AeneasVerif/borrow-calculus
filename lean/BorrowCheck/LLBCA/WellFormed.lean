@@ -15,21 +15,24 @@ mutual
     Besides the LLBCα-specific obligations, every BC type an LLBCα value carries
     (loan and borrow annotations, the type arguments of an ADT, the
     type recorded by a bottom, and the type a type variable stands for) is
-    required to be well formed in BC (`BC.Value.WellFormed`). -/
-@[typst "plocalwf" [true, true, true, true, true, true] false]
-def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+    required to be well formed in BC (`BC.Value.WellFormed`). The symbol facts `S`
+    are used only by a shared borrow, whose hidden initial view is compared with its
+    current view after resolving both by `S`. -/
+@[typst "plocalwf" [true, true, true, true, true, true, true] false]
+def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Α : BC.LftSet)
     (v : Value) (allowDead : Bool := false) : Prop :=
   match v with
   | .lit _ _ => True
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
-        v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
+        v.WellFormed D Δ Γ S Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
         BC.Value.WellFormed D Δ.toBC τ ∧
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:
            record here that the concrete value satisfies them. -/
         (TyVarForget Δ name → Forgettable D Δ Γ ∅ false v)
-  | .tuple vs => Values.WellFormed D Δ Γ Α vs allowDead
+  | .tuple vs => Values.WellFormed D Δ Γ S Α vs allowDead
   | .mutLoan vis _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
       /- A hidden loan is invisible to BC, so it may only exist while its current
@@ -44,7 +47,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       CompatType D v τ_p ∧
       /- The borrowed value sits behind a borrow indirection, so `Α` resets,
          exactly as in `Subtype-MutableBorrow`. -/
-      v.WellFormed D Δ Γ ∅ allowDead ∧
+      v.WellFormed D Δ Γ S ∅ allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ_p
   | .deadMutBorrow α τ_p τ_c none =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
@@ -57,7 +60,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          only ever goes *up* and `v.toBC ≤ …` survives the step. -/
       HasType D Δ Γ Α v (.mutBorrow α τ_p τ_c) ∧
       Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
+      v.WellFormed D Δ Γ S Α true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .cyclicMutLoan vis _ α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
@@ -83,26 +86,26 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       /- `v` is the *borrowed* value the cyclic pair retains in place, like a
          mutable borrow's content — not a wrapped source value as in
          `DMB`/`DSB` — so `Α` resets. -/
-      v.WellFormed D Δ Γ ∅ true ∧
+      v.WellFormed D Δ Γ S ∅ true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .virtualMutLoan α₀ α v τ_f τs =>
-      v.WellFormed D Δ Γ Α allowDead ∧
+      v.WellFormed D Δ Γ S Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
       HasType D Δ (Γ.kill (some α₀)) Α v τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       Forgettable D Δ Γ ∅ true v ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .fakeMutLoan _ v => v.WellFormed D Δ Γ Α allowDead
+  | .fakeMutLoan _ v => v.WellFormed D Δ Γ S Α allowDead
   | .shrLoan vis _ α v =>
       /- If the loan is hidden, then either: it is dead (and `allowDead` is true),
          or it is subsumed. -/
       (vis = false →
         (allowDead ∧ BC.LftDead Γ α) ∨
         ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
-      v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
+      v.WellFormed D Δ Γ S (if vis then insert α Α else Α) allowDead
   | .shrBorrow _ _ α₀ τ₀ α τ =>
-      BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
+      BC.LftLe Γ α (some α₀) ∧ ResolvedSharedSubtype D Δ.toBC Γ S τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow α τ none =>
       BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ
@@ -110,7 +113,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftDead Γ α ∧
       CompatType D v (.shrBorrow α τ) ∧
       Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
+      v.WellFormed D Δ Γ S Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
   | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -124,7 +127,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .activatedResBorrow α τ_p β τ_f v_b =>
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
-      v_b.WellFormed D Δ Γ Α allowDead ∧
+      v_b.WellFormed D Δ Γ S Α allowDead ∧
       HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
   | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
@@ -137,7 +140,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftLe Γ α (some α₀) ∧
       BC.LftLe Γ (some β₀) β ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
-      v_c.WellFormed D Δ Γ ∅ allowDead ∧
+      v_c.WellFormed D Δ Γ S ∅ allowDead ∧
       CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       (res = false →
@@ -150,17 +153,17 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
-      v_l.WellFormed D Δ Γ Α allowDead ∧
+      v_l.WellFormed D Δ Γ S Α allowDead ∧
       HasType D Δ Γ Α v_l (.mutLoan β τ_f)
   | .cyclicResLoan vis _ β₀ β τ_f τs v_c =>
       BC.LftLe Γ (some β₀) (some β) ∧
       (vis = false → BC.LftDead Γ (some β)) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
-      v_c.WellFormed D Δ Γ ∅ true ∧
+      v_c.WellFormed D Δ Γ S ∅ true ∧
       Forgettable D Δ Γ ∅ true v_c ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .box v => v.WellFormed D Δ Γ Α allowDead
+  | .box v => v.WellFormed D Δ Γ S Α allowDead
   | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         (cons = true ↔ αs? = none) ∧
@@ -178,23 +181,24 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           (cons = false →
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
               HasType D Δ Γ Α vs[k] τf[k])) ∧
-      Values.WellFormed D Δ Γ Α vs allowDead ∧
+      Values.WellFormed D Δ Γ S Α vs allowDead ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧
       CompatType D v τ ∧
-      v.WellFormed D Δ Γ Α allowDead ∧
+      v.WellFormed D Δ Γ S Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ
   | .ifThenElse _ _ v τ =>
-      v.WellFormed D Δ Γ Α allowDead ∧
+      v.WellFormed D Δ Γ S Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
 
-def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=
   match vs with
   | [] => True
-  | v :: tl => v.WellFormed D Δ Γ Α allowDead ∧ Values.WellFormed D Δ Γ Α tl allowDead
+  | v :: tl => v.WellFormed D Δ Γ S Α allowDead ∧ Values.WellFormed D Δ Γ S Α tl allowDead
 end
 
 end BorrowCheck.LLBCA

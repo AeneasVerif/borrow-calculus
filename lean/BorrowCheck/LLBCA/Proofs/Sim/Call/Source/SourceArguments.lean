@@ -58,7 +58,7 @@ theorem hasType_of_namespace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν)
-    (hw : v.WellFormed D Δ Γ ∅)
+    (hw : v.WellFormed D Δ Γ S ∅)
     (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
     (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
     HasType D Δ Γ ∅ v τ := by
@@ -71,8 +71,8 @@ theorem hasType_of_namespace_layout
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E : Env} {held : List Value} {v : Value}
-    (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
-    v.WellFormed D Δ Γ ∅ := by
+    (hi : Env.SimInvariant D Δ Γ S held E) (hv : v ∈ held) :
+    v.WellFormed D Δ Γ S ∅ := by
   apply hi.core.wellFormedAndLive.bindingsWf (.anon, v)
   rw [Env.bindings_consAnonList]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
@@ -120,16 +120,16 @@ theorem arguments_sim_framed_namespace
     (hstart : Ωr 0 = Ω.toBCWithSymbols ν)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) (operandWithSymbols ν op) (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ ops.length,
         (Ωs k).toBCWithSymbols ν = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -137,11 +137,11 @@ theorem arguments_sim_framed_namespace
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
-        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+        EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ i,
         (Ωs k).toBCWithSymbols ν = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        Env.SimInvariant D Δ Γ S ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧

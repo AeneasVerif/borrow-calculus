@@ -17,7 +17,7 @@ theorem symbolFree_positive_fuel_call_executes
     (hlfts : f_d.lifetimes = []) (htypes : f_d.typeVars.length = 1)
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: tail)
     (hwτ : τ.WellFormed D Δ.toBC) :
-    EvalStmt D Δ Γ Ω (n + 1) (.call p f [] [τ] []) .abort := by
+    EvalStmt D Δ Γ S Ω (n + 1) (.call p f [] [τ] []) .abort := by
   apply Call.abort_no_arguments n hdecl hwf (by simp [hlfts])
     (by simp [htypes])
   · intro υ hυ
@@ -30,7 +30,7 @@ theorem zero_fuel_call_still_stops_unconditionally
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (p : BC.Place) (f : String) (αs : List Lifetime)
     (τs : List BC.Value) (ops : List BC.Operand) :
-    EvalStmt D Δ Γ Ω 0 (.call p f αs τs ops) .outOfFuel :=
+    EvalStmt D Δ Γ S Ω 0 (.call p f αs τs ops) .outOfFuel :=
   .callOutOfFuel rfl rfl rfl
 
 theorem symbolic_concretization_rejected
@@ -66,7 +66,7 @@ theorem symbolFree_concretization_does_not_forbid_hidden_payload_guards
     let Δ : TyVarCtx := ⟨fun _ => some (.lit .bool), ∅⟩
     TyVarCtx.WellFormed D Δ Γ ∧
     (Value.var "X" (.ifThenElse s true (.lit none ⟨false, .bool true⟩)
-      (.lit .bool))).WellFormed D Δ Γ ∅ ∧
+      (.lit .bool))).WellFormed D Δ Γ S ∅ ∧
     s ∈ (Value.var "X" (.ifThenElse s true (.lit none ⟨false, .bool true⟩)
       (.lit .bool))).symbols := by
   intro Δ

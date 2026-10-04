@@ -35,13 +35,13 @@ whole-environment closedness is re-established later. -/
 theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
+      Reorg D Δ Γ S Ω (Γ.endLifetimes Alpha) S Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) S [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
     hinv.toReorgInvariant hgroup hall hend
@@ -58,7 +58,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   have hreorgInvBatch :=
     hreorgInv.endHardShrTarget hendBatch
   have hbatchSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω
+      ReorgEnd D Δ (Γ.killSet Alpha) S Ω
         (Ω.endHardShrBorrows (Γ.killSet Alpha)) :=
     Env.endHardShrBorrows_reorg hdead Ω
   have hbatchNoShr :
@@ -95,7 +95,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   have hclosedFin : Ω_f.ClosedCycles :=
     SimpleReorgEnd.closedCycles hclosedCyc hsimpleSteps₂
   have hendingSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
+      ReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω_f :=
     hbatchSteps.trans
       (hhardSteps.toReorgEnd.trans
         (hsimpleSteps.toReorgEnd.trans
@@ -118,7 +118,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
       hreorgInv.endable rfl hendingSteps hnoneFin hclosedFin
-      hendLift)).trans
+      hendLift rfl)).trans
       hdropStep,
     hsim'', by rw [hto'', hto]⟩
 

@@ -22,7 +22,7 @@ the rvalue is held outside its named bindings. -/
 theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {v : Value}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path}
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [v] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π) :
     τ.WellFormed D Δ.toBC := by
   cases hacc with
@@ -51,7 +51,7 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {v : Value}
     {p : BC.Place} {τ_rv τ_dest : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [v] Ω)
     (hto : v.toBCWithSymbols ν = τ_rv)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
@@ -102,19 +102,19 @@ theorem assign_sim_realization_of_namespace
     (hinj : Function.Injective ν)
     (hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Env.SimInvariant D Δ Γ S [] Ω → P Ω →
+      ∃ Ω' v, EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
         P (Env.consAnon v Ω'))
     (hfinish : ∀ {Ω Ω' p v old π},
-      Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
+      Env.SimInvariant D Δ Γ S [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ S [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν s) Out → P Ω →
-      ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
-        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
+      ∃ Ω', EvalStmt D Δ Γ S Ω n s (.state .unit Γ S Ω') ∧
+        Outcome.Sim D Δ Out (.state .unit Γ S Ω') ∧
         BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧ P Ω' := by
   intro hinv Out hbc hP
   have hs_bc : statementWithSymbols ν s = .assign p₀ (rvalueWithSymbols ν rv₀) := by
@@ -182,7 +182,7 @@ theorem assign_sim_realization_of_namespace
           -- A `.mut` place never enters a shared loan, so the accessed value is
           -- well formed at the *ambient* index `∅`, not merely at some index;
           -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
-          have hwf_dest : v_dest.WellFormed D Δ Γ ∅ := by
+          have hwf_dest : v_dest.WellFormed D Δ Γ S ∅ := by
             obtain ⟨p, hget, hvalue⟩ :=
               Option.map_eq_some_iff.mp hlook_dest
             have hrootWf := hwf₁.bindingsWf p (by
@@ -206,7 +206,7 @@ theorem assign_sim_realization_of_namespace
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv₀
               hclosed₁.tail_consAnon hmut hup
-          have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
+          have hwf_v : v_rv.WellFormed D Δ Γ S ∅ :=
             hwf₁.bindingsWf
               (.anon, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
@@ -221,10 +221,10 @@ theorem assign_sim_realization_of_namespace
           have hbotHeld :=
             hbot.consAnonList (held := [v_rv])
           have hwfMoved :
-              Env.WellFormedAndLive D Δ Γ
+              Env.WellFormedAndLive D Δ Γ S
                 (Env.consAnon v_dest
                   (Env.consAnon v_rv Ω_b)) := by
-            change WellFormedVal D Δ Γ v_dest
+            change WellFormedVal D Δ Γ S v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁
               hto_dest (BC.Compat.refl rfl) hbotHeld
@@ -373,22 +373,22 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
     {P : Env → Prop}
     (hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Env.SimInvariant D Δ Γ S [] Ω → P Ω →
+      ∃ Ω' v, EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
         Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω'))
     (hfinish : ∀ {Ω Ω' p v old π},
-      Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
+      Env.SimInvariant D Δ Γ S [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ S [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out → P Ω →
-      ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
-        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω' := by
+      ∃ Ω', EvalStmt D Δ Γ S Ω n s (.state .unit Γ S Ω') ∧
+        Outcome.Sim D Δ Out (.state .unit Γ S Ω') ∧ P Ω' := by
   intro hinv Out hbc hP
   have hchoose₀ : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols id) (rvalueWithSymbols id rv) τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Env.SimInvariant D Δ Γ S [] Ω → P Ω →
+      ∃ Ω' v, EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
         P (Env.consAnon v Ω') := by
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id,
@@ -415,7 +415,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
 theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
-    StmtSim D Δ Γ n Ω s := by
+    StmtSim D Δ Γ n S Ω s := by
   intro ν hinj hinv Out hbc
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbols
   have hinput : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
@@ -425,8 +425,8 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     simpa only [hs, hinput, statementWithSymbols, rvalueWithSymbols_eq_self] using hbc
   have hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) (rvalueWithSymbols η rv) τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → True →
-      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Env.SimInvariant D Δ Γ S [] Ω → True →
+      ∃ Ω' v, EvalRv D Δ Γ S Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ S [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧ True := by
     intro Ω rv τ Ω_r' hb hi hp
     rw [rvalueWithSymbols_eq_self] at hb

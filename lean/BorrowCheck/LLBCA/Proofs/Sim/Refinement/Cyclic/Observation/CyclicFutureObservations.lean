@@ -20,7 +20,7 @@ private theorem lower_member {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Recover any old chosen future observation. This does not assert target
     ordinary-chain validity or retained-payload typing. -/
-theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' : List BC.Value}
     (hD : D.WellFormed)
@@ -28,13 +28,16 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
-    (hview : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ) :
-    SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ'_f τs') τ := by
+    (hview : ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) τ)
+    (hwτ : τ.WellFormed D Δ.toBC) :
+    SharedSubtypeVT D Δ Γ S (.cyclicMutLoan vis ℓ α τ'_f τs') τ := by
   obtain ⟨σ, hm, hs⟩ := lower_member (.cons hbase hseq) hmem
   have hwLoan : (BC.Value.mutLoan β σ).WellFormed D Δ.toBC :=
     BC.Value.WellFormed.mutLoan_iff.mpr (hw σ hm)
   exact .cyclicMutLoan rfl hm
-    (BC.SharedSubtype.trans hD hwLoan (.mutLoan rfl rfl (.refl rfl) hs) hview)
+    (BC.SharedSubtype.transRule
+      (ResolvedSharedSubtype.of_sharedSubtype hD S (.mutLoan rfl rfl (.refl rfl) hs) hwLoan)
+      hview) hwτ
 
 theorem subtypeSequence.repeat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Α : BC.LftSet) (τ : BC.Value) (n : Nat) :

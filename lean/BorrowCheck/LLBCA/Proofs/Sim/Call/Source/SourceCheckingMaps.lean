@@ -271,7 +271,7 @@ theorem SourceResult.recheck
             intro r Ξ Ω he
             cases he
         | state r Ξ Ω => cases hr
-    | state r Ξ E' =>
+    | state r Ξ S' E' =>
         obtain ⟨μ, hμ, ha, o_s, hm, hr, hw⟩ := hn
         cases o_s with
         | abort => cases hr
@@ -322,7 +322,7 @@ theorem SourceResult.recheck
   cases out with
     | outOfFuel => trivial
     | abort => exact hresult
-    | state r Ξ E' =>
+    | state r Ξ S' E' =>
         obtain ⟨μ, hm, ha, ho⟩ := hresult
         exact ⟨hi.1, μ, hm, ho⟩
 
@@ -393,7 +393,7 @@ theorem SourceResult.of_checkingFamily
   cases out with
   | outOfFuel => trivial
   | abort => exact hfamily _ hn
-  | state r Ξ E' =>
+  | state r Ξ S' E' =>
       obtain ⟨μ, hm, ha, ho⟩ := hn
       exact ⟨μ, hm, ha, hfamily _ ho⟩
 
@@ -430,20 +430,20 @@ theorem SourceResult.sequence_exit
   · cases out with
     | outOfFuel => trivial
     | abort => exact hmap .abort (by intros; intro he; cases he) hi
-    | state r Ξ E' =>
+    | state r Ξ S' E' =>
         obtain ⟨hinv, μ, hm, ho⟩ := hi
         refine ⟨hinv, μ, hm, hmap _ ?_ ho⟩
         intro Ξ' Ω' he
         cases he
-        exact hn ⟨Ξ, E', rfl⟩
+        exact hn ⟨Ξ, S', E', rfl⟩
   · cases out with
     | outOfFuel => trivial
     | abort => exact hmap .abort (by intros; intro he; cases he) hns
-    | state r Ξ E' =>
+    | state r Ξ S' E' =>
         obtain ⟨μ, hm, ha, ho⟩ := hns
         refine ⟨μ, hm, ha, hmap _ ?_ ho⟩
         intro Ξ' Ω' he
         cases he
-        exact hn ⟨Ξ, E', rfl⟩
+        exact hn ⟨Ξ, S', E', rfl⟩
 
 end BorrowCheck.LLBCA.Call

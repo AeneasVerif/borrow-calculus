@@ -21,10 +21,10 @@ private theorem latestFuture_shared
     lowering. Source field typing and recursive shared decreases support newly
     exposed constructors; target WF alone would give only compatibility. -/
 theorem CyclicRepr.toBC_shared
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ v w)
-    (hv : v.WellFormed D Δ Γ Α allow) (hw : w.WellFormed D Δ Γ Α' allow') :
+    (hv : v.WellFormed D Δ Γ S Α allow) (hw : w.WellFormed D Δ Γ S Α' allow') :
     BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
   cases v with
   | ifThenElse s b c τ =>

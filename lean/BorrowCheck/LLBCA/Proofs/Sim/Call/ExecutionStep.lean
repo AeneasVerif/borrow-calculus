@@ -168,10 +168,10 @@ theorem call_realization_step
     (hShape : s = .call p₀ f₀ αs₀ τs₀ ops₀)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf₀ : Γ₀.frozen ⊆ Γ.frozen) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
-    ∃ out, EvalStmt D Δ Γ Ω n s out ∧
+    ∃ out, EvalStmt D Δ Γ S Ω n s out ∧
       Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out := by
   cases hbc with
   | assign he => exact absurd (hShape.symm.trans he) (by simp)
@@ -218,7 +218,7 @@ theorem call_realization_step
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
           obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
-          have hentrySource : Env.SimInvariant D Δ Γ
+          have hentrySource : Env.SimInvariant D Δ Γ S
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
             simpa only [hleninputs] using hargInv
           have hentryVars : ∀ b ∈ (Env.consAnonList
@@ -271,9 +271,9 @@ theorem call_realization_step
               (callee_source_symbols_empty hwf) hprepared
               htransport hty hΓ₀ hcs₀ hsig
               (funDecl_env_wellFormed hwf) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
-          have hprefix : Reorg D Δ Γ.freeze Ω_e
-              (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
-            Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
+          have hprefix : Reorg D Δ Γ.freeze S Ω_e
+              (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) S Ω_e :=
+            Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl rfl)
           have hbodyExec := hbodyLift.reorg_prefix hprefix
           cases o_b with
           | outOfFuel =>
@@ -292,7 +292,7 @@ theorem call_realization_step
                   (Or.inl (by simp only [Outcome.isAbort])), ?_, trivial⟩
               rw [hOut]
               exact Set.mem_insert _ _
-          | state r Γ_b Ω_b =>
+          | state r Γ_b S_b Ω_b =>
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ :=
                 hbodyResult
               have hi_b := hsim_b.1
@@ -403,7 +403,7 @@ theorem call_realization_step
                   store_held_result hi_return hv_return htype_out hmove_out
                     hacc_return hdrop hcompat_return hwrite_return
                 have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
-                refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
+                refine ⟨.state .unit Γ S_b (Ω_dest.pushAnon v_dest),
                   .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
@@ -424,7 +424,7 @@ theorem call_frozen_induction_step
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  intro n hLower Γ S Ω p f αs τs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
   cases n with
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
@@ -460,7 +460,7 @@ theorem call_frozen_induction_step
           obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
           have hwvalues (k : Nat) (hk : k < ops.length) :
-              (values k).WellFormed D Δ Γ ∅ := by
+              (values k).WellFormed D Δ Γ S ∅ := by
             apply held_value_wellFormed hargInv
             exact List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)
@@ -505,7 +505,7 @@ theorem call_frozen_induction_step
           have hcontext := callee_context_morphism hwf hσlft hconstraints hfresh
           have hcontextEq := callee_liftContext_equiv hwf hσlft hαs hcontext
           have hdeclared := declared_types_subst_wellFormed hD hwf hlenτraw hσty hwargsRaw
-          have hentrySource : Env.SimInvariant D Δ Γ
+          have hentrySource : Env.SimInvariant D Δ Γ S
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
             simpa only [hleninputs] using hargInv
           have hentryVars : ∀ b ∈ (Env.consAnonList
@@ -569,9 +569,9 @@ theorem call_frozen_induction_step
               (callee_source_symbols_empty hwf) hprepared
               htransport hty hΓ₀ hc hsig
               (funDecl_env_wellFormed hwf) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
-          have hprefix : Reorg D Δ Γ.freeze Ω_e
-              (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
-            Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
+          have hprefix : Reorg D Δ Γ.freeze S Ω_e
+              (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) S Ω_e :=
+            Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl rfl)
           have hbodyExec := hbodyLift.reorg_prefix hprefix
           cases o_b with
           | outOfFuel =>
@@ -593,7 +593,7 @@ theorem call_frozen_induction_step
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial⟩
-          | state r Γ_b Ω_b =>
+          | state r Γ_b S_b Ω_b =>
               classical
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
               have hi_b := hsim_b.1
@@ -729,7 +729,7 @@ theorem call_frozen_induction_step
                     ((Ω_dest.pushAnon v_dest).toBCWithSymbols ν) ∈ Out := by
                   rw [himage_final, hOut]
                   exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
-                refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
+                refine ⟨.state .unit Γ S_b (Ω_dest.pushAnon v_dest),
                   .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain

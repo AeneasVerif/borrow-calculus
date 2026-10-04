@@ -63,8 +63,8 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
 
 theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
     {D Δ Γ source target} {allowSource allowTarget : Bool}
-    (hwf : source.WellFormed D Δ Γ allowSource)
-    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    (hwf : source.WellFormed D Δ Γ S allowSource)
+    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ S ∅ allowTarget)
     (horigin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
         ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
@@ -87,8 +87,8 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
 theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     {D Δ Γ source target} {allowSource allowTarget : Bool}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
-    (hwf : source.WellFormed D Δ Γ allowSource)
-    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    (hwf : source.WellFormed D Δ Γ S allowSource)
+    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ S ∅ allowTarget)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s current)) :

@@ -152,31 +152,54 @@ private theorem Value.returnObservations_iff {v : Value} {a : ReturnObservation}
   ⟨Value.returnObservations_read, fun ⟨P, w, hr, ha⟩ =>
     (Read.returnObservations (v := v) (w := w) (P := P) hr) (ReturnObservation.mem_head ha)⟩
 
+/-- An observation justified by the persistent symbol facts rather than by a
+    physical read: `Subtype-IfThenElse-Known-Intro` may introduce a conditional
+    whose guard is already known. -/
+private def ReturnObservation.Known (S : SymbolFacts) : ReturnObservation → Prop
+  | .conditional s b => S.guard s = some b
+  | .literal _ | .symbolic _ _ => False
+
+/-- Every observation of `w` is an observation of `v` or is known in `S`. -/
+private def ObservationsWithin (S : SymbolFacts) (w v : Value) : Prop :=
+  ∀ a ∈ w.returnObservations, a ∈ v.returnObservations ∨ a.Known S
+
+private theorem ObservationsWithin.of_subset {S : SymbolFacts} {w v : Value}
+    (h : w.returnObservations ⊆ v.returnObservations) : ObservationsWithin S w v :=
+  fun _ ha => .inl (h ha)
+
+private theorem ObservationsWithin.trans {S : SymbolFacts} {u v w : Value}
+    (h₁ : ObservationsWithin S u v) (h₂ : ObservationsWithin S w u) :
+    ObservationsWithin S w v :=
+  fun a ha => (h₂ a ha).elim (fun hu => h₁ a hu) .inr
+
 private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
-    (h : Subtype D Δ Γ Α Λ v w) : w.returnObservations ⊆ v.returnObservations := by
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
+    (h : Subtype D Δ Γ Α Λ S v w) : ObservationsWithin S w v := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
+    (motive_1 := fun _ _ S v w _ => ObservationsWithin S w v)
     (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intros; subst_vars
-    exact List.Subset.refl _
+    exact .of_subset (List.Subset.refl _)
   case transRule =>
-    intro Α Λ v mid w hs ht ihs iht a ha
-    exact ihs (iht ha)
+    intro Α Λ S₀ v mid w hs ht ihs iht
+    exact ihs.trans iht
   case literalValue | cyclicMutBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty | mutBorrowDeadRight | shrBorrowDeadRight
     | activatedResBorrowRight | activatedResLoanRight =>
     intros; subst_vars
+    apply ObservationsWithin.of_subset
     simpa only [Value.returnObservations] using List.Subset.refl _
   case deadMutBorrow =>
-    intro Α Λ v w α β p p' c c' inner hv hw hg hp hc
+    intro Α Λ S₀ v w α β p p' c c' inner hv hw hg hp hc
     subst_vars
+    apply ObservationsWithin.of_subset
     cases inner with
     | none | some => simp only [Value.returnObservations, List.Subset.refl]
   case deadShrBorrow =>
-    intro Α Λ v w α β t t' inner hv hw hg ht
+    intro Α Λ S₀ v w α β t t' inner hv hw hg ht
     subst_vars
+    apply ObservationsWithin.of_subset
     cases inner with
     | none | some => simp only [Value.returnObservations, List.Subset.refl]
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
@@ -184,58 +207,73 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     | activatedResLoan | resLoan | fakeMutLoanDeadLeft | shrLoanDeadLeft
     | activatedResBorrowLeft | activatedResLoanLeft =>
     intros; subst_vars
-    simp only [Value.returnObservations]
+    simp only [ObservationsWithin, Value.returnObservations] at *
     assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
+    intro Α Λ S₀ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
     subst hv
     have chain (k : Nat) (hk : k < vl.length) :
-        vl[k].returnObservations ⊆ vl[0].returnObservations := by
+        ObservationsWithin S₀ vl[k] vl[0] := by
       induction k with
-      | zero => exact List.Subset.refl _
+      | zero => exact .of_subset (List.Subset.refl _)
       | succ k ihk =>
-          intro a ha
-          exact ihk (by omega) (ih k (by omega) ha)
-    simpa only [Value.returnObservations, hstart, hend] using
-      chain (f :: fs).length (by omega)
+          exact (ihk (by omega)).trans (ih k (by omega))
+    have hc := chain (f :: fs).length (by omega)
+    simp only [ObservationsWithin, Value.returnObservations, hstart, hend] at hc ⊢
+    exact hc
   case tuple =>
-    intro Α Λ v w vs ws hv hw hlen hi ih
+    intro Α Λ S₀ v w vs ws hv hw hlen hi ih
     subst_vars
-    simp only [Value.returnObservations]
+    simp only [ObservationsWithin, Value.returnObservations]
     intro a ha
     obtain ⟨child, hm, ha⟩ := List.mem_flatMap.mp ha
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+    exact (ih i (by omega) a ha).imp
+      (fun h => List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), h⟩) id
   case adt =>
     intros; subst_vars
     rename_i ih
-    simp only [Value.returnObservations]
+    simp only [ObservationsWithin, Value.returnObservations]
     intro a ha
     obtain ⟨child, hm, ha⟩ := List.mem_flatMap.mp ha
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+    exact (ih i (by omega) a ha).imp
+      (fun h => List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), h⟩) id
   case symbolicElim =>
     intros; subst_vars
-
+    apply ObservationsWithin.of_subset
     simp only [Value.returnObservations, List.Subset.refl]
   case symbolicSubtype =>
     intros; subst_vars
     rename_i ih
-    simp only [Value.returnObservations] at ih ⊢
-    have he := ih (List.mem_singleton_self _)
-    simp only [List.mem_singleton, ReturnObservation.literal.injEq] at he
-    simp only [he, List.Subset.refl]
+    simp only [ObservationsWithin, Value.returnObservations] at ih
+    have he := ih _ (List.mem_singleton_self _)
+    simp only [List.mem_singleton, ReturnObservation.literal.injEq,
+      ReturnObservation.Known, or_false] at he
+    apply ObservationsWithin.of_subset
+    simp only [Value.returnObservations, he, List.Subset.refl]
   case ifThenElse =>
     intros; subst_vars
     rename_i ih
-    simp only [Value.returnObservations]
-    exact List.cons_subset_cons _ ih
-  case ifThenElseElim =>
+    simp only [ObservationsWithin, Value.returnObservations]
+    intro a ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact .inl List.mem_cons_self
+    · exact (ih a ha).imp (List.mem_cons_of_mem _) id
+  case ifThenElseElim | ifThenElseKnownElim =>
     intros; subst_vars
     rename_i ih
-    simp only [Value.returnObservations]
+    simp only [ObservationsWithin, Value.returnObservations]
     intro a ha
-    exact List.mem_cons_of_mem _ (ih ha)
+    exact (ih a ha).imp (List.mem_cons_of_mem _) id
+  case ifThenElseKnownIntro =>
+    intro Α Λ S₀ v v' target s b τ' ht hg hsub hc hwτ hav ih
+    subst ht
+    simp only [ObservationsWithin, Value.returnObservations]
+    intro a ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact .inr hg
+    · exact ih a ha
   case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
@@ -244,12 +282,12 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     trivial
 
 private theorem SubtypeSteps.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : SubtypeSteps D Δ Γ v w) :
-    w.returnObservations ⊆ v.returnObservations := by
+    {v w : Value} (h : SubtypeSteps D Δ Γ S v w) :
+    ObservationsWithin S w v := by
   induction h with
-  | refl => exact List.Subset.refl _
+  | refl => exact .of_subset (List.Subset.refl _)
   | step hs => exact hs.returnObservations
-  | trans hs ht ihs iht => exact fun _ ha => ihs (iht ha)
+  | trans hs ht ihs iht => exact ihs.trans iht
 
 private theorem Write.returnObservation_head {v w new : Value} {P : PathElems}
     (h : Write v P new w) (hn : P ≠ []) {a : ReturnObservation}
@@ -271,12 +309,14 @@ private theorem Write.returnObservation_head {v w new : Value} {P : PathElems}
       cases a with
       | literal | symbolic | conditional => cases ha
 
-private theorem EnvWrite.returnObservation_origin {Ω₀ Ω Ω' : Env} {π : Path} {new : Value}
+private theorem EnvWrite.returnObservation_origin {S : SymbolFacts} {Ω₀ Ω Ω' : Env}
+    {π : Path} {new : Value}
     (hw : EnvWrite Ω π new Ω')
     (hold : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω ρ v → a.At v →
-      ∃ σ w, EnvRead Ω₀ σ w ∧ a.At w)
-    (hnew : ∀ a ∈ new.returnObservations, ∃ σ w, EnvRead Ω₀ σ w ∧ a.At w) :
-    ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω' ρ v → a.At v → ∃ σ w, EnvRead Ω₀ σ w ∧ a.At w := by
+      (∃ σ w, EnvRead Ω₀ σ w ∧ a.At w) ∨ a.Known S)
+    (hnew : ∀ a ∈ new.returnObservations, (∃ σ w, EnvRead Ω₀ σ w ∧ a.At w) ∨ a.Known S) :
+    ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω' ρ v → a.At v →
+      (∃ σ w, EnvRead Ω₀ σ w ∧ a.At w) ∨ a.Known S := by
   intro ρ v a hr ha
   rcases hw.read_cases hr with ⟨hp, hs⟩ | ⟨Q, he, hi⟩ | ⟨Q, he, hn, old, hs, hi⟩
   · exact hold hs ha
@@ -317,39 +357,49 @@ private theorem EnvRead.returnObservations {Ω : Env} {π : Path} {v : Value}
   obtain ⟨Q, w, hw, hat⟩ := Value.returnObservations_read ha
   exact ⟨π ++ Q, w, hr.append hw, hat⟩
 
-private theorem Write.returnObservations {v new out : Value} {P : PathElems}
-    (hw : Write v P new out) (hn : new.returnObservations ⊆ v.returnObservations) :
-    out.returnObservations ⊆ v.returnObservations := by
+private theorem Write.returnObservations {S : SymbolFacts} {v new out : Value} {P : PathElems}
+    (hw : Write v P new out) (hn : ObservationsWithin S new v) :
+    ObservationsWithin S out v := by
   intro a ha
   obtain ⟨Q, w, hr, hat⟩ := Value.returnObservations_read ha
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨R, he, hi⟩ | ⟨R, he, hne, old, hs, hi⟩
-  · exact hs.returnObservations (ReturnObservation.mem_head hat)
-  · exact hn (hi.returnObservations (ReturnObservation.mem_head hat))
-  · exact hs.returnObservations (ReturnObservation.mem_head (hi.returnObservation_head hne hat))
+  · exact .inl (hs.returnObservations (ReturnObservation.mem_head hat))
+  · exact hn a (hi.returnObservations (ReturnObservation.mem_head hat))
+  · exact .inl (hs.returnObservations
+      (ReturnObservation.mem_head (hi.returnObservation_head hne hat)))
 
-private def Env.ReturnOrigins (Ω Ω' : Env) : Prop :=
+/-- Every observation after the step is physically present before it, or is
+    known in the persistent symbol facts. -/
+private def Env.ReturnOrigins (S : SymbolFacts) (Ω Ω' : Env) : Prop :=
   ∀ {π v} {a : ReturnObservation}, EnvRead Ω' π v → a.At v →
-    ∃ ρ w, EnvRead Ω ρ w ∧ a.At w
+    (∃ ρ w, EnvRead Ω ρ w ∧ a.At w) ∨ a.Known S
 
-private theorem Env.ReturnOrigins.refl (Ω : Env) : Ω.ReturnOrigins Ω :=
-  fun {π v a} hr ha => ⟨π, v, hr, (show a.At v from ha)⟩
+private theorem Env.ReturnOrigins.refl (S : SymbolFacts) (Ω : Env) : Ω.ReturnOrigins S Ω :=
+  fun {π v a} hr ha => .inl ⟨π, v, hr, (show a.At v from ha)⟩
 
-private theorem EnvWrite.returnOrigins_of_subset {Ω Ω' : Env} {π : Path} {old new : Value}
+private theorem EnvRead.returnObservationsWithin {S : SymbolFacts} {Ω : Env} {π : Path}
+    {old new : Value} (hr : EnvRead Ω π old) (hn : ObservationsWithin S new old) :
+    ∀ a ∈ new.returnObservations, (∃ ρ w, EnvRead Ω ρ w ∧ a.At w) ∨ a.Known S :=
+  fun a ha => (hn a ha).imp_left (fun h => hr.returnObservations h)
+
+private theorem EnvWrite.returnOrigins_of_subset {S : SymbolFacts} {Ω Ω' : Env} {π : Path}
+    {old new : Value}
     (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
-    (hn : new.returnObservations ⊆ old.returnObservations) : Ω.ReturnOrigins Ω' :=
-  hw.returnObservation_origin (Env.ReturnOrigins.refl Ω)
-    (fun _ ha => hr.returnObservations (hn ha))
+    (hn : ObservationsWithin S new old) : Ω.ReturnOrigins S Ω' :=
+  hw.returnObservation_origin (Env.ReturnOrigins.refl S Ω) (hr.returnObservationsWithin hn)
 
 private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω') :
-    Ω.ReturnOrigins Ω' := by
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ S Ω Ω') :
+    Ω.ReturnOrigins S Ω' := by
   cases h with
   | @deadMutBorrow π α p c inner hr hw =>
       apply hw.returnOrigins_of_subset hr
+      apply ObservationsWithin.of_subset
       cases inner with
       | none | some => simp only [Value.returnObservations, List.Subset.refl]
   | @deadShrBorrow π α τ inner hr hw =>
       apply hw.returnOrigins_of_subset hr
+      apply ObservationsWithin.of_subset
       cases inner with
       | none | some => simp only [Value.returnObservations, List.Subset.refl]
   | shrBorrowKeep hr hd hl hw | shrLoan hr hd hw
@@ -359,92 +409,119 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoanKeep hr hd hl hw | activatedResBorrow hr hα hβ hw
   | activatedResLoan hr hα hβ hw =>
       apply hw.returnOrigins_of_subset hr
+      apply ObservationsWithin.of_subset
       simp only [Value.returnObservations, List.Subset.refl]
   | shrBorrowKill hr hd hw =>
       apply hw.returnOrigins_of_subset hr
+      apply ObservationsWithin.of_subset
       simp only [Value.returnObservations, List.Subset.refl]
   | virtualMutLoan hr hd hc hsrc houter hseq hw =>
       apply hw.returnOrigins_of_subset hr
-      simpa only [Value.returnObservations] using hseq.subtypeSteps.returnObservations
+      have hs := hseq.subtypeSteps.returnObservations
+      simp only [ObservationsWithin, Value.returnObservations] at hs ⊢
+      exact hs
   | mutBorrowCyclic hb hl hd hc hwInner hw =>
       apply hw.returnOrigins_of_subset hb
-      simp only [Value.returnObservations]
+      simp only [ObservationsWithin, Value.returnObservations]
       apply hwInner.returnObservations
+      apply ObservationsWithin.of_subset
       simp only [Value.returnObservations]
       exact List.nil_subset _
   | mutBorrowKill hb hl hdisj hd hc hw₁ hsrc houter hseq hw₂
   | cyclicMutBorrow hb hl hdisj hw₁ hsrc houter hseq hw₂ =>
       refine hw₂.returnObservation_origin (hw₁.returnOrigins_of_subset hb ?_) ?_
-      · simp only [Value.returnObservations]
+      · apply ObservationsWithin.of_subset
+        simp only [Value.returnObservations]
         exact List.nil_subset _
       · intro a ha
         simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self] at ha
-        apply hb.returnObservations
-        simpa only [Value.returnObservations] using hseq.subtypeSteps.returnObservations ha
+        apply hb.returnObservationsWithin _ a ha
+        have hs := hseq.subtypeSteps.returnObservations
+        simp only [ObservationsWithin, Value.returnObservations] at hs ⊢
+        exact hs
   | resBorrowActivate hl hb hd hdisj hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
       subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
       refine hw_b.returnObservation_origin (hw_l.returnOrigins_of_subset hl ?_) ?_
-      · simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
+      · apply ObservationsWithin.of_subset
+        simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
         exact List.nil_subset _
       · intro a ha
         simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self] at ha
-        apply hl.returnObservations
-        simpa only [Value.returnObservations] using hseq.subtypeSteps.returnObservations ha
+        apply hl.returnObservationsWithin _ a ha
+        have hs := hseq.subtypeSteps.returnObservations
+        simp only [ObservationsWithin, Value.returnObservations] at hs ⊢
+        exact hs
   | resBorrowCyclic hl hb hd he_base he_b hw_c hβ hvis he_l he_future he_vis hw =>
       subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
       apply hw.returnOrigins_of_subset hl
+      apply ObservationsWithin.of_subset
       simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
-      apply hw_c.returnObservations
-      simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
-      exact List.nil_subset _
+      intro a ha
+      obtain ⟨Q, w, hr, hat⟩ := Value.returnObservations_read ha
+      rcases hw_c.read_cases hr with ⟨hd', hs⟩ | ⟨R, he, hi⟩ | ⟨R, he, hne, old, hs, hi⟩
+      · exact hs.returnObservations (ReturnObservation.mem_head hat)
+      · have hm := hi.returnObservations (ReturnObservation.mem_head hat)
+        simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self] at hm
+        exact (List.not_mem_nil hm).elim
+      · exact hs.returnObservations
+          (ReturnObservation.mem_head (hi.returnObservation_head hne hat))
   | cyclicResBorrow hl hb hdisj hseq hw_l hw_b =>
       refine hw_b.returnObservation_origin (hw_l.returnOrigins_of_subset hl ?_) ?_
-      · simp only [Value.returnObservations]
+      · apply ObservationsWithin.of_subset
+        simp only [Value.returnObservations]
         exact List.nil_subset _
       · intro a ha
         simp only [Value.returnObservations] at ha
-        apply hl.returnObservations
-        simpa only [Value.returnObservations] using hseq.subtypeSteps.returnObservations ha
+        apply hl.returnObservationsWithin _ a ha
+        have hs := hseq.subtypeSteps.returnObservations
+        simp only [ObservationsWithin, Value.returnObservations] at hs ⊢
+        exact hs
   | cyclicResBorrowMutReturn hl hb hd hw_c hs_c hsrc houter hs_f hβ he_vis hw =>
       subst he_vis
       apply hw.returnOrigins_of_subset hl
-      simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
-      intro a ha
-      apply hw_c.returnObservations
-      · simp only [Value.returnObservations]
-        exact List.nil_subset _
-      · exact hs_c.subtypeSteps.returnObservations (hs_f.subtypeSteps.returnObservations ha)
+      simp only [ObservationsWithin, apply_ite Value.returnObservations,
+        Value.returnObservations, ite_self]
+      have hc : ObservationsWithin S _ _ := hw_c.returnObservations (S := S)
+        (ObservationsWithin.of_subset (by
+          simp only [Value.returnObservations]
+          exact List.nil_subset _))
+      exact (hc.trans hs_c.subtypeSteps.returnObservations).trans
+        hs_f.subtypeSteps.returnObservations
 
-private theorem Env.ReturnOrigins.symbolicOrigin {Ω Ω' : Env}
-    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
+private theorem Env.ReturnOrigins.symbolicOrigin {S : SymbolFacts} {Ω Ω' : Env}
+    (h : Ω.ReturnOrigins S Ω') {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
     (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
     ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit := by
-  obtain ⟨ρ, w, hs, hat⟩ := h hr (a := .symbolic s lv.lit) ⟨rfl, rfl⟩
-  obtain ⟨vis₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at hat
-  exact ⟨ρ, vis₀, lv₀, hs, he⟩
+  obtain ⟨ρ, w, hs, hat⟩ | hk := h hr (a := .symbolic s lv.lit) ⟨rfl, rfl⟩
+  · obtain ⟨vis₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at hat
+    exact ⟨ρ, vis₀, lv₀, hs, he⟩
+  · exact hk.elim
 
-private theorem Env.ReturnOrigins.conditionalOrigin {Ω Ω' : Env}
-    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
-    (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
-    ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀) := by
-  obtain ⟨ρ, w, hs, hat⟩ := h hr (a := .conditional s b) ⟨rfl, rfl⟩
-  obtain ⟨v₀, τ₀, rfl⟩ := ReturnObservation.conditional_at hat
-  exact ⟨ρ, v₀, τ₀, hs⟩
+private theorem Env.ReturnOrigins.conditionalOrigin {S : SymbolFacts} {Ω Ω' : Env}
+    (h : Ω.ReturnOrigins S Ω') {π : Path} {s : SymbolId} {b : Bool} {v : Value}
+    {τ : BC.Value} (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
+    (∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) ∨ S.guard s = some b := by
+  obtain ⟨ρ, w, hs, hat⟩ | hk := h hr (a := .conditional s b) ⟨rfl, rfl⟩
+  · obtain ⟨v₀, τ₀, rfl⟩ := ReturnObservation.conditional_at hat
+    exact .inl ⟨ρ, v₀, τ₀, hs⟩
+  · exact .inr hk
 
 /-- Ending operations never introduce a physical symbolic identifier or change its raw literal. -/
 theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ S Ω Ω')
     {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
     (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
     ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit :=
   Env.ReturnOrigins.symbolicOrigin h.returnOrigins hr
 
-/-- Ending operations retain every surviving conditional's guard and selected bit. -/
+/-- Every surviving conditional after an ending operation either retains a
+    physical origin with the same guard and selected bit, or was introduced by
+    `Subtype-IfThenElse-Known-Intro` from a guard already known in `S`. -/
 theorem DirectReorgEnd.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ S Ω Ω')
     {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
     (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
-    ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀) :=
+    (∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) ∨ S.guard s = some b :=
   Env.ReturnOrigins.conditionalOrigin h.returnOrigins hr
 
 private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -452,17 +529,17 @@ private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_p τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
-    (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
-    Ω.ReturnOrigins Ω₂ := by
-  have first : Ω.ReturnOrigins Ω₁ := by
-    apply hw₁.returnObservation_origin (Env.ReturnOrigins.refl Ω)
+    (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ S current restored) :
+    Ω.ReturnOrigins S Ω₂ := by
+  have first : Ω.ReturnOrigins S Ω₁ := by
+    apply hw₁.returnObservation_origin (Env.ReturnOrigins.refl S Ω)
     intro a ha
     simp only [Value.returnObservations] at ha
     exact (List.not_mem_nil ha).elim
   apply hw₂.returnObservation_origin first
   intro a ha
   simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self] at ha
-  exact hr.returnObservations (hs.returnObservations ha)
+  exact hr.returnObservationsWithin hs.returnObservations a ha
 
 /-- Physical provenance for a two-write give-back, independent of linkage invariants. -/
 theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -470,12 +547,12 @@ theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_p τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
-    (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
+    (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ S current restored) :
     (∀ {π s vis lv}, EnvRead Ω₂ π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit) ∧
     (∀ {π s b v τ}, EnvRead Ω₂ π (.ifThenElse s b v τ) →
-      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) := by
-  have h : Ω.ReturnOrigins Ω₂ := hw₁.returnedOrigins hw₂ hr hs
+      (∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) ∨ S.guard s = some b) := by
+  have h : Ω.ReturnOrigins S Ω₂ := hw₁.returnedOrigins hw₂ hr hs
   exact ⟨Env.ReturnOrigins.symbolicOrigin h, Env.ReturnOrigins.conditionalOrigin h⟩
 
 end BorrowCheck.LLBCA

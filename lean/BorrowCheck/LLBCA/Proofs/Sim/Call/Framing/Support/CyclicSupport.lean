@@ -35,7 +35,7 @@ any original context and original opaque payloads throughout a complete pass. -/
 theorem snapshot_binding_provenance
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
@@ -45,7 +45,7 @@ theorem snapshot_binding_provenance
       Ω.bindings (Ω.cyclicSnapshot bases).bindings ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
         Read b.2 Q (.var name w) → w.Frozen Γ₀) := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
@@ -79,13 +79,13 @@ theorem snapshot_binding_provenance
 theorem cyclic_snapshot_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) :
     PreparationSupport Ω (Ω.cyclicSnapshot bases) := by
   refine ⟨fun Γ₀ hvars => (snapshot_binding_provenance hinv htable hvars).2, ?_⟩
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ := by
@@ -96,13 +96,13 @@ theorem cyclic_snapshot_support
 theorem cyclic_snapshot_root_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value} {i : Nat} {v : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
     (hl : Ω.lookup i = some v) :
     PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false)) := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles

@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA.Call
 callee entry; added local/output bottoms have no variable payload. -/
 theorem callee_entry_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ
+    (hinv : Env.SimInvariant D Δ Γ S
       ((List.range f_d.inputs.length).map values).reverse Ω) :
     ∀ p ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
@@ -47,9 +47,9 @@ theorem callee_entry_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 caller, without asking for an original-context invariant of the whole callee. -/
 theorem declared_entry_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω Ω_e : Env}
-    (hinv : Env.SimInvariant D Δ Γ
+    (hinv : Env.SimInvariant D Δ Γ S
       ((List.range f_d.inputs.length).map values).reverse Ω)
-    (hs : EnvSubtype D Δ Ξ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e) :
+    (hs : EnvSubtype D Δ Ξ S ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e) :
     ∀ p ∈ Ω_e.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ :=
   envSubtype_preserves_var_frozen hs (callee_entry_var_frozen hinv)
 
@@ -58,27 +58,27 @@ original-context provenance of every opaque payload. -/
 theorem subtype_step_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
-    (hinv : Env.SimInvariant D Δ Ξ [] (Ω_c.pushCallFrame Ω))
+    (hinv : Env.SimInvariant D Δ Ξ S [] (Ω_c.pushCallFrame Ω))
     (hs : BC.EnvSubtype D Δ.toBC Ξ (Ω_c.pushCallFrame Ω).toBC Ω_t)
     (hv : BC.Env.AllValidLifetimes Ξ Ω_t)
     (hf : ∀ p ∈ (Ω_c.pushCallFrame Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
-      Reorg D Δ Ξ (Ω_c.pushCallFrame Ω) Ξ (Ω'_c.pushCallFrame Ω) ∧
-      Env.SimInvariant D Δ Ξ [] (Ω'_c.pushCallFrame Ω) ∧
+      Reorg D Δ Ξ S (Ω_c.pushCallFrame Ω) Ξ S (Ω'_c.pushCallFrame Ω) ∧
+      Env.SimInvariant D Δ Ξ S [] (Ω'_c.pushCallFrame Ω) ∧
       (Ω'_c.pushCallFrame Ω).toBC = Ω_t ∧
       ∀ p ∈ (Ω'_c.pushCallFrame Ω).bindings,
         ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
-  have hw : Env.WellFormedAndLive D Δ Ξ (Ω_c.pushCallFrame Ω) := by
+  have hw : Env.WellFormedAndLive D Δ Ξ S (Ω_c.pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
   have hf' := envSubtype_preserves_var_frozen hsub hf
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
-  have hreorg : Reorg D Δ Ξ (Ω_c.pushCallFrame Ω) Ξ
+  have hreorg : Reorg D Δ Ξ S (Ω_c.pushCallFrame Ω) Ξ S
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
-    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive)
+    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive rfl)
   rw [he] at hreorg hi ht hf'
   refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht, hf'⟩
   simp only [List.mem_map]
@@ -92,7 +92,7 @@ This theorem does not assert that an arbitrary body has only subtype steps. -/
 theorem subtype_chain_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {Ω_c Ω : Env} {states : Nat → BC.Env} (k n : Nat)
     (hframe : EnvElem.frame ∉ Ω_c.elems)
-    (hinv : Env.SimInvariant D Δ Ξ [] (Ω_c.pushCallFrame Ω))
+    (hinv : Env.SimInvariant D Δ Ξ S [] (Ω_c.pushCallFrame Ω))
     (himage : (Ω_c.pushCallFrame Ω).toBC = states 0)
     (hsteps : ∀ i < k, BC.EnvSubtype D Δ.toBC Ξ (states i) (states (i + 1)))
     (hvalid : ∀ i < k, BC.Env.AllValidLifetimes Ξ (states (i + 1)))
@@ -100,10 +100,10 @@ theorem subtype_chain_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
-      EvalBlock D Δ Ξ (Ω_c.pushCallFrame Ω) n
+      EvalBlock D Δ Ξ S (Ω_c.pushCallFrame Ω) n
         (List.replicate k BC.Statement.nop ++ [.return])
-        (.state .return Ξ (Ω'_c.pushCallFrame Ω)) ∧
-      Env.SimInvariant D Δ Ξ [] (Ω'_c.pushCallFrame Ω) ∧
+        (.state .return Ξ S (Ω'_c.pushCallFrame Ω)) ∧
+      Env.SimInvariant D Δ Ξ S [] (Ω'_c.pushCallFrame Ω) ∧
       (Ω'_c.pushCallFrame Ω).toBC = states k ∧
       ∀ p ∈ (Ω'_c.pushCallFrame Ω).bindings,
         ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
@@ -165,8 +165,8 @@ theorem framed_pop_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held (Ω_c.pushCallFrame Ω).popFrame).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ Ω)
-    (hinv : Env.SimInvariant D Δ Γ_b held (Ω_c.pushCallFrame Ω).popFrame) :
-    Env.SimInvariant D Δ Γ held (Ω_c.pushCallFrame Ω).popFrame ∧
+    (hinv : Env.SimInvariant D Δ Γ_b S held (Ω_c.pushCallFrame Ω).popFrame) :
+    Env.SimInvariant D Δ Γ S held (Ω_c.pushCallFrame Ω).popFrame ∧
       (Ω_c.pushCallFrame Ω).popFrame.toBC = Ω.toBC := by
   have hf : Env.OuterFramesFrozen Γ (Ω_c.pushCallFrame Ω).popFrame := by
     unfold Env.OuterFramesFrozen

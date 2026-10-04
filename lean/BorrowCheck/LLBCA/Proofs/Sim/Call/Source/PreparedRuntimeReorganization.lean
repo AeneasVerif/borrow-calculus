@@ -72,14 +72,14 @@ theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
 theorem runtimeSource_lifetime_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
     {σ : BC.Subst} {saved E : Env} {Ω : BC.Env} {ν : SymbolId → SymbolId}
-    (η θ : SymbolId → SymbolId) (S : Finset SymbolId)
+    (η θ : SymbolId → SymbolId) (Sfix : Finset SymbolId)
     {ρ ρ' : Lifetime → Lifetime}
     (hD : D.WellFormed)
     (hw : ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormed D Δ.toBC)
     (hc : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
     (hcaller : ∀ α ∈ Γ.live, ρ' α = α)
     (ht : ∀ a, (σ.applyTy a).substLifetimes ρ' = σ.applyTy a)
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E)
     (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen)
     (hv : ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
@@ -87,8 +87,8 @@ theorem runtimeSource_lifetime_step
     (hcompat : LftSubstCompat ρ' (liftContext Γ Ξ σ.applyLft))
     (hfixed : ∀ α ∈ (liftContext Γ Ξ σ.applyLft).frozen, ρ' α = α)
     (hsaved : FrameTransport saved E.outFrames) (hretained : saved.substLifetimes ρ' = saved)
-    (hrt : DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) E
-      ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') (E.substLifetimes ρ'))
+    (hrt : DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) S E
+      ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ') S (E.substLifetimes ρ'))
     (hbc : BC.DirectReorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
       ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       ((E.toBCWithSymbols ν).substLifetimes ρ')) :
@@ -96,10 +96,10 @@ theorem runtimeSource_lifetime_step
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ (Ω.substLifetimes ρ)) ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
+      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S E
+        (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν Sfix := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hcompat hfixed hsaved hretained hrt
+  have hfr := runtime_lifetime_framed Sfix hi hν hf hv hcompat hfixed hsaved hretained hrt
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) hw
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -110,7 +110,7 @@ theorem callee_runtime_direct
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
-    {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
+    {ν₀ ν : SymbolId → SymbolId} {Sfix : Finset SymbolId}
     (η : Equiv.Perm SymbolId) (θ : SymbolId → SymbolId)
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -126,12 +126,12 @@ theorem callee_runtime_direct
     (hσ : ∀ τ : BC.Value, τ.WellFormed D f_d.tyVarCtx → (τ.subst σ).WellFormed D Δ.toBC)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hθ : Function.Injective θ)
-    (himages : ∀ a, (σ.applyTy a).symbols ⊆ S)
-    (hη : NamespaceAgrees S ν₀ η)
-    (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
-    (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
+    (himages : ∀ a, (σ.applyTy a).symbols ⊆ Sfix)
+    (hη : NamespaceAgrees Sfix ν₀ η)
+    (havoid : ∀ s, η (θ s) ∉ Sfix.image ν₀)
+    (hν : Function.Injective ν) (hagree : NamespaceAgrees Sfix ν₀ ν)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
+    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved E.outFrames)
@@ -140,8 +140,8 @@ theorem callee_runtime_direct
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
-      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
+      PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S E
+        (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ Sfix := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
   have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
@@ -152,7 +152,7 @@ theorem callee_runtime_direct
     intro s a hs
     have hm := himages a hs
     exact havoid s (Finset.mem_image.mpr ⟨θ s, hm, (hη _ hm).symm⟩)
-  have hνavoid : ∀ s, η (θ s) ∉ S.image ν := by
+  have hνavoid : ∀ s, η (θ s) ∉ Sfix.image ν := by
     intro s hs
     obtain ⟨t, ht, he⟩ := Finset.mem_image.mp hs
     exact havoid s (Finset.mem_image.mpr ⟨t, ht, (hagree t ht).symm.trans he⟩)
@@ -168,8 +168,8 @@ theorem callee_runtime_direct
         BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
           (liftContext Γ Ξ σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a' (runtimeSourceEnv η θ σ Ω') ∧
-        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
-          (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ S := by
+        PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S E
+          (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ Sfix := by
     have hτw := envAccess_wellFormed hwΩ ha
     have hraw := (compat_subst (σ := σ) hD (hw'.substSymbols θ).arityOk
       (hc.substSymbols hτw hw' θ).symm).symm
@@ -207,7 +207,7 @@ theorem callee_runtime_direct
       | false => exact .ifThenElse rfl rfl (.refl rfl) hτ
       | true => exact .ifThenElse rfl rfl hτ (.refl rfl)
     obtain ⟨E_a, hwrite', hb'⟩ := hb.write hrel hwB
-    refine ⟨E_a, ?_, hb', (runtime_conditional_framed S b hi hν hv
+    refine ⟨E_a, ?_, hb', (runtime_conditional_framed Sfix b hi hν hv
       hga haa hcv hl'' (htw'.substSymbols (↑η)) hwrite').rebase hagree⟩
     cases b with
     | false => exact .single (.addIfThenElseFalse hga haa hcv hl''
@@ -265,7 +265,7 @@ theorem callee_runtime_direct
             ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
       have hsactual := hb.subtype_left hD hwa hws hsB
       exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
-        (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
+        (runtime_subtype_framed Sfix hi hν hv hsactual hvalidB).rebase hagree⟩
   | equiv hle hge hΩ =>
       subst Ω'
       have hle' := liftContext_le hσlft hfresh
@@ -273,7 +273,7 @@ theorem callee_runtime_direct
       have hge' := liftContext_le hσlft hfresh
         (fun α ha => Ξ.frozenLive (hsig α ha)) hge
       exact ⟨_, .single (.equiv hle' hge' rfl), hb,
-        E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle' hge',
+        S, E, ν, .single (.equiv hle' hge' rfl rfl), hi.equiv hle' hge',
         hν, hagree, rfl, hv, .refl _⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
@@ -288,7 +288,7 @@ theorem callee_runtime_direct
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
-        E, ν, .single (.freshLifetime hnew' rfl rfl), hi.addLive hnew',
+        S, E, ν, .single (.freshLifetime hnew' rfl rfl rfl), hi.addLive hnew',
         hν, hagree, rfl, hv, .refl _⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
@@ -305,7 +305,7 @@ theorem callee_runtime_direct
         · simp [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.addConstraint,
             BC.LftConstraint.substLifetimes]
       have hi_same : Env.SimInvariant D Δ
-          ((liftContext Γ Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩)
+          ((liftContext Γ Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩) S
           [] E := by
         let Γ_l := liftContext Γ Ξ σ.applyLft
         let Γ' := Γ_l.addConstraint ⟨σ.applyLft α, σ.applyLft β⟩
@@ -330,7 +330,7 @@ theorem callee_runtime_direct
             exact ⟨τ, ht, hf.mono hfctx⟩)
       rw [hcontext]
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
-        E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
+        S, E, ν, .single (.addConstraint ha' hb'' rfl rfl rfl), hi_same,
         hν, hagree, rfl, hv, .refl _⟩
   | @collapseLifetimes ρ α β hmap heq hnot hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
@@ -368,11 +368,11 @@ theorem callee_runtime_direct
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
         ⟨hm.le heq.1, hm.le heq.2⟩
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
-        runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
+        runtimeSource_lifetime_step (↑η) θ Sfix hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (LftSubstCompat.of_collapse hmap' heq' hfix') hfixFrozen hsaved
           (collapse_lift_fixes_caller hfresh ha)
-          (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
+          (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
@@ -387,10 +387,10 @@ theorem callee_runtime_direct
         · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
           rw [hcomm β, hfixed β hb]
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
-        runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
+        runtimeSource_lifetime_step (↑η) θ Sfix hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (LftSubstCompat.of_injective hinj') hfixLift hsaved hretained
-          (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
+          (.substLifetimes hinj' hfixLift rfl rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'
@@ -417,7 +417,7 @@ theorem callee_runtime_direct
       have hfinishB := hfinishraw.substSymbols (↑η)
       have hendactual := hb.symm.endable hD hws hwa hendB
       have hfinishactual := hb.endLifetimes_left hfinishB
-      have hrt := runtime_end_framed S hi hν hf₀ hv hgroup hendactual hfinishactual
+      have hrt := runtime_end_framed Sfix hi hν hf₀ hv hgroup hendactual hfinishactual
       have hbc : BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbols ν)
           ((liftContext Γ Ξ σ.applyLft).endLifetimes (Alpha.image σ.applyLft))
           (runtimeSourceEnv η θ σ Ω') :=

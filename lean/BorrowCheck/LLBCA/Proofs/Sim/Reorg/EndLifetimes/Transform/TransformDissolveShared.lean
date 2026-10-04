@@ -39,10 +39,10 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     what lets `PlaceEval.dissolveCorr_lift` reduce the `inner` regime to the
     `outer` one through `Value.dissolveAt_id`. -/
 inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (ℓ₀ : LoanId) (v_f : Value) : Value → Value → Prop where
+    (S : SymbolFacts) (ℓ₀ : LoanId) (v_f : Value) : Value → Value → Prop where
   | outer {v v' : Value} :
       v' = Value.dissolveAt ℓ₀ v_f v →
-      Value.DissolveCorr D Δ Γ ℓ₀ v_f v v'
+      Value.DissolveCorr D Δ Γ S ℓ₀ v_f v v'
   | inner {v v' : Value} :
       (∀ {Q : PathElems} {vis : Bool} {α : Option Lifetime}
         {τ'_f : BC.Value} {τ's : List BC.Value},
@@ -50,8 +50,8 @@ inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (∀ {Q : PathElems} {β : Option Lifetime}
         {τ'_p τ'_c : BC.Value} {w : Value},
         ¬ Read v Q (.cyclicMutBorrow ℓ₀ β τ'_p τ'_c w)) →
-      SubtypeSteps D Δ Γ v v' →
-      Value.DissolveCorr D Δ Γ ℓ₀ v_f v v'
+      SubtypeSteps D Δ Γ S v v' →
+      Value.DissolveCorr D Δ Γ S ℓ₀ v_f v v'
 
 /-- A value satisfying `inner`'s locality premises is fixed by the rewriting. -/
 private theorem Value.DissolveCorr.inner_dissolveAt_id
@@ -70,7 +70,7 @@ private theorem Value.DissolveCorr.inner_dissolveAt_id
     values related by `Value.DissolveCorr`, and every shared borrow of `Ω₂`
     comes from one of `Ω`. -/
 structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (ℓ₀ : LoanId) (v_f : Value) (Ω Ω₂ : Env) : Prop where
+    (S : SymbolFacts) (ℓ₀ : LoanId) (v_f : Value) (Ω Ω₂ : Env) : Prop where
   sharedLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {inner : Value},
     EnvRead Ω π (.shrLoan vis ℓ α inner) →
@@ -78,7 +78,7 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ π' vis' β inner',
       EnvRead Ω₂ π' (.shrLoan vis' ℓ β inner') ∧
       BC.LftLe Γ α β ∧
-      Value.DissolveCorr D Δ Γ ℓ₀ v_f inner inner'
+      Value.DissolveCorr D Δ Γ S ℓ₀ v_f inner inner'
   sharedBorrowOrigin : ∀ {π : Path} {ℓ : LoanId}
     {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value},
@@ -93,13 +93,13 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c) →
     ∃ π' β τ'_p τ'_c v'_c,
       EnvRead Ω₂ π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
-      Value.DissolveCorr D Δ Γ ℓ₀ v_f v_c v'_c
+      Value.DissolveCorr D Δ Γ S ℓ₀ v_f v_c v'_c
   cyclicResLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
       {f : BC.Value} {ts : List BC.Value} {current : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts current) →
     ∃ π' vis' β' ts' current',
       EnvRead Ω₂ π' (.cyclicResLoan vis' ℓ β₀ β' f ts' current') ∧
-      Value.DissolveCorr D Δ Γ ℓ₀ v_f current current'
+      Value.DissolveCorr D Δ Γ S ℓ₀ v_f current current'
 
 /-! ## 2 — the rewriting commutes with a write
 
@@ -370,11 +370,11 @@ private theorem Env.dissolve_restored_id {allowDead : Bool}
     {Ω : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
     Value.dissolveAt ℓ₀ v_f v_f = v_f := by
   refine Value.dissolveAt_id ?_ ?_
   · intro Q vis α τ'_f τ's hinner
@@ -399,7 +399,7 @@ private theorem Env.dissolve_restored_id {allowDead : Bool}
 private theorem Env.dissolve_mid_no_cyclicMutBorrow {allowDead : Bool}
     {Ω Ω₁ : Env} {π_b ρ : Path}
     {ℓ₀ : LoanId} {β_b : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     {β : Option Lifetime} {τ'_p τ'_c : BC.Value} {w : Value}
@@ -429,14 +429,14 @@ private theorem Env.dissolve_outer_target {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis₀ then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f)
     {v : Value}
     (hread : EnvRead Ω π v)
     (hnotInside : ¬ Path.IsPrefix π_b π) :
@@ -496,7 +496,7 @@ private theorem Env.dissolve_retained_noLoan {allowDead : Bool}
     {Ω : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
@@ -517,7 +517,7 @@ private theorem Env.dissolve_retained_noBorrow {allowDead : Bool}
     {Ω : Env} {π_b : Path}
     {ℓ₀ : LoanId} {β_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     {R : PathElems} {u : Value} (hroot : Read v_c R u) :
     ∀ {Q : PathElems} {β : Option Lifetime}
@@ -536,15 +536,15 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α_l β_b : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis₀ then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
-    Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂ := {
+    (hlinks : SequenceLinks D Δ Γ S Λ v_c v_f) :
+    Env.DissolveCorrEnv D Δ Γ S ℓ₀ v_f Ω Ω₂ := {
   cyclicResLoanTarget := by
     intro π vis ℓ β₀ β f ts current hr
     by_cases hp : Path.IsPrefix π_b π
@@ -649,7 +649,7 @@ environment **and** the value in one induction. -/
 private theorem Env.dissolve_occ_of_read {allowDead : Bool}
     {Ω : Env} {π_l ρ : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {α_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hroot : EnvRead Ω ρ v) :
     Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt π_l) (Ω.alphaAt ρ) v := by
@@ -676,25 +676,26 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
     {Ω₂ : Env} {ℓ₀ : LoanId} {v_f v v' out : Value}
     {Α_l : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
+    (hvv' : Value.DissolveCorr D Δ Γ S ℓ₀ v_f v v')
+    (hguard : Value.GuardsKnown S v)
     {pre' : Path} {P : Projs} {capa : Capa}
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
     (houter : ∃ out' π',
       PlaceEval Γ Ω₂ pre' (Value.dissolveAt ℓ₀ v_f v) P capa out' π' ∧
-      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
+      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ S Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ S Α' true) ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ)) :
+          SharedSubtypeVT D Δ Γ S out τ →
+          SharedSubtypeVT D Δ Γ S out' τ)) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P capa out' π' ∧
-      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α allowDead ∧
+      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ S Α allowDead ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ S Α' true) ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ) := by
+          SharedSubtypeVT D Δ Γ S out τ →
+          SharedSubtypeVT D Δ Γ S out' τ) := by
   obtain ⟨out₁, π₁, hpe₁, hpres₁⟩ := houter
   cases hvv' with
   | outer heq =>
@@ -702,12 +703,13 @@ private theorem PlaceEval.dissolveCorr_lift {allowDead : Bool}
       exact ⟨out₁, π₁, hpe₁, hpres₁⟩
   | inner hlocL hlocB hsubsteps =>
       rw [Value.dissolveAt_id hlocL hlocB] at hpe₁
-      obtain ⟨out', π', hpe', hstepsOut⟩ :=
-        hsubsteps.placeEval_sameEnv hpe₁ hcap pre'
+      obtain ⟨out', π', hpe', hstepsOut, horigin⟩ :=
+        hsubsteps.placeEval_sameEnv_guarded hpe₁ hcap pre'
       refine ⟨out', π', hpe', fun hwfOut => ?_⟩
       obtain ⟨hwfMid, hviews⟩ := hpres₁ hwfOut
       exact ⟨hstepsOut.wellFormed hD hwfMid,
-        fun hview => hstepsOut.sharedSubtype hD hwfMid (hviews hview)⟩
+        fun hview => hstepsOut.sharedSubtype_of_origin hD hwfMid hguard horigin
+          (hviews hview)⟩
 
 /-- **W5 (shared layer), the replay.**  The single induction that replaces
     `PlaceEval.retargetSharedEnv ∘ Value.SharedTransform.placeDeref`: it changes
@@ -717,32 +719,32 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {β_b α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
+    (hcorr : Env.DissolveCorrEnv D Δ Γ S ℓ₀ v_f Ω Ω₂)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
-    (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt π_l) allowDead)
-    (hsteps : SubtypeSteps D Δ Γ v_c v_f)
+    (hdata : Value.DissolveData D Δ Γ S Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt π_l) allowDead)
+    (hsteps : SubtypeSteps D Δ Γ S v_c v_f)
     {π π_out ρ : Path} {v v' out : Value} {P : Projs} {δ : Lifetime}
     (hpe : PlaceEval Γ Ω π v P (.deref δ) out π_out)
     (hroot : EnvRead Ω ρ v)
     (hδ : BC.LftLive Γ δ)
-    (hvv' : Value.DissolveCorr D Δ Γ ℓ₀ v_f v v')
+    (hvv' : Value.DissolveCorr D Δ Γ S ℓ₀ v_f v v')
     (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω₂ pre' v' P (.deref δ) out' π' ∧
-      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ Α true ∧
+      ((∃ Α : BC.LftSet, out.WellFormed D Δ Γ S Α true ∧
           Value.DissolveOcc Γ ℓ₀ τ_f τs (Ω.alphaAt π_l) Α out) →
-        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ Α' true) ∧
+        (∃ Α' : BC.LftSet, out'.WellFormed D Δ Γ S Α' true) ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ Γ out τ →
-          SharedSubtypeVT D Δ Γ out' τ) := by
+          SharedSubtypeVT D Δ Γ S out τ →
+          SharedSubtypeVT D Δ Γ S out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ v' pre' with
   | ifThenElse hv hi ih =>
       subst hv
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', he', hp⟩ := ih
         (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
@@ -752,7 +754,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .ifThenElse rfl he'
   | enterReservedLoan hv hk hi ih =>
       subst hv
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', he', hp⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -762,7 +764,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterReservedLoan rfl hk he'
   | enterActivatedResLoan hv hi ih =>
       subst hv
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', he', hp⟩ := ih
         (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl)))
@@ -772,7 +774,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterActivatedResLoan rfl he'
   | enterActivatedResBorrow hv hi ih =>
       subst hv
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', he', hp⟩ := ih
         (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
@@ -783,7 +785,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
   | cyclicResBorrow hv hP hk hl hi ih =>
       subst hv
       obtain ⟨π_l', vis', β', ts', current', hl', hc⟩ := hcorr.cyclicResLoanTarget hl
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', he', hp⟩ := ih
         (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
@@ -792,7 +794,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       simp only [Value.dissolveAt]
       exact .cyclicResBorrow rfl hP hk hl' he'
   | base hP hout =>
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       refine ⟨_, pre', .base hP rfl, fun hwfOut => ?_⟩
       subst hout
@@ -803,7 +805,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.derefBox rfl rfl (.base rfl rfl)))
@@ -825,7 +827,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       have heq : Capa.deref δ = Capa.deref _ := hcapa
       injection heq with hγ
       subst hγ
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -856,7 +858,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       have husable : UsableSharedLifetime Γ β₀c := ⟨α₀c, hα₀Live, hα₀β₀⟩
       obtain ⟨π_l', vis_l', γ, v_l', hloan', hβγ, hvcorr⟩ :=
         hcorr.sharedLoanTarget hloan₀ husable
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hloan₀.append (.shrLoan rfl rfl (.base rfl rfl)))
@@ -866,7 +868,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .derefShrBorrow rfl hloan' hPk hallow hpe'
   | enterDeadMutBorrow hsource hallow hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
@@ -876,7 +878,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterDeadMutBorrow rfl hallow hpe'
   | enterDeadShrBorrow hsource hallow hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
@@ -886,7 +888,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterDeadShrBorrow rfl hallow hpe'
   | enterSharedLoan hsource hk hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.shrLoan rfl rfl (.base rfl rfl)))
@@ -896,7 +898,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterSharedLoan rfl hk hpe'
   | enterVirtualMutLoan hsource hallow hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
@@ -906,7 +908,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       exact .enterVirtualMutLoan rfl hallow hpe'
   | enterFakeMutLoan hsource hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
@@ -917,7 +919,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
   | @cyclicMutLoan πc π_bc π'c vc v_cc v'c visc ℓc αc βc
       τ_pc τ_bcc τ_fc τ_seqc Pc capac hsource hborrowc hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       by_cases hne : ℓc = ℓ₀
       · subst hne
@@ -960,7 +962,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         exact .cyclicMutLoan rfl hborrow' hpe'
   | enterVirtualBottom hsource hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.bot rfl rfl (.base rfl rfl)))
@@ -971,7 +973,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
   | @fieldTuple πc π'c vc v_ic v'c vs i Pc Qc capac
       hsource hlookup hP hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.fieldTuple rfl hlookup rfl (.base rfl rfl)))
@@ -983,7 +985,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
   | @fieldAdt πc π'c vc υ_fc v'c T n? cons αs τsc υs fi Pc Qc capac
       hsource hlookup hP hinner ih =>
       subst hsource
-      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv' (hwf.guardsKnown hroot)
         (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out', π', hpe', hpres⟩ :=
         ih (hroot.append (.fieldAdt rfl hlookup rfl (.base rfl rfl)))
@@ -1003,13 +1005,13 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {β_b α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value} {v_c v_f : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
+    (hcorr : Env.DissolveCorrEnv D Δ Γ S ℓ₀ v_f Ω Ω₂)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
-    (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt π_l) allowDead)
-    (hsteps : SubtypeSteps D Δ Γ v_c v_f)
+    (hdata : Value.DissolveData D Δ Γ S Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt π_l) allowDead)
+    (hsteps : SubtypeSteps D Δ Γ S v_c v_f)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -1026,7 +1028,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
         BC.LftLe Γ (some α₀) β' ∧
         PlaceEval Γ Ω₂ (π_l' ++ [PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT D Δ Γ v_a' τ₀ := by
+        SharedSubtypeVT D Δ Γ S v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_s, α, τ, hsource, hα'α, hττ'⟩ :=
     hcorr.sharedBorrowOrigin hborrow'

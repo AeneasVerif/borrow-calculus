@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
     Physical caller-continuation identities are reserved in `imported`. -/
 def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (n : Nat) (s : BC.Statement) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env} {S : SymbolFacts}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -27,12 +27,12 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
-    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
+    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) S E n (s.subst σ) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
 def SourceStatementLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
@@ -40,7 +40,7 @@ def SourceStatementLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
 
 def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     (n : Nat) (b : BC.Block) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env} {S : SymbolFacts}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -56,19 +56,19 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
-    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
+    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) S E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
 def SourceBlockLayoutAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
   ∀ b, SourceBlockLayoutFor D Δ Γ₀ n b
 
 def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env} {S : SymbolFacts}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -84,19 +84,19 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbols ν₀ s) Out →
-    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (s.subst σ) out ∧
+    ∃ out, EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) S E n (s.subst σ) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
 /-- Strong induction at actual runtime fuel for symbol-free declaration syntax.
     Checking syntax is namespace-interpreted before type instantiation; runtime
     syntax and lifetime substitution are unchanged. -/
 def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat) : Prop :=
-  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+  ∀ {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env} {S : SymbolFacts}
     {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
     {Ω_s : BC.Env} {b : BC.Block} {Out : Set BC.Outcome},
     Function.Injective ν₀ →
@@ -112,18 +112,18 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] E →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbols ν₀ b) Out →
-    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
+    ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) S E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out out
 
 theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceStatementLayoutAt D Δ Γ₀ n) :
     SourceStatementAt D Δ Γ₀ n := by
-  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s s Out
+  intro Γ Ξ f_d σ saved E S ν₀ ν imported protectedSymbols Ω_s s Out
     hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he
   apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he
   rw [hb]
@@ -132,7 +132,7 @@ theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem SourceBlockLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceBlockLayoutAt D Δ Γ₀ n) :
     SourceBlockAt D Δ Γ₀ n := by
-  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s b Out
+  intro Γ Ξ f_d σ saved E S ν₀ ν imported protectedSymbols Ω_s b Out
     hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he
   apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he
   rw [hb]
@@ -145,18 +145,18 @@ at the current fuel and no old weak CALL simulation. -/
 def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
   ∀ {n : Nat},
     (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
-    ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {f : String}
+    ∀ {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place} {f : String}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
     Function.Injective ν →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ S [] Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
-    ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
+    ∃ out, EvalStmt D Δ Γ S Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame Γ₀ Ω out
 
@@ -166,24 +166,24 @@ set. This is a proof-interface guard, discharged before invoking the handler. -/
 def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
   ∀ {n : Nat},
     (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
-    ∀ {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {f : String}
+    ∀ {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place} {f : String}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
     Function.Injective ν →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
-    Env.SimInvariant D Δ Γ [] Ω →
+    Env.SimInvariant D Δ Γ S [] Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
       (statementWithSymbols ν (.call p f αs τs ops)) Out →
-    ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
+    ∃ out, EvalStmt D Δ Γ S Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame Γ₀ Ω out
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj ht hf hc hi hv hbc
+  intro n ih Γ S Ω p f αs τs ops ν protectedSymbols Out hinj ht hf hc hi hv hbc
   exact h ih hinj ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
 
 end BorrowCheck.LLBCA.Call

@@ -59,7 +59,7 @@ theorem Value.PreparationFuel.sharedChild
 theorem PlaceEval.preparationFuel
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hwf : Env.WellFormed D Δ Γ Ω allow)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow)
     (hp : PlaceEval Γ Ω pre v P k out π)
     (ho : ∃ T n cons αs τs values, out = .adt T n cons αs τs values) :
     ∃ fuel, v.PreparationFuel Ω fuel := by

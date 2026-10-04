@@ -36,7 +36,7 @@ theorem PlaceEval.empty_immut
     of the other. No unrestricted endpoint equality is asserted. -/
 theorem PlaceEval.prefix_compare
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allow)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow)
     {pre : Path} {v : Value} {P : Projs} {k : Capa} {out : Value} {π : Path}
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {k' : Capa} {out' : Value} {π' : Path},

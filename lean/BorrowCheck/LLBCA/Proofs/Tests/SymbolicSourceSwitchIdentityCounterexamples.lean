@@ -45,7 +45,7 @@ private theorem identity_lift_empty :
   · simp [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.empty]
 
 private theorem identity_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E) :
+    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ S [] E) :
     ∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
   intro q hq P name w hr
   obtain ⟨Α, hw⟩ := (hi.core.wellFormedAndLive.bindingsWf q hq).read hr

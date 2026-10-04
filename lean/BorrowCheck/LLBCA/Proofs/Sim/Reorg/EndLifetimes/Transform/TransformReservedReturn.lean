@@ -400,7 +400,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
   (hborrow : Read current P (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
   (hcut : Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut)
-  (hlinks : SequenceLinks D Δ Γ Ω.loanSet cut returned)
+  (hlinks : SequenceLinks D Δ Γ S Ω.loanSet cut returned)
   (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l returned else returned) Ω')
 
 include hloan hcut hlinks hwrite in
@@ -493,7 +493,7 @@ theorem Env.returnReserved_mutLoan_target
     exact ⟨π, visible, a, suffix, (hwrite.read_disjoint ⟨hp, hn⟩).mpr hr⟩
 
 include hloan hborrow hcut hlinks hwrite in
-theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.mutLoan visible k a₀ a future suffix) →
@@ -509,7 +509,7 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
   exact ⟨π_b', b₀, b', promise', value', hb', hfix, .transRule hbelow htype⟩
 
 include hloan hborrow hcut hlinks hwrite in
-theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
       {promise : BC.Value} {value : Value},
       EnvRead Ω' π (.mutBorrow k a₀ a promise value) →
@@ -634,7 +634,7 @@ theorem Env.returnReserved_cmb_target
     exact ⟨π, a, promise, currentType, next, ht, rfl, rfl, htypes⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π : Path} {visible : Bool} {k : LoanId} {a : Option Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.cyclicMutLoan visible k a future suffix) →
@@ -649,7 +649,7 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   exact ⟨π_b', b', promise', currentType', value', hb', htypes htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π : Path} {k : LoanId} {a : Option Lifetime}
       {promise currentType : BC.Value} {value : Value},
       EnvRead Ω' π (.cyclicMutBorrow k a promise currentType value) →
@@ -749,7 +749,7 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
     exact ⟨π, v', d', ht, hd', hrel⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ S Ω true)
     {π : Path} {v : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) : d.loan ≠ ℓ := by
   intro he
@@ -763,7 +763,7 @@ theorem Env.returnReserved_reserved_absent (hwf : Env.WellFormed D Δ Γ Ω true
     exact hnb (hwf.borrowUnique (hloan.append (.cyclicResLoan rfl rfl hborrow)) hr₀ rfl hb)
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
-theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ S Ω true) :
     Env.ReservedPairs D Δ Γ Ω' := by
   apply hwf.reservedPairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
@@ -795,7 +795,7 @@ private theorem Env.returnReserved_ownedBorrow_origin {π : Path} {v : Value} {k
   · exact ⟨π, old, hs, (hw.ownedBorrowId_eq_of_nonempty hn).trans hid, rfl, rfl⟩
 
 include hloan hcut hlinks hwrite in
-theorem Env.returnReserved_borrowUnique (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_borrowUnique (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π π' k v w}, EnvRead Ω' π v → EnvRead Ω' π' w →
       v.mutBorrowId = some k → w.mutBorrowId = some k → π' = π := by
   intro π π' k v w hr hr' hid hid'
@@ -809,7 +809,7 @@ theorem Env.returnReserved_borrowUnique (hwf : Env.WellFormed D Δ Γ Ω true) :
     (hpos.symm.trans hpos') (htrace'.symm.trans htrace)
 
 include hloan hcut in
-private theorem Env.returnReserved_cut_loanUnique (hwf : Env.WellFormed D Δ Γ Ω true) :
+private theorem Env.returnReserved_cut_loanUnique (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {Q R v w k}, Read cut Q v → Read cut R w →
       v.loanId = some k → w.loanId = some k → R = Q := by
   intro Q R v w k hq hr hid hid'
@@ -820,7 +820,7 @@ private theorem Env.returnReserved_cut_loanUnique (hwf : Env.WellFormed D Δ Γ 
   exact (List.cons.inj (List.append_cancel_left (congrArg Path.projs he))).2
 
 include hloan hcut in
-theorem Env.returnReserved_cut_sharedLoanUnique (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.returnReserved_cut_sharedLoanUnique (hwf : Env.WellFormed D Δ Γ S Ω true) :
     cut.SharedLoanUnique := by
   intro Q R vis₀ vis₁ k a b v w hq hr
   exact Env.returnReserved_cut_loanUnique hloan hcut hwf hq hr rfl rfl
@@ -844,7 +844,7 @@ private theorem Env.returnReserved_loan_cases {π : Path} {v : Value} {k : LoanI
     exact hn (List.length_eq_zero_iff.mp (by omega))
 
 include hloan hcut hlinks hwrite in
-theorem Env.returnReserved_loanUnique (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.returnReserved_loanUnique (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hshared : returned.SharedLoanUnique) :
     ∀ {π π' k v w}, EnvRead Ω' π v → EnvRead Ω' π' w →
       v.loanId = some k → w.loanId = some k → π' = π := by

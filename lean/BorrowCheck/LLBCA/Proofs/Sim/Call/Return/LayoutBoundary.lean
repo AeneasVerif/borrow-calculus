@@ -58,7 +58,7 @@ theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : S
           · simpa [BC.Env.substSymbols, BC.Env.lookupVar, hxy] using ih
 
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
+    {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ S [] Ω)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
   intro p hp
@@ -106,7 +106,7 @@ theorem return_bound_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ν : SymbolId → SymbolId} {support : Finset SymbolId}
     {x : String} {τ τ_out : BC.Value}
-    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ S [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support id ν)
     (hs : τ_out.symbols ⊆ support)
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)

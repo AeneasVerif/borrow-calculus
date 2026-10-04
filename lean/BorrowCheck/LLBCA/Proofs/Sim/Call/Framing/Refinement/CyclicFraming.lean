@@ -9,14 +9,14 @@ namespace BorrowCheck.LLBCA.Call
 
 theorem cyclic_snapshot_refines_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
     ∃ bases : LoanId → BC.Value,
       (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
         EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) ∧
-      CyclicPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
+      CyclicPreparation D Δ Γ S Ω (Ω.cyclicSnapshot bases) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.cyclicSnapshot bases) ∧
       (Ω.cyclicSnapshot bases).outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
         Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧

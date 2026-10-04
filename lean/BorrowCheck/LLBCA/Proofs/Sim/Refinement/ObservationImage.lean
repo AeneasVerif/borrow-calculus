@@ -159,7 +159,7 @@ namespace BorrowCheck.LLBCA
 theorem Value.no_opaque_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
-    (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γ S Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     match v with
@@ -248,7 +248,7 @@ theorem Value.preparationChild_image
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     {v child : Value} {e : PathElem} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γ S Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hr : v.preparationChild = some (e, child))
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :

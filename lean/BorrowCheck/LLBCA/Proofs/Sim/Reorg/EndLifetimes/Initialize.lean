@@ -38,8 +38,8 @@ private theorem bindingsToBC_mem_named
     (`doc/Proofs/llbca.typ`, § Reorganizations), so the two match binding for
     binding. -/
 private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Alpha : Finset Lifetime} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
     Endable D Δ (Γ.killSet Alpha) Ω := by
@@ -53,7 +53,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
+    {Γ Γ' : BC.LftCtx} {S : SymbolFacts} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
@@ -65,8 +65,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly ∅ false τ)
-    (h : Env.WellFormed D Δ Γ Ω allowDead) :
-    Env.WellFormed D Δ Γ' Ω allowDead := by
+    (h : Env.WellFormed D Δ Γ S Ω allowDead) :
+    Env.WellFormed D Δ Γ' S Ω allowDead := by
   refine
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes hTyFrozen hTyForget
@@ -84,6 +84,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
       conditionalAgreement := h.conditionalAgreement
+      symbolFacts := h.symbolFacts
+      guardFacts := h.guardFacts
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset hDeadBack
@@ -124,14 +126,14 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       hΓΓ'.lftLe hle, ?_, hsub.mono hΓΓ'⟩
     exact hpe.mono hΓΓ'
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
-    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by

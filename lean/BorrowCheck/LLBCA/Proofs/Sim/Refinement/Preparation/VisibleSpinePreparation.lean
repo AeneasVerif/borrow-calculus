@@ -9,8 +9,8 @@ namespace BorrowCheck.LLBCA
 
 theorem InitialViews.visibleViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
-    (h : InitialViews D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out) :
-    ∃ out', VisibleViewSpine Ξ w P out' ∧ InitialViews D Δ Γ out out' := by
+    (h : InitialViews D Δ Γ S v w) (hs : VisibleViewSpine Ξ v P out) :
+    ∃ out', VisibleViewSpine Ξ w P out' ∧ InitialViews D Δ Γ S out out' := by
   induction P generalizing v w with
   | nil =>
       change v = out at hs
@@ -359,14 +359,14 @@ theorem CyclicRepr.write_visible_image
 theorem InitialPreparation.visible_shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
-    (h : InitialPreparation D Δ Γ Ω Ω')
+    (h : InitialPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ P a₀ initial a current))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial a current)) :
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ P a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
         VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+      ResolvedSharedSubtype D Δ.toBC Γ S initial' initial := by
   cases hr with
   | @base root hlook hr =>
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
@@ -380,7 +380,7 @@ theorem InitialPreparation.visible_shared_spine
 theorem CyclicPreparation.visible_shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
-    (h : CyclicPreparation D Δ Γ Ω Ω')
+    (h : CyclicPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ P a₀ initial a current))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial a current)) :
@@ -404,23 +404,23 @@ theorem CyclicPreparation.visible_shared_spine
 theorem MatchPreparation.visible_shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ P a₀ initial a current))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial a current)) :
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ P a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
         VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+      ResolvedSharedSubtype D Δ.toBC Γ S initial' initial := by
   induction h generalizing initial with
   | initial h => exact h.visible_shared_spine hr hs
   | cyclic h =>
       obtain ⟨hr', hs'⟩ := h.visible_shared_spine hr hs
-      exact ⟨initial, hr', hs', .refl rfl⟩
+      exact ⟨initial, hr', hs', BC.SharedSubtype.refl rfl⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨middle, hr₀, hs₀, hb₀⟩ := ih₀ hr hs
       obtain ⟨new, hr₁, hs₁, hb₁⟩ := ih₁ hr₀ hs₀
-      exact ⟨new, hr₁, hs₁, .transRule hb₁ hb₀⟩
+      exact ⟨new, hr₁, hs₁, BC.SharedSubtype.transRule hb₁ hb₀⟩
 
 theorem Env.CyclicRepr.write_visible_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Ω Ω' out : Env}
@@ -448,7 +448,7 @@ theorem MatchPreparation.write_visible_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {a₀ : Lifetime} {initial current : BC.Value}
     {a : Option Lifetime} {new : Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ P a₀ initial a current))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P a₀ initial a current))

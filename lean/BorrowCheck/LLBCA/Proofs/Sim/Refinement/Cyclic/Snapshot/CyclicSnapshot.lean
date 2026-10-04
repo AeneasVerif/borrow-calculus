@@ -211,11 +211,11 @@ theorem Value.cyclicSnapshot_ordinaryBases
 /-- Recover representation from source bounds and the constructed local
     target WF. Whole-binding checks and same-target cyclic pairs remain separate. -/
 theorem Value.cyclicSnapshot_repr_of_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool}
     {bases : LoanId → BC.Value} (v : Value) (hidden : Bool)
-    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow)
     (hb : v.SnapshotBounds D Δ Γ bases) :
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
@@ -305,7 +305,18 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       cases hidden with
       | false => exact ⟨rfl, rfl, rfl, rfl, rfl, .refl rfl⟩
-      | true => exact ⟨rfl, rfl, rfl, rfl, rfl, hv.2.1⟩
+      | true =>
+          refine ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩
+          /- S-migration blocker B2 (owner decision): the hidden snapshot sets the
+             current view to the initial `τ₀`, and `CyclicRepr` (shrBorrow) requires the
+             RAW `BC.SharedSubtype D Δ.toBC Γ τ₀ τ`. Under the approved S rules,
+             `Value.WellFormed` for a shared borrow only provides the RESOLVED
+             `ResolvedSharedSubtype D Δ.toBC Γ S τ₀ τ` (= `BC.SharedSubtype` of the
+             `S.resolve` images). Raw does not follow from resolved: e.g. `τ₀ =
+             .ifThenElse s A B`, `τ = A` with `S.guard s = some true`. `CyclicRepr` has no
+             `S` parameter, so closing this needs an owner change of the `CyclicRepr`
+             shrBorrow conjunct (e.g. to a resolved comparison under the ambient `S`). -/
+          sorry
   | box c =>
       exact c.cyclicSnapshot_repr_of_wellFormed hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))

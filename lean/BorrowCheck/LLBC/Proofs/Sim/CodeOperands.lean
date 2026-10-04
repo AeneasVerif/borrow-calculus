@@ -57,7 +57,7 @@ theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   simpa only [← hlen] using sequence_transfer_code he hv hp ht hstate hEnv
 
 theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
+    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ S Ω op v Ω') :
     ∀ op_l, (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
       op_l.subst Program.eraseLifetimes →
       ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω → EnvToLLBC D Δ Ω Ω_l →
@@ -103,7 +103,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       clear hcode
       subst op_l
       exact ⟨_, Ω_l, .lit rfl rfl rfl, .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ Γ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hv
       rw [BC.Operand.subst] at hcode
@@ -119,7 +119,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       refine ⟨.tuple ws, Λ, .tuple rfl rfl heval, ?_, hfinal, hevol⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
+  | @cons _ Γ Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hv
@@ -214,7 +214,7 @@ end OperandSimulation
 
 theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : BC.Literal.Val}
-    (h : EvalOp D Δ Γ Ω op (.lit none ⟨false, lv⟩) Ω')
+    (h : EvalOp D Δ Γ S Ω op (.lit none ⟨false, lv⟩) Ω')
     (hcode : (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
       op_l.subst Program.eraseLifetimes)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :

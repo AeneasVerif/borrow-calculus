@@ -258,7 +258,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact Env.ClosedCycles.move_operand hs.2 hp hw
 
 theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
+    {v v' : Value} (h : Copy D Δ Γ S v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ P β₀ σ₀ β σ) ∧ BC.Compat D σ₀ τ₀ := by
@@ -285,6 +285,11 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hread
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
+  | ifThenElseKnownIntro ht hg hc hcompat hwt hvalid ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst ht
+      obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)
+      exact ih hw hread
   | var hv hv' hcopy hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'
@@ -307,13 +312,13 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | cycle => simp [Value.childAt] at hg
           | field i => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
-  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle =>
+  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle hwt =>
       intro Q ℓ₁ P₁ α₁ τ₁ β₁ σ₁ hr
       subst hv; subst hv'
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       injection he with hℓ hP ha ht hb hs
       subst ℓ₁; subst P₁; subst α₁; subst τ₁; subst β₁; subst σ₁
-      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.toCompat hD hw.2.1⟩
+      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, rss_compat hD hsub hw.2.1 hwt⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'
@@ -455,7 +460,7 @@ theorem Env.WeakWellFormed.cons_copied
 
 theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ S v v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hw := hs.read hr
   have howners : ∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none :=

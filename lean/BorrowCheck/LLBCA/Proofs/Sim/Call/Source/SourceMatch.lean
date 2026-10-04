@@ -14,8 +14,8 @@ theorem source_match_folded
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
-    (S : Finset SymbolId) (hD : D.WellFormed)
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    {S : SymbolFacts} (Sfix : Finset SymbolId) (hD : D.WellFormed)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T αs τs) π)
     (hd : D.HasTypeDecl T T_d) :
@@ -25,12 +25,12 @@ theorem source_match_folded
       Place Γ E p .immut (.adt T c cons αs' τs' vs) π_v ∧
       ∀ Ω_r, BC.EnvWrite (E.toBCWithSymbols ν) π
         (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_r →
-        ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
-          Function.Injective η ∧ NamespaceAgrees S ν η ∧
+        ∃ E' η, Refine D Δ Γ S E E' ∧ Env.SimInvariant D Δ Γ S [] E' ∧
+          Function.Injective η ∧ NamespaceAgrees Sfix ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
           FrameTransport E.outFrames E'.outFrames := by
-  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
+  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj Sfix
   rw [← hinput] at ha
   have ha₀ := ha.substSymbols η.symm
   simp only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] at ha₀

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.SymbolFacts
 
 @[expose] public section
 
@@ -27,8 +28,8 @@ private theorem strong_sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 mutual
 
 theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) :
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    (h : v.WellFormed D Δ Γ S Α allowDead) (hD : D.WellFormed) :
     v.WeakWellFormed D Δ := by
   cases v with
   | lit q lv => trivial
@@ -57,7 +58,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ P α₀ τ₀ α τ =>
-      exact ⟨h.2.1.toCompat hD h.2.2.1, h.2.2.1, h.2.2.2⟩
+      exact ⟨(S.compat_resolve h.2.2.1).trans
+          ((h.2.1.toCompat hD (S.wellFormed_resolve hD h.2.2.1)).trans
+            (S.compat_resolve h.2.2.2).symm), h.2.2.1, h.2.2.2⟩
   | deadShrBorrow α τ ov =>
       cases ov with
       | none => exact h.2
@@ -96,8 +99,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 termination_by sizeOf v
 
 theorem Values.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
-    (h : Values.WellFormed D Δ Γ Α vs allowDead) (hD : D.WellFormed) :
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    (h : Values.WellFormed D Δ Γ S Α vs allowDead) (hD : D.WellFormed) :
     Values.WeakWellFormed D Δ vs := by
   cases vs with
   | nil => trivial
@@ -108,8 +111,8 @@ end
 
 /-- Strong environment well-formedness supplies all weak cross-value links,
     including compatibility for each pair of actual reserved reads. -/
-theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {allowDead : Bool} (h : Ω.WellFormed D Δ Γ allowDead) :
+theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
+    {Ω : Env} {allowDead : Bool} (h : Ω.WellFormed D Δ Γ S allowDead) :
     Ω.WeakWellFormed D Δ Γ := by
   have hbindings : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ :=
     fun p hp => (h.bindingsWf p hp).weak h.declsWf

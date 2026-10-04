@@ -128,16 +128,16 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
 
 /-- A well-formed value containing only concrete frozen lifetimes is endable. -/
 theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
+    {Γ Γwf : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
+    (hwf : v.WellFormed D Δ Γwf S Α allowDead) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
     v.Endable D Δ (Γ.killSet Alpha) := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {allowDead : Bool},
       sizeOf v < n →
-      v.WellFormed D Δ Γwf Α allowDead → v.Frozen Γ →
+      v.WellFormed D Δ Γwf S Α allowDead → v.Frozen Γ →
       v.Endable D Δ (Γ.killSet Alpha) := by
     intro n
     induction n with
@@ -244,7 +244,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
                 hfrozen.2.2.2.2)
         | fakeMutLoan α v =>
             simp only [Value.Endable]
-            change v.WellFormed D Δ Γwf Α allowDead at hwf
+            change v.WellFormed D Δ Γwf S Α allowDead at hwf
             apply ih ?_ hwf hfrozen.2
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.fakeMutLoan α v) := by
@@ -254,7 +254,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
         | shrLoan vis ℓ α v =>
             simp only [Value.Endable]
             change (vis = false → _) ∧
-              v.WellFormed D Δ Γwf (if vis then insert α Α else Α)
+              v.WellFormed D Δ Γwf S (if vis then insert α Α else Α)
                 allowDead at hwf
             change BC.LftFrozenOpt Γ α ∧ v.Frozen Γ at hfrozen
             apply ih ?_ hwf.2 hfrozen.2
@@ -312,7 +312,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             | some _ => simp only [Value.Endable]
         | box v =>
             simp only [Value.Endable]
-            change v.WellFormed D Δ Γwf Α allowDead at hwf
+            change v.WellFormed D Δ Γwf S Α allowDead at hwf
             change v.Frozen Γ at hfrozen
             apply ih ?_ hwf hfrozen
             have hvBound : sizeOf v + 1 ≤ sizeOf (Value.box v) := by
@@ -326,11 +326,11 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
 
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {Γ Γwf : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed D Δ Γwf Α allowDead)
+    (hwf : v.WellFormed D Δ Γwf S Α allowDead)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) :
     v.Endable D Δ (Γ.killSet Alpha) := by
@@ -477,12 +477,12 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     ADT). Well-formedness is needed only to know that an ADT value really
     carries a constructor index, which is what decides whether its projection is
     the constructor application or the folded ADT. -/
-theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
+theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
-    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
+    (hwf : v.WellFormed D Δ Γwf S Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
     BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet}, sizeOf v < n →
-      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ (Γ.killSet Alpha) →
+      v.WellFormed D Δ Γwf S Α allowDead → v.Endable D Δ (Γ.killSet Alpha) →
       BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
     intro n
     induction n with
@@ -553,14 +553,14 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
         | fakeMutLoan α w =>
             simp only [Value.Endable] at hend
             simp only [Value.toBC, BC.Value.Endable]
-            change w.WellFormed D Δ Γwf Α allowDead at hwf
+            change w.WellFormed D Δ Γwf S Α allowDead at hwf
             exact ih (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega) hwf hend
         | shrLoan vis ℓ α w =>
             simp only [Value.Endable] at hend
             change (vis = false → _) ∧
-              w.WellFormed D Δ Γwf (if vis then insert α Α else Α)
+              w.WellFormed D Δ Γwf S (if vis then insert α Α else Α)
                 allowDead at hwf
             have hsz : sizeOf w < n := by
               simp only [Value.shrLoan.sizeOf_spec] at hsize

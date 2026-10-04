@@ -56,7 +56,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : v.AllValidLifetimes Γ)
-    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) S Α allowDead)
     (hend : v.toBC.EndLifetimes D (Γ.killSet Alpha) target) :
     (v.endHardShrBorrows (Γ.killSet Alpha)).toBC.EndLifetimes D (Γ.killSet Alpha) target := by
   induction hsize : sizeOf v using Nat.strong_induction_on
@@ -254,7 +254,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           simp at hsize ⊢
           omega
         change current.AllValidLifetimes Γ at hvalid
-        change current.WellFormed D Δ (Γ.killSet Alpha) Α allowDead at hwf
+        change current.WellFormed D Δ (Γ.killSet Alpha) S Α allowDead at hwf
         cases hend with
         | box hsource htarget hendCurrent =>
             simp only [Value.toBC] at hsource
@@ -313,7 +313,7 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
       BC.LftDead (Γ.killSet Alpha) (some α)) :
     ∀ (bl : List (Binder × Value)),
       (∀ p ∈ bl, p.2.AllValidLifetimes Γ) →
-      (∀ p ∈ bl, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead) →
+      (∀ p ∈ bl, p.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ allowDead) →
       ∀ targets : List (String × BC.Value),
         BC.Env.EndLifetimes D (Γ.killSet Alpha) ⟨bindingsToBC bl⟩ ⟨targets⟩ →
         BC.Env.EndLifetimes D (Γ.killSet Alpha)
@@ -359,7 +359,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
-    (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) allowDead)
+    (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) S allowDead)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
     BC.Env.EndLifetimes D (Γ.killSet Alpha)
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC target := by

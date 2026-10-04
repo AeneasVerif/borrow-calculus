@@ -255,7 +255,7 @@ theorem EnvToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.WellFormedAndLive.noSharedBorrowFor_emptyLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
-    (hinv : Env.WellFormedAndLive D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hinv : Env.WellFormedAndLive D Δ Γ S Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hl : EnvRead Ω_r π (.shrLoan vis ℓ none v)) : Ω_l.NoSharedBorrowFor ℓ := by
   intro π_l P τ hr
   obtain ⟨π_r, α₀, τ₀, α, τ_s, hs⟩ := hEnv.sharedBorrow_origin hr
@@ -311,7 +311,7 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γ S ∅ true) (hal : v.AllValidLifetimes Γ)
     (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
@@ -378,7 +378,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
       have hdead : BC.LftDead Γ β := hsm.1 ▸ BC.LftDead.empty
-      have hwv : v_inner.WellFormed D Δ Γ ∅ true := by
+      have hwv : v_inner.WellFormed D Δ Γ S ∅ true := by
         apply hw.2.to_empty_alpha
         intro γ hγ
         cases vis with
@@ -417,7 +417,7 @@ termination_by sizeOf v
 
 private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) :
+    (hw : v.WellFormed D Δ Γ S ∅ true) (hal : v.AllValidLifetimes Γ) :
     wrapperSafe D Δ Γ v := by
   cases v with
   | ifThenElse => simp only [wrapperSafe]
@@ -455,7 +455,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan vis ℓ α v =>
       simp only [wrapperSafe]
       intro hα
-      have hwv : v.WellFormed D Δ Γ ∅ true := by
+      have hwv : v.WellFormed D Δ Γ S ∅ true := by
         apply hw.2.to_empty_alpha
         intro γ hγ
         cases vis with
@@ -902,7 +902,7 @@ private structure CutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
 
 private theorem initial_cutFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω) : CutFacts D Δ Γ Ω := by
+    {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ S Ω) : CutFacts D Δ Γ Ω := by
   refine ⟨?_, ?_, ?_, h.loanUnique⟩
   · intro π ℓ β τ_p τ_c v hr
     obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
@@ -1565,7 +1565,7 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
 /-- Legacy moveability transfer under full well-formedness and lifetime validity. -/
 theorem Moveable.toLLBC_mutable_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
-    (hm : Moveable D Δ Ω v) (hinv : Env.WellFormedAndLive D Δ Γ Ω)
+    (hm : Moveable D Δ Ω v) (hinv : Env.WellFormedAndLive D Δ Γ S Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut v π) :
     ∃ π_l w, Ω.pathToLLBC π = some π_l ∧ LLBC.Place Ω_l p .mut w π_l ∧
       ToLLBC D Δ v w ∧ LLBC.Moveable Ω_l w := by
@@ -1602,11 +1602,11 @@ def WrapperSafe := wrapperSafe
 def Facts := CutFacts
 
 theorem facts_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : Facts D Δ Γ Ω :=
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) : Facts D Δ Γ Ω :=
   initial_cutFacts h
 
 theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ S ∅ true)
     (hal : v.AllValidLifetimes Γ) : WrapperSafe D Δ Γ v :=
   safe_of_wf hD hw hal
 
@@ -1783,7 +1783,7 @@ theorem Mutable.deadMutBorrowSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   simpa only [WrapperSafe, wrapperSafe, MoveShape] using hs
 
 theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ S ∅ true)
     (hal : v.AllValidLifetimes Γ) : Mutable D Δ Γ v := by
   rw [Mutable.eq_def]
   refine ⟨safe_of_wf hD hw hal, ?_⟩
@@ -1922,7 +1922,7 @@ structure MutableEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
     EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τs v) → Mutable D Δ Γ v
 
 theorem MutableEnv.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : MutableEnv D Δ Γ Ω := by
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) : MutableEnv D Δ Γ Ω := by
   refine ⟨?_, ?_, ?_⟩
   · intro i v hl
     simp only [Env.lookup] at hl
@@ -2037,13 +2037,16 @@ def Copied : Value → Prop
 termination_by v => sizeOf v
 
 theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') : Copied v' := by
+    {v v' : Value} (h : Copy D Δ Γ S v v') : Copied v' := by
   induction h with
   | literalValue hv hv' => subst hv'; simp [Copied]
   | symbolicElim hv hv' hc ih => subst hv'; simp [Copied]
   | ifThenElseSkip hv hc ih => exact ih
   | ifThenElse hv hv' hc hcompat hvalid ih =>
       subst hv'
+      simpa only [Copied] using ih
+  | ifThenElseKnownIntro ht hg hc hcompat hwt hvalid ih =>
+      subst ht
       simpa only [Copied] using ih
   | lit hv hv' => subst hv'; simp [Copied]
   | var hv hv' hc h ih => subst hv'; simpa only [Copied] using ih
@@ -2211,7 +2214,7 @@ theorem read_leaf_self {v u : Value} {P : PathElems}
       cases hg
 
 theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (hc : Copy D Δ Γ v v') :
+    {v v' : Value} (hc : Copy D Δ Γ S v v') :
     ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ P β₀ σ₀ β σ) := by
   induction hc with
@@ -2231,6 +2234,11 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨S, hQ, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
       obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hi
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb⟩
+  | ifThenElseKnownIntro ht hg hc hcompat hwt hvalid ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst ht
+      obtain ⟨S, hQ, hi⟩ := hr.ifThenElse_payload (by intro he; cases he)
+      exact ih hi
   | var hv hv' hcopy hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'

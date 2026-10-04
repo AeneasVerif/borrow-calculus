@@ -485,21 +485,29 @@ namespace BorrowCheck.LLBCA
 theorem SharedSubtypeVT.source_constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v)
     (hw : initial.WellFormed D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.SourceConstructorRefines D Γ base target)
-    (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
+    (hold : SharedSubtypeVT D Δ Γ S v initial) (hnew : SharedSubtypeVT D Δ Γ S v target) :
     ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
-      SharedSubtypeVT D Δ Γ v ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ target := by
+      SharedSubtypeVT D Δ Γ S v ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ target := by
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hcore := v.sharedCore_shared D Δ Γ hvw
+  have hcore := v.sharedCore_shared D Δ Γ hwf.declsWf hvw
   have hcl := Value.sharedCore_allLive (hwf.allLive_of_envRead hr)
   have hcc : BC.AccessCoherent D Δ.toBC Γ v.sharedCore := hwf.accessCoherent hacyc hr hcore
-  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hwf.declsWf hw hli hlb hcl hcc hbase
-    (hold.sharedCore hwf.declsWf hvw (.refl _)) (hnew.sharedCore hwf.declsWf hvw (.refl _))
+  /- S-migration hole H-SCP: `SharedSubtypeVT.sharedCore` now only yields the
+     resolved bound `ResolvedSharedSubtype … S v.sharedCore τ`, while the BC
+     constructor pullback below is stated over raw `BC.SharedSubtype`.  The raw
+     bound does not follow from the resolved one (Known guards resolve
+     conditional bounds); closing this needs a resolved-form restatement of
+     `SourceConstructorRefines.pullback`, i.e. commutation of
+     `SourceConstructorRefines` with `SymbolFacts.resolve`. -/
+  have holdRaw : BC.SharedSubtype D Δ.toBC Γ v.sharedCore initial := sorry
+  have hnewRaw : BC.SharedSubtype D Δ.toBC Γ v.sharedCore target := sorry
+  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hwf.declsWf hw hli hlb hcl hcc hbase holdRaw hnewRaw
   exact ⟨ζ, hc, hcore.trans hwf.declsWf hvw hs, ht⟩
 
 end BorrowCheck.LLBCA

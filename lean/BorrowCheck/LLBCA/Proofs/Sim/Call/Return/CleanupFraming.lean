@@ -13,12 +13,12 @@ come from the simulation invariant before beginning the real cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Ω'.outFrames = Ω.outFrames := by

@@ -102,14 +102,14 @@ theorem reorganization_endLifetimes_caller_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ S Ω (Γ.endLifetimes Alpha) S Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) S [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Ω'.outFrames = Ω.outFrames.dropDeadHidden := by
@@ -129,8 +129,8 @@ theorem reorganization_endLifetimes_caller_framed
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
-  have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup hi.endable rfl hsteps hnone hclosedf hmetadata)
+  have hrun : Reorg D Δ Γ S Ω (Γ.endLifetimes Alpha) S Ω' :=
+    Reorg.single (.endLifetimes hgroup hi.endable rfl hsteps hnone hclosedf hmetadata rfl)
   have hcaller : Ω'.dropDeadHidden.outFrames = Ω.outFrames.dropDeadHidden := by
     rw [dropDeadHidden_outFrames, hmetaFrame, hframe]
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout, hcaller⟩

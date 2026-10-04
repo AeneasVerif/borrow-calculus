@@ -313,7 +313,7 @@ theorem activation_owner_origin {π : Path} {v : Value} {side : Bool} {k : LoanI
     simpa only [activationPath_inside, if_neg hne] using hπ
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ Ω true) (side : Bool) :
+theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ S Ω true) (side : Bool) :
     ∀ {π π' k v w}, EnvRead Ω' π v → EnvRead Ω' π' w →
       v.reservedSideId side = some k → w.reservedSideId side = some k → π' = π := by
   intro π π' k v w hr hr' hi hi'
@@ -326,7 +326,7 @@ theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ Ω true) (s
   rw [he', hsource, ← he]
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π visible k a₀ a f ts}, EnvRead Ω' π (.mutLoan visible k a₀ a f ts) →
       ∃ π_b b₀ b p c, EnvRead Ω' π_b (.mutBorrow k b₀ b p c) ∧ relatedMutb D Δ Γ a₀ b₀ f p := by
   intro π visible k a₀ a f ts hr
@@ -343,7 +343,7 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     exact ⟨π', b₀, b, p, c', ht, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π k b₀ b p c}, EnvRead Ω' π (.mutBorrow k b₀ b p c) →
       ∃ π_l visible a₀ a f ts, EnvRead Ω' π_l (.mutLoan visible k a₀ a f ts) ∧
         relatedMutb D Δ Γ a₀ b₀ f p := by
@@ -361,7 +361,7 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
     exact ⟨π', visible, a₀, a, f, ts, ht, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π visible k a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k a f ts) →
       ∃ π_b b p t c, EnvRead Ω' π_b (.cyclicMutBorrow k b p t c) ∧ HasType D Δ Γ ∅ c f := by
   intro π visible k a f ts hr
@@ -378,7 +378,7 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     exact ⟨π', b, p, t, c', ht, by simpa only [HasType, hc] using htype⟩
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π k b p t c}, EnvRead Ω' π (.cyclicMutBorrow k b p t c) →
       ∃ π_l visible a f ts, EnvRead Ω' π_l (.cyclicMutLoan visible k a f ts) ∧ HasType D Δ Γ ∅ c f := by
   intro π k b p t c hr
@@ -396,7 +396,7 @@ theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
-    (hwf : Env.WellFormed D Δ Γ Ω true) (hr : EnvRead Ω' π v) (hi : v.loanId = some k)
+    (hwf : Env.WellFormed D Δ Γ S Ω true) (hr : EnvRead Ω' π v) (hi : v.loanId = some k)
     (hne : v ≠ .cyclicResLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l cut) : k ≠ ℓ := by
   rintro rfl
   have hown := Env.activateCyclic_ownLoan hwrite
@@ -406,7 +406,7 @@ private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
-    (hwf : Env.WellFormed D Δ Γ Ω true) (hr : EnvRead Ω' π v) (hi : v.mutBorrowId = some k)
+    (hwf : Env.WellFormed D Δ Γ S Ω true) (hr : EnvRead Ω' π v) (hi : v.mutBorrowId = some k)
     (hne : v ≠ .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) : k ≠ ℓ := by
   rintro rfl
   have hown := Env.activateCyclic_ownBorrow hcut hwrite
@@ -415,7 +415,7 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
   exact hne (hr.det hown)
 
 include hloan hborrow hcut hto hwrite in
-theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
   have htype : HasType D Δ Γ ∅ cut p_b := by simpa only [HasType, hto] using hcurrent

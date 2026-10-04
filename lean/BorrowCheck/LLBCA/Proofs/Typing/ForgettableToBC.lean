@@ -36,22 +36,24 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     The WF ambient index is independent
     of the forgettability index, as visible shared-loan descent requires. -/
 theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α Αwf : BC.LftSet}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
     (hforget : Forgettable D Δ Γ Α inside v)
-    (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
+    (hwf : v.WellFormed D Δ Γ S Αwf allowDead) :
     BC.Forgettable D Δ.toBC Γ Α inside v.toBC := by
   revert Αwf allowDead
   apply Forgettable.rec (t := hforget)
-    (motive_1 := fun _ _ _ _ _ => True)
+    (motive_1 := fun _ _ _ _ _ _ => True)
     (motive_2 := fun Α inside v _ =>
-      ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ Αwf allowDead →
+      ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ S Αwf allowDead →
         BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case ifThenElseElim => intros; trivial
+  case ifThenElseKnownElim => intros; trivial
+  case ifThenElseKnownIntro => intros; trivial
   case ifThenElse =>
       intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
       subst source
@@ -296,10 +298,10 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           simpa only [Value.toBC] using hbc
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by

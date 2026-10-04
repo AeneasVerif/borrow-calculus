@@ -354,7 +354,7 @@ private theorem Env.hardCount_pos_ready_read
 private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -1537,7 +1537,7 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.mutBorrow_current_pending {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
@@ -1567,7 +1567,7 @@ private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVar
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Α : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ_p τ_f : BC.Value}
-    (hwfv : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    (hwfv : v.WellFormed D Δ (Γ.killSet Alpha) S Α allowDead)
     (htype : HasType D Δ (Γ.killSet Alpha) Α v τ_p)
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ_p τ_f)
     (hsource : BCValueEndableSource D Δ Γ Alpha τ_f) :
@@ -1580,7 +1580,7 @@ private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVar
 
 private theorem Value.EndableEvidence.toSource {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet} {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ (Γ.killSet Alpha) S Α true)
     (hl : v.AllValidLifetimes Γ) (he : v.EndableEvidence D Δ Γ Alpha) :
     BCValueEndableSource D Δ Γ Alpha v.toBC := by
   cases he with
@@ -1614,7 +1614,7 @@ private def EndableTargetFact
 
 private theorem Value.EndableEvidence.targetFact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet} {target : Value} {ℓ : LoanId}
-    (hD : D.WellFormed) (hwf : target.WellFormed D Δ (Γ.killSet Alpha) Α true)
+    (hD : D.WellFormed) (hwf : target.WellFormed D Δ (Γ.killSet Alpha) S Α true)
     (hvalid : target.AllValidLifetimes Γ) (hevidence : target.EndableEvidence D Δ Γ Alpha)
     (hshape : EndableTargetShape ℓ target) : EndableTargetFact D Δ Γ Alpha ℓ target := by
   rcases hshape with ⟨α₀, α, p, current, rfl⟩ | ⟨vis, α₀, α, f, ts, rfl⟩
@@ -1642,7 +1642,7 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {Α : BC.LftSet} {allowDead : Bool}
     (hD : D.WellFormed)
-    (hwf : Value.WellFormed D Δ (Γ.killSet Alpha) Α
+    (hwf : Value.WellFormed D Δ (Γ.killSet Alpha) S Α
       (.adt T n cons αs τs vs) allowDead)
     (hcons : cons = false) (hi : i < vs.length)
     (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T αs τs)) :
@@ -1675,10 +1675,10 @@ Correspondingly `BCValueChildSources`' mutable-borrow clause is the plain
 private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {source target : Value} {π : Path} {Α : BC.LftSet}
     (henv : EnvRead Ω π source)
-    (hwf : source.WellFormed D Δ (Γ.killSet Alpha) Α true)
+    (hwf : source.WellFormed D Δ (Γ.killSet Alpha) S Α true)
     (hvalid : source.AllValidLifetimes Γ)
     (hevidence : source.EndableEvidence D Δ Γ Alpha)
     {P : PathElems} (hread : Read source P target) :
@@ -2082,7 +2082,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {target : Value}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length) :
@@ -2120,7 +2120,7 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length)
@@ -2132,7 +2132,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
 
 private theorem Env.ReorgInvariant.endableEvidence_of_deadReal {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
     (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen) :
@@ -2145,7 +2145,7 @@ private theorem Env.ReorgInvariant.endableEvidence_of_deadReal {Δ : TyVarCtx}
 
 private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
     {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α p current vis β₀ β f ts))
@@ -2167,7 +2167,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f))
@@ -2192,7 +2192,7 @@ private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
 
 private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts))
@@ -2226,7 +2226,7 @@ private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
@@ -2319,7 +2319,7 @@ inductive Env.HardReady
 
 private theorem Env.ReorgInvariant.ready_resBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f))
@@ -2336,7 +2336,7 @@ private theorem Env.ReorgInvariant.ready_resBorrow {Δ : TyVarCtx}
 
 private theorem Env.ReorgInvariant.ready_cyclicResBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts))
@@ -2346,7 +2346,7 @@ private theorem Env.ReorgInvariant.ready_cyclicResBorrow {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hne : (Ω.hardMutBorrowSetFor (Γ.killSet Alpha)).Nonempty) :
     Env.HardReady D Δ Γ Alpha Ω := by
   /- **No scheduling.**  Recursive ADTs make the borrow graph cyclic, so there
@@ -2364,7 +2364,7 @@ private theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hpos : 0 < Ω.hardCountIn (Γ.killSet Alpha)) :
     Env.HardReady D Δ Γ Alpha Ω := by
   by_cases hne : (Ω.hardMutBorrowSetFor (Γ.killSet Alpha)).Nonempty
@@ -2442,11 +2442,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hready : Env.HardReady D Δ Γ Alpha Ω)
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) S Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
@@ -2507,7 +2507,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             exact hdead.not_live (hinv.group.frozen_live hf.1)
           have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
           have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
-          suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true by
+          suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω₂ true by
             exact
               { group := hinv.group
                 endable := hlocal.endable
@@ -2555,7 +2555,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           by_contra hout
           have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout
           exact hdead.not_live (hinv.group.frozen_live hf.1)
-        suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true by
+        suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω' true by
           exact
             { group := hinv.group
               endable := hlocal'.endable
@@ -2623,7 +2623,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           by_contra hout
           have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout
           exact hdead.not_live (hinv.group.frozen_live hf.1)
-        suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true by
+        suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω' true by
           exact
             { group := hinv.group
               endable := hlocal.endable
@@ -2691,28 +2691,37 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             simp only [Value.returnObservations, List.not_mem_nil] at hmem
           · exact ⟨_, _, hs, hi.returnObservation_head hn ha⟩
         have horigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω' ρ v → a.At v →
-            ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
-          apply EnvWrite.returnObservation_origin houterWrite (fun hr ha => ⟨_, _, hr, ha⟩)
+            (∃ σ w, EnvRead Ω σ w ∧ a.At w) ∨ a.Known S := by
+          apply EnvWrite.returnObservation_origin houterWrite (fun hr ha => .inl ⟨_, _, hr, ha⟩)
           intro a ha
           have ha' : a ∈ v_f.returnObservations := by
             cases vis with
             | false => simpa only [Bool.false_eq_true, if_false] using ha
             | true => simpa only [if_true, Value.returnObservations] using ha
-          have hcutMem := SubtypeSteps.returnObservations hseqP.subtypeSteps
-            (SubtypeSteps.returnObservations hseqF.subtypeSteps ha')
-          obtain ⟨Q, w, hr, hat⟩ := Value.returnObservations_read hcutMem
-          obtain ⟨R, u, hu, hau⟩ := hcutOrigin hr hat
-          exact ⟨π_l ++ (.loan :: R), u, hloan.append (.cyclicResLoan rfl rfl hu), hau⟩
+          rcases SubtypeSteps.returnObservations hseqF.subtypeSteps a ha' with hmid | hk
+          · rcases SubtypeSteps.returnObservations hseqP.subtypeSteps a hmid with hcutMem | hk
+            · obtain ⟨Q, w, hr, hat⟩ := Value.returnObservations_read hcutMem
+              obtain ⟨R, u, hu, hau⟩ := hcutOrigin hr hat
+              exact .inl ⟨π_l ++ (.loan :: R), u, hloan.append (.cyclicResLoan rfl rfl hu), hau⟩
+            · exact .inr hk
+          · exact .inr hk
         have hsymOrigin {ρ s visible lv} (hr : EnvRead Ω' ρ (.lit (some (s, visible)) lv)) :
             ∃ ρ₀ visible₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, visible₀)) lv₀) ∧ lv.lit = lv₀.lit := by
-          obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
-          obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
-          exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
-        have hcondOrigin {ρ s b child other} (hr : EnvRead Ω' ρ (.ifThenElse s b child other)) :
-            ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
-          obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
-          obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
-          exact ⟨ρ₀, child₀, other₀, hs⟩
+          rcases horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩ with ⟨ρ₀, w, hs, ha⟩ | hk
+          · obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+            exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
+          · exact hk.elim
+        have hguardFacts {ρ s b child other} (hr : EnvRead Ω' ρ (.ifThenElse s b child other)) :
+            S.lookup s = some (.bool b) := by
+          rcases horigin (a := .conditional s b) hr ⟨rfl, rfl⟩ with ⟨ρ₀, w, hs, ha⟩ | hk
+          · obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+            exact hinv.wellFormed.guardFacts hs
+          · exact SymbolFacts.lookup_of_guard hk
+        have hsymbolFacts {ρ s visible lv}
+            (hr : EnvRead Ω' ρ (.lit (some (s, visible)) lv)) : S.lookup s = some lv.lit := by
+          obtain ⟨ρ₀, visible₀, lv₀, hs, he⟩ := hsymOrigin hr
+          rw [he]
+          exact hinv.wellFormed.symbolFacts hs
         refine
           { declsWf := hinv.wellFormed.declsWf
             tyVarsWf := hinv.wellFormed.tyVarsWf
@@ -2721,14 +2730,13 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
               obtain ⟨ρ', visible', lv', hs', he'⟩ := hsymOrigin hr'
               exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
-            symbolicConditionalAgreement := fun hr hr' => by
-              obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
-              obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
-              exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+            symbolicConditionalAgreement := fun hr hr' =>
+              Option.some.inj ((hsymbolFacts hr).symm.trans (hguardFacts hr'))
             conditionalAgreement := fun hr hr' => by
-              obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
-              obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
-              exact hinv.wellFormed.conditionalAgreement hs hs'
+              have he := Option.some.inj ((hguardFacts hr).symm.trans (hguardFacts hr'))
+              injection he
+            symbolFacts := hsymbolFacts
+            guardFacts := hguardFacts
             mlToMb := Env.returnReserved_mlToMb hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             mbToMl := Env.returnReserved_mbToMl hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             cmlToCmb := Env.returnReserved_cmlToCmb hloan hinner hwrite hlinks houterWrite
@@ -2785,11 +2793,11 @@ private theorem Env.HardReady.perform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hready : Env.HardReady D Δ Γ Alpha Ω)
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      ReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
@@ -2799,11 +2807,11 @@ private theorem Env.HardReady.perform {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.runHard_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) S Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) := by
   induction hmeasure : Ω.hardCountIn (Γ.killSet Alpha) using
@@ -2827,11 +2835,11 @@ theorem Env.ReorgInvariant.runHard_checked {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      ReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) := by
   obtain ⟨Ω', hs, hi, hn, hh⟩ := hinv.runHard_checked hnosb

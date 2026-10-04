@@ -62,18 +62,18 @@ private theorem Value.loanId_stable {v : Value} {ℓ : LoanId}
 All old links are transported by actual nested reads; the held RB supplies
 exactly the new fresh pair. -/
 theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hlook : Ω.lookup i = some root) (hcut : MutRead root P current)
     (hwrite : EnvWrite Ω ⟨i, P⟩
       (.resLoan true ℓ α (some α) τ_p current true β β τ_f []) Ω')
-    (hloanWf : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).WellFormed D Δ Γ ∅)
-    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f).WellFormed D Δ Γ ∅)
+    (hloanWf : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).WellFormed D Δ Γ S ∅)
+    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f).WellFormed D Δ Γ S ∅)
     (hloanLive : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).AllValidLifetimes Γ)
     (hborrowLive : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f).AllValidLifetimes Γ)
     (hfresh : ℓ ∉ Ω.loanSet) (hnoBot : PathElem.bot ∉ P) (hpath : root.UnfoldedPath P) :
-    Env.WellFormedAndLive D Δ Γ
+    Env.WellFormedAndLive D Δ Γ S
       (Env.consAnon (.resBorrow true ℓ α α τ_p [] β (some β) τ_f) Ω') := by
   let loan := Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []
   let borrow := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f
@@ -200,6 +200,12 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
       obtain ⟨q', hq'⟩ := stableOrigin hr' rfl (by simp [borrow]) (by simp [loan])
       exact hwf.conditionalAgreement hq hq'
+    symbolFacts := fun hr => by
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      exact hwf.symbolFacts hq
+    guardFacts := fun hr => by
+      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
+      exact hwf.guardFacts hq
     allLive := ?_ }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem
@@ -216,7 +222,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hroot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
           have hout := hroot.write_pres hw hcut hloanWf
             (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath
-          exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
+          exact update_forall (P := fun w => w.WellFormed D Δ Γ S ∅)
             hget hwf.bindingsWf hout entry hmem
   · intro π vis k a₀ a f ts hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])

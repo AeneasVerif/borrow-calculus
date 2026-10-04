@@ -15,10 +15,10 @@ open BorrowCheck.BC (LftCtx)
 theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {source target new : Value} {P : PathElems}
     (hwrite : Write source P new target)
-    (hsource : source.WellFormed D Δ Γ Α)
-    (htarget : target.WellFormed D Δ Γ Α true)
-    (hnew : new.WellFormed D Δ Γ (Value.alphaAt Α source P)) :
-    target.WellFormed D Δ Γ Α := by
+    (hsource : source.WellFormed D Δ Γ S Α)
+    (htarget : target.WellFormed D Δ Γ S Α true)
+    (hnew : new.WellFormed D Δ Γ S (Value.alphaAt Α source P)) :
+    target.WellFormed D Δ Γ S Α := by
   induction hwrite generalizing Α with
   | ifThenElse hv hP hout hi ih =>
       subst_vars
@@ -160,9 +160,9 @@ theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Write.sharedBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {source target new : Value} {P : PathElems}
     (hwrite : Write source P new target)
-    (hsource : source.SharedBorrowLinked D Δ Γ Ω)
-    (hnew : new.SharedBorrowLinked D Δ Γ Ω) :
-    target.SharedBorrowLinked D Δ Γ Ω := by
+    (hsource : source.SharedBorrowLinked D Δ Γ S Ω)
+    (hnew : new.SharedBorrowLinked D Δ Γ S Ω) :
+    target.SharedBorrowLinked D Δ Γ S Ω := by
   intro Q ℓ P_b α₀ τ₀ α τ hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
@@ -347,11 +347,11 @@ private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
     (hvalid : (Value.tuple vs).loanSet ⊆ Λ)
-    (hsub : Subtype D Δ Γ Α Λ old new) :
+    (hsub : Subtype D Δ Γ Α Λ S old new) :
     ∀ j (hj : j < vs.length),
       Subtype D Δ Γ Α
         ((Λ ∪ (Value.tuple (vs.take j ++ vs.drop (j + 1))).loanSet) ∪
-          (Value.tuple ((vs.set i new).take j)).loanSet)
+          (Value.tuple ((vs.set i new).take j)).loanSet) S
         vs[j] ((vs.set i new)[j]'(by simpa using hj)) := by
   intro j hj
   by_cases hji : j = i
@@ -378,12 +378,12 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed) (hread : WriteRead source P old)
     (hwrite : Write source P new target)
-    (hwf : source.WellFormed D Δ Γ Α)
+    (hwf : source.WellFormed D Δ Γ S Α)
     (hvalid : source.loanSet ⊆ Λ)
-    (hsub : Subtype D Δ Γ (Value.alphaAt Α source P) Λ old new)
+    (hsub : Subtype D Δ Γ (Value.alphaAt Α source P) Λ S old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC) :
-    Subtype D Δ Γ Α Λ source target := by
+    Subtype D Δ Γ Α Λ S source target := by
   induction hread generalizing Α Λ target with
   | ifThenElse hv hP hr ih =>
       subst_vars
@@ -557,7 +557,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have heq := Option.some.inj (hget.symm.trans hget')
           subst_vars
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-          have hwf_i : inner.WellFormed D Δ Γ Α := hvalue ▸ Values.WellFormed.get hwf i hi
+          have hwf_i : inner.WellFormed D Δ Γ S Α := hvalue ▸ Values.WellFormed.get hwf i hi
           have hinnerRead : Read (.tuple vs) [.field i] inner :=
             .fieldTuple rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
@@ -579,7 +579,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have heq := Option.some.inj (hget.symm.trans hget')
           subst_vars
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-          have hwf_i : inner.WellFormed D Δ Γ Α :=
+          have hwf_i : inner.WellFormed D Δ Γ S Α :=
             hvalue ▸ Values.WellFormed.get hwf.2.1 i hi
           have hinnerRead : Read (.adt T n cons αs τs vs) [.field i] inner :=
             .fieldAdt rfl hget rfl (.base rfl rfl)
@@ -624,18 +624,18 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     retaining the chosen replacement's strict local WF and actual linkage. -/
 theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet old new)
+    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet S old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt π))
+    (hwfNew : new.WellFormed D Δ Γ S (Ω.alphaAt π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
-    RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
+    (hsbNew : new.SharedBorrowLinked D Δ Γ S Ω) :
+    RetargetedBindings D Δ Γ S Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -651,7 +651,7 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have halOut := (hwf.allLive_of_envRead hrootRead).write hw halNew
       have hmbOut : out.MutBorrowLinked D Δ Γ Ω :=
         hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmbNew
-      have hsbOut : out.SharedBorrowLinked D Δ Γ Ω :=
+      have hsbOut : out.SharedBorrowLinked D Δ Γ S Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsbNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut
@@ -661,19 +661,19 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     acyclicity obligation. -/
 theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet old new)
+    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet S old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt π))
+    (hwfNew : new.WellFormed D Δ Γ S (Ω.alphaAt π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
-    Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    (hsbNew : new.SharedBorrowLinked D Δ Γ S Ω) :
+    Env.SimInvariant D Δ Γ S [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hc : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles

@@ -102,7 +102,7 @@ private theorem merge_binding_support {xs ys : List (Binder × Value)}
           exact .cons ⟨hhead.1, hhead.2, hp⟩ (ih (fun i => hi (i + 1)))
 
 theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
+    {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ S Ω Ω') :
     FrameTransport Ω Ω' :=
   ⟨(refine_frames h.preparation.refinement).symm,
     merge_binding_support h.support.lifetimes (preparation_bindingImages h.preparation)⟩
@@ -134,14 +134,14 @@ theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+    ∃ Ω', Reorg D Δ Γ S Ω (Γ.endLifetimes Alpha) S Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) S [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by

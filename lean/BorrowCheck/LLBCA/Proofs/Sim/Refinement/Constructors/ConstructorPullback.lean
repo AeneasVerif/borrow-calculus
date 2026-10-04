@@ -691,14 +691,14 @@ namespace BorrowCheck.LLBCA
 private theorem SharedSubtypeVT.constructor_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
-    (hw : v.WellFormed D Δ Γ Α allow)
+    (hw : v.WellFormed D Δ Γ S Α allow)
     (hvl : v.AllValidLifetimes Γ) (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead)
     (hchild : ∀ e child, v.preparationChild ≠ some (e, child))
     (hcyclic : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix)
     (hactivatedLoan : ∀ α p c β f child, v ≠ .activatedResLoan α p c β f child)
     (hactivatedBorrow : ∀ α p β f child, v ≠ .activatedResBorrow α p β f child)
     (hconditional : ¬ ∃ s b child other, v = .ifThenElse s b child other)
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+    (h : SharedSubtypeVT D Δ Γ S v τ) :
     match τ with
     | .box _ => ∃ child, v = .box child
     | .tuple _ => ∃ fields, v = .tuple fields
@@ -711,8 +711,11 @@ private theorem SharedSubtypeVT.constructor_source
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
-  | ifThenElseElim hv hi ho =>
+  | ifThenElseElim hv hi ho | ifThenElseKnownElim hv hg hi =>
       exact (hconditional ⟨_, _, _, _, hv⟩).elim
+  | ifThenElseKnownIntroTrue ht hg hi hc hwt | ifThenElseKnownIntroFalse ht hg hi hc hwt =>
+      cases ht
+      trivial
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hf hlen hs
@@ -729,45 +732,51 @@ private theorem SharedSubtypeVT.constructor_source
       cases β with
       | none => trivial
       | some β => exact .inl ⟨ℓ, α₀, α, promise, child, hv⟩
-  | cyclicMutBorrow hv ht hge hc hs =>
+  | cyclicMutBorrow hv ht hge hc hs hwt =>
       cases ht
       rename_i ℓ α β promise current promise' target child
       cases β with
       | none => trivial
       | some β => exact .inr (.inl ⟨ℓ, α, promise, current, child, hv⟩)
-  | cyclicResBorrow hv ht hge hm hc hs =>
+  | cyclicResBorrow hv ht hge hm hc hs hwt =>
       cases ht
       rename_i future future' promise current' view suffix ℓ β₀ β β'
       cases β' with
       | none => trivial
       | some β' => exact .inr (.inr ⟨ℓ, β₀, β, future, promise, suffix, hv⟩)
-  | resLoan hv ha hb hp hc hm hs =>
+  | resLoan hv ha hb hp hc hm hs hwt =>
       subst v
-      have hd := hs.constructor_resLoan_dead rfl htl hh
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
+      have hd := hs.constructor_resLoan_dead rfl (S.allValidLifetimes_resolve htl) (hh.resolve S τ)
       exact ((BC.LftDead.leDead hd hb).not_live hvl.2.2.1).elim
-  | resBorrow hv ha hb hm hc hs =>
+  | resBorrow hv ha hb hm hc hs hwt =>
       subst v
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       cases τ with
       | symbolic | ifThenElse => trivial
       | box | tuple | cons =>
-          have hd := hs.constructor_resBorrow_dead htl trivial
+          have hd := hs.constructor_resBorrow_dead (S.allValidLifetimes_resolve htl)
+            (by simp only [SymbolFacts.resolve, BC.Value.ObservationHead])
           exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | mutBorrow α p c =>
           cases α with
           | none => trivial
           | some =>
-              have hd := hs.constructor_resBorrow_dead htl trivial
+              have hd := hs.constructor_resBorrow_dead (S.allValidLifetimes_resolve htl)
+                (by simp only [SymbolFacts.resolve, BC.Value.ObservationHead])
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | shrBorrow α c =>
           cases α with
           | none => trivial
           | some =>
-              have hd := hs.constructor_resBorrow_dead htl trivial
+              have hd := hs.constructor_resBorrow_dead (S.allValidLifetimes_resolve htl)
+                (by simp only [SymbolFacts.resolve, BC.Value.ObservationHead])
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot => trivial
-  | cyclicResLoan hv hb hm hs =>
+  | cyclicResLoan hv hb hm hs hwt =>
       subst v
-      have hd := hs.constructor_mutLoan_dead rfl htl hh
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
+      have hd := hs.constructor_mutLoan_dead rfl (S.allValidLifetimes_resolve htl) (hh.resolve S τ)
       exact ((BC.LftDead.leDead hd hb).not_live hvl.1).elim
   | activatedResLoan hv ht hd hp hc hs | activatedResLoanSkip hv hs =>
       exact (hactivatedLoan _ _ _ _ _ _ hv).elim
@@ -776,13 +785,13 @@ private theorem SharedSubtypeVT.constructor_source
   | resLoanDeadRight ht hd hp hc hs | resBorrowDeadRight ht hs =>
       cases ht
       trivial
-  | shrBorrow hv ht hge hs =>
+  | shrBorrow hv ht hge hs hwt =>
       cases ht
       rename_i ℓ P α₀ initial α β current target
       cases β with
       | none => trivial
       | some β => exact ⟨ℓ, P, α₀, initial, α, current, hv⟩
-  | deadMutBorrow hv ht hge hc hs =>
+  | deadMutBorrow hv ht hge hc hs hwt =>
       subst v
       cases ht
       rename_i α β promise promise' current target child
@@ -794,7 +803,7 @@ private theorem SharedSubtypeVT.constructor_source
             | none => exact hw.2.1
             | some child => exact hw.2.1
           exact ((BC.LftDead.leDead hd hge).not_live htl.1).elim
-  | deadShrBorrow hv ht hge hs =>
+  | deadShrBorrow hv ht hge hs hwt =>
       subst v
       cases ht
       rename_i α β initial target child
@@ -809,11 +818,12 @@ private theorem SharedSubtypeVT.constructor_source
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
       exact (hchild _ _ (by rw [hv]; rfl)).elim
-  | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
+  | mutLoan hv hle hm hs hwt | virtualMutLoan hv hle hm hs hwt =>
       subst v
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (UsableSharedLifetime.not_dead ⟨_, hvl.1, hle⟩
-        (hs.constructor_mutLoan_dead rfl htl hh)).elim
-  | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ hv).elim
+        (hs.constructor_mutLoan_dead rfl (S.allValidLifetimes_resolve htl) (hh.resolve S τ))).elim
+  | cyclicMutLoan hv hm hs hwt => exact (hcyclic _ _ _ _ _ hv).elim
   | mutBorrowDeadRight ht hd hc =>
       cases ht
       rename_i α promise current
@@ -829,10 +839,11 @@ private theorem SharedSubtypeVT.constructor_source
 
 private theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.box v) (.box τ)) :
-    SharedSubtypeVT D Δ Γ v τ := by
+    (h : SharedSubtypeVT D Δ Γ S (.box v) (.box τ)) :
+    SharedSubtypeVT D Δ Γ S v τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
   | box hv ht hs => cases hv; cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
@@ -848,10 +859,11 @@ private theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ child τ := by
+    (h : SharedSubtypeVT D Δ Γ S (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
+    BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ S child τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
   | mutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
@@ -868,12 +880,14 @@ private theorem SharedSubtypeVT.cmb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β : Lifetime}
     {α : Option Lifetime} {promise current p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧ BC.SharedSubtype D Δ.toBC Γ current τ := by
+    (h : SharedSubtypeVT D Δ Γ S (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
+    BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧
+      ResolvedSharedSubtype D Δ.toBC Γ S current τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
-  | cyclicMutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
+  | cyclicMutBorrow hv ht hge hc hs hwt => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
@@ -889,19 +903,20 @@ private theorem SharedSubtypeVT.crb_components
     {α : Option Lifetime} {future promise p τ : BC.Value} {suffix : List BC.Value}
     {Α : BC.LftSet} {allow : Bool}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ β₀ α future promise suffix).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ β₀ α future promise suffix).WellFormed D Δ Γ S Α allow)
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ β₀ α future promise suffix)
+    (h : SharedSubtypeVT D Δ Γ S (.cyclicResBorrow ℓ β₀ α future promise suffix)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some β₀) (some β) ∧ BC.Compat D future p ∧
-      BC.SharedSubtype D Δ.toBC Γ promise τ := by
+      ResolvedSharedSubtype D Δ.toBC Γ S promise τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
-  | cyclicResBorrow hv ht hge hm hc hs =>
+  | cyclicResBorrow hv ht hge hm hc hs hwt =>
       cases hv; cases ht
-      exact ⟨hge, hc, .transRule
-        ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hs⟩
+      exact ⟨hge, hc, .transRule (ResolvedSharedSubtype.of_sharedSubtype hD S
+        ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hw.2.2.2.2.1) hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
@@ -915,12 +930,13 @@ theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {P : Projs} {α : Option Lifetime} {initial current τ : BC.Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
+    (h : SharedSubtypeVT D Δ Γ S (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
+    BC.LftGe Γ (some α₀) (some β) ∧ ResolvedSharedSubtype D Δ.toBC Γ S initial τ := by
   cases h with
-  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
-  | shrBorrow hv ht hge hs => cases hv; cases ht; exact ⟨hge, hs⟩
+  | shrBorrow hv ht hge hs hwt => cases hv; cases ht; exact ⟨hge, hs⟩
   | shrBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
@@ -935,24 +951,24 @@ private theorem SharedSubtypeVT.lift_cons_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {c : Nat} {cons : Bool} {αv : Option (List (Option Lifetime))}
     {τv τs υs initialFields targetFields : List BC.Value} {values : List Value}
-    (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
+    (hold : SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values)
       (.cons T c τs initialFields))
-    (hnew : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
+    (hnew : SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values)
       (.cons T c υs targetFields))
     (hlenτ : τs.length = υs.length)
     (hheader : ∀ j (hj : j < τs.length), BC.Compat D τs[j] υs[j])
     (hfields : ∀ i (hi : i < values.length) (hiI : i < initialFields.length)
       (hiNew : i < targetFields.length),
       ∃ ζ, BC.ConstructorRefines D initialFields[i] ζ ∧
-        SharedSubtypeVT D Δ Γ values[i] ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ targetFields[i]) :
+        SharedSubtypeVT D Δ Γ S values[i] ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ targetFields[i]) :
     ∃ ζ, BC.ConstructorRefines D (.cons T c τs initialFields) ζ ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values) ζ ∧
+      SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values) ζ ∧
       BC.SharedSubtype D Δ.toBC Γ ζ (.cons T c υs targetFields) := by
   obtain ⟨hlenArgs, hc, hlenI, hsI⟩ := hold.cons_fields
   obtain ⟨hlenArgs', hc', hlenNew, hsNew⟩ := hnew.cons_fields
   have hresult (i : Fin values.length) :
       ∃ ζ, BC.ConstructorRefines D initialFields[i.val] ζ ∧
-        SharedSubtypeVT D Δ Γ values[i.val] ζ ∧
+        SharedSubtypeVT D Δ Γ S values[i.val] ζ ∧
         BC.SharedSubtype D Δ.toBC Γ ζ targetFields[i.val] :=
     hfields i.val i.isLt (by omega) (by omega)
   choose types hctor hsource htarget using hresult
@@ -979,7 +995,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
     {αv : Option (List (Option Lifetime))} {βs : List (Option Lifetime)}
     {τv υs targetFields : List BC.Value}
     {values : List Value} {initial : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hr : EnvRead Ω pre (.adt T c cons αv τv values))
     (hw : initial.WellFormed D Δ.toBC)
     (hmut : ∀ α v, initial ≠ .mutLoan α v)
@@ -987,14 +1003,14 @@ private theorem SharedSubtypeVT.adt_pullback_form
     (hreserved : ∀ α p current β f, initial ≠ .resLoan α p current β f)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial (.adt T βs υs))
-    (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values) initial)
-    (hnew : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
+    (hold : SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values) initial)
+    (hnew : SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values)
       (.cons T c υs targetFields)) :
     ∃ τs initialFields,
       BC.ConstructorRefines D initial (.cons T c τs initialFields) ∧
       BC.SharedSubtype D Δ.toBC Γ (.cons T c τs initialFields)
         (.cons T c υs (T_d.fieldTypes c βs υs)) ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
+      SharedSubtypeVT D Δ Γ S (.adt T c cons αv τv values)
         (.cons T c τs initialFields) := by
   have hh := sharedAdtHead_back hbase rfl
   cases initial with
@@ -1023,13 +1039,13 @@ set_option maxHeartbeats 600000 in
 theorem SharedSubtypeVT.constructor_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path}
     {v : Value} {initial base target : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (hr : EnvRead Ω pre v)
     (hw : initial.WellFormed D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.ConstructorRefines D base target)
-    (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
-    ∃ ζ, BC.ConstructorRefines D initial ζ ∧ SharedSubtypeVT D Δ Γ v ζ ∧
+    (hold : SharedSubtypeVT D Δ Γ S v initial) (hnew : SharedSubtypeVT D Δ Γ S v target) :
+    ∃ ζ, BC.ConstructorRefines D initial ζ ∧ SharedSubtypeVT D Δ Γ S v ζ ∧
       BC.SharedSubtype D Δ.toBC Γ ζ target := by
   classical
   by_cases hconditional : ∃ s b child other, v = .ifThenElse s b child other
@@ -1113,17 +1129,24 @@ theorem SharedSubtypeVT.constructor_pullback
   · obtain ⟨vis, ℓ, α, future, suffix, rfl⟩ := hcyclic
     have hs := hold.cml_constructor_base rfl hvw hD hli hheadI
     have ht := hnew.cml_constructor_base rfl hvw hD hlt hheadT
-    obtain ⟨ζ, hc, hs, ht⟩ :=
-      BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hs ht
-    exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-      (.mutLoanDeadLeft rfl rfl (.empty) hs), ht⟩
+    /- S-MIGRATION HOLE (H-CP): the VT leaf now records only resolved bounds
+       (`ResolvedSharedSubtype … S`) for both the old initial and the new target, while
+       `BC.SharedSubtype.constructor_pullback` and this theorem's third conclusion are
+       raw. The raw pullback is not derivable from resolved bounds (resolution may
+       select a known `ifThenElse` branch). Closing needs a resolved-form pullback and
+       a resolved restatement of this auxiliary's third conclusion. -/
+    sorry
   by_cases hreservedBase : ∃ σ, v.reservedViewBase = some σ
   · obtain ⟨σ, he⟩ := hreservedBase
     have hs := hold.reserved_constructor_base he hvw hD hli hheadI
     have ht := hnew.reserved_constructor_base he hvw hD hlt hheadT
-    obtain ⟨ζ, hc, hζ, ht⟩ :=
-      BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hs ht
-    exact ⟨ζ, hc, SharedSubtypeVT.trans hD hvw (.reservedViewBase he) hζ, ht⟩
+    /- S-MIGRATION HOLE (H-CP): the VT leaf now records only resolved bounds
+       (`ResolvedSharedSubtype … S`) for both the old initial and the new target, while
+       `BC.SharedSubtype.constructor_pullback` and this theorem's third conclusion are
+       raw. The raw pullback is not derivable from resolved bounds (resolution may
+       select a known `ifThenElse` branch). Closing needs a resolved-form pullback and
+       a resolved restatement of this auxiliary's third conclusion. -/
+    sorry
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
   · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
@@ -1152,31 +1175,38 @@ theorem SharedSubtypeVT.constructor_pullback
               cases hold with
               | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
               | ifThenElseFalse he ht => cases ht
-              | ifThenElseElim he hi ho =>
+              | ifThenElseElim he hi ho | ifThenElseKnownElim he hg hi =>
                   exact (hconditional ⟨_, _, _, _, he⟩).elim
-              | resLoan he hge hle hc hi hm hs =>
+              | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
+              | resLoan he hge hle hc hi hm hs hwt =>
                   subst v
-                  have hws := (hs.wellFormed_iff hD).mpr hw
-                  rcases hs.resLoan_initial_cases hws hli.1 with
+                  have hwR := S.wellFormed_resolve hD hw
+                  have hliR := S.allValidLifetimes_resolve hli
+                  simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs hwR hliR
+                  have hws := (hs.wellFormed_iff hD).mpr hwR
+                  rcases hs.resLoan_initial_cases hws hliR.1 with
                     ⟨hd, hrest⟩ | ⟨hd, hrest⟩
                   · exact ((hd.leDead hle).not_live hvl.2.2.1).elim
                   · exact ((hd.leDead hle).not_live hvl.2.2.1).elim
-              | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+              | mutLoan he hle hm hs hwt | virtualMutLoan he hle hm hs hwt
+              | cyclicResLoan he hle hm hs hwt =>
                   subst v
-                  obtain ⟨a, p', c', b, f', hp, hrest⟩ := hs.resLoan_initial_projection hli.1
+                  have hliR := S.allValidLifetimes_resolve hli
+                  simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs hliR
+                  obtain ⟨a, p', c', b, f', hp, hrest⟩ := hs.resLoan_initial_projection hliR.1
                   cases hp with
                   | refl he => cases he
                   | mutLoan he hd hp =>
                       cases he
                       exact ((hd.leDead hle).not_live hvl.1).elim
                   | shrLoan he | resLoan he => cases he
-              | resBorrow he ha hb hm hf hs =>
+              | resBorrow he ha hb hm hf hs hwt =>
                   subst v
                   exact (hreservedBase ⟨_, rfl⟩).elim
-              | cyclicMutLoan he hm hs =>
+              | cyclicMutLoan he hm hs hwt =>
                   subst v
                   exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
-              | activatedResLoan he ht hd hc hs hi | activatedResLoanSkip he hi =>
+              | activatedResLoan he ht hd hc hs hwt hi | activatedResLoanSkip he hi =>
                   subst v
                   exact (hactiveL ⟨_, _, _, _, _, _, rfl⟩).elim
               | activatedResBorrowSkip he hi =>
@@ -1203,17 +1233,18 @@ theorem SharedSubtypeVT.constructor_pullback
             cases α with
             | none => simp
             | some α => simp only [Option.some.sizeOf_spec]; omega
-          have hmutable : SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
+          have hmutable : SharedSubtypeVT D Δ Γ S v (.mutBorrow (some β) f p) := by
             cases hold with
             | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
             | ifThenElseFalse he ht => cases ht
-            | ifThenElseElim he hi ho =>
+            | ifThenElseElim he hi ho | ifThenElseKnownElim he hg hi =>
                 exact (hconditional ⟨_, _, _, _, he⟩).elim
+            | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
             | resBorrowDeadRight ht hi => cases ht; exact hi
-            | resBorrow he ha hb hm hf hs =>
+            | resBorrow he ha hb hm hf hs hwt =>
                 subst v
                 exact (hreservedBase ⟨_, rfl⟩).elim
-            | cyclicMutLoan he hm hs =>
+            | cyclicMutLoan he hm hs hwt =>
                 subst v
                 exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
             | activatedResLoanSkip he hi =>
@@ -1226,11 +1257,14 @@ theorem SharedSubtypeVT.constructor_pullback
             | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
                 subst v
                 exact (hchild ⟨_, _, rfl⟩).elim
-            | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+            | mutLoan he hle hm hs hwt | virtualMutLoan he hle hm hs hwt
+            | cyclicResLoan he hle hm hs hwt =>
                 subst v
+                simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
                 exact (((hs.mutLoan_to_resBorrow_dead hli.2.1).leDead hle).not_live hvl.1).elim
-            | resLoan he hge hle hc hi hm hs =>
+            | resLoan he hge hle hc hi hm hs hwt =>
                 subst v
+                simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
                 exact (((hs.resLoan_to_resBorrow_dead hli.2.1).leDead hle).not_live hvl.2.2.1).elim
             | lit he ht => cases ht
             | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
@@ -1297,27 +1331,22 @@ theorem SharedSubtypeVT.constructor_pullback
         exact ⟨_, hc', .mutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components hli.1
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components hlt.1
-        obtain ⟨ζ, hc, hs, ht⟩ :=
-          BC.SharedSubtype.constructor_pullback hD
-            (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2
-            hli.2.2 hlb.2.2 hbi hctor hsI hsT
-        have hc' :
-            BC.ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
-          rw [BC.ConstructorRefines]
-          exact ⟨rfl, rfl, hc⟩
-        exact ⟨_, hc', .cyclicMutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
+        /- S-MIGRATION HOLE (H-CP): the VT leaf now records only resolved bounds
+           (`ResolvedSharedSubtype … S`) for both the old initial and the new target, while
+           `BC.SharedSubtype.constructor_pullback` and this theorem's third conclusion are
+           raw. The raw pullback is not derivable from resolved bounds (resolution may
+           select a known `ifThenElse` branch). Closing needs a resolved-form pullback and
+           a resolved restatement of this auxiliary's third conclusion. -/
+        sorry
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.crb_components hD hvw hli.1
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.crb_components hD hvw hlt.1
-        obtain ⟨ζ, hc, hs, ht⟩ :=
-          BC.SharedSubtype.constructor_pullback hD
-            (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2
-            hli.2.2 hlb.2.2 hbi hctor hsI hsT
-        have hc' :
-            BC.ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
-          rw [BC.ConstructorRefines]
-          exact ⟨rfl, rfl, hc⟩
-        exact ⟨_, hc', .cyclicResBorrow rfl rfl hgeS (List.mem_cons_self) hpS hs,
-          .mutBorrow rfl rfl hgeI hpI ht⟩
+        /- S-MIGRATION HOLE (H-CP): the VT leaf now records only resolved bounds
+           (`ResolvedSharedSubtype … S`) for both the old initial and the new target, while
+           `BC.SharedSubtype.constructor_pullback` and this theorem's third conclusion are
+           raw. The raw pullback is not derivable from resolved bounds (resolution may
+           select a known `ifThenElse` branch). Closing needs a resolved-form pullback and
+           a resolved restatement of this auxiliary's third conclusion. -/
+        sorry
   case h_3 =>
       obtain ⟨rfl, hctor⟩ := hctor
       obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi hri
@@ -1325,13 +1354,13 @@ theorem SharedSubtypeVT.constructor_pullback
         hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hli.1
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hlt.1
-      obtain ⟨ζ, hc, hs, ht⟩ :=
-        BC.SharedSubtype.constructor_pullback hD
-          (BC.Value.WellFormed.shrBorrow_iff.mp hw) hli.2 hlb.2 hbi hctor hsI hsT
-      have hc' : BC.ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
-        rw [BC.ConstructorRefines]
-        exact ⟨rfl, hc⟩
-      exact ⟨_, hc', .shrBorrow rfl rfl hgeS hs, .shrBorrow rfl rfl hgeI ht⟩
+      /- S-MIGRATION HOLE (H-CP): the VT leaf now records only resolved bounds
+         (`ResolvedSharedSubtype … S`) for both the old initial and the new target, while
+         `BC.SharedSubtype.constructor_pullback` and this theorem's third conclusion are
+         raw. The raw pullback is not derivable from resolved bounds (resolution may
+         select a known `ifThenElse` branch). Closing needs a resolved-form pullback and
+         a resolved restatement of this auxiliary's third conclusion. -/
+      sorry
   case h_4 =>
       have hb := BC.SharedSubtype.trans hD hw hbase
         (BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
@@ -1358,7 +1387,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hlenVT, hsT⟩ := hnew.tuple_fields
       have hresult (i : Fin values.length) :
           ∃ ζ, BC.ConstructorRefines D initialFields[i.val] ζ ∧
-            SharedSubtypeVT D Δ Γ values[i.val] ζ ∧
+            SharedSubtypeVT D Δ Γ S values[i.val] ζ ∧
             BC.SharedSubtype D Δ.toBC Γ ζ targetFields[i.val] := by
         have hiInitial : i.val < initialFields.length := by omega
         have hiBase : i.val < baseFields.length := by omega

@@ -28,9 +28,9 @@ def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
       relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
 
-@[typst "psharedborrowlinked" [true, true, true, true, true] false]
+@[typst "psharedborrowlinked" [true, true, true, true, true, true] false]
 def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (v : Value) : Prop :=
+    (S : SymbolFacts) (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
     {τ : BC.Value},
@@ -40,7 +40,7 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
-      SharedSubtypeVT D Δ Γ v' τ₀
+      SharedSubtypeVT D Δ Γ S v' τ₀
 
 end BorrowCheck.LLBCA
 

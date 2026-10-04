@@ -24,7 +24,7 @@ private theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
     {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
-    (hlinks : SequenceLinks D Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ S Λ source target)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω₂.NoHardShrBorrow Γ' := by
   intro π ℓ P γ₀ σ₀ γ σ hread
@@ -33,10 +33,11 @@ private theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
   exact hnosb hsource
 
 structure Env.GiveBackLocalPreserves
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (S : SymbolFacts)
+    (Alpha : Finset Lifetime)
     (Ω : Env) : Prop where
   bindingsWf :
-    ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true
+    ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ true
   endable : Endable D Δ (Γ.killSet Alpha) Ω
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
@@ -103,7 +104,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
 private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -121,7 +122,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (htoRestored :
       restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ (Γ.killSet Alpha) →
@@ -130,8 +131,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
     (∀ p ∈ Ω₁.bindings,
-      p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
+      p.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ true) ∧
+    Env.GiveBackLocalPreserves D Δ Γ S Alpha Ω₂ ∧
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
       (Value.deadMutBorrow none τ_p τ_c none).toBC
       (Value.mutBorrow ℓ α₀ α τ_p current).toBC ∧
@@ -148,7 +149,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     exact hcurrentCompat.symm
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
-        D Δ (Γ.killSet Alpha) Α true :=
+        D Δ (Γ.killSet Alpha) S Α true :=
     ⟨hpromiseCompat, .empty, hborrowWf.2.2.2,
       htoCurrent ▸ hborrowWf.2.2.1.toBC⟩
   have hdeadEnd :
@@ -195,9 +196,9 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     Env.alphaAt_write_disjoint hwrite_b hdisj.symm
   have hfakeWf :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).WellFormed
-        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt π_l) true →
+        D Δ (Γ.killSet Alpha) S (Ω₁.alphaAt π_l) true →
       (if vis then Value.fakeMutLoan α'_l restored else restored).WellFormed
-        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt π_l) true := by
+        D Δ (Γ.killSet Alpha) S (Ω₁.alphaAt π_l) true := by
     intro _
     rw [halpha]
     cases vis with
@@ -306,7 +307,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -320,15 +321,15 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
-    (∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
+    (∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ true) ∧
+    Env.GiveBackLocalPreserves D Δ Γ S Alpha Ω₂ ∧
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
       (Value.deadMutBorrow none τ_p τ_c none).toBC
       (Value.mutBorrow ℓ α₀ α τ_p current).toBC ∧
@@ -346,7 +347,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
@@ -363,25 +364,25 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hsequence : subtypedValSequence D Δ
-      (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet current
+      (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet S current
       (τ_f :: τs) restored)
     (htoRestored :
       restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ
-      (Γ.killSet Alpha) Ω.loanSet current restored)
+      (Γ.killSet Alpha) S Ω.loanSet current restored)
     (hα_l :
       BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
-    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
+    Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
     hinv.preserve_giveBack_local_dead hborrow hloan hdisj hα₀ hαPending
@@ -405,7 +406,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
-        D Δ (Γ.killSet Alpha) Α true := by
+        D Δ (Γ.killSet Alpha) S Α true := by
     intro Α
     have hcurrentCompat :
         BC.Compat D current.toBC τ_p := hsourceWf.2.1
@@ -422,12 +423,14 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis)
       hinv.wellFormed.declsWf
       hloanWf (hsourceWf.2.2.1.mono_alpha (Finset.empty_subset _)) hrestoredWf
-      hsequence htoRestored
+      hsequence htoRestored (fun hr => by
+        simp only [SymbolFacts.guard,
+          hinv.wellFormed.guardFacts (hborrow.append (.derefMutBorrow rfl rfl hr))])
   have htargetRootWf_b : ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →
       Write root π_b.projs
         (.deadMutBorrow none τ_p τ_c none) out →
-      ∃ Α : BC.LftSet, out.WellFormed D Δ (Γ.killSet Alpha) Α true := by
+      ∃ Α : BC.LftSet, out.WellFormed D Δ (Γ.killSet Alpha) S Α true := by
     intro root out hlook hwrite
     have hgenerated :
         EnvWrite Ω π_b
@@ -446,7 +449,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       Ω₁.lookup π_l.pos = some root →
       Write root π_l.projs
         (if vis then Value.fakeMutLoan α'_l restored else restored) out →
-      ∃ Α : BC.LftSet, out.WellFormed D Δ (Γ.killSet Alpha) Α true := by
+      ∃ Α : BC.LftSet, out.WellFormed D Δ (Γ.killSet Alpha) S Α true := by
     intro root out hlook hwrite
     have hgenerated :
         EnvWrite Ω₁ π_l
@@ -500,7 +503,19 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     hwrite_b.returnedSymbolicOrigins hwrite_l
       (hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
       hsequence.subtypeSteps
-  have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
+  have hguard : ∀ {π s b v τ}, EnvRead Ω₂ π (.ifThenElse s b v τ) →
+      S.lookup s = some (.bool b) := by
+    intro π s b v τ hr
+    rcases conditionalOrigin hr with ⟨ρ, v₀, τ₀, hs⟩ | hg
+    · exact hinv.wellFormed.guardFacts hs
+    · exact SymbolFacts.lookup_of_guard hg
+  have hsymbol : ∀ {π s vis lv}, EnvRead Ω₂ π (.lit (some (s, vis)) lv) →
+      S.lookup s = some lv.lit := by
+    intro π s vis lv hr
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
+    rw [he]
+    exact hinv.wellFormed.symbolFacts hs
+  have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω₂ true := {
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
@@ -508,14 +523,13 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
       obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := symbolOrigin hr'
       exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
-    symbolicConditionalAgreement := fun hr hr' => by
-      obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
-      obtain ⟨ρ', child₀, other₀, hs'⟩ := conditionalOrigin hr'
-      exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+    symbolicConditionalAgreement := fun hr hr' =>
+      Option.some.inj ((hsymbol hr).symm.trans (hguard hr'))
     conditionalAgreement := fun hr hr' => by
-      obtain ⟨ρ, child₀, other₀, hs⟩ := conditionalOrigin hr
-      obtain ⟨ρ', child₁, other₁, hs'⟩ := conditionalOrigin hr'
-      exact hinv.wellFormed.conditionalAgreement hs hs'
+      have he := Option.some.inj ((hguard hr).symm.trans (hguard hr'))
+      injection he
+    symbolFacts := hsymbol
+    guardFacts := hguard
     rlToRb := hreservedPairs.rlToRb
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
@@ -582,7 +596,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
@@ -596,21 +610,21 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (htoCurrent : current.toBC = τ_c)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hsequence : subtypedValSequence D Δ
-      (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet current
+      (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet S current
       (τ_f :: τs) restored)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
-    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current restored)
+    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) S Ω.loanSet current restored)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r) :
-    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
+    Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hdead : BC.LftDead (Γ.killSet Alpha) α := by
     rcases hαPending with rfl | ⟨β, hβ, rfl⟩

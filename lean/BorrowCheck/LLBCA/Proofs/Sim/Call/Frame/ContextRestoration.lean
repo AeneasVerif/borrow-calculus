@@ -10,8 +10,8 @@ namespace BorrowCheck.LLBCA.Call
 
 private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ Α allowDead) :
-    Values.WellFormed D Δ Γ Α vs allowDead := by
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ S Α allowDead) :
+    Values.WellFormed D Δ Γ S Α vs allowDead := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -24,8 +24,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (hΓ : BC.Ctx.Le Γ Γ')
     (hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ')
-    (h : v.WellFormed D Δ Γ Α allowDead) :
-    v.WellFormed D Δ Γ' Α allowDead := by
+    (h : v.WellFormed D Δ Γ S Α allowDead) :
+    v.WellFormed D Δ Γ' S Α allowDead := by
   cases v with
   | ifThenElse s b child other =>
       exact ⟨value_wf_restore hΓ hdead (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2⟩
@@ -91,8 +91,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         hΓ.lftLe h.2.1, h.2.2.1.mono (hΓ.kill _), h.2.2.2.1.mono hΓ,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
-      change v.WellFormed D Δ Γ Α allowDead at h
-      change v.WellFormed D Δ Γ' Α allowDead
+      change v.WellFormed D Δ Γ S Α allowDead at h
+      change v.WellFormed D Δ Γ' S Α allowDead
       exact value_wf_restore hΓ hdead (fun hr => hvars (.fakeMutLoan rfl rfl hr)) h
   | shrLoan vis ℓ α v =>
       refine ⟨?_, value_wf_restore hΓ hdead (fun hr => hvars (.shrLoan rfl rfl hr)) h.2⟩
@@ -110,8 +110,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
             value_wf_restore hΓ hdead (fun hr => hvars (.deadShrBorrow rfl rfl hr))
               h.2.2.2.1, h.2.2.2.2⟩
   | box v =>
-      change v.WellFormed D Δ Γ Α allowDead at h
-      change v.WellFormed D Δ Γ' Α allowDead
+      change v.WellFormed D Δ Γ S Α allowDead at h
+      change v.WellFormed D Δ Γ' S Α allowDead
       exact value_wf_restore hΓ hdead (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
       obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
@@ -152,8 +152,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
-    (h : Env.WellFormedAndLive D Δ Γ Ω) :
-    Env.WellFormedAndLive D Δ Γ' Ω := by
+    (h : Env.WellFormedAndLive D Δ Γ S Ω) :
+    Env.WellFormedAndLive D Δ Γ' S Ω := by
   refine
     { declsWf := h.declsWf
       tyVarsWf := hty
@@ -161,6 +161,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
       conditionalAgreement := h.conditionalAgreement
+      symbolFacts := h.symbolFacts
+      guardFacts := h.guardFacts
       mlToMb := ?_
       mbToMl := ?_
       cmlToCmb := ?_
@@ -213,8 +215,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' Ω)
-    (h : Env.SimInvariant D Δ Γ held Ω) :
-    Env.SimInvariant D Δ Γ' held Ω := by
+    (h : Env.SimInvariant D Δ Γ S held Ω) :
+    Env.SimInvariant D Δ Γ' S held Ω := by
   exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
@@ -223,7 +225,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
 opaque payload, including payloads inside a held argument. -/
 theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {P : PathElems} {name : String}
-    (hw : v.WellFormed D Δ Γ Α allowDead) (hr : Read v P (.var name w)) :
+    (hw : v.WellFormed D Δ Γ S Α allowDead) (hr : Read v P (.var name w)) :
     w.Frozen Γ := by
   obtain ⟨Α', hv⟩ := hw.read hr
   obtain ⟨τ, ht, hv, htype, hf, hwt, hforget⟩ := hv
@@ -260,8 +262,8 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ Ω)
-    (h : Env.SimInvariant D Δ Γ_b held Ω) :
-    Env.SimInvariant D Δ Γ held Ω := by
+    (h : Env.SimInvariant D Δ Γ_b S held Ω) :
+    Env.SimInvariant D Δ Γ S held Ω := by
   obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
   exact simInvariant_restore_held hc hd hl hty hvars houter h
 

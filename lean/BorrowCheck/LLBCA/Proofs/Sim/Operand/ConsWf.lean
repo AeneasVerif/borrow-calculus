@@ -209,11 +209,11 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : Option (List (Optio
     Unlike the tuple case, the constructor carries type arguments, so the
     declaration's arities, field layout and structural annotation WF are
     supplied. Unfolded constructor liveness inspects only actual fields. -/
-theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
+theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {τf : List BC.Value}
     {vs : List Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ
+    (hwf : Env.WellFormedAndLive D Δ Γ S
       (Env.consAnonList vs.reverse Ω))
     (hd : D.HasTypeDecl T T_d)
     (hn : n < T_d.constructors.length)
@@ -224,10 +224,10 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
     (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
-    Env.WellFormedAndLive D Δ Γ
+    Env.WellFormedAndLive D Δ Γ S
       (Env.consAnon
         (.adt T n true none τargs vs) Ω) := by
-  have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
+  have hvsWf : Values.WellFormed D Δ Γ S ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((.anon : Binder), vs[i])
@@ -248,7 +248,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
   have hvalueWf :
-      (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
+      (Value.adt T n true none τargs vs).WellFormed D Δ Γ S ∅ := by
     have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
       BC.Value.WellFormed.adt_iff.mpr
         ⟨⟨T_d, hd, hlenα, hlenτ⟩, hτargsWf⟩
@@ -308,7 +308,13 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       conditionalAgreement := fun hr hr' => by
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
-        exact hwf.conditionalAgreement hr₀ hr₁ }
+        exact hwf.conditionalAgreement hr₀ hr₁
+      symbolFacts := fun hr => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        exact hwf.symbolFacts hr₀
+      guardFacts := fun hr => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        exact hwf.guardFacts hr₀ }
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

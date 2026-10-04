@@ -33,7 +33,7 @@ theorem write_outFrames_current {Ω Ω' : Env} {π : Path} {v : Value}
 
 theorem updateViewPlace_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {τ : BC.Value}
-    (h : UpdateViewPlace D Δ Γ Ω p τ Ω') :
+    (h : UpdateViewPlace D Δ Γ S Ω p τ Ω') :
     Ω'.outFrames = Ω.outFrames := by
   cases h with
   | place hf hl hv hw =>
@@ -45,8 +45,8 @@ theorem finish_constructor_caller_image
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω₁)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω₁)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
@@ -55,12 +55,12 @@ theorem finish_constructor_caller_image
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ')
-    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      ResolvedSharedSubtype D Δ.toBC Γ S η τ')
+    (hchosen : ∀ η, ResolvedSharedSubtype D Δ.toBC Γ S η τ₀ →
+      ResolvedSharedSubtype D Δ.toBC Γ S η τ' →
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, Refine D Δ Γ S Ω Ω_l ∧ Env.SimInvariant D Δ Γ S [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
   obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
@@ -88,13 +88,13 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {τs τs₀ : List BC.Value}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
-    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+    ∃ Ω_l, Refine D Δ Γ S Ω Ω_l ∧ Env.SimInvariant D Δ Γ S [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hinv
@@ -102,16 +102,17 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC hout⟩
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
-    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
     have hal := hwf.allLive_of_envRead hread
     have hacc_w : BC.Access Γ (.shrBorrow (some α₀) σ) (.deref :: Q) .immut
         (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
-    have hview_w : SharedSubtypeVT D Δ Γ
+    have hview_w : SharedSubtypeVT D Δ Γ S
         (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+        (BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.2)
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
@@ -124,35 +125,25 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         hread hview hlv Env.ZeroReach.empty
     obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
-    have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
-      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
-    have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
-      ⟨hal.1, hal.2.1⟩
-    have hbelow : BC.SharedSubtype D Δ.toBC Γ
-        (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
         (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
-      shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
-        hbelow hacc_w hT hc hpe' hwrite_w
+      shared_access_preparation hinv hread hview_w
+        (BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.2) hal_w hal_w (.refl rfl) hacc_w hT hc hpe' hwrite_w
     obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
-    have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+    have hwf₁ : Env.WellFormedAndLive D Δ Γ S Ω₁ := by
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
     apply finish_constructor_caller_image hprep hinv hfind hread hspine
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
-    intro initial hbelow hready
-    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
+    intro initial _ _
+    obtain ⟨selected, hbc, hw⟩ := hcont initial
     exact ⟨selected, hw, hbc⟩
 
 end BorrowCheck.LLBCA.Call

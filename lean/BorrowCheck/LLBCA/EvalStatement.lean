@@ -36,20 +36,20 @@ The results `r` are BC's (`BC.Result`): `()`, `return`, `break n` and
 
 /-- An *outcome* of evaluating an LLBC^α statement: the program aborted, the fuel
     index was exhausted, or control was given back with a result, a lifetime
-    context and an environment. -/
+    context, symbol facts and an environment. -/
 inductive Outcome where
   /-- `abort` -/
   | abort : Outcome
   /-- `out_of_fuel` -/
   | outOfFuel : Outcome
-  /-- `(r, Γ, Ω)` -/
-  | state : BC.Result → LftCtx → Env → Outcome
+  /-- `(r, Γ, S, Ω)` -/
+  | state : BC.Result → LftCtx → SymbolFacts → Env → Outcome
   deriving Inhabited
 
 /-- `o.isUnit`: the outcome gave control back with `()`. -/
 @[typst "oisunit" [true] false]
 def Outcome.isUnit (o : Outcome) : Prop :=
-  ∃ Γ Ω, o = .state .unit Γ Ω
+  ∃ Γ S Ω, o = .state .unit Γ S Ω
 
 /-- `o.isAbort` -/
 @[typst "oisabort" [true] false]
@@ -68,12 +68,12 @@ def Outcome.isOutOfFuel (o : Outcome) : Prop := o = .outOfFuel
 def Outcome.lift : Outcome → Option Outcome
   | .abort => some .abort
   | .outOfFuel => some .outOfFuel
-  | .state .unit _ _ => none
-  | .state .«return» Γ Ω => some (.state .«return» Γ Ω)
-  | .state (.break 0) Γ Ω => some (.state .unit Γ Ω)
-  | .state (.break (n + 1)) Γ Ω => some (.state (.break n) Γ Ω)
-  | .state (.continue 0) _ _ => none
-  | .state (.continue (n + 1)) Γ Ω => some (.state (.continue n) Γ Ω)
+  | .state .unit _ _ _ => none
+  | .state .«return» Γ S Ω => some (.state .«return» Γ S Ω)
+  | .state (.break 0) Γ S Ω => some (.state .unit Γ S Ω)
+  | .state (.break (n + 1)) Γ S Ω => some (.state (.break n) Γ S Ω)
+  | .state (.continue 0) _ _ _ => none
+  | .state (.continue (n + 1)) Γ S Ω => some (.state (.continue n) Γ S Ω)
 
 /-! ### Entering a function body -/
 
@@ -129,63 +129,63 @@ concludes on and relates them by explicit equality premises. -/
 
 mutual
 
-/-- Statement evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n s ⇓ o`. -/
+/-- Statement evaluation judgement: `𝒟, Δ, Γ, S, Ω ⊢_n s ⇓ o`. -/
 @[rules "LLBCα statement evaluation rules", "Eval",
-  typst "jevalstmtfuel" [true, true, true, true, true, true, true]]
+  typst "jevalstmtfuel" [true, true, true, true, true, true, true, true]]
 inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → Env → Nat → Statement → Outcome → Prop where
+    LftCtx → SymbolFacts → Env → Nat → Statement → Outcome → Prop where
   /-- Eval-Abort -/
-  | abort : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
+  | abort : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
       s = .abort →
       o = .abort →
-      EvalStmt D Δ Γ Ω n s o
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Nop -/
-  | nop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
+  | nop : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
       s = .nop →
-      o = .state .unit Γ Ω →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state .unit Γ S Ω →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Return -/
-  | «return» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
+  | «return» : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome},
       s = .return →
-      o = .state .«return» Γ Ω →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state .«return» Γ S Ω →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Break -/
-  | «break» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+  | «break» : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {m : Nat},
       s = .break m →
-      o = .state (.break m) Γ Ω →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state (.break m) Γ S Ω →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Continue -/
-  | «continue» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+  | «continue» : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {m : Nat},
       s = .continue m →
-      o = .state (.continue m) Γ Ω →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state (.continue m) Γ S Ω →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Assign: evaluate the rvalue, access the forgettable destination, write
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
       The destination must also be overwritable with the rvalue held.
       BC forgettability follows from `Forgettable.toBC`. -/
-  | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+  | assign : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
-      EvalRv D Δ Γ Ω rv v_rv Ω₁ →
+      EvalRv D Δ Γ S Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       Forgettable D Δ Γ ∅ false v_dest →
       Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
-      o = .state .unit Γ Ω' →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state .unit Γ S Ω' →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Free: the box disappears, but the value it held is kept, in a fresh
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
       The payload must be forgettable and overwritable. BC forgettability of
       `v.toBC` follows from `Forgettable.toBC`. -/
-  | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+  | free : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
@@ -194,79 +194,79 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       BC.Compat D τ_b (.box v.toBC) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
-      o = .state .unit Γ Ω' →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state .unit Γ S Ω' →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Switch-Branch -/
-  | switchBranch : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | switchBranch : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p π lv b_i} {q : Option (SymbolId × Bool)}
       {transparent : Bool} {i : Nat}
       {branches : List (BC.Literal.Val × Block)} {fallback : Option Block},
       s = .switch p branches fallback →
       Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
       branches[i]? = some (lv, b_i) →
-      EvalBlock D Δ Γ Ω n b_i o →
-      EvalStmt D Δ Γ Ω n s o
+      EvalBlock D Δ Γ S Ω n b_i o →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Switch-Fallback -/
-  | switchFallback : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | switchFallback : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p π lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
       {branches : List (BC.Literal.Val × Block)},
       s = .switch p branches (some b_other) →
       Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
       (∀ br ∈ branches, br.1 ≠ lv) →
-      EvalBlock D Δ Γ Ω n b_other o →
-      EvalStmt D Δ Γ Ω n s o
+      EvalBlock D Δ Γ S Ω n b_other o →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
-  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | «match» : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
       Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
       branches[l]? = some (c, b_l) →
-      RawRefine D Δ Γ Ω Ω_l →
-      EvalBlock D Δ Γ Ω_l n b_l o →
-      EvalStmt D Δ Γ Ω n s o
+      RawRefine D Δ Γ S Ω Ω_l →
+      EvalBlock D Δ Γ S Ω_l n b_l o →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Loop-OutOfFuel -/
-  | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | loopOutOfFuel : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {b},
       s = .loop b →
       n = 0 →
       o = .outOfFuel →
-      EvalStmt D Δ Γ Ω n s o
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Loop-Continue: the body loops back, and the loop runs again from the
       state it reached. As in BC's `Eval-Loop`, the body is evaluated from a
       *widened* entry state `(Γ₁, Ω₁)`. -/
-  | loopContinue : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {b n' Γ₁ Ω₁ Γ' Ω'},
+  | loopContinue : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {b n' Γ₁ Ω₁ Γ' S' Ω'},
       s = .loop b →
       n = n' + 1 →
       Γ.Le Γ₁ →
-      EnvSubtype D Δ Γ Ω Ω₁ →
+      EnvSubtype D Δ Γ S Ω Ω₁ →
       Env.AllValidLifetimes Γ₁ Ω₁ →
-      EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
-      EvalStmt D Δ Γ' Ω' n' s o →
-      EvalStmt D Δ Γ Ω n s o
+      EvalBlock D Δ Γ₁ S Ω₁ n' b (.state (.continue 0) Γ' S' Ω') →
+      EvalStmt D Δ Γ' S' Ω' n' s o →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Loop-Exit: the body leaves the loop, and its outcome is transmitted
       one loop level further out. `lift` is undefined on `()` and on
       `continue 0`, which is what keeps this rule and `Eval-Loop-Continue`
       disjoint and what enforces BC's `r' ≠ ()` premise. -/
-  | loopExit : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o' : Outcome}
+  | loopExit : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o' : Outcome}
       {b n' Γ₁ Ω₁ o},
       s = .loop b →
       n = n' + 1 →
       Γ.Le Γ₁ →
-      EnvSubtype D Δ Γ Ω Ω₁ →
+      EnvSubtype D Δ Γ S Ω Ω₁ →
       Env.AllValidLifetimes Γ₁ Ω₁ →
-      EvalBlock D Δ Γ₁ Ω₁ n' b o →
+      EvalBlock D Δ Γ₁ S Ω₁ n' b o →
       o.lift = some o' →
-      EvalStmt D Δ Γ Ω n s o'
+      EvalStmt D Δ Γ S Ω n s o'
   /-- Eval-Call-OutOfFuel -/
-  | callOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | callOutOfFuel : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p f} {αs : List Lifetime} {τs : List BC.Value}
       {ops : List BC.Operand},
       s = .call p f αs τs ops →
       n = 0 →
       o = .outOfFuel →
-      EvalStmt D Δ Γ Ω n s o
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
       of `@out`. It may first be widened in place to a moveable view.
       Every remaining binding of the
@@ -276,9 +276,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
 
       As in `Eval-Assign`, the destination must be forgettable and overwritable
       with the output held. BC forgettability follows from `Forgettable.toBC`. -/
-  | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | callBodyReturn : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+      {p f f_d n' σ Γ₁ Γ' S' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
@@ -294,7 +294,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
-        EvalOp D Δ Γ
+        EvalOp D Δ Γ S
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
@@ -302,17 +302,17 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ Γ₁ S
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
-      EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
-        (.state .«return» Γ' Ω'₁) →
+      EvalBlock D Δ Γ₁ S Ω_e n' (BC.Block.subst σ f_d.body)
+        (.state .«return» Γ' S' Ω'₁) →
       Γ'.Le Γ₁ →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ Γ' ∅ Ω'₁.loanSet S' v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
-      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
+      EvalOp D Δ Γ' S' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
@@ -321,11 +321,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
-      o = .state .unit Γ Ω'' →
-      EvalStmt D Δ Γ Ω n s o
+      o = .state .unit Γ S' Ω'' →
+      EvalStmt D Δ Γ S Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
       transmitted to the caller unchanged. -/
-  | callBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+  | callBodyStop : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p f f_d n' σ Γ₁} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
@@ -341,7 +341,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
-        EvalOp D Δ Γ
+        EvalOp D Δ Γ S
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
@@ -349,51 +349,51 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
-      EnvSubtype D Δ Γ₁
+      EnvSubtype D Δ Γ₁ S
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m))
         Ω_e →
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
-      EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
+      EvalBlock D Δ Γ₁ S Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
-      EvalStmt D Δ Γ Ω n s o
-  | switchSymbolic : ∀ {Γ : LftCtx} {Ω Ω' : Env} {n : Nat} {stmt : Statement}
+      EvalStmt D Δ Γ S Ω n s o
+  | switchSymbolic : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
       {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
       {b_true b_false : Block},
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
       Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
-      RawRefine D Δ Γ Ω Ω' →
-      EvalBlock D Δ Γ (Ω'.expandSymb s c) n (if c then b_true else b_false) o →
-      EvalStmt D Δ Γ Ω n stmt o
+      RawRefine D Δ Γ S Ω Ω' →
+      EvalBlock D Δ Γ S (Ω'.expandSymb s c) n (if c then b_true else b_false) o →
+      EvalStmt D Δ Γ S Ω n stmt o
 
-/-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n b ⇓ o`. -/
+/-- Block evaluation judgement: `𝒟, Δ, Γ, S, Ω ⊢_n b ⇓ o`. -/
 @[rules "LLBCα block evaluation rules", "Eval",
-  typst "jevalblockfuel" [true, true, true, true, true, true, true]]
+  typst "jevalblockfuel" [true, true, true, true, true, true, true, true]]
 inductive EvalBlock (D : BC.DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → Env → Nat → Block → Outcome → Prop where
+    LftCtx → SymbolFacts → Env → Nat → Block → Outcome → Prop where
   /-- Eval-Block-Empty -/
-  | empty : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {b : Block} {o : Outcome} {Γ' Ω'},
+  | empty : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {b : Block} {o : Outcome} {Γ' S' Ω'},
       b = [] →
-      Reorg D Δ Γ Ω Γ' Ω' →
-      o = .state .unit Γ' Ω' →
-      EvalBlock D Δ Γ Ω n b o
+      Reorg D Δ Γ S Ω Γ' S' Ω' →
+      o = .state .unit Γ' S' Ω' →
+      EvalBlock D Δ Γ S Ω n b o
   /-- Eval-Block-Seq-Continue -/
-  | seqContinue : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
-      {s b_tail Γ' Ω' Γ'' Ω''},
+  | seqContinue : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
+      {s b_tail Γ' S' Ω' Γ'' S'' Ω''},
       b = s :: b_tail →
-      Reorg D Δ Γ Ω Γ' Ω' →
-      EvalStmt D Δ Γ' Ω' n s (.state .unit Γ'' Ω'') →
-      EvalBlock D Δ Γ'' Ω'' n b_tail o →
-      EvalBlock D Δ Γ Ω n b o
+      Reorg D Δ Γ S Ω Γ' S' Ω' →
+      EvalStmt D Δ Γ' S' Ω' n s (.state .unit Γ'' S'' Ω'') →
+      EvalBlock D Δ Γ'' S'' Ω'' n b_tail o →
+      EvalBlock D Δ Γ S Ω n b o
   /-- Eval-Block-Seq-Exit -/
-  | seqExit : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
-      {s b_tail Γ' Ω'},
+  | seqExit : ∀ {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
+      {s b_tail Γ' S' Ω'},
       b = s :: b_tail →
-      Reorg D Δ Γ Ω Γ' Ω' →
-      EvalStmt D Δ Γ' Ω' n s o →
+      Reorg D Δ Γ S Ω Γ' S' Ω' →
+      EvalStmt D Δ Γ' S' Ω' n s o →
       ¬ o.isUnit →
-      EvalBlock D Δ Γ Ω n b o
+      EvalBlock D Δ Γ S Ω n b o
 
 end
 
@@ -421,7 +421,7 @@ attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit
 
 attribute [typst "oabort"] Outcome.abort
 attribute [typst "ooutoffuel"] Outcome.outOfFuel
-attribute [typst "ostate" [true, true, true] false] Outcome.state
+attribute [typst "ostate" [true, true, true, true] false] Outcome.state
 
 end BorrowCheck.LLBCA
 

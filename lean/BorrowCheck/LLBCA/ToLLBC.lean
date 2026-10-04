@@ -179,8 +179,8 @@ inductive OutcomeToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | outOfFuel : ∀ {o_r : Outcome} {o_l : LLBC.Outcome},
       o_r = .outOfFuel → o_l = .outOfFuel → OutcomeToLLBC D Δ o_r o_l
   | state : ∀ {o_r : Outcome} {o_l : LLBC.Outcome} {r : BC.Result}
-      {Γ : BC.LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env},
-      o_r = .state r Γ Ω_r → o_l = .state r Ω_l →
+      {Γ : BC.LftCtx} {S : SymbolFacts} {Ω_r : Env} {Ω_l : LLBC.Env},
+      o_r = .state r Γ S Ω_r → o_l = .state r Ω_l →
       EnvToLLBC D Δ Ω_r Ω_l →
       OutcomeToLLBC D Δ o_r o_l
 

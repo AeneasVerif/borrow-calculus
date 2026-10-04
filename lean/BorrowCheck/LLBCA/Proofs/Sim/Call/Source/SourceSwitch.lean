@@ -20,12 +20,12 @@ theorem normalize_literal_place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {ty : BC.Literal.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hcap : k = .immut ∨ ∃ γ, k = .deref γ)
     (hroot : EnvRead Ω ρ root)
     (hpl : PlaceEval Γ Ω pre root P k v π)
-    (hrel : SharedSubtypeVT D Δ Γ v (.lit ty))
+    (hrel : SharedSubtypeVT D Δ Γ S v (.lit ty))
     (hal : v.AllValidLifetimes Γ) :
     ∃ q lv π_v, PlaceEval Γ Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
@@ -35,6 +35,7 @@ theorem normalize_literal_place
       subst hv
       cases htarget.trans ht
       subst ht
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact ⟨none, _, π, hpl, literal_hasType_of_view hs.literal_view⟩
   | symbolicElim hv ht hs ih =>
       subst hv
@@ -42,6 +43,10 @@ theorem normalize_literal_place
       subst ht
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
   | ifThenElseElim hv hi ho ih =>
+      subst hv
+      exact ih hwf hcap hroot
+        (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1 htarget
+  | ifThenElseKnownElim hv hg hi ih =>
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.ifThenElse rfl (.base rfl rfl))) hal.1 htarget
@@ -84,30 +89,35 @@ theorem normalize_literal_place
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact ((SharedReservedRoot.resLoan
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
         (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | mutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
         (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
@@ -115,19 +125,20 @@ theorem normalize_literal_place
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
+      exact (sharedView_not_copyable_resolved hwf hclosed hacyc hr hmem hs
         (by simp only [BC.Value.AllValidLifetimes]) (.lit rfl)).elim
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
-  | resBorrowDeadRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+  | resBorrowDeadRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse
+  | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
       simp_all only [reduceCtorEq]
 
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {ty : BC.Literal.Ty}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.lit ty) π) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
   classical
@@ -150,7 +161,7 @@ theorem source_literalPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {ty : BC.Literal.Ty}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.lit ty)) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
@@ -183,7 +194,7 @@ theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
 theorem source_symbolicPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
     ∃ s_r q transparent c π_v,
       ν s_r = s ∧
@@ -222,7 +233,7 @@ theorem source_symbolicPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {s : SymbolId}
-    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
+    (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ S [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
     (hl : BC.Value.LayoutEquivalent D τ (.symbolic s .bool)) :
     ∃ s_r q transparent c π_v,

@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Symbols
+public import BorrowCheck.LLBCA.Proofs.SymbolFactsExtend
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SymbolFactsExtend
 public import BorrowCheck.LLBCA.Proofs.Typing
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete

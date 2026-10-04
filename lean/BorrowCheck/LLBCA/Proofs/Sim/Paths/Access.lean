@@ -53,12 +53,12 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     hidden concrete mutable loan by the dead/live clash on its current lifetime,
     a hidden *cyclic* one — whose lifetime is optional, so that clash is
     unavailable — by `Env.ClosedCycles`. -/
-theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : Env}
+theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Ω : Env}
     {allowDead : Bool}
     {π : Path} {v : Value} {τ : BC.Value}
     (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ Α allowDead) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead) (hal : Value.AllValidLifetimes Γ v)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) : False := by
   rcases h with hhid | hcyc
   · exact hhid.absurd hwf hal
@@ -73,11 +73,11 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     property it was introduced for — outside `Reorg-EndLifetimes` a hidden
     shared loan is only ever reachable *underneath* a visible one, so it is
     never reachable at an `Α = ∅` position. -/
-theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {π : Path} {v : Value} {τ : BC.Value}
     (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
-    (hwf : v.WellFormed D Δ Γ ∅) (hal : Value.AllValidLifetimes Γ v)
+    (hwf : v.WellFormed D Δ Γ S ∅) (hal : Value.AllValidLifetimes Γ v)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ) :
     False := by
   rcases h with hhid | hcyc | hshr
@@ -89,10 +89,10 @@ theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     · exact Bool.false_ne_true hmode
     · simp at hγ
 
-private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {v : Value} {α : Option Lifetime} {p c : BC.Value}
     (h : v.ReservedImage (.mutBorrow α p c))
-    (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
+    (hwf : v.WellFormed D Δ Γ S ∅) (hal : v.AllValidLifetimes Γ)
     (hlocal : v.ClosedCycles) : False := by
   cases v with
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -128,7 +128,7 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
     needs `∃ γ ∈ Α`, which forces an enclosing *visible* shared loan — and the
     recursion only ever reaches such positions, since it descends through
     borrows and boxes, never into a shared loan. -/
-private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hD : BC.DeclCtx.WellFormed D)
@@ -136,7 +136,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
-      v.WellFormed D Δ Γ ∅ → Value.AllValidLifetimes Γ v → v.ClosedCycles → (v.toBC = σ) →
+      v.WellFormed D Δ Γ S ∅ → Value.AllValidLifetimes Γ v → v.ClosedCycles → (v.toBC = σ) →
       ∃ v', PlaceEval Γ Ω pre v P .mut v'
         ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧ (v'.toBC = τ) ∧
         v.UnfoldedPath (BC.PathElems.toLLBCA Pi) ∧
@@ -388,9 +388,9 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         · exact (hr.not_plain hwf hal trivial).elim
 
 /-- **A BC `mut` environment access is matched by an LLBCα place evaluation.** -/
-theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
@@ -406,7 +406,7 @@ theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : 
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ Γ ∅ :=
+      have hwell : v_bind.WellFormed D Δ Γ S ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hto := hto_eq
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
@@ -426,9 +426,9 @@ theorem access_toBC_mut_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : 
 
 /-- The original exact mutable-access guarantee, without exposing its
     additional proof-only relocation certificate. -/
-theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω) (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
@@ -437,10 +437,10 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   exact ⟨v, i, hp, ht, hl, hu⟩
 
 /-- `access_toBC_mut` under a prefix of held intermediate values. -/
-theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {held : List Value} {p : BC.Place} {τ : BC.Value}
     {i_r : Nat} {Pi : BC.PathElems}
-    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
+    (hwf : Env.WellFormedAndLive D Δ Γ S (Env.consAnonList held Ω))
     (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
@@ -458,7 +458,7 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hwell : v_bind.WellFormed D Δ Γ ∅ :=
+      have hwell : v_bind.WellFormed D Δ Γ S ∅ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
       have hto := hto_eq
@@ -477,10 +477,10 @@ theorem access_toBC_mut_held_supported {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         subst this
         exact hread
 
-theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {held : List Value} {p : BC.Place} {τ : BC.Value}
     {i_r : Nat} {Pi : BC.PathElems}
-    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
+    (hwf : Env.WellFormedAndLive D Δ Γ S (Env.consAnonList held Ω))
     (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
@@ -526,9 +526,9 @@ private theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
       simp only [BC.Value.AllValidLifetimes] at hal
       exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
 
-theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
     τ.AllValidLifetimes Γ := by
   cases hbc with
@@ -539,7 +539,7 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed D Δ Γ ∅ :=
+      have hwell : v_bind.WellFormed D Δ Γ S ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hto := hto_eq
       exact bcAccess_allLive hacc (toBC_allLive (hwell.weak hwf.declsWf) hal hto)

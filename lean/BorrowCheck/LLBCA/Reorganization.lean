@@ -421,19 +421,20 @@ def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
     loan identifier.
 
     See `doc/Proofs/llbca.typ` (§ Environment subtyping). -/
-@[typst "psubenvaux" [true, true, true, true, true, true] false]
+@[typst "psubenvaux" [true, true, true, true, true, true, true] false]
 def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    Finset LoanId → List EnvElem → List EnvElem → Prop
-  | _, [], [] => True
-  | Λ, .binding b v :: el, .binding b' v' :: el' =>
-      b = b' ∧ Subtype D Δ Γ ∅ Λ v v' ∧
-        EnvSubtypeAux D Δ Γ (Λ ∪ v'.loanSet) el el'
-  | Λ, .frame :: el, .frame :: el' => EnvSubtypeAux D Δ Γ Λ el el'
-  | _, _, _ => False
+    Finset LoanId → SymbolFacts → List EnvElem → List EnvElem → Prop
+  | _, _, [], [] => True
+  | Λ, S, .binding b v :: el, .binding b' v' :: el' =>
+      b = b' ∧ Subtype D Δ Γ ∅ Λ S v v' ∧
+        EnvSubtypeAux D Δ Γ (Λ ∪ v'.loanSet) S el el'
+  | Λ, S, .frame :: el, .frame :: el' => EnvSubtypeAux D Δ Γ Λ S el el'
+  | _, _, _, _ => False
 
-@[typst "jsubenv" [true, true, true, true, true]]
-def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
+@[typst "jsubenv" [true, true, true, true, true, true]]
+def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Ω Ω' : Env) : Prop :=
+  EnvSubtypeAux D Δ Γ Ω.loanSet S Ω.elems Ω'.elems
 
 /-- Compare the normalized BC projections in one supplied target context.
     Like metadata ending, this auxiliary does not select or kill a seed set. -/
@@ -533,19 +534,19 @@ def Endable
     (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
-  typst "jreorgend" [true, true, true, true, true]]
-inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+  typst "jreorgend" [true, true, true, true, true, true]]
+inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p τ_c v_inner) →
       EnvWrite Ω π (.deadMutBorrow none τ_p τ_c v_inner) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadShrBorrow α τ v_inner) →
       EnvWrite Ω π (.deadShrBorrow none τ v_inner) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
@@ -553,20 +554,20 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | shrBorrowKill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
       LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | shrLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) →
       LftDead Γ α →
       EnvWrite Ω π (.shrLoan vis ℓ none v) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | mutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v_c : Value},
@@ -574,7 +575,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p v_c) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | mutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value}
@@ -589,13 +590,13 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π_b (.deadMutBorrow none τ_p v_c.toBC none) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
-      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet S v_c (τ_f :: τs) v_f →
       /- A hidden loan is absent from the BC view and a fake mutable loan is not,
          so giving one back would introduce a mutable loan into that view. In
          that case the bare value is written instead, leaving the BC view
          unchanged: `v_f` converts to exactly the hidden loan's own BC image. -/
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | virtualMutLoan : ∀ {π_l π_src : Path} {α₀ α : Lifetime}
       {α' : Option Lifetime} {v v_f v_src : Value}
       {τ_f : BC.Value} {τs : List BC.Value}
@@ -606,14 +607,14 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (LftDead Γ (some α) ∧ α' = none)) →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
-      subtypedValSequence D Δ Γ Α_l Ω.loanSet v (τ_f :: τs) v_f →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet S v (τ_f :: τs) v_f →
       EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →
       LftDead Γ α →
       EnvWrite Ω π (.fakeMutLoan none v) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
       borrow, so — exactly like `ReorgEnd-DeadMutableBorrow` — its retained
       lifetime may be dropped to `∅`. -/
@@ -621,14 +622,14 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
       EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v_c) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   /-- ReorgEnd-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
       LftDead Γ α →
       EnvWrite Ω π (.cyclicMutLoan vis ℓ none τ_f τs) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   /-- ReorgEnd-MutableBorrow-Cyclic: the loan sits *inside* its own borrow, so
       the borrowed value cannot be given back. The pair becomes cyclic instead;
       the future snapshots are consumed later, by `cyclicMutBorrow`. -/
@@ -647,7 +648,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       /- Store the rebuilt value's conversion; later conversion of the cyclic
          borrow observes this stored type, not the retained value itself. -/
       EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/
   | cyclicMutBorrow : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
@@ -663,16 +664,16 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
-      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet S v_c (τ_f :: τs) v_f →
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | resBorrowKeep : ∀ {π : Path} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f) →
       LftDead Γ β → LftLive Γ β₀ →
       EnvWrite Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ none τ_f) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | resBorrowActivate : ∀ {π_l π_b : Path} {res_l res_b vis vis' : Bool} {ℓ : LoanId}
       {α₀ α_b β₀ β'_l : Lifetime} {α_l β_b β_l : Option Lifetime}
       {τ_p_l τ_f_l τ_p_b τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
@@ -680,7 +681,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
       LftDead Γ (some α₀) → Path.Disjoint π_l π_b →
-      subtypedValSequence D Δ Γ ∅ Ω.loanSet v_c (τ_p_b :: τ_s_b) v_p →
+      subtypedValSequence D Δ Γ ∅ Ω.loanSet S v_c (τ_p_b :: τ_s_b) v_p →
       v_b = .mutBorrow ℓ β₀ β_b τ_f_b v_p →
       v'_b = (if res_b then
         .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b v_b
@@ -694,7 +695,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
           (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
       EnvWrite Ω π_l v''_l Ω₁ →
       EnvWrite Ω₁ π_b v'_b Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | resBorrowCyclic : ∀ {π_l : Path} {Pi_b : PathElems} {res_l res_b vis vis' : Bool} {ℓ : LoanId}
       {α₀ α_b β₀ β'_l : Lifetime} {α_l β_b β_l : Option Lifetime}
       {τ_p_l τ_f_l τ_p_b τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
@@ -715,17 +716,17 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         .activatedResLoan α_l τ_p_l v'_c.toBC β_l
           (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
       EnvWrite Ω π_l v''_l Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | cyclicResBorrow : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
       {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b τ_p : BC.Value}
       {τs τs' : List BC.Value} {v_c v_p : Value} {Ω₁ : Env},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β τ_f τs v_c) →
       EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_b τ_p τs') →
       Path.Disjoint π_l π_b →
-      subtypedValSequence D Δ Γ ∅ Ω.loanSet v_c (τ_p :: τs') v_p →
+      subtypedValSequence D Δ Γ ∅ Ω.loanSet S v_c (τ_p :: τs') v_p →
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β τ_f τs) Ω₁ →
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b v_p) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | cyclicResBorrowMutReturn : ∀ {π_l π_src : Path} {Pi_b : PathElems}
       {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime} {β_b β'_l : Option Lifetime}
       {τ_f τ_b τ_p : BC.Value} {τs τs' : List BC.Value}
@@ -734,74 +735,77 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Read v_c Pi_b (.cyclicResBorrow ℓ β₀ β_b τ_b τ_p τs') →
       LftDead Γ (some β₀) →
       Write v_c Pi_b (.deadMutBorrow none τ_b (latestFuture τ_p τs') none) v'_c →
-      subtypedValSequence D Δ Γ ∅ Ω.loanSet v'_c (τ_p :: τs') v_p →
+      subtypedValSequence D Δ Γ ∅ Ω.loanSet S v'_c (τ_p :: τs') v_p →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
-      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_p (τ_f :: τs) v_f →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet S v_p (τ_f :: τs) v_f →
       β'_l = (if LftDead Γ (some β_l) then none else some β_l) →
       v'_f = (if vis then .fakeMutLoan β'_l v_f else v_f) →
       EnvWrite Ω π_l v'_f Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | cyclicResBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.cyclicResBorrow ℓ β₀ β τ_f τ_p τs) →
       LftDead Γ β → LftLive Γ β₀ →
       EnvWrite Ω π (.cyclicResBorrow ℓ β₀ none τ_f τ_p τs) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | activatedResBorrow : ∀ {π : Path} {α α' β β' : Option Lifetime}
       {τ_p τ_f : BC.Value} {v_b : Value},
       EnvRead Ω π (.activatedResBorrow α τ_p β τ_f v_b) →
       α' = (if LftDead Γ α then none else α) →
       β' = (if LftDead Γ β then none else β) →
       EnvWrite Ω π (.activatedResBorrow α' τ_p β' τ_f v_b) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | resLoanKeep : ∀ {π : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
       EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) →
       LftDead Γ α → LftLive Γ α₀ →
       EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
   | activatedResLoan : ∀ {π : Path} {α α' β β' : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {v_l : Value},
       EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l) →
       α' = (if LftDead Γ α then none else α) →
       β' = (if LftDead Γ β then none else β) →
       EnvWrite Ω π (.activatedResLoan α' τ_p τ_c β' τ_f v_l) Ω' →
-      DirectReorgEnd D Δ Γ Ω Ω'
+      DirectReorgEnd D Δ Γ S Ω Ω'
 
 /-- Runtime lifetime cleanup in the supplied target context `Γ`.
 
     As for `Reorg` below, the reference states reflexivity and transitivity as
     rules of the judgement; here the judgement is the reflexive-transitive
     closure of the direct rules above. -/
-@[typst "jreorgend" [true, true, true, true, true]]
-def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+@[typst "jreorgend" [true, true, true, true, true, true]]
+def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (Ω Ω' : Env) : Prop :=
-  Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
+  Relation.ReflTransGen (DirectReorgEnd D Δ Γ S) Ω Ω'
 
 @[rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg",
-  typst "jreorg" [true, true, true, true, true, true]]
-inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
+  typst "jreorg" [true, true, true, true, true, true, true, true]]
+inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Ω : Env) (Γ' : LftCtx) (S' : SymbolFacts) (Ω' : Env) : Prop where
   /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
      the environment being left untouched. -/
   | equiv :
       BC.LftCtx.Le Γ Γ' →
       BC.LftCtx.Le Γ' Γ →
       Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       (hfresh : Γ.fresh α) →
       Γ' = Γ.addLive α →
       Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | addConstraint : ∀ {α β : Lifetime},
       (hα : LftLive Γ α) →
       (hβ : LftLive Γ β) →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
      collapses the single non-frozen lifetime `α` onto `β` and fixes every
      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
@@ -812,37 +816,45 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (hfixed : ∀ α' ≠ α, σ α' = α') →
       Γ' = BC.LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
       (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
       BC.LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | subtype :
       Γ' = Γ →
-      EnvSubtype D Δ Γ Ω Ω' →
+      EnvSubtype D Δ Γ S Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.EndableLifetimeCtx Γ Alpha →
       Endable D Δ (Γ.killSet Alpha) Ω →
       Γ' = Γ.killSet Alpha →
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe →
+      ReorgEnd D Δ (Γ.killSet Alpha) S Ω Ωe →
       Ωe.noLifetimeFor (Γ.killSet Alpha) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
       Ωe.ClosedCycles →
       Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | freshSymbolic : ∀ {s : SymbolId} {p : BC.Place} {π : Path}
-      {q : Option (SymbolId × Bool)} {v_lit : Literal},
+      {q : Option (SymbolId × Bool)} {v_lit : Literal}
+      {transparent : Bool} {lit : BC.Literal.Val},
       s ∉ Ω.symbols →
+      s ∉ SymbolFacts.dom S →
+      v_lit = ⟨transparent, lit⟩ →
       Place Γ Ω p .mut (.lit q v_lit) π →
       (q = none ∨ ∃ s₀, q = some (s₀, false)) →
       EnvWrite Ω π (.lit (some (s, true)) v_lit) Ω' →
       Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S.insert s lit →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
       {v : Value} {τ' : BC.Value} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
@@ -852,7 +864,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s true v τ') Ω' →
       Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
   | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
       {v : Value} {τ' : BC.Value} {vis transparent : Bool},
       Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
@@ -862,7 +875,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s false v τ') Ω' →
       Γ' = Γ →
-      DirectReorg D Δ Γ Ω Γ' Ω'
+      S' = S →
+      DirectReorg D Δ Γ S Ω Γ' S' Ω'
 
 /-- The full reorganization judgement.
 
@@ -871,12 +885,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     closure of the direct rules above, so those two have no constructor of their
     own and do not appear in the generated document. The two presentations are
     equivalent. -/
-@[typst "jreorg" [true, true, true, true, true, true]]
-def Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
+@[typst "jreorg" [true, true, true, true, true, true, true, true]]
+def Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
+    (Ω : Env) (Γ' : LftCtx) (S' : SymbolFacts) (Ω' : Env) : Prop :=
   Relation.ReflTransGen
-    (fun s t : LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2)
-    (Γ, Ω) (Γ', Ω')
+    (fun s t : LftCtx × SymbolFacts × Env =>
+      DirectReorg D Δ s.1 s.2.1 s.2.2 t.1 t.2.1 t.2.2)
+    (Γ, S, Ω) (Γ', S', Ω')
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.EndLifetimes.lit

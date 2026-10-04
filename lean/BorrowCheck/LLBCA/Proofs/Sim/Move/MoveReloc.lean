@@ -35,12 +35,12 @@ private theorem Values.AllValidLifetimes.set {Γ : LftCtx}
       | succ i =>
           exact ⟨hall.1, ih hall.2 (by simpa using hi)⟩
 
-theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet}
     {allowDead : Bool} {vs : List Value} {i : Nat} {v : Value}
-    (hwf : Values.WellFormed D Δ Γ Α vs allowDead)
+    (hwf : Values.WellFormed D Δ Γ S Α vs allowDead)
     (hi : i < vs.length)
-    (hv : v.WellFormed D Δ Γ Α allowDead) :
-    Values.WellFormed D Δ Γ Α (vs.set i v) allowDead := by
+    (hv : v.WellFormed D Δ Γ S Α allowDead) :
+    Values.WellFormed D Δ Γ S Α (vs.set i v) allowDead := by
   induction vs generalizing i with
   | nil => simp at hi
   | cons head tail ih =>
@@ -169,10 +169,10 @@ theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
     some index works, it preserves the ambient one. The mutable-borrow step
     resets the index to `∅`, which is below every index. -/
-theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet}
     {v r : Value} {P : PathElems}
-    (hwf : v.WellFormed D Δ Γ Α) (hread : MutRead v P r) :
-    r.WellFormed D Δ Γ Α := by
+    (hwf : v.WellFormed D Δ Γ S Α) (hread : MutRead v P r) :
+    r.WellFormed D Δ Γ S Α := by
   induction hread generalizing Α with
   | base _ hv => subst hv; exact hwf
   | derefBox hv _ _ ih =>
@@ -202,11 +202,11 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       exact ih (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
 
-theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Env.MutablePath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Ω : Env} {π : Path} {v : Value}
     (h : Env.MutablePath Ω π v)
-    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅)
-    (hr : EnvRead Ω π v) : v.WellFormed D Δ Γ ∅ := by
+    (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ S ∅)
+    (hr : EnvRead Ω π v) : v.WellFormed D Δ Γ S ∅ := by
   cases hr with
   | base hl hi =>
       obtain ⟨q, hq, hv⟩ := Option.map_eq_some_iff.mp hl
@@ -396,16 +396,16 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           exact adt_toBC_shape_set
       | _ => simp_all
 
-theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet}
     {w w' nt old : Value} {P : PathElems}
-    (hwf : w.WellFormed D Δ Γ Α)
+    (hwf : w.WellFormed D Δ Γ S Α)
     (hwrite : Write w P nt w')
     (hread : MutRead w P old)
-    (hnt : nt.WellFormed D Δ Γ ∅)
+    (hnt : nt.WellFormed D Δ Γ S ∅)
     (hshape : nt.toBC.shape = old.toBC.shape)
     (hnoBot : PathElem.bot ∉ P)
     (hpath : w.UnfoldedPath P) :
-    w'.WellFormed D Δ Γ Α := by
+    w'.WellFormed D Δ Γ S Α := by
   induction hwrite generalizing old Α with
   | ifThenElse hv hp ho hi ih =>
       subst hv; subst hp
@@ -567,10 +567,10 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
           obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
-          have hwf_f : υ_f.WellFormed D Δ Γ Α := by
+          have hwf_f : υ_f.WellFormed D Δ Γ S Α := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
-          have hwf' : υ'.WellFormed D Δ Γ Α :=
+          have hwf' : υ'.WellFormed D Δ Γ S Α :=
             ih hwf_f hreadInner hnt hshape
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
@@ -1641,15 +1641,15 @@ theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
     consequences of compatibility are used — equal shapes, so the enclosing
     value's layout obligations survive the write, and preservation of BC
     well-formedness. -/
-theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
     {v : Value} {i : Nat} {Pi : PathElems} {τ_v τ_h : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hto : v.toBC = τ_v)
     (hcompat : BC.Compat D τ_h τ_v)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ v) :
-    PathElem.bot ∉ Pi → WellFormedVal D Δ Γ v Ω' := by
+    PathElem.bot ∉ Pi → WellFormedVal D Δ Γ S v Ω' := by
   intro hnoBot
   cases hwr with
   | @base old out hlook hwrite hΩ =>
@@ -1669,20 +1669,20 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hwfOld : old.WellFormed D Δ Γ ∅ :=
+          have hwfOld : old.WellFormed D Δ Γ S ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes Γ :=
             hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfMoved : v.WellFormed D Δ Γ ∅ :=
+          have hwfMoved : v.WellFormed D Δ Γ S ∅ :=
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
             (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
               (hto ▸ hwfMoved.toBC)
-          have hwfOut : out.WellFormed D Δ Γ ∅ :=
+          have hwfOut : out.WellFormed D Δ Γ S ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by
                 rw [← hto] at hcompat
@@ -1725,6 +1725,14 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
               obtain ⟨π₁, hrel₁, hr₁⟩ :=
                 reloc_in_simple hlook hreadV hwrite (by simp) hr'
               exact hwf.conditionalAgreement hr₀ hr₁
+            symbolFacts := fun hr => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              exact hwf.symbolFacts hr₀
+            guardFacts := fun hr => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              exact hwf.guardFacts hr₀
           }
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
@@ -1732,7 +1740,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             · exact hwfMoved
             · -- `Value.WellFormed`'s trailing mode argument makes the motive
               -- no longer first-order inferable, so it is given explicitly.
-              exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
+              exact update_forall (P := fun w => w.WellFormed D Δ Γ S ∅)
                 hget hwf.bindingsWf hwfOut entry hmem
           · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
             obtain ⟨source_l, hrel_l, hloanSource⟩ :=

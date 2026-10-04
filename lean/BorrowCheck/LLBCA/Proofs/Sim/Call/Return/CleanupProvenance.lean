@@ -46,7 +46,7 @@ theorem resolve_reserved_var_frozen_of_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hd : π_l.Disjoint π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
-    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out)
+    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet S current (p :: ts_b) out)
     (hreturn : current.Frozen Γ₀ → out.Frozen Γ₀) :
     ∀ b ∈ Ω₂.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀ := by
@@ -74,11 +74,11 @@ theorem subtypedValSequence.frozen_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ₀ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {current : Value} {p : BC.Value} {ts : List BC.Value}
     (hto : current.toBC = p) (hviews : ∀ τ ∈ ts, τ = p) :
-    subtypedValSequence D Δ Γ Α Λ current (p :: ts) current ∧
+    subtypedValSequence D Δ Γ Α Λ S current (p :: ts) current ∧
       (current.Frozen Γ₀ → current.Frozen Γ₀) := by
   refine ⟨?_, fun hf => hf⟩
   have go : ∀ (views : List BC.Value) (Λ : Finset LoanId), (∀ τ ∈ views, current.toBC = τ) →
-      subtypedValSequence D Δ Γ Α Λ current views current := by
+      subtypedValSequence D Δ Γ Α Λ S current views current := by
     intro views
     induction views with
     | nil => intro Λ hv; rfl
@@ -105,7 +105,7 @@ theorem resolve_reserved_var_frozen_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b current) Ω₂)
     (hto : current.toBC = p) (hviews : ∀ τ ∈ ts_b, τ = p) :
-    DirectReorgEnd D Δ Γ Ω Ω₂ ∧
+    DirectReorgEnd D Δ Γ S Ω Ω₂ ∧
       (∀ b ∈ Ω₂.bindings, ∀ {P name payload},
         Read b.2 P (.var name payload) → payload.Frozen Γ₀) := by
   obtain ⟨hseq, hpres⟩ := subtypedValSequence.frozen_identity
@@ -124,7 +124,7 @@ theorem resolve_reserved_var_frozen_identity_exists {D : BC.DeclCtx} {Δ : TyVar
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hto : current.toBC = p) (hviews : ∀ τ ∈ ts_b, τ = p) :
-    ∃ Ω', DirectReorgEnd D Δ Γ Ω Ω' ∧
+    ∃ Ω', DirectReorgEnd D Δ Γ S Ω Ω' ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name payload},
         Read b.2 P (.var name payload) → payload.Frozen Γ₀) := by
   obtain ⟨Ω₁, hwl⟩ := hl.write_exists (new := .mutLoan vis ℓ β₀ β_l f_l ts_l)
@@ -145,12 +145,12 @@ theorem envRead_payload_frozen {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Valu
 from the preserved ReorgInvariant rather than assuming a typed trace. -/
 theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : SimpleReorgEnd (Γ.killSet Alpha) Ω Ω') :
-    Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
+    Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -168,13 +168,13 @@ theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 original opaque provenance, target invariants and no remaining dead anchors. -/
 theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω)
     (hnoShr : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hnoHard : Ω.AllNoHard (Γ.killSet Alpha))
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', SimpleReorgEnd (Γ.killSet Alpha) Ω Ω' ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧ Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -226,7 +226,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
 
 theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {P : Value → Prop}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload) :
     ∀ {π name payload}, EnvRead (Ω.endHardShrBorrows Γ) π (.var name payload) → P payload := by
   intro π name payload hr
@@ -261,11 +261,11 @@ absence of hard shared borrows, also retains original opaque payloads. -/
 theorem endHardShrBorrows_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω_r Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ReorgEnd D Δ (Γ.killSet Alpha) Ω (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
-      Env.ReorgInvariant D Δ Γ Alpha Ω_r (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
+    ReorgEnd D Δ (Γ.killSet Alpha) S Ω (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
+      Env.ReorgInvariant D Δ Γ S Alpha Ω_r (Ω.endHardShrBorrows (Γ.killSet Alpha)) ∧
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) ∧
       (∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by

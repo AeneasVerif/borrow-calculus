@@ -12,9 +12,9 @@ namespace BorrowCheck.LLBCA
 /-- Source containment and uniqueness localize the existing typed cyclic
     partner to the same complete binding. No reverse target guard is assumed. -/
 theorem Env.WellFormed.cyclicPairs_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {i : Nat} {v : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
+    (hwf : Env.WellFormed D Δ Γ S Ω) (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
   constructor
   · intro Pi vis ℓ α τ_f τs hr
@@ -79,11 +79,11 @@ private theorem pairs_reserved_envRead
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ S Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ S ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
-    Env.WellFormed D Δ Γ Ω' := by
+    Env.WellFormed D Δ Γ S Ω' := by
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -119,6 +119,15 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
       obtain ⟨child', he', hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
       exact hwf.conditionalAgreement ho ho'
+    symbolFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      rw [hrel.invert_back] at ho
+      exact hwf.symbolFacts ho
+    guardFacts := fun hr => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨child, he, hc⟩ := hrel.invert_back
+      rw [he] at ho
+      exact hwf.guardFacts ho
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
@@ -190,19 +199,19 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ S Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ S ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
-    Env.WellFormed D Δ Γ Ω' := by
+    Env.WellFormed D Δ Γ S Ω' := by
   exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/
 theorem CyclicPairs.update_bindings
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {i : Nat} {b : Binder} {v w : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
+    (hwf : Env.WellFormed D Δ Γ S Ω) (hc : Env.ClosedCycles Ω)
     (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :
     ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ p.2 := by
   intro p hmem

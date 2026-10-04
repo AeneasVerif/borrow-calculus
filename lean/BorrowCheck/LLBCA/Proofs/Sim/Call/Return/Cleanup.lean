@@ -53,10 +53,10 @@ theorem callee_names_nodup {f_d : BC.FunDecl} (h : f_d.WellFormed D) :
   exact h.2.2.2.1 p hp (he.trans (hxy.trans hy))
 
 theorem body_names
-    (hentry : EnvSubtype D Δ Γ
+    (hentry : EnvSubtype D Δ Γ S
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
-    (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
-      (.state r Γ' Ω')) :
+    (hbody : EvalBlock D Δ Γ S Ω_e n (BC.Block.subst σ f_d.body)
+      (.state r Γ' S' Ω')) :
     Ω'.toBC.bindings.map Prod.fst =
       ((f_d.inputs ++ f_d.locals).map Prod.fst).reverse ++ [BC.outVar] := by
   rw [names_of_scope ((scope_block hbody rfl).trans (scope_subtype hentry))]
@@ -151,19 +151,19 @@ lookups survive the output-only write/move image, so every exiting value is
 droppable. The invariant is still at the body's final context, not the caller's. -/
 theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
     (hf : f_d.WellFormed D)
-    (hentry : EnvSubtype D Δ Γ
+    (hentry : EnvSubtype D Δ Γ S
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
-    (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
-      (.state .return Γ_b Ω_b))
+    (hbody : EvalBlock D Δ Γ S Ω_e n (BC.Block.subst σ f_d.body)
+      (.state .return Γ_b S_b Ω_b))
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
-    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
-    (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
+    (hmove : EvalOp D Δ Γ_b S_b Ω_w (.move BC.outPlace) v_out Ω_r)
+    (hinv : Env.SimInvariant D Δ Γ_b S_b held Ω_r)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
     (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
-    Env.SimInvariant D Δ Γ_b held Ω_r.popFrame ∧
+    Env.SimInvariant D Δ Γ_b S_b held Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
     envScope Ω_r.popFrame = envScope Ω := by
@@ -175,7 +175,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
   have hnd' : (Ω_r.toBC.bindings.map Prod.fst).Nodup := by
     rw [hpostNames]
     exact hnd
-  have hw : ∀ p ∈ Ω_r.bindings, p.2.WellFormed D Δ Γ_b ∅ := by
+  have hw : ∀ p ∈ Ω_r.bindings, p.2.WellFormed D Δ Γ_b S_b ∅ := by
     intro p hp
     exact hinv.core.wellFormedAndLive.bindingsWf p (mem_consAnonList_of_mem hp)
   have hl : ∀ x ∈ Ω_r.toBC.bindings.map Prod.fst,
@@ -202,19 +202,19 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
 
 theorem return_frame_cleanup {f_d : BC.FunDecl}
     (hf : f_d.WellFormed D)
-    (hentry : EnvSubtype D Δ Γ
+    (hentry : EnvSubtype D Δ Γ S
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
-    (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
-      (.state .return Γ_b Ω_b))
+    (hbody : EvalBlock D Δ Γ S Ω_e n (BC.Block.subst σ f_d.body)
+      (.state .return Γ_b S_b Ω_b))
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
-    (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
-    (hinv : Env.SimInvariant D Δ Γ_b [] Ω_r)
+    (hmove : EvalOp D Δ Γ_b S_b Ω_w (.move BC.outPlace) v_out Ω_r)
+    (hinv : Env.SimInvariant D Δ Γ_b S_b [] Ω_r)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
     (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
-    Env.SimInvariant D Δ Γ_b [] Ω_r.popFrame ∧
+    Env.SimInvariant D Δ Γ_b S_b [] Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
     envScope Ω_r.popFrame = envScope Ω := by

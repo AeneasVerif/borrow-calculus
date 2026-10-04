@@ -17,7 +17,7 @@ private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem DirectSimpleEnd.lookup_varPayloads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω true) :
+    (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
       (Ω.lookup i) (Ω'.lookup i) := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
@@ -75,8 +75,8 @@ theorem DirectSimpleEnd.lookup_varPayloads
 theorem DirectSimpleEnd.cyclicResPairsUnderVar
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hs : DirectSimpleEnd Γ Ω Ω') (h : Ω.CyclicResPairsUnderVar)
-    (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hwf' : Env.WellFormed D Δ Γ Ω' true) : Ω'.CyclicResPairsUnderVar :=
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
+    (hwf' : Env.WellFormed D Δ Γ S Ω' true) : Ω'.CyclicResPairsUnderVar :=
   h.of_lookup_varPayloads hwf hwf' (hs.lookup_varPayloads hwf)
 
 theorem Env.CyclicResPairsUnderVar.reserved_resolution
@@ -85,16 +85,16 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out : Value}
     (h : Ω.CyclicResPairsUnderVar)
-    (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hwf₂ : Env.WellFormed D Δ Γ Ω₂ true)
+    (hwf : Env.WellFormed D Δ Γ S Ω true)
+    (hwf₂ : Env.WellFormed D Δ Γ S Ω₂ true)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
-    (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out)
+    (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet S current (p :: ts_b) out)
     (hto : out.toBC = latestFuture p ts_b)
-    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
+    (hlinks : SequenceLinks D Δ Γ S Ω.loanSet current out) :
     Ω₂.CyclicResPairsUnderVar := by
   by_cases hvar : PathElem.var ∈ π_l.projs
   · have hbvar := (h hl hb).mp hvar

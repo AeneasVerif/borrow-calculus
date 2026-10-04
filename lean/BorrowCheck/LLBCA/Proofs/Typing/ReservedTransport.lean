@@ -152,17 +152,17 @@ private theorem Values.reservedRecords_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           exact ReservedRecords.append (ReservedRecords.prefix_both (h 0 (by simp)) (.field offset))
             (ih (by simpa using hlen) (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi)) (offset + 1))
 
-theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
-    (h : Subtype D Δ Γ Α Λ v w) :
+    (h : Subtype D Δ Γ Α Λ S v w) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ =>
+    (motive_1 := fun _ _ _ v w _ =>
       List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
     (motive_2 := fun _ _ _ _ => True)
   case refl => intros; subst_vars; exact ReservedRecords.refl _
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ S₀ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ReservedRecords.trans ih₀ ih₁
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; exact .nil
@@ -170,25 +170,29 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intros; subst_vars
     apply ReservedRecords.prefix_both
     assumption
-  case ifThenElseElim =>
+  case ifThenElseElim | ifThenElseKnownElim =>
     intros; subst_vars
     apply ReservedRecords.prefix_left (e := .ifThenElse) (he := rfl)
     assumption
+  case ifThenElseKnownIntro =>
+    intros; subst_vars
+    apply ReservedRecords.prefix_right (e := .ifThenElse) (he := rfl)
+    assumption
   case resLoan =>
-    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
+    intro Α Λ S₀ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, hp⟩ (ReservedRecords.prefix_both ih .loan)
   case resBorrow =>
-    intro Α Λ source target res res' ℓ a₀ α α' b₀ β β' p f f' ts ts' hs ht ha hb hpre hseq hf hres
+    intro Α Λ S₀ source target res res' ℓ a₀ α α' b₀ β β' p f f' ts ts' hs ht ha hb hpre hseq hf hres
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, hf⟩ .nil
   case cyclicResLoan =>
-    intro Α Λ source target c vis vis' ℓ b₀ β β' f ts ts' hs ht hb hpre hseq hd
+    intro Α Λ S₀ source target c vis vis' ℓ b₀ β β' f ts ts' hs ht hb hpre hseq hd
     subst hs; subst ht
     exact .cons ⟨rfl, ReservedDescriptor.Rel.refl _⟩ (ReservedRecords.refl _)
   case cyclicResBorrow =>
-    intro Α Λ source target ℓ b₀ β β' f f' p ts ts' hs ht hb hpre hf hseq
+    intro Α Λ S₀ source target ℓ b₀ β β' f f' p ts ts' hs ht hb hpre hf hseq
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, hf⟩ .nil
   case mutBorrow =>
@@ -199,13 +203,13 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intros; subst_vars
     exact ReservedRecords.refl _
   case deadMutBorrow =>
-    intro Α Λ source target α β p p' c c' inner hs ht ha hp hc
+    intro Α Λ S₀ source target α β p p' c c' inner hs ht ha hp hc
     subst hs; subst ht
     cases inner with
     | none => exact .nil
     | some v => exact ReservedRecords.refl _
   case deadShrBorrow =>
-    intro Α Λ source target α β τ τ' inner hs ht ha htau
+    intro Α Λ S₀ source target α β τ τ' inner hs ht ha htau
     subst hs; subst ht
     cases inner with
     | none => exact .nil
@@ -248,7 +252,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     apply ReservedRecords.prefix_left (e := .loan) (he := rfl)
     assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target c a₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
+    intro Α Λ S₀ source target c a₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
     subst hs
     have hchain : ∀ i (hi : i ≤ (f :: ts).length),
         List.Forall₂ (ReservedRecord.Rel D Δ Γ)
@@ -265,10 +269,10 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | box | bot | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow | ifThenElse => intros; trivial
 
-theorem Subtype.cyclicResLoan_current_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.cyclicResLoan_current_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vis vis' : Bool} {ℓ ℓ' : LoanId}
     {b₀ β b'₀ β' : Lifetime} {f f' : BC.Value} {ts ts' : List BC.Value} {c c' : Value}
-    (h : Subtype D Δ Γ Α Λ (.cyclicResLoan vis ℓ b₀ β f ts c)
+    (h : Subtype D Δ Γ Α Λ S (.cyclicResLoan vis ℓ b₀ β f ts c)
       (.cyclicResLoan vis' ℓ' b'₀ β' f' ts' c')) : c = c' := by
   have hr := h.reservedRecords
   cases hr with
@@ -652,17 +656,17 @@ theorem Value.reservedRecords_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (List.getElem_mem hi₁)
   exact ⟨_, target, _, hr₁, hd₁, hp.2, hp.1⟩
 
-theorem Subtype.reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w node : Value} {P : PathElems}
-    {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ v w)
+    {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ S v w)
     (hr : Read w P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q source d₀, Read v Q source ∧ source.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.Rel D Δ Γ d₀ d ∧ Q.borrowTrace = P.borrowTrace :=
   Value.reservedRecords_origin h.reservedRecords hr hd
 
-theorem Subtype.reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w node : Value} {P : PathElems}
-    {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ v w)
+    {d : ReservedDescriptor} (h : Subtype D Δ Γ Α Λ S v w)
     (hr : Read v P node) (hd : node.reservedDescriptor = some d) :
     ∃ Q target d₁, Read w Q target ∧ target.reservedDescriptor = some d₁ ∧
       ReservedDescriptor.Rel D Δ Γ d d₁ ∧ P.borrowTrace = Q.borrowTrace :=

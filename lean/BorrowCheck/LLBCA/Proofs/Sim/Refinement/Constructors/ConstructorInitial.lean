@@ -579,6 +579,63 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.unfold_constructor_of_subtype
     (fun j hj => hcargs.get hj (by simpa only [hcargs.length_eq] using hj)) hs.length_eq
     (fun k hk => hs.get hk (by simpa only [hs.length_eq] using hk))
 
+/-- Resolved field transport: a resolved folded comparison unfolds to the
+    resolved comparison of the selected constructors. Resolution keeps the
+    constructor argument layout, so both ends are bridged by the layout-aware
+    field instantiation `SymbolFacts.fieldTypes_resolve_subtypes`. -/
+theorem ResolvedSharedSubtype.unfold_constructor
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
+    (h : ResolvedSharedSubtype D Δ Γ S (.adt T αs τs) (.adt T αs' τs'))
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
+    (hc : c < T_d.constructors.length) (hw : (BC.Value.adt T αs τs).WellFormed D Δ)
+    (hw' : (BC.Value.adt T αs' τs').WellFormed D Δ) :
+    ResolvedSharedSubtype D Δ Γ S
+      (.cons T c τs (T_d.fieldTypes c αs τs))
+      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+  have hwR : (BC.Value.adt T αs (τs.map S.resolve)).WellFormed D Δ := by
+    simpa only [SymbolFacts.resolve] using S.wellFormed_resolve hD hw
+  have hraw : BC.SharedSubtype D Δ Γ (.adt T αs (τs.map S.resolve))
+      (.adt T αs' (τs'.map S.resolve)) := by
+    simpa only [ResolvedSharedSubtype, SymbolFacts.resolve] using h
+  have hunfold := BC.SharedSubtype.unfold_constructor_of_subtype hraw hD hT hc hwR
+  have hargs := (BC.Value.WellFormed.adt_iff.mp hw).2
+  have hargs' := (BC.Value.WellFormed.adt_iff.mp hw').2
+  unfold ResolvedSharedSubtype
+  simp only [SymbolFacts.resolve]
+  have hleft : BC.SharedSubtype D Δ Γ
+      (.cons T c τs ((T_d.fieldTypes c αs τs).map S.resolve))
+      (.cons T c (τs.map S.resolve) (T_d.fieldTypes c αs (τs.map S.resolve))) := by
+    refine .cons rfl rfl (by simp only [List.length_map]) ?_
+      (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_
+    · intro j hj
+      simp only [List.getElem_map]
+      exact S.compat_resolve (hargs _ (List.getElem_mem hj))
+    · intro k hk
+      simp only [List.length_map] at hk
+      have hfield := BC.TypeDecl.fieldTypes_wellFormed hD hT hw k hk
+      have hbridge := (SymbolFacts.fieldTypes_resolve_subtypes hD S hT hw hc k hk Γ ∅).1
+      simpa only [List.getElem_map] using
+        hbridge.toShared hD (S.wellFormed_resolve hD hfield)
+  have hright : BC.SharedSubtype D Δ Γ
+      (.cons T c (τs'.map S.resolve) (T_d.fieldTypes c αs' (τs'.map S.resolve)))
+      (.cons T c τs' ((T_d.fieldTypes c αs' τs').map S.resolve)) := by
+    refine .cons rfl rfl (by simp only [List.length_map]) ?_
+      (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_
+    · intro j hj
+      simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      exact (S.compat_resolve (hargs' _ (List.getElem_mem hj))).symm
+    · intro k hk
+      have hk' : k < (T_d.fieldTypes c αs' τs').length := by
+        simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
+      have hfield := BC.TypeDecl.fieldTypes_wellFormed hD hT hw' k hk'
+      have hbridge := (SymbolFacts.fieldTypes_resolve_subtypes hD S hT hw' hc k hk' Γ ∅).2
+      have hfield' := (hbridge.wellFormed_iff hD).mpr (S.wellFormed_resolve hD hfield)
+      simpa only [List.getElem_map] using hbridge.toShared hD hfield'
+  exact .transRule hleft (.transRule hunfold hright)
+
 theorem _root_.BorrowCheck.BC.SharedSubtype.reserved_future_adt_not_constructor
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α β : Option Lifetime} {p c : BC.Value} {T : String} {Td : BC.TypeDecl}
@@ -879,13 +936,13 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 theorem SharedSubtypeVT.adt_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.adt T αs' τs'))
+    (h : SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) (.adt T αs' τs'))
     (hT : D.HasTypeDecl T T_d) :
-    SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
+    SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs)
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   cases h with
   | resLoanDeadRight ht => cases ht
@@ -905,13 +962,14 @@ theorem SharedSubtypeVT.adt_constructor
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_cons_index
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {T U : String} {c n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs τs' μs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
+    (h : SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs)
       (.cons U n τs' μs)) : n = c := by
   cases h with
   | resLoanDeadRight ht => cases ht
@@ -928,14 +986,15 @@ private theorem SharedSubtypeVT.adt_cons_index
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_mutLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {T : String} {c : Nat} {cons : Bool} {α : Option Lifetime} {σ : BC.Value}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.mutLoan α σ)) :
-    SharedSubtypeVT D Δ (Γ.kill α) (.adt T c cons αs τs vs) σ := by
+    (h : SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) (.mutLoan α σ)) :
+    SharedSubtypeVT D Δ (Γ.kill α) S (.adt T c cons αs τs vs) σ := by
   cases h with
   | resLoanDeadRight ht => cases ht
   | resBorrowDeadRight ht => cases ht
@@ -948,14 +1007,15 @@ private theorem SharedSubtypeVT.adt_mutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_shrLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {T : String} {c : Nat} {cons : Bool} {α : Option Lifetime} {σ : BC.Value}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.shrLoan α σ)) :
-    SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ := by
+    (h : SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) (.shrLoan α σ)) :
+    SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) σ := by
   cases h with
   | resLoanDeadRight ht => cases ht
   | resBorrowDeadRight ht => cases ht
@@ -968,7 +1028,8 @@ private theorem SharedSubtypeVT.adt_shrLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+  | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse => simp_all only [reduceCtorEq]
 
 /-- Pull a selected constructor back into any supported initial view of an
     actual ADT. The witness retains its own header arguments and loan wrappers.
@@ -976,17 +1037,17 @@ private theorem SharedSubtypeVT.adt_shrLoan
     conclusions; neither a common view nor constructor-index agreement is
     assumed. -/
 theorem SharedSubtypeVT.constructor_initial
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value}
     {vs : List Value} {σ : BC.Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length) (hw : σ.WellFormed D Δ.toBC)
-    (hv : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ)
+    (hv : SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) σ)
     (hs : BC.SharedSubtype D Δ.toBC Γ σ (.adt T αs' τs')) :
     ∃ η : BC.Value,
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) η ∧
+      SharedSubtypeVT D Δ Γ S (.adt T c cons αs τs vs) η ∧
       BC.SharedSubtype D Δ.toBC Γ η σ ∧
       BC.SharedSubtype D Δ.toBC Γ η
         (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
@@ -1025,7 +1086,8 @@ theorem SharedSubtypeVT.constructor_initial
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
       | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
-      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim =>
+      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | ifThenElseElim
+      | ifThenElseKnownElim | ifThenElseKnownIntroTrue | ifThenElseKnownIntroFalse =>
           simp_all only [reduceCtorEq]
   | adt U bs us =>
       have hshape := hs.toShape

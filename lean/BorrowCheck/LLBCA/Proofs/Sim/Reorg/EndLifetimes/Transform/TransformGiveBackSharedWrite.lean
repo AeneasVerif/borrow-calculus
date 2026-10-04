@@ -10,13 +10,13 @@ namespace BorrowCheck.LLBCA
 private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
-    (hsourceWf : (Value.box source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.box target).WellFormed D Δ Γ Α true) :
+    (h : Value.SharedTransform D Δ Γ S source target)
+    (hsourceWf : (Value.box source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.box target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.box source) τ →
-      SharedSubtypeVT D Δ Γ' (.box target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.box source) τ →
+      SharedSubtypeVT D Δ Γ' S (.box target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.box source) σ →
@@ -36,7 +36,7 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -47,6 +47,12 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -97,13 +103,13 @@ termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target) (name : String)
-    (htargetWf : (Value.var name target).WellFormed D Δ Γ Α true)
-    (hsourceWf : (Value.var name source).WellFormed D Δ Γ Α true) :
+    (h : Value.SharedTransform D Δ Γ S source target) (name : String)
+    (htargetWf : (Value.var name target).WellFormed D Δ Γ S Α true)
+    (hsourceWf : (Value.var name source).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.var name source) τ →
-      SharedSubtypeVT D Δ Γ' (.var name target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.var name source) τ →
+      SharedSubtypeVT D Δ Γ' S (.var name target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.var name source) σ →
@@ -122,7 +128,7 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -133,6 +139,12 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -183,10 +195,10 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.var {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target) (name : String)
-    (hsourceWf : (Value.var name source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.var name target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+    (h : Value.SharedTransform D Δ Γ S source target) (name : String)
+    (hsourceWf : (Value.var name source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.var name target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.var name source) (.var name target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
@@ -223,10 +235,10 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
 theorem Value.SharedTransform.box {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
-    (hsourceWf : (Value.box source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.box target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ (.box source) (.box target) := {
+    (h : Value.SharedTransform D Δ Γ S source target)
+    (hsourceWf : (Value.box source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.box target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S (.box source) (.box target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by
@@ -269,14 +281,14 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
 private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime)
-    (hsourceWf : (Value.fakeMutLoan α source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.fakeMutLoan α target).WellFormed D Δ Γ Α true) :
+    (hsourceWf : (Value.fakeMutLoan α source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.fakeMutLoan α target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.fakeMutLoan α source) τ →
-      SharedSubtypeVT D Δ Γ' (.fakeMutLoan α target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.fakeMutLoan α source) τ →
+      SharedSubtypeVT D Δ Γ' S (.fakeMutLoan α target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.fakeMutLoan α source) σ →
@@ -295,7 +307,7 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -306,6 +318,12 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -361,11 +379,11 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime)
-    (hsourceWf : (Value.fakeMutLoan α source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.fakeMutLoan α target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+    (hsourceWf : (Value.fakeMutLoan α source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.fakeMutLoan α target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.fakeMutLoan α source) (.fakeMutLoan α target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
@@ -407,15 +425,15 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime) (τ_p τ_c : BC.Value)
     (htargetWf :
-      (Value.deadMutBorrow α τ_p τ_c (some target)).WellFormed D Δ Γ Α true) :
+      (Value.deadMutBorrow α τ_p τ_c (some target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.deadMutBorrow α τ_p τ_c (some source)) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.deadMutBorrow α τ_p τ_c (some target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -425,7 +443,7 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -436,14 +454,20 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.deadMutBorrow_sharedView α τ_p τ_c htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.deadMutBorrow_sharedView α τ_p τ_c htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.deadMutBorrow_sharedView α τ_p τ_c htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
   | var hv hτ hcontains => cases hv
-  | deadMutBorrow hsource hτ hle hp hc =>
+  | deadMutBorrow hsource hτ hle hp hc hw =>
       injection hsource
       subst_vars
-      exact .deadMutBorrow rfl rfl hle hp hc
+      exact .deadMutBorrow rfl rfl hle hp hc hw
   | deadMutBorrowSkip hsource hinner =>
       rename_i α' τ'_p τ'_c source'
       injection hsource with hα hτp hτc hsome
@@ -490,13 +514,13 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime) (τ_p τ_c : BC.Value)
     (hsourceWf :
-      (Value.deadMutBorrow α τ_p τ_c (some source)).WellFormed D Δ Γ Α true)
+      (Value.deadMutBorrow α τ_p τ_c (some source)).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.deadMutBorrow α τ_p τ_c (some target)).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.deadMutBorrow α τ_p τ_c (some target)).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.deadMutBorrow α τ_p τ_c (some source))
       (.deadMutBorrow α τ_p τ_c (some target)) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -549,14 +573,14 @@ theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
     literally a shared view of the target. -/
 private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ β τ_p τ_c source) τ →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ β τ_p τ_c target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.cyclicMutBorrow ℓ β τ_p τ_c source) τ →
+      SharedSubtypeVT D Δ Γ' S (.cyclicMutBorrow ℓ β τ_p τ_c target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (.cyclicMutBorrow ℓ β τ_p τ_c source) σ →
@@ -565,7 +589,7 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -576,14 +600,20 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
   | var hv hτ hcontains => cases hv
-  | cyclicMutBorrow hsource hτ hle hp hc =>
+  | cyclicMutBorrow hsource hτ hle hp hc hw =>
       injection hsource
       subst_vars
-      exact .cyclicMutBorrow rfl rfl hle hp hc
+      exact .cyclicMutBorrow rfl rfl hle hp hc hw
   | bot hτ hcompat => exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
@@ -623,13 +653,13 @@ termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value)
     (hsourceWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c source).WellFormed D Δ Γ Α true)
+      (Value.cyclicMutBorrow ℓ β τ_p τ_c source).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.cyclicMutBorrow ℓ β τ_p τ_c source)
       (.cyclicMutBorrow ℓ β τ_p τ_c target) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -669,14 +699,14 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime) (τ_b : BC.Value)
     (htargetWf :
-      (Value.deadShrBorrow α τ_b (some target)).WellFormed D Δ Γ Α true) :
+      (Value.deadShrBorrow α τ_b (some target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.deadShrBorrow α τ_b (some source)) τ →
-      SharedSubtypeVT D Δ Γ' (.deadShrBorrow α τ_b (some target)) τ := by
+      SharedSubtypeVT D Δ Γ' S (.deadShrBorrow α τ_b (some source)) τ →
+      SharedSubtypeVT D Δ Γ' S (.deadShrBorrow α τ_b (some target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (.deadShrBorrow α τ_b (some source)) σ →
@@ -685,7 +715,7 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -696,14 +726,20 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.deadShrBorrow_sharedView α τ_b htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.deadShrBorrow_sharedView α τ_b htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.deadShrBorrow_sharedView α τ_b htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
   | var hv hτ hcontains => cases hv
-  | deadShrBorrow hsource hτ hle hshared =>
+  | deadShrBorrow hsource hτ hle hshared hw =>
       injection hsource
       subst_vars
-      exact .deadShrBorrow rfl rfl hle hshared
+      exact .deadShrBorrow rfl rfl hle hshared hw
   | deadShrBorrowSkip hsource hinner =>
       rename_i α' τ' source'
       injection hsource with hα hτ hsome
@@ -749,13 +785,13 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.deadShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α : Option Lifetime) (τ_b : BC.Value)
     (hsourceWf :
-      (Value.deadShrBorrow α τ_b (some source)).WellFormed D Δ Γ Α true)
+      (Value.deadShrBorrow α τ_b (some source)).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.deadShrBorrow α τ_b (some target)).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.deadShrBorrow α τ_b (some target)).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.deadShrBorrow α τ_b (some source))
       (.deadShrBorrow α τ_b (some target)) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -803,15 +839,15 @@ theorem Value.SharedTransform.deadShrBorrow {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value)
     (htargetWf :
-      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed D Δ Γ Α true) :
+      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.virtualMutLoan α₀ α source τ_f τs) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S
         (.virtualMutLoan α₀ α target τ_f τs) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -821,7 +857,7 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -832,14 +868,20 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
   | var hv hτ hcontains => cases hv
-  | virtualMutLoan hsource hle hmem hshared =>
+  | virtualMutLoan hsource hle hmem hshared hw =>
       injection hsource
       subst_vars
-      exact .virtualMutLoan rfl hle hmem hshared
+      exact .virtualMutLoan rfl hle hmem hshared hw
   | cyclicMutBorrow hsource hcycT hcycLe hcycP hcycS => cases hsource
   | cyclicMutLoan hsource hcycMem hcycShared => cases hsource
   | virtualMutLoanSkip hsource hinner =>
@@ -881,13 +923,13 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α true)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.virtualMutLoan α₀ α source τ_f τs)
       (.virtualMutLoan α₀ α target τ_f τs) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -931,11 +973,11 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target) (τ_b : BC.Value) :
+    (h : Value.SharedTransform D Δ Γ S source target) (τ_b : BC.Value) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.bot (some source) τ_b) τ →
-      SharedSubtypeVT D Δ Γ' (.bot (some target) τ_b) τ := by
+      SharedSubtypeVT D Δ Γ' S (.bot (some source) τ_b) τ →
+      SharedSubtypeVT D Δ Γ' S (.bot (some target) τ_b) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (.bot (some source) τ_b) σ →
@@ -944,7 +986,7 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -955,6 +997,12 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.bot_sharedView τ_b hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.bot_sharedView τ_b hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1007,10 +1055,10 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.bot {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target) (τ : BC.Value)
-    (hsourceWf : (Value.bot (some source) τ).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.bot (some target) τ).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+    (h : Value.SharedTransform D Δ Γ S source target) (τ : BC.Value)
+    (hsourceWf : (Value.bot (some source) τ).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.bot (some target) τ).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.bot (some source) τ) (.bot (some target) τ) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
@@ -1058,17 +1106,17 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
 private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ Α true)
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ Α true) :
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.mutBorrow ℓ α₀ α τ_p source) τ →
-      SharedSubtypeVT D Δ Γ' (.mutBorrow ℓ α₀ α τ_p target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.mutBorrow ℓ α₀ α τ_p source) τ →
+      SharedSubtypeVT D Δ Γ' S (.mutBorrow ℓ α₀ α τ_p target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (.mutBorrow ℓ α₀ α τ_p source) σ →
@@ -1088,7 +1136,7 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1099,6 +1147,12 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1146,14 +1200,14 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ Α true)
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.mutBorrow ℓ α₀ α τ_p source)
       (.mutBorrow ℓ α₀ α τ_p target) := {
   sourceWf := ⟨Α, hsourceWf⟩
@@ -1204,14 +1258,14 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
 private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ Α true) :
+    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
+      SharedSubtypeVT D Δ Γ' S (.shrLoan vis ℓ α source) τ →
+      SharedSubtypeVT D Δ Γ' S (.shrLoan vis ℓ α target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (.shrLoan vis ℓ α source) σ →
@@ -1233,7 +1287,7 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1244,6 +1298,12 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1294,11 +1354,11 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.shrLoan vis ℓ α source) (.shrLoan vis ℓ α target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
@@ -1344,7 +1404,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
 private theorem Value.SharedTransform.tuple_shape {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
     {vs : List Value} {i : Nat}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (hlookup : vs[i]? = some source) :
     (Value.tuple (vs.set i target)).toBC.shape =
       (Value.tuple vs).toBC.shape := by
@@ -1368,15 +1428,15 @@ private theorem Value.SharedTransform.tuple_shape {Δ : TyVarCtx}
 private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     {vs : List Value} {i : Nat}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (hlookup : vs[i]? = some source)
     (hD : D.WellFormed)
-    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
-      SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
+      SharedSubtypeVT D Δ Γ' S (.tuple vs) τ →
+      SharedSubtypeVT D Δ Γ' S (.tuple (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -1396,7 +1456,7 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1407,6 +1467,12 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1465,12 +1531,12 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (hlookup : vs[i]? = some source)
-    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ Α true)
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+      (Value.tuple (vs.set i target)).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.tuple vs) (.tuple (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -1558,18 +1624,18 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
     {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (hlookup : vs[i]? = some source)
     (hD : D.WellFormed)
     (hsourceWf :
-      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ Α true)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
       (Value.adt T n? cons αs τs
-        (vs.set i target)).WellFormed D Δ Γ Α true) :
+        (vs.set i target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVT D Δ Γ' S (.adt T n? cons αs τs vs) τ →
+      SharedSubtypeVT D Δ Γ' S
         (.adt T n? cons αs τs (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
@@ -1593,7 +1659,7 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       (hadtShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1604,6 +1670,12 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroTrue rfl hg (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ hg hinner hcmp hw =>
+      subst hτ
+      exact .ifThenElseKnownIntroFalse rfl hg (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1677,14 +1749,14 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.SharedTransform D Δ Γ source target)
+    (h : Value.SharedTransform D Δ Γ S source target)
     (hlookup : vs[i]? = some source)
     (hsourceWf :
-      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ Α true)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
       (Value.adt T n? cons αs τs
-        (vs.set i target)).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ
+        (vs.set i target)).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S
       (.adt T n? cons αs τs vs)
       (.adt T n? cons αs τs (vs.set i target)) := by
   have hi : i < vs.length :=
@@ -1759,7 +1831,7 @@ private theorem Value.SharedTransform.tuples_shape {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
-      Value.SharedTransform D Δ Γ vs[i] vs'[i]) :
+      Value.SharedTransform D Δ Γ S vs[i] vs'[i]) :
     (Value.tuple vs').toBC.shape =
       (Value.tuple vs).toBC.shape := by
   simp only [Value.toBC, BC.Value.shape, List.map_map,
@@ -1775,14 +1847,14 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
-      Value.SharedTransform D Δ Γ vs[i] vs'[i])
+      Value.SharedTransform D Δ Γ S vs[i] vs'[i])
     (hD : D.WellFormed)
-    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.tuple vs').WellFormed D Δ Γ Α true) :
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.tuple vs').WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
-      SharedSubtypeVT D Δ Γ' (.tuple vs') τ := by
+      SharedSubtypeVT D Δ Γ' S (.tuple vs) τ →
+      SharedSubtypeVT D Δ Γ' S (.tuple vs') τ := by
   intro Γ' τ hΓΓ' hview
   have htupleShape :=
     Value.SharedTransform.tuples_shape hlen hcomponents
@@ -1799,7 +1871,7 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1812,6 +1884,14 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resBorrowDeadRight rfl
         (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroTrue rfl hg
+        (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroFalse rfl hg
+        (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1865,10 +1945,10 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
-      Value.SharedTransform D Δ Γ vs[i] vs'[i])
-    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ Α true)
-    (htargetWf : (Value.tuple vs').WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ (.tuple vs) (.tuple vs') := {
+      Value.SharedTransform D Δ Γ S vs[i] vs'[i])
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ S Α true)
+    (htargetWf : (Value.tuple vs').WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S (.tuple vs) (.tuple vs') := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := Value.SharedTransform.tuples_shape hlen hcomponents
@@ -1940,16 +2020,16 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
     {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
-      Value.SharedTransform D Δ Γ vs[i] vs'[i])
+      Value.SharedTransform D Δ Γ S vs[i] vs'[i])
     (hD : D.WellFormed)
     (hsourceWf :
-      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ Α true)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ Α true) :
+      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs') τ := by
+      SharedSubtypeVT D Δ Γ' S (.adt T n? cons αs τs vs) τ →
+      SharedSubtypeVT D Δ Γ' S (.adt T n? cons αs τs vs') τ := by
   intro Γ' τ hΓΓ' hview
   have htupleShape :
       (Value.adt T n? cons αs τs vs').toBC.shape =
@@ -1968,7 +2048,7 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | ifThenElseElim hv => cases hv
+  | ifThenElseFalse hv | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1981,6 +2061,14 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resBorrowDeadRight rfl
         (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
+  | ifThenElseKnownIntroTrue hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroTrue rfl hg
+        (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroFalse rfl hg
+        (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hinner) hcmp hw
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -2044,12 +2132,12 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
-      Value.SharedTransform D Δ Γ vs[i] vs'[i])
+      Value.SharedTransform D Δ Γ S vs[i] vs'[i])
     (hsourceWf :
-      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ Α true)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ (.adt T n? cons αs τs vs) (.adt T n? cons αs τs vs') := {
+      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S (.adt T n? cons αs τs vs) (.adt T n? cons αs τs vs') := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := Value.SharedTransform.adts_shape
@@ -2102,7 +2190,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.ifThenElse_shape {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
-    (h : Value.SharedTransform D Δ Γ source target) (s : SymbolId) (b : Bool)
+    (h : Value.SharedTransform D Δ Γ S source target) (s : SymbolId) (b : Bool)
     (other : BC.Value) :
     (Value.ifThenElse s b target other).toBC.shape =
       (Value.ifThenElse s b source other).toBC.shape := by
@@ -2112,13 +2200,13 @@ private theorem Value.SharedTransform.ifThenElse_shape {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (hD : D.WellFormed) (h : Value.SharedTransform D Δ Γ source target)
+    (hD : D.WellFormed) (h : Value.SharedTransform D Δ Γ S source target)
     (s : SymbolId) (b : Bool) (other : BC.Value)
-    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ Α true)
-    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ Α true) :
+    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ S Α true)
+    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value}, BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.ifThenElse s b source other) τ →
-      SharedSubtypeVT D Δ Γ' (.ifThenElse s b target other) τ := by
+      SharedSubtypeVT D Δ Γ' S (.ifThenElse s b source other) τ →
+      SharedSubtypeVT D Δ Γ' S (.ifThenElse s b target other) τ := by
   intro Γ' τ hΓ hview
   have compat : ∀ {σ}, CompatType D (.ifThenElse s b source other) σ →
       CompatType D (.ifThenElse s b target other) σ := by
@@ -2126,15 +2214,18 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape ht.toBC (hc.wellFormed_target hD hs)
       ((h.ifThenElse_shape s b other).trans hc.toShape)
   cases hview with
-  | ifThenElseTrue hv hτ hi ho =>
+  | ifThenElseTrue hv hτ hi ho hw =>
       cases hv
-      exact .ifThenElseTrue rfl hτ (h.sharedView hΓ hi) ho
-  | ifThenElseFalse hv hτ ho hi =>
+      exact .ifThenElseTrue rfl hτ (h.sharedView hΓ hi) ho hw
+  | ifThenElseFalse hv hτ ho hi hw =>
       cases hv
-      exact .ifThenElseFalse rfl hτ ho (h.sharedView hΓ hi)
+      exact .ifThenElseFalse rfl hτ ho (h.sharedView hΓ hi) hw
   | ifThenElseElim hv hi ho =>
       cases hv
       exact .ifThenElseElim rfl (h.sharedView hΓ hi) ho
+  | ifThenElseKnownElim hv hg hi =>
+      cases hv
+      exact .ifThenElseKnownElim rfl hg (h.sharedView hΓ hi)
   | bot hτ hc => exact .bot hτ (compat hc)
   | mutBorrowDeadRight hτ hd hc => exact .mutBorrowDeadRight hτ hd (compat hc)
   | shrBorrowDeadRight hτ hd hc => exact .shrBorrowDeadRight hτ hd (compat hc)
@@ -2155,6 +2246,14 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
       subst hτ
       exact .resBorrowDeadRight rfl
         (h.ifThenElse_sharedView hD s b other hs ht hΓ hi)
+  | ifThenElseKnownIntroTrue hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroTrue rfl hg
+        (h.ifThenElse_sharedView hD s b other hs ht hΓ hinner) hcmp hw
+  | ifThenElseKnownIntroFalse hτ' hg hinner hcmp hw =>
+      subst hτ'
+      exact .ifThenElseKnownIntroFalse rfl hg
+        (h.ifThenElse_sharedView hD s b other hs ht hΓ hinner) hcmp hw
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | deadMutBorrowSkip hv | deadShrBorrowSkip hv | virtualMutLoanSkip hv
@@ -2167,11 +2266,11 @@ termination_by Γ' τ _ _ => sizeOf τ
 /-- Conditional congruence preserves the header/alternative and introduces no place step. -/
 theorem Value.SharedTransform.ifThenElse {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    (hD : D.WellFormed) (h : Value.SharedTransform D Δ Γ source target)
+    (hD : D.WellFormed) (h : Value.SharedTransform D Δ Γ S source target)
     (s : SymbolId) (b : Bool) (other : BC.Value)
-    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ Α true)
-    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ Α true) :
-    Value.SharedTransform D Δ Γ (.ifThenElse s b source other) (.ifThenElse s b target other) := {
+    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ S Α true)
+    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ S Α true) :
+    Value.SharedTransform D Δ Γ S (.ifThenElse s b source other) (.ifThenElse s b target other) := {
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
   shape := h.ifThenElse_shape s b other
@@ -2198,12 +2297,12 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
-    (hsourceWf : source.WellFormed D Δ Γ Α true)
-    (htargetWf : target.WellFormed D Δ Γ Α true)
+    (hsourceWf : source.WellFormed D Δ Γ S Α true)
+    (htargetWf : target.WellFormed D Δ Γ S Α true)
     (hread : Read source P old)
     (hwrite : Write source P new target)
-    (hlocal : Value.SharedTransform D Δ Γ old new) :
-    Value.SharedTransform D Δ Γ source target := by
+    (hlocal : Value.SharedTransform D Δ Γ S old new) :
+    Value.SharedTransform D Δ Γ S source target := by
   revert hsourceWf htargetWf hread hlocal
   induction hwrite generalizing old Α with
   | @ifThenElse source new target inner out s b other P Q hs hp ht hw ih =>
@@ -2402,7 +2501,7 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
             Values.WellFormed.get hsourceWf index hi
           rw [hget] at hsourceComponentWf
           have htargetComponentWf :
-              componentTarget.WellFormed D Δ Γ Α true := by
+              componentTarget.WellFormed D Δ Γ S Α true := by
             have hwf := Values.WellFormed.get htargetWf index (by
               simpa using hi)
             simpa [List.getElem_set, hi] using hwf
@@ -2434,7 +2533,7 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
             Values.WellFormed.get hsourceWf.2.1 index hi
           rw [hget] at hsourceComponentWf
           have htargetComponentWf :
-              componentTarget.WellFormed D Δ Γ Α true := by
+              componentTarget.WellFormed D Δ Γ S Α true := by
             have hwf := Values.WellFormed.get htargetWf.2.1 index (by
               simpa using hi)
             simpa [List.getElem_set, hi] using hwf

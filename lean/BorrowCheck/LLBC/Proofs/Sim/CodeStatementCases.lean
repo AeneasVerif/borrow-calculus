@@ -41,7 +41,7 @@ theorem abort_case (he : s = .abort) (ho : o = .abort) :
   subst sl
   exact ⟨.abort, .abort rfl rfl, .abort rfl rfl, trivial⟩
 
-theorem nop_case (he : s = .nop) (ho : o = .state .unit Γ Ω) :
+theorem nop_case (he : s = .nop) (ho : o = .state .unit Γ S Ω) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o
   intro sl hcode hs Ω_l hEnv
@@ -52,7 +52,7 @@ theorem nop_case (he : s = .nop) (ho : o = .state .unit Γ Ω) :
   subst sl
   exact ⟨.state .unit Ω_l, .nop rfl rfl, .state rfl rfl hEnv, hs⟩
 
-theorem return_case (he : s = .return) (ho : o = .state .return Γ Ω) :
+theorem return_case (he : s = .return) (ho : o = .state .return Γ S Ω) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o
   intro sl hcode hs Ω_l hEnv
@@ -63,7 +63,7 @@ theorem return_case (he : s = .return) (ho : o = .state .return Γ Ω) :
   subst sl
   exact ⟨.state .return Ω_l, .return rfl rfl, .state rfl rfl hEnv, hs⟩
 
-theorem break_case {m : Nat} (he : s = .break m) (ho : o = .state (.break m) Γ Ω) :
+theorem break_case {m : Nat} (he : s = .break m) (ho : o = .state (.break m) Γ S Ω) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o
   intro sl hcode hs Ω_l hEnv
@@ -74,7 +74,7 @@ theorem break_case {m : Nat} (he : s = .break m) (ho : o = .state (.break m) Γ 
   subst sl
   exact ⟨.state (.break m) Ω_l, .break rfl rfl, .state rfl rfl hEnv, hs⟩
 
-theorem continue_case {m : Nat} (he : s = .continue m) (ho : o = .state (.continue m) Γ Ω) :
+theorem continue_case {m : Nat} (he : s = .continue m) (ho : o = .state (.continue m) Γ S Ω) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o
   intro sl hcode hs Ω_l hEnv
@@ -106,11 +106,11 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List Lifetime}
 
 theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π : Path}
-    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
+    (he : s = .assign p rv) (hrv : EvalRv D Δ Γ S Ω rv v_rv Ω₁)
     (hp : Place Γ Ω₁ p .mut v_dest π)
     (hover : Overwritable (Env.consAnon v_rv Ω₁) v_dest)
     (hc : Compat D v_rv v_dest) (hw : EnvWrite Ω₁ π v_rv Ω₂)
-    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ Ω') :
+    (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ S Ω') :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
   intro sl hcode hs Ω_l hEnv
@@ -139,7 +139,7 @@ theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ �
     (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
-    (ho : o = .state .unit Γ Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
+    (ho : o = .state .unit Γ S Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
   have hfixed : StatementSimulation D Δ Γ Ω n s o :=
     StatementCases.free_case he hp ht hf hover hc hw hΩ ho
   subst s
@@ -214,7 +214,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     (he : s = .switch p [(.bool true, b_true), (.bool false, b_false)] none)
     (hp : Place Γ Ω p .immut v π) (hlv : lv = ⟨transparent, .bool c⟩)
     (hv : ∃ q, v = .lit q lv)
-    (hr : RawRefine D Δ Γ Ω Ω')
+    (hr : RawRefine D Δ Γ S Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ (Ω'.expandSymb symbol c) n
       (if c then b_true else b_false) o)
     (hexpand : ExecutionState D Δ Γ Ω' →
@@ -256,7 +256,7 @@ theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hb : branches[l]? = some (c, b)) (hr : RawRefine D Δ Γ Ω Ω')
+    (hb : branches[l]? = some (c, b)) (hr : RawRefine D Δ Γ S Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
@@ -275,9 +275,9 @@ theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
 
 theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)
-    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
+    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ S Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
-    (ihb : BlockCodeSimulation D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω'))
+    (ihb : BlockCodeSimulation D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' S' Ω'))
     (ihs : StatementCodeSimulation D Δ Γ' Ω' n' s o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s; subst n
@@ -295,7 +295,7 @@ theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
 
 theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : BC.LftCtx}
     {Ω₁ : Env} {o_b : Outcome} (he : s = .loop b) (hn : n = n' + 1)
-    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
+    (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ S Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
     (ih : BlockCodeSimulation D Δ Γ₁ Ω₁ n' b o_b) (hl : o_b.lift = some o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -316,7 +316,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   {n : Nat} {b : BC.Block} {o : Outcome}
 
 theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
-    (hr : Reorg D Δ Γ Ω Γ' Ω') (ho : o = .state .unit Γ' Ω') :
+    (hr : Reorg D Δ Γ S Ω Γ' S' Ω') (ho : o = .state .unit Γ' S' Ω') :
     BlockCodeSimulation D Δ Γ Ω n b o := by
   subst b; subst o
   intro bl hcode hs Ω_l hEnv
@@ -328,8 +328,8 @@ theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
 
 theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
     {Γ' Γ'' : BC.LftCtx} {Ω' Ω'' : Env} (he : b = s :: tail)
-    (hr : Reorg D Δ Γ Ω Γ' Ω')
-    (ihs : StatementCodeSimulation D Δ Γ' Ω' n s (.state .unit Γ'' Ω''))
+    (hr : Reorg D Δ Γ S Ω Γ' S' Ω')
+    (ihs : StatementCodeSimulation D Δ Γ' Ω' n s (.state .unit Γ'' S'' Ω''))
     (ihb : BlockCodeSimulation D Δ Γ'' Ω'' n tail o) :
     BlockCodeSimulation D Δ Γ Ω n b o := by
   subst b
@@ -346,7 +346,7 @@ theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
 
 theorem seqExit_case {s : BC.Statement} {tail : BC.Block}
     {Γ' : BC.LftCtx} {Ω' : Env} (he : b = s :: tail)
-    (hr : Reorg D Δ Γ Ω Γ' Ω') (ih : StatementCodeSimulation D Δ Γ' Ω' n s o)
+    (hr : Reorg D Δ Γ S Ω Γ' S' Ω') (ih : StatementCodeSimulation D Δ Γ' Ω' n s o)
     (hn : ¬ o.isUnit) : BlockCodeSimulation D Δ Γ Ω n b o := by
   subst b
   intro bl hcode hs Ω_l hEnv

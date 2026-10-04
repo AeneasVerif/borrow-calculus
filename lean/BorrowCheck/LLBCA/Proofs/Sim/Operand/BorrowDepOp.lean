@@ -68,8 +68,8 @@ theorem Value.NoMutOrCyclicBorrow.lit {q : Option (SymbolId × Bool)} {lv : Lite
 /-- `Copy` builds only literals, type-variable wrappers, shared borrows,
     tuples and conditional wrappers over copied payloads. Erasing fresh-result
     metadata or wrappers cannot introduce a mutable or cyclic borrow. -/
-theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
-    (hcopy : Copy D Δ Γ v out) : out.NoMutOrCyclicBorrow := by
+theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v out : Value}
+    (hcopy : Copy D Δ Γ S v out) : out.NoMutOrCyclicBorrow := by
   induction hcopy with
   | activatedResLoanSkip hv hi ih
   | activatedResBorrowSkip hv hi ih => exact ih
@@ -129,7 +129,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       subst hout
       exact Value.NoMutOrCyclicBorrow.lit
   | ifThenElseSkip hv hi ih => exact ih
-  | ifThenElse hv hout hc hcompat hvalid ih =>
+  | ifThenElse hv hout hc hcompat hvalid ih
+  | ifThenElseKnownIntro hout hv hc hcompat _ hvalid ih =>
       subst hout
       intro Q w w_c ℓ hread
       cases hread with

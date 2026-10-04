@@ -360,11 +360,11 @@ private theorem pullbackCounter_wf :
 theorem constructor_pullback_conditional_counterexample :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (pre : Path)
       (v : Value) (initial base target : BC.Value),
-      Env.WellFormedAndLive D Δ Γ Ω ∧ EnvRead Ω pre v ∧
+      Env.WellFormedAndLive D Δ Γ S Ω ∧ EnvRead Ω pre v ∧
       initial.WellFormed D Δ.toBC ∧ initial.AllValidLifetimes Γ ∧ base.AllValidLifetimes Γ ∧
       BC.SharedSubtype D Δ.toBC Γ initial base ∧ BC.ConstructorRefines D base target ∧
-      SharedSubtypeVT D Δ Γ v initial ∧ SharedSubtypeVT D Δ Γ v target ∧
-      ¬ ∃ ζ, BC.ConstructorRefines D initial ζ ∧ SharedSubtypeVT D Δ Γ v ζ ∧
+      SharedSubtypeVT D Δ Γ S v initial ∧ SharedSubtypeVT D Δ Γ S v target ∧
+      ¬ ∃ ζ, BC.ConstructorRefines D initial ζ ∧ SharedSubtypeVT D Δ Γ S v ζ ∧
         BC.SharedSubtype D Δ.toBC Γ ζ target := by
   let base : BC.Value := .adt "Two" [] []
   let target : BC.Value := .cons "Two" 0 [] []

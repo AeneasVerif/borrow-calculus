@@ -89,9 +89,9 @@ theorem Env.CurrentViews.read_back {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
   exact ⟨v, hv, hrel.symm⟩
 
 theorem Env.CurrentViews.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CurrentViews D Γ_s Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
     (hv : EnvRead Ω' π v) (hw : EnvRead Ω' π' w)
     (hid : v.loanId = some ℓ) (hid' : w.loanId = some ℓ) : π' = π := by
@@ -101,9 +101,9 @@ theorem Env.CurrentViews.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.CurrentViews.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CurrentViews D Γ_s Ω Ω')
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
     (hv : EnvRead Ω' π v) (hw : EnvRead Ω' π' w)
     (hid : v.mutBorrowId = some ℓ) (hid' : w.mutBorrowId = some ℓ) : π' = π := by

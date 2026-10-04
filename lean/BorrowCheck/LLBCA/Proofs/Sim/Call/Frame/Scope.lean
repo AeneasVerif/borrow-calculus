@@ -109,7 +109,7 @@ private theorem names_of_forall₂ {R : Value → Value → Prop}
   | nil => rfl
   | cons hhead htail ih => simp only [List.map_cons, hhead.1, ih]
 
-theorem scope_subtype (h : EnvSubtype D Δ Γ Ω Ω') :
+theorem scope_subtype (h : EnvSubtype D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   exact scope_of_frames_bindings h.frames (names_of_forall₂ h.forall₂)
 
@@ -133,7 +133,7 @@ theorem scope_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
               rw [scope_cons_binding, scope_cons_binding]
               exact congrArg ((binderScope b).toList ++ ·) ih
 
-theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
+theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
   | deadMutBorrow hr hw => exact scope_write hw
@@ -162,13 +162,13 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | cyclicResBorrowMutReturn hr hb hd hw hs hsrc ho hsf hβ hv he =>
       exact scope_write he
 
-theorem scope_reorgEnd (h : ReorgEnd D Δ Γ Ω Ω') :
+theorem scope_reorgEnd (h : ReorgEnd D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | refl => rfl
   | tail h hd ih => exact (scope_directReorgEnd hd).trans ih
 
-theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
+theorem scope_directReorg (h : DirectReorg D Δ Γ S Ω Γ' S' Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
   | subtype hg hs hv => exact scope_subtype hs
@@ -183,22 +183,23 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
       exact scope_substLifetimes _ _
   | endLifetimes hc he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
-  | freshSymbolic hf hp hq hw hg => exact scope_write hw
+  | freshSymbolic _ _ _ _ _ hw => exact scope_write hw
   | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
   | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
 
-theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
+theorem scope_reorg (h : Reorg D Δ Γ S Ω Γ' S' Ω') :
     envScope Ω' = envScope Ω := by
-  have aux {s t : BC.LftCtx × Env}
+  have aux {s t : BC.LftCtx × SymbolFacts × Env}
       (hr : Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
-      envScope t.2 = envScope s.2 := by
+        (fun s t : BC.LftCtx × SymbolFacts × Env =>
+          DirectReorg D Δ s.1 s.2.1 s.2.2 t.1 t.2.1 t.2.2) s t) :
+      envScope t.2.2 = envScope s.2.2 := by
     induction hr with
     | refl => rfl
     | tail hr hd ih => exact (scope_directReorg hd).trans ih
   exact aux h
 
-theorem scope_directRefine (h : DirectRefine D Δ Γ Ω Ω') :
+theorem scope_directRefine (h : DirectRefine D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
   | physical hl hs hc hw => exact scope_write hw
@@ -206,7 +207,7 @@ theorem scope_directRefine (h : DirectRefine D Δ Γ Ω Ω') :
   | current hl hr ha hs hs' hw hc he => exact scope_write he
   | cyclic hl hr hc hp hw => exact scope_write hw
 
-theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
+theorem scope_refine (h : Refine D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | refl he => exact congrArg envScope he
@@ -225,7 +226,7 @@ theorem scope_rawEnvRepr (h : EnvEqModComp D Ω Ω') :
       rw [scope_cons_binding, scope_cons_binding]
       exact congrArg (fun xs => (binderScope b).toList ++ xs) ih
 
-theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
+theorem scope_rawRefine (h : RawRefine D Δ Γ S Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | subtype hsub => exact scope_subtype hsub
@@ -291,7 +292,7 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
     | succ k ih => exact (h k (by omega)).trans (ih (by omega))
   exact aux n le_rfl
 
-theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
+theorem scope_op (h : EvalOp D Δ Γ S Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
   | move hop hp hm hc hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
@@ -307,7 +308,7 @@ theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω :
 theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
     {values : Nat → Value} {m : Nat} (hlen : m = ops.length)
     (hops : ∀ k < m, ∀ op, ops[k]? = some op →
-      EvalOp D Δ Γ
+      EvalOp D Δ Γ S
         (Env.consAnonList ((List.range k).map values).reverse (Ωs k))
         op (values k)
         (Env.consAnonList ((List.range k).map values).reverse (Ωs (k + 1)))) :
@@ -317,7 +318,7 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
   have hkl : k < ops.length := by omega
   simpa using scope_op (hops k hk ops[k] (List.getElem?_eq_getElem hkl))
 
-theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
+theorem scope_rv (h : EvalRv D Δ Γ S Ω rv v Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
   | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
@@ -329,12 +330,12 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
 
-private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω)) :
-    ∃ r', o = .state r' Γ Ω := by
+private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ S Ω)) :
+    ∃ r', o = .state r' Γ S Ω := by
   cases o with
   | abort => cases h
   | outOfFuel => cases h
-  | state r' Γ' Ω' =>
+  | state r' Γ' S' Ω' =>
       cases r' with
       | unit => cases h
       | «return» =>
@@ -376,8 +377,8 @@ mutual
 
 /-- Evaluation preserves every named binder and frame delimiter, not merely the
 current frame's names. This includes calls whose popped values remain anonymous. -/
-theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
-    (hout : o = .state r Γ' Ω') : envScope Ω' = envScope Ω := by
+theorem scope_stmt (h : EvalStmt D Δ Γ S Ω n s o)
+    (hout : o = .state r Γ' S' Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | abort hs ho => simp [ho] at hout
   | nop hs ho =>
@@ -466,8 +467,8 @@ decreasing_by
                Prod.mk.sizeOf_spec]
              omega)
 
-theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)
-    (hout : o = .state r Γ' Ω') : envScope Ω' = envScope Ω := by
+theorem scope_block (h : EvalBlock D Δ Γ S Ω n b o)
+    (hout : o = .state r Γ' S' Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | empty hb hr ho =>
       rw [ho] at hout

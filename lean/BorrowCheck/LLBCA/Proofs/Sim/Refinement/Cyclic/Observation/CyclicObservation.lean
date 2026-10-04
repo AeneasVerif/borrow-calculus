@@ -55,7 +55,7 @@ theorem Value.cyclicSnapshot_constructor
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
+    (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ S Α allow)
     (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
       (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
@@ -82,7 +82,7 @@ theorem Env.WellFormed.cml_payload_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {π π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_p τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
+    (hΩ : Env.WellFormed D Δ Γ S Ω allow) (hD : D.WellFormed)
     (hl : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v))
     (hm : τ_view ∈ τ_f :: τs) :
@@ -102,7 +102,7 @@ theorem Env.WellFormed.cml_payload_view
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
@@ -116,7 +116,7 @@ private theorem PlaceEval.snapshot_constructor_aux
         Ω.SnapshotTables tables ∧
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
           (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
   | ifThenElse hv hp ih =>
@@ -179,7 +179,7 @@ private theorem PlaceEval.snapshot_constructor_aux
             List.mem_append_left _ hh
           obtain ⟨tables, ht, hobs⟩ := ih ho hn hchildRead hhchild hT hchildView
           obtain ⟨href, hi, hbc⟩ := ht.refines hinv
-          have hwf : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots tables) := by
+          have hwf : Env.WellFormedAndLive D Δ Γ S (Ω.cyclicSnapshots tables) := by
             simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
           obtain ⟨bases, htable⟩ := hwf.toWellFormed.snapshot_table
           have hpostRead := hchildRead.cyclicSnapshots_retained hhchild tables
@@ -197,7 +197,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hobs' := BC.SharedSubtype.transRule hdec hobs
           have ht' := ht.snoc htable
           obtain ⟨href', hi', hbc'⟩ := ht'.refines hinv
-          have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots (tables ++ [bases])) := by
+          have hwf' : Env.WellFormedAndLive D Δ Γ S (Ω.cyclicSnapshots (tables ++ [bases])) := by
             simpa only [Env.consAnonList_nil] using hi'.core.wellFormedAndLive
           have hnewRoot := Env.wellFormed_read_at hwf'.bindingsWf
             (hr.cyclicSnapshots_retained hh (tables ++ [bases]))
@@ -304,7 +304,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       obtain ⟨tables, ht, hobs⟩ := ih ho hn hchild
         (List.mem_append_right _ (by simp)) hT hsource
       obtain ⟨href, hi, hbc⟩ := ht.refines hinv
-      have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
+      have hwf : Env.WellFormed D Δ Γ S (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
       have hentry := htable (hborrow.cyclicSnapshots_cmb tables)
@@ -331,7 +331,7 @@ theorem PlaceEval.snapshot_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
@@ -340,8 +340,8 @@ theorem PlaceEval.snapshot_constructor
       Ω.SnapshotTables tables ∧
       BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
         (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
-      Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
+      Refine D Δ Γ S Ω (Ω.cyclicSnapshots tables) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
   obtain ⟨tables, ht, hobs⟩ := hp.snapshot_constructor_aux hinv rfl rfl hr hh hT hs
   obtain ⟨href, hi, hbc⟩ := ht.refines hinv

@@ -29,16 +29,16 @@ private theorem Read.tuple_root_or_field
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
 private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (hlookup : vs[i]? = some source)
-    (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
+    (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
-      SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
+      SharedSubtypeVT D Δ Γ' S (.tuple vs) τ →
+      SharedSubtypeVT D Δ Γ' S (.tuple (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -125,7 +125,13 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+  | ifThenElseKnownIntroTrue ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroTrue rfl hg (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hin) hc hw
+  | ifThenElseKnownIntroFalse ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroFalse rfl hg (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hin) hc hw
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem List.set_lookup_cases
     {vs : List Value} {i j : Nat} {target component : Value}
@@ -148,16 +154,16 @@ private theorem List.set_lookup_cases
     exact List.getElem?_eq_some_iff.mpr ⟨hjSource, hget⟩
 
 theorem Value.EndTransform.tuple {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.tuple vs).loanSet ⊆ Λ)
-    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ Α true)
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
-      (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ
+      (Value.tuple (vs.set i target)).WellFormed D Δ Γ S Α true) :
+    Value.EndTransform D Δ Γ S Α Λ
       (.tuple vs) (.tuple (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -583,7 +589,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (hlookup : vs[i]? = some source)
     {Γ' : BC.LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ') :
     BC.Subtype D Δ.toBC Γ' Α
@@ -612,21 +618,21 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
             List.getElem_set_ne (fun heq => hki heq.symm)])
 
 private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf :
       (Value.adt T n? cons αs τs
-        (vs.set i target)).WellFormed D Δ Γ Α true) :
+        (vs.set i target)).WellFormed D Δ Γ S Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
+      SharedSubtypeVT D Δ Γ' S (.adt T n? cons αs τs vs) τ →
+      SharedSubtypeVT D Δ Γ' S (.adt T n? cons αs τs (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -720,25 +726,31 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | ifThenElseElim hv => cases hv
+  | ifThenElseElim hv | ifThenElseKnownElim hv => cases hv
+  | ifThenElseKnownIntroTrue ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroTrue rfl hg (h.adt_sharedView hD hlookup htargetWf hΓΓ' hin) hc hw
+  | ifThenElseKnownIntroFalse ht hg hin hc hw =>
+      subst ht
+      exact .ifThenElseKnownIntroFalse rfl hg (h.adt_sharedView hD hlookup htargetWf hΓΓ' hin) hc hw
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.adt {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (h : Value.EndTransform D Δ Γ S Α Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.adt T n? cons αs τs vs).loanSet ⊆ Λ)
     (hsourceWf :
-      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ Α true)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ S Α true)
     (htargetWf :
       (Value.adt T n? cons αs τs
-        (vs.set i target)).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ
+        (vs.set i target)).WellFormed D Δ Γ S Α true) :
+    Value.EndTransform D Δ Γ S Α Λ
       (.adt T n? cons αs τs vs)
       (.adt T n? cons αs τs (vs.set i target)) := by
   have hi : i < vs.length :=

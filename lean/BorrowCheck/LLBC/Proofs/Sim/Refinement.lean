@@ -229,7 +229,7 @@ theorem write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
 
 theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : RawRefine D Δ Γ Ω Ω') (hs : LLBC.SimInv D Δ Γ Ω)
+    (h : RawRefine D Δ Γ S Ω Ω') (hs : LLBC.SimInv D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ State D Δ Ω' := by
   induction h generalizing Ω_l with
@@ -256,7 +256,7 @@ namespace BorrowCheck.LLBCA
 theorem RawRefine.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (h : RawRefine D Δ Γ Ω Ω') :
+    (h : RawRefine D Δ Γ S Ω Ω') :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       RefinementSimulation.State D Δ Ω' :=
   RefinementSimulation.refine_transfer h hinv hEnv

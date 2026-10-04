@@ -229,9 +229,9 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
               | succ i =>
                   exact .binding rfl (EqModComp.refl_weak hu) (ih htail hl) rfl
 
-theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {i : Nat} {v w : Value} (hl : Ω.lookup i = some v)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v w) : EnvSubtype D Δ Γ Ω (Ω.update i w) := by
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet S v w) : EnvSubtype D Δ Γ S Ω (Ω.update i w) := by
   simp only [Env.lookup] at hl
   obtain ⟨⟨b, v₀⟩, hget, he⟩ := Option.map_eq_some_iff.mp hl
   dsimp at he

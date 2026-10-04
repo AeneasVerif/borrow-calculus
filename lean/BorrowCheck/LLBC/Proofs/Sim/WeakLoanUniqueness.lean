@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 theorem EnvSubtypeAux.sharedLoan_origin_or_fresh
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
-    {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
+    {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ S es es')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (hr : EnvRead (Env.mk es') π (.shrLoan vis ℓ α v)) :
     (∃ π₀ vis₀ β w, EnvRead (Env.mk es) π₀ (.shrLoan vis₀ ℓ β w) ∧
@@ -40,7 +40,7 @@ private theorem shared_read_value_loanSet {v w : Value} {P : PathElems}
 
 private theorem EnvSubtypeAux.sharedLoanUnique
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
-    {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
+    {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ S es es')
     (hreserve : (Env.mk es).loanSet ⊆ Λ)
     (hunique : ∀ {i j v w P Q vis vis' ℓ α β u u'},
       (Env.mk es).lookup i = some v → (Env.mk es).lookup j = some w →
@@ -127,7 +127,7 @@ private theorem EnvSubtypeAux.sharedLoanUnique
 
 theorem EnvSubtype.weak_sharedLoanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
+    (h : EnvSubtype D Δ Γ S Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {vis vis' : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {v v' : Value} (hr : EnvRead Ω' π (.shrLoan vis ℓ α v))
     (hr' : EnvRead Ω' π' (.shrLoan vis' ℓ β v')) : π' = π := by
@@ -153,7 +153,7 @@ private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : Loan
   hr.loanSet_subset (Value.loanId_mem_loanSet hid)
 
 theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ S Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
   | none =>
@@ -176,7 +176,7 @@ def loanKind : Value → Nat
   | _ => 3
 
 private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : EnvSubtype D Δ Γ S Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.loanId = some ℓ) :
     (∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧
@@ -294,7 +294,7 @@ theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx
 
 theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
+    (h : EnvSubtype D Δ Γ S Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
     (hid : v.loanId = some ℓ) (hid' : v'.loanId = some ℓ) : π' = π :=
@@ -302,7 +302,7 @@ theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun hr hi => h.loan_origin_or_fresh hr hi) hr hr' hid hid'
 
 theorem EnvSubtype.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ S Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     Ω'.WeakWellFormed D Δ Γ :=
   ⟨hs.declsWf, hs.tyVarsWf, h.weak_bindings hs.declsWf hs.bindingsWf,
     h.weak_loanUnique hs, h.weak_borrowUnique hs, h.weak_mlToMb hs, h.weak_mbToMl hs,

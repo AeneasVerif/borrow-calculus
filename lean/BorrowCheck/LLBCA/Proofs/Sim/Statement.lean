@@ -127,7 +127,7 @@ private theorem constructorBranchesWithSymbols_eq_map (ν : SymbolId → SymbolI
 
 private theorem namespace_image_wellFormed_live
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
+    (hi : Env.SimInvariant D Δ Γ S [] Ω) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings,
       p.2.WellFormed D Δ.toBC ∧ p.2.AllValidLifetimes Γ := by
   intro p hp
@@ -150,7 +150,7 @@ private theorem namespace_image_wellFormed_live
 private theorem block_checking_of_layout
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {Ω_r : BC.Env} {b : Block} {Out : Set BC.Outcome}
-    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ S [] Ω)
     (hl : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν) Ω_r)
     (hb : BC.EvalBlock D Δ.toBC Γ Ω_r b Out) :
     BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) b Out := by
@@ -187,7 +187,7 @@ private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases out with
   | outOfFuel => trivial
   | abort => exact hsub h
-  | state r Γ' Ω' =>
+  | state r Γ' S' Ω' =>
       obtain ⟨hinv, ν, hinj, hmem⟩ := h
       exact ⟨hinv, ν, hinj, hsub hmem⟩
 
@@ -199,7 +199,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (hsymbols : statementSymbols s = ∅) :
-    StmtSim D Δ Γ n Ω s := by
+    StmtSim D Δ Γ n S Ω s := by
   intro ν hinj hinv Out hbc
   cases s with
   | assign p rv => exact assign_sim rfl hD ν hinj hinv Out hbc
@@ -459,7 +459,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   cases out with
                   | abort => cases hlift
                   | outOfFuel => cases hlift
-                  | state r Γ' Ω' =>
+                  | state r Γ' S' Ω' =>
                       obtain ⟨hi', μ, hμ, hmem⟩ := hresult
                       cases r with
                       | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
@@ -513,14 +513,14 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (hsymbols : blockSymbols b = ∅) :
-    BlockSim D Δ Γ n Ω b := by
+    BlockSim D Δ Γ n S Ω b := by
   intro ν hinj hinv Out hbc
   cases b with
   | nil =>
       cases hbc with
       | empty hb hreorg hOut =>
           subst Out
-          obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
+          obtain ⟨S', Ω', ν', hr, hi, hinj', he⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
           refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
           simp only [Set.mem_singleton_iff, he]
@@ -535,7 +535,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hs
           subst hb'
           subst Out
-          obtain ⟨Ω₁, η, hr, hi₁, hη, himage⟩ :=
+          obtain ⟨S₁, Ω₁, η, hr, hi₁, hη, himage⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
           have hsyntax : statementWithSymbols η s = statementWithSymbols ν s :=
             statementWithSymbols_congr s (fun a ha =>
@@ -551,7 +551,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               refine ⟨.abort, hresult, ?_⟩
               rw [hexit _ hresult (by intros; simp)]
               exact Set.mem_singleton _
-          | state r Γ₂ Ω₂ =>
+          | state r Γ₂ S₂ Ω₂ =>
               obtain ⟨hi₂, μ, hμ, hmem⟩ := hresult
               cases r with
               | unit =>

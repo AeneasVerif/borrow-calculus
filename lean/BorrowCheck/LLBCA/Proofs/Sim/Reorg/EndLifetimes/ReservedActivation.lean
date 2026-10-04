@@ -32,7 +32,7 @@ theorem EnvRead.resBorrow_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
 
 theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
@@ -42,11 +42,11 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     (hdisj : Path.Disjoint π_l π_b)
     (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p_b) :
     ∃ Ω₁ Ω₂ returned,
-      subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p_b :: ts_b) returned ∧
+      subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet S current (p_b :: ts_b) returned ∧
       returned.toBC = latestFuture p_b ts_b ∧
-      returned.WellFormed D Δ (Γ.killSet Alpha) ∅ true ∧
+      returned.WellFormed D Δ (Γ.killSet Alpha) S ∅ true ∧
       returned.AllValidLifetimes Γ ∧
-      SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current returned ∧
+      SequenceLinks D Δ (Γ.killSet Alpha) S Ω.loanSet current returned ∧
       EnvWrite Ω π_l
         (if res then
           .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
@@ -57,7 +57,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
             (.mutBorrow ℓ β₀ β_b f_b returned)
         else .mutBorrow ℓ β₀ β_b f_b returned) Ω₂ ∧
-      DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ ∧
+      DirectReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω₂ ∧
       Ω₂.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r := by
   classical
@@ -89,7 +89,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   obtain ⟨Ω₁, hwLoan'⟩ := hloan.write_exists (new := loanNew)
   have hrBorrow := (hwLoan'.read_disjoint hdisj).mpr hborrow
   obtain ⟨Ω₂, hwBorrow'⟩ := hrBorrow.write_exists (new := borrowNew)
-  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=
+  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω₂ :=
     .resBorrowActivate hloan hborrow hdead hdisj hs rfl rfl rfl rfl rfl rfl rfl hwLoan' hwBorrow'
   have hmass := Value.hardCountIn_le_of_forall hclean
   have hbalanceL := Env.hardCount_write_balance (Γ := Γ.killSet Alpha) hloan hwLoan'
@@ -150,7 +150,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {current : Value} {P : PathElems}
     {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
     {p_b f_b : BC.Value} {ts_b : List BC.Value}
-    (hD : D.WellFormed) (hw : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hD : D.WellFormed) (hw : current.WellFormed D Δ (Γ.killSet Alpha) S ∅ true)
     (hr : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
     ∃ cut, Write current P
@@ -158,18 +158,18 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
             (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
         else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) cut ∧
-      Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧ cut.toBC = current.toBC := by
+      Value.EndWritePreserves D Δ Γ S ∅ Alpha true current cut true ∧ cut.toBC = current.toBC := by
   have hb := hw.read_at hr
   obtain ⟨hα, hβ, hαβ, hres, hseq, hcompat, hwp, hwf, hwts⟩ := hb
   have hwLatest := BC.Value.WellFormed.latestFuture hwp hwts
   have hi : (Value.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).WellFormed
-      D Δ (Γ.killSet Alpha) ∅ true :=
+      D Δ (Γ.killSet Alpha) S ∅ true :=
     ⟨hβ, hcompat.symm, hseq, hwf, hwp, hwts⟩
   let borrowNew := if res_b then
     Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
       (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
     else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b
-  have hn : borrowNew.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
+  have hn : borrowNew.WellFormed D Δ (Γ.killSet Alpha) S ∅ true := by
     cases res_b with
     | false => exact hi
     | true =>
@@ -200,7 +200,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
@@ -213,14 +213,14 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
           .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
             (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
         else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) cut ∧
-      Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
+      Value.EndWritePreserves D Δ Γ S ∅ Alpha true current cut true ∧
       cut.toBC = current.toBC ∧
       EnvWrite Ω π_l
         (if res then
           .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
             (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
         else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Ω' ∧
-      DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      DirectReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω' ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   classical
@@ -232,7 +232,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx
       (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
     else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut
   obtain ⟨Ω', houterWrite⟩ := hloan.write_exists (new := loanNew)
-  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' :=
+  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω' :=
     .resBorrowCyclic hloan hborrow hdead rfl rfl hwrite rfl rfl rfl rfl rfl houterWrite
   have hcutMass : cut.hardCountIn (Γ.killSet Alpha) < current.hardCountIn (Γ.killSet Alpha) := by
     apply Value.hardCount_write_lt hborrow hwrite
@@ -313,7 +313,7 @@ theorem Env.resBorrow_activation_noHardShr {D : BC.DeclCtx} {Δ : TyVarCtx}
     {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_l α_l β_b : Option Lifetime}
     {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current returned)
+    (hlinks : SequenceLinks D Δ Γ S Ω.loanSet current returned)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -408,14 +408,14 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {π : Path} {old new : Value}
     (hw : EnvWrite Ω π new Ω') (hD : D.WellFormed)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hbindings : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hbindings : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ (Γ.killSet Alpha) S ∅ true)
     (hendable : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hr : EnvRead Ω π old)
-    (hn : new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true)
+    (hn : new.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π) true)
     (hto : new.toBC = old.toBC)
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha)) :
-    Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
+    Env.EndWritePreserves D Δ Γ S Alpha Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
   have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
@@ -447,15 +447,15 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
     {p_b f_b : BC.Value} {ts_b : List BC.Value} {returned : Value}
-    (hw : (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).WellFormed D Δ Γ Α true)
-    (hr : returned.WellFormed D Δ Γ ∅ true) (hto : returned.toBC = latestFuture p_b ts_b) :
+    (hw : (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).WellFormed D Δ Γ S Α true)
+    (hr : returned.WellFormed D Δ Γ S ∅ true) (hto : returned.toBC = latestFuture p_b ts_b) :
     (if res_b then
       Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
         (.mutBorrow ℓ β₀ β_b f_b returned)
-    else .mutBorrow ℓ β₀ β_b f_b returned).WellFormed D Δ Γ Α true := by
+    else .mutBorrow ℓ β₀ β_b f_b returned).WellFormed D Δ Γ S Α true := by
   obtain ⟨hα, hβ, hαβ, hres, hseq, hc, hwp, hwf, hwts⟩ := hw
   have hwl := BC.Value.WellFormed.latestFuture hwp hwts
-  have hi : (Value.mutBorrow ℓ β₀ β_b f_b returned).WellFormed D Δ Γ Α true := by
+  have hi : (Value.mutBorrow ℓ β₀ β_b f_b returned).WellFormed D Δ Γ S Α true := by
     refine ⟨hβ, ?_, hr, hwf⟩
     change BC.Compat D returned.toBC f_b
     rw [hto]
@@ -469,15 +469,15 @@ theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
-    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
+    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ S Α true)
     (hd : BC.LftDead Γ (some α₀)) :
     (if res then
       Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
-    else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true := by
+    else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ S Α true := by
   have hparts := hw
   obtain ⟨hα, hβ, hαβ, hc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
-  have hi : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true :=
+  have hi : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ S Α true :=
     Value.activationMutLoan_wellFormed hβ hvis hseq hwf hwts
   cases res with
   | false => exact hi
@@ -493,7 +493,7 @@ theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -501,7 +501,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁) :
-    Env.EndWritePreserves D Δ Γ Alpha Ω₁ true := by
+    Env.EndWritePreserves D Δ Γ S Alpha Ω₁ true := by
   have hwL := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   exact hwLoan.activation_local hinv.wellFormed.declsWf hinv.group
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
@@ -516,14 +516,14 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
 
 theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀)) (hdisj : Path.Disjoint π_l π_b)
-    (hr : returned.WellFormed D Δ (Γ.killSet Alpha) ∅ true) (hto : returned.toBC = latestFuture p_b ts_b)
+    (hr : returned.WellFormed D Δ (Γ.killSet Alpha) S ∅ true) (hto : returned.toBC = latestFuture p_b ts_b)
     (hwLoan : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -532,7 +532,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
           (.mutBorrow ℓ β₀ β_b f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b returned) Ω₂) :
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ := by
+    Env.GiveBackLocalPreserves D Δ Γ S Alpha Ω₂ := by
   have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   have hwB := Env.wellFormed_read_at hlocal₁.bindingsWf hb₁
@@ -548,16 +548,16 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
 theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current cut : Value}
-    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
-    (hd : BC.LftDead Γ (some α₀)) (hc : cut.WellFormed D Δ Γ ∅ true)
+    (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ S Α true)
+    (hd : BC.LftDead Γ (some α₀)) (hc : cut.WellFormed D Δ Γ S ∅ true)
     (hto : cut.toBC = current.toBC) (hforget : Forgettable D Δ Γ ∅ true cut) :
     (if res then
       Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-    else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true := by
+    else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WellFormed D Δ Γ S Α true := by
   have hparts := hw
   obtain ⟨hα, hβ, hαβ, hwc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
-  have hi : (Value.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true :=
+  have hi : (Value.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WellFormed D Δ Γ S Α true :=
     Value.activationCyclicResLoan_wellFormed hβ hvis hseq hc hforget hwf hwts
   cases res with
   | false => exact hi
@@ -572,18 +572,18 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     {π_l : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value} {current cut : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    (hwCut : cut.WellFormed D Δ (Γ.killSet Alpha) ∅ true) (hto : cut.toBC = current.toBC)
+    (hwCut : cut.WellFormed D Δ (Γ.killSet Alpha) S ∅ true) (hto : cut.toBC = current.toBC)
     (hforgetCut : Forgettable D Δ (Γ.killSet Alpha) ∅ true cut)
     (hwrite : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
       else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Ω') :
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω' := by
+    Env.GiveBackLocalPreserves D Δ Γ S Alpha Ω' := by
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hlocal := hwrite.activation_local hinv.wellFormed.declsWf hinv.group
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan

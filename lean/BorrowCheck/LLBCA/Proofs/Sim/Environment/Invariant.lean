@@ -46,8 +46,9 @@ def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Valu
 
 /-! ### Environment well-formedness (the simulation invariant)
 
-`Env.WellFormed D Δ Γ Ω` contains structural cross-value obligations;
-`Env.WellFormedAndLive D Δ Γ Ω` additionally requires every lifetime stored
+`Env.WellFormed D Δ Γ S Ω` contains structural cross-value obligations, and
+records that the symbol facts `S` cover every physical symbolic tag and
+conditional guard of `Ω`; `Env.WellFormedAndLive D Δ Γ S Ω` additionally requires every lifetime stored
 in the environment to be valid. Lifetime-context well-formedness is intrinsic
 to `Γ`. Loans/borrows are located by reading the
 environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
@@ -61,14 +62,14 @@ def projToPathElem : BC.Proj → PathElem
   | .field i => .field i
 
 structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (allowDead : Bool := false) : Prop where
+    (S : SymbolFacts) (Ω : Env) (allowDead : Bool := false) : Prop where
   /-- Every type declaration of the declaration context is well formed. -/
   declsWf : D.WellFormed
   /-- Concretizations and all type-variable constraints are well formed. -/
   tyVarsWf : TyVarCtx.WellFormed D Δ Γ
   /-- Every binding value is well-formed. A top-level binding has no enclosing
       shared loan, so its index is `∅`. -/
-  bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead
+  bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ S ∅ allowDead
   /-- Every mutable loan has a matching mutable borrow (`relatedMutb`).
       The obligation is imposed on visible and hidden loans alike: hiding a loan
       only removes it from the BC view, it does not remove it from the LLBCα
@@ -180,7 +181,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
         PlaceEval Γ Ω (π_l ++ [PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
-        SharedSubtypeVT D Δ Γ v' τ₀
+        SharedSubtypeVT D Δ Γ S v' τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},
@@ -199,12 +200,21 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π (.ifThenElse s b v τ) →
       EnvRead Ω π' (.ifThenElse s b' v' τ') →
       b = b'
+  /-- The symbol facts record the concrete value of every physical symbolic tag,
+      regardless of its flag. -/
+  symbolFacts : ∀ {π : Path} {s : SymbolId} {vis : Bool} {v_lit : Literal},
+      EnvRead Ω π (.lit (some (s, vis)) v_lit) →
+      S.lookup s = some v_lit.lit
+  /-- The symbol facts record the selected branch of every physical conditional. -/
+  guardFacts : ∀ {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value},
+      EnvRead Ω π (.ifThenElse s b v τ) →
+      S.lookup s = some (.bool b)
 
 /-- Environment well-formedness together with the lifetime validity assumptions
     required by execution and simulation proofs. -/
 structure Env.WellFormedAndLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (allowDead : Bool := false) : Prop
-    extends Env.WellFormed D Δ Γ Ω allowDead where
+    (S : SymbolFacts) (Ω : Env) (allowDead : Bool := false) : Prop
+    extends Env.WellFormed D Δ Γ S Ω allowDead where
   /-- All lifetimes stored in the environment are valid. -/
   allLive : Env.AllValidLifetimes Γ Ω
 
@@ -213,9 +223,9 @@ structure Env.WellFormedAndLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     `Value.WellFormed.mono_allowDead` applied binding by binding. It is the step
     taken on entry into `Reorg-EndLifetimes`, where `Env.ReorgInvariant`
     demands the permissive mode. -/
-theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} (h : Env.WellFormed D Δ Γ Ω false) :
-    Env.WellFormed D Δ Γ Ω true where
+theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
+    {Ω : Env} (h : Env.WellFormed D Δ Γ S Ω false) :
+    Env.WellFormed D Δ Γ S Ω true where
   declsWf := h.declsWf
   tyVarsWf := h.tyVarsWf
   bindingsWf := fun p hp => (h.bindingsWf p hp).mono_allowDead
@@ -233,17 +243,19 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   symbolicAgreement := h.symbolicAgreement
   symbolicConditionalAgreement := h.symbolicConditionalAgreement
   conditionalAgreement := h.conditionalAgreement
+  symbolFacts := h.symbolFacts
+  guardFacts := h.guardFacts
 
 /-- The `Env.WellFormedAndLive` counterpart of `Env.WellFormed.mono_allowDead`. -/
 theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω false) :
-    Env.WellFormedAndLive D Δ Γ Ω true where
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ S Ω false) :
+    Env.WellFormedAndLive D Δ Γ S Ω true where
   toWellFormed := h.toWellFormed.mono_allowDead
   allLive := h.allLive
 
 private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ S ∅)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v := by
@@ -255,7 +267,7 @@ private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ 
       exact ⟨Α, hbot.1⟩
 
 private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed D Δ Γ Ω)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} (h : Env.WellFormed D Δ Γ S Ω)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v :=
@@ -268,7 +280,7 @@ def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) 
     Forgettable D Δ Γ ∅ false v
 
 private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α) :
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ S Α) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
       Read v P (.virtualMutLoan α₀ α w τ_f τs) →
@@ -279,7 +291,7 @@ private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨htarget.2.1, Α', htarget.2.2.2.1⟩
 
 private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α)
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ S Α)
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
@@ -288,7 +300,7 @@ private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Α', htarget.2.2.1⟩
 
 private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ S)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
@@ -301,7 +313,7 @@ private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.vmlLinked hinner
 
 private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ S)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
@@ -320,11 +332,11 @@ at the same path is already a contradiction. -/
 
 namespace Env.WellFormed
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
   {allowDead : Bool}
 
 /-- Mutable loans are unique per loan id, irrespective of visibility. -/
-theorem mlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
+theorem mlUnique (h : Env.WellFormed D Δ Γ S Ω allowDead) {π π' : Path} {vis vis' : Bool}
     {ℓ : LoanId} {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (h₁ : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -332,7 +344,7 @@ theorem mlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis 
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable loans are unique per loan id. -/
-theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
+theorem cmlUnique (h : Env.WellFormed D Δ Γ S Ω allowDead) {π π' : Path} {vis vis' : Bool}
     {ℓ : LoanId} {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (h₁ : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs))
@@ -340,14 +352,14 @@ theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Shared loans are unique per loan id. Shared borrows themselves need not be unique. -/
-theorem slUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
+theorem slUnique (h : Env.WellFormed D Δ Γ S Ω allowDead) {π π' : Path} {vis vis' : Bool}
     {ℓ : LoanId} {α α' : Option Lifetime} {v v' : Value}
     (h₁ : EnvRead Ω π (.shrLoan vis ℓ α v))
     (h₂ : EnvRead Ω π' (.shrLoan vis' ℓ α' v')) : π' = π :=
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Mutable borrows are unique per loan id. -/
-theorem mbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
+theorem mbUnique (h : Env.WellFormed D Δ Γ S Ω allowDead) {π π' : Path} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
     {τ_p τ_p' : BC.Value} {v v' : Value}
     (h₁ : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
@@ -355,7 +367,7 @@ theorem mbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ 
   h.borrowUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable borrows are unique per loan id. -/
-theorem cmbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
+theorem cmbUnique (h : Env.WellFormed D Δ Γ S Ω allowDead) {π π' : Path} {ℓ : LoanId}
     {β β' : Option Lifetime} {τ_p τ_c τ_p' τ_c' : BC.Value} {v v' : Value}
     (h₁ : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v))
     (h₂ : EnvRead Ω π' (.cyclicMutBorrow ℓ β' τ_p' τ_c' v')) : π' = π :=
@@ -438,9 +450,9 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
     `Ω` must be droppable. The last field is the *outer frames are frozen*
     invariant (`doc/Proofs/llbca.typ`, § Environments). -/
 structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (held : List Value) (Ω : Env) : Prop where
+    (S : SymbolFacts) (held : List Value) (Ω : Env) : Prop where
   /-- The environment, with the held prefix, is well-formed and live. -/
-  wellFormedAndLive : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω)
+  wellFormedAndLive : Env.WellFormedAndLive D Δ Γ S (Env.consAnonList held Ω)
   /-- Persistent anonymous bindings are droppable. -/
   anonDroppable : Env.AnonDroppable D Δ Γ Ω
   /-- The *outer frames are frozen* invariant. -/
@@ -450,9 +462,9 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
     environment together with its held intermediate values. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (held : List Value) (Ω : Env) : Prop where
+    (S : SymbolFacts) (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/
-  core : Env.CoreSimInvariant D Δ Γ held Ω
+  core : Env.CoreSimInvariant D Δ Γ S held Ω
   /-- WF-CYCLE: every cyclic mutable loan lies inside its partner borrow. -/
   closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
@@ -511,10 +523,10 @@ def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
     mutable loans and borrows in the target environment identifies it with the
     partner we were given. -/
 private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
+    {Γ : LftCtx} {SF : SymbolFacts} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
     (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hwf : Env.WellFormed D Δ Γ SF Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ SF Ω' allowDead)
     (hresp : ∀ {i j : Nat},
       (i < Ω.curFrame.bindings.length ↔
         j < Ω.curFrame.bindings.length) → (S i ↔ S j))
@@ -544,10 +556,10 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hpath ▸ hπ_l₀
 
 private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
+    {Γ : LftCtx} {SF : SymbolFacts} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
     (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hwf : Env.WellFormed D Δ Γ SF Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ SF Ω' allowDead)
     (hresp : ∀ {i j : Nat},
       (i < Ω.curFrame.bindings.length ↔ j < Ω.curFrame.bindings.length) → (S i ↔ S j))
     (htransfer : ∀ {π : Path} {v : Value},
@@ -585,10 +597,10 @@ private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyV
     the other side are then untouched, which is all
     `Env.cyclicPairsSameFrame_side` needs. -/
 theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {allowDead : Bool}
     (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ S Ω' allowDead)
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (huntouched :
       (∀ {π : Path} {v : Value},
@@ -634,10 +646,10 @@ theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCt
     lies on one side of the frame boundary; reads on the other side survive the
     write in both directions. -/
 theorem Env.CyclicPairsSameFrame.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {π : Path} {new : Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {allowDead : Bool} {π : Path} {new : Value}
     (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ S Ω' allowDead)
     (hwrite : EnvWrite Ω π new Ω') :
     Env.CyclicPairsSameFrame Ω' := by
   have hlen := hwrite.curFrame_bindings_length
@@ -666,11 +678,11 @@ theorem Env.CyclicPairsSameFrame.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
     dichotomy applies, for the dissolve because that is exactly what
     `Env.CyclicPairsSameFrame` says of the pair being dissolved. -/
 theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env} {allowDead : Bool}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω Ω₁ Ω₂ : Env} {allowDead : Bool}
     {π₀ π₁ : Path} {new₀ new₁ : Value}
     (h : Env.CyclicPairsSameFrame Ω)
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    (hwf₂ : Env.WellFormed D Δ Γ Ω₂ allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
+    (hwf₂ : Env.WellFormed D Δ Γ S Ω₂ allowDead)
     (hwrite₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hwrite₁ : EnvWrite Ω₁ π₁ new₁ Ω₂)
     (hside :
@@ -727,7 +739,7 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
     `outerFrozen` needs to survive `ReorgEnd-CyclicMutableBorrow` — see
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
+    (S : SymbolFacts) (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`. -/
@@ -740,7 +752,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   bcEnd : ∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
-  wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
+  wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω true
   /-- Persistent anonymous bindings are droppable. -/
   anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
   /-- A cyclic loan and its borrow stay in the same frame. -/
@@ -753,10 +765,10 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ S Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -764,8 +776,8 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem Env.WellFormed.crlCurrentForgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c)) :
@@ -774,10 +786,10 @@ theorem Env.WellFormed.crlCurrentForgettable
   exact hw.2.2.2.2.1
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω allowDead)
     (hread : EnvRead Ω ρ v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ S Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -785,10 +797,10 @@ theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVar
       exact hroot.read hinner
 
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ S Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -806,9 +818,9 @@ theorem Env.AllValidLifetimes.read
       have hroot := h (b_mem, _) h_mem
       exact hroot.read hinner
 
-theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env}
     {π : Path} {v : Value} {allowDead : Bool}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω allowDead) (hread : EnvRead Ω π v) :
     Value.AllValidLifetimes Γ v := by
   cases hread with
   | base hlook hr =>
@@ -823,15 +835,15 @@ well-formed (`Env.consAnon`, defined in `Env.lean`). The anonymous binder's type
 immaterial to `Env.WellFormed` (whose conditions read binding *values*, not their annotations). -/
 
 /-- `Γ ⊢ wellFormed (v, Ω)`. -/
-def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts)
     (v : Value) (Ω : Env) : Prop :=
-  Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)
+  Env.WellFormedAndLive D Δ Γ S (Env.consAnon v Ω)
 
 /-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
 theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
-    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
+    (hinv : Env.WellFormedAndLive D Δ Γ S Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
     ∀ {π_b : Path} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       ¬ EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) := by

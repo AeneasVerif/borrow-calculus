@@ -1008,11 +1008,11 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                 exact .base hlookTarget hi
 
 theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
     {v_c : Value} {i : Nat} {Pi : PathElems}
     {ℓ : LoanId} {α β : Lifetime}
     {τ_p τ_c : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hto : v_c.toBC = τ_c)
     (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hcompat : BC.Compat D τ_p τ_c)
@@ -1026,7 +1026,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩)
     (hmut : Env.MutablePath Ω ⟨i, Pi⟩ v_c) :
     PathElem.bot ∉ Pi →
-    WellFormedVal D Δ Γ
+    WellFormedVal D Δ Γ S
       (.mutBorrow ℓ α (some β) τ_p v_c) Ω' := by
   intro hnoBot
   cases hwrite with
@@ -1049,13 +1049,13 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hwfOld : old.WellFormed D Δ Γ ∅ :=
+          have hwfOld : old.WellFormed D Δ Γ S ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes Γ :=
             hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfCurrent : v_c.WellFormed D Δ Γ ∅ :=
+          have hwfCurrent : v_c.WellFormed D Δ Γ S ∅ :=
             hwfOld.mutRead hreadV
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
@@ -1063,7 +1063,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
               (hto ▸ hwfCurrent.toBC)
           have hwfLoan :
-              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by
+              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ S ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
                deadness conjunct of `Value.WellFormed` is vacuous. -/
             exact ⟨BC.LftLe.refl rfl, by simp, by trivial, hwfτp, by simp⟩
@@ -1078,13 +1078,13 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             simpa only [Value.toBC, latestFuture,
               BC.Value.shape] using
               hcompat.toShape
-          have hwfOut : out.WellFormed D Δ Γ ∅ :=
+          have hwfOut : out.WellFormed D Δ Γ S ∅ :=
             hwfOld.write_pres hwriteValue hreadV
               hwfLoan hshape hnoBot (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwriteValue halLoan
           have hwfHead :
-              Value.WellFormed D Δ Γ ∅
+              Value.WellFormed D Δ Γ S ∅
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
@@ -1244,13 +1244,21 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               obtain ⟨ρ₁, hrel₁, hr₁⟩ := mutBorrowReloc_in_simple hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl) (by simp) hr'
               exact hwf.conditionalAgreement hr₀ hr₁
+            symbolFacts := fun hr => by
+              obtain ⟨ρ₀, hrel₀, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl) (by simp) hr
+              exact hwf.symbolFacts hr₀
+            guardFacts := fun hr => by
+              obtain ⟨ρ₀, hrel₀, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl) (by simp) hr
+              exact hwf.guardFacts hr₀
             allLive := ?_
           }
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfHead
-            · exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
+            · exact update_forall (P := fun w => w.WellFormed D Δ Γ S ∅)
                 hget hwf.bindingsWf hwfOut entry hmem
           · intro π_l vis k α_l₀ α_l τ_f τs hloan
             rcases mutBorrowReloc_in_mutLoan

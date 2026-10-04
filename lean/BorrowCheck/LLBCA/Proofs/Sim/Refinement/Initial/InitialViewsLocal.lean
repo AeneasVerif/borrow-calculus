@@ -10,26 +10,26 @@ namespace BorrowCheck.LLBCA
 
 theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
+    (h : InitialViews D Δ Γ S v w) (ht : v.toBC = τ) : w.toBC = τ :=
   h.toBC_eq.trans ht
 
 theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
+    (h : InitialViews D Δ Γ S v w) (ht : CompatType D v τ) : CompatType D w τ := by
   simpa only [CompatType, h.toBC_eq] using ht
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
 theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
+    (h : InitialViews D Δ Γ S v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht
 
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
 theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v w : Value}
-    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
+    (h : InitialViews D Δ Γ_s S v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
   | resLoan hv ht hc hf =>
@@ -157,11 +157,11 @@ decreasing_by
 mutual
 /-- Compose initial changes using the final value's actual local WF to justify
     shared-subtype transitivity at each changed annotation. -/
-theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v mid w : Value}
-    (hD : D.WellFormed) (h : InitialViews D Δ Γ v mid)
-    (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
-    InitialViews D Δ Γ v w := by
+    (hD : D.WellFormed) (h : InitialViews D Δ Γ S v mid)
+    (h' : InitialViews D Δ Γ S mid w) (hw : w.WellFormed D Δ Γ S Α allowDead) :
+    InitialViews D Δ Γ S v w := by
   cases v with
   | resBorrow | cyclicResBorrow =>
       rw [h.invert] at h'
@@ -214,11 +214,11 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       obtain ⟨η₀, rfl, hs'⟩ := h'.invert
-      exact ⟨rfl, BC.SharedSubtype.trans hD hw.2.2.1 hs' hs⟩
+      exact ⟨rfl, BC.SharedSubtype.transRule hs' hs⟩
   | box c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
-      change InitialViews D Δ Γ c e
+      change InitialViews D Δ Γ S c e
       exact hr.trans hD hr' hw
   | tuple cs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
@@ -264,11 +264,11 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
 
-theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {vs ms ws : List Value}
-    (hD : D.WellFormed) (h : InitialViewsList D Δ Γ vs ms)
-    (h' : InitialViewsList D Δ Γ ms ws) (hw : Values.WellFormed D Δ Γ Α ws allowDead) :
-    InitialViewsList D Δ Γ vs ws := by
+    (hD : D.WellFormed) (h : InitialViewsList D Δ Γ S vs ms)
+    (h' : InitialViewsList D Δ Γ S ms ws) (hw : Values.WellFormed D Δ Γ S Α ws allowDead) :
+    InitialViewsList D Δ Γ S vs ws := by
   cases vs with
   | nil =>
       cases ms with
@@ -288,8 +288,8 @@ end
 theorem InitialViewsList.set_both
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vs ws : List Value} {i : Nat} {v w : Value}
-    (h : InitialViewsList D Δ Γ vs ws) (hnew : InitialViews D Δ Γ v w) :
-    InitialViewsList D Δ Γ (vs.set i v) (ws.set i w) := by
+    (h : InitialViewsList D Δ Γ S vs ws) (hnew : InitialViews D Δ Γ S v w) :
+    InitialViewsList D Δ Γ S (vs.set i v) (ws.set i w) := by
   induction vs generalizing ws i with
   | nil =>
       cases ws with
@@ -309,10 +309,10 @@ theorem InitialViewsList.set_both
 theorem InitialViews.write
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source source' new new' target : Value} {Pi : PathElems}
-    (h : InitialViews D Δ Γ source source')
-    (hnew : InitialViews D Δ Γ new new')
+    (h : InitialViews D Δ Γ S source source')
+    (hnew : InitialViews D Δ Γ S new new')
     (hw : Write source Pi new target) :
-    ∃ target', Write source' Pi new' target' ∧ InitialViews D Δ Γ target target' := by
+    ∃ target', Write source' Pi new' target' ∧ InitialViews D Δ Γ S target target' := by
   induction hw generalizing source' with
   | resLoan hv hp ho hi ih =>
       subst_vars

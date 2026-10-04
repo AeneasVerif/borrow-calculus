@@ -95,9 +95,9 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hget : branches[l]? = some (c, b)) (hbody : EvalBlock D Δ Γ Ω n b o)
+    (hget : branches[l]? = some (c, b)) (hbody : EvalBlock D Δ Γ S Ω n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω →
-      EnvToLLBC D Δ Ω Ω_b → EvalBlock D Δ Γ Ω n b o →
+      EnvToLLBC D Δ Ω Ω_b → EvalBlock D Δ Γ S Ω n b o →
       ∃ o_b, LLBC.EvalBlock D Ω_b n (BC.Block.subst Δ.layoutSubst b) o_b ∧
         OutcomeToLLBC D Δ o o_b) :
     ∃ o_l, LLBC.EvalStmt D Ω_l n
@@ -120,10 +120,10 @@ theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hget : branches[l]? = some (c, b)) (href : RawRefine D Δ Γ Ω Ω')
-    (hbody : EvalBlock D Δ Γ Ω' n b o)
+    (hget : branches[l]? = some (c, b)) (href : RawRefine D Δ Γ S Ω Ω')
+    (hbody : EvalBlock D Δ Γ S Ω' n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω' →
-      EnvToLLBC D Δ Ω' Ω_b → EvalBlock D Δ Γ Ω' n b o →
+      EnvToLLBC D Δ Ω' Ω_b → EvalBlock D Δ Γ S Ω' n b o →
       ∃ o_b, LLBC.EvalBlock D Ω_b n (BC.Block.subst Δ.layoutSubst b) o_b ∧
         OutcomeToLLBC D Δ o o_b) :
     ∃ o_l, LLBC.EvalStmt D Ω_l n

@@ -496,12 +496,12 @@ mutual
 
     The five BC-invisible payloads are checked at the permissive mode in either
     mode, so leaving them untouched is exactly right. -/
-theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     :
     ∀ (v : Value) {Α : BC.LftSet},
       v.AllValidLifetimes Γ →
-      v.WellFormed D Δ Γ Α true →
-      v.dropDeadHidden.WellFormed D Δ Γ Α false
+      v.WellFormed D Δ Γ S Α true →
+      v.dropDeadHidden.WellFormed D Δ Γ S Α false
   | .lit .., _, _, h => h
   | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, hall, h => by
@@ -577,12 +577,12 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ⟨Value.WellFormed.dropDeadHidden v hall.1 h.1, h.2.1, CompatType.dropDeadHidden h.2.2⟩
 
 /-- The list companion of `Value.WellFormed.dropDeadHidden`. -/
-theorem Values.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Values.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     :
     ∀ (vs : List Value) {Α : BC.LftSet},
       Values.AllValidLifetimes Γ vs →
-      Values.WellFormed D Δ Γ Α vs true →
-      Values.WellFormed D Δ Γ Α (Values.dropDeadHidden vs) false
+      Values.WellFormed D Δ Γ S Α vs true →
+      Values.WellFormed D Δ Γ S Α (Values.dropDeadHidden vs) false
   | [], _, _, _ => trivial
   | v :: vs, _, hall, h =>
       ⟨Value.WellFormed.dropDeadHidden v hall.1 h.1,
@@ -600,10 +600,10 @@ mutual
     The guard of `Subtype-SharedLoan` — `vis' = false → dead(β?) ∨ ∃ γ ∈ Α,
     β? ≤ γ` — is the permissive well-formedness clause with its liveness
     requirement forgotten. -/
-theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} :
     ∀ (v : Value) {Α : BC.LftSet} {Λ : Finset LoanId},
-      v.WellFormed D Δ Γ Α true →
-      Subtype D Δ Γ Α Λ v v.dropDeadHidden
+      v.WellFormed D Δ Γ S Α true →
+      Subtype D Δ Γ Α Λ S v v.dropDeadHidden
   | .lit .., _, _, _ => .refl rfl
   | .resBorrow .., _, _, _ | .cyclicResBorrow .., _, _, _ => .refl rfl
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, Λ, h =>
@@ -684,11 +684,11 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       .ifThenElse rfl rfl (Subtype.dropDeadHidden v h.1) (.refl rfl)
 
 /-- The list companion of `Subtype.dropDeadHidden`. -/
-theorem Subtypes.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+theorem Subtypes.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} :
     ∀ (vs : List Value) {Α : BC.LftSet},
-      Values.WellFormed D Δ Γ Α vs true →
+      Values.WellFormed D Δ Γ S Α vs true →
       ∀ (i : Nat) (hi : i < vs.length) (Λ : Finset LoanId),
-        Subtype D Δ Γ Α Λ vs[i] vs[i].dropDeadHidden
+        Subtype D Δ Γ Α Λ S vs[i] vs[i].dropDeadHidden
   | [], _, _, i, hi, _ => absurd hi (by simp)
   | v :: vs, Α, h, 0, _, Λ => Subtype.dropDeadHidden v h.1
   | v :: vs, Α, h, (i + 1), hi, Λ =>
@@ -1006,9 +1006,9 @@ theorem Value.MutBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨Q', c', hsource⟩ := Read.dropDeadHidden_mutBorrow hread
   exact h hsource
 
-theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {v : Value} (h : v.SharedBorrowLinked D Δ Γ Ω) :
-    v.dropDeadHidden.SharedBorrowLinked D Δ Γ Ω := by
+theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
+    {Ω : Env} {v : Value} (h : v.SharedBorrowLinked D Δ Γ S Ω) :
+    v.dropDeadHidden.SharedBorrowLinked D Δ Γ S Ω := by
   intro Q ℓ P α₀ τ₀ α τ hread
   obtain ⟨Q', hsource⟩ := Read.dropDeadHidden_shrBorrow hread
   exact h hsource
@@ -1021,11 +1021,11 @@ The drop is one `Reorg-Subtype`. Every field of `Env.WellFormed` beyond
 Only `bindingsWf`, `allLive`, the three `Linked` obligations and the per-binding
 `Subtype` derivation are specific to the drop. -/
 
-private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
+private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω true) :
     ∀ (pre suffix : List (Binder × Value)) (Λ : Finset LoanId),
       Ω.bindings = pre ++ suffix →
-      RetargetedBindings D Δ Γ Ω Λ suffix
+      RetargetedBindings D Δ Γ S Ω Λ suffix
         (suffix.map fun p => (p.1, p.2.dropDeadHidden)) := by
   intro pre suffix
   induction suffix generalizing pre with
@@ -1043,14 +1043,14 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           rfl) (Read.base rfl rfl)
       have hal_v : Value.AllValidLifetimes Γ v :=
         hwf.allLive_read hread
-      have hwt_v : Value.WellFormed D Δ Γ ∅ v true :=
+      have hwt_v : Value.WellFormed D Δ Γ S ∅ v true :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
-      have hwt_out : Value.WellFormed D Δ Γ ∅ v.dropDeadHidden :=
+      have hwt_out : Value.WellFormed D Δ Γ S ∅ v.dropDeadHidden :=
         Value.WellFormed.dropDeadHidden v hal_v hwt_v
       have hborrow_v : v.MutBorrowLinked D Δ Γ Ω := by
         intro Q ℓ α_b₀ α_b τ_p v_c hr
         exact hwf.mbToMl (hread.append hr)
-      have hshared_v : v.SharedBorrowLinked D Δ Γ Ω := by
+      have hshared_v : v.SharedBorrowLinked D Δ Γ S Ω := by
         intro Q ℓ P α₀ τ₀ α τ hr
         exact hwf.sbToSl (hread.append hr)
       have hbindings_tail :
@@ -1067,9 +1067,9 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (ih (pre ++ [(b, v)]) _ hbindings_tail)
 
 /-- The drop, as a `RetargetedBindings` bundle over the whole environment. -/
-theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
-    RetargetedBindings D Δ Γ Ω Ω.loanSet
+theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω true) :
+    RetargetedBindings D Δ Γ S Ω Ω.loanSet
       Ω.bindings Ω.dropDeadHidden.bindings := by
   rw [Env.bindings_dropDeadHidden]
   exact dropBindingsAux hwf [] Ω.bindings Ω.loanSet (by simp)
@@ -1081,21 +1081,21 @@ theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     view untouched, which is what `Env.ReorgInvariant`'s pinned
     `Ω.toBC = Ω'_r` needs. -/
 theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hfrozen : Env.OuterFramesFrozen Γ Ω) :
     ∃ Ω' : Env,
-      Reorg D Δ Γ Ω Γ Ω' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧
+      Reorg D Δ Γ S Ω Γ S Ω' ∧
+      Env.SimInvariant D Δ Γ S [] Ω' ∧
       Ω'.toBC = Ω.toBC := by
   have hbindings := Env.dropDeadHidden_retargets hwf
   refine ⟨Ω.dropDeadHidden,
     Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
-      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
+      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive) rfl),
     hbindings.simInvariant_of_permissive hD hwf hdrop hclosed hacyc
       (by
         intro p hp

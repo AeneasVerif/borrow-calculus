@@ -10,16 +10,16 @@ namespace BorrowCheck.LLBCA
 /-- Materialize an empty-future activated loan from the prepared payload's
     actual image, using a compatible annotation change. -/
 theorem Value.materialize_activatedResLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allow : Bool}
     {α : Option Lifetime} {p c f : BC.Value} {v w : Value}
     (hD : D.WellFormed)
-    (hv : (Value.activatedResLoan α p c none f v).WellFormed D Δ Γ Α allow)
-    (hw : w.WellFormed D Δ Γ Α allow)
+    (hv : (Value.activatedResLoan α p c none f v).WellFormed D Δ Γ S Α allow)
+    (hw : w.WellFormed D Δ Γ S Α allow)
     (hr : EqModComp D v w)
     (hs : BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC) :
     EqModComp D (.activatedResLoan α p c none f v)
       (.activatedResLoan α p c none w.toBC w) ∧
-    (Value.activatedResLoan α p c none w.toBC w).WellFormed D Δ Γ Α allow ∧
+    (Value.activatedResLoan α p c none w.toBC w).WellFormed D Δ Γ S Α allow ∧
     BC.Subtype D Δ.toBC Γ Α
       (Value.activatedResLoan α p c none w.toBC w).toBC
       (Value.activatedResLoan α p c none f v).toBC := by
@@ -37,23 +37,23 @@ theorem Value.materialize_activatedResLoan
     exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf
 
 theorem CyclicRepr.hasType_lower
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {v w : Value} {τ : BC.Value}
     (hΓ : BC.Ctx.Le Γ Γ') (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : w.WellFormed D Δ Γ Α allow)
+    (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : w.WellFormed D Δ Γ S Α allow)
     (ht : HasType D Δ Γ' Α v τ) :
     HasType D Δ Γ' Α w τ := by
   exact BC.Subtype.trans ((h.toBC_subtype hb hv hw).mono hΓ) ht
 
 theorem CyclicRepr.forgettable_lower
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow inside : Bool} {v w : Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : w.WellFormed D Δ Γ Α allow)
+    (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : w.WellFormed D Δ Γ S Α allow)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   exact Forgettable.of_toBC hD hw rfl
@@ -167,11 +167,11 @@ end
 /-- Frozen named regions keep their structural forget constraints even when
     the constraint's index differs from the region's local typing index. -/
 theorem Value.cyclicSnapshot_frozen_forgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α Α_f : BC.LftSet} {allow inside : Bool} {v : Value}
     {bases : LoanId → BC.Value} (hidden : Bool)
-    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow)
     (hb : v.SnapshotBounds D Δ Γ bases) (hfr : v.Frozen Γ)
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
@@ -364,12 +364,12 @@ decreasing_by
     simp_wf <;> omega
 
 private theorem Values.snapshot_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value} {hidden : Bool}
     (vs : List Value)
     (h : ∀ i (hi : i < vs.length),
-      (vs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
-    Values.WellFormed D Δ Γ Α (Values.cyclicSnapshot bases hidden vs) allow := by
+      (vs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow) :
+    Values.WellFormed D Δ Γ S Α (Values.cyclicSnapshot bases hidden vs) allow := by
   induction vs with
   | nil =>
       rw [Values.cyclicSnapshot]
@@ -379,11 +379,11 @@ private theorem Values.snapshot_wellFormed
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
 private theorem snapshot_shape_of_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     (v : Value) (hidden : Bool) (hD : D.WellFormed)
-    (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
+    (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow)
     (hb : v.SnapshotBounds D Δ Γ bases) :
     (v.cyclicSnapshot bases hidden).toBC.shape = v.toBC.shape := by
   have mutShape {a : Option Lifetime} {p c c' : BC.Value}
@@ -434,7 +434,8 @@ private theorem snapshot_shape_of_wellFormed
       cases hidden with
       | false => simp only [Value.cyclicSnapshot, Bool.false_eq_true, if_false, Value.toBC]
       | true =>
-          simp only [Value.cyclicSnapshot, if_true, Value.toBC, BC.Value.shape, hv.2.1.toShape]
+          simp only [Value.cyclicSnapshot, if_true, Value.toBC, BC.Value.shape,
+            hv.2.1.toShape hv.2.2.1 hv.2.2.2]
   | ifThenElse s b child τ =>
       have hw' : (child.cyclicSnapshot bases hidden).toBC.shape = τ.shape := by
         exact hw.2.2.toShape
@@ -515,11 +516,11 @@ decreasing_by
     and the source table. The proof covers retained, named, and killed-context
     contracts, rather than assuming local W as a cyclic-step guard. -/
 theorem Value.cyclicSnapshot_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     (v : Value) (hidden : Bool) (hD : D.WellFormed)
-    (hv : v.WellFormed D Δ Γ Α allow) (hb : v.SnapshotBounds D Δ Γ bases) :
-    (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
+    (hv : v.WellFormed D Δ Γ S Α allow) (hb : v.SnapshotBounds D Δ Γ bases) :
+    (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
   | ifThenElse s b child τ =>
@@ -573,7 +574,7 @@ theorem Value.cyclicSnapshot_wellFormed
       have hl := l.cyclicSnapshot_wellFormed hidden hD hv.2.2.1 hbc
       have hr := l.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hl hbc
       have hregular : (Value.activatedResLoan α p c β f
-          (l.cyclicSnapshot bases hidden)).WellFormed D Δ Γ Α allow :=
+          (l.cyclicSnapshot bases hidden)).WellFormed D Δ Γ S Α allow :=
         ⟨hv.1, hv.2.1, hl,
         hr.hasType_lower (.refl _) (l.cyclicSnapshot_ordinaryBases hidden hbc)
           hv.2.2.1 hl hv.2.2.2⟩
@@ -714,7 +715,7 @@ theorem Value.cyclicSnapshot_wellFormed
       dsimp only
       obtain ⟨hdecl, hcs, hhead⟩ := hv
       have hnew : ∀ i (hi : i < cs.length),
-          (cs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
+          (cs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow := by
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hcs i hi)
@@ -789,23 +790,23 @@ decreasing_by
 
 /-- Construct target WF before recovering the source-only representation witness. -/
 theorem Value.cyclicSnapshot_repr
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool}
     {bases : LoanId → BC.Value} (v : Value) (hidden : Bool)
-    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ S Α allow)
     (hb : v.SnapshotBounds D Δ Γ bases) :
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) :=
   v.cyclicSnapshot_repr_of_wellFormed hidden hD hv
     (v.cyclicSnapshot_wellFormed hidden hD hv hb) hb
 
 private theorem snapshot_exposure_regression
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allow : Bool}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (bases : LoanId → BC.Value) (hD : D.WellFormed)
-    (hv : (Value.adt T n false (some αs) τs []).WellFormed D Δ Γ Α allow) :
+    (hv : (Value.adt T n false (some αs) τs []).WellFormed D Δ Γ S Α allow) :
     (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
         .adt T n true none τs [] ∧
-    Value.WellFormed D Δ Γ Α (.adt T n true none τs []) allow ∧
+    Value.WellFormed D Δ Γ S Α (.adt T n true none τs []) allow ∧
     CyclicRepr D Δ Γ (.adt T n false (some αs) τs []) (.adt T n true none τs []) := by
   have hb : (Value.adt T n false (some αs) τs []).SnapshotBounds D Δ Γ bases := by
     constructor

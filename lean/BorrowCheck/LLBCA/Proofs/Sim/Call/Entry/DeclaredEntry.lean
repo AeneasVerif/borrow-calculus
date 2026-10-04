@@ -79,17 +79,17 @@ theorem withCurFrame_pushCallFrame {Ω_c Ω : Env}
     the exact caller suffix and the full strict invariant and acyclicity. -/
 theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ []
+    (hinv : Env.SimInvariant D Δ Γ S []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
-      EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
+      EnvSubtype D Δ Γ S ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
-      Env.SimInvariant D Δ Γ [] Ω_e ∧
+      Env.SimInvariant D Δ Γ S [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ := by
-  have hw : Env.WellFormedAndLive D Δ Γ
+  have hw : Env.WellFormedAndLive D Δ Γ S
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame

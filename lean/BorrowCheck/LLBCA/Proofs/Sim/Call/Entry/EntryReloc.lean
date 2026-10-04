@@ -41,10 +41,10 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
 /-- Root relocation preserves well-formedness when loan-bearing reads retain
     their paths and symbolic reads and conditional headers have source origins.
     Loan-free extra roots alone do not guarantee symbol agreement. -/
-theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} (ρ : Nat → Nat)
-    (h : Env.WellFormedAndLive D Δ Γ Ω)
-    (hw : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅)
+    (h : Env.WellFormedAndLive D Δ Γ S Ω)
+    (hw : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ S ∅)
     (hl : Env.AllValidLifetimes Γ Ω')
     (hfwd : ∀ {π v}, EnvRead Ω π v → EnvRead Ω' (rootPath ρ π) v)
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
@@ -53,7 +53,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ∃ π₀, EnvRead Ω π₀ (.lit (some (s, vis)) lit))
     (hconditional : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
       ∃ π₀ v₀ τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀)) :
-    Env.WellFormedAndLive D Δ Γ Ω' := by
+    Env.WellFormedAndLive D Δ Γ S Ω' := by
   have hpairs : Ω'.ReservedPairs D Δ Γ := by
     apply h.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
@@ -85,6 +85,12 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       symbolicAgreement := ?_
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
+      symbolFacts := fun hr => by
+        obtain ⟨π₀, hr₀⟩ := hsymbol hr
+        exact h.symbolFacts hr₀
+      guardFacts := fun hr => by
+        obtain ⟨π₀, v₀, τ₀, hr₀⟩ := hconditional hr
+        exact h.guardFacts hr₀
       allLive := hl }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr

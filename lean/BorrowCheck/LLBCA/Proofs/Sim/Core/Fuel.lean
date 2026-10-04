@@ -44,14 +44,14 @@ the motives, since they mention the indices `n` and `o` of the derivation. -/
 /-- `EvalStmt.fuel_mono`, with the target fuel and the side hypotheses
     quantified after the derivation, as the motive of `EvalStmt.rec` demands. -/
 private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-    (h : EvalStmt D Δ Γ Ω n s o) :
-    ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalStmt D Δ Γ Ω m s o := by
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
+    (h : EvalStmt D Δ Γ S Ω n s o) :
+    ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalStmt D Δ Γ S Ω m s o := by
   apply EvalStmt.rec (t := h)
-    (motive_1 := fun Γ Ω n s o _ =>
-      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalStmt D Δ Γ Ω m s o)
-    (motive_2 := fun Γ Ω n b o _ =>
-      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ Ω m b o)
+    (motive_1 := fun Γ S Ω n s o _ =>
+      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalStmt D Δ Γ S Ω m s o)
+    (motive_2 := fun Γ S Ω n b o _ =>
+      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ S Ω m b o)
   case abort =>
       intros
       rename_i hs ho _ _ _
@@ -168,13 +168,13 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     block are re-fuelled by `EvalStmt.fuel_mono_aux`, which is already available,
     so no induction hypothesis is needed for them. -/
 private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
-    (h : EvalBlock D Δ Γ Ω n b o) :
-    ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ Ω m b o := by
+    {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} {n : Nat} {b : Block} {o : Outcome}
+    (h : EvalBlock D Δ Γ S Ω n b o) :
+    ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ S Ω m b o := by
   apply EvalBlock.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Ω n b o _ =>
-      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ Ω m b o)
+    (motive_1 := fun _ _ _ _ _ _ _ => True)
+    (motive_2 := fun Γ S Ω n b o _ =>
+      ∀ m : Nat, n ≤ m → o ≠ .outOfFuel → EvalBlock D Δ Γ S Ω m b o)
   case abort => intros; trivial
   case nop => intros; trivial
   case «return» => intros; trivial
@@ -211,17 +211,17 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- **Fuel monotonicity for statements**: a statement that reached a definite
     outcome at fuel `n` reaches the same outcome at any larger fuel. -/
 theorem EvalStmt.fuel_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {n m : Nat} {s : Statement} {o : Outcome}
-    (hle : n ≤ m) (hne : o ≠ .outOfFuel) (h : EvalStmt D Δ Γ Ω n s o) :
-    EvalStmt D Δ Γ Ω m s o :=
+    {S : SymbolFacts} {Ω : Env} {n m : Nat} {s : Statement} {o : Outcome}
+    (hle : n ≤ m) (hne : o ≠ .outOfFuel) (h : EvalStmt D Δ Γ S Ω n s o) :
+    EvalStmt D Δ Γ S Ω m s o :=
   EvalStmt.fuel_mono_aux h m hle hne
 
 /-- **Fuel monotonicity for blocks**: a block that reached a definite outcome at
     fuel `n` reaches the same outcome at any larger fuel. -/
 theorem EvalBlock.fuel_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {n m : Nat} {b : Block} {o : Outcome}
-    (hle : n ≤ m) (hne : o ≠ .outOfFuel) (h : EvalBlock D Δ Γ Ω n b o) :
-    EvalBlock D Δ Γ Ω m b o :=
+    {S : SymbolFacts} {Ω : Env} {n m : Nat} {b : Block} {o : Outcome}
+    (hle : n ≤ m) (hne : o ≠ .outOfFuel) (h : EvalBlock D Δ Γ S Ω n b o) :
+    EvalBlock D Δ Γ S Ω m b o :=
   EvalBlock.fuel_mono_aux h m hle hne
 
 end BorrowCheck.LLBCA

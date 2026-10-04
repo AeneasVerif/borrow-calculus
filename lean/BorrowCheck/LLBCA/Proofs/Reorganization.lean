@@ -212,10 +212,10 @@ theorem Env.loanSet_subset_of_mem_bindings {Ω : Env} {p : Binder × Value}
 /-- `EnvSubtypeAux` is antitone in the threaded loan set, because `Subtype` is
     (`Subtype.narrowLoans`) and because shrinking the seed shrinks every
     accumulated set uniformly. -/
-theorem EnvSubtypeAux.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} :
     ∀ (el el' : List EnvElem) (Λ Λ' : Finset LoanId),
-      EnvSubtypeAux D Δ Γ Λ' el el' → Λ ⊆ Λ' →
-      EnvSubtypeAux D Δ Γ Λ el el' := by
+      EnvSubtypeAux D Δ Γ Λ' S el el' → Λ ⊆ Λ' →
+      EnvSubtypeAux D Δ Γ Λ S el el' := by
   intro el
   induction el with
   | nil =>
@@ -247,9 +247,9 @@ theorem EnvSubtypeAux.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- The recursion of `EnvSubtypeAux` matches a binding with a binding and a
     `Frame` with a `Frame`, so it forces the same frame shape. -/
-theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} :
     ∀ (el el' : List EnvElem) (Λ : Finset LoanId),
-      EnvSubtypeAux D Δ Γ Λ el el' →
+      EnvSubtypeAux D Δ Γ Λ S el el' →
       (Env.mk el).frames = (Env.mk el').frames := by
   intro el
   induction el with
@@ -284,11 +284,11 @@ theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 /-- The pointwise relation at a *fixed* loan set, recovered from the accumulated
     form: the threaded set only grows, so `Subtype.narrowLoans` applies at every
     binding. -/
-theorem EnvSubtypeAux.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} :
     ∀ (el el' : List EnvElem) (Λ₀ Λ : Finset LoanId),
-      EnvSubtypeAux D Δ Γ Λ el el' → Λ₀ ⊆ Λ →
+      EnvSubtypeAux D Δ Γ Λ S el el' → Λ₀ ⊆ Λ →
       List.Forall₂
-        (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Λ₀ p.2 p'.2)
+        (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Λ₀ S p.2 p'.2)
         (Env.mk el).bindings (Env.mk el').bindings := by
   intro el
   induction el with
@@ -323,8 +323,8 @@ theorem EnvSubtypeAux.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                       (hΛ.trans Finset.subset_union_left))
 
 /-- Reflexivity of `EnvSubtypeAux` at any threaded loan set. -/
-theorem EnvSubtypeAux.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (el : List EnvElem) (Λ : Finset LoanId), EnvSubtypeAux D Δ Γ Λ el el := by
+theorem EnvSubtypeAux.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} :
+    ∀ (el : List EnvElem) (Λ : Finset LoanId), EnvSubtypeAux D Δ Γ Λ S el el := by
   intro el
   induction el with
   | nil => intro _; trivial
@@ -338,13 +338,13 @@ theorem EnvSubtypeAux.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     `EnvSubtypeAux` *at the seed*: every binding the recursion passes before
     reaching position `i` keeps its source value, whose loans are already in the
     seed, so the accumulated loan set collapses back to the seed. -/
-theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} :
     ∀ (el : List EnvElem) (Λ : Finset LoanId) (i : Nat) (b : Binder)
       (v out : Value),
       (Env.mk el).bindings[i]? = some (b, v) →
-      Subtype D Δ Γ ∅ Λ v out →
+      Subtype D Δ Γ ∅ Λ S v out →
       (∀ p ∈ (Env.mk el).bindings, p.2.loanSet ⊆ Λ) →
-      EnvSubtypeAux D Δ Γ Λ el (Env.updateElems el i out) := by
+      EnvSubtypeAux D Δ Γ Λ S el (Env.updateElems el i out) := by
   intro el
   induction el with
   | nil =>
@@ -356,7 +356,7 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       cases e with
       | frame =>
           rw [Env.bindings_cons_frame] at hget hloans
-          show EnvSubtypeAux D Δ Γ Λ (.frame :: rest)
+          show EnvSubtypeAux D Δ Γ Λ S (.frame :: rest)
             (.frame :: Env.updateElems rest i out)
           exact ih Λ i b v out hget hsub hloans
       | binding b₀ v₀ =>
@@ -377,7 +377,7 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               rw [List.getElem?_cons_succ] at hget
               have hunion : Λ ∪ v₀.loanSet = Λ :=
                 Finset.union_eq_left.mpr hv₀
-              show EnvSubtypeAux D Δ Γ Λ (.binding b₀ v₀ :: rest)
+              show EnvSubtypeAux D Δ Γ Λ S (.binding b₀ v₀ :: rest)
                 (.binding b₀ v₀ :: Env.updateElems rest i out)
               refine ⟨rfl, .refl rfl, ?_⟩
               rw [hunion]
@@ -385,52 +385,52 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- The old, weaker shape of environment subtyping: the pointwise relation at the
     seed `Ω.loanSet`, recovered from the accumulated form. -/
-theorem EnvSubtype.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
+theorem EnvSubtype.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ S Ω Ω') :
     List.Forall₂
-      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet p.2 p'.2)
+      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet S p.2 p'.2)
       Ω.bindings Ω'.bindings :=
   EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
     Finset.Subset.rfl
 
 /-- Environment subtyping forces the same frame shape. -/
-theorem EnvSubtype.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Ω.frames = Ω'.frames :=
+theorem EnvSubtype.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ S Ω Ω') : Ω.frames = Ω'.frames :=
   EnvSubtypeAux.frames Ω.elems Ω'.elems Ω.loanSet h
 
 namespace ReorgEnd
 
-theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
-    ReorgEnd D Δ Γ Ω Ω :=
+theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} :
+    ReorgEnd D Δ Γ S Ω Ω :=
   Relation.ReflTransGen.refl
 
-theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Ω Ω₁ Ω' : Env}
-    (h₀ : ReorgEnd D Δ Γ Ω Ω₁)
-    (h₁ : ReorgEnd D Δ Γ Ω₁ Ω') :
-    ReorgEnd D Δ Γ Ω Ω' :=
+    (h₀ : ReorgEnd D Δ Γ S Ω Ω₁)
+    (h₁ : ReorgEnd D Δ Γ S Ω₁ Ω') :
+    ReorgEnd D Δ Γ S Ω Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
-theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env}
-    (h : DirectReorgEnd D Δ Γ Ω Ω') :
-    ReorgEnd D Δ Γ Ω Ω' :=
+    (h : DirectReorgEnd D Δ Γ S Ω Ω') :
+    ReorgEnd D Δ Γ S Ω Ω' :=
   Relation.ReflTransGen.single h
 
 end ReorgEnd
 
 namespace Reorg
 
-theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} : Reorg D Δ Γ Ω Γ Ω :=
+theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {Ω : Env} : Reorg D Δ Γ S Ω Γ S Ω :=
   Relation.ReflTransGen.refl
 
-theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
-    (h₀ : Reorg D Δ Γ Ω Γ₁ Ω₁) (h₁ : Reorg D Δ Γ₁ Ω₁ Γ' Ω') :
-    Reorg D Δ Γ Ω Γ' Ω' :=
+theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ Γ' : LftCtx} {S S₁ S' : SymbolFacts} {Ω Ω₁ Ω' : Env}
+    (h₀ : Reorg D Δ Γ S Ω Γ₁ S₁ Ω₁) (h₁ : Reorg D Δ Γ₁ S₁ Ω₁ Γ' S' Ω') :
+    Reorg D Δ Γ S Ω Γ' S' Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
-theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (h : DirectReorg D Δ Γ Ω Γ' Ω') : Reorg D Δ Γ Ω Γ' Ω' :=
+theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {S S' : SymbolFacts} {Ω Ω' : Env}
+    (h : DirectReorg D Δ Γ S Ω Γ' S' Ω') : Reorg D Δ Γ S Ω Γ' S' Ω' :=
   Relation.ReflTransGen.single h
 
 end Reorg

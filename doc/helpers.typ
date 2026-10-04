@@ -87,6 +87,12 @@
 #let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
 #let expandsymb(s, b, t) = $#kw("expand_symb") (#s, #b, #t)$
 #let symbof(t) = $#kw("symbols") (#t)$
+/// Math-mode comma join (renders exactly like a literal "a, b, c").
+#let _mjoin(xs) = xs.slice(1).fold(xs.at(0), (acc, x) => $#acc, #x$)
+/// Symbol facts: Boolean guard projection, type-guard resolution, domain.
+#let pguard(s, x) = $#kw("guard")_#s (#x)$
+#let presolve(s, t) = $floor.l #t floor.r_#s$
+#let sdom(s) = $#kw("dom") (#s)$
 
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$
@@ -169,6 +175,8 @@
 #let ssupertype = $>=^\&$
 #let stequiv = $equiv^\&$
 #let jssubtype(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 ssubtype #t2$
+/// Resolved shared comparison: 𝒟, Δ, Γ ⊢_S τ ⊑ τ' (both sides resolved by S).
+#let jrssubtype(dctx, delta, gamma, s, t1, t2) = $#dctx, #delta, #gamma tack.r_#s #t1 ssubtype #t2$
 #let jsequiv(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 stequiv #t2$
 
 // ── Declarations and variance ───────────────────────────────────────────────
@@ -313,7 +321,18 @@
 #let ooutoffuel = kw("out_of_fuel")
 
 /// An outcome carrying a state: (r, Γ, Ω)
-#let ostate(r, g, o) = $(#r, #g, #o)$
+/// LLBCα outcomes additionally carry the symbol facts: (r, Γ, S, Ω)
+#let ostate(..args) = {
+  let a = args.pos()
+  if a.len() == 3 {
+    let (r, g, o) = a
+    $(#r, #g, #o)$
+  } else {
+    assert(a.len() == 4, message: "ostate expects (r, Γ, Ω) or (r, Γ, S, Ω)")
+    let (r, g, s, o) = a
+    $(#r, #g, #s, #o)$
+  }
+}
 
 /// lift(o): the outcome o seen from outside one loop level (partial)
 #let olift(o) = $#kw("lift") thin #o$
@@ -452,7 +471,18 @@
 #let jplacetyg(gamma, ty, projs, k, ty2, path) = $#gamma tack.r #ty [#projs] =>^#k #ty2, #path$
 
 /// Evaluate operand/rvalue: Δ, Γ, Ω ⊢ e ⇓ τ, Ω'
-#let jeval(dctx, delta, gamma, omega, e, ty, omega2) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
+/// LLBCα variant with symbol facts S after Γ: 𝒟, Δ, Γ, S, Ω ⊢ e ⇓ v, Ω'
+#let jeval(..args) = {
+  let a = args.pos()
+  if a.len() == 7 {
+    let (dctx, delta, gamma, omega, e, ty, omega2) = a
+    $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
+  } else {
+    assert(a.len() == 8, message: "jeval expects 7 or 8 arguments")
+    let (dctx, delta, gamma, s, omega, e, ty, omega2) = a
+    $#dctx, #delta, #gamma, #s, #omega tack.r #e arrow.b.double #ty, #omega2$
+  }
+}
 
 /// BC forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside τ ≤ ⊥.
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
@@ -461,7 +491,18 @@
 #let poverwritable(o, v) = $#kw("overwritable") (#o, #v)$
 
 /// Reorganization judgement: 𝒟, Δ ⊢ Γ, Ω ⤳ Γ', Ω'
-#let jreorg(dctx, delta, gamma, omega, gamma2, omega2) = $#dctx, #delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
+/// LLBCα variant: 𝒟, Δ ⊢ Γ, S, Ω ⤳ Γ', S', Ω'
+#let jreorg(..args) = {
+  let a = args.pos()
+  if a.len() == 6 {
+    let (dctx, delta, gamma, omega, gamma2, omega2) = a
+    $#dctx, #delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
+  } else {
+    assert(a.len() == 8, message: "jreorg expects 6 or 8 arguments")
+    let (dctx, delta, gamma, s, omega, gamma2, s2, omega2) = a
+    $#dctx, #delta tack.r #gamma, #s, #omega arrow.r.triple #gamma2, #s2, #omega2$
+  }
+}
 
 /// Apply a lifetime substitution.
 #let lsubst(sigma, value) = $#sigma \(#value\)$
@@ -535,11 +576,27 @@
 #let jstrongend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
-#let jsubenv(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega <= #omega2$
+/// LLBCα variant with symbol facts: 𝒟, Δ, Γ, S ⊢ Ω ≤ Ω'
+#let jsubenv(..args) = {
+  let a = args.pos()
+  if a.len() == 5 {
+    let (dctx, delta, gamma, omega, omega2) = a
+    $#dctx, #delta, #gamma tack.r #omega <= #omega2$
+  } else {
+    assert(a.len() == 6, message: "jsubenv expects 5 or 6 arguments")
+    let (dctx, delta, gamma, s, omega, omega2) = a
+    $#dctx, #delta, #gamma, #s tack.r #omega <= #omega2$
+  }
+}
 
 /// Auxiliary environment-subtyping function carrying the ambient loan set:
 /// sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')
-#let psubenvaux(dctx, delta, gamma, lambda, omega, omega2) = $#box[#raw("sub_env")$(#dctx, #delta, #gamma, #lambda, #omega, #omega2)$]$
+/// LLBCα variant: sub_env(𝒟, Δ, Γ, Λ, S, Ω, Ω')
+#let psubenvaux(..args) = {
+  let a = args.pos()
+  assert(a.len() == 6 or a.len() == 7, message: "psubenvaux expects 6 or 7 arguments")
+  $#box[#raw("sub_env")$(#_mjoin(a))$]$
+}
 
 // ── Lean-generated document compatibility ──────────────────────────────────
 #let nil = $bracket.l bracket.r$
@@ -563,24 +620,61 @@
 #let jupdateviewp(dctx, delta, gamma, omega, p, tn, omega2) = $#dctx, #delta, #gamma, #omega tack.r #p arrow.l #tn arrow.r.double #omega2$
 
 /// LLBCα environment refinement and its reflexive-transitive closure.
-#let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
-#let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
+/// LLBCα variants with symbol facts after Γ.
+#let jrefine(..args) = {
+  let a = args.pos()
+  assert(a.len() == 5 or a.len() == 6, message: "jrefine expects 5 or 6 arguments")
+  let ctx = a.slice(0, a.len() - 2)
+  $#_mjoin(ctx) tack.r #a.at(-2) arrow.r.double_"refine" #a.at(-1)$
+}
+#let jrefinestar(..args) = {
+  let a = args.pos()
+  assert(a.len() == 5 or a.len() == 6, message: "jrefinestar expects 5 or 6 arguments")
+  let ctx = a.slice(0, a.len() - 2)
+  $#_mjoin(ctx) tack.r #a.at(-2) arrow.r.double_"refine"^* #a.at(-1)$
+}
 
 #let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v approx #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
-#let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$
-#let jcheckedrefinestar(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefinestar(dctx, delta, gamma, omega, omega2)$
+#let jcheckedrefine(..args) = $#kw("checked") thin #jrefine(..args)$
+#let jcheckedrefinestar(..args) = $#kw("checked") thin #jrefinestar(..args)$
 #let jcheckedupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#kw("checked") thin #jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2)$
 #let jcheckedupdateviewp(dctx, delta, gamma, omega, p, tn, omega2) = $#kw("checked") thin #jupdateviewp(dctx, delta, gamma, omega, p, tn, omega2)$
 
 /// Common complete-binding check; all borrow contracts refer to source omega.
-#let pcheckbinding(dctx, delta, gamma, omega, i, v) = $#kw("check_binding") (#dctx, #delta, #gamma, #omega, #i, #v)$
+/// Accepts an optional symbol-facts argument after Γ (Lean-only invariant support).
+#let pcheckbinding(..args) = {
+  let a = args.pos()
+  assert(a.len() == 6 or a.len() == 7, message: "pcheckbinding expects 6 or 7 arguments")
+  $#kw("check_binding") (#_mjoin(a))$
+}
 
 /// W, M and Q use the contexts fixed in their canonical definitions.
-#let plocalwf(dctx, delta, gamma, alpha, value, allow-dead) = $W_(#gamma, #alpha, #allow-dead)(#value)$
+/// W and Q accept an optional symbol-facts argument after Γ (Lean-only invariant support).
+#let plocalwf(..args) = {
+  let a = args.pos()
+  if a.len() == 6 {
+    let (dctx, delta, gamma, alpha, value, allow-dead) = a
+    $W_(#gamma, #alpha, #allow-dead)(#value)$
+  } else {
+    assert(a.len() == 7, message: "plocalwf expects 6 or 7 arguments")
+    let (dctx, delta, gamma, s, alpha, value, allow-dead) = a
+    $W_(#gamma, #s, #alpha, #allow-dead)(#value)$
+  }
+}
 #let pmutborrowlinked(dctx, delta, gamma, omega, value) = $M_(#omega)(#value)$
-#let psharedborrowlinked(dctx, delta, gamma, omega, value) = $Q_(#omega)(#value)$
+#let psharedborrowlinked(..args) = {
+  let a = args.pos()
+  if a.len() == 5 {
+    let (dctx, delta, gamma, omega, value) = a
+    $Q_(#omega)(#value)$
+  } else {
+    assert(a.len() == 6, message: "psharedborrowlinked expects 5 or 6 arguments")
+    let (dctx, delta, gamma, s, omega, value) = a
+    $Q_(#s, #omega)(#value)$
+  }
+}
 #let pcurrentviewspine(gamma, value, pi, target) = $R_(#gamma)(#value, #pi, #target)$
 
 /// Structural cyclic representation and its shape-preserving list/option lifts.
@@ -619,7 +713,12 @@
 
 #let psubtype_sequence(dctx, delta, gamma, alpha, tau, taus) = $#kw("subtypeSequence") (#dctx, #delta, #gamma, #alpha, #tau, #taus)$
 
-#let psubtyped_val_sequence(dctx, delta, gamma, alpha, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#dctx, #delta, #gamma, #alpha, #lambda, #v, #taus, #vf)$
+/// The LLBCα variant takes the symbol facts S after Λ.
+#let psubtyped_val_sequence(..args) = {
+  let a = args.pos()
+  assert(a.len() == 8 or a.len() == 9, message: "psubtyped_val_sequence expects 8 or 9 arguments")
+  $#kw("subtypedValSequence") (#_mjoin(a))$
+}
 
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 
@@ -845,8 +944,12 @@
 #let jcopyable(delta, t) = $#delta tack.r #kw("copyable")\(#t\)$
 
 /// LLBCα copy judgement: 𝒟, Δ, Γ ⊢ copy(v) = v'.
-#let jacopy(dctx, delta, gamma, v, v2) = {
-  $#dctx, #delta, #gamma tack.r #kw("copy") (#v) = #v2$
+/// The LLBCα variant takes the symbol facts S after Γ: 𝒟, Δ, Γ, S ⊢ copy(v) = v'.
+#let jacopy(..args) = {
+  let a = args.pos()
+  assert(a.len() == 5 or a.len() == 6, message: "jacopy expects 5 or 6 arguments")
+  let ctx = a.slice(0, a.len() - 2)
+  $#_mjoin(ctx) tack.r #kw("copy") (#a.at(-2)) = #a.at(-1)$
 }
 
 #let jshared_type(dctx, delta, gamma, v_or_omega, tau_or_v, ..rest) = {
@@ -873,7 +976,12 @@
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
 /// Runtime cleanup checks all premises in the supplied target context Γ.
-#let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
+#let jreorgend(..args) = {
+  let a = args.pos()
+  assert(a.len() == 5 or a.len() == 6, message: "jreorgend expects 5 or 6 arguments")
+  let ctx = a.slice(0, a.len() - 2)
+  $#_mjoin(ctx) tack.r #a.at(-2) arrow.r.triple_#kw("end") #a.at(-1)$
+}
 
 #let pendablev(dctx, delta, gamma, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #v)$
 
@@ -887,20 +995,40 @@
 
 #let pfrozenctx(gamma) = $#box[#raw("frozen")] thin (#gamma)$
 
-#let jevalop(dctx, delta, g, o, op, ty, o2) = $#dctx, #delta, #g, #o tack.r #op arrow.b.double #ty, #o2$
+#let jevalop(..args) = {
+  let a = args.pos()
+  assert(a.len() == 7 or a.len() == 8, message: "jevalop expects 7 or 8 arguments")
+  let ctx = a.slice(0, a.len() - 3)
+  $#_mjoin(ctx) tack.r #a.at(-3) arrow.b.double #a.at(-2), #a.at(-1)$
+}
 
-#let jevalrv(dctx, delta, g, o, rv, ty, o2) = $#dctx, #delta, #g, #o tack.r #rv arrow.b.double #ty, #o2$
+#let jevalrv(..args) = {
+  let a = args.pos()
+  assert(a.len() == 7 or a.len() == 8, message: "jevalrv expects 7 or 8 arguments")
+  let ctx = a.slice(0, a.len() - 3)
+  $#_mjoin(ctx) tack.r #a.at(-3) arrow.b.double #a.at(-2), #a.at(-1)$
+}
 
 #let jevalstmt(dctx, delta, g, o, s, out) = $#dctx, #delta, #g, #o tack.r #s arrow.b.double #out$
 
 /// Fuel-indexed statement evaluation: 𝒟, Δ, Γ, Ω ⊢_n s ⇓ o
-#let jevalstmtfuel(dctx, delta, g, o, n, s, out) = $#dctx, #delta, #g, #o tack.r_#n #s arrow.b.double #out$
+#let jevalstmtfuel(..args) = {
+  let a = args.pos()
+  assert(a.len() == 7 or a.len() == 8, message: "jevalstmtfuel expects 7 or 8 arguments")
+  let ctx = a.slice(0, a.len() - 3)
+  $#_mjoin(ctx) tack.r_#a.at(-3) #a.at(-2) arrow.b.double #a.at(-1)$
+}
 
 /// Block evaluation: 𝒟, Δ, Γ, Ω ⊢ b ⇓ Out
 #let jevalblock(dctx, delta, g, o, b, out) = $#dctx, #delta, #g, #o tack.r #b arrow.b.double #out$
 
 /// Fuel-indexed block evaluation: 𝒟, Δ, Γ, Ω ⊢_n b ⇓ o
-#let jevalblockfuel(dctx, delta, g, o, n, b, out) = $#dctx, #delta, #g, #o tack.r_#n #b arrow.b.double #out$
+#let jevalblockfuel(..args) = {
+  let a = args.pos()
+  assert(a.len() == 7 or a.len() == 8, message: "jevalblockfuel expects 7 or 8 arguments")
+  let ctx = a.slice(0, a.len() - 3)
+  $#_mjoin(ctx) tack.r_#a.at(-3) #a.at(-2) arrow.b.double #a.at(-1)$
+}
 
 /// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d ✓
 #let jborrowchecks(dctx, fd) = $#dctx tack.r #fd thin checkmark$

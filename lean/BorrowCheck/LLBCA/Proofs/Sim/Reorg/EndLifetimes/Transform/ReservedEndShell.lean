@@ -45,11 +45,11 @@ private theorem ReservedShell.notCyclic (s : ReservedShell) (v : Value) :
 
 theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     {s : ReservedShell}
-    (h : Value.EndTransform D Δ Γ (s.childAlpha Α) Λ source target)
+    (h : Value.EndTransform D Δ Γ S (s.childAlpha Α) Λ source target)
     (hD : D.WellFormed)
-    (hs : (s.wrap source).WellFormed D Δ Γ Α true)
-    (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ (s.wrap source) (s.wrap target) := by
+    (hs : (s.wrap source).WellFormed D Δ Γ S Α true)
+    (ht : (s.wrap target).WellFormed D Δ Γ S Α true) :
+    Value.EndTransform D Δ Γ S Α Λ (s.wrap source) (s.wrap target) := by
   have hshared := (h.toSharedTransform hD).reservedShell s hD hs ht
   refine {
     sourceWf := hs

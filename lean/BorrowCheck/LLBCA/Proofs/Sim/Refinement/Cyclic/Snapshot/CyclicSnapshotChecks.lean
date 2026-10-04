@@ -22,7 +22,7 @@ theorem CyclicRepr.mutBorrowLinked_source
 theorem CyclicRepr.sharedBorrowLinked_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v w : Value} (h : CyclicRepr D Δ Γ v w)
-    (hq : v.SharedBorrowLinked D Δ Γ Ω) : w.SharedBorrowLinked D Δ Γ Ω := by
+    (hq : v.SharedBorrowLinked D Δ Γ S Ω) : w.SharedBorrowLinked D Δ Γ S Ω := by
   intro Q ℓ P α₀ τ₀ α τ hr
   obtain ⟨old, hold, hrel⟩ := h.read_back hr
   obtain ⟨oldCurrent, rfl, hs⟩ := hrel.invert_back
@@ -380,14 +380,14 @@ theorem Value.snapshot_lives_of_partners
 theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) (hidden : Bool)
     (hb : v.SnapshotBounds D Δ Γ bases)
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
-    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases hidden)) := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    DirectRefine D Δ Γ S Ω (Ω.update i (v.cyclicSnapshot bases hidden)) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω.update i (v.cyclicSnapshot bases hidden)) := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
@@ -398,7 +398,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hr := v.cyclicSnapshot_repr hidden hΩ.declsWf hv hb
   have hw := v.cyclicSnapshot_wellFormed hidden hΩ.declsWf hv hb
   have hal := hΩ.allLive_of_envRead hroot
-  have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases hidden) := by
+  have hcheck : CheckBinding D Δ Γ S Ω i (v.cyclicSnapshot bases hidden) := by
     refine ⟨b, v, hget, hw,
       v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hal hp),
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
@@ -424,12 +424,12 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
 theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) (hidden : Bool)
     (hb : v.SnapshotBounds D Δ Γ bases)
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
-    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) :=
+    DirectRefine D Δ Γ S Ω (Ω.update i (v.cyclicSnapshot bases hidden)) :=
   (hinv.cyclicSnapshot_checked_of_bounds hidden hb hp hlook).1
 
 /-- A source-snapshot pass is a real checked cyclic refinement. All binding
@@ -437,13 +437,13 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
 theorem Env.SimInvariant.cyclicSnapshot_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω) (hidden : Bool)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
-    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) := by
-  have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    DirectRefine D Δ Γ S Ω (Ω.update i (v.cyclicSnapshot bases hidden)) := by
+  have hΩ : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles

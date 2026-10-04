@@ -18,7 +18,7 @@ private theorem reservedRecords_loan_right {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 
 theorem SequenceLinks.returned_reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId} {source target : Value}
-    (h : SequenceLinks D Δ Γ Λ source target) (vis : Bool) (β : Option Lifetime) :
+    (h : SequenceLinks D Δ Γ S Λ source target) (vis : Bool) (β : Option Lifetime) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords
       (if vis then Value.fakeMutLoan β target else target).reservedRecords := by
   cases vis with
@@ -194,10 +194,10 @@ theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨old, d₀, hr₀, hd₀, hf₀, hl₀, hp⟩ := hwb.clear_reserved_origin edge hmid hd₁
     exact ⟨π, old, d₀, hr₀, hd₀, hf₀.trans hf₁, hl₀.trans hl₁, .same rfl hp⟩
 
-theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
     {p c : BC.Value} {d d' : ReservedDescriptor} {allow : Bool} {edge : PathElem}
-    (hwf : Env.WellFormed D Δ Γ Ω allow) (side : Bool)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow) (side : Bool)
     (hb : EnvRead Ω (π_b ++ [edge]) source)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none p c none) Ω₁)
     (hwl : EnvWrite Ω₁ π_l returned Ω₂)
@@ -239,11 +239,11 @@ theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   reservedReturn_origin (hb.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
     hwb hwl hrecords hr hd
 
-theorem Env.giveBack_reserved_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.giveBack_reserved_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p c : BC.Value}
     {d d' : ReservedDescriptor} {allow : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allow) (side : Bool)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow) (side : Bool)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α p source))
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none p c none) Ω₁)
     (hwl : EnvWrite Ω₁ π_l returned Ω₂)

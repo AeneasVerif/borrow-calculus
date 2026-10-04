@@ -10,8 +10,8 @@ namespace BorrowCheck.LLBCA
 /-- A single source table works for every occurrence of a cyclic mutable borrow.
     Its entries at unused identifiers are immaterial. -/
 theorem Env.WellFormed.snapshot_table
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) :
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {allow : Bool}
+    (hΩ : Env.WellFormed D Δ Γ S Ω allow) :
     ∃ bases : LoanId → BC.Value,
       ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
         {τ_p τ_c : BC.Value} {v : Value},
@@ -37,9 +37,9 @@ theorem Env.WellFormed.snapshot_table
   exact ⟨bases, fun hr => hbase _ hr⟩
 
 theorem Env.WellFormed.snapshot_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {allow : Bool}
     {bases : LoanId → BC.Value} {i : Nat} {v : Value}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow)
+    (hΩ : Env.WellFormed D Δ Γ S Ω allow)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
@@ -56,9 +56,9 @@ theorem Env.WellFormed.snapshot_bounds
     exact (hlive.read hr).2.1
 
 theorem Env.WellFormedAndLive.snapshot_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     {bases : LoanId → BC.Value} {i : Nat} {v : Value}
-    (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hΩ : Env.WellFormedAndLive D Δ Γ S Ω)
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
@@ -93,16 +93,16 @@ theorem Env.ClosedCycles.snapshot_partners
 /-- The new retained contract uses the SOURCE payload image, not a circular
     equation with the target image. Local target W is still a separate check. -/
 theorem Value.cyclicSnapshot_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
     {bases : LoanId → BC.Value} (hidden : Bool)
-    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
+    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ S Α allow)
     (hb : v.SnapshotBounds D Δ Γ bases)
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧
         bases ℓ = c.toBC)
     (hpairs : CyclicPairs D Δ Γ v)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ S Α allow) :
     CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden) := by
   have hrel := v.cyclicSnapshot_repr hidden hD hv hb
   constructor

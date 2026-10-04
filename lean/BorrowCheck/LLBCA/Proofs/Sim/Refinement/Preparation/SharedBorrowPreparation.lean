@@ -56,14 +56,14 @@ theorem PlaceEval.shared_link_suffix
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
-    (hwf : Env.WellFormed D Δ Γ Ω allow)
+    (hwf : Env.WellFormed D Δ Γ S Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)
       (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
     ∃ π_l π_p vis β loan child,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P (.deref α₀) child π_p ∧
-      EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ child initial ∧
+      EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ S child initial ∧
       PlaceEval Γ Ω π_p child Q .immut (.adt T c cons αs τs values) π := by
   obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hs⟩ := hwf.sbToSl hr
   have hchild := hpref.read_endpoint (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
@@ -92,7 +92,7 @@ theorem PlaceEval.shared_link_suffix
 theorem MatchPreparation.read_placeEval
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω pre v) (hp : PlaceEval Γ Ω pre v P k out π) :
     ∃ w out', EnvRead Ω' pre w ∧ PlaceEval Γ Ω' pre w P k out' π := by
   induction h generalizing v out with
@@ -115,11 +115,11 @@ theorem MatchPreparation.read_sharedBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
-    (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (h : MatchPreparation D Δ Γ S Ω Ω')
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ P α₀ initial' α current') ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
+      ResolvedSharedSubtype D Δ.toBC Γ S initial' initial ∧
       BC.SharedSubtype D Δ.toBC Γ current' current := by
   induction h generalizing initial current with
   | initial h =>
@@ -129,29 +129,30 @@ theorem MatchPreparation.read_sharedBorrow
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨current', rfl, hc⟩ := hv.invert
-      exact ⟨initial, current', hr', .refl rfl, hc⟩
+      exact ⟨initial, current', hr', BC.SharedSubtype.refl rfl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
       have hi₂ := h₂.refinement.preserves hi₁
-      have hwf : Env.WellFormedAndLive D Δ Γ target := by
+      have hwf : Env.WellFormedAndLive D Δ Γ S target := by
         simpa only [Env.consAnonList_nil] using hi₂.core.wellFormedAndLive
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr₂
-      exact ⟨i₂, c₂, hr₂, BC.SharedSubtype.trans hwf.declsWf hw.2.2.1 hb₂ hb₁,
+      exact ⟨i₂, c₂, hr₂,
+        BC.SharedSubtype.trans hwf.declsWf (S.wellFormed_resolve hwf.declsWf hw.2.2.1) hb₂ hb₁,
         BC.SharedSubtype.trans hwf.declsWf hw.2.2.2 hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_l π_p : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
     {loan child w : Value} {P : Projs} {k : Capa}
-    (h : MatchPreparation D Δ Γ Ω Ω')
+    (h : MatchPreparation D Δ Γ S Ω Ω')
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β loan))
     (hp : PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P k child π_p)
     (hr : EnvRead Ω' π_p w) :
     ∃ loan', EnvRead Ω' π_l (.shrLoan vis ℓ β loan') ∧
       PlaceEval Γ Ω' (π_l ++ [PathElem.loan]) loan' P k w π_p := by
-  have hi {v w} (h : InitialViews D Δ Γ v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
+  have hi {v w} (h : InitialViews D Δ Γ S v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
       ∃ c, w = .shrLoan vis ℓ β c := by
     obtain ⟨c, rfl⟩ := he
     obtain ⟨c', rfl, hc⟩ := h.invert

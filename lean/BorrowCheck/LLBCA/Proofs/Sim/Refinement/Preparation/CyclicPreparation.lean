@@ -327,7 +327,7 @@ theorem CyclicRepr.write_current_image
 
 theorem Env.InitialViews.bindingImages
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.InitialViews D Δ Γ Ω Ω') : Env.BindingImages Ω Ω' := by
+    (h : Env.InitialViews D Δ Γ S Ω Ω') : Env.BindingImages Ω Ω' := by
   intro i
   have hp := h i
   generalize Ω.bindings[i]? = source at hp ⊢
@@ -401,9 +401,9 @@ theorem Env.CyclicRepr.write_current_image
 
 /-- A checked cyclic preparation, restricted by actual equal binding images.
     This is proof-only bookkeeping, not an extra semantic generator. -/
-structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (S : SymbolFacts)
     (Ω Ω' : Env) : Prop where
-  refinement : Refine D Δ Γ Ω Ω'
+  refinement : Refine D Δ Γ S Ω Ω'
   views : Env.CyclicRepr D Δ Γ Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
@@ -412,9 +412,9 @@ theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v w)
-    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ Γ w)
+    (hcheck : CheckBinding D Δ Γ S Ω i w) (hpairs : CyclicPairs D Δ Γ w)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω') :
-    CyclicPreparation D Δ Γ Ω Ω' := by
+    CyclicPreparation D Δ Γ S Ω Ω' := by
   refine ⟨.step (.cyclic hlook hrel hcheck hpairs hw) (.refl rfl),
     hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length⟩
   rw [hw.root_eq hlook]
@@ -427,7 +427,7 @@ theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
-    (h : CyclicPreparation D Δ Γ Ω Ω')
+    (h : CyclicPreparation D Δ Γ S Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
       CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) :

@@ -31,7 +31,7 @@ private theorem call_lift_empty :
   · simp [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.empty]
 
 private theorem call_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : Env.SimInvariant D Δ Γ [] Ω) :
+    {Ω : Env} (h : Env.SimInvariant D Δ Γ S [] Ω) :
     ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ := by
   intro b hb P name w hr
   obtain ⟨Α, hw⟩ := (h.core.wellFormedAndLive.bindingsWf b hb).read hr
@@ -58,7 +58,7 @@ theorem source_call_freshSymbolic_refutes_framed_realization :
         BC.Forgettable D Δ.toBC Γ ∅ false τ) ∧
       (∀ p ∈ Ω_s.bindings, p.2.ArityOk D) ∧
       Γ₀.frozen ⊆ Γ.live ∧
-      Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω ∧
+      Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] Ω ∧
       Ω.toBC = substEnv σ Ω_s ∧
       (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport saved Ω.outFrames ∧
@@ -140,7 +140,7 @@ theorem source_call_conditional_refutes_framed_realization (b : Bool) :
         BC.Forgettable D Δ.toBC Γ ∅ false τ) ∧
       (∀ p ∈ Ω_s.bindings, p.2.ArityOk D) ∧
       Γ₀.frozen ⊆ Γ.live ∧
-      Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω ∧
+      Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] Ω ∧
       Ω.toBC = substEnv σ Ω_s ∧
       (∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport saved Ω.outFrames ∧

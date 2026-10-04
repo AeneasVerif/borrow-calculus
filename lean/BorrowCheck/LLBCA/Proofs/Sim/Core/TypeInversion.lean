@@ -21,9 +21,9 @@ def Value.ReservedImage (v : Value) (τ : BC.Value) : Prop :=
 /-- In a well-formed live source, hidden CRL cannot expose an arbitrary
     future image. The remaining reserved origins have these exact outer BC
     constructors; in particular their ordinary loan observer is nonempty. -/
-theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hal : v.AllValidLifetimes Γ) :
     (∃ α p c β f, τ = .resLoan α p c β f) ∨
     (∃ α p β f, τ = .resBorrow α p β f) ∨
@@ -60,9 +60,9 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 
 /-- Plain observations cannot come from a reserved runtime origin once the
     actual source WF and liveness are available. This includes empty ML. -/
-theorem Value.ReservedImage.not_plain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.ReservedImage.not_plain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (h : v.ReservedImage τ) (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hal : v.AllValidLifetimes Γ)
     (hplain : match τ with
       | .resLoan .. | .resBorrow .. | .mutLoan (some _) _ | .mutBorrow .. => False
@@ -83,10 +83,10 @@ def Value.HiddenMutLoan (v : Value) (τ : BC.Value) : Prop :=
     v = .mutLoan false ℓ α₀ α τ_f τs ∧ latestFuture τ_f τs = τ
 
 /-- Well-formedness and liveness exclude a hidden ordinary mutable loan. -/
-theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
     (h : v.HiddenMutLoan τ)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hal : v.AllValidLifetimes Γ) :
     False := by
   obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := h
@@ -98,9 +98,9 @@ def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
     v = .cyclicMutLoan false ℓ α τ_f τs ∧ latestFuture τ_f τs = τ
 
 private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (h : v.HiddenCyclicMutLoan τ)
-    (hwf : v.WellFormed D Δ Γ Α)
+    (hwf : v.WellFormed D Δ Γ S Α)
     (hal : v.AllValidLifetimes Γ) :
     ∃ (ℓ : LoanId) (τ_f : BC.Value) (τs : List BC.Value),
       v = .cyclicMutLoan false ℓ none τ_f τs ∧ latestFuture τ_f τs = τ := by

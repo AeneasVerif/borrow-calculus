@@ -41,8 +41,8 @@ open BorrowCheck.BC (LftCtx)
     `Α` records enclosing visible shared loans since the last borrow boundary.
     `Λ` protects the whole environment's existing loan identifiers.
     `UpdateViewPlace` performs the single environment write, at the binding. -/
-@[typst "jcheckedupdateview" [true, true, true, true, true, false, true, false, false]]
-inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+@[typst "jcheckedupdateview" [true, true, true, true, true, true, false, true, false, false]]
+inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts) :
     BC.LftSet → Finset LoanId → Value → Projs → BC.Value → Value → Prop where
   /-- UpdateView-Base: the update stops here. The side condition is what keeps
       the update from stopping *on top of* a loan that place evaluation enters
@@ -54,9 +54,9 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       P = [] →
       ¬ v.IsSharedLoan →
       ¬ v.IsFakeMutLoan →
-      Subtype D Δ Γ Α Λ v v' →
+      Subtype D Δ Γ Α Λ S v v' →
       v'.toBC = τ_n →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Deref-SharedBorrow: write the supplied constructor view into
       the current stored type, without replacing the loan's value. The initial
       view is chosen independently, subject to the two shared-subtyping
@@ -74,32 +74,32 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ' →
       v' = .shrBorrow ℓ P_b α₀ τ'₀ α τ' →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Deref-Box -/
   | derefBox : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' w w' : Value} {P Q : Projs} {τ_n : BC.Value},
       v = .box w →
       P = BC.Proj.deref :: Q →
-      UpdateView D Δ Γ Α Λ w Q τ_n w' →
+      UpdateView D Δ Γ S Α Λ w Q τ_n w' →
       v' = .box w' →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Deref-MutableBorrow: reset the enclosing shared-loan index. -/
   | derefMutBorrow : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_c v'_c : Value} {P Q : Projs}
       {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p τ_n : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p v_c →
       P = BC.Proj.deref :: Q →
-      UpdateView D Δ Γ ∅ Λ v_c Q τ_n v'_c →
+      UpdateView D Δ Γ S ∅ Λ v_c Q τ_n v'_c →
       v' = .mutBorrow ℓ α₀ α τ_p v'_c →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Enter-SharedLoan: only a visible loan extends the index. -/
   | enterShrLoan : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' w w' : Value} {P : Projs}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_n : BC.Value},
       v = .shrLoan vis ℓ α w →
-      UpdateView D Δ Γ (if vis then insert α Α else Α) Λ w P τ_n w' →
+      UpdateView D Δ Γ S (if vis then insert α Α else Α) Λ w P τ_n w' →
       v' = .shrLoan vis ℓ α w' →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Enter-FakeMutableLoan: a fake mutable loan converts to a *mutable*
       loan, which BC can only traverse once its lifetime is dead. -/
   | enterFakeMutLoan : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -107,9 +107,9 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       {α : Option Lifetime} {τ_n : BC.Value},
       v = .fakeMutLoan α w →
       BC.LftDead Γ α →
-      UpdateView D Δ Γ Α Λ w P τ_n w' →
+      UpdateView D Δ Γ S Α Λ w P τ_n w' →
       v' = .fakeMutLoan α w' →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Field-Tuple -/
   | fieldTuple : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_i v'_i : Value} {P Q : Projs}
@@ -117,9 +117,9 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       v = .tuple vs →
       P = BC.Proj.field i :: Q →
       vs[i]? = some v_i →
-      UpdateView D Δ Γ Α Λ v_i Q τ_n v'_i →
+      UpdateView D Δ Γ S Α Λ v_i Q τ_n v'_i →
       v' = .tuple (vs.set i v'_i) →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
   /-- UpdateView-Field-Adt: only a constructor application has fields BC can
       project, so the `cons` flag must be `true`. -/
   | fieldAdt : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -129,20 +129,20 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       v = .adt T n true αs τs υs →
       P = BC.Proj.field f :: Q →
       υs[f]? = some υ_f →
-      UpdateView D Δ Γ Α Λ υ_f Q τ_n υ'_f →
+      UpdateView D Δ Γ S Α Λ υ_f Q τ_n υ'_f →
       v' = .adt T n true αs τs (υs.set f υ'_f) →
-      UpdateView D Δ Γ Α Λ v P τ_n v'
+      UpdateView D Δ Γ S Α Λ v P τ_n v'
 
 /-- View update at a place: `𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'` (UpdateView-Place). -/
-@[typst "jcheckedupdateviewp" [true, true, true, true, true, false, true]]
-inductive UpdateViewPlace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+@[typst "jcheckedupdateviewp" [true, true, true, true, true, true, false, true]]
+inductive UpdateViewPlace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (S : SymbolFacts) (Ω : Env)
     (place : BC.Place) (τ_n : BC.Value) (Ω' : Env) : Prop where
   | place : ∀ {i : Nat} {v v' : Value},
       Ω.findVarPos place.var = some i →
       Ω.lookup i = some v →
-      UpdateView D Δ Γ ∅ Ω.loanSet v place.elems τ_n v' →
+      UpdateView D Δ Γ S ∅ Ω.loanSet v place.elems τ_n v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
-      UpdateViewPlace D Δ Γ Ω place τ_n Ω'
+      UpdateViewPlace D Δ Γ S Ω place τ_n Ω'
 
 end BorrowCheck.LLBCA
 

@@ -62,15 +62,15 @@ private theorem Values.zeroLoans_congr {vs ws : List Value}
 
 /-- Ordinary value subtyping preserves the complete list of zero-distance
     mutable/cyclic loans. No well-formedness or acyclicity premise is needed. -/
-theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
-    (h : Subtype D Δ Γ Α Λ v w) : w.zeroLoans = v.zeroLoans := by
+    (h : Subtype D Δ Γ Α Λ S v w) : w.zeroLoans = v.zeroLoans := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ => w.zeroLoans = v.zeroLoans)
+    (motive_1 := fun _ _ _ v w _ => w.zeroLoans = v.zeroLoans)
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; simp only [Value.zeroLoans]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse | ifThenElseElim | ifThenElseKnownElim | ifThenElseKnownIntro =>
     intros; subst_vars; simp only [Value.zeroLoans]; assumption
   case ifThenElse => intros; trivial
   case resLoan =>
@@ -86,7 +86,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intros; trivial
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ S₀ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow => intros; subst_vars; rfl
   case cyclicMutBorrow => intros; subst_vars; rfl
@@ -110,7 +110,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case virtualMutLoan => intros; subst_vars; assumption
   case fakeMutLoan => intros; subst_vars; assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs
+    intro Α Λ S₀ v v' inner α₀ α τ_f τs vl hv hd hlen hfirst hlast hsubs htos ihs
     subst v
     have hchain : ∀ i (hi : i ≤ (τ_f :: τs).length),
         (vl[i]'(by omega)).zeroLoans = (vl[0]'(by omega)).zeroLoans := by
@@ -163,7 +163,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case adt => intros; trivial
 
 theorem SubtypeSteps.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : SubtypeSteps D Δ Γ v w) : w.zeroLoans = v.zeroLoans := by
+    {v w : Value} (h : SubtypeSteps D Δ Γ S v w) : w.zeroLoans = v.zeroLoans := by
   induction h with
   | refl => rfl
   | step hsub => exact hsub.zeroLoans
@@ -369,7 +369,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
     sequence of ordinary value subtypings. -/
 theorem SubtypeSteps.zero_loan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w u : Value} {P : PathElems} {ℓ : LoanId}
-    (h : SubtypeSteps D Δ Γ v w) (hr : Read w P u)
+    (h : SubtypeSteps D Δ Γ S v w) (hr : Read w P u)
     (hid : u.toMutOrCyclicLoan = some ℓ) (hz : P.derefCount = 0) :
     ∃ Q u₀, Read v Q u₀ ∧ u₀.toMutOrCyclicLoan = some ℓ ∧ Q.derefCount = 0 := by
   have hmem := hr.mem_zeroLoans hz hid
@@ -443,27 +443,27 @@ private theorem Values.ownerZeroKeys_congr {vs ws : List Value}
     | cons v vs ih => simp only [List.flatMap_cons, List.map_cons, List.flatten_cons, ih]
   rw [hflat, hflat, hm]
 
-theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
-    (h : Subtype D Δ Γ Α Λ v w) : w.ownerZeroKeys = v.ownerZeroKeys := by
+    (h : Subtype D Δ Γ Α Λ S v w) : w.ownerZeroKeys = v.ownerZeroKeys := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
+    (motive_1 := fun _ _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
     (motive_2 := fun _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]
-  case ifThenElse | ifThenElseElim =>
+  case ifThenElse | ifThenElseElim | ifThenElseKnownElim | ifThenElseKnownIntro =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]; assumption
   case ifThenElse => intros; trivial
   case refl => intros; subst_vars; rfl
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
+    intro Α Λ S₀ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow =>
-    intro Α Λ source target ℓ α₀ α β p p' c c' hs ht ha hp hc ih
+    intro Α Λ S₀ source target ℓ α₀ α β p p' c c' hs ht ha hp hc ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case resLoan =>
-    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
+    intro Α Λ S₀ source target c c' res res' vis vis' ℓ α₀ β₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
@@ -472,12 +472,12 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl
   case deadMutBorrow =>
-    intro Α Λ source target α β p p' c c' inner hs ht ha hp hc
+    intro Α Λ S₀ source target α β p p' c c' inner hs ht ha hp hc
     subst hs; subst ht
     cases inner with
     | none | some => rfl
   case deadShrBorrow =>
-    intro Α Λ source target α β τ τ' inner hs ht ha htau
+    intro Α Λ S₀ source target α β τ τ' inner hs ht ha htau
     subst hs; subst ht
     cases inner with
     | none | some => rfl
@@ -492,7 +492,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · assumption
     · assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target c α₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
+    intro Α Λ S₀ source target c α₀ α f ts vl hs hd hlen hfirst hlast hsubs htos ih
     subst hs
     have hchain : ∀ i (hi : i ≤ (f :: ts).length),
         (vl[i]'(by omega)).ownerZeroKeys = (vl[0]'(by omega)).ownerZeroKeys := by
@@ -629,11 +629,11 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow => cases h
 
 private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
-    (h : RetargetedBindings D Δ Γ Ω Λ source target)
+    (h : RetargetedBindings D Δ Γ S Ω Λ source target)
     {i : Nat} {b' : Binder × Value} (hget : target[i]? = some b') :
-    ∃ b, source[i]? = some b ∧ BindingRetargets D Δ Γ Ω b b' := by
+    ∃ b, source[i]? = some b ∧ BindingRetargets D Δ Γ S Ω b b' := by
   induction h generalizing i b' with
   | nil => simp at hget
   | @cons Λ sourceHead targetHead sourceTail targetTail hhead hsub htail ih =>
@@ -652,11 +652,11 @@ private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCt
     Target uniqueness identifies the pointee supplied by borrow transport with
     the particular target borrow being read. -/
 theorem RetargetedBindings.borrow_zeroLoans_origin
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead allowDead' : Bool}
-    (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ allowDead)
-    (hwf' : Ω'.WellFormed D Δ Γ allowDead')
-    (h : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings)
+    (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ S allowDead)
+    (hwf' : Ω'.WellFormed D Δ Γ S allowDead')
+    (h : RetargetedBindings D Δ Γ S Ω Λ Ω.bindings Ω'.bindings)
     {π : Path} {v_b v_c : Value} {ℓ : LoanId}
     (hr : EnvRead Ω' π v_b) (hid : v_b.toBorrowCurrent = some (ℓ, v_c)) :
     ∃ π₀ v_b₀ v_c₀, EnvRead Ω π₀ v_b₀ ∧
@@ -723,11 +723,11 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
     counted borrow-dependency acyclicity. Only zero-distance loan reads need
     transport; no unjustified preservation of full pointer paths is assumed. -/
 theorem RetargetedBindings.borrowDepAcyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead allowDead' : Bool}
-    (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ allowDead)
-    (hwf' : Ω'.WellFormed D Δ Γ allowDead')
-    (h : RetargetedBindings D Δ Γ Ω Λ Ω.bindings Ω'.bindings)
+    (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ S allowDead)
+    (hwf' : Ω'.WellFormed D Δ Γ S allowDead')
+    (h : RetargetedBindings D Δ Γ S Ω Λ Ω.bindings Ω'.bindings)
     (hacyc : Ω.BorrowDepAcyclic) : Ω'.BorrowDepAcyclic := by
   apply hacyc.of_zero_direct_origin
   intro ℓ ℓ' hdep

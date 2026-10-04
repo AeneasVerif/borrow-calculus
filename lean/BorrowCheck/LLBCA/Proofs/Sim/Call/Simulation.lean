@@ -33,10 +33,10 @@ theorem call_simulation_framed
     (hs : s = .call p f αs τs ops)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf : Γ₀.frozen ⊆ Γ.frozen) (hc : Γ₀.constraints ⊆ Γ.constraints)
-    (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hi : Env.SimInvariant D Δ Γ S [] Ω)
     (hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
-    ∃ out, EvalStmt D Δ Γ Ω n s out ∧
+    ∃ out, EvalStmt D Δ Γ S Ω n s out ∧
       Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out :=
   call_realization_step hD hbchk
     (fun m _ => callee_body_simulation hD hbchk m)
@@ -50,7 +50,7 @@ theorem call_simulation
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
-    StmtSim D Δ Γ n Ω s := by
+    StmtSim D Δ Γ n S Ω s := by
   intro ν hinj hi Out hbc
   subst s
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by

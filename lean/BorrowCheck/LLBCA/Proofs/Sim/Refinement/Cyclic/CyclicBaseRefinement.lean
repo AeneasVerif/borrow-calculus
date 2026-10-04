@@ -12,11 +12,11 @@ theorem EnvWrite.refine_cyclicBase_raw
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ b₀ β future new suffix) Ω') :
-    RawRefine D Δ Γ Ω Ω' := by
+    RawRefine D Δ Γ S Ω Ω' := by
   cases hw with
   | @base root target hlook hwrite he =>
       subst Ω'
@@ -93,15 +93,15 @@ theorem EnvWrite.refine_cyclicBase
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β_l f ts current) →
       HasType D Δ Γ ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ b₀ β future new suffix) Ω') :
-    Call.SupportedMatchPreparation D Δ Γ Ω Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Call.SupportedMatchPreparation D Δ Γ S Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
@@ -119,7 +119,7 @@ theorem EnvWrite.refine_cyclicBase
     intro Q k a₀ α p current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
-  have hsb : (Value.cyclicResBorrow ℓ b₀ β future new suffix).SharedBorrowLinked D Δ Γ Ω := by
+  have hsb : (Value.cyclicResBorrow ℓ b₀ β future new suffix).SharedBorrowLinked D Δ Γ S Ω := by
     intro Q k P a₀ initial α current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
@@ -143,7 +143,7 @@ theorem EnvWrite.refine_cyclicBase
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
-      have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
+      have hcheck : CheckBinding D Δ Γ S Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
@@ -159,7 +159,7 @@ theorem EnvWrite.refine_cyclicBase
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
-      have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
+      have hp : CyclicPreparation D Δ Γ S Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩
@@ -204,12 +204,12 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime}
     {vis : Bool} {future old f_l : BC.Value} {suffix ts_l : List BC.Value}
     {current : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β_l f_l ts_l current))
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ b₀ β future current.toBC suffix) Ω') :
-    Call.SupportedMatchPreparation D Δ Γ Ω Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Call.SupportedMatchPreparation D Δ Γ S Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
@@ -262,7 +262,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     intro Q k a₀ α p child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
-  have hsb : (Value.cyclicResBorrow ℓ b₀ β future current.toBC suffix).SharedBorrowLinked D Δ Γ Ω := by
+  have hsb : (Value.cyclicResBorrow ℓ b₀ β future current.toBC suffix).SharedBorrowLinked D Δ Γ S Ω := by
     intro Q k P a₀ initial α child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
@@ -300,7 +300,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         (hnewFrozen Γ hvars) hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := hall Γ (hwf.allLive_of_envRead hrootRead)
-      have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
+      have hcheck : CheckBinding D Δ Γ S Ω π.pos target := by
         refine ⟨binder, root, hget, ht, hal,
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
@@ -315,7 +315,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
-      have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
+      have hp : CyclicPreparation D Δ Γ S Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩

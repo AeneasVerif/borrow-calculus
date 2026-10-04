@@ -40,11 +40,11 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
     prefix or Endable premise is needed. -/
 theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ
+    (hinv : Env.SimInvariant D Δ Γ S
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC) :
-    Env.SimInvariant D Δ Γ.freeze []
+    Env.SimInvariant D Δ Γ.freeze S []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
   let locals := (f_d.locals.map (fun p => Value.bot none (p.2.subst σ))).reverse
@@ -56,13 +56,13 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have htarget : target.bindings.map Prod.snd =
       locals ++ (args ++ out :: Ω.bindings.map Prod.snd) :=
     callee_entry_values f_d σ values Ω
-  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γ.freeze ∅ := by
+  have hlocalWF : ∀ v ∈ locals, v.WellFormed D Δ Γ.freeze S ∅ := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp only [Value.WellFormed]
     exact htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
       ⟨p, List.mem_append_right _ hp, rfl⟩))
-  have houtWF : out.WellFormed D Δ Γ.freeze ∅ := by
+  have houtWF : out.WellFormed D Δ Γ.freeze S ∅ := by
     simp only [out, Value.WellFormed]
     exact htypes f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
   have hlocalLive : ∀ v ∈ locals, v.AllValidLifetimes Γ.freeze := by
@@ -75,9 +75,9 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp [Value.loans]
   have houtLive : out.AllValidLifetimes Γ.freeze := by simp [out, Value.AllValidLifetimes]
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
-  have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
+  have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze S source :=
     hinv.core.wellFormedAndLive.freeze
-  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γ.freeze ∅ := by
+  have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γ.freeze S ∅ := by
     rw [← hsource]
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
@@ -87,7 +87,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hv
     exact hsourceWF.allLive p hp
-  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ.freeze ∅ := by
+  have htWF : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ.freeze S ∅ := by
     intro p hp
     apply entry_forall hsWF hlocalWF houtWF p.2
     rw [← htarget]

@@ -77,6 +77,130 @@ private theorem resolve_bot (k : LoanId) (r : Value) (t : BC.Value) (v : Option 
   cases v with
   | none | some => rfl
 
+local macro "resolve_child_tac" : tactic =>
+  `(tactic| (intro e c hc; cases e with
+    | var | deref | loan | bot | cycle | field _ | ifThenElse =>
+        first
+        | (simp [Value.childAt, Value.resolveReservedAt] at hc; done)
+        | (simp only [Value.childAt, Value.resolveReservedAt, Option.some.injEq] at hc
+           exact .inl ⟨_, rfl, hc.symm⟩)))
+
+/-- Every child of a resolved value is the resolution of the corresponding
+    child of the original, or the returned value placed under the resolved
+    borrow. -/
+private theorem Value.resolveReservedAt_childAt {k : LoanId} {r : Value} :
+    ∀ {v : Value} {e : PathElem} {c : Value},
+      (Value.resolveReservedAt k r v).childAt e = some c →
+      (∃ c₀, v.childAt e = some c₀ ∧ c = Value.resolveReservedAt k r c₀) ∨ c = r := by
+  intro v
+  cases v with
+  | cyclicResLoan vis k' b₀ b f ts cur =>
+      intro e c hc
+      by_cases hk : k' = k
+      · simp [Value.resolveReservedAt, hk, Value.childAt] at hc
+      · cases e with
+        | loan =>
+            simp only [Value.resolveReservedAt, hk, ↓reduceIte, Value.childAt,
+              Option.some.injEq] at hc
+            exact .inl ⟨_, rfl, hc.symm⟩
+        | var | deref | bot | cycle | field _ | ifThenElse =>
+            simp [Value.resolveReservedAt, hk, Value.childAt] at hc
+  | cyclicResBorrow k' b₀ b f p ts =>
+      intro e c hc
+      by_cases hk : k' = k
+      · cases e with
+        | deref =>
+            simp only [Value.resolveReservedAt, hk, ↓reduceIte, Value.childAt,
+              Option.some.injEq] at hc
+            exact .inr hc.symm
+        | var | loan | bot | cycle | field _ | ifThenElse =>
+            simp [Value.resolveReservedAt, hk, Value.childAt] at hc
+      · simp [Value.resolveReservedAt, hk, Value.childAt] at hc
+  | tuple vs =>
+      intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map, Value.childAt,
+            List.getElem?_map, Option.map_eq_some_iff] at hc
+          obtain ⟨c₀, hc₀, rfl⟩ := hc
+          exact .inl ⟨c₀, hc₀, rfl⟩
+      | var | deref | loan | bot | cycle | ifThenElse =>
+          simp [Value.resolveReservedAt, Value.childAt] at hc
+  | adt T n cons as ts vs =>
+      intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map, Value.childAt,
+            List.getElem?_map, Option.map_eq_some_iff] at hc
+          obtain ⟨c₀, hc₀, rfl⟩ := hc
+          exact .inl ⟨c₀, hc₀, rfl⟩
+      | var | deref | loan | bot | cycle | ifThenElse =>
+          simp [Value.resolveReservedAt, Value.childAt] at hc
+  | deadMutBorrow a p c' o =>
+      cases o with
+      | none => resolve_child_tac
+      | some w => resolve_child_tac
+  | deadShrBorrow a t o =>
+      cases o with
+      | none => resolve_child_tac
+      | some w => resolve_child_tac
+  | bot o t =>
+      cases o with
+      | none => resolve_child_tac
+      | some w => resolve_child_tac
+  | _ => resolve_child_tac
+
+/-- Resolution keeps every physical conditional known: the conditionals of the
+    result come from the original value or from the returned value. -/
+private theorem Value.GuardsKnown.resolveReservedAt_read {S : SymbolFacts} {k : LoanId}
+    {r : Value} (hr : Value.GuardsKnown S r) :
+    ∀ {π : PathElems} {v : Value}, Value.GuardsKnown S v →
+      ∀ {s : SymbolId} {b : Bool} {u : Value} {τ : BC.Value},
+        Read (Value.resolveReservedAt k r v) π (.ifThenElse s b u τ) →
+        S.guard s = some b := by
+  intro π
+  induction π with
+  | nil =>
+      intro v hv s b u τ hread
+      have heq := (hread.det (.base rfl rfl)).symm
+      cases v with
+      | ifThenElse s' b' w τ' =>
+          simp only [Value.resolveReservedAt, Value.ifThenElse.injEq] at heq
+          obtain ⟨rfl, rfl, -, -⟩ := heq
+          exact hv.head
+      | cyclicResLoan vis k' b₀ b' f ts cur =>
+          by_cases hk : k' = k
+          · simp [Value.resolveReservedAt, hk] at heq
+          · simp [Value.resolveReservedAt, hk] at heq
+      | cyclicResBorrow k' b₀ b' f p ts =>
+          by_cases hk : k' = k
+          · simp [Value.resolveReservedAt, hk] at heq
+          · simp [Value.resolveReservedAt, hk] at heq
+      | deadMutBorrow a p c' o =>
+          cases o with
+          | none => simp [Value.resolveReservedAt] at heq
+          | some w => simp [Value.resolveReservedAt] at heq
+      | deadShrBorrow a t o =>
+          cases o with
+          | none => simp [Value.resolveReservedAt] at heq
+          | some w => simp [Value.resolveReservedAt] at heq
+      | bot o t =>
+          cases o with
+          | none => simp [Value.resolveReservedAt] at heq
+          | some w => simp [Value.resolveReservedAt] at heq
+      | _ => simp [Value.resolveReservedAt] at heq
+  | cons e P ih =>
+      intro v hv s b u τ hread
+      obtain ⟨c, hc, hread'⟩ := Read.cons_iff.mp hread
+      rcases Value.resolveReservedAt_childAt hc with ⟨c₀, hc₀, rfl⟩ | rfl
+      · exact ih (hv.child hc₀) hread'
+      · exact hr hread'
+
+private theorem Value.GuardsKnown.resolveReservedAt {S : SymbolFacts} {k : LoanId}
+    {r v : Value} (hr : Value.GuardsKnown S r) (hv : Value.GuardsKnown S v) :
+    Value.GuardsKnown S (Value.resolveReservedAt k r v) :=
+  fun hread => Value.GuardsKnown.resolveReservedAt_read hr hv hread
+
 private def NoConsumedReserved (consumed : LoanId) (v : Value) : Prop :=
   ∀ {P w d}, Read v P w → w.reservedDescriptor = some d → d.loan ≠ consumed
 
@@ -271,14 +395,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
   {β₀ β_l : Lifetime} {β_b : Option Lifetime}
   {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
-  (hwf : Env.WellFormed D Δ Γ Ω true)
+  (hwf : Env.WellFormed D Δ Γ S Ω true)
   (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
   (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
   (hdisj : Path.Disjoint π_l π_b)
   (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
   (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b returned) Ω₂)
   (hto : returned.toBC = latestFuture p ts_b)
-  (hlinks : SequenceLinks D Δ Γ Ω.loanSet current returned)
+  (hlinks : SequenceLinks D Δ Γ S Ω.loanSet current returned)
 
 include hwf hl hb hdisj in
 private theorem resolve_current_absent : NoConsumedReserved ℓ current :=
@@ -377,9 +501,9 @@ private theorem resolve_read_image {π : Path} {v : Value} (hr : EnvRead Ω π v
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_read_wellFormed
-    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
+    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ S ∅ true)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) :
-    ∃ Α, (Value.resolveReservedAt ℓ returned v).WellFormed D Δ Γ Α true := by
+    ∃ Α, (Value.resolveReservedAt ℓ returned v).WellFormed D Δ Γ S Α true := by
   rcases resolve_read_image hwf hl hb hdisj hwl hwb hto hlinks hr with hn | ⟨ht, he⟩
   · rw [Value.resolveReservedAt_id hn]
     exact hwf.wellFormed_read hr
@@ -393,24 +517,25 @@ private theorem resolve_read_toBC {π : Path} {v : Value} (hr : EnvRead Ω π v)
   · exact he
 
 variable (hcurrent : HasType D Δ Γ ∅ current p)
-  (hsequence : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) returned)
+  (hsequence : subtypedValSequence D Δ Γ ∅ Ω.loanSet S current (p :: ts_b) returned)
 
 include hwf hl hb hcurrent hsequence in
 private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
-    SharedSubtypeVT D Δ Γ returned τ := by
+    SharedSubtypeVT D Δ Γ S returned τ := by
   have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
   have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb
   have hs : BC.Subtype D Δ.toBC Γ ∅ current.toBC τ :=
     .transRule hcurrent (hwBorrow.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toShared hwf.declsWf hwCurrent.toBC)
-  exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
+  exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩
+    (Value.GuardsKnown.child (e := .loan) (hwf.guardsKnown hl) rfl) hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value}
-    (hview : SharedSubtypeVT D Δ Γ' v τ) :
+    (hview : SharedSubtypeVT D Δ Γ' S v τ) :
     BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
-      SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
+      SharedSubtypeVT D Δ Γ' S (Value.resolveReservedAt ℓ returned v) τ := by
   induction hview with
   | symbolicElim hv ht hi ih =>
       intro hΓ π hr
@@ -420,21 +545,32 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hi ho ih =>
+  | ifThenElseTrue hv ht hi ho hw ih =>
       intro hΓ π hr
       subst hv
       exact .ifThenElseTrue rfl ht
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho
-  | ifThenElseFalse hv ht ho hi ih =>
+        (ih hwf hlinks hsequence hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho hw
+  | ifThenElseFalse hv ht ho hi hw ih =>
       intro hΓ π hr
       subst hv
       exact .ifThenElseFalse rfl ht ho
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl))))
+        (ih hwf hlinks hsequence hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) hw
   | ifThenElseElim hv hi ho ih =>
       intro hΓ π hr
       subst hv
       exact .ifThenElseElim rfl
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho
+        (ih hwf hlinks hsequence hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho
+  | ifThenElseKnownElim hv hg hi ih =>
+      intro hΓ π hr
+      subst hv
+      exact .ifThenElseKnownElim rfl hg
+        (ih hwf hlinks hsequence hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl))))
+  | ifThenElseKnownIntroTrue ht hg hi hcmp hw ih =>
+      intro hΓ π hr
+      exact .ifThenElseKnownIntroTrue ht hg (ih hwf hlinks hsequence hΓ hr) hcmp hw
+  | ifThenElseKnownIntroFalse ht hg hi hcmp hw ih =>
+      intro hΓ π hr
+      exact .ifThenElseKnownIntroFalse ht hg (ih hwf hlinks hsequence hΓ hr) hcmp hw
   | lit hv ht hs =>
       intro hΓ π hr
       subst hv
@@ -451,53 +587,53 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
-      exact ih i hi hΓ (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      exact ih i hi hwf hlinks hsequence hΓ (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | mutBorrow hv ht hge hc hs ih =>
       intro hΓ π hr
       subst hv
-      exact .mutBorrow rfl ht hge hc (ih hΓ (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))))
-  | cyclicMutBorrow hv ht hge hc hs =>
+      exact .mutBorrow rfl ht hge hc (ih hwf hlinks hsequence hΓ (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))))
+  | cyclicMutBorrow hv ht hge hc hs hw =>
       intro hΓ π hr
       subst hv
-      exact .cyclicMutBorrow rfl ht hge hc hs
-  | deadMutBorrow hv ht hge hc hs =>
+      exact .cyclicMutBorrow rfl ht hge hc hs hw
+  | deadMutBorrow hv ht hge hc hs hw =>
       intro hΓ π hr
       subst hv
       rw [resolve_deadMutBorrow]
-      exact .deadMutBorrow rfl ht hge hc hs
-  | shrBorrow hv ht hge hs =>
+      exact .deadMutBorrow rfl ht hge hc hs hw
+  | shrBorrow hv ht hge hs hw =>
       intro hΓ π hr
       subst hv
-      exact .shrBorrow rfl ht hge hs
-  | deadShrBorrow hv ht hge hs =>
+      exact .shrBorrow rfl ht hge hs hw
+  | deadShrBorrow hv ht hge hs hw =>
       intro hΓ π hr
       subst hv
       rw [resolve_deadShrBorrow]
-      exact .deadShrBorrow rfl ht hge hs
-  | mutLoan hv hle hm hs =>
+      exact .deadShrBorrow rfl ht hge hs hw
+  | mutLoan hv hle hm hs hw =>
       intro hΓ π hr
       subst hv
-      exact .mutLoan rfl hle hm hs
-  | cyclicMutLoan hv hm hs =>
+      exact .mutLoan rfl hle hm hs hw
+  | cyclicMutLoan hv hm hs hw =>
       intro hΓ π hr
       subst hv
-      exact .cyclicMutLoan rfl hm hs
-  | virtualMutLoan hv hle hm hs =>
+      exact .cyclicMutLoan rfl hm hs hw
+  | virtualMutLoan hv hle hm hs hw =>
       intro hΓ π hr
       subst hv
-      exact .virtualMutLoan rfl hle hm hs
+      exact .virtualMutLoan rfl hle hm hs hw
   | fakeMutLoan hv ht hle hs ih =>
       intro hΓ π hr
       subst hv
-      exact .fakeMutLoan rfl ht hle (ih hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
+      exact .fakeMutLoan rfl ht hle (ih hwf hlinks hsequence hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
   | shrLoan hv ht hs ih =>
       intro hΓ π hr
       subst hv
-      exact .shrLoan rfl ht (ih hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
+      exact .shrLoan rfl ht (ih hwf hlinks hsequence hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
   | box hv ht hs ih =>
       intro hΓ π hr
       subst hv
-      exact .box rfl ht (ih hΓ (hr.append (.derefBox rfl rfl (.base rfl rfl))))
+      exact .box rfl ht (ih hwf hlinks hsequence hΓ (hr.append (.derefBox rfl rfl (.base rfl rfl))))
   | botBot hv ht hc =>
       intro hΓ π hr
       subst hv
@@ -506,59 +642,59 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
   | deadMutBorrowSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .deadMutBorrowSkip rfl (ih hΓ (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))))
+      exact .deadMutBorrowSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))))
   | deadShrBorrowSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .deadShrBorrowSkip rfl (ih hΓ (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))))
+      exact .deadShrBorrowSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))))
   | virtualMutLoanSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .virtualMutLoanSkip rfl (ih hΓ (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))))
+      exact .virtualMutLoanSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))))
   | fakeMutLoanSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .fakeMutLoanSkip rfl (ih hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
+      exact .fakeMutLoanSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
   | botEnter hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .botEnter rfl (ih hΓ (hr.append (.bot rfl rfl (.base rfl rfl))))
+      exact .botEnter rfl (ih hwf hlinks hsequence hΓ (hr.append (.bot rfl rfl (.base rfl rfl))))
   | shrLoanLeft hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .shrLoanLeft rfl (ih hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
+      exact .shrLoanLeft rfl (ih hwf hlinks hsequence hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
   | activatedResLoanSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .activatedResLoanSkip rfl (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
+      exact .activatedResLoanSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
   | activatedResBorrowSkip hv hs ih =>
       intro hΓ π hr
       subst hv
-      exact .activatedResBorrowSkip rfl (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | activatedResLoan hv ht hd hp hc hs ih =>
+      exact .activatedResBorrowSkip rfl (ih hwf hlinks hsequence hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
+  | activatedResLoan hv ht hd hp hc hw hs ih =>
       intro hΓ π hr
       subst hv
-      exact .activatedResLoan rfl ht hd hp hc (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
+      exact .activatedResLoan rfl ht hd hp hc hw (ih hwf hlinks hsequence hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
   | activatedResBorrow hv ht hs ih =>
       intro hΓ π hr
       subst hv
-      exact .activatedResBorrow rfl ht (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | resLoan hv ha hb' hp hc hm hs ih =>
+      exact .activatedResBorrow rfl ht (ih hwf hlinks hsequence hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
+  | resLoan hv ha hb' hp hc hm hs hw ih =>
       intro hΓ π hr
       subst hv
-      exact .resLoan rfl ha hb' hp (ih hΓ (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hm hs
-  | resBorrow hv ha hb' hm hf hs =>
+      exact .resLoan rfl ha hb' hp (ih hwf hlinks hsequence hΓ (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hm hs hw
+  | resBorrow hv ha hb' hm hf hs hw =>
       intro hΓ π hr
       subst hv
-      exact .resBorrow rfl ha hb' hm hf hs
-  | cyclicResLoan hv hle hm hs =>
+      exact .resBorrow rfl ha hb' hm hf hs hw
+  | cyclicResLoan hv hle hm hs hw =>
       intro hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt]
       split
-      · exact .mutLoan rfl hle hm hs
-      · exact .cyclicResLoan rfl hle hm hs
-  | cyclicResBorrow hv ht hge hm hc hs =>
+      · exact .mutLoan rfl hle hm hs hw
+      · exact .cyclicResLoan rfl hle hm hs hw
+  | cyclicResBorrow hv ht hge hm hc hs hw =>
       intro hΓ π hr
       subst hv
       simp only [Value.resolveReservedAt]
@@ -572,8 +708,13 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ) hs)
-      · exact .cyclicResBorrow rfl ht hge hm hc hs
+          (SharedSubtypeVT.trans_resolved hwf.declsWf hwReturned
+            (hsequence.subtypeSteps.guardsKnown (fun hread => by
+              simp only [SymbolFacts.guard,
+                hwf.guardFacts ((hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))).append hread)]))
+            (hbase.mono hΓ) hs
+            (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2)
+      · exact .cyclicResBorrow rfl ht hge hm hc hs hw
   | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>
       intro hΓ π hr
       subst hv
@@ -582,7 +723,7 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro i hi hi'
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
-      exact ih i hi hi' hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      exact ih i hi hi' hwf hlinks hsequence hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | cons hv ht hlenτ hcompat hlen hs ih =>
       intro hΓ π hr
       subst hv
@@ -591,7 +732,7 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
-      exact ih i hi hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      exact ih i hi hwf hlinks hsequence hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ht hc =>
       intro hΓ π hr
       exact .bot ht (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr] using hc)
@@ -605,23 +746,23 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
         (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr] using hc)
   | resLoanDeadRight ht hd hp hc hs ih =>
       intro hΓ π hr
-      exact .resLoanDeadRight ht hd hp hc (ih hΓ hr)
+      exact .resLoanDeadRight ht hd hp hc (ih hwf hlinks hsequence hΓ hr)
   | resBorrowDeadRight ht hs ih =>
       intro hΓ π hr
-      exact .resBorrowDeadRight ht (ih hΓ hr)
+      exact .resBorrowDeadRight ht (ih hwf hlinks hsequence hΓ hr)
   | mutLoanRight ht hs ih =>
       intro hΓ π hr
-      exact .mutLoanRight ht (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)
+      exact .mutLoanRight ht (ih hwf hlinks hsequence (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)
   | shrLoanRight ht hs ih =>
       intro hΓ π hr
-      exact .shrLoanRight ht (ih hΓ hr)
+      exact .shrLoanRight ht (ih hwf hlinks hsequence hΓ hr)
 
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_sharedLoan_target
     {π : Path} {vis' : Bool} {k : LoanId} {α : Option Lifetime} {inner : Value}
     (hr : EnvRead Ω π (.shrLoan vis' k α inner)) (hu : UsableSharedLifetime Γ α) :
     ∃ π' vis'' β next, EnvRead Ω₂ π' (.shrLoan vis'' k β next) ∧ BC.LftLe Γ α β ∧
-      SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
+      SubtypeSteps D Δ Γ S (Value.resolveReservedAt ℓ returned inner) next := by
   classical
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
@@ -641,7 +782,7 @@ private theorem resolve_cmb_target
     {π : Path} {k : LoanId} {α : Option Lifetime} {promise stored : BC.Value} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k α promise stored inner)) :
     ∃ π' β promise' stored' next, EnvRead Ω₂ π' (.cyclicMutBorrow k β promise' stored' next) ∧
-      SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
+      SubtypeSteps D Δ Γ S (Value.resolveReservedAt ℓ returned inner) next := by
   classical
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
@@ -663,7 +804,7 @@ private theorem resolve_crl_target
     {f : BC.Value} {ts : List BC.Value} {inner : Value}
     (hk : k ≠ ℓ) (hr : EnvRead Ω π (.cyclicResLoan vis' k b₀ b f ts inner)) :
     ∃ π' vis'' b' ts' next, EnvRead Ω₂ π' (.cyclicResLoan vis'' k b₀ b' f ts' next) ∧
-      SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
+      SubtypeSteps D Δ Γ S (Value.resolveReservedAt ℓ returned inner) next := by
   classical
   by_cases hp : Path.IsPrefix π_l π
   · have hne : Value.cyclicResLoan vis' k b₀ b f ts inner ≠
@@ -715,47 +856,54 @@ theorem Env.resolveReserved_noHardShrBorrow (hnosb : Ω.NoHardShrBorrow Γ) :
 
 private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {targetEnv : Env}
     {middle target originalOut : Value} {pre : Path} {P : Projs} {capa : Capa}
-    (hD : D.WellFormed) (hsteps : SubtypeSteps D Δ Γ middle target)
+    (hD : D.WellFormed) (hsteps : SubtypeSteps D Δ Γ S middle target)
+    (hguard : Value.GuardsKnown S middle)
     (hcap : capa = .immut ∨ ∃ a, capa = .deref a)
     (houter : ∃ out π, PlaceEval Γ targetEnv pre middle P capa out π ∧
-      (∃ Α, out.WellFormed D Δ Γ Α true) ∧
-      ∀ {τ}, SharedSubtypeVT D Δ Γ originalOut τ → SharedSubtypeVT D Δ Γ out τ) :
+      (∃ Α, out.WellFormed D Δ Γ S Α true) ∧
+      ∀ {τ}, SharedSubtypeVT D Δ Γ S originalOut τ → SharedSubtypeVT D Δ Γ S out τ) :
     ∃ out π, PlaceEval Γ targetEnv pre target P capa out π ∧
-      (∃ Α, out.WellFormed D Δ Γ Α true) ∧
-      ∀ {τ}, SharedSubtypeVT D Δ Γ originalOut τ → SharedSubtypeVT D Δ Γ out τ := by
+      (∃ Α, out.WellFormed D Δ Γ S Α true) ∧
+      ∀ {τ}, SharedSubtypeVT D Δ Γ S originalOut τ → SharedSubtypeVT D Δ Γ S out τ := by
   obtain ⟨midOut, midPath, hp, hw, hv⟩ := houter
-  obtain ⟨out, π, hp', hs⟩ := hsteps.placeEval_sameEnv hp hcap pre
-  exact ⟨out, π, hp', hs.wellFormed hD hw, fun h => hs.sharedSubtype hD hw (hv h)⟩
+  obtain ⟨out, π, hp', hs, horigin⟩ := hsteps.placeEval_sameEnv_guarded hp hcap pre
+  exact ⟨out, π, hp', hs.wellFormed hD hw,
+    fun h => hs.sharedSubtype_of_origin hD hw hguard horigin (hv h)⟩
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_replay
-    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
+    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ S ∅ true)
     {pre π_out ρ : Path} {v v' originalOut : Value} {P : Projs} {δ : Lifetime}
     (hp : PlaceEval Γ Ω pre v P (.deref δ) originalOut π_out)
     (hroot : EnvRead Ω ρ v) (hδ : BC.LftLive Γ δ)
-    (hrel : SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned v) v') (pre' : Path) :
+    (hrel : SubtypeSteps D Δ Γ S (Value.resolveReservedAt ℓ returned v) v') (pre' : Path) :
     ∃ out π, PlaceEval Γ Ω₂ pre' v' P (.deref δ) out π ∧
-      (∃ Α, out.WellFormed D Δ Γ Α true) ∧
-      ∀ {τ}, SharedSubtypeVT D Δ Γ originalOut τ → SharedSubtypeVT D Δ Γ out τ := by
+      (∃ Α, out.WellFormed D Δ Γ S Α true) ∧
+      ∀ {τ}, SharedSubtypeVT D Δ Γ S originalOut τ → SharedSubtypeVT D Δ Γ S out τ := by
+  have hgReturned : Value.GuardsKnown S returned :=
+    hsequence.subtypeSteps.guardsKnown (Value.GuardsKnown.child (e := .loan) (hwf.guardsKnown hl) rfl)
   generalize hcapa : Capa.deref δ = capa at hp
   induction hp generalizing ρ v' pre' with
   | ifThenElse hv hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
         .refl (pre' ++ [PathElem.ifThenElse]) hcapa
       exact ⟨out, π, .ifThenElse rfl hp, hrest⟩
   | base hP hout =>
       subst_vars
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨δ, rfl⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨δ, rfl⟩) ?_
       exact ⟨_, pre', .base rfl rfl,
         resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot,
         fun hview => resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
           hview (BC.Ctx.Le.refl Γ) hroot⟩
   | derefBox hv hP hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.derefBox rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.deref]) hcapa
       exact ⟨out, π, .derefBox rfl hP hp, hrest⟩
@@ -772,7 +920,8 @@ private theorem resolve_replay
       subst hk
       have he : Capa.deref δ = Capa.deref _ := hcapa
       cases Capa.deref.inj he
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.derefMutBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.deref]) hcapa
       exact ⟨out, π, .derefMutBorrowDerefCapa rfl hP rfl hle hp, hrest⟩
@@ -795,61 +944,71 @@ private theorem resolve_replay
           exact hle.live hδ
       obtain ⟨πl', vis', β', next, hloan', hle', hs⟩ :=
         resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan₀ ⟨a₀, hα, hle⟩
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hloan₀.append (.shrLoan rfl rfl (.base rfl rfl))) hs (πl' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .derefShrBorrow rfl hloan' hP hallow hp, hrest⟩
   | enterDeadMutBorrow hv hallow hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.deadMutBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
       exact ⟨out, π, .enterDeadMutBorrow rfl hallow hp, hrest⟩
   | enterDeadShrBorrow hv hallow hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.deadShrBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
       exact ⟨out, π, .enterDeadShrBorrow rfl hallow hp, hrest⟩
   | enterSharedLoan hv hallow hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.shrLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterSharedLoan rfl hallow hp, hrest⟩
   | enterVirtualMutLoan hv hallow hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.virtualMutLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterVirtualMutLoan rfl hallow hp, hrest⟩
   | enterFakeMutLoan hv hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.fakeMutLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterFakeMutLoan rfl hp, hrest⟩
   | enterActivatedResLoan hv hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterActivatedResLoan rfl hp, hrest⟩
   | enterActivatedResBorrow hv hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterActivatedResBorrow rfl hp, hrest⟩
   | enterReservedLoan hv hk hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterReservedLoan rfl hk hp, hrest⟩
   | enterVirtualBottom hv hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.bot rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
       exact ⟨out, π, .enterVirtualBottom rfl hp, hrest⟩
@@ -857,21 +1016,23 @@ private theorem resolve_replay
       subst hv
       obtain ⟨πb', β', promise', stored', next, hborrow', hs⟩ :=
         resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hborrow
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hs (πb' ++ [PathElem.cycle]) hcapa
       exact ⟨out, π, .cyclicMutLoan rfl hborrow' hp, hrest⟩
   | @cyclicResBorrow pre0 πl path source inner result vis0 k b₀ b β f fb p0 ts ts0 P Q cap
       hv hP hallow hloan hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       by_cases hk : k = ℓ
       · subst k
         have hpath := hwf.loanUnique hl hloan rfl rfl
         subst πl
         have he := hloan.det hl
         obtain ⟨rfl, _, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResLoan.inj he
-        have hs : SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) returned := by
+        have hs : SubtypeSteps D Δ Γ S (Value.resolveReservedAt ℓ returned inner) returned := by
           rw [Value.resolveReservedAt_id (resolve_current_absent hwf hl hb hdisj)]
           exact hsequence.subtypeSteps
         have hle : BC.LftLe Γ (some δ) (some b₀) := by
@@ -899,14 +1060,16 @@ private theorem resolve_replay
         exact .cyclicResBorrow rfl hP hallow hloan' hp
   | fieldTuple hv hg hP hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.fieldTuple rfl hg rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.field _]) hcapa
       refine ⟨out, π, .fieldTuple rfl ?_ hP hp, hrest⟩
       simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
   | fieldAdt hv hg hP hi ih =>
       subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      refine resolve_lift hwf.declsWf hrel
+        (Value.GuardsKnown.resolveReservedAt hgReturned (hwf.guardsKnown hroot)) (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.fieldAdt rfl hg rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.field _]) hcapa
       refine ⟨out, π, .fieldAdt rfl ?_ hP hp, hrest⟩
@@ -916,14 +1079,14 @@ include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 /-- Replay every shared lookup through the actual reserved resolution. The
     target binding-WF premise is supplied by the local preservation proof. -/
 theorem Env.resolveReserved_sbToSl
-    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
+    (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ S ∅ true)
     (hnosb : Ω.NoHardShrBorrow Γ) :
     ∀ {π_b k P a₀ initial β currentType},
       EnvRead Ω₂ π_b (.shrBorrow k P a₀ initial β currentType) →
       ∃ π_l π' vis α value result,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
         PlaceEval Γ Ω₂ (π_l ++ [PathElem.loan]) value P (.deref a₀) result π' ∧
-        SharedSubtypeVT D Δ Γ result initial := by
+        SharedSubtypeVT D Δ Γ S result initial := by
   intro πb k P a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
   obtain ⟨πl₀, πa₀, vis₀, a₁, value₀, result₀, hloan, hle, hplace, hview⟩ := hwf.sbToSl hsource

@@ -40,7 +40,7 @@ private theorem rvalueSymbols_empty (rv : BC.Rvalue) : rvalueSymbols rv = ∅ :=
   | new a => exact operandSymbols_empty a
 
 private theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E)
+    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ S [] E)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
   intro p hp
@@ -58,17 +58,17 @@ private theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem source_loop_entry
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γf : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {Ωf : BC.Env}
-    (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
+    {S : SymbolFacts} (Sfix : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ S [] E)
     (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γf)
     (hsub : BC.EnvSubtype D Δ.toBC Γ (E.toBCWithSymbols ν) Ωf)
     (hvalid : BC.Env.AllValidLifetimes Γf Ωf) :
-    ∃ E' ν', EnvSubtype D Δ Γ E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
-      Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
+    ∃ E' ν', EnvSubtype D Δ Γ S E E' ∧ Env.SimInvariant D Δ Γf S [] E' ∧
+      Function.Injective ν' ∧ NamespaceAgrees Sfix ν ν' ∧ E'.toBCWithSymbols ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames := by
-  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
+  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν Sfix
   rw [← hinput] at hsub
   have hs₀ := envSubtype_renameSymbols η.symm hi.core.wellFormedAndLive.declsWf
     (actual_source_wellFormed hi η) hsub
@@ -89,7 +89,7 @@ private theorem source_statement_step
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, sizeOf b < sizeOf s →
       SourceBlockLayoutFor D Δ Γ₀ n b) : SourceStatementLayoutFor D Δ Γ₀ n s := by
-  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ f_d σ saved E S ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hb hv hsaved hbc
   have hρ := prepareCheckingMap_prepared hprepared
@@ -97,7 +97,7 @@ private theorem source_statement_step
     (Finset.subset_union_left : Ω_s.symbols ⊆ Ω_s.symbols ∪ protectedSymbols.image ν₀)
   have hstate (r : BC.Result) (hm : BC.Outcome.state r Ξ Ω_s ∈ Out) :
       SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbols E Out
-        (.state r (liftContext Γ Ξ σ.applyLft) E) := by
+        (.state r (liftContext Γ Ξ σ.applyLft) S E) := by
     apply source_state_result (Ω_s := Ω_s) hρ hinj hagree
     · simpa only [hfixed] using hprepared
     · exact hinv
@@ -178,12 +178,12 @@ private theorem source_statement_step
           hf hcs hty hinv hv
           (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget)
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
-          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+          (.state .unit (liftContext Γ Ξ σ.applyLft) S E') := by
         refine ⟨η, η.injective, ?_, hm⟩
         intro s hs
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame Γ₀ E
-          (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
+          (.state .unit (liftContext Γ Ξ σ.applyLft) S E') := by
         refine ⟨?_, hv'⟩
         rw [hout]
         exact FrameTransport.refl _
@@ -195,7 +195,7 @@ private theorem source_statement_step
         hprepared hbc hsig hw (actual_source_wellFormed hinv ν) hb
       simp only [statementWithSymbols, instantiateStatementWithSymbols] at htarget
       suffices hrun : ∃ out,
-          EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
+          EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) S E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
           OutcomeFrame Γ₀ E out by
@@ -592,7 +592,7 @@ private theorem source_block_step
       SourceStatementLayoutFor D Δ Γ₀ n s)
     (hBlocks : ∀ tail : BC.Block, sizeOf tail < sizeOf b →
       SourceBlockLayoutFor D Δ Γ₀ n tail) : SourceBlockLayoutFor D Δ Γ₀ n b := by
-  intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
+  intro Γ Ξ f_d σ saved E S ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
     hinv hb hv hsaved hbc
   cases b with
@@ -601,9 +601,9 @@ private theorem source_block_step
       | empty he hreorg hOut =>
           subst Out
           obtain ⟨ρ, hρ, hsource, hchecking,
-            ⟨Ω_a', hactual, hlayout, E', ν', hr, hi', hinj', hagree', hb', hv', hf'⟩,
+            ⟨Ω_a', hactual, hlayout, S', E', ν', hr, hi', hinj', hagree', hb', hv', hf'⟩,
             hs', hw', hp'⟩ :=
-            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E hinj₀ hinj hagree
+            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E S hinj₀ hinj hagree
               himported hprepared hprotectedEmpty hsig hw hinv hb hv hsaved hreorg
           have hresult := hlayout
           rw [← hb'] at hresult
@@ -637,9 +637,9 @@ private theorem source_block_step
           subst Out
           rename_i Ξ₁ Ω₁ Out_s cont
           obtain ⟨ρ, hρ, hsource, hchecking,
-            ⟨Ω_a', hactual, hlayout, E₁, ν₁, hr, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩,
+            ⟨Ω_a', hactual, hlayout, S₁, E₁, ν₁, hr, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩,
             hs₁, hw₁, hp₁⟩ :=
-            ht.reorg ν₀ ν imported ∅ _ _ _ _ E hinj₀ hinj hagree
+            ht.reorg ν₀ ν imported ∅ _ _ _ _ E S hinj₀ hinj hagree
               himported hprepared rfl hsig hw hinv hb hv hsaved hreorg
           rw [← hb₁] at hlayout
           have hwρ := env_wellFormed_substSymbols ρ hw₁
@@ -655,7 +655,7 @@ private theorem source_block_step
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           by_cases hunit : out.isUnit
-          · obtain ⟨Ξo, Eo, rfl⟩ := hunit
+          · obtain ⟨Ξo, So, Eo, rfl⟩ := hunit
             obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe⟩ := hresult₀
             cases o with
             | abort => cases hrel

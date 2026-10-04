@@ -9,10 +9,10 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
-    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
-    (hw₁ : w.WellFormed D Δ Γ Α ad₁)
+    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ S Α ad₀)
+    (hw₁ : w.WellFormed D Δ Γ S Α ad₁)
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
   transportForgettableBackward hD hw₁ he (hf.toBC hw₀)
@@ -168,9 +168,9 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
-private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {ad : Bool} {vs : List Value}
-    (h : ∀ v ∈ vs, v.WellFormed D Δ Γ Α ad) : Values.WellFormed D Δ Γ Α vs ad := by
+    (h : ∀ v ∈ vs, v.WellFormed D Δ Γ S Α ad) : Values.WellFormed D Δ Γ S Α vs ad := by
   induction vs with
   | nil => trivial
   | cons v vs ih => exact ⟨h v (by simp), ih (fun w hw => h w (List.mem_cons_of_mem v hw))⟩
@@ -178,12 +178,12 @@ private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Strictification keeps the original BC image and is a real local subtype.
     Its fixed-owner premise is derived from an original strict source, not
     added to a semantic invariant. -/
-theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ Α true) (hl : v.AllValidLifetimes Γ)
-    (hi : v.StrictIslands D Δ Γ) :
-    v.strictView.WellFormed D Δ Γ Α false ∧
-      ∀ Λ, Subtype D Δ Γ Α Λ v v.strictView := by
+    (hw : v.WellFormed D Δ Γ S Α true) (hl : v.AllValidLifetimes Γ)
+    (hi : v.StrictIslands D Δ Γ S) :
+    v.strictView.WellFormed D Δ Γ S Α false ∧
+      ∀ Λ, Subtype D Δ Γ Α Λ S v v.strictView := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
@@ -285,8 +285,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 fun Λ => .botBotValue rfl rfl (.refl rfl) (hs Λ) hf hcompat⟩
       | tuple vs =>
           have hfields : ∀ i (hi : i < vs.length),
-              vs[i].strictView.WellFormed D Δ Γ Α false ∧
-                ∀ Λ, Subtype D Δ Γ Α Λ vs[i] vs[i].strictView := by
+              vs[i].strictView.WellFormed D Δ Γ S Α false ∧
+                ∀ Λ, Subtype D Δ Γ Α Λ S vs[i] vs[i].strictView := by
             intro i hi'
             have hs := Value.getElem_size_lt vs i hi'
             exact ih (sizeOf vs[i]) (by omega) (Values.WellFormed.get hw i hi')
@@ -310,13 +310,13 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             | none => exact hl
             | some as => exact hl.2.2
           have hfields : ∀ i (hi : i < vs.length),
-              vs[i].strictView.WellFormed D Δ Γ Α false ∧
-                ∀ Λ, Subtype D Δ Γ Α Λ vs[i] vs[i].strictView := by
+              vs[i].strictView.WellFormed D Δ Γ S Α false ∧
+                ∀ Λ, Subtype D Δ Γ Α Λ S vs[i] vs[i].strictView := by
             intro i hi'
             have hs := Values.getElem_sizeOf_lt vs i hi'
             exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hvs i hi')
               (Values.AllValidLifetimes.get hlf i hi') (Values.StrictIslands.get hi i hi') rfl
-          have hnewFields : Values.WellFormed D Δ Γ Α (Values.strictView vs) false := by
+          have hnewFields : Values.WellFormed D Δ Γ S Α (Values.strictView vs) false := by
             rw [strictView_list_map]
             apply Values.wf_map
             intro v hv

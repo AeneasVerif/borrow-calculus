@@ -131,6 +131,153 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
       subst hv
       simp only [SharedReservedRoot] at hr
 
+/-- BC place projection commutes with symbol-fact resolution: resolution keeps
+    every pointer, loan, box, tuple, and constructor head, and maps components
+    pointwise. -/
+theorem _root_.BorrowCheck.BC.Access.resolve (S : SymbolFacts) {Γ : BC.LftCtx}
+    {σ τ : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (h : BC.Access Γ σ P k τ Pi) :
+    BC.Access Γ (S.resolve σ) P k (S.resolve τ) Pi := by
+  induction h with
+  | base hp ht hi => subst ht; exact .base hp rfl hi
+  | derefBox hv hp hi _ ih =>
+      subst hv
+      exact .derefBox (by rw [SymbolFacts.resolve]) hp hi ih
+  | derefMutBorrow hv hp hi hk _ ih =>
+      subst hv
+      exact .derefMutBorrow (by rw [SymbolFacts.resolve]) hp hi hk ih
+  | derefSharedBorrow hv hp hi hk _ ih =>
+      subst hv
+      exact .derefSharedBorrow (by rw [SymbolFacts.resolve]) hp hi hk ih
+  | enterMutableLoan hv hd hp hi _ ih =>
+      subst hv
+      exact .enterMutableLoan (by rw [SymbolFacts.resolve]) hd hp hi ih
+  | enterSharedLoan hv hk hp hi _ ih =>
+      subst hv
+      exact .enterSharedLoan (by rw [SymbolFacts.resolve]) hk hp hi ih
+  | enterReservedLoan hv hl hk hp hi _ ih =>
+      subst hv
+      exact .enterReservedLoan (by rw [SymbolFacts.resolve]) hl hk hp hi ih
+  | fieldTuple hv hg hp hi _ ih =>
+      subst hv
+      exact .fieldTuple (by rw [SymbolFacts.resolve])
+        (by rw [List.getElem?_map, hg]; rfl) hp hi ih
+  | fieldCons hv hg hp hi _ ih =>
+      subst hv
+      exact .fieldCons (by rw [SymbolFacts.resolve])
+        (by rw [List.getElem?_map, hg]; rfl) hp hi ih
+
+/-- `access` for a root observed on the resolved type: the BC access still runs
+    on the raw type, whose head agrees with the resolved one at every
+    projection step. -/
+theorem SharedReservedRoot.access_resolved {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {observe : Bool} {observer : Option Lifetime}
+    {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
+    {k : BC.Capa} {n : Nat}
+    (hr : SharedReservedRoot D Δ Γ observe observer current (S.resolve σ))
+    (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
+    (P = [] ∧ τ = σ) ∨
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+      BC.SharedSubtype D Δ Γ σ inner) ∨
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+      observe = true ∧ BC.SharedSubtype D Δ Γ current (S.resolve inner) ∧
+        (∀ γ, k = .deref γ → BC.LftLe Γ (some γ) observer) ∧
+        (σ.WellFormed D Δ → inner.WellFormed D Δ)) := by
+  cases hacc with
+  | base hp ht hi => exact Or.inl ⟨hp, ht⟩
+  | enterMutableLoan hv hd hp hi hs =>
+      subst hv; subst hp
+      exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.2,
+        .mutLoanDeadLeft rfl rfl hd (.refl rfl)⟩)
+  | enterSharedLoan hv hk hp hi hs =>
+      subst hv; subst hp
+      exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.2,
+        .shrLoanLeft rfl rfl (.refl rfl)⟩)
+  | enterReservedLoan hv hl hk hp hi hs =>
+      subst hv; subst hp
+      simp only [SymbolFacts.resolve] at hr
+      rcases hr.1 with hd | ⟨ho, hc, hbound⟩
+      · exact (BC.LftDead.iff_not_liveNonempty.mp hd hl).elim
+      · refine Or.inr (Or.inr ⟨_, _, _, Nat.lt_succ_self _, hs, hal.2.2.2.1, ho, hc, ?_,
+          fun hw => by simp only [BC.Value.WellFormed] at hw; exact hw.2.2.2.1⟩)
+        intro γ he
+        rw [he] at hk
+        rcases hk with hk | hk | hk | ⟨δ, hd, hle⟩
+        · cases hk
+        · cases hk
+        · cases hk
+        · cases hd
+          exact .trans hle hbound
+  | derefMutBorrow hv hp hi ha hs =>
+      subst hv
+      simp only [SymbolFacts.resolve, SharedReservedRoot] at hr
+      exact (hr.not_live hal.1).elim
+  | derefSharedBorrow hv hp hi ha hs =>
+      subst hv
+      simp only [SymbolFacts.resolve, SharedReservedRoot] at hr
+      exact (hr.not_live hal.1).elim
+  | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
+      subst hv
+      simp only [SymbolFacts.resolve, SharedReservedRoot] at hr
+
+/-- `access_usableMutLoan_base` for a resolved comparison. -/
+theorem ResolvedSharedSubtype.access_usableMutLoan_base {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {β : Option Lifetime} {τ_view σ τ : BC.Value}
+    {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (hnotDead : ¬ BC.LftDead Γ β)
+    (hall : BC.Value.AllValidLifetimes Γ σ)
+    (hshared : ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) σ)
+    (hacc : BC.Access Γ σ P k τ Pi) :
+    P = [] ∧ ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) τ := by
+  unfold ResolvedSharedSubtype at hshared ⊢
+  simp only [SymbolFacts.resolve] at hshared ⊢
+  exact BC.SharedSubtype.access_usableMutLoan_base hnotDead
+    (S.allValidLifetimes_resolve hall) hshared (hacc.resolve S)
+
+/-- BC copying commutes with symbol-fact resolution: a copyable conditional
+    has copyable alternatives, so whichever alternative resolution selects is
+    still copied. -/
+theorem _root_.BorrowCheck.BC.Copy.resolve (S : SymbolFacts) {Δ : BC.TyVarCtx}
+    {τ τ' : BC.Value} (h : BC.Copy Δ τ τ') :
+    BC.Copy Δ (S.resolve τ) (S.resolve τ') := by
+  induction h with
+  | lit hv ho =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      exact .lit rfl rfl
+  | var hv ho ht =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      exact .var rfl rfl ht
+  | shrBorrow hv ho =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      exact .shrBorrow rfl rfl
+  | tuple hv ho hlen _ ih =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      exact .tuple rfl rfl (by simp only [List.length_map, hlen])
+        (fun i hi => by
+          simp only [List.getElem_map]
+          exact ih i (by simpa only [List.length_map] using hi))
+  | shrLoan hv _ ih =>
+      subst hv
+      simp only [SymbolFacts.resolve]
+      exact .shrLoan rfl ih
+  | symbolic hv ho =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      exact .symbolic rfl rfl
+  | @ifThenElse _ _ _ _ _ _ s hv ho _ _ ih₀ ih₁ =>
+      subst hv; subst ho
+      simp only [SymbolFacts.resolve]
+      cases hg : SymbolFacts.guard S s with
+      | none => exact .ifThenElse rfl rfl ih₀ ih₁
+      | some b =>
+          cases b with
+          | true => exact ih₀
+          | false => exact ih₁
+
 theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
     {observe : Bool} {observer : Option Lifetime} {current σ τ : BC.Value}
     (hr : SharedReservedRoot D Δ Γ observe observer current σ)

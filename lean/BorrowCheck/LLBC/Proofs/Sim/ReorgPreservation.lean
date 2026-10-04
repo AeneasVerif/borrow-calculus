@@ -43,7 +43,7 @@ termination_by v => sizeOf v
 
 theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
+    (h : v.WellFormed D Δ Γ S Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
   | ifThenElse s b child other =>
       simp only [Value.AnnotationsWf]
@@ -342,8 +342,8 @@ def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
     (BC.Value.cons T tag ts (vs.map Value.toBC)).WellFormed D δ
 
 theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
+    {S : SymbolFacts} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    (h : v.WellFormed D Δ Γ S Α allowDead) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
   obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
@@ -406,13 +406,13 @@ structure Value.MemoryWf (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop whe
 theorem MemoryFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (h : v.WellFormed D Δ Γ Α allowDead) : MemoryFacts D Δ v :=
+    (h : v.WellFormed D Δ Γ S Α allowDead) : MemoryFacts D Δ v :=
   ⟨OperandPreservation.LayoutFacts.of_wf hD hΔ h, h.annotationsWf, h.ctorWf hD⟩
 
 theorem Value.MemoryWf.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (h : v.WellFormed D Δ Γ Α allowDead) : v.MemoryWf D Δ := by
+    (h : v.WellFormed D Δ Γ S Α allowDead) : v.MemoryWf D Δ := by
   constructor
   intro P u hr
   obtain ⟨Α', hu⟩ := h.read hr
@@ -709,7 +709,7 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     {w w' : LLBC.Value} (hD : D.WellFormed) (hdecl : v'.CtorDeclared D)
-    (hs : Subtype D Δ Γ Α Λ v v')
+    (hs : Subtype D Δ Γ Α Λ S v v')
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D) (hw : v'.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)

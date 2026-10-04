@@ -563,7 +563,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
-    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) S Α allowDead)
     (hend : v.Endable D Δ (Γ.killSet Alpha)) :
     (v.endHardShrBorrows (Γ.killSet Alpha)).Endable D Δ (Γ.killSet Alpha) := by
   induction hsize : sizeOf v using Nat.strong_induction_on
@@ -703,8 +703,8 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
 private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx} {allowDead : Bool}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
-    {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
-    Env.SharedTransform D Δ Γ Ω (Ω.endHardShrBorrows Ξ) := {
+    {Ω : Env} (hwf : Env.WellFormed D Δ Γ S Ω allowDead) :
+    Env.SharedTransform D Δ Γ S Ω (Ω.endHardShrBorrows Ξ) := {
   cyclicResLoanTarget := by
     intro π vis ℓ β₀ β f ts current hr
     obtain ⟨Α, hw⟩ := hwf.wellFormed_read
@@ -749,7 +749,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
 private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α → BC.LftDead (Γ.killSet Alpha) (some α))
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {v_c : Value}
@@ -809,10 +809,10 @@ private theorem Value.endHardShrBorrows_conditional_inv
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hendTarget : BC.Env.EndLifetimes D (Γ.killSet Alpha)
       (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r) :
-    Env.ReorgInvariant D Δ Γ Alpha Ω'_r
+    Env.ReorgInvariant D Δ Γ S Alpha Ω'_r
       (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
   let Γ' := Γ.killSet Alpha
   have hdead : ∀ α, ¬ BC.LftLive Γ' α → BC.LftDead Γ' (some α) :=
@@ -829,7 +829,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     exact ⟨p, hp, rfl, rfl⟩
   have hbindingsWf :
       ∀ p ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).bindings,
-        p.2.WellFormed D Δ Γ' ∅ true := by
+        p.2.WellFormed D Δ Γ' S ∅ true := by
     intro p hp
     obtain ⟨source, hsource, hb, hv⟩ :=
       hbindingSource p hp
@@ -906,7 +906,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hinvValue :=
       sourceValue.endHardShrBorrows_shrBorrow_inv hvalue.symm
     exact hinvValue.2
-  have hwfTarget : Env.WellFormed D Δ Γ'
+  have hwfTarget : Env.WellFormed D Δ Γ' S
       (Ω.endHardShrBorrows (Γ.killSet Alpha)) true := {
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
@@ -932,6 +932,15 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       rw [hv] at hs
       rw [hv'] at hs'
       exact hinv.wellFormed.conditionalAgreement hs hs'
+    symbolFacts := fun hr => by
+      obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
+      rw [old.endHardShrBorrows_symbolic_inv he.symm] at hs
+      exact hinv.wellFormed.symbolFacts hs
+    guardFacts := fun hr => by
+      obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
+      obtain ⟨child, hv⟩ := old.endHardShrBorrows_conditional_inv he.symm
+      rw [hv] at hs
+      exact hinv.wellFormed.guardFacts hs
     rlToRb := by
       intro π res vis ℓ α₀ β₀ β α p f ts current hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
@@ -1085,7 +1094,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       subst sourceLoan
       subst sourceBorrow
       exact hinv.cyclicResPairsUnderVar hloan hborrow),
-    (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
+    (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (S := S)
       (Ξ := Γ.killSet Alpha) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic⟩
 end BorrowCheck.LLBCA
 

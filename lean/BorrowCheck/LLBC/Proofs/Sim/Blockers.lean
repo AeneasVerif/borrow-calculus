@@ -14,16 +14,16 @@ namespace BorrowCheck.LLBCA
 
 theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (h : EvalRv D Δ Γ Ω rv v Ω') (hs : ExecutionState D Δ Γ Ω) :
+    (h : EvalRv D Δ Γ S Ω rv v Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ (Env.consAnon v Ω') := by
   refine ⟨?_, h.closed_preserves hs.2⟩
   cases h with
   | op hrv hop =>
       exact (hop.weak_preserves hs).1.1
   | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
-      exact ((EvalRv.mutBorrow rfl hp hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
+      exact ((EvalRv.mutBorrow (S := S) rfl hp hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
-      exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv).resBorrow_weak_preserves hs).1
+      exact ((EvalRv.resBorrow (S := S) rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv).resBorrow_weak_preserves hs).1
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
@@ -69,7 +69,7 @@ theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ)) (hw : EnvWrite Ω π (.bot none τ_b) Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon v) := by
-  have he : EvalStmt D Δ Γ Ω 0 (.free p) (.state .unit Γ (Ω'.pushAnon v)) :=
+  have he : EvalStmt D Δ Γ ∅ Ω 0 (.free p) (.state .unit Γ ∅ (Ω'.pushAnon v)) :=
     .free rfl hp hf hover (by simpa only [ht] using hc) hw rfl rfl
   exact he.free_executionState hs
 

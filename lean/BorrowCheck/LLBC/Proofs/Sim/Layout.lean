@@ -93,14 +93,14 @@ private theorem subst_layout_noVar (Δ : TyVarCtx) (τ : BC.Value) :
 
 private theorem hasType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Ξ : BC.LftCtx} {Α Β : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ S Α allowDead)
     (ht : HasType D Δ Ξ Β v τ) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
   exact Call.compat_subst hD hw.toBC.arityOk (ht.toCompat hD hw.toBC)
 
 private theorem compatType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ S Α allowDead)
     (ht : CompatType D v τ) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
   exact Call.compat_subst hD hw.toBC.arityOk ht
@@ -133,7 +133,7 @@ mutual
 theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value} {w : LLBC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) (he : ToLLBC D Δ v w) :
+    (hw : v.WellFormed D Δ Γ S Α allowDead) (he : ToLLBC D Δ v w) :
     ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
@@ -443,7 +443,7 @@ termination_by sizeOf v
 theorem Values.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value} {ws : List LLBC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : Values.WellFormed D Δ Γ Α vs allowDead) (he : List.Forall₂ (ToLLBC D Δ) vs ws) :
+    (hw : Values.WellFormed D Δ Γ S Α vs allowDead) (he : List.Forall₂ (ToLLBC D Δ) vs ws) :
     ∃ τs, ws.mapM (LLBC.Value.layout D) = some τs ∧
       List.Forall₂ (BC.Compat D) τs (vs.map (fun v => v.toBC.subst Δ.layoutSubst)) := by
   cases vs with
@@ -465,7 +465,7 @@ end
 theorem CompatType.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} {w : LLBC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) (ht : CompatType D v τ)
+    (hw : v.WellFormed D Δ Γ S Α allowDead) (ht : CompatType D v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨τ_l, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
   exact ⟨τ_l, hl, hc.trans (compatType_layout_compat hD hw ht)⟩

@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 environment jump follows a closed cyclic pair, which has the same root. -/
 theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P .mut v' π') (hr : EnvRead Ω π v) :
     π'.pos = π.pos := by
   generalize hk : Capa.mut = k at h
@@ -91,7 +91,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 inside the current frame, not merely inside the same named-variable scope. -/
 theorem mutable_place_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (h : Place Γ Ω p .mut v π) :
     π.pos < Ω.curFrame.bindings.length := by
   cases h with
@@ -103,7 +103,7 @@ theorem mutable_place_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- A real mutable-place write leaves every outer binding value unchanged. -/
 theorem mutable_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
     (hp : Place Γ Ω p .mut v π) (he : EnvWrite Ω π new Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   have hi := mutable_place_current hw hc hp
@@ -116,8 +116,8 @@ theorem mutable_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
 bottom metadata; the moved value itself is still returned by the operation. -/
 theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
+    (hw : Env.WellFormed D Δ Γ S Ω) (hc : Ω.ClosedCycles)
+    (h : EvalOp D Δ Γ S Ω (.move p) v Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by
   cases h with
   | move hop hp hm hcompat he => exact mutable_write_outer_bindings hw hc hp he

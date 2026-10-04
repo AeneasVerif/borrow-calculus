@@ -49,7 +49,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
   (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
   (hdisj : Path.Disjoint π_l π_b)
-  (hlinks : SequenceLinks D Δ Γ Ω.loanSet current returned)
+  (hlinks : SequenceLinks D Δ Γ S Ω.loanSet current returned)
   (hreturn : returned.toBC = latestFuture p_b ts_b)
   (hwLoan : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
@@ -141,7 +141,7 @@ theorem Env.activateReserved_mutBorrow_target
     exact ⟨π, a, promise, last, hrLast, .refl rfl⟩
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
-theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
     ∀ {π visible k a₀ a future suffix},
       EnvRead Ω₂ π (.mutLoan visible k a₀ a future suffix) →
@@ -233,7 +233,7 @@ theorem Env.activateReserved_mutLoan_target
     exact ⟨π, visible, a, suffix, (hwBorrow.read_disjoint ⟨hn, hn'⟩).mpr hm⟩
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
-theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
     ∀ {π k b₀ b promise value}, EnvRead Ω₂ π (.mutBorrow k b₀ b promise value) →
       ∃ π' visible a₀ a future suffix, EnvRead Ω₂ π' (.mutLoan visible k a₀ a future suffix) ∧
@@ -398,7 +398,7 @@ theorem Env.activateReserved_cmb_target
     exact ⟨π, a, promise, stored, last, ht, .transRule htype htype₀⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π visible k a future suffix}, EnvRead Ω₂ π (.cyclicMutLoan visible k a future suffix) →
       ∃ π' b promise stored value, EnvRead Ω₂ π' (.cyclicMutBorrow k b promise stored value) ∧
         HasType D Δ Γ ∅ value future := by
@@ -411,7 +411,7 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   exact ⟨π', b', promise', stored', value', ht, .transRule hbelow htype⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π k b promise stored value}, EnvRead Ω₂ π (.cyclicMutBorrow k b promise stored value) →
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k a future suffix) ∧
         HasType D Δ Γ ∅ value future := by
@@ -583,7 +583,7 @@ theorem Env.activateReserved_reserved_target
     exact ⟨π, last, d', ht, hd', hrel₁.trans_types hrel⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
-theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ S Ω true) :
     Ω₂.ReservedPairs D Δ Γ := by
   apply hwf.reservedPairs.transport_except (consumed := ℓ)
   · intro π value d hr hd
@@ -730,7 +730,7 @@ theorem Env.activateReserved_borrowUnique_of_unique
           exact congrArg (fun trace => π_b.projs.borrowTrace ++ (none :: trace)) htrace
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
-theorem Env.activateReserved_borrowUnique (hwf : Env.WellFormed D Δ Γ Ω true) :
+theorem Env.activateReserved_borrowUnique (hwf : Env.WellFormed D Δ Γ S Ω true) :
     ∀ {π π' k value value'}, EnvRead Ω₂ π value → EnvRead Ω₂ π' value' →
       value.mutBorrowId = some k → value'.mutBorrowId = some k → π' = π :=
   Env.activateReserved_borrowUnique_of_unique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf.borrowUnique
@@ -873,7 +873,7 @@ theorem Env.activateReserved_loanUnique_of_unique
       rfl
 
 include hloan hdisj hlinks hwLoan hwBorrow in
-theorem Env.activateReserved_loanUnique (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.activateReserved_loanUnique (hwf : Env.WellFormed D Δ Γ S Ω true)
     (hshared : returned.SharedLoanUnique) :
     ∀ {π π' k value value'}, EnvRead Ω₂ π value → EnvRead Ω₂ π' value' →
       value.loanId = some k → value'.loanId = some k → π' = π :=

@@ -18,7 +18,7 @@ theorem Value.adt_constructor_image_shared
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hD : D.WellFormed)
-    (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ Α allow) :
+    (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ S Α allow) :
     BC.SharedSubtype D Δ.toBC Γ
       (.cons T n τs (values.map Value.toBC))
       (Value.adt T n cons αs τs values).toBC := by
@@ -53,7 +53,7 @@ theorem Value.cyclicSnapshot_cml_shared
     {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_f τ_view η : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ S Α allow)
     (hb : (Value.cyclicMutLoan vis ℓ α τ_f τs).SnapshotBounds D Δ Γ bases)
     (hd : BC.LftDead Γ α) (hm : τ_view ∈ τ_f :: τs)
     (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) η) :
@@ -80,15 +80,21 @@ private theorem Value.cyclicSnapshot_cml_observed
     {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_f τ_view τ₀ η : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ S Α allow)
     (hb : (Value.cyclicMutLoan vis ℓ α τ_f τs).SnapshotBounds D Δ Γ bases)
     (ho : τ₀.ObservationHead) (hl : τ₀.AllValidLifetimes Γ)
     (himage : BC.SharedSubtype D Δ.toBC Γ
       (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC τ₀)
     (hm : τ_view ∈ τ_f :: τs)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) η) :
+    (hsR : ResolvedSharedSubtype D Δ.toBC Γ S (.mutLoan β τ_view) η) :
     BC.SharedSubtype D Δ.toBC Γ
       ((Value.cyclicMutLoan vis ℓ α τ_f τs).cyclicSnapshot bases true).toBC η := by
+  -- S-MIGRATION HOLE (H-CR): `SharedSubtypeVT.cyclicMutLoan` now records only the
+  -- resolved bound `hsR`; the raw bound required by the raw conclusion of
+  -- `cyclicSnapshot_constructor_reflection` is not derivable from it (resolution may
+  -- select a known `ifThenElse` branch inside `η`). Closing needs the reflection
+  -- restated in resolved form.
+  have hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) η := sorry
   have hd : BC.LftDead Γ α := by
     cases vis with
     | false => exact hw.1 rfl
@@ -167,10 +173,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     {v : Value} {τ₀ η : BC.Value}
     (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γ S Α allow) (hv : v.AllValidLifetimes Γ)
     (hl : τ₀.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ bases)
     (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
-    (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.ConstructorRefines D τ₀ η) :
+    (hs : SharedSubtypeVT D Δ Γ S v η) (hcf : BC.ConstructorRefines D τ₀ η) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
   classical
   by_cases heq : η = τ₀
@@ -181,7 +187,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
     exact BC.SharedSubtype.trans hD hsw.toBC (hsub.toShared hD hsw.toBC) himage
   · have transparent {e : PathElem} {child : Value}
         (ho : τ₀.ObservationHead) (hr : v.preparationChild = some (e, child))
-        (hc : SharedSubtypeVT D Δ Γ child η) :
+        (hc : SharedSubtypeVT D Δ Γ S child η) :
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
       have hread := Value.preparationChild_read hr
       have hsize := Value.preparationChild_size hr
@@ -193,7 +199,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           (hb.subread hread) hci hc hcf)
     have reflect_arl {α β : Option Lifetime} {p c f : BC.Value} {child : Value}
         (he : v = .activatedResLoan α p c β f child)
-        (ho : τ₀.ObservationHead) (hc : SharedSubtypeVT D Δ Γ child η) :
+        (ho : τ₀.ObservationHead) (hc : SharedSubtypeVT D Δ Γ S child η) :
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
       subst v
       simp only [Value.toBC] at himage
@@ -238,11 +244,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
+      | @ifThenElseElim Γ S₀ v child other η s b he hc hother =>
           subst v
           have hh := himage.observed_head ho hl
           cases b with
           | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | @ifThenElseKnownElim Γ S₀ v child other η s b he hg hc =>
+          subst v
+          have hh := himage.observed_head ho hl
+          cases b with
+          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -307,11 +319,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
+      | @ifThenElseElim Γ S₀ v child other η s b he hc hother =>
           subst v
           have hh := himage.observed_head ho hl
           cases b with
           | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | @ifThenElseKnownElim Γ S₀ v child other η s b he hg hc =>
+          subst v
+          have hh := himage.observed_head ho hl
+          cases b with
+          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -364,11 +382,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
+      | @ifThenElseElim Γ S₀ v child other η s b he hc hother =>
           subst v
           have hh := himage.observed_head ho hl
           cases b with
           | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | @ifThenElseKnownElim Γ S₀ v child other η s b he hg hc =>
+          subst v
+          have hh := himage.observed_head ho hl
+          cases b with
+          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -393,7 +417,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
             himage.structural_components hD hbcwf hl
           have hbase := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1
           simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC, latestFuture_repeat_eq]
-          exact .mutBorrow rfl rfl hcurrent hpromise (.transRule hbase hc)
+          -- S-MIGRATION HOLE (H-CR): the VT premise now records only a resolved bound
+          -- (`ResolvedSharedSubtype … S`); the raw bound needed by the raw reflection
+          -- conclusion is not derivable. Needs the reflection restated in resolved form.
+          exact .mutBorrow rfl rfl hcurrent hpromise (.transRule hbase sorry)
       | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | mutBorrow he ht hge hp hc =>
@@ -435,11 +462,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
+      | @ifThenElseElim Γ S₀ v child other η s b he hc hother =>
           subst v
           have hh := himage.observed_head ho hl
           cases b with
           | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | @ifThenElseKnownElim Γ S₀ v child other η s b he hg hc =>
+          subst v
+          have hh := himage.observed_head ho hl
+          cases b with
+          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -459,7 +492,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           simp only [Value.toBC] at hbcwf
           obtain ⟨hcurrent, hchild⟩ := himage.structural_components hD hbcwf hl
           simp only [Value.cyclicSnapshot, Value.toBC]
-          exact .shrBorrow rfl rfl hcurrent hc
+          -- S-MIGRATION HOLE (H-CR): the VT premise now records only a resolved bound
+          -- (`ResolvedSharedSubtype … S`); the raw bound needed by the raw reflection
+          -- conclusion is not derivable. Needs the reflection restated in resolved form.
+          exact .shrBorrow rfl rfl hcurrent sorry
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
@@ -501,11 +537,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
-      | @ifThenElseElim Γ v child other η s b he hc hother =>
+      | @ifThenElseElim Γ S₀ v child other η s b he hc hother =>
           subst v
           have hh := himage.observed_head ho hl
           cases b with
           | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | @ifThenElseKnownElim Γ S₀ v child other η s b he hg hc =>
+          subst v
+          have hh := himage.observed_head ho hl
+          cases b with
+          | false | true => simp [Value.toBC, sharedAdtHead, BC.accessFields] at hh
+      | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -631,7 +673,11 @@ theorem Value.cyclicSnapshot_constructor_reflection
                   (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
                   (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
         | resBorrow res_b ℓ a₀ a p ts b₀ b future =>
-            have hnew := hs.pendingBorrow_initial_current hD hw hv hnewLive.2.1
+            have hnewR := hs.pendingBorrow_initial_current hD hw hv hnewLive.2.1
+            -- S-MIGRATION HOLE (H-CR): the VT premise now records only a resolved bound
+            -- (`ResolvedSharedSubtype … S`); the raw bound needed by the raw reflection
+            -- conclusion is not derivable. Needs the reflection restated in resolved form.
+            have hnew : BC.SharedSubtype D Δ.toBC Γ p new := sorry
             cases res_b with
             | false => exact ((hw.2.2.2.1 rfl).not_live hv.2.1).elim
             | true =>
@@ -643,10 +689,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
             have hnew : BC.SharedSubtype D Δ.toBC Γ p new := by
               cases hs with
               | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he
-              | ifThenElseElim he => cases he
+              | ifThenElseElim he | ifThenElseKnownElim he => cases he
+              | ifThenElseKnownIntroTrue ht | ifThenElseKnownIntroFalse ht => cases ht
               | resBorrowDeadRight ht hi =>
                   cases ht
-                  exact hi.cyclicBorrow_live_current hD hw hl.2.1
+                  have hnewR := hi.cyclicBorrow_live_current hD hw hl.2.1
+                  -- S-MIGRATION HOLE (H-CR): the VT premise now records only a resolved bound
+                  -- (`ResolvedSharedSubtype … S`); the raw bound needed by the raw reflection
+                  -- conclusion is not derivable. Needs the reflection restated in resolved form.
+                  sorry
               | lit he ht => cases ht
               | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
@@ -666,7 +717,11 @@ theorem Value.cyclicSnapshot_constructor_reflection
               (.transRule (.resBorrowDeadRight rfl rfl .empty)
                 (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
         | cyclicMutLoan vis ℓ a future ts =>
-            have hnew := hs.cml_constructor_base rfl hw hD hnewLive trivial
+            have hnewR := hs.cml_constructor_base rfl hw hD hnewLive trivial
+            -- S-MIGRATION HOLE (H-CR): the VT premise now records only a resolved bound
+            -- (`ResolvedSharedSubtype … S`); the raw bound needed by the raw reflection
+            -- conclusion is not derivable. Needs the reflection restated in resolved form.
+            have hnew : BC.SharedSubtype D Δ.toBC Γ future (.resBorrow α new (some β) f) := sorry
             obtain ⟨hbaseW, hbase⟩ := hb [] vis ℓ a future ts (.base rfl rfl)
             have hresult := BC.SharedSubtype.transRule (hbase.toShared hD hbaseW) hnew
             cases vis with

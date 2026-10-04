@@ -9,13 +9,13 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 namespace BorrowCheck.LLBCA
 
 private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (htransform : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.killSet Alpha) S Ω Ω'
       changed binder source target)
     {π π_out ρ : Path} {v out : Value}
     {P : Projs} {capa : Capa}
@@ -28,12 +28,12 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       PlaceEval (Γ.killSet Alpha) Ω'
         pre' v P capa out' π' ∧
       (∀ {Α₀ : BC.LftSet},
-        out.WellFormed D Δ (Γ.killSet Alpha) Α₀ true →
+        out.WellFormed D Δ (Γ.killSet Alpha) S Α₀ true →
         (∃ Α' : BC.LftSet,
-          out'.WellFormed D Δ (Γ.killSet Alpha) Α' true) ∧
+          out'.WellFormed D Δ (Γ.killSet Alpha) S Α' true) ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
-          SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
+          SharedSubtypeVT D Δ (Γ.killSet Alpha) S out τ →
+          SharedSubtypeVT D Δ (Γ.killSet Alpha) S out' τ) := by
   induction hpe generalizing ρ pre' with
   | ifThenElse hv hi ih =>
       subst hv
@@ -229,13 +229,13 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .fieldAdt rfl hlookup hP hpe', hview⟩
 
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.killSet Alpha) S Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -249,7 +249,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
         PlaceEval (Γ.killSet Alpha) Ω'
           (π_l' ++ [PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_a' τ₀ := by
+        SharedSubtypeVT D Δ (Γ.killSet Alpha) S v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, hposBorrow,
       hbranchesBorrow, hα'α, hττ'⟩ :=
@@ -289,19 +289,31 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     and alternatives may change. These premises exclude the independently
     refuted literal-to-conflicting-symbol transform without changing EndTransform. -/
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.killSet Alpha) S Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
-      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+      (∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) ∨ S.guard s = some b) :
+    Env.WellFormed D Δ (Γ.killSet Alpha) S Ω' true := by
+  have hguard : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
+      S.lookup s = some (.bool b) := by
+    intro π s b v τ hr
+    rcases hconditionals hr with ⟨ρ, v₀, τ₀, hs⟩ | hg
+    · exact hwf.guardFacts hs
+    · exact SymbolFacts.lookup_of_guard hg
+  have hsymbol : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
+      S.lookup s = some lv.lit := by
+    intro π s vis lv hr
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
+    rw [he]
+    exact hwf.symbolFacts hs
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -319,7 +331,9 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     sbToSl := h.sbToSl hwf hnosb
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
-    conditionalAgreement := ?_ }
+    conditionalAgreement := ?_
+    symbolFacts := ?_
+    guardFacts := ?_ }
   · intro p hp
     rw [h.output] at hp
     rcases Env.mem_bindings_update Ω changed target p hp with hp | ⟨he, old, hm, hl⟩
@@ -331,20 +345,19 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := hsymbols hr'
     exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
   · intro π π' s vis lv b v τ hr hr'
-    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
-    obtain ⟨ρ', v₀, τ₀, hs'⟩ := hconditionals hr'
-    exact he.trans (hwf.symbolicConditionalAgreement hs hs')
+    exact Option.some.inj ((hsymbol hr).symm.trans (hguard hr'))
   · intro π π' s b b' v v' τ τ' hr hr'
-    obtain ⟨ρ, v₀, τ₀, hs⟩ := hconditionals hr
-    obtain ⟨ρ', v₁, τ₁, hs'⟩ := hconditionals hr'
-    exact hwf.conditionalAgreement hs hs'
+    have he := Option.some.inj ((hguard hr).symm.trans (hguard hr'))
+    injection he
+  · exact hsymbol
+  · exact hguard
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
-    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+    (h : Env.RootEndTransform D Δ Γ S Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ Γ Ω) :
+    (hwf : Env.WellFormed D Δ Γ S Ω) :
     source.MutBorrowUnique := by
   intro Q Q' ℓ α₀ α'₀ α α' τ_p τ'_p
       current current' hread hread'
@@ -362,7 +375,7 @@ theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
-    (h : Env.RootEndTransform D Δ Γ Ω Ω'
+    (h : Env.RootEndTransform D Δ Γ S Ω Ω'
       changed binder source target)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω'.NoHardShrBorrow Γ' := by

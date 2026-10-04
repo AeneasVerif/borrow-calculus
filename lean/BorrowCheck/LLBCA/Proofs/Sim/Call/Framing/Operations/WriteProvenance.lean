@@ -121,7 +121,7 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
+    (h : EvalOp D Δ Γ S Ω (.move p) v Ω') :
     ∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ := by
   cases h with

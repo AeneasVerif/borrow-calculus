@@ -13,7 +13,7 @@ theorem store_held_result
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hto : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
@@ -24,7 +24,7 @@ theorem store_held_result
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
       old.toBC = τ_dest ∧ Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
-      Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBC = Ω_r' ∧ (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -41,7 +41,7 @@ theorem store_held_result
       have hpos : i_root = i_l := Option.some.inj (hfind.symm.trans hfindOut)
       subst i_root
       have hread := place_mut_read hmut hlook
-      have hw_old : old.WellFormed D Δ Γ ∅ := by
+      have hw_old : old.WellFormed D Δ Γ S ∅ := by
         obtain ⟨q, hq, hvalue⟩ := Option.map_eq_some_iff.mp hlook
         have hroot := hwf.bindingsWf q (by
           simp only [Env.consAnonList, Env.consAnon, Env.bindings_cons_binding, List.mem_cons]
@@ -58,7 +58,7 @@ theorem store_held_result
       obtain ⟨Ω_w, hwl⟩ := writeExists_of_place hp v
       have himage := envWrite_toBC hp hacc hwl hwr hto hclosed.tail_consAnon hmut hup
       obtain ⟨Ω_b, hbot⟩ := writeExists_of_place hp (.bot none τ_dest)
-      have hwMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon old (Env.consAnon v Ω_b)) :=
+      have hwMoved : Env.WellFormedAndLive D Δ Γ S (Env.consAnon old (Env.consAnon v Ω_b)) :=
         wf_move_relocate hwf
           hto_old (.refl rfl) (hbot.consAnonList (held := [v]))
           (Env.UnfoldedPath.consAnonList (held := [v]) hup) (hmut.consAnonList (held := [v])) hnb
@@ -105,7 +105,7 @@ theorem store_held_result
                 have hcons : Env.ClosedCycles (Env.consAnon old (Ω.update i_l new)) :=
                   Env.ClosedCycles.consAnon hclosedUpdated hclosedOld
                 simpa only [Env.pushAnon, Env.consAnon] using hcons
-              have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
+              have hi : Env.SimInvariant D Δ Γ S [] ((Ω.update i_l new).pushAnon old) :=
                 ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   Env.AnonDroppable.pushAnon
                     (Env.AnonDroppable.write_place hinv.core.anonDroppable hp

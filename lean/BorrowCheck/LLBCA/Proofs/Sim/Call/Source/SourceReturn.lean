@@ -27,7 +27,7 @@ theorem return_bound_pullback_namespace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ν₀ ν : SymbolId → SymbolId} {support : Finset SymbolId}
     {x : String} {τ τ_out : BC.Value}
-    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
+    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ S [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support ν₀ ν)
     (hs : τ_out.symbols ⊆ support)
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
@@ -136,7 +136,7 @@ theorem return_bottom_lookup_namespace
 
 theorem held_namespace_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
-    (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
+    (hi : Env.SimInvariant D Δ Γ S held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -155,7 +155,7 @@ theorem store_held_result_namespace
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
@@ -166,7 +166,7 @@ theorem store_held_result_namespace
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
       Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
-      Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
+      Env.SimInvariant D Δ Γ S [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
       (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},

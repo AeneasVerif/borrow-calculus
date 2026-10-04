@@ -839,8 +839,8 @@ private theorem Values.AllValidLifetimes.of_get
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].WellFormed D Δ Γ Α allowDead) :
-    Values.WellFormed D Δ Γ Α vs allowDead := by
+      vs[i].WellFormed D Δ Γ S Α allowDead) :
+    Values.WellFormed D Δ Γ S Α vs allowDead := by
   induction vs with
   | nil => trivial
   | cons head tail ih =>
@@ -2240,10 +2240,10 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
       τ.AllFrozen (Γ.killSet Alpha)) :
     ∀ {v v' : Value} {Α : BC.LftSet} {allowDead : Bool},
       (∀ β ∈ Α, BC.endLifetime (Γ.killSet Alpha) β = β) →
-      v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead →
+      v.WellFormed D Δ (Γ.killSet Alpha) S Α allowDead →
       v.noLifetimeFor (Γ.killSet Alpha) →
       v.EndLifetimes D (Γ.killSet Alpha) v' →
-      v'.WellFormed D Δ (Γ.endLifetimes Alpha) Α allowDead := by
+      v'.WellFormed D Δ (Γ.endLifetimes Alpha) S Α allowDead := by
   intro v v' Α allowDead hΑ hwf hnone hend
   have hctx := LftCtxWellFormed.endLifetimesCtx (Γ := Γ) (Alpha := Alpha)
   have hΑempty :
@@ -2679,7 +2679,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BCValues.wellFormed_endLifetimes hD
             (List.Forall₂.of_get hlenτ' hends') hwfArgs
         have hfieldsWf :
-            Values.WellFormed D Δ (Γ.endLifetimes Alpha) Α υs' allowDead :=
+            Values.WellFormed D Δ (Γ.endLifetimes Alpha) S Α υs' allowDead :=
           Values.WellFormed.of_get fun k hk => by
             have hk' : k < υs.length := by omega
             exact ih k hk' hΑ (Values.WellFormed.get hwfυs k hk')
@@ -2729,7 +2729,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           exact (BC.Compat.wellFormed_iff hD (hcompatτ j hjSource)).mp
             (hwfArgs _ (List.getElem_mem hjSource))
         have hfieldsWf :
-            Values.WellFormed D Δ (Γ.endLifetimes Alpha) Α υs' allowDead :=
+            Values.WellFormed D Δ (Γ.endLifetimes Alpha) S Α υs' allowDead :=
           Values.WellFormed.of_get fun k hk => by
             have hk' : k < υs.length := by omega
             exact ih k hk' hΑ (Values.WellFormed.get hwfυs k hk')
@@ -3242,11 +3242,11 @@ private theorem Env.noLifetimeFor_read
 private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
     ∀ p ∈ Ω'.bindings,
-      p.2.WellFormed D Δ (Γ.endLifetimes Alpha) ∅ allowDead := by
+      p.2.WellFormed D Δ (Γ.endLifetimes Alpha) S ∅ allowDead := by
   have hDwf := hwf.declsWf
   have hwfb := hwf.bindingsWf
   have htyFrozen : ∀ {name : String} {τ : BC.Value},
@@ -3654,10 +3654,10 @@ private theorem Value.EndLifetimes.conditional_right_inv
 private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
-    Env.WellFormed D Δ (Γ.endLifetimes Alpha) Ω' allowDead := by
+    Env.WellFormed D Δ (Γ.endLifetimes Alpha) S Ω' allowDead := by
   have hctx := LftCtxWellFormed.endLifetimesCtx (Γ := Γ) (Alpha := Alpha)
   have hshared := SharedEndCtx.terminal hctx
   refine {
@@ -3685,6 +3685,15 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       rw [he] at hs
       rw [he'] at hs'
       exact hwf.conditionalAgreement hs hs'
+    symbolFacts := fun hr => by
+      obtain ⟨v₀, hs, hv⟩ := hend.read_right hr
+      rw [hv.symbolic_right_inv] at hs
+      exact hwf.symbolFacts hs
+    guardFacts := fun hr => by
+      obtain ⟨v₀, hs, hv⟩ := hend.read_right hr
+      obtain ⟨child₀, other₀, he, hi, ho⟩ := hv.conditional_right_inv
+      rw [he] at hs
+      exact hwf.guardFacts hs
     rlToRb := by
       intro π res vis ℓ a₀ b₀ b α p f ts current hr
       obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
@@ -3918,6 +3927,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hsub' :=
           hsub.endLifetimesCtx hwf.declsWf hshared
             (Env.wellFormed_read_at hwf.bindingsWf hread_out).bcWellFormed
+            ⟨_, _, _, Env.wellFormed_read_at hwf.bindingsWf hread_out⟩
             (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1 hv_out h₀
         exact ⟨π_l, π_out, vis_l, β, _, v_out',
           hloan', hle', hpe', hsub'⟩
@@ -3930,9 +3940,9 @@ private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) S Ω allowDead)
     (hwf' : Env.WellFormed D Δ
-      (Γ.endLifetimes Alpha) Ω' allowDead) :
+      (Γ.endLifetimes Alpha) S Ω' allowDead) :
     Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' := by
   have hDwf := hwf'.declsWf
   have hwfb' := hwf'.bindingsWf
@@ -4032,12 +4042,12 @@ private theorem Env.ClosedCycles.endLifetimes
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hclosed : Ω.ClosedCycles) :
     ∃ Ω',
       Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
-      Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true ∧
+      Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) S Ω' true ∧
       Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' ∧
       Ω'.ClosedCycles ∧
       Ω'.toBC = Ω'_r := by
@@ -4064,7 +4074,7 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
   have hclosed' : Ω'.ClosedCycles := hclosed.endLifetimes hend
   have hwellFormedAndLive :
       Env.WellFormedAndLive D Δ
-        (Γ.endLifetimes Alpha) Ω' true := {
+        (Γ.endLifetimes Alpha) S Ω' true := {
     toWellFormed := hwf'
     allLive := hvalid'
   }
@@ -4075,11 +4085,11 @@ choice, allowing the caller frame to select identity metadata. -/
 theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
-    Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true ∧
+    Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) S Ω' true ∧
       Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' ∧ Ω'.ClosedCycles := by
   have hvalid' :=
     hinv.allValid.endLifetimes (Γ' := Γ.endLifetimes Alpha)
@@ -4229,7 +4239,7 @@ theorem Env.BorrowDepAcyclic.metadataEnding {Ξ : BC.LftCtx} {Ω Ω' : Env}
     the existing ending proofs, at the same strict mode. -/
 theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) S Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
@@ -4237,7 +4247,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
     (hfrozen : ∀ α, BC.LftLive (Γ.killSet Alpha) α →
       α ∈ (Γ.killSet Alpha).frozen) :
-    Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' := by
+    Env.SimInvariant D Δ (Γ.endLifetimes Alpha) S [] Ω' := by
   have hwf' := hwf.toWellFormed.endLifetimes hnone hend
   have hall' : Env.AllValidLifetimes (Γ.endLifetimes Alpha) Ω' :=
     hwf.allLive.endLifetimes (fun _ ha _ => ha) hnone hend

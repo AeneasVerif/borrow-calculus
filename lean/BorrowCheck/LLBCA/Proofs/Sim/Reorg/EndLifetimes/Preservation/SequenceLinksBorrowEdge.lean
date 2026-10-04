@@ -7,11 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 namespace BorrowCheck.LLBCA
 
 theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {Λ : Finset LoanId}
     {allowDead : Bool}
     {source target : Value}
-    (hlinks : SequenceLinks D Δ Γ Λ source target)
-    (hwfSource : source.WellFormed D Δ Γ Α allowDead)
+    (hlinks : SequenceLinks D Δ Γ S Λ source target)
+    (hwfSource : source.WellFormed D Δ Γ S Α allowDead)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :

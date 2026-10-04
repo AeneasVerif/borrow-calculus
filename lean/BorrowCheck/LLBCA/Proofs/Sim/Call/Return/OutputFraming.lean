@@ -12,7 +12,7 @@ original payload provenance in the full held endpoint. -/
 theorem widen_move_named_root_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
@@ -20,10 +20,10 @@ theorem widen_move_named_root_framed
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      Subtype D Δ Γ ∅ Ω.loanSet S old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
-      EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
-      Env.SimInvariant D Δ Γ [out] Ω_r ∧
+      EvalOp D Δ Γ S Ω_w (.move ⟨x, []⟩) out Ω_r ∧
+      Env.SimInvariant D Δ Γ S [out] Ω_r ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') ∧ Ω_r.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -49,7 +49,7 @@ theorem widen_move_named_root_framed
     .base hlook (.base rfl rfl) rfl
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
     .base hlookBC (.base rfl rfl) rfl
-  have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
+  have hw : Env.WellFormedAndLive D Δ Γ S Ω := hinv.core.wellFormedAndLive
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   have hout := write_outFrames_current (mutable_place_current hw.toWellFormed hinv.closedCycles hplace)

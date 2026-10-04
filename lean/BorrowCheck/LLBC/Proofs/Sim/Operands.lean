@@ -386,7 +386,7 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
 theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
+    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ S v v')
     (hw : v.WeakWellFormed D Δ) :
     OpTransfer D Δ Ω_r Ω_l (.copy p) v' Ω_r := by
   obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
@@ -632,7 +632,7 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Transfer the actual operand trace with its weak state threaded separately
     from the unchanged layout/runtime certificate. -/
 theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
+    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ S Ω_r op v Ω'_r) :
     ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → LLBC.SimInv D Δ Γ Ω_r →
       EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
@@ -655,7 +655,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
         .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ Γ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro Ω_l h hs hEnv
       subst hop; subst hv
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
@@ -673,7 +673,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol.1⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+  | @cons _ Γ Ω op v Ω' T n αs τs ops vs τf Ωs T_d
       hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hs hEnv
       subst hop; subst hv
@@ -724,7 +724,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
 
 theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
+    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ S Ω_r op v Ω'_r) :
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
@@ -752,7 +752,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
         .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+  | @tuple _ Γ Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h
@@ -765,7 +765,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+  | @cons _ Γ Ω op v Ω' T n αs τs ops vs τf Ωs T_d
       hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
@@ -816,7 +816,7 @@ end OperandSimulation
 theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
+    (he : EvalOp D Δ Γ S Ω_r op v Ω'_r) :
     ∃ w Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   obtain ⟨w, Ω'_l, ht, hv, hfinal, hevol⟩ :=
@@ -833,7 +833,7 @@ theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hstart : Ωs[0] = Ω_r) (hend : Ωs[ops.length] = Ω'_r)
     (hvalues : vs.length = ops.length)
     (hsteps : ∀ i (hi : i < ops.length),
-      EvalOp D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) ops[i] vs[i]
+      EvalOp D Δ Γ S (Env.consAnonList (vs.take i).reverse Ωs[i]) ops[i] vs[i]
         (Env.consAnonList (vs.take i).reverse Ωs[i + 1])) :
     ∃ ws Ω'_l, LLBC.EvalOps D Ω_l (ops.map (BC.Operand.subst Δ.layoutSubst)) ws Ω'_l ∧
       List.Forall₂ (ToLLBC D Δ) vs ws ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by

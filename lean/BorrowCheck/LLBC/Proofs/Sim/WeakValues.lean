@@ -41,13 +41,24 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some => simp only [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
+/-- A resolved shared comparison between well-formed raw types gives raw
+compatibility: resolution preserves compatibility on both sides. -/
+theorem rss_compat {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {τ τ' : BC.Value}
+    (h : ResolvedSharedSubtype D Δ Γ S τ τ') (hw : τ.WellFormed D Δ)
+    (hw' : τ'.WellFormed D Δ) : BC.Compat D τ τ' :=
+  (SymbolFacts.compat_resolve S hw).trans
+    ((BC.SharedSubtype.toCompat_target hD h (SymbolFacts.wellFormed_resolve hD S hw')).trans
+      (SymbolFacts.compat_resolve S hw').symm)
+
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
+    (h : SharedSubtypeVT D Δ Γ S v τ) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : BC.Compat D v.toBC τ := by
   induction h with
   | lit hv ht hs =>
       subst hv; subst ht
+      simp only [ResolvedSharedSubtype, SymbolFacts.resolve] at hs
       exact (Value.literal_toBC_compat D _ _).trans (hs.toCompat hD (by simp))
   | symbolicElim hv ht hs ih =>
       rename_i Γ source target s vis lv lt
@@ -72,30 +83,30 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact (BC.Compat.symbolic rfl hc).trans
             (BC.Compat.symbolic rfl (.refl rfl)).symm
-  | ifThenElseTrue hv ht hi ho ih =>
+  | ifThenElseTrue hv ht hi ho hwt ih =>
       subst hv; subst ht
       have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
+      have hcOther := rss_compat hD ho hw.2.1 (BC.Value.WellFormed.ifThenElse_iff.mp hwt).2.2
       apply BC.Compat.ofShape hw.toBC
         (BC.Value.WellFormed.ifThenElse_iff.mpr
           ⟨hc.symm.trans (hw.2.2.trans hcOther),
             (hc.wellFormed_iff hD).mp hw.1.toBC,
             (hcOther.wellFormed_iff hD).mp hw.2.1⟩)
       simpa only [Value.toBC, if_true, BC.Value.shape] using hc.toShape
-  | ifThenElseFalse hv ht ho hi ih =>
+  | ifThenElseFalse hv ht ho hi hwt ih =>
       subst hv; subst ht
       have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
+      have hcOther := rss_compat hD ho hw.2.1 (BC.Value.WellFormed.ifThenElse_iff.mp hwt).2.1
       apply BC.Compat.ofShape hw.toBC
         (BC.Value.WellFormed.ifThenElse_iff.mpr
           ⟨hcOther.symm.trans (hw.2.2.symm.trans hc),
             (hcOther.wellFormed_iff hD).mp hw.2.1,
             (hc.wellFormed_iff hD).mp hw.1.toBC⟩)
       simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
-  | @ifThenElseElim Γ source child other target s b hv hi ho ih =>
+  | @ifThenElseElim Γ S₀ source child other target s b hv hi ho ih =>
       subst hv
       have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
+      have hcOther := rss_compat hD ho hw.2.1 ((hc.wellFormed_iff hD).mp hw.1.toBC)
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, if_false]
@@ -103,6 +114,25 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, if_true]
           exact .ifThenElse rfl hc hcOther
+  | @ifThenElseKnownElim Γ S₀ source child other target s b hv hg hi ih =>
+      subst hv
+      have hc := ih hw.1
+      have hcOther := hw.2.2.symm.trans hc
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false]
+          exact .ifThenElse rfl hcOther hc
+      | true =>
+          simp only [Value.toBC, if_true]
+          exact .ifThenElse rfl hc hcOther
+  | ifThenElseKnownIntroTrue ht hg hi hcmp hwt ih =>
+      subst ht
+      have hc := ih hw
+      exact (BC.Compat.ifThenElse rfl hc.symm (hcmp.symm.trans hc.symm)).symm
+  | ifThenElseKnownIntroFalse ht hg hi hcmp hwt ih =>
+      subst ht
+      have hc := ih hw
+      exact (BC.Compat.ifThenElse rfl (hcmp.trans hc.symm) hc.symm).symm
   | var hv ht hc =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -120,58 +150,62 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst ht
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hp (ih hw.2.1)
-  | cyclicMutBorrow hv ht hl hp hs =>
+  | cyclicMutBorrow hv ht hl hp hs hwt =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl hp (hs.toCompat hD hw.2.2.2.2)
-  | deadMutBorrow hv ht hl hp hs =>
+      exact .mutBorrow rfl rfl hp
+        (rss_compat hD hs hw.2.2.2.2 (BC.Value.WellFormed.mutBorrow_iff.mp hwt).2.2)
+  | deadMutBorrow hv ht hl hp hs hwt =>
       subst hv; subst ht
       have hcur : _ := hw.toBC
       simp only [Value.toBC, BC.Value.WellFormed] at hcur
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl hp (hs.toCompat hD hcur.2.2)
+      exact .mutBorrow rfl rfl hp
+        (rss_compat hD hs hcur.2.2 (BC.Value.WellFormed.mutBorrow_iff.mp hwt).2.2)
   | deadMutBorrowSkip hv hs ih =>
       subst hv
       simp only [Value.toBC]
       exact (compat_view hw.2.1).symm.trans (ih hw.2.2.1)
-  | shrBorrow hv ht hl hs =>
+  | shrBorrow hv ht hl hs hwt =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompat hD hw.2.1))
-  | deadShrBorrow hv ht hl hs =>
+      exact .shrBorrow rfl rfl (hw.1.symm.trans
+        (rss_compat hD hs hw.2.1 (BC.Value.WellFormed.shrBorrow_iff.mp hwt)))
+  | deadShrBorrow hv ht hl hs hwt =>
       subst hv; subst ht
       have hcur := hw.toBC
       simp only [Value.toBC, BC.Value.WellFormed] at hcur
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hs.toCompat hD hcur)
+      exact .shrBorrow rfl rfl
+        (rss_compat hD hs hcur (BC.Value.WellFormed.shrBorrow_iff.mp hwt))
   | deadShrBorrowSkip hv hs ih =>
       subst hv
       simp only [Value.toBC]
       exact (compat_view hw.1).symm.trans (ih hw.2.1)
-  | mutLoan hv hl hm hs =>
+  | mutLoan hv hl hm hs hwt =>
       rename_i Γ v τ vis ℓ α₀ α β base view ts
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+        (rss_compat hD hs (by simpa only [BC.Value.WellFormed] using ht) hwt)
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some α) rfl hc'
-  | cyclicMutLoan hv hm hs =>
+  | cyclicMutLoan hv hm hs hwt =>
       rename_i Γ v τ vis ℓ α β base view ts
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+        (rss_compat hD hs (by simpa only [BC.Value.WellFormed] using ht) hwt)
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := α) rfl hc'
-  | virtualMutLoan hv hl hm hs =>
+  | virtualMutLoan hv hl hm hs hwt =>
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.2.2.1 hw.2.2.2 hm
       simp only [Value.toBC]
       exact .mutLoan rfl ((BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht)))
+        (rss_compat hD hs (by simpa only [BC.Value.WellFormed] using ht) hwt))
   | fakeMutLoan hv ht hl hs ih =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -245,7 +279,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc =>
       subst ht
       exact compat_view hc
-  | @resBorrow Γ v τ p f f' view ts res ℓ α₀ α β₀ α' β β' hv hl hβ hm hf hs =>
+  | @resBorrow Γ S₀ v τ p f f' view ts res ℓ α₀ α β₀ α' β β' hv hl hβ hm hf hs hwt =>
       subst hv
       obtain ⟨hpf, hp, hwf, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
@@ -259,18 +293,19 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           simp only [Value.toBC]
           exact (BC.Compat.mutBorrow rfl rfl hf hlatest).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (rss_compat hD hs hwr hwt))
       | true =>
           simp only [Value.toBC]
           exact (BC.Compat.resBorrow rfl
             (.mutBorrow rfl rfl hf hlatest)).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
-  | cyclicResBorrow hv ht hl hm hf hs =>
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (rss_compat hD hs hwr hwt))
+  | cyclicResBorrow hv ht hl hm hf hs hwt =>
       subst hv; subst ht
       obtain ⟨hfp, hwf, hp, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompat hD hview))
+      exact .mutBorrow rfl rfl hf (hlatest.trans
+        (rss_compat hD hs hview (BC.Value.WellFormed.mutBorrow_iff.mp hwt).2.2))
   | activatedResBorrow hv ht hs ih =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -283,7 +318,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrowDeadRight ht hs ih =>
       subst ht
       exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
-  | resLoan hv hl hβ hp hs hm hsub ih =>
+  | resLoan hv hl hβ hp hs hm hsub hwt ih =>
       rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ α α' β β'
       subst hv
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
@@ -299,7 +334,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨hpc', hpc'.trans hcf', (hp.wellFormed_iff hD).mp hwp,
           (hcur.wellFormed_iff hD).mp hwc.toBC, hwview⟩
       have htarget := (BC.Compat.resLoan rfl hpc' hcf' hcur.symm).symm.trans
-        (hsub.toCompat hD hwr)
+        (rss_compat hD hsub hwr hwt)
       cases res with
       | false =>
           cases vis with
@@ -311,19 +346,19 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl (compat_view hcp).symm (hcf.trans hbase) htarget
-  | @cyclicResLoan Γ v vc τ base view ts vis ℓ β₀ β β' hv hl hm hs =>
+  | @cyclicResLoan Γ S₀ v vc τ base view ts vis ℓ β₀ β β' hv hl hm hs hwt =>
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.2.1 hw.2.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+        (rss_compat hD hs (by simpa only [BC.Value.WellFormed] using ht) hwt)
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some β) rfl hc'
-  | activatedResLoan hv ht hd hp hs hbody ih =>
+  | activatedResLoan hv ht hd hp hs hwt hbody ih =>
       subst hv; subst ht
       obtain ⟨hmeta, hwv, hview⟩ := hw
       obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
-      have hcur := hs.toCompat hD hwc
+      have hcur := rss_compat hD hs hwc (BC.Value.WellFormed.resLoan_iff.mp hwt).2.2.2.1
       have hbody := (compat_view hview).symm.trans (ih hwv)
       have hfuture := hbody.mutLoan_left.symm.mutLoan_left.symm
       have hpc' := hp.symm.trans (hpc.trans hcur)
@@ -348,13 +383,13 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γwf)
-    (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ v τ)
+    (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ S v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
   exact ⟨μ, hl, hc.trans (Call.compat_subst hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
 
 theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
+    {v v' : Value} (h : Copy D Δ Γ S v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC := by
   induction h with
@@ -399,6 +434,17 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
       | true =>
           simpa only [Value.toBC, if_true, BC.Value.shape] using hcChild.toShape
+  | @ifThenElseKnownIntro v v' target s b τ' ht hg hi hcmp hwt hvalid ih =>
+      subst ht
+      obtain ⟨hw', hc'⟩ := ih hw
+      refine ⟨⟨hw', hwt, hcmp⟩, ?_⟩
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false]
+          exact (BC.Compat.ifThenElse rfl (hcmp.symm.trans hc'.symm) hc'.symm).symm
+      | true =>
+          simp only [Value.toBC, if_true]
+          exact (BC.Compat.ifThenElse rfl hc'.symm (hcmp.symm.trans hc'.symm)).symm
   | lit hv hv' =>
       subst hv; subst hv'
       exact ⟨trivial, .refl rfl⟩
@@ -410,12 +456,11 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       · exact hc'.symm.trans (compat_view hcompat)
       · simp only [Value.toBC]
         exact .refl rfl
-  | shrBorrow hv hv' hs hl =>
+  | shrBorrow hv hv' hs hl hτ =>
       subst hv; subst hv'
-      have hτ := (BC.SharedSubtype.wellFormed_iff hD hs).mp hw.2.1
       refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompat hD hw.2.1))
+      exact .shrBorrow rfl rfl (hw.1.symm.trans (rss_compat hD hs hw.2.1 hτ))
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       subst hv; subst hv'
       simp only [Value.WeakWellFormed] at hw

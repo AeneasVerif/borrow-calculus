@@ -12,10 +12,10 @@ open BorrowCheck.BC (LftCtx)
 /-- A hidden mutable loan's arbitrary functional image can be forgotten once
     its wrapper is rebuilt at the dead current lifetime. -/
 private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hv : v = .mutLoan false ℓ α₀ α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
@@ -26,10 +26,10 @@ private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The analogous reconstruction for a hidden cyclic mutable loan. -/
 private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hv : v = .cyclicMutLoan false ℓ α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
@@ -51,10 +51,10 @@ private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- BC forgettability of the exact functional image of a well-formed value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    (hwf : v.WellFormed D Δ Γ S Α allowDead)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by

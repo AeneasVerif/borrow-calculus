@@ -135,7 +135,7 @@ theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
 
 theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf : Env.WellFormed D Δ Γ S Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId)
       (α β : Option Lifetime) (τ_f τ_p τ_c : BC.Value)

@@ -49,9 +49,9 @@ theorem restore_call_return_framed
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved)
-    (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
+    (hinv : Env.SimInvariant D Δ Γ_b S held Ω_r)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
-    Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
+    Env.SimInvariant D Δ Γ S held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},

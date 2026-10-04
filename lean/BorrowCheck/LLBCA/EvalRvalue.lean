@@ -164,134 +164,146 @@ abbrev valuesMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (vs : List Val
 
 /-! ### Copy -/
 
-@[rules "Copy rules", "Copy", typst "jacopy" [true, true, true, true, true]]
-inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop where
+@[rules "Copy rules", "Copy", typst "jacopy" [true, true, true, true, true, true]]
+inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → SymbolFacts → Value → Value → Prop where
   /-- Copy-Var -/
-  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' v_inner v'_inner : Value}
       {name : String},
       v = .var name v_inner →
       v' = .var name v'_inner →
       TyVarCopy Δ name →
-      Copy D Δ Γ v_inner v'_inner →
-      Copy D Δ Γ v v'
+      Copy D Δ Γ S v_inner v'_inner →
+      Copy D Δ Γ S v v'
   /-- Copy-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
-      v = .lit q lv → v' = .lit q lv → Copy D Δ Γ v v'
-  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      v = .lit q lv → v' = .lit q lv → Copy D Δ Γ S v v'
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' : Value} {q q' : Option (SymbolId × Bool)} {lit : BC.Literal.Val}
       {transparent transparent' vis vis' : Bool} {s : SymbolId},
       v = .lit q ⟨transparent, lit⟩ →
       v' = .lit q' ⟨transparent', lit⟩ →
       ((q = none ∧ q' = none) ∨
         (q = some (s, vis) ∧ q' = some (s, vis'))) →
-      Copy D Δ Γ v v'
+      Copy D Δ Γ S v v'
   /-- Copy-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' : Value}
       {ℓ : LoanId} {P : Projs} {α₀ β : Lifetime}
       {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
       v = .shrBorrow ℓ P α₀ τ₀ α τ →
       v' = .shrBorrow ℓ P β τ' (some β) τ' →
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
+      ResolvedSharedSubtype D Δ.toBC Γ S τ₀ τ' →
       LftGe Γ α₀ β →
-      Copy D Δ Γ v v'
+      BC.Value.WellFormed D Δ.toBC τ' →
+      Copy D Δ Γ S v v'
   /-- Copy-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' : Value}
       {vs vs' : List Value},
       v = .tuple vs →
       v' = .tuple vs' →
       (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length),
-        Copy D Δ Γ vs[i] vs'[i]) →
-      Copy D Δ Γ v v'
+        Copy D Δ Γ S vs[i] vs'[i]) →
+      Copy D Δ Γ S v v'
   /-- Copy-SharedLoan -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan vis ℓ α v_inner → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | virtualMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      v = .shrLoan vis ℓ α v_inner → Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | virtualMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | fakeMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | fakeMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | deadMutBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | deadMutBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .deadMutBorrow α τ_p τ_c (some v_inner) →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | deadShrBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | deadShrBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {α : Option Lifetime} {τ : BC.Value},
       v = .deadShrBorrow α τ (some v_inner) →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | activatedResBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | activatedResBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
-      Copy D Δ Γ v_b v' → Copy D Δ Γ v v'
-  | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      Copy D Δ Γ S v_b v' → Copy D Δ Γ S v v'
+  | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      Copy D Δ Γ v_l v' → Copy D Δ Γ v v'
-  | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      Copy D Δ Γ S v_l v' → Copy D Δ Γ S v v'
+  | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts} {v v' v_inner : Value}
       {τ : BC.Value},
-      v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      v = .bot (some v_inner) τ → Copy D Δ Γ S v_inner v' → Copy D Δ Γ S v v'
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {v v' : Value} {s : SymbolId} {vis : Bool} {v_lit v'_lit : Literal},
       v = .lit (some (s, vis)) v_lit →
       v' = .lit none v'_lit →
-      Copy D Δ Γ (.lit none v_lit) (.lit none v'_lit) →
-      Copy D Δ Γ v v'
-  | ifThenElseSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      Copy D Δ Γ S (.lit none v_lit) (.lit none v'_lit) →
+      Copy D Δ Γ S v v'
+  | ifThenElseSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
       source = .ifThenElse s b v τ →
-      Copy D Δ Γ v v' →
-      Copy D Δ Γ source v'
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      Copy D Δ Γ S v v' →
+      Copy D Δ Γ S source v'
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
       {source target v v' : Value} {s : SymbolId} {b : Bool} {τ τ' : BC.Value},
       source = .ifThenElse s b v τ →
       target = .ifThenElse s b v' τ' →
-      Copy D Δ Γ v v' →
+      Copy D Δ Γ S v v' →
       BC.Compat D τ τ' →
       BC.Value.AllValidLifetimes Γ τ' →
-      Copy D Δ Γ source target
+      Copy D Δ Γ S source target
+  /-- Copy-IfThenElse-Known-Intro -/
+  | ifThenElseKnownIntro : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {S : SymbolFacts}
+      {v v' target : Value} {s : SymbolId} {b : Bool} {τ' : BC.Value},
+      target = .ifThenElse s b v' τ' →
+      SymbolFacts.guard S s = some b →
+      Copy D Δ Γ S v v' →
+      BC.Compat D v'.toBC τ' →
+      BC.Value.WellFormed D Δ.toBC τ' →
+      BC.Value.AllValidLifetimes Γ τ' →
+      Copy D Δ Γ S v target
 
 /-! ### Operand evaluation
 
 `Γ, Ω ⊢ op ⇓ (v, Ω')`. -/
 
-@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
-inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
+@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true, true]]
+inductive EvalOp :
+    BC.DeclCtx → TyVarCtx → LftCtx → SymbolFacts → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_bot},
+  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v Ω' p π τ_bot},
       op = .move p →
       Place Γ Ω p .mut v π →
       Moveable D Δ Ω v →
       BC.Compat D v.toBC τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
-      EvalOp D Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ S Ω op v Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' Ω' p π},
+  | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
-      Copy D Δ Γ v v' →
+      Copy D Δ Γ S v v' →
       Ω' = Ω →
-      EvalOp D Δ Γ Ω op v' Ω'
+      EvalOp D Δ Γ S Ω op v' Ω'
   /-- Op-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v Ω' lv},
       op = .lit lv →
       v = .lit none ⟨false, lv⟩ →
       Ω' = Ω →
-      EvalOp D Δ Γ Ω op v Ω'
-  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'}
+      EvalOp D Δ Γ S Ω op v Ω'
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v Ω'}
       {lit : BC.Literal.Val},
       op = .lit lit →
       v = .lit none ⟨true, lit⟩ →
       Ω' = Ω →
-      EvalOp D Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ S Ω op v Ω'
   /-- Op-Tuple. Previously evaluated components are held in anonymous
       bindings while later components are evaluated. -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {ops : List Operand}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v Ω'} {ops : List Operand}
       {vs : List Value} {Ωs : List Env},
       op = .tuple ops →
       v = .tuple vs →
@@ -300,17 +312,17 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       Ωs[ops.length] = Ω' →
       (hvalues : vs.length = ops.length) →
       (∀ i (hi : i < ops.length),
-        EvalOp D Δ Γ
+        EvalOp D Δ Γ S
           (Env.consAnonList (vs.take i).reverse
             Ωs[i])
           ops[i]
           vs[i]
           (Env.consAnonList (vs.take i).reverse
             Ωs[i + 1])) →
-      EvalOp D Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ S Ω op v Ω'
   /-- Op-Cons. As for tuples, previously evaluated fields are held in
       anonymous bindings while later fields are evaluated. -/
-  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {T : String} {n : Nat}
+  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω op v Ω'} {T : String} {n : Nat}
       {αs : List Lifetime} {τargs : List BC.Value}
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
       {T_d : BC.TypeDecl},
@@ -335,7 +347,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       Ωs[ops.length] = Ω' →
       (hvalues : υs.length = ops.length) →
       (∀ k (hk : k < ops.length),
-        EvalOp D Δ Γ
+        EvalOp D Δ Γ S
           (Env.consAnonList (υs.take k).reverse
             Ωs[k])
           ops[k]
@@ -347,27 +359,28 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       T_d.fieldTypes n (αs.map Option.some) τargs = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
-      EvalOp D Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ S Ω op v Ω'
 
 /-! ### Rvalue evaluation
 
 `Γ, Ω ⊢ rv ⇓ (v, Ω')`. -/
 
-@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
-inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
+@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true, true]]
+inductive EvalRv :
+    BC.DeclCtx → TyVarCtx → LftCtx → SymbolFacts → Env → Rvalue → Value → Env → Prop where
   /-- An operand is an rvalue.
 
       The reference uses one and the same judgement for operands and rvalues, so
       it states no rule here. This mechanization keeps the two judgements
       separate, and this constructor is the injection of an operand evaluation
       into an rvalue evaluation. The two presentations are equivalent. -/
-  | op : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o},
+  | op : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' o},
       rv = .op o →
-      EvalOp D Δ Γ Ω o v Ω' →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalOp D Δ Γ S Ω o v Ω' →
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
       BC.Compat D τ_p v_c.toBC →
@@ -377,30 +390,30 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p v_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value itself is stored in the new shared loan,
       and the shared subtyping is taken directly from it, exactly as in
       `Rv-SharedBorrow-Borrow` and `Rv-SharedBorrow-Loan`. To create the loan at a
       strictly larger value, raise it at the place with `Reorg-Subtype` first. The new
       loan identifier is fresh for the whole environment (`ℓ ∉ Ω`); since `v_a` is read
       out of `Ω`, that already gives `ℓ ∉ v_a`. -/
-  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a τ_c π ℓ}
+  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' p v_a τ_c π ℓ}
       {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ Γ S v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
       v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. The
       borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
       ADT, so the rule looks up the shared loan `ℓ` the borrow points to and projects the
       shared value it holds, prefixing the borrow's own projections `P_b`. -/
-  | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
+  | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts}
       {Γ Ω rv v p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P}
       {vis_l : Bool} {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
@@ -409,22 +422,22 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α₀ β →
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ P) (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ Γ S v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       v = .shrBorrow ℓ (P_b ++ P) β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω
+      EvalRv D Δ Γ S Ω rv v Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
-  | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
+  | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
       Place Γ Ω p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ Γ S v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       v = .shrBorrow ℓ P β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω
-  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
+      EvalRv D Δ Γ S Ω rv v Ω
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts}
       {Γ Ω rv v Ω' p v_c τ_p τ_f π ℓ} {α β : Lifetime},
       rv = .resBorrow p →
       Place Γ Ω p .mut v_c π →
@@ -434,31 +447,31 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
-  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
+  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' o b}
       {q : Option (SymbolId × Bool)},
       rv = .unOp .neg o →
-      EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
+      EvalOp D Δ Γ S Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
       v = .lit none ⟨false, .bool (!b)⟩ →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-U32Add (computes the sum via `u32_add`; `UInt32` addition wraps, as in Rust) -/
-  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m}
+  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m}
       {q₀ q₁ : Option (SymbolId × Bool)},
       rv = .binOp .add o₁ o₂ →
-      EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .u32 n⟩) Ω₁ →
+      EvalOp D Δ Γ S Ω o₁ (.lit q₀ ⟨false, .u32 n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .u32 n⟩).toBC = .lit .u32 →
-      EvalOp D Δ Γ Ω₁ o₂ (.lit q₁ ⟨false, .u32 m⟩) Ω' →
+      EvalOp D Δ Γ S Ω₁ o₂ (.lit q₁ ⟨false, .u32 m⟩) Ω' →
       (Value.lit q₁ ⟨false, .u32 m⟩).toBC = .lit .u32 →
       v = .lit none ⟨false, .u32 (n + m)⟩ →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
   /-- Rv-New -/
-  | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
+  | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {S : SymbolFacts} {Γ Ω rv v Ω' o v_inner},
       rv = .new o →
-      EvalOp D Δ Γ Ω o v_inner Ω' →
+      EvalOp D Δ Γ S Ω o v_inner Ω' →
       v = .box v_inner →
-      EvalRv D Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ S Ω rv v Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Moveable.lit
@@ -496,6 +509,7 @@ attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Symbolic-Elim"] Copy.symbolicElim
 attribute [docRule "IfThenElse-Skip"] Copy.ifThenElseSkip
 attribute [docRule "IfThenElse"] Copy.ifThenElse
+attribute [docRule "IfThenElse-Known-Intro"] Copy.ifThenElseKnownIntro
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit

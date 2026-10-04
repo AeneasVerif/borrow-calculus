@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA
 theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {lv : BC.Literal.Val} {v : Value}
     (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalOp D Δ Γ Ω_r (.lit lv) v Ω'_r) :
+    (he : EvalOp D Δ Γ S Ω_r (.lit lv) v Ω'_r) :
     ∃ w, LLBC.EvalOp D Ω_l ((BC.Operand.lit lv).subst Δ.layoutSubst) w Ω_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω_l := by
   cases he with
@@ -32,7 +32,7 @@ theorem EvalOp.lit_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalOp D Δ Γ Ω_r (.copy p) v Ω'_r) :
+    (he : EvalOp D Δ Γ S Ω_r (.copy p) v Ω'_r) :
     ∃ w, LLBC.EvalOp D Ω_l ((BC.Operand.copy p).subst Δ.layoutSubst) w Ω_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω_l := by
   cases he with
@@ -55,7 +55,7 @@ theorem EvalOp.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalOp.move_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalOp D Δ Γ Ω_r (.move p) v Ω'_r) :
+    (he : EvalOp D Δ Γ S Ω_r (.move p) v Ω'_r) :
     ∃ Ω'_l w, LLBC.EvalOp D Ω_l ((BC.Operand.move p).subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with

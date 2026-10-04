@@ -15,10 +15,10 @@ namespace BorrowCheck.LLBCA
     exactly the existing weak execution-state invariant. -/
 theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-    (h : EvalStmt D Δ Γ Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
+    (h : EvalStmt D Δ Γ S Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
   apply EvalStmt.rec (t := h)
-    (motive_1 := fun Γ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
-    (motive_2 := fun Γ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
+    (motive_1 := fun Γ _ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
+    (motive_2 := fun Γ _ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
   case abort =>
     intros
     rename_i hs ho
@@ -155,10 +155,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
-    (h : EvalBlock D Δ Γ Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
+    (h : EvalBlock D Δ Γ S Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
   apply EvalBlock.rec (t := h)
-    (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
+    (motive_1 := fun _ _ _ _ _ _ _ => True)
+    (motive_2 := fun Γ _ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
   case abort => intros; trivial
   case nop => intros; trivial
   case «return» => intros; trivial
@@ -191,19 +191,19 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-    (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
+    (h : EvalStmt D Δ Γ S Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
   h.simulation_with_code.fixed
 
 theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
-    (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
+    (h : EvalBlock D Δ Γ S Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
   h.simulation_with_code.fixed
 
 /-- Fixed public statement contract, specialized from code-parametric simulation. -/
 theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalStmt D Δ Γ Ω_r n s o_r) :
+    (he : EvalStmt D Δ Γ S Ω_r n s o_r) :
     ∃ o_l, LLBC.EvalStmt D Ω_l n (BC.Statement.subst Δ.layoutSubst s) o_l ∧
       OutcomeToLLBC D Δ o_r o_l := by
   obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv) Ω_l hEnv
@@ -213,7 +213,7 @@ theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (he : EvalBlock D Δ Γ Ω_r n b o_r) :
+    (he : EvalBlock D Δ Γ S Ω_r n b o_r) :
     ∃ o_l, LLBC.EvalBlock D Ω_l n (BC.Block.subst Δ.layoutSubst b) o_l ∧
       OutcomeToLLBC D Δ o_r o_l := by
   obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv) Ω_l hEnv

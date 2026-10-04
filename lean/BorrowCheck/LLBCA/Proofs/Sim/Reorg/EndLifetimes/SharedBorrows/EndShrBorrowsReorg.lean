@@ -31,17 +31,17 @@ def ShrEnvEnd (Γ : BC.LftCtx)
   Relation.ReflTransGen (DirectShrEnvEnd Γ) Ω Ω'
 
 private theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Ω Ω') :
-    DirectReorgEnd D Δ Γ Ω Ω' := by
+    DirectReorgEnd D Δ Γ S Ω Ω' := by
   cases h with
   | kill hread hdead hwrite =>
       exact .shrBorrowKill hread hdead hwrite
 
 private theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Ω Ω') :
-    ReorgEnd D Δ Γ Ω Ω' := by
+    ReorgEnd D Δ Γ S Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>
@@ -696,10 +696,10 @@ private theorem Env.endHardShrBorrows_shr
               using hbatch
 
 theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ξ : BC.LftCtx}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
     (Ω : Env) :
-    ReorgEnd D Δ Γ Ω (Ω.endHardShrBorrows Ξ) :=
+    ReorgEnd D Δ Γ S Ω (Ω.endHardShrBorrows Ξ) :=
   (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
 
 end BorrowCheck.LLBCA

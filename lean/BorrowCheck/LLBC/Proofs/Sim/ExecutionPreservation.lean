@@ -323,7 +323,7 @@ theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}
-    (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
+    (he : EvalStmt D Δ Γ S Ω n (.free p) (.state .unit Γ S' Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
   cases he with
   | free hsyntax hp hf hover hc hw henv hout =>

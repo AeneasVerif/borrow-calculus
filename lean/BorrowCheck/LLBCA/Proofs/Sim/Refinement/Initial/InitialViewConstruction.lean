@@ -13,9 +13,9 @@ theorem EnvWrite.initialViews_at
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hread : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hs : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hs : ResolvedSharedSubtype D Δ.toBC Γ S τ'₀ τ₀)
     (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
-    Env.InitialViews D Δ Γ Ω Ω' := by
+    Env.InitialViews D Δ Γ S Ω Ω' := by
   cases hw with
   | @base root out hlook hw hΩ =>
       cases hread with
@@ -39,26 +39,28 @@ theorem Write.initial_wellFormed
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ P α₀ τ'₀ α τ) target)
-    (hsrc : source.WellFormed D Δ Γ Α allowDead) :
-    target.WellFormed D Δ Γ Α allowDead := by
+    (hsrc : source.WellFormed D Δ Γ S Α allowDead) :
+    target.WellFormed D Δ Γ S Α allowDead := by
+  have hnewwf : τ'₀.WellFormed D Δ.toBC :=
+    (hsub.wellFormed_iff hD).mpr (hsrc.read_at hread).2.2.1
+  have hsubR := ResolvedSharedSubtype.of_sharedSubtype hD S hsub hnewwf
   generalize heq : Value.shrBorrow ℓ P α₀ τ'₀ α τ = new at hw
   induction hw generalizing Α allowDead with
   | ifThenElse hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2⟩
   | base hPi hout =>
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      have hnewwf := (hsub.wellFormed_iff hD).mpr hsrc.2.2.1
-      exact ⟨hsrc.1, BC.SharedSubtype.trans hD hnewwf hsub hsrc.2.1,
+      exact ⟨hsrc.1, BC.SharedSubtype.transRule hsubR hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget⟩ := hsrc
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
@@ -70,26 +72,26 @@ theorem Write.initial_wellFormed
   | derefMutBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1,
         ih hr hsrc.2.2.1 rfl, hsrc.2.2.2⟩
   | deadMutBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         hrel.forgettable hsrc.2.2.2.1,
         ih hr hsrc.2.2.2.2.1 rfl, hsrc.2.2.2.2.2⟩
   | cyclicMutBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | resLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hrest⟩ := hsrc
       refine ⟨ha, hb, hab, ih hr hc rfl, hrel.compatType_exact hcp, hpf, hs, ?_, hrest⟩
       intro hvis
@@ -98,24 +100,24 @@ theorem Write.initial_wellFormed
   | cyclicResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hsrc.2.1, hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | activatedResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hsrc.2.1, ih hr hsrc.2.2.1 rfl,
         hrel.hasType_exact hsrc.2.2.2⟩
   | activatedResBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, ih hr hsrc.2.1 rfl, hrel.hasType_exact hsrc.2.2⟩
   | virtualMutLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         hsrc.2.2.2.1, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | shrLoan hv hPi hout hw ih =>
@@ -124,13 +126,13 @@ theorem Write.initial_wellFormed
   | deadShrBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1,
         hrel.forgettable hsrc.2.2.1, ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | bot hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       exact ⟨hrel.forgettable hsrc.1, hrel.compatType_exact hsrc.2.1,
         ih hr hsrc.2.2.1 rfl, hsrc.2.2.2⟩
   | @fieldTuple source new target inner inner' vs i Pi Q hv hget hPi hout hw ih =>
@@ -145,7 +147,7 @@ theorem Write.initial_wellFormed
       subst_vars
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
@@ -180,19 +182,20 @@ theorem EnvWrite.initialRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ S [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
-    (hlink : (Value.shrBorrow ℓ P α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
+    (hlink : (Value.shrBorrow ℓ P α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ S Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
-    Refine D Δ Γ Ω Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    Refine D Δ Γ S Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ S Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwtype := (hsub.wellFormed_iff hwf.declsWf).mpr hold.2.2.1
-  have hcurrent := BC.SharedSubtype.trans hwf.declsWf hwtype hsub hold.2.1
+  have hsubR := ResolvedSharedSubtype.of_sharedSubtype hwf.declsWf S hsub hwtype
+  have hcurrent := BC.SharedSubtype.transRule hsubR hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ P α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ P α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
@@ -214,16 +217,16 @@ theorem EnvWrite.initialRefine
         | base hlook' hr =>
             have heq := Option.some.inj (hlook'.symm.trans hlook)
             simpa only [heq] using hr
-      have hrel := InitialViews.of_write hr hsub hw
+      have hrel := InitialViews.of_write hr hsubR hw
       have hwout := hw.initial_wellFormed hwf.declsWf hr hsub hfrozen
         (hwf.bindingsWf _ hmem)
       have halout := (hwf.allLive_of_envRead hroot).write hw
         (hnewlive Γ (hwf.allLive_of_envRead hborrow))
       have hmbout : out.MutBorrowLinked D Δ Γ Ω :=
         hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hroot) hmbnew
-      have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
+      have hsbout : out.SharedBorrowLinked D Δ Γ S Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
-      refine .step (.initial hlook hr hsub hcurrent hw ?_
+      refine .step (.initial hlook hr hsubR hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon

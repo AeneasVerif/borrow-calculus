@@ -129,8 +129,8 @@ There is no remaining CALL-specific admission. -/
 theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
-    (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
-    (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
+    (hrv : EvalRv D Δ Γ S Ω rv v_rv Ω₁)
+    (hinv₁ : Env.SimInvariant D Δ Γ S [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
     (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
@@ -168,7 +168,7 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     well-formedness, simulation invariants at its endpoints or intermediate
     states, or particular BC-driven realization witnesses. -/
 theorem Reorg.borrowDepAcyclic {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (hacyc : Ω.BorrowDepAcyclic) (hreorg : Reorg D Δ Γ Ω Γ' Ω') :
+    (hacyc : Ω.BorrowDepAcyclic) (hreorg : Reorg D Δ Γ S Ω Γ' S' Ω') :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
   have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) :=

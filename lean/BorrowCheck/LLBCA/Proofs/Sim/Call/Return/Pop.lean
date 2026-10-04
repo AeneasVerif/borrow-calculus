@@ -102,10 +102,10 @@ private theorem read_of_values_eq {Ω Ω' : Env}
 /-- Equality of the complete physical value list preserves every environment
     obligation, including symbolic agreement in hidden and held values. -/
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {S : SymbolFacts} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
-    (hw : Env.WellFormedAndLive D Δ Γ Ω) :
-    Env.WellFormedAndLive D Δ Γ Ω' := by
+    (hw : Env.WellFormedAndLive D Δ Γ S Ω) :
+    Env.WellFormedAndLive D Δ Γ S Ω' := by
   have back {π : Path} {v : Value} (hr : EnvRead Ω' π v) : EnvRead Ω π v :=
     (read_of_values_eq hv).mp hr
   have forward {π : Path} {v : Value} (hr : EnvRead Ω π v) : EnvRead Ω' π v :=
@@ -137,6 +137,8 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
       hw.symbolicConditionalAgreement (back h₀) (back h₁)
     conditionalAgreement := fun h₀ h₁ =>
       hw.conditionalAgreement (back h₀) (back h₁)
+    symbolFacts := fun h => hw.symbolFacts (back h)
+    guardFacts := fun h => hw.guardFacts (back h)
     allLive := ?_ }
   · intro p hp
     obtain ⟨q, hq, he⟩ := values hp
@@ -181,11 +183,11 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
-theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {held : List Value} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ held Ω)
+    (h : Env.SimInvariant D Δ Γ S held Ω)
     (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
-    Env.SimInvariant D Δ Γ held Ω.popFrame := by
+    Env.SimInvariant D Δ Γ S held Ω.popFrame := by
   have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
     clear h
@@ -210,16 +212,16 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/
-theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ [] Ω)
+theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
+    (h : Env.SimInvariant D Δ Γ S [] Ω)
     (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
-    Env.SimInvariant D Δ Γ [] Ω.popFrame := by
+    Env.SimInvariant D Δ Γ S [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
 theorem current_droppable_of_binding_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
     (hD : D.WellFormed)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ S ∅)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
@@ -234,8 +236,8 @@ theorem current_droppable_of_binding_bottoms
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
 theorem current_droppable_of_named_bottoms
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hw : Env.WellFormed D Δ Γ Ω) (hd : Env.AnonDroppable D Δ Γ Ω)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts} {Ω : Env}
+    (hw : Env.WellFormed D Δ Γ S Ω) (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hd hb

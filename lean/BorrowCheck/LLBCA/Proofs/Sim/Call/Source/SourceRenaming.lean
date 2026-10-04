@@ -18,12 +18,12 @@ theorem callee_rename_realization
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
-    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
+    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
@@ -56,13 +56,13 @@ theorem callee_collapse_realization
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
-    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) S [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
-    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
+    ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) S Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
       (substEnv σ (Ω_s.substLifetimes ρ)) := by
   have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)

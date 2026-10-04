@@ -52,8 +52,8 @@ theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
   · rfl
 
 @[simp] theorem Value.reservedFutureView_wellFormed :
-    (v.reservedFutureView vis β).WellFormed D Δ Γ Α allowDead ↔
-      v.WellFormed D Δ Γ Α allowDead := by
+    (v.reservedFutureView vis β).WellFormed D Δ Γ S Α allowDead ↔
+      v.WellFormed D Δ Γ S Α allowDead := by
   unfold reservedFutureView
   split
   · rfl
@@ -247,7 +247,7 @@ theorem Value.activationMutLoan_wellFormed
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
-    (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ Α allowDead := by
+    (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ S Α allowDead := by
   unfold activationMutLoan
   rw [reservedFutureView_wellFormed]
   exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis, hs, hf, hts⟩
@@ -256,11 +256,11 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hc : v_c.WellFormed D Δ Γ ∅ true)
+    (hc : v_c.WellFormed D Δ Γ S ∅ true)
     (hforget : Forgettable D Δ Γ ∅ true v_c)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
+    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).WellFormed D Δ Γ S Α allowDead := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_wellFormed]
   exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis,
@@ -286,8 +286,8 @@ theorem Value.activationCyclicResLoan_allValid {v_c : Value}
   exact ⟨h₀, activationFuture_live h₀ h, hc, hf, hts⟩
 
 theorem SharedSubtypeVT.reservedFutureView {v : Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) :
-    SharedSubtypeVT D Δ Γ (v.reservedFutureView vis β) τ := by
+    (h : SharedSubtypeVT D Δ Γ S v τ) :
+    SharedSubtypeVT D Δ Γ S (v.reservedFutureView vis β) τ := by
   unfold Value.reservedFutureView
   split
   · exact .fakeMutLoanSkip rfl h
@@ -303,17 +303,19 @@ theorem Value.activationMutLoan_noHard
 
 theorem SharedSubtypeVT.activationMutLoan
     (hβ : BC.LftLe Γ (some β₀) β')
-    (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
+    (hm : τ ∈ τ_f :: τs)
+    (hwf : BC.Value.WellFormed D Δ.toBC (.mutLoan β' τ)) :
+    SharedSubtypeVT D Δ Γ S (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
   unfold Value.activationMutLoan
-  exact (SharedSubtypeVT.mutLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact (SharedSubtypeVT.mutLoan rfl hβ hm (.refl rfl) hwf).reservedFutureView
 
 theorem SharedSubtypeVT.activationCyclicResLoan
     (hβ : BC.LftLe Γ (some β₀) β')
-    (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
+    (hm : τ ∈ τ_f :: τs)
+    (hwf : BC.Value.WellFormed D Δ.toBC (.mutLoan β' τ)) :
+    SharedSubtypeVT D Δ Γ S (Value.activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
   unfold Value.activationCyclicResLoan
-  exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (.refl rfl) hwf).reservedFutureView
 
 end BorrowCheck.LLBCA
 

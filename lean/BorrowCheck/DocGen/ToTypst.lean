@@ -392,6 +392,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Union.union then
       let expl ← explicitArgs fn args
       return s!"#fsetunion(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
+    -- Finite-map update `S[k ↦ v]` (the symbol facts of `Reorg-FreshSymbolic`).
+    if fn == `Finmap.insert then
+      let expl ← explicitArgs fn args
+      return s!"{← ppArg expl[2]!}[{← ppArg expl[0]!} |-> {← ppArg expl[1]!}]"
     if fn == ``Insert.insert then
       let expl ← explicitArgs fn args
       return s!"#fsetinsert(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"

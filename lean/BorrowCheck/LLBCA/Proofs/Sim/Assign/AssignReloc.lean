@@ -205,9 +205,9 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
 theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
-      Env.WellFormedAndLive D Δ Γ
+      Env.WellFormedAndLive D Δ Γ S
         (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.WellFormedAndLive D Δ Γ
+    Env.WellFormedAndLive D Δ Γ S
       (Env.consAnon b (Env.consAnon a Ω)) := by
   have hreserved : (Env.consAnon b (Env.consAnon a Ω)).ReservedPairs D Δ Γ :=
     hwf.toWellFormed.reservedPairs.relocate
@@ -241,6 +241,12 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
       obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
       obtain ⟨π', hc', hs'⟩ := envRead_swap_heads hr'
       exact hwf.conditionalAgreement hs hs'
+    symbolFacts := fun hr => by
+      obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
+      exact hwf.symbolFacts hs
+    guardFacts := fun hr => by
+      obtain ⟨π, hc, hs⟩ := envRead_swap_heads hr
+      exact hwf.guardFacts hs
   }
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
@@ -395,8 +401,8 @@ private theorem PlaceEval.consAnon_to_pushAnon
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {v : Value}
     (hwf :
-      Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive D Δ Γ (Ω.pushAnon v) := by
+      Env.WellFormedAndLive D Δ Γ S (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive D Δ Γ S (Ω.pushAnon v) := by
   have hreserved : (Ω.pushAnon v).ReservedPairs D Δ Γ :=
     hwf.toWellFormed.reservedPairs.relocate
       (fun _ hr => ⟨_, hr.pushAnon_to_consAnon⟩)
@@ -423,6 +429,8 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hwf.symbolicConditionalAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
     conditionalAgreement := fun hr hr' =>
       hwf.conditionalAgreement hr.pushAnon_to_consAnon hr'.pushAnon_to_consAnon
+    symbolFacts := fun hr => hwf.symbolFacts hr.pushAnon_to_consAnon
+    guardFacts := fun hr => hwf.guardFacts hr.pushAnon_to_consAnon
   }
   · intro entry hmem
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
@@ -1218,7 +1226,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
 theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : PathElems}
     {τ_v τ_h : BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
+    (hwf : Env.WellFormedAndLive D Δ Γ S (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hto : v.toBC = τ_v)
@@ -1226,7 +1234,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : PathElem.bot ∉ Pi)
     (hpath : w.UnfoldedPath Pi) :
-    Env.WellFormedAndLive D Δ Γ Ω := by
+    Env.WellFormedAndLive D Δ Γ S Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧
         Ω' = Ω.update i w' := by
@@ -1270,7 +1278,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hmem' :
       (b', w') ∈ (Ω.update i w').bindings :=
     List.mem_of_getElem? hbmem'
-  have hwf_v : v.WellFormed D Δ Γ ∅ :=
+  have hwf_v : v.WellFormed D Δ Γ S ∅ :=
     hwf.bindingsWf
       (.anon, v)
       (by simp [Env.consAnon])
@@ -1278,7 +1286,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     hwf.allLive
       (.anon, v)
       (by simp [Env.consAnon])
-  have hwf_w' : w'.WellFormed D Δ Γ ∅ :=
+  have hwf_w' : w'.WellFormed D Δ Γ S ∅ :=
     hwf.bindingsWf (b', w')
       (List.mem_cons_of_mem _ hmem')
   have hal_w' : w'.AllValidLifetimes Γ :=
@@ -1292,7 +1300,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hvShape : v.toBC.shape = τ_h.shape :=
     (congrArg BC.Value.shape hto).trans
       hshape.symm
-  have hwf_w : w.WellFormed D Δ Γ ∅ :=
+  have hwf_w : w.WellFormed D Δ Γ S ∅ :=
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
       (by simpa [Value.toBC, BC.Value.shape] using hvShape)
@@ -1300,8 +1308,8 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hal_w : w.AllValidLifetimes Γ :=
     Value.AllValidLifetimes.write hal_w' hreverse hal_v
   have hbindingsWf :
-      ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ ∅ :=
-    update_forall_restore (P := fun x => x.WellFormed D Δ Γ ∅) hbmem
+      ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ S ∅ :=
+    update_forall_restore (P := fun x => x.WellFormed D Δ Γ S ∅) hbmem
       (fun q hq =>
         hwf.bindingsWf q
           (List.mem_cons_of_mem _ hq))
@@ -1361,6 +1369,12 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
       obtain ⟨π', hc', hs'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr'
       exact hwf.conditionalAgreement hs hs'
+    symbolFacts := fun hr => by
+      obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      exact hwf.symbolFacts hs
+    guardFacts := fun hr => by
+      obtain ⟨π, hc, hs⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
+      exact hwf.guardFacts hs
   }
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=

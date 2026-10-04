@@ -39,12 +39,12 @@ private theorem latest_repeat (τ : BC.Value) (n : Nat) :
     lowering a shared borrow's current annotation uses Subtype-SharedBorrow,
     whose inner premise is shared subtyping, not ordinary subtyping. -/
 theorem CyclicRepr.toBC_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Α : BC.LftSet} {allow : Bool} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : w.WellFormed D Δ Γ Α allow) :
+    (hv : v.WellFormed D Δ Γ S Α allow)
+    (hw : w.WellFormed D Δ Γ S Α allow) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
   cases v with
   | ifThenElse s b c τ =>

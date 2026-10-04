@@ -38,14 +38,14 @@ theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
   h.1.declsWf
 
 theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
+    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ S Ω Ω')
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' :=
   h.simInv_preservation hs
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
     {q : Option (SymbolId × Bool)}
-    (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
+    (h : EvalOp D Δ Γ S Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
   | move hop hp hm hc hw =>
@@ -70,7 +70,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {lv : Literal}
     {q : Option (SymbolId × Bool)}
-    (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω)
+    (h : EvalOp D Δ Γ S Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
@@ -106,55 +106,56 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
-    (h : Reorg D Δ Γ Ω Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
+    (h : Reorg D Δ Γ S Ω Γ' S' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ' Ω' := by
-  have preserve : ∀ {s t : BC.LftCtx × Env},
+  have preserve : ∀ {s t : BC.LftCtx × SymbolFacts × Env},
       Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
-      ExecutionState D Δ s.1 s.2 → ExecutionState D Δ t.1 t.2 := by
+        (fun s t : BC.LftCtx × SymbolFacts × Env =>
+          DirectReorg D Δ s.1 s.2.1 s.2.2 t.1 t.2.1 t.2.2) s t →
+      ExecutionState D Δ s.1 s.2.2 → ExecutionState D Δ t.1 t.2.2 := by
     intro s t he
     induction he with
     | refl => exact fun hstate => hstate
     | tail hprefix hlast ih =>
         intro hsource
         rename_i b c
-        rcases b with ⟨Γ₁, Ω₁⟩
-        rcases c with ⟨Γ₂, Ω₂⟩
+        rcases b with ⟨Γ₁, S₁, Ω₁⟩
+        rcases c with ⟨Γ₂, S₂, Ω₂⟩
         dsimp at hlast ih ⊢
         have hstate := ih hsource
         cases hlast with
-        | freshSymbolic hf hp hhidden hw hΓ =>
+        | freshSymbolic hf hS hlit hp hhidden hw hΓ hS' =>
             subst hΓ
             have hweak := ReorganizationSimulation.symbolic_write_weak_preservation
               hstate.1 hp.read_at_output hw
             have hsafe := hp.cycleSafe hstate.2
               ⟨(by intro h; cases h), (by intro α h; cases h)⟩
             exact ⟨hweak, hstate.2.envWrite hw .lit hsafe.1⟩
-        | addIfThenElseTrue hf hp hc hl ht hw hΓ
-        | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
+        | addIfThenElseTrue hf hp hc hl ht hw hΓ hS
+        | addIfThenElseFalse hf hp hc hl ht hw hΓ hS =>
             subst hΓ
             have hsafe := hp.cycleSafe hstate.2
               ⟨(by intro h; cases h), (by intro α h; cases h)⟩
             exact ⟨ReorganizationSimulation.conditional_write_weak_preservation
               hstate.1 hp.read_at_output hw ht hc,
               hstate.2.envWrite hw hsafe.2.ifThenElse hsafe.1⟩
-        | subtype hΓ hsub hvalid =>
+        | subtype hΓ hsub hvalid hS =>
             subst hΓ
             exact ⟨hsub.weak_preservation hstate.1, hsub.closedCycles hstate.2⟩
-        | equiv hle hge hΩ =>
+        | equiv hle hge hΩ hS =>
             subst hΩ
             exact ⟨hstate.1.mono hle, hstate.2⟩
-        | freshLifetime hfresh hΓ hΩ =>
+        | freshLifetime hfresh hΓ hΩ hS =>
             subst hΓ; subst hΩ
             exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
-        | addConstraint hα hβ hΓ hΩ =>
+        | addConstraint hα hβ hΓ hΩ hS =>
             rename_i α β
             subst hΓ; subst hΩ
             have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
             have hle : Γ₁.Le (Γ₁.addConstraint ⟨α, β⟩ hα hβ) :=
               ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
             exact ⟨hstate.1.mono hle, hstate.2⟩
-        | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
+        | collapseLifetimes hmap heq hnot hfixed hΓ hΩ hS =>
             rename_i σ α β
             subst hΓ; subst hΩ
             have hfixes : ∀ γ ∈ Γ₁.frozen, σ γ = γ := by
@@ -163,13 +164,13 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact ⟨hstate.1.renameLifetimes σ
               (LftSubstCompat.of_collapse hmap heq hfixed) hfixes,
               Env.ClosedCycles.renameLifetimes σ hstate.2⟩
-        | substLifetimes hinj hfixes hΓ hΩ =>
+        | substLifetimes hinj hfixes hΓ hΩ hS =>
             rename_i σ
             subst hΓ; subst hΩ
             exact ⟨hstate.1.renameLifetimes σ
               (LftSubstCompat.of_injective hinj) hfixes,
               Env.ClosedCycles.renameLifetimes σ hstate.2⟩
-        | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
+        | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata hS =>
             rename_i Alpha Ωe
             subst hΓ
             have hstart := hstate.1.killSet hgroup
@@ -179,7 +180,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : Reorg D Δ Γ Ω Γ' Ω') (hs : ExecutionState D Δ Γ Ω)
+    (h : Reorg D Δ Γ S Ω Γ' S' Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ' Ω' := by
@@ -189,7 +190,7 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
+    (h : EnvSubtype D Δ Γ S Ω Ω') (hle : Γ.Le Γ')
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ' Ω' := by
   have hboundary : Ω'.WeakWellFormed D Δ Γ' ∧ Env.AllValidLifetimes Γ' Ω' :=
@@ -198,7 +199,7 @@ theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVar
 
 theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
+    (h : EnvSubtype D Δ Γ S Ω Ω') (hle : Γ.Le Γ')
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
@@ -209,7 +210,7 @@ theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : RawRefine D Δ Γ Ω Ω') (hs : ExecutionState D Δ Γ Ω)
+    (h : RawRefine D Δ Γ S Ω Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ Ω' := by

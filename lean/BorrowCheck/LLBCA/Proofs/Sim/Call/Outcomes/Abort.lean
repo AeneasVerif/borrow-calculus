@@ -27,7 +27,7 @@ theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
 
 /-- Execute a typed actual held operand chain before an immediately aborting body.
     Freshness is against the bare residual caller; arguments enter envCall once. -/
-theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b : BC.Block} (n : Nat)
@@ -37,13 +37,13 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
-      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+      EvalOp D Δ Γ S (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k)
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .abort :: b) :
-    EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
+    EvalStmt D Δ Γ S Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs (Ωs ops.length) hwf.1 hwf.2.1 hlenα hlenτ
   let Ω_c := FunDecl.envCall f_d σ υs
@@ -62,7 +62,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Typed literal operands form a real bare evaluation chain: evaluating one
     neither removes a loan nor needs a previously held argument. -/
-theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b : BC.Block} (n : Nat)
@@ -76,7 +76,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (.lit none ⟨false, lv⟩) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .abort :: b) :
-    EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
+    EvalStmt D Δ Γ S Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω hwf.1 hwf.2.1 hlenα hlenτ
   let υs : Nat → Value := fun k =>
@@ -107,7 +107,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- An immediately aborting callee with no operands can execute at any positive
     fuel. No callee invariant is needed; every supplied type argument must be
     well formed in the caller's type-variable context. -/
-theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {b : BC.Block} (n : Nat)
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
@@ -115,13 +115,13 @@ theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
-    EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
+    EvalStmt D Δ Γ S Ω (n + 1) (.call p f αs τs []) .abort := by
   exact abort_literal_arguments n hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
     (by simp) (by simp) hbody
 
 /-- One typed operand needs no held-prefix erasure. The fresh substitution
     is chosen against its actual post-operand caller environment. -/
-theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω_m : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {op : BC.Operand} {v : Value}
     {b : BC.Block} (n : Nat)
@@ -130,10 +130,10 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hinputs : 1 = f_d.inputs.length) (hbody : f_d.body = .abort :: b)
-    (heval : EvalOp D Δ Γ Ω op v Ω_m)
+    (heval : EvalOp D Δ Γ S Ω op v Ω_m)
     (htypes : ∀ x τ, f_d.inputs[0]? = some (x, τ) →
       HasType D Δ Γ ∅ v (τ.substFunDecl f_d αs τs)) :
-    EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs [op]) .abort := by
+    EvalStmt D Δ Γ S Ω (n + 1) (.call p f αs τs [op]) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω_m hwf.1 hwf.2.1 hlenα hlenτ
   let Ω_c := FunDecl.envCall f_d σ (fun _ => v)

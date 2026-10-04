@@ -12,7 +12,7 @@ theorem EnvWrite.refine_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ b₀ β future new suffix) Ω')
@@ -137,7 +137,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ b₀ β future new suffix) Ω') :
@@ -149,7 +149,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
@@ -244,7 +244,7 @@ theorem EnvWrite.refine_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ S Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)

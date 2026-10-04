@@ -22,19 +22,19 @@ open BorrowCheck.BC (LftCtx)
     linkage. Exact materialization uses source and target validity in the same
     checking context; it does not depend on generic ending transport. -/
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
+    {Γ : LftCtx} {S : SymbolFacts} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormedAndLive D Δ Γ Ω →
+      Env.WellFormedAndLive D Δ Γ S Ω →
       (v.toBC = τ) →
       Value.AllValidLifetimes Γ v →
-      Value.WellFormed D Δ Γ Α v allowDead →
+      Value.WellFormed D Δ Γ S Α v allowDead →
       v.MutBorrowLinked D Δ Γ Ω →
-      v.SharedBorrowLinked D Δ Γ Ω →
+      v.SharedBorrowLinked D Δ Γ S Ω →
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →
       D.WellFormed →
-      Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
+      Value.Retargets D Δ Γ S Α Ω Λ v τ' allowDead := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
@@ -53,7 +53,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   | false =>
       have hislands := hsu.strictIslands hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
-      have hcombined : Subtype D Δ Γ Α Λ v w.strictView :=
+      have hcombined : Subtype D Δ Γ Α Λ S v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,

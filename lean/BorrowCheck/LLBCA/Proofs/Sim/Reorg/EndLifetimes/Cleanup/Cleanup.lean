@@ -278,7 +278,7 @@ def Env.PendingFuturesValid (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {π v}, EnvRead Ω π v → v.PendingFutureValid Γ
 
 theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
-    (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true) :
+    (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ S Α true) :
     v.PendingFutureValid Γ := by
   cases v with
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -290,13 +290,13 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse => trivial
 
 theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
-    (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
+    (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ S Α true)
     {Q : PathElems} {w : Value} (hr : Read v Q w) :
     w.PendingFutureValid Γ :=
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
 theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
-    (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid Γ := by
+    (hw : Ω.WellFormed D Δ Γ S true) : Ω.PendingFuturesValid Γ := by
   intro π v hr
   exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr)
 
@@ -463,9 +463,9 @@ theorem DirectSimpleEnd.pendingFuturesValid (h : DirectSimpleEnd Γ Ω Ω')
             (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
 
 theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
-    DirectReorgEnd D Δ Γ Ω Ω' := by
+    DirectReorgEnd D Δ Γ S Ω Ω' := by
   cases h with
   | resLoanKeep hr hd hl hw => exact .resLoanKeep hr (BC.LftDead.of_not_valid hd) hl hw
   | resBorrowKeep hr hd hl hw => exact .resBorrowKeep hr (BC.LftDead.of_not_valid hd) hl hw
@@ -710,9 +710,9 @@ theorem SimpleReorgEnd.allValid
   | tail hprefix hlast ih =>
       exact hlast.allValid ih
 theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} {S : SymbolFacts}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Ω Ω') :
-    ReorgEnd D Δ Γ Ω Ω' := by
+    ReorgEnd D Δ Γ S Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hsteps hstep ih =>

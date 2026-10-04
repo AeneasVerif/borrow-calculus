@@ -9,15 +9,15 @@ namespace BorrowCheck.LLBCA
 theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
-    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
+    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) S Ω Ω')
     (htransform :
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
-      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
+      old.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) S (Ω.alphaAt π)
         Ω.loanSet old new)
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
        caller may assume that the write position's own index `Ω.alphaAt π` and
@@ -41,11 +41,11 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
-    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+    Env.ReorgInvariant D Δ Γ S Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode →
-      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode := by
+      old.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π) mode →
+      new.WellFormed D Δ (Γ.killSet Alpha) S (Ω.alphaAt π) mode := by
     intro mode hm
     have hmt : mode = true := hm rfl
     subst hmt
@@ -59,7 +59,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
+      target.WellFormed D Δ (Γ.killSet Alpha) S ∅ true := by
     intro root target hlook hwriteValue
     /- At the root the environment-level descent index is the value-level one. -/
     simp only [Env.alphaAt, hlook] at hnewWf hnewForget
