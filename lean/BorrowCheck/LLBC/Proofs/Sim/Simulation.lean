@@ -1,12 +1,11 @@
 module
 
-public import BorrowCheck.LLBC.Proofs.Sim.StatementCases
-public import BorrowCheck.LLBC.Proofs.Sim.Statement
-public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
-public import BorrowCheck.LLBC.Proofs.Sim.ReorgSuffix
-public import BorrowCheck.LLBC.Proofs.Sim.CodeStatementCases
-public import BorrowCheck.LLBC.Proofs.Sim.SymbolicExpansion
-
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.StatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.Code.InitializedBody
+public import BorrowCheck.LLBC.Proofs.Sim.Weak.Subtyping.Mutable
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Suffix
+public import BorrowCheck.LLBC.Proofs.Sim.Code.StatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
