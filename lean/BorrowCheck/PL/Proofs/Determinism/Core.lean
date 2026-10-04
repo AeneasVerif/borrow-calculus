@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.PL.Renaming
 public import BorrowCheck.PL.Proofs.Determinism.Comparison
+public import BorrowCheck.BC.Proofs.PartialMap
 
 @[expose] public section
 
@@ -142,11 +143,11 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @switchBranch S n s o p π lv b_i i branches fallback hs hplace hbr hblock
+  | @switchBranch S n s o p π lv b_i branches fallback hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j j branches₂ fallback₂ hs₂ hplace₂
+      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j branches₂ fallback₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
@@ -156,18 +157,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          have hbranch : b_j = b_i := by
-            /- TODO(PL determinism, duplicate branch selection): this is the
-               only admitted step of the development. `hbr` and `hbr₂` select
-               the branches `branches[i]` and `branches[j]`, which carry the
-               *same* label `lv`; `Eval-Switch-Branch` as currently stated
-               admits any matching index, so nothing forces `i = j` and the two
-               blocks may differ. Under the intended first-matching-branch
-               rule, minimality of both `i` and `j` among the matching indices
-               gives `i = j`, hence `b_j = b_i` by injectivity of
-               `branches[·]? = some (lv, ·)`. The owner has expressly deferred
-               that rule change. -/
-            sorry
+          have hbranch : b_j = b_i := BC.PartialMap.getElem?_inj hbr₂ hbr
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
@@ -178,7 +168,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          exact absurd rfl (hnotin₂ _ (List.mem_of_getElem? hbr))
+          exact absurd (BC.PartialMap.mem_of_getElem? hbr) hnotin₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
       | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
@@ -196,7 +186,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          exact absurd rfl (hnotin _ (List.mem_of_getElem? hbr₂))
+          exact absurd (BC.PartialMap.mem_of_getElem? hbr₂) hnotin
       | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
@@ -211,11 +201,11 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @«match» S n c l s o p T τs vs π b_l branches hs hplace hbr hblock
+  | @«match» S n c s o p T τs vs π b_l branches hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @«match» _ _ c₂ k _ _ p₂ T₂ τs₂ vs₂ π₂ b_k branches₂ hs₂ hplace₂
+      | @«match» _ _ c₂ _ _ p₂ T₂ τs₂ vs₂ π₂ b_k branches₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hp hbrEq
@@ -224,18 +214,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hvEq, _⟩ := Place.deterministic hplace hplace₂
           injection hvEq with hT hc hτs hvs
           subst hc
-          have hbranch : b_k = b_l := by
-            /- TODO(PL determinism, duplicate branch selection): this is the
-               only admitted step of the development. `hbr` and `hbr₂` select
-               the branches `branches[l]` and `branches[k]`, which carry the
-               *same* constructor index `c`; `Eval-Match` as currently stated
-               admits any matching index, so nothing forces `l = k` and the two
-               blocks may differ. Under the intended first-matching-branch
-               rule, minimality of both `l` and `k` among the matching indices
-               gives `l = k`, hence `b_k = b_l` by injectivity of
-               `branches[·]? = some (c, ·)`. The owner has expressly deferred
-               that rule change. -/
-            sorry
+          have hbranch : b_k = b_l := BC.PartialMap.getElem?_inj hbr₂ hbr
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
@@ -669,11 +648,11 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @switchBranch S n s o p π lv b_i i branches fallback hs hplace hbr hblock
+  | @switchBranch S n s o p π lv b_i branches fallback hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j j branches₂ fallback₂ hs₂ hplace₂
+      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j branches₂ fallback₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
@@ -683,18 +662,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          have hbranch : b_j = b_i := by
-            /- TODO(PL determinism, duplicate branch selection): this is the
-               only admitted step of the development. `hbr` and `hbr₂` select
-               the branches `branches[i]` and `branches[j]`, which carry the
-               *same* label `lv`; `Eval-Switch-Branch` as currently stated
-               admits any matching index, so nothing forces `i = j` and the two
-               blocks may differ. Under the intended first-matching-branch
-               rule, minimality of both `i` and `j` among the matching indices
-               gives `i = j`, hence `b_j = b_i` by injectivity of
-               `branches[·]? = some (lv, ·)`. The owner has expressly deferred
-               that rule change. -/
-            sorry
+          have hbranch : b_j = b_i := BC.PartialMap.getElem?_inj hbr₂ hbr
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
@@ -705,7 +673,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          exact absurd rfl (hnotin₂ _ (List.mem_of_getElem? hbr))
+          exact absurd (BC.PartialMap.mem_of_getElem? hbr) hnotin₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂
       | assign hs₂ | free hs₂ | nop hs₂ | «match» hs₂
       | loopOutOfFuel hs₂ | loopExit hs₂ | loopContinue hs₂
@@ -723,7 +691,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
-          exact absurd rfl (hnotin _ (List.mem_of_getElem? hbr₂))
+          exact absurd (BC.PartialMap.mem_of_getElem? hbr₂) hnotin
       | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
@@ -738,11 +706,11 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @«match» S n c l s o p T τs vs π b_l branches hs hplace hbr hblock
+  | @«match» S n c s o p T τs vs π b_l branches hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @«match» _ _ c₂ k _ _ p₂ T₂ τs₂ vs₂ π₂ b_k branches₂ hs₂ hplace₂
+      | @«match» _ _ c₂ _ _ p₂ T₂ τs₂ vs₂ π₂ b_k branches₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hp hbrEq
@@ -751,18 +719,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           obtain ⟨hvEq, _⟩ := Place.deterministic hplace hplace₂
           injection hvEq with hT hc hτs hvs
           subst hc
-          have hbranch : b_k = b_l := by
-            /- TODO(PL determinism, duplicate branch selection): this is the
-               only admitted step of the development. `hbr` and `hbr₂` select
-               the branches `branches[l]` and `branches[k]`, which carry the
-               *same* constructor index `c`; `Eval-Match` as currently stated
-               admits any matching index, so nothing forces `l = k` and the two
-               blocks may differ. Under the intended first-matching-branch
-               rule, minimality of both `l` and `k` among the matching indices
-               gives `l = k`, hence `b_k = b_l` by injectivity of
-               `branches[·]? = some (c, ·)`. The owner has expressly deferred
-               that rule change. -/
-            sorry
+          have hbranch : b_k = b_l := BC.PartialMap.getElem?_inj hbr₂ hbr
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
       | abort hs₂ | «return» hs₂ | «break» hs₂ | «continue» hs₂

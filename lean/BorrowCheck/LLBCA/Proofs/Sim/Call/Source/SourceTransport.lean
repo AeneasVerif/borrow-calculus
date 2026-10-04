@@ -155,40 +155,52 @@ private theorem statementSymbols_eq (s : BC.Statement) :
             simpa only [List.foldl_cons, operandSymbols_empty, Finset.union_empty] using ih
       simp only [statementSymbols, BC.Statement.symbols, hempty, Finset.union_empty]
   | switch p bs fallback =>
-      simp only [statementSymbols, BC.Statement.symbols,
-        literalBranchSymbols_eq, fallbackSymbols_eq]
+      rw [statementSymbols, BC.Statement.symbols,
+        literalBranchSymbols_eq bs, fallbackSymbols_eq fallback]
   | «match» p bs => exact constructorBranchSymbols_eq bs
   | loop b => exact blockSymbols_eq b
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 private theorem blockSymbols_eq (b : BC.Block) : blockSymbols b = BC.Block.symbols b := by
   cases b with
   | nil => rfl
   | cons s b =>
-      simp only [blockSymbols, BC.Block.symbols, statementSymbols_eq, blockSymbols_eq]
+      rw [blockSymbols, BC.Block.symbols, statementSymbols_eq s, blockSymbols_eq b]
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
-private theorem literalBranchSymbols_eq (bs : List (BC.Literal.Val × BC.Block)) :
+private theorem literalBranchSymbols_eq (bs : BC.PartialMap BC.Literal.Val BC.Block) :
     literalBranchSymbols bs = BC.Statement.symbolsLitBranches bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      rcases branch with ⟨lv, b⟩
-      simp only [literalBranchSymbols, BC.Statement.symbolsLitBranches,
-        blockSymbols_eq, literalBranchSymbols_eq]
+  | mk dom get =>
+      rw [literalBranchSymbols, BC.Statement.symbolsLitBranches]
+      congr
+      funext k
+      exact blockSymbols_eq (get k.1 k.2)
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
-private theorem constructorBranchSymbols_eq (bs : List (Nat × BC.Block)) :
+private theorem constructorBranchSymbols_eq (bs : BC.PartialMap Nat BC.Block) :
     constructorBranchSymbols bs = BC.Statement.symbolsCtorBranches bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      rcases branch with ⟨n, b⟩
-      simp only [constructorBranchSymbols, BC.Statement.symbolsCtorBranches,
-        blockSymbols_eq, constructorBranchSymbols_eq]
+  | mk dom get =>
+      rw [constructorBranchSymbols, BC.Statement.symbolsCtorBranches]
+      congr
+      funext k
+      exact blockSymbols_eq (get k.1 k.2)
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem fallbackSymbols_eq (fallback : Option BC.Block) :
     fallbackSymbols fallback = BC.Statement.symbolsFallback fallback := by
   cases fallback with
   | none => rfl
   | some b => exact blockSymbols_eq b
+termination_by BC.Statement.fallbackRank fallback
+decreasing_by statement_rank_decreasing
 end
 
 theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}

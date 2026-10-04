@@ -116,7 +116,9 @@ private theorem statementWithSymbols_identity (s : BC.Statement) :
         fallbackWithSymbols_identity fallback]
   | «match» p bs => rw [statementWithSymbols, constructorBranchesWithSymbols_identity bs]
   | loop b => rw [statementWithSymbols, blockWithSymbols_identity b]
-termination_by sizeOf s
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 private theorem blockWithSymbols_identity (b : BC.Block) :
     blockWithSymbols id b = b := by
@@ -124,34 +126,39 @@ private theorem blockWithSymbols_identity (b : BC.Block) :
   | nil => rfl
   | cons s b =>
       rw [blockWithSymbols, statementWithSymbols_identity s, blockWithSymbols_identity b]
-termination_by sizeOf b
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
-private theorem literalBranchesWithSymbols_identity (bs : List (BC.Literal.Val × BC.Block)) :
+private theorem literalBranchesWithSymbols_identity (bs : BC.PartialMap BC.Literal.Val BC.Block) :
     literalBranchesWithSymbols id bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      obtain ⟨lv, b⟩ := branch
-      rw [literalBranchesWithSymbols, blockWithSymbols_identity b,
-        literalBranchesWithSymbols_identity bs]
-termination_by sizeOf bs
+  | mk dom get =>
+      rw [literalBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_identity (get k h)
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
-private theorem constructorBranchesWithSymbols_identity (bs : List (Nat × BC.Block)) :
+private theorem constructorBranchesWithSymbols_identity (bs : BC.PartialMap Nat BC.Block) :
     constructorBranchesWithSymbols id bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      obtain ⟨c, b⟩ := branch
-      rw [constructorBranchesWithSymbols, blockWithSymbols_identity b,
-        constructorBranchesWithSymbols_identity bs]
-termination_by sizeOf bs
+  | mk dom get =>
+      rw [constructorBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_identity (get k h)
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem fallbackWithSymbols_identity (fallback : Option BC.Block) :
     fallbackWithSymbols id fallback = fallback := by
   cases fallback with
   | none => rfl
   | some b => rw [fallbackWithSymbols, blockWithSymbols_identity b]
-termination_by sizeOf fallback
+termination_by BC.Statement.fallbackRank fallback
+decreasing_by statement_rank_decreasing
 end
 
 /-- Actual CALL construction from a strictly smaller-fuel source-body IH.

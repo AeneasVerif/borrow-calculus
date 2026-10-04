@@ -143,6 +143,9 @@ $
 $
 
 The #kw("switch") carries an optional default branch.
+The literals $l i t_i$ of the arms of a #kw("switch") (resp. the constructor
+indices $n_k$ of the arms of a #kw("match")) are pairwise distinct: the arms form
+a finite partial map from literals (resp. constructor indices) to blocks.
 Statement and block evaluation are defined in @sec-statements.
 
 *Declarations:*

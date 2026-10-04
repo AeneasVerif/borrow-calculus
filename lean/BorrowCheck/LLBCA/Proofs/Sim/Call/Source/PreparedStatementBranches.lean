@@ -398,16 +398,16 @@ theorem folded_layout_front
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {Ω Ω_c Ω_a : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs αs_c : List (Option Lifetime)}
-    {ts ts_c : List BC.Value} {branches : List (Nat × BC.Block)}
+    {ts ts_c : List BC.Value} {branches : BC.PartialMap Nat BC.Block}
     {Ωs : Nat → BC.Env} (Φ : BC.Env → BC.Env) (V : Nat → BC.Value)
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (ha : BC.EnvAccess Ξ Ω p .immut (.adt T αs ts) π)
     (ha_c : BC.EnvAccess Γ Ω_c p .immut (.adt T αs_c ts_c) π)
-    (hbounds : ∀ br ∈ branches, br.1 < T_d.constructors.length)
-    (hwrites : ∀ k br, branches[k]? = some br →
-      BC.EnvWrite Ω π (.cons T br.1 ts (T_d.fieldTypes br.1 αs ts)) (Ωs k))
-    (hwrites_c : ∀ k br, branches[k]? = some br →
-      BC.EnvWrite Ω_c π (V br.1) (Φ (Ωs k)))
+    (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
+    (hwrites : ∀ k b, branches[k]? = some b →
+      BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts)) (Ωs k))
+    (hwrites_c : ∀ k b, branches[k]? = some b →
+      BC.EnvWrite Ω_c π (V k) (Φ (Ωs k)))
     (hbridge : ∀ n < T_d.constructors.length,
       BC.Value.LayoutEquivalent D (.cons T n ts_c (T_d.fieldTypes n αs_c ts_c)) (V n))
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_s)
@@ -416,8 +416,8 @@ theorem folded_layout_front
     (hr : BC.Env.LayoutEquivalent D Ω_a Ω_c) :
     ∃ us, ∃ Es : Nat → BC.Env,
       BC.EnvAccess Γ Ω_a p .immut (.adt T αs_c us) π ∧
-      ∀ k br, branches[k]? = some br →
-        BC.EnvWrite Ω_a π (.cons T br.1 us (T_d.fieldTypes br.1 αs_c us)) (Es k) ∧
+      ∀ k b, branches[k]? = some b →
+        BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us)) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormed D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormed D Δ_s) := by
@@ -427,29 +427,30 @@ theorem folded_layout_front
   have hwroot := envAccess_wellFormed hw ha
   have hwroot_c := envAccess_wellFormed hwc ha_c
   have hwroot_a := envAccess_wellFormed hwa ha_a
-  have hsteps : ∀ i : Fin branches.length, ∃ E,
-      BC.EnvWrite Ω_a π (.cons T branches[i.val].1 us
-        (T_d.fieldTypes branches[i.val].1 αs_c us)) E ∧
-      BC.Env.LayoutEquivalent D E (Φ (Ωs i.val)) ∧
+  have hsteps : ∀ k : Nat, ∃ E, ∀ b, branches[k]? = some b →
+      BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us)) E ∧
+      BC.Env.LayoutEquivalent D E (Φ (Ωs k)) ∧
       (∀ p ∈ E.bindings, p.2.WellFormed D Δ) ∧
-      (∀ p ∈ (Ωs i.val).bindings, p.2.WellFormed D Δ_s) := by
-    intro i
-    have hget := List.getElem?_eq_getElem i.isLt
-    have hn := hbounds _ (List.getElem_mem i.isLt)
-    have hnew := (unfold_cons_layout hD hd hn hwroot_a hwroot_c hlen hargs).trans
-      (hbridge _ hn)
-    obtain ⟨E, he, hrE⟩ := hr.write hnew (hwrites_c i.val branches[i.val] hget)
-    exact ⟨E, he, hrE,
-      envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a),
-      envWrite_wellFormed hD (hwrites i.val branches[i.val] hget)
-        (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)⟩
+      (∀ p ∈ (Ωs k).bindings, p.2.WellFormed D Δ_s) := by
+    intro k
+    cases hget : branches[k]? with
+    | none =>
+        refine ⟨Ω_a, ?_⟩
+        intro b hb
+        cases hb
+    | some b =>
+        have hn := hbounds k (BC.PartialMap.mem_of_getElem? hget)
+        have hnew := (unfold_cons_layout hD hd hn hwroot_a hwroot_c hlen hargs).trans
+          (hbridge _ hn)
+        obtain ⟨E, he, hrE⟩ := hr.write hnew (hwrites_c k b hget)
+        refine ⟨E, ?_⟩
+        intro b' hb'
+        exact ⟨he, hrE,
+          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a),
+          envWrite_wellFormed hD (hwrites k b hget)
+            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)⟩
   choose Es hEs using hsteps
-  let E : Nat → BC.Env := fun k => if hk : k < branches.length then Es ⟨k, hk⟩ else Ω_a
-  refine ⟨us, E, ha_a, ?_⟩
-  intro k br hget
-  obtain ⟨hk, hbr⟩ := List.getElem?_eq_some_iff.mp hget
-  subst br
-  simpa only [E, dif_pos hk] using hEs ⟨k, hk⟩
+  exact ⟨us, Es, ha_a, fun k b hget => hEs k b hget⟩
 
 theorem substSymbols_wf_ok
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T_d : BC.TypeDecl} {ts : List BC.Value}

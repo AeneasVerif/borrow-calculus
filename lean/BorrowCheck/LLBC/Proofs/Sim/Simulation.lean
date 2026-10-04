@@ -56,8 +56,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchFallback_case hs hop hn ih
   case switchSymbolic =>
     intros
-    rename_i hs hbc hp hbody ih
-    exact CodeStatementCases.switchSymbolic_case hs hp ih
+    rename_i hs hdom htrue hfalse hbc hp hbody ih
+    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih

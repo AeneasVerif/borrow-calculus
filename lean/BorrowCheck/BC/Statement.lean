@@ -6,6 +6,7 @@
 module
 
 public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.BC.PartialMap
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -37,14 +38,16 @@ inductive Statement where
   /-- `nop` -/
   | nop : Statement
   /-- `switch p { |lit⃗ → b⃗ (| _ → b)? }`: an integer switch, which also covers
-      if-then-else. The branches pair a literal value with the block to run. -/
-  | switch : Place → List (Literal.Val × List Statement) →
+      if-then-else. The branches are a finite partial map from literal values
+      to the blocks to run, so no two branches share a literal. -/
+  | switch : Place → PartialMap Literal.Val (List Statement) →
       Option (List Statement) → Statement
   /-- `match p { |T.C_n⃗ → b⃗ }`: a case analysis on a data type. A branch selects
-      a constructor by its *index*. Unlike a `switch`, a `match` has **no**
-      fallback branch: it must cover every constructor of the type it analyses,
-      which `Eval-Match` enforces. -/
-  | «match» : Place → List (Nat × List Statement) → Statement
+      a constructor by its *index*; the branches are a finite partial map from
+      constructor indices to blocks, so no two branches share an index. Unlike a
+      `switch`, a `match` has **no** fallback branch: it must cover every
+      constructor of the type it analyses, which `Eval-Match` enforces. -/
+  | «match» : Place → PartialMap Nat (List Statement) → Statement
   /-- `loop { b }` -/
   | loop : List Statement → Statement
   deriving Inhabited

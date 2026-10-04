@@ -125,17 +125,13 @@ def Statement.subst (σ : Subst) : Statement → Statement
 
 /-- `σ(b⃗)`: apply `σ` inside the branches of a `switch`. -/
 def Statement.substLitBranches (σ : Subst) :
-    List (Literal.Val × List Statement) → List (Literal.Val × List Statement)
-  | [] => []
-  | (lv, b) :: branches =>
-      (lv, Block.subst σ b) :: Statement.substLitBranches σ branches
+    PartialMap Literal.Val (List Statement) → PartialMap Literal.Val (List Statement)
+  | ⟨dom, get⟩ => ⟨dom, fun lv h => Block.subst σ (get lv h)⟩
 
 /-- `σ(b⃗)`: apply `σ` inside the branches of a `match`. -/
 def Statement.substCtorBranches (σ : Subst) :
-    List (Nat × List Statement) → List (Nat × List Statement)
-  | [] => []
-  | (n, b) :: branches =>
-      (n, Block.subst σ b) :: Statement.substCtorBranches σ branches
+    PartialMap Nat (List Statement) → PartialMap Nat (List Statement)
+  | ⟨dom, get⟩ => ⟨dom, fun n h => Block.subst σ (get n h)⟩
 
 /-- `σ(b?)`: apply `σ` inside an optional fallback block. -/
 def Statement.substFallback (σ : Subst) :

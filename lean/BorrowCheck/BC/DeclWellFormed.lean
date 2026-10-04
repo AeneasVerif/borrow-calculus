@@ -63,13 +63,11 @@ def Statement.typeVars : Statement → Finset String
   | .match _ branches => Statement.typeVarsCtorBranches branches
   | .loop b => Block.typeVars b
 
-def Statement.typeVarsLitBranches : List (Literal.Val × List Statement) → Finset String
-  | [] => ∅
-  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsLitBranches branches
+def Statement.typeVarsLitBranches : PartialMap Literal.Val (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
 
-def Statement.typeVarsCtorBranches : List (Nat × List Statement) → Finset String
-  | [] => ∅
-  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsCtorBranches branches
+def Statement.typeVarsCtorBranches : PartialMap Nat (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
 
 def Statement.typeVarsFallback : Option (List Statement) → Finset String
   | none => ∅
@@ -90,13 +88,11 @@ def Statement.symbols : Statement → Finset SymbolId
   | .match _ branches => Statement.symbolsCtorBranches branches
   | .loop b => Block.symbols b
 
-def Statement.symbolsLitBranches : List (Literal.Val × List Statement) → Finset SymbolId
-  | [] => ∅
-  | (_, b) :: branches => Block.symbols b ∪ Statement.symbolsLitBranches branches
+def Statement.symbolsLitBranches : PartialMap Literal.Val (List Statement) → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
 
-def Statement.symbolsCtorBranches : List (Nat × List Statement) → Finset SymbolId
-  | [] => ∅
-  | (_, b) :: branches => Block.symbols b ∪ Statement.symbolsCtorBranches branches
+def Statement.symbolsCtorBranches : PartialMap Nat (List Statement) → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
 
 def Statement.symbolsFallback : Option (List Statement) → Finset SymbolId
   | none => ∅

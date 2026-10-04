@@ -156,17 +156,15 @@ theorem source_literalPlace_layout
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
   | adt he he' | cons he he' | bot he he' | ifThenElse he he' => cases he'
 
-theorem literal_branch_symbols {branches : List (BC.Literal.Val × BC.Block)}
-    {tag : BC.Literal.Val} {b : BC.Block} (hm : (tag, b) ∈ branches) :
+theorem literal_branch_symbols {branches : BC.PartialMap BC.Literal.Val BC.Block}
+    {tag : BC.Literal.Val} {b : BC.Block} (hm : branches[tag]? = some b) :
     blockSymbols b ⊆ literalBranchSymbols branches := by
-  induction branches with
-  | nil => cases hm
-  | cons br branches ih =>
-      obtain ⟨lv, head⟩ := br
-      rcases List.mem_cons.mp hm with he | hm
-      · cases he
-        exact Finset.subset_union_left
-      · exact (ih hm).trans Finset.subset_union_right
+  obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hm
+  cases branches with
+  | mk dom get =>
+      intro a ha
+      rw [literalBranchSymbols]
+      exact Finset.mem_sup.mpr ⟨⟨tag, hk⟩, Finset.mem_attach _ _, ha⟩
 
 theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
     ∃ ty, τ = .lit ty := by

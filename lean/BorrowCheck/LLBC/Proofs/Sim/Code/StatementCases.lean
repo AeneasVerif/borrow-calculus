@@ -8,23 +8,19 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
 
 namespace BorrowCheck.LLBCA.CodeStatementCases
 
-private theorem branch_get {α : Type} {δ : BC.Subst}
-    {bs bs' : List (α × BC.Block)} {i : Nat} {a : α} {b : BC.Block}
-    (he : bs.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes (BC.Block.subst δ p.2))) =
-      bs'.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)))
-    (hb : bs[i]? = some (a, b)) :
-    ∃ b', bs'[i]? = some (a, b') ∧
+private theorem branch_get {α : Type} [DecidableEq α] {δ : BC.Subst}
+    {bs bs' : BC.PartialMap α BC.Block} {a : α} {b : BC.Block}
+    (he : bs.map (fun b => BC.Block.subst Program.eraseLifetimes (BC.Block.subst δ b)) =
+      bs'.map (BC.Block.subst Program.eraseLifetimes))
+    (hb : bs[a]? = some b) :
+    ∃ b', bs'[a]? = some b' ∧
       BC.Block.subst Program.eraseLifetimes (BC.Block.subst δ b) =
         BC.Block.subst Program.eraseLifetimes b' := by
-  have hget := congrArg (fun xs : List (α × BC.Block) => xs[i]?) he
-  simp only [List.getElem?_map, hb, Option.map_some] at hget
-  cases hx : bs'[i]? with
-  | none => simp [hx] at hget
-  | some p =>
-      rcases p with ⟨a', b'⟩
-      simp only [hx, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hget
-      obtain ⟨rfl, hcode⟩ := hget
-      exact ⟨b', rfl, hcode⟩
+  have hget := BC.PartialMap.getElem?_map_of_getElem?
+    (f := fun b => BC.Block.subst Program.eraseLifetimes (BC.Block.subst δ b)) hb
+  rw [he] at hget
+  obtain ⟨b', hb', hcode⟩ := BC.PartialMap.exists_of_getElem?_map hget
+  exact ⟨b', hb', hcode.symm⟩
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
@@ -152,9 +148,10 @@ theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ �
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
     {q : Option (SymbolId × Bool)}
-    {b : BC.Block} {i : Nat} {branches : List (BC.Literal.Val × BC.Block)} {fallback : Option BC.Block}
+    {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
+    {fallback : Option BC.Block}
     (he : s = .switch p branches fallback) (hp : Place Γ Ω p .immut (.lit q lv) π)
-    (hb : branches[i]? = some (lv.lit, b)) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
+    (hb : branches[lv.lit]? = some b) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
   intro sl hcode hs Ω_l hEnv
@@ -165,19 +162,19 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
   obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
   rw [ToLLBC.cases_iff] at hrel
   subst w
-  have hbMap : branches.map (fun p =>
-      (p.1, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst p.2))) =
-      branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
-    simpa only [Call.substLitBranches_eq_map, List.map_map, Function.comp_def] using hbCode
+  have hbMap : branches.map (fun b =>
+      BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst b)) =
+      branches_l.map (BC.Block.subst Program.eraseLifetimes) := by
+    simpa only [Call.substLitBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs Ω_l hEnv
   exact ⟨o_l, .switchBranch rfl (by simpa only [Capa.toLLBC] using hp_l) hbl hbody, ho, hout⟩
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Block}
     {q : Option (SymbolId × Bool)}
-    {branches : List (BC.Literal.Val × BC.Block)} (he : s = .switch p branches (some b))
+    {branches : BC.PartialMap BC.Literal.Val BC.Block} (he : s = .switch p branches (some b))
     (hp : Place Γ Ω p .immut (.lit q lv) π)
-    (hn : ∀ br ∈ branches, br.1 ≠ lv.lit) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
+    (hn : lv.lit ∉ branches) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
   intro sl hcode hs Ω_l hEnv
@@ -193,23 +190,21 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
       rw [ToLLBC.cases_iff] at hrel
       subst w
       obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hfCode hs Ω_l hEnv
-      have hlabels : branches.map Prod.fst = branches_l.map Prod.fst := by
-        have he := congrArg (List.map Prod.fst) hbCode
-        simpa only [Call.substLitBranches_eq_map, List.map_map, Function.comp_def] using he
+      have hdom : branches.dom = branches_l.dom := by
+        have he := congrArg BC.PartialMap.dom hbCode
+        simpa only [Call.substLitBranches_eq_map, BC.PartialMap.map_dom] using he
       refine ⟨o_l, .switchFallback rfl (by simpa only [Capa.toLLBC] using hp_l) ?_ hbody, ho, hout⟩
-      intro br hm
-      have hmem : br.1 ∈ branches.map Prod.fst := by
-        rw [hlabels]
-        exact List.mem_map.mpr ⟨br, hm, rfl⟩
-      obtain ⟨br₀, hbr₀, he⟩ := List.mem_map.mp hmem
-      exact he ▸ hn br₀ hbr₀
+      rw [BC.PartialMap.mem_def, ← hdom]
+      exact hn
 
 /-- The ordinary target switch observes the original store: the simplification
     of the conditionals does not change the LLBC image. -/
 theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     {q : Option (SymbolId × Bool)} {transparent c : Bool}
-    {b_true b_false : BC.Block}
-    (he : s = .switch p [(.bool true, b_true), (.bool false, b_false)] none)
+    {branches : BC.PartialMap BC.Literal.Val BC.Block} {b_true b_false : BC.Block}
+    (he : s = .switch p branches none)
+    (htrue : branches[BC.Literal.Val.bool true]? = some b_true)
+    (hfalse : branches[BC.Literal.Val.bool false]? = some b_false)
     (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
     (ih : BlockCodeSimulation D Δ Γ (Ω.expand symbol c) n
       (if c then b_true else b_false) o) :
@@ -223,16 +218,14 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
   have hw : w = .lit (.bool c) := ToLLBC.cases_iff.mp hrel
   subst w
-  let i : Nat := if c then 0 else 1
-  have hb : [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)][i]? =
-      some (.bool c, if c then b_true else b_false) := by
+  have hb : branches[BC.Literal.Val.bool c]? = some (if c then b_true else b_false) := by
     cases c with
-    | false => rfl
-    | true => rfl
-  have hbMap : [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)].map (fun p =>
-      (p.1, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst p.2))) =
-      branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
-    simpa only [Call.substLitBranches_eq_map, List.map_map, Function.comp_def] using hbCode
+    | false => exact hfalse
+    | true => exact htrue
+  have hbMap : branches.map (fun b =>
+      BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst b)) =
+      branches_l.map (BC.Block.subst Program.eraseLifetimes) := by
+    simpa only [Call.substLitBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
   have hExpanded := SymbolicExpansion.envToLLBC hs.declsWf hs.1.bindingsWf
     hEnv symbol c
@@ -244,22 +237,22 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     simpa only [Capa.toLLBC] using hp_l
   exact ⟨o_l, .switchBranch rfl hp_lit hbl hbody, ho, hout⟩
 
-theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
+theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
+    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hb : branches[l]? = some (c, b)) (hr : RawRefine D Δ Γ Ω Ω')
+    (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
   intro sl hcode hs Ω_l hEnv
   rw [BC.Statement.subst] at hcode
   obtain ⟨branches_l, rfl, hbCode⟩ := Program.statement_erasure_inv hcode
-  have hbMap : branches.map (fun p =>
-      (p.1, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst p.2))) =
-      branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
-    simpa only [Call.substCtorBranches_eq_map, List.map_map, Function.comp_def] using hbCode
+  have hbMap : branches.map (fun b =>
+      BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst b)) =
+      branches_l.map (BC.Block.subst Program.eraseLifetimes) := by
+    simpa only [Call.substCtorBranches_eq_map, BC.PartialMap.map_map] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
   obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.match_toLLBC hEnv
   obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv

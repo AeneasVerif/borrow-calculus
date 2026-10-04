@@ -1143,7 +1143,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Switch],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_("lit")$, $π$) quad #pislit($tau_("lit")$)$, $"fallback"^? = emptyset arrow.r.double forall "lv", #vty($"lv"$, $tau_("lit")$) arrow.r.double exists "br", "br" in "branches" and "br"."fst" = "lv"$, $forall i, forall "br", "branches"_(i) = "br" arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $"br"."snd"$, $"outs" \(i\)$)$, $forall i, forall "br", "branches"_(i) = "br" arrow.r.double "outs" \(i\) <= "Out"$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b_("other")$, $"out"_("other")$)$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double "out"_("other") <= "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_("lit")$, $π$) quad #pislit($tau_("lit")$) quad "fallback"^? = emptyset arrow.r.double forall "lv", #vty($"lv"$, $tau_("lit")$) arrow.r.double "lv" in "branches"$, $forall "lv", forall b, "branches"_("lv") = b arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b$, $"outs" \("lv"\)$) quad forall "lv", forall b, "branches"_("lv") = b arrow.r.double "outs" \("lv"\) <= "Out"$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b_("other")$, $"out"_("other")$)$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double "out"_("other") <= "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eswitch($p$, $"branches"$, $"fallback"^?$)$, $"Out"$)$,
     ) $)
   #v(1.4em)
@@ -1153,14 +1153,14 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Match-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $π$)$, $"branches"_(l) = (n, b_(l)) quad #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b_(l)$, $"Out"_(l)$)$, $"Out"_(l) <= "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $π$)$, $"branches"_(n) = b_(l) quad #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b_(l)$, $"Out"_(l)$)$, $"Out"_(l) <= "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ematch($p$, $"branches"$)$, $"Out"$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Match-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall "br" in "branches", "br"."fst" < #kw("len")\(T_(d)."constructors"\)$, $forall n < #kw("len")\(T_(d)."constructors"\), exists "br", "br" in "branches" and "br"."fst" = n$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double #jenvwrite($Omega$, $π$, $#tcons($T$, $"br"."fst"$, $tau s$, $(#dfieldtypes($T_(d)$, $"br"."fst"$, $#ov($alpha^?$)$, $tau s$))$)$, $Omega s \(k\)$)$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"br"."snd"$, $"outs" \(k\)$)$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double "outs" \(k\) <= "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall k in "branches", k < #kw("len")\(T_(d)."constructors"\)$, $forall n < #kw("len")\(T_(d)."constructors"\), n in "branches"$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jenvwrite($Omega$, $π$, $#tcons($T$, $k$, $tau s$, $(#dfieldtypes($T_(d)$, $k$, $#ov($alpha^?$)$, $tau s$))$)$, $Omega s \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $b$, $"outs" \(k\)$)$, $forall k, forall b, "branches"_(k) = b arrow.r.double "outs" \(k\) <= "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ematch($p$, $"branches"$)$, $"Out"$)$,
     ) $)
   #v(1.4em)
@@ -1177,11 +1177,16 @@
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
     ) $))
   #v(1.4em)
-  #align(center, $ #nrule(
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [Eval-Switch-Symbolic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π$) quad #jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#lltrue$, $Omega$)$, $b_("true")$, $"Out"_("true")$)$, $#jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#llfalse$, $Omega$)$, $b_("false")$, $"Out"_("false")$) quad #fsetunion($"Out"_("true")$, $"Out"_("false")$) <= "Out"$),
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eswitch($p$, $[(#lvbool($#lltrue$), b_("true")), (#lvbool($#llfalse$), b_("false"))]$, $emptyset$)$, $"Out"$)$,
-    ) $)
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"branches"."dom" = #fsetinsert($#lvbool($#lltrue$)$, $#fsetsingleton($#lvbool($#llfalse$)$)$) quad "branches"_(#lvbool($#lltrue$)) = b_("true")$, $"branches"_(#lvbool($#llfalse$)) = b_("false") quad #jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π$)$, $#jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#lltrue$, $Omega$)$, $b_("true")$, $"Out"_("true")$)$, $#jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#llfalse$, $Omega$)$, $b_("false")$, $"Out"_("false")$)$, $#fsetunion($"Out"_("true")$, $"Out"_("false")$) <= "Out"$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eswitch($p$, $"branches"$, $emptyset$)$, $"Out"$)$,
+    ) $,
+  )
 ],
   caption: [Statement evaluation rules],
 )
@@ -2635,17 +2640,17 @@
     ) $,
     $ #nrule(
       name: [Eval-Switch-Branch],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $#avlit($"lv"$)$, $π$) quad "branches"_(i) = ("lv", b_(i))$, $#llbcEvalStmt($D$, $Omega$, $n$, $b_(i)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $#avlit($"lv"$)$, $π$) quad "branches"_("lv") = b_(i)$, $#llbcEvalStmt($D$, $Omega$, $n$, $b_(i)$, $o$)$),
       $#llbcEvalStmt($D$, $Omega$, $n$, $#eswitch($p$, $"branches"$, $"fallback"^?$)$, $o$)$,
     ) $,
     $ #nrule(
       name: [Eval-Switch-Fallback],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $#avlit($"lv"$)$, $π$) quad forall "br" in "branches", "br"."fst" != "lv"$, $#llbcEvalStmt($D$, $Omega$, $n$, $b_("other")$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $#avlit($"lv"$)$, $π$) quad "lv" in.not "branches"$, $#llbcEvalStmt($D$, $Omega$, $n$, $b_("other")$, $o$)$),
       $#llbcEvalStmt($D$, $Omega$, $n$, $#eswitch($p$, $"branches"$, $b_("other")$)$, $o$)$,
     ) $,
     $ #nrule(
       name: [Eval-Match],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcReorg($D$, $Omega$, $Omega_(1)$)$, $#jplace($Omega_(1)$, $p$, $#kimmut$, $#vadt($T$, $c$, $tau s$, $"vs"$)$, $π$)$, $"branches"_(l) = (c, b_(l)) quad #llbcEvalStmt($D$, $Omega_(1)$, $n$, $b_(l)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcReorg($D$, $Omega$, $Omega_(1)$)$, $#jplace($Omega_(1)$, $p$, $#kimmut$, $#vadt($T$, $c$, $tau s$, $"vs"$)$, $π$) quad "branches"_(c) = b_(l)$, $#llbcEvalStmt($D$, $Omega_(1)$, $n$, $b_(l)$, $o$)$),
       $#llbcEvalStmt($D$, $Omega$, $n$, $#ematch($p$, $"branches"$)$, $o$)$,
     ) $,
     $ #nrule(
@@ -4713,19 +4718,19 @@
     ) $,
     $ #nrule(
       name: [Eval-Switch-Branch],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", "lv")$)$, $π$)$, $"branches"_(i) = ("lv", b_(i)) quad #jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $b_(i)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", "lv")$)$, $π$)$, $"branches"_("lv") = b_(i) quad #jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $b_(i)$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eswitch($p$, $"branches"$, $"fallback"^?$)$, $o$)$,
     ) $,
     $ #nrule(
       name: [Eval-Switch-Fallback],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", "lv")$)$, $π$)$, $forall "br" in "branches", "br"."fst" != "lv"$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $b_("other")$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", "lv")$)$, $π$)$, $"lv" in.not "branches" quad #jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $b_("other")$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eswitch($p$, $"branches"$, $b_("other")$)$, $o$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Match],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avadt($T$, $c$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $π$) quad "branches"_(l) = (c, b_(l)) quad #jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega_(l)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $Omega_(l)$, $n$, $b_(l)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avadt($T$, $c$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $π$) quad "branches"_(c) = b_(l) quad #jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega_(l)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $Omega_(l)$, $n$, $b_(l)$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#ematch($p$, $"branches"$)$, $o$)$,
     ) $)
   #v(1.4em)
@@ -4771,8 +4776,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Switch-Symbolic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π_("BC")$) quad #jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", #lvbool($c$))$)$, $π$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $#pexpand($s$, $c$, $Omega$)$, $n$, $#kw("if") thin c thin #kw("then") thin b_("true") thin #kw("else") thin b_("false")$, $o$)$),
-      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eswitch($p$, $[(#lvbool($#lltrue$), b_("true")), (#lvbool($#llfalse$), b_("false"))]$, $emptyset$)$, $o$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"branches"."dom" = #fsetinsert($#lvbool($#lltrue$)$, $#fsetsingleton($#lvbool($#llfalse$)$)$) quad "branches"_(#lvbool($#lltrue$)) = b_("true") quad "branches"_(#lvbool($#llfalse$)) = b_("false") quad #jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π_("BC")$)$, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", #lvbool($c$))$)$, $π$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $#pexpand($s$, $c$, $Omega$)$, $n$, $#kw("if") thin c thin #kw("then") thin b_("true") thin #kw("else") thin b_("false")$, $o$)$),
+      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eswitch($p$, $"branches"$, $emptyset$)$, $o$)$,
     ) $)
 ],
   caption: [LLBCα statement evaluation rules],
@@ -5500,17 +5505,17 @@
     ) $,
     $ #nrule(
       name: [Eval-Switch-Branch],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#avlit($"lv"$)$, $π$) quad "branches"_(i) = ("lv", b_(i))$, $#plEvalStmt($D$, $S$, $n$, $b_(i)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#avlit($"lv"$)$, $π$) quad "branches"_("lv") = b_(i)$, $#plEvalStmt($D$, $S$, $n$, $b_(i)$, $o$)$),
       $#plEvalStmt($D$, $S$, $n$, $#eswitch($p$, $"branches"$, $"fallback"^?$)$, $o$)$,
     ) $,
     $ #nrule(
       name: [Eval-Switch-Fallback],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#avlit($"lv"$)$, $π$) quad forall "br" in "branches", "lv" != "br"."fst"$, $#plEvalStmt($D$, $S$, $n$, $b_("other")$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#avlit($"lv"$)$, $π$) quad "lv" in.not "branches"$, $#plEvalStmt($D$, $S$, $n$, $b_("other")$, $o$)$),
       $#plEvalStmt($D$, $S$, $n$, $#eswitch($p$, $"branches"$, $b_("other")$)$, $o$)$,
     ) $,
     $ #nrule(
       name: [Eval-Match],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#plAdt($T$, $c$, $tau s$, $"vs"$)$, $π$) quad "branches"_(l) = (c, b_(l))$, $#plEvalStmt($D$, $S$, $n$, $b_(l)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#plAdt($T$, $c$, $tau s$, $"vs"$)$, $π$) quad "branches"_(c) = b_(l)$, $#plEvalStmt($D$, $S$, $n$, $b_(l)$, $o$)$),
       $#plEvalStmt($D$, $S$, $n$, $#ematch($p$, $"branches"$)$, $o$)$,
     ) $,
     $ #nrule(

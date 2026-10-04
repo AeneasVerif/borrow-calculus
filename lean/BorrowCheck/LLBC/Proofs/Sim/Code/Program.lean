@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.CaseContracts
 public import BorrowCheck.LLBC.Proofs.Sim.Code.Erasure
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.StatementRank
 
 @[expose] public section
 
@@ -182,7 +183,9 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
       simp only [BC.Statement.subst]
       congr 1
       exact observe_block δ σ ρ b ht
-termination_by sizeOf s
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 theorem observe_block (δ σ ρ : BC.Subst) (b : BC.Block)
     (ht : ∀ a ∈ BC.Block.typeVars b,
@@ -197,59 +200,47 @@ theorem observe_block (δ σ ρ : BC.Subst) (b : BC.Block)
       congr 1
       · exact observe_statement δ σ ρ s (fun a ha => (ht a).1 ha)
       · exact observe_block δ σ ρ b (fun a ha => (ht a).2 ha)
-termination_by sizeOf b
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
-theorem observe_litBranches (δ σ ρ : BC.Subst) (bs : List (BC.Literal.Val × BC.Block))
+theorem observe_litBranches (δ σ ρ : BC.Subst) (bs : BC.PartialMap BC.Literal.Val BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsLitBranches bs,
       ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
     BC.Statement.substLitBranches eraseLifetimes
         (BC.Statement.substLitBranches δ (BC.Statement.substLitBranches σ bs)) =
       BC.Statement.substLitBranches eraseLifetimes (BC.Statement.substLitBranches ρ bs) := by
   cases bs with
-  | nil => rfl
-  | cons pair bs =>
-      cases hp : pair with
-      | mk lv b =>
-          rw [hp] at ht
-          simp only [BC.Statement.typeVarsLitBranches, Finset.mem_union, or_imp] at ht
-          simp only [BC.Statement.substLitBranches]
-          congr 1
-          · congr 1
-            exact observe_block δ σ ρ b (fun a ha => (ht a).1 ha)
-          · exact observe_litBranches δ σ ρ bs (fun a ha => (ht a).2 ha)
-termination_by sizeOf bs
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_all only [List.cons.sizeOf_spec, Prod.mk.sizeOf_spec]
-    omega
+  | mk dom get =>
+      simp only [BC.Statement.substLitBranches]
+      congr 1
+      funext k h
+      apply observe_block δ σ ρ (get k h)
+      intro a ha
+      apply ht a
+      simp only [BC.Statement.typeVarsLitBranches]
+      exact Finset.mem_sup.mpr ⟨⟨k, h⟩, Finset.mem_attach _ _, ha⟩
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
-theorem observe_ctorBranches (δ σ ρ : BC.Subst) (bs : List (Nat × BC.Block))
+theorem observe_ctorBranches (δ σ ρ : BC.Subst) (bs : BC.PartialMap Nat BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsCtorBranches bs,
       ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
     BC.Statement.substCtorBranches eraseLifetimes
         (BC.Statement.substCtorBranches δ (BC.Statement.substCtorBranches σ bs)) =
       BC.Statement.substCtorBranches eraseLifetimes (BC.Statement.substCtorBranches ρ bs) := by
   cases bs with
-  | nil => rfl
-  | cons pair bs =>
-      cases hp : pair with
-      | mk tag b =>
-          rw [hp] at ht
-          simp only [BC.Statement.typeVarsCtorBranches, Finset.mem_union, or_imp] at ht
-          simp only [BC.Statement.substCtorBranches]
-          congr 1
-          · congr 1
-            exact observe_block δ σ ρ b (fun a ha => (ht a).1 ha)
-          · exact observe_ctorBranches δ σ ρ bs (fun a ha => (ht a).2 ha)
-termination_by sizeOf bs
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_all only [List.cons.sizeOf_spec, Prod.mk.sizeOf_spec]
-    omega
+  | mk dom get =>
+      simp only [BC.Statement.substCtorBranches]
+      congr 1
+      funext k h
+      apply observe_block δ σ ρ (get k h)
+      intro a ha
+      apply ht a
+      simp only [BC.Statement.typeVarsCtorBranches]
+      exact Finset.mem_sup.mpr ⟨⟨k, h⟩, Finset.mem_attach _ _, ha⟩
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 theorem observe_fallback (δ σ ρ : BC.Subst) (b : Option BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsFallback b,
@@ -264,7 +255,8 @@ theorem observe_fallback (δ σ ρ : BC.Subst) (b : Option BC.Block)
       simp only [BC.Statement.substFallback]
       congr 1
       exact observe_block δ σ ρ b ht
-termination_by sizeOf b
+termination_by BC.Statement.fallbackRank b
+decreasing_by statement_rank_decreasing
 
 end
 

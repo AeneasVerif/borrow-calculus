@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.StatementRank
 
 @[expose] public section
 
@@ -410,7 +411,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact scope_block heval hout
   | switchFallback hs hop hb heval =>
       exact scope_block heval hout
-  | switchSymbolic hs hbc hp heval =>
+  | switchSymbolic hs hdom htrue hfalse hbc hp heval =>
       split at heval
       case isTrue hc =>
           exact (scope_block heval hout).trans (scope_expand _ _ _)
@@ -442,27 +443,11 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf
-termination_by (n, sizeOf s)
+termination_by (n, BC.Statement.rank s)
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    first
-      | (apply Prod.Lex.left; omega)
-      | subst hs
-        refine Prod.Lex.right _ ?_
-        first
-          | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hb)
-             simp only [BC.Statement.«match».sizeOf_spec,
-               Prod.mk.sizeOf_spec] at hmem ⊢
-             omega)
-          | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hb)
-             simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hmem ⊢
-             omega)
-          | (simp only [BC.Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
-             omega)
-          | (simp only [BC.Statement.switch.sizeOf_spec, List.cons.sizeOf_spec,
-               Prod.mk.sizeOf_spec]
-             omega)
+    statement_rank_decreasing
 
 theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)
     (hout : o = .state r Γ' Ω') : envScope Ω' = envScope Ω := by
@@ -476,14 +461,11 @@ theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)
         ((scope_stmt hs rfl).trans (scope_reorg hr))
   | seqExit hb hr hs hunit =>
       exact (scope_stmt hs hout).trans (scope_reorg hr)
-termination_by (n, sizeOf b)
+termination_by (n, BC.Statement.blockRank b)
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    subst hb
-    refine Prod.Lex.right _ ?_
-    simp only [List.cons.sizeOf_spec]
-    omega
+    statement_rank_decreasing
 
 end
 

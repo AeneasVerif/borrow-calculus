@@ -875,18 +875,17 @@ theorem callee_evalStmt_subst
       simp only [substCapa] at ha'
       simp only [BC.Statement.subst]
       apply switch_subst ha' hlit hcover
-      · intro i br hget
-        obtain ⟨lv, b_i⟩ := br
+      · intro lv b_i hget
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
           hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
-          (hbranches i (lv, b_i) hget) hsig hw
-        exact ⟨C, he, fun o ho => (hwC o ho).mono (hsubsets i (lv, b_i) hget)⟩
+          (hbranches lv b_i hget) hsig hw
+        exact ⟨C, he, fun o ho => (hwC o ho).mono (hsubsets lv b_i hget)⟩
       · intro b hf
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
           hD hm hop hrv hcall hforget henvsub hle hvalid hreorg (hfallback b hf) hsig hw
         exact ⟨C, he, fun o ho => (hwC o ho).mono (hfsubset b hf)⟩
-  | @switchSymbolic Ξ Ω stmt Out p π symbol b_true b_false
-      Out_true Out_false hstmt ha hbody_true hbody_false hsubset =>
+  | @switchSymbolic Ξ Ω stmt Out p π symbol branches b_true b_false
+      Out_true Out_false hstmt hdom htrue hfalse ha hbody_true hbody_false hsubset =>
       subst hstmt
       have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
@@ -902,14 +901,22 @@ theorem callee_evalStmt_subst
         (fun α hd => by simpa only [Option.map_some] using (hm Ξ hsig).dead hd)
         (fun Ω₀ Ω₁ hw₀ hr => (hreorg Ξ Ξ Ω₀ Ω₁ hsig hw₀ hr).1)
       refine ⟨C_true ∪ C_false, ?_, ?_⟩
-      · refine .switchSymbolic rfl ha' ?_ ?_ (fun _ h => h)
+      · refine .switchSymbolic (branches := BC.Statement.substLitBranches σ branches)
+          (b_true := BC.Block.subst σ b_true) (b_false := BC.Block.subst σ b_false)
+          rfl ?_ ?_ ?_ ha' ?_ ?_ (fun _ h => h)
+        · rw [substLitBranches_eq_map, BC.PartialMap.map_dom]
+          exact hdom
+        · rw [substLitBranches_eq_map]
+          exact BC.PartialMap.getElem?_map_of_getElem? htrue
+        · rw [substLitBranches_eq_map]
+          exact BC.PartialMap.getElem?_map_of_getElem? hfalse
         · simpa only [substEnv_expand_comm himages hw symbol true] using heval_true
         · simpa only [substEnv_expand_comm himages hw symbol false] using heval_false
       · intro o ho
         rcases ho with ht | hf
         · exact (hsource_true o ht).mono (fun _ h => hsubset (Or.inl h))
         · exact (hsource_false o hf).mono (fun _ h => hsubset (Or.inr h))
-  | @matchCons Ξ Ω s Out p π T n τs υs branches b_l l Out_l
+  | @matchCons Ξ Ω s Out p π T n τs υs branches b_l Out_l
       he ha hget hbody hsubset =>
       subst s
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
@@ -918,20 +925,19 @@ theorem callee_evalStmt_subst
       simp only [substCapa, BC.Value.subst] at ha'
       refine ⟨C, ?_, fun o ho => (hwC o ho).mono hsubset⟩
       simp only [BC.Statement.subst]
-      refine .matchCons (l := l) rfl ha' ?_ heval (fun _ ho => ho)
-      rw [substCtorBranches_eq_map, List.getElem?_map, hget]
-      rfl
+      refine .matchCons rfl ha' ?_ heval (fun _ ho => ho)
+      rw [substCtorBranches_eq_map]
+      exact BC.PartialMap.getElem?_map_of_getElem? hget
   | @matchAdt Ξ Ω s Out p π T αs τs T_d branches Ωs outs
       he ha hd hbounds hcover hwrites hbranches hsubsets =>
       subst s
       simp only [BC.Statement.subst]
       apply matchAdt_subst hD (hm Ξ hsig) hw ha hd hbounds hcover hwrites
-      intro k br hget hwk
-      obtain ⟨n, b_k⟩ := br
+      intro k b_k hget hwk
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
         hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
-        (hbranches k (n, b_k) hget) hsig hwk
-      exact ⟨C, heval, fun o ho => (hwC o ho).mono (hsubsets k (n, b_k) hget)⟩
+        (hbranches k b_k hget) hsig hwk
+      exact ⟨C, heval, fun o ho => (hwC o ho).mono (hsubsets k b_k hget)⟩
   | @loop Ξ Ω s Out b Ξ_f Ω_f Out_b he hctx hsub hall hbody hnonunit hback hOut =>
       subst s; subst Out
       have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
@@ -957,17 +963,11 @@ theorem callee_evalStmt_subst
         · exact .abort (by simp [hOut₁])
         · obtain rfl := Set.mem_singleton_iff.mp ho
           exact .state (by simp [hOut₁]) hsig hw₁
-termination_by sizeOf s
+termination_by BC.Statement.rank s
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    subst_vars
-    first
-      | decreasing_tactic
-      | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
-         simp only [BC.Statement.switch.sizeOf_spec, BC.Statement.«match».sizeOf_spec,
-           Prod.mk.sizeOf_spec] at hmem ⊢
-         omega)
+    statement_rank_decreasing
 
 theorem callee_evalBlock_subst
   (hD : D.WellFormed)
@@ -1046,12 +1046,11 @@ theorem callee_evalBlock_subst
       intro Ξ₀ Ω₀ hmem hsig₀ hw₀
       exact callee_evalBlock_subst hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
         (ht (.state .unit Ξ₀ Ω₀) hmem Ξ₀ Ω₀ rfl) hsig₀ hw₀
-termination_by sizeOf b
+termination_by BC.Statement.blockRank b
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    subst_vars
-    decreasing_tactic
+    statement_rank_decreasing
 
 end
 

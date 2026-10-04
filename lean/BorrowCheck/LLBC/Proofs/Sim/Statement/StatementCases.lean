@@ -61,10 +61,10 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List BC.Lifetime}
 
 theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
     {q : Option (SymbolId × Bool)}
-    {b : BC.Block} {i : Nat} {branches : List (BC.Literal.Val × BC.Block)}
+    {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block} (he : s = .switch p branches fallback)
     (hp : Place Γ Ω p .immut (.lit q lv) π)
-    (hb : branches[i]? = some (lv.lit, b))
+    (hb : branches[lv.lit]? = some b)
     (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
@@ -75,17 +75,17 @@ theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
   obtain ⟨o_l, hbody, ho, hout⟩ := ih hs Ω_l hEnv
   refine ⟨o_l, ?_, ho, hout⟩
   simp only [BC.Statement.subst]
-  refine .switchBranch (i := i) (π := π_l) (lv := lv.lit) rfl ?_ ?_ hbody
+  refine .switchBranch (π := π_l) (lv := lv.lit) rfl ?_ ?_ hbody
   · simpa only [Capa.toLLBC] using hp_l
-  · rw [Call.substLitBranches_eq_map, List.getElem?_map, hb]
-    rfl
+  · rw [Call.substLitBranches_eq_map]
+    exact BC.PartialMap.getElem?_map_of_getElem? hb
 
 theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
     {q : Option (SymbolId × Bool)}
-    {b : BC.Block} {branches : List (BC.Literal.Val × BC.Block)}
+    {b : BC.Block} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     (he : s = .switch p branches (some b))
     (hp : Place Γ Ω p .immut (.lit q lv) π)
-    (hn : ∀ br ∈ branches, br.1 ≠ lv.lit)
+    (hn : lv.lit ∉ branches)
     (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
@@ -98,17 +98,15 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
   simp only [BC.Statement.subst, BC.Statement.substFallback]
   refine .switchFallback (π := π_l) (lv := lv.lit) rfl ?_ ?_ hbody
   · simpa only [Capa.toLLBC] using hp_l
-  · intro br hm
-    rw [Call.substLitBranches_eq_map] at hm
-    obtain ⟨br', hm', rfl⟩ := List.mem_map.mp hm
-    exact hn br' hm'
+  · rw [Call.substLitBranches_eq_map, BC.PartialMap.mem_map]
+    exact hn
 
-theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
+theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option BC.Lifetime))} {τs : List BC.Value} {vs : List Value}
-    {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
+    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hb : branches[l]? = some (c, b)) (hr : RawRefine D Δ Γ Ω Ω')
+    (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockSimulation D Δ Γ Ω' n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
@@ -118,9 +116,9 @@ theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
   obtain ⟨o_l, hbody, ho, hout⟩ := ih hs' Ω'_l hEnv'
   refine ⟨o_l, ?_, ho, hout⟩
   simp only [BC.Statement.subst]
-  refine .match (l := l) rfl (.refl rfl) hp_l ?_ (hbody.preReorg hr_l)
-  rw [Call.substCtorBranches_eq_map, List.getElem?_map, hb]
-  rfl
+  refine .match rfl (.refl rfl) hp_l ?_ (hbody.preReorg hr_l)
+  rw [Call.substCtorBranches_eq_map]
+  exact BC.PartialMap.getElem?_map_of_getElem? hb
 
 theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)

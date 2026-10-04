@@ -148,7 +148,9 @@ private theorem statementWithSymbols_id (s : BC.Statement) :
   | «match» p bs =>
       rw [statementWithSymbols, constructorBranchesWithSymbols_id bs]
   | loop b => rw [statementWithSymbols, blockWithSymbols_id b]
-termination_by sizeOf s
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 private theorem blockWithSymbols_id (b : BC.Block) :
     blockWithSymbols id b = b := by
@@ -156,34 +158,39 @@ private theorem blockWithSymbols_id (b : BC.Block) :
   | nil => rfl
   | cons s b =>
       rw [blockWithSymbols, statementWithSymbols_id s, blockWithSymbols_id b]
-termination_by sizeOf b
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
-private theorem literalBranchesWithSymbols_id (bs : List (BC.Literal.Val × BC.Block)) :
+private theorem literalBranchesWithSymbols_id (bs : BC.PartialMap BC.Literal.Val BC.Block) :
     literalBranchesWithSymbols id bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      obtain ⟨lv, b⟩ := branch
-      rw [literalBranchesWithSymbols, blockWithSymbols_id b,
-        literalBranchesWithSymbols_id bs]
-termination_by sizeOf bs
+  | mk dom get =>
+      rw [literalBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_id (get k h)
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
-private theorem constructorBranchesWithSymbols_id (bs : List (Nat × BC.Block)) :
+private theorem constructorBranchesWithSymbols_id (bs : BC.PartialMap Nat BC.Block) :
     constructorBranchesWithSymbols id bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons branch bs =>
-      obtain ⟨c, b⟩ := branch
-      rw [constructorBranchesWithSymbols, blockWithSymbols_id b,
-        constructorBranchesWithSymbols_id bs]
-termination_by sizeOf bs
+  | mk dom get =>
+      rw [constructorBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_id (get k h)
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem fallbackWithSymbols_id (fallback : Option BC.Block) :
     fallbackWithSymbols id fallback = fallback := by
   cases fallback with
   | none => rfl
   | some b => rw [fallbackWithSymbols, blockWithSymbols_id b]
-termination_by sizeOf fallback
+termination_by BC.Statement.fallbackRank fallback
+decreasing_by statement_rank_decreasing
 end
 
 /-- Apply the unchanged body simulation contract only after a legal prefix

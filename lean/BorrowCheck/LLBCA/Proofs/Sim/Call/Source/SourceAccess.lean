@@ -57,17 +57,15 @@ theorem source_access_layout
       (envAccess_wellFormed hw ha)] at h₂
   exact hb.access h₂
 
-theorem constructor_branch_symbols {branches : List (Nat × BC.Block)}
-    {tag : Nat} {b : BC.Block} (hm : (tag, b) ∈ branches) :
+theorem constructor_branch_symbols {branches : BC.PartialMap Nat BC.Block}
+    {tag : Nat} {b : BC.Block} (hm : branches[tag]? = some b) :
     blockSymbols b ⊆ constructorBranchSymbols branches := by
-  induction branches with
-  | nil => cases hm
-  | cons br branches ih =>
-      obtain ⟨n, head⟩ := br
-      rcases List.mem_cons.mp hm with he | hm
-      · cases he
-        exact Finset.subset_union_left
-      · exact (ih hm).trans Finset.subset_union_right
+  obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hm
+  cases branches with
+  | mk dom get =>
+      intro a ha
+      rw [constructorBranchSymbols]
+      exact Finset.mem_sup.mpr ⟨⟨tag, hk⟩, Finset.mem_attach _ _, ha⟩
 
 theorem source_matchPlace_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}

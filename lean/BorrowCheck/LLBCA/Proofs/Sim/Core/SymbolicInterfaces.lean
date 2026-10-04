@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.EvalStatement
+public import BorrowCheck.BC.Proofs.StatementRank
 public import Mathlib.Data.Finset.Lattice.Fold
 
 @[expose] public section
@@ -47,14 +48,12 @@ def blockWithSymbols (ν : SymbolId → SymbolId) : BC.Block → BC.Block
   | s :: b => statementWithSymbols ν s :: blockWithSymbols ν b
 
 def literalBranchesWithSymbols (ν : SymbolId → SymbolId) :
-    List (BC.Literal.Val × BC.Block) → List (BC.Literal.Val × BC.Block)
-  | [] => []
-  | (l, b) :: bs => (l, blockWithSymbols ν b) :: literalBranchesWithSymbols ν bs
+    BC.PartialMap BC.Literal.Val BC.Block → BC.PartialMap BC.Literal.Val BC.Block
+  | ⟨dom, get⟩ => ⟨dom, fun l h => blockWithSymbols ν (get l h)⟩
 
 def constructorBranchesWithSymbols (ν : SymbolId → SymbolId) :
-    List (Nat × BC.Block) → List (Nat × BC.Block)
-  | [] => []
-  | (n, b) :: bs => (n, blockWithSymbols ν b) :: constructorBranchesWithSymbols ν bs
+    BC.PartialMap Nat BC.Block → BC.PartialMap Nat BC.Block
+  | ⟨dom, get⟩ => ⟨dom, fun n h => blockWithSymbols ν (get n h)⟩
 
 def fallbackWithSymbols (ν : SymbolId → SymbolId) : Option BC.Block → Option BC.Block
   | none => none
@@ -87,13 +86,11 @@ def blockSymbols : BC.Block → Finset SymbolId
   | [] => ∅
   | s :: b => statementSymbols s ∪ blockSymbols b
 
-def literalBranchSymbols : List (BC.Literal.Val × BC.Block) → Finset SymbolId
-  | [] => ∅
-  | (_, b) :: bs => blockSymbols b ∪ literalBranchSymbols bs
+def literalBranchSymbols : BC.PartialMap BC.Literal.Val BC.Block → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbols (get k.1 k.2)
 
-def constructorBranchSymbols : List (Nat × BC.Block) → Finset SymbolId
-  | [] => ∅
-  | (_, b) :: bs => blockSymbols b ∪ constructorBranchSymbols bs
+def constructorBranchSymbols : BC.PartialMap Nat BC.Block → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => blockSymbols (get k.1 k.2)
 
 def fallbackSymbols : Option BC.Block → Finset SymbolId
   | none => ∅
@@ -226,16 +223,12 @@ def instantiateBlockWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | s :: b => instantiateStatementWithSymbols ν σ s :: instantiateBlockWithSymbols ν σ b
 
 def instantiateLiteralBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
-    List (BC.Literal.Val × BC.Block) → List (BC.Literal.Val × BC.Block)
-  | [] => []
-  | (l, b) :: bs =>
-      (l, instantiateBlockWithSymbols ν σ b) :: instantiateLiteralBranchesWithSymbols ν σ bs
+    BC.PartialMap BC.Literal.Val BC.Block → BC.PartialMap BC.Literal.Val BC.Block
+  | ⟨dom, get⟩ => ⟨dom, fun l h => instantiateBlockWithSymbols ν σ (get l h)⟩
 
 def instantiateConstructorBranchesWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
-    List (Nat × BC.Block) → List (Nat × BC.Block)
-  | [] => []
-  | (n, b) :: bs =>
-      (n, instantiateBlockWithSymbols ν σ b) :: instantiateConstructorBranchesWithSymbols ν σ bs
+    BC.PartialMap Nat BC.Block → BC.PartialMap Nat BC.Block
+  | ⟨dom, get⟩ => ⟨dom, fun n h => instantiateBlockWithSymbols ν σ (get n h)⟩
 
 def instantiateFallbackWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
     Option BC.Block → Option BC.Block

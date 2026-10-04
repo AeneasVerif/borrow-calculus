@@ -106,28 +106,28 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
   | switchBranch : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {π : Path} {lv : Literal} {b_i : BC.Block} {i : Nat}
-      {branches : List (Literal × BC.Block)} {fallback : Option BC.Block},
+      {p : BC.Place} {π : Path} {lv : Literal} {b_i : BC.Block}
+      {branches : BC.PartialMap Literal BC.Block} {fallback : Option BC.Block},
       s = .switch p branches fallback →
       Place Ω p .immut (.lit lv) π →
-      branches[i]? = some (lv, b_i) →
+      branches[lv]? = some b_i →
       EvalBlock D Ω n b_i o →
       EvalStmt D Ω n s o
   | switchFallback : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {π : Path} {lv : Literal} {b_other : BC.Block}
-      {branches : List (Literal × BC.Block)},
+      {branches : BC.PartialMap Literal BC.Block},
       s = .switch p branches (some b_other) →
       Place Ω p .immut (.lit lv) π →
-      (∀ br ∈ branches, br.1 ≠ lv) →
+      lv ∉ branches →
       EvalBlock D Ω n b_other o →
       EvalStmt D Ω n s o
-  | «match» : ∀ {Ω Ω₁ : Env} {n c l : Nat} {s : BC.Statement} {o : Outcome}
+  | «match» : ∀ {Ω Ω₁ : Env} {n c : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}
-      {π : Path} {b_l : BC.Block} {branches : List (Nat × BC.Block)},
+      {π : Path} {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block},
       s = .match p branches →
       Reorg D Ω Ω₁ →
       Place Ω₁ p .immut (.adt T c τs vs) π →
-      branches[l]? = some (c, b_l) →
+      branches[c]? = some b_l →
       EvalBlock D Ω₁ n b_l o →
       EvalStmt D Ω n s o
   | loopOutOfFuel : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}

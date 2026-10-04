@@ -199,29 +199,29 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-Switch-Branch -/
   | switchBranch : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p π lv b_i} {q : Option (SymbolId × Bool)}
-      {transparent : Bool} {i : Nat}
-      {branches : List (BC.Literal.Val × Block)} {fallback : Option Block},
+      {transparent : Bool}
+      {branches : BC.PartialMap BC.Literal.Val Block} {fallback : Option Block},
       s = .switch p branches fallback →
       Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
-      branches[i]? = some (lv, b_i) →
+      branches[lv]? = some b_i →
       EvalBlock D Δ Γ Ω n b_i o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Fallback -/
   | switchFallback : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p π lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
-      {branches : List (BC.Literal.Val × Block)},
+      {branches : BC.PartialMap BC.Literal.Val Block},
       s = .switch p branches (some b_other) →
       Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
-      (∀ br ∈ branches, br.1 ≠ lv) →
+      lv ∉ branches →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l} {l : Nat}
-      {branches : List (Nat × Block)},
+      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
+      {branches : BC.PartialMap Nat Block},
       s = .match p branches →
       Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
-      branches[l]? = some (c, b_l) →
+      branches[c]? = some b_l →
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
@@ -359,8 +359,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
       {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
-      {b_true b_false : Block},
-      stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
+      {branches : BC.PartialMap BC.Literal.Val Block} {b_true b_false : Block},
+      stmt = .switch p branches none →
+      branches.dom = {.bool true, .bool false} →
+      branches[BC.Literal.Val.bool true]? = some b_true →
+      branches[BC.Literal.Val.bool false]? = some b_false →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
       Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
       EvalBlock D Δ Γ (Ω.expand s c) n (if c then b_true else b_false) o →

@@ -88,7 +88,7 @@ private theorem source_statement_step
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
     (hLower : ∀ m, m < n → SourceStatementLayoutAt D Δ Γ₀ m ∧ SourceBlockLayoutAt D Δ Γ₀ m)
     (s : BC.Statement)
-    (hBlocks : ∀ b : BC.Block, sizeOf b < sizeOf s →
+    (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
       SourceBlockLayoutFor D Δ Γ₀ n b) : SourceStatementLayoutFor D Δ Γ₀ n s := by
   intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
@@ -243,47 +243,34 @@ private theorem source_statement_step
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
           obtain ⟨q, ⟨transparent, lv⟩, π_v, hplace, htype⟩ :=
             source_literalPlace_layout hinj hinv hacc_a hlayout
-          by_cases hbranch : ∃ b, (lv, b) ∈ branches
-          · obtain ⟨b, hmem⟩ := hbranch
-            obtain ⟨i, hi, hbr⟩ := List.mem_iff_getElem.mp hmem
-            have hget : branches[i]? = some (lv, b) := by
-              simpa only [List.getElem?_eq_getElem hi] using congrArg some hbr
+          by_cases hbranch : lv ∈ branches
+          · obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hbranch
             have hbsy : blockSymbols b = ∅ := by
               apply Finset.subset_empty.mp
-              simpa only [hparts.1] using literal_branch_symbols hmem
+              simpa only [hparts.1] using literal_branch_symbols hget
             have hbfixed : blockWithSymbols ν₀ b = b := by
               apply checking_block_fixed
               intro a ha
               rw [hbsy] at ha
               exact (Finset.notMem_empty a ha).elim
-            have hbody := hbodies i (lv, b) hget
+            have hbody := hbodies lv b hget
             rw [← hbfixed] at hbody
-            have hsmall : sizeOf b < sizeOf (BC.Statement.switch p branches fallback) := by
-              have hm := List.sizeOf_lt_of_mem hmem
-              simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
-              omega
+            have hsmall : BC.Statement.blockRank b <
+                BC.Statement.rank (BC.Statement.switch p branches fallback) :=
+              BC.Statement.blockRank_lt_switch_branch hget
             obtain ⟨out, hebody, hresult⟩ :=
               hBlocks b hsmall hinj₀ hinj hagree himported
                 (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
                 hsig hw hinv hb hv hsaved hbody
-            refine ⟨out, .switchBranch (i := i)
-              (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+            refine ⟨out, .switchBranch
+              (branches := branches.map (BC.Block.subst σ))
               (fallback := BC.Statement.substFallback σ fallback)
-              ?_ hplace ?_ hebody, hresult.mono (houts i (lv, b) hget)⟩
+              ?_ hplace ?_ hebody, hresult.mono (houts lv b hget)⟩
             · simp only [BC.Statement.subst, substLitBranches_eq_map]
-            · simp only [List.getElem?_map, hget, Option.map_some]
+            · exact BC.PartialMap.getElem?_map_of_getElem? hget
           · cases hfall : fallback with
-            | none =>
-                obtain ⟨⟨lit, b⟩, hmem, he⟩ := hcover hfall lv htype
-                dsimp at he
-                subst lit
-                exact (hbranch ⟨b, hmem⟩).elim
+            | none => exact (hbranch (hcover hfall lv htype)).elim
             | some b =>
-                have hnone : ∀ br ∈ branches, br.1 ≠ lv := by
-                  rintro ⟨lit, body⟩ hm he
-                  dsimp at he
-                  subst lit
-                  exact hbranch ⟨body, hm⟩
                 have hbsy : blockSymbols b = ∅ := by
                   simpa only [hfall, fallbackSymbols] using hparts.2
                 have hbfixed : blockWithSymbols ν₀ b = b := by
@@ -293,23 +280,21 @@ private theorem source_statement_step
                   exact (Finset.notMem_empty a ha).elim
                 have hbody := hfbody b hfall
                 rw [← hbfixed] at hbody
-                have hsmall : sizeOf b < sizeOf (BC.Statement.switch p branches fallback) := by
+                have hsmall : BC.Statement.blockRank b <
+                    BC.Statement.rank (BC.Statement.switch p branches fallback) := by
                   rw [hfall]
-                  simp only [BC.Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
-                  omega
+                  exact BC.Statement.blockRank_lt_switch_fallback p branches b
                 obtain ⟨out, hebody, hresult⟩ :=
                   hBlocks b hsmall hinj₀ hinj hagree himported
                     (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
                     hsig hw hinv hb hv hsaved hbody
                 refine ⟨out, .switchFallback
-                  (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+                  (branches := branches.map (BC.Block.subst σ))
                   ?_ hplace ?_ hebody, hresult.mono (hfout b hfall)⟩
                 · simp only [BC.Statement.subst, substLitBranches_eq_map,
                     substFallback_eq_map, Option.map_some]
-                · intro br hm
-                  obtain ⟨old, hold, rfl⟩ := List.mem_map.mp hm
-                  exact hnone old hold
-      | switchSymbolic he hacc htrue hfalse hout =>
+                · exact hbranch
+      | switchSymbolic he hdom hget_true hget_false hacc htrue hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
           rename_i π s b_true b_false Out_true Out_false
@@ -375,14 +360,13 @@ private theorem source_statement_step
           have hf' : FrameTransport E.outFrames (E.expand s_r c).outFrames := by
             rw [Env.expand_outFrames]
             exact (FrameTransport.refl _).expand hnotOut hguardsOut
-          have hmem : (BC.Literal.Val.bool c, if c then b_true else b_false) ∈
-              [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)] := by
+          have hget_c : branches[BC.Literal.Val.bool c]? = some (if c then b_true else b_false) := by
             cases c with
-            | true => exact List.mem_cons_self ..
-            | false => exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+            | true => exact hget_true
+            | false => exact hget_false
           have hbsy : blockSymbols (if c then b_true else b_false) = ∅ := by
             apply Finset.subset_empty.mp
-            simpa only [hparts.1] using literal_branch_symbols hmem
+            simpa only [hparts.1] using literal_branch_symbols hget_c
           have hbfixed : blockWithSymbols ν₀ (if c then b_true else b_false) =
               (if c then b_true else b_false) := by
             apply checking_block_fixed
@@ -390,12 +374,9 @@ private theorem source_statement_step
             rw [hbsy] at ha
             exact (Finset.notMem_empty a ha).elim
           rw [← hbfixed] at hbody
-          have hsmall : sizeOf (if c then b_true else b_false) <
-              sizeOf (BC.Statement.switch p
-                [(.bool true, b_true), (.bool false, b_false)] none) := by
-            have hm := List.sizeOf_lt_of_mem hmem
-            simp only [BC.Statement.switch.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
-            omega
+          have hsmall : BC.Statement.blockRank (if c then b_true else b_false) <
+              BC.Statement.rank (BC.Statement.switch p branches none) :=
+            BC.Statement.blockRank_lt_switch_branch hget_c
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks _ hsmall hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
@@ -409,9 +390,15 @@ private theorem source_statement_step
             | true => rfl
             | false => rfl
           rw [hsubst] at hebody
-          refine ⟨out, .switchSymbolic ?_ hrawAccess hplace hebody, hfinal.prepend hf'⟩
-          simp only [BC.Statement.subst, substLitBranches_eq_map, List.map_cons, List.map_nil,
-            substFallback_eq_map, Option.map_none]
+          refine ⟨out, .switchSymbolic (branches := branches.map (BC.Block.subst σ))
+            (b_true := BC.Block.subst σ b_true) (b_false := BC.Block.subst σ b_false)
+            ?_ ?_ ?_ ?_ hrawAccess hplace hebody, hfinal.prepend hf'⟩
+          · simp only [BC.Statement.subst, substLitBranches_eq_map,
+              substFallback_eq_map, Option.map_none]
+          · rw [BC.PartialMap.map_dom]
+            exact hdom
+          · exact BC.PartialMap.getElem?_map_of_getElem? hget_true
+          · exact BC.PartialMap.getElem?_map_of_getElem? hget_false
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he => cases he
   | «match» p branches =>
@@ -426,10 +413,9 @@ private theorem source_statement_step
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T c τs υs b l Out_b
-          have hmem := List.mem_of_getElem? hget
+          rename_i π T c τs υs b Out_b
           have hbsy : blockSymbols b = ∅ :=
-            Finset.subset_empty.mp ((constructor_branch_symbols hmem).trans hsymbols)
+            Finset.subset_empty.mp ((constructor_branch_symbols hget).trans hsymbols)
           have hbfixed : blockWithSymbols ν₀ b = b := by
             apply checking_block_fixed
             intro t ht
@@ -441,20 +427,19 @@ private theorem source_statement_step
           obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
             source_matchPlace_cons hinj hinv hacc_a hlayout
           rw [← hbfixed] at hbody
-          have hsmall : sizeOf b < sizeOf (BC.Statement.match p branches) := by
-            have hm := List.sizeOf_lt_of_mem hmem
-            simp only [BC.Statement.match.sizeOf_spec, Prod.mk.sizeOf_spec] at hm ⊢
-            omega
+          have hsmall : BC.Statement.blockRank b <
+              BC.Statement.rank (BC.Statement.match p branches) :=
+            BC.Statement.blockRank_lt_match_branch hget
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks b hsmall hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
               hsig hw hinv hb hv hsaved hbody
-          refine ⟨out, .match (l := l)
-            (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+          refine ⟨out, .match
+            (branches := branches.map (BC.Block.subst σ))
             ?_ hplace ?_ (.refl rfl) hebody,
             hresult.mono hout⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
-          · simp only [List.getElem?_map, hget, Option.map_some]
+          · exact BC.PartialMap.getElem?_map_of_getElem? hget
       | matchAdt he hacc hdecl hbounds hcover hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
@@ -466,10 +451,7 @@ private theorem source_statement_step
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
           obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
-          obtain ⟨br, hmem, htag⟩ := hcover c hc
-          obtain ⟨l, hl, hbr⟩ := List.mem_iff_getElem.mp hmem
-          have hget : branches[l]? = some br := by
-            simpa only [List.getElem?_eq_getElem hl] using congrArg some hbr
+          obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp (hcover c hc)
           obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
             (sourceCallerSymbols f_d σ saved)
           have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -480,8 +462,7 @@ private theorem source_statement_step
             apply Finset.mem_union_right
             exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
               (Or.inr ⟨a, ha, hs⟩)
-          have hwrite := hwrites l br hget
-          rw [htag] at hwrite
+          have hwrite := hwrites c b hget
           obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
             source_folded_branch ν₀ σ η himages hD hdecl hc hw hacc
               (envAccess_wellFormed (actual_source_wellFormed hinv ν) hacc_a)
@@ -489,42 +470,39 @@ private theorem source_statement_step
           obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hwrite_a
           have hagree' : NamespaceAgrees (imported ∪ ∅) ν₀ ν' :=
             fun s hs => (ha' s hs).trans (hagree s hs)
-          have hsubset : (Ωs l).symbols ⊆ Ω_s.symbols :=
+          have hsubset : (Ωs c).symbols ⊆ Ω_s.symbols :=
             envWrite_symbols_subset hwrite
               ((source_unfold_symbols_subset hD hdecl hc (envAccess_wellFormed hw hacc)).trans
                 (envRead_symbols_subset (envAccess_read hacc)))
           have hp' : PreparedSourceNamespace (imported.image ν₀)
-              ((∅ : Finset SymbolId).image ν₀) (Ωs l) := by
+              ((∅ : Finset SymbolId).image ν₀) (Ωs c) := by
             unfold PreparedSourceNamespace at hprepared ⊢
             exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
-          have hbsy : blockSymbols br.2 = ∅ :=
-            Finset.subset_empty.mp ((constructor_branch_symbols hmem).trans hsymbols)
-          have hbfixed : blockWithSymbols ν₀ br.2 = br.2 := by
+          have hbsy : blockSymbols b = ∅ :=
+            Finset.subset_empty.mp ((constructor_branch_symbols hget).trans hsymbols)
+          have hbfixed : blockWithSymbols ν₀ b = b := by
             apply checking_block_fixed
             intro s hs
             rw [hbsy] at hs
             exact (Finset.notMem_empty s hs).elim
-          have hsmall : sizeOf br.2 < sizeOf (BC.Statement.match p branches) := by
-            have hsmallpair := List.sizeOf_lt_of_mem hmem
-            cases br with
-            | mk tag b =>
-                simp only [BC.Statement.match.sizeOf_spec, Prod.mk.sizeOf_spec] at hsmallpair ⊢
-                omega
-          have hbody := hbodies l br hget
+          have hsmall : BC.Statement.blockRank b <
+              BC.Statement.rank (BC.Statement.match p branches) :=
+            BC.Statement.blockRank_lt_match_branch hget
+          have hbody := hbodies c b hget
           rw [← hbfixed] at hbody
           obtain ⟨out, hebody, hresult⟩ :=
-            hBlocks br.2 hsmall hinj₀ hn' hagree' himported
+            hBlocks b hsmall hinj₀ hn' hagree' himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
               hsig hw' hi' (hb'.trans hlayout_a) hv' (hsaved.trans hf') hbody
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot
-            (hresult.mono (hout l br hget))
-          refine ⟨out, .match (l := l)
-            (branches := branches.map (fun br => (br.1, BC.Block.subst σ br.2)))
+            (hresult.mono (hout c b hget))
+          refine ⟨out, .match
+            (branches := branches.map (BC.Block.subst σ))
             ?_ hplace ?_ (href.toRaw hD hinv) hebody, hfinal.prepend hf'⟩
           · simp only [BC.Statement.subst, substCtorBranches_eq_map]
-          · simp only [List.getElem?_map, hget, Option.map_some, htag]
+          · exact BC.PartialMap.getElem?_map_of_getElem? hget
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he => cases he
   | loop b =>
@@ -672,9 +650,9 @@ private theorem source_block_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
     (hD : D.WellFormed)
     (b : BC.Block)
-    (hStatements : ∀ s : BC.Statement, sizeOf s < sizeOf b →
+    (hStatements : ∀ s : BC.Statement, BC.Statement.rank s < BC.Statement.blockRank b →
       SourceStatementLayoutFor D Δ Γ₀ n s)
-    (hBlocks : ∀ tail : BC.Block, sizeOf tail < sizeOf b →
+    (hBlocks : ∀ tail : BC.Block, BC.Statement.blockRank tail < BC.Statement.blockRank b →
       SourceBlockLayoutFor D Δ Γ₀ n tail) : SourceBlockLayoutFor D Δ Γ₀ n b := by
   intro Γ Ξ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s Out
     hinj₀ hinj hagree himported hsymbols hprotectedEmpty hprepared ht hty hf₀ hcs₀ hsig hw
@@ -732,7 +710,7 @@ private theorem source_block_step
           simp only [id_eq, hsfixed] at hheadρ
           rw [← hsfixed ν₀] at hheadρ
           obtain ⟨out, hehead, hresult⟩ :=
-            hStatements s (by simp; omega) hinj₀ hn₁ ha₁ himported
+            hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) hinj₀ hn₁ ha₁ himported
               (by simp only [hs, Finset.empty_subset]) rfl hp₁ ht hty hf₀ hcs₀
               hs₁ hwρ hi₁ hlayout hv₁ (hsaved.trans hf₁) hheadρ
           have hresult₀ := hresult.of_checkingFamily saved hD hinj₀ hρ.1 hC
@@ -756,7 +734,8 @@ private theorem source_block_step
                 simp only [id_eq, hbfixed] at htailρ
                 rw [← hbfixed ν₀] at htailρ
                 obtain ⟨out', hetail, htailResult⟩ :=
-                  hBlocks tail (by simp; omega) hinj₀ hμ hag himported
+                  hBlocks tail (BC.Statement.blockRank_lt_blockRank_cons s tail)
+                    hinj₀ hμ hag himported
                     (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
                     hsig' hwρh hisim.1 hΩ hframe.2
                     ((hsaved.trans hf₁).trans hframe.1) htailρ
@@ -780,20 +759,21 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
   induction n using Nat.strong_induction_on with
   | h n ih =>
       have hsyntax (k : Nat) :
-          (∀ s : BC.Statement, sizeOf s = k → SourceStatementLayoutFor D Δ Γ₀ n s) ∧
-          (∀ b : BC.Block, sizeOf b = k → SourceBlockLayoutFor D Δ Γ₀ n b) := by
+          (∀ s : BC.Statement, BC.Statement.rank s = k → SourceStatementLayoutFor D Δ Γ₀ n s) ∧
+          (∀ b : BC.Block, BC.Statement.blockRank b = k → SourceBlockLayoutFor D Δ Γ₀ n b) := by
         induction k using Nat.strong_induction_on with
         | h k ihsyntax =>
             constructor
             · intro s hs
               exact source_statement_step hD hcall ih s
-                (fun b hb => (ihsyntax (sizeOf b) (hb.trans_eq hs)).2 b rfl)
+                (fun b hb => (ihsyntax (BC.Statement.blockRank b) (hb.trans_eq hs)).2 b rfl)
             · intro b hb
               exact source_block_step hD b
-                (fun s hs => (ihsyntax (sizeOf s) (hs.trans_eq hb)).1 s rfl)
-                (fun tail ht => (ihsyntax (sizeOf tail) (ht.trans_eq hb)).2 tail rfl)
-      exact ⟨fun s => (hsyntax (sizeOf s)).1 s rfl,
-        fun b => (hsyntax (sizeOf b)).2 b rfl⟩
+                (fun s hs => (ihsyntax (BC.Statement.rank s) (hs.trans_eq hb)).1 s rfl)
+                (fun tail ht =>
+                  (ihsyntax (BC.Statement.blockRank tail) (ht.trans_eq hb)).2 tail rfl)
+      exact ⟨fun s => (hsyntax (BC.Statement.rank s)).1 s rfl,
+        fun b => (hsyntax (BC.Statement.blockRank b)).2 b rfl⟩
 
 theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :

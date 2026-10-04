@@ -43,7 +43,7 @@ theorem EvalBlock.return_reorg {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outcom
 
 theorem EvalStmt.match_return_reorg {D : BC.DeclCtx} {Ω : Env} {n c : Nat}
     {p : BC.Place} {o : Outcome}
-    (he : EvalStmt D Ω n (.match p [(c, [.return])]) o) :
+    (he : EvalStmt D Ω n (.match p (BC.PartialMap.ofList [(c, [.return])])) o) :
     ∃ Ω', Reorg D Ω Ω' ∧ o = .state .return Ω' := by
   cases he with
   | abort hs ho => cases hs
@@ -55,11 +55,19 @@ theorem EvalStmt.match_return_reorg {D : BC.DeclCtx} {Ω : Env} {n c : Nat}
   | free hs hp hm hc hw he ho => cases hs
   | switchBranch hs he hb hbody => cases hs
   | switchFallback hs he hb hbody => cases hs
-  | «match» hs hr hp hb hbody =>
+  | @«match» _ _ _ c' _ _ _ _ _ _ _ b_l _ hs hr hp hb hbody =>
       cases hs
-      have hm := List.mem_of_getElem? hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm
-      obtain ⟨rfl, rfl⟩ := hm
+      rw [BC.PartialMap.getElem?_ofList] at hb
+      have hb' : b_l = [.return] := by
+        simp only [List.lookup] at hb
+        cases hcb : (c' == c) with
+        | true =>
+            rw [hcb] at hb
+            exact (Option.some.inj hb).symm
+        | false =>
+            rw [hcb] at hb
+            cases hb
+      subst hb'
       obtain ⟨Ω', hr', ho⟩ := hbody.return_reorg
       exact ⟨Ω', hr.trans hr', ho⟩
   | loopOutOfFuel hs hn ho => cases hs
@@ -90,12 +98,12 @@ theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     not asserted as a general recursive statement theorem. -/
 theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {T : String} {c n l : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value} {branches : List (Nat × BC.Block)}
+    {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hget : branches[l]? = some (c, b)) (hbody : EvalBlock D Δ Γ Ω n b o)
+    (hget : branches[c]? = some b) (hbody : EvalBlock D Δ Γ Ω n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω →
       EnvToLLBC D Δ Ω Ω_b → EvalBlock D Δ Γ Ω n b o →
       ∃ o_b, LLBC.EvalBlock D Ω_b n (BC.Block.subst Δ.layoutSubst b) o_b ∧
@@ -107,20 +115,20 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   obtain ⟨o_l, he, ho⟩ := ih (RefinementSimulation.State.of_simInv hinv) hEnv hbody
   refine ⟨o_l, ?_, ho⟩
   simp only [BC.Statement.subst]
-  refine .match (l := l) rfl (.refl rfl) hp_l ?_ he
-  rw [Call.substCtorBranches_eq_map, List.getElem?_map, hget]
-  rfl
+  refine .match rfl (.refl rfl) hp_l ?_ he
+  rw [Call.substCtorBranches_eq_map]
+  exact BC.PartialMap.getElem?_map_of_getElem? hget
 
 /-- Match the initial constructor, then execute transported refinement as the
     branch block's leading reorganization. No refined constructor is required. -/
 theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {T : String} {c n l : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-    {τs : List BC.Value} {vs : List Value} {branches : List (Nat × BC.Block)}
+    {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hget : branches[l]? = some (c, b)) (href : RawRefine D Δ Γ Ω Ω')
+    (hget : branches[c]? = some b) (href : RawRefine D Δ Γ Ω Ω')
     (hbody : EvalBlock D Δ Γ Ω' n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω' →
       EnvToLLBC D Δ Ω' Ω_b → EvalBlock D Δ Γ Ω' n b o →
@@ -134,9 +142,9 @@ theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨o_l, he, ho⟩ := ih hs hEnv' hbody
   refine ⟨o_l, ?_, ho⟩
   simp only [BC.Statement.subst]
-  refine .match (l := l) rfl (.refl rfl) hp_l ?_ (LLBC.EvalBlock.preReorg hr he)
-  rw [Call.substCtorBranches_eq_map, List.getElem?_map, hget]
-  rfl
+  refine .match rfl (.refl rfl) hp_l ?_ (LLBC.EvalBlock.preReorg hr he)
+  rw [Call.substCtorBranches_eq_map]
+  exact BC.PartialMap.getElem?_map_of_getElem? hget
 
 end BorrowCheck.LLBCA
 

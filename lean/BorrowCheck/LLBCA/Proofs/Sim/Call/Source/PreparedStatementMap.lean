@@ -67,24 +67,16 @@ theorem instantiatedCheckingBodyMap
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
     exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ ((hw r hr).substSymbols ρ)
-  have hLit (bs : List (BC.Literal.Val × BC.Block)) :
+  have hLit (bs : BC.PartialMap BC.Literal.Val BC.Block) :
       instantiateLiteralBranchesWithSymbols ν σ (literalBranchesWithSymbols ρ bs) =
-        bs.map (fun br => (br.1, B br.2)) := by
-    induction bs with
-    | nil => rfl
-    | cons br bs ih =>
-        rcases br with ⟨lv, b⟩
-        simp only [literalBranchesWithSymbols, instantiateLiteralBranchesWithSymbols,
-          List.map_cons, B, ih]
-  have hCtor (bs : List (Nat × BC.Block)) :
+        bs.map B := by
+    cases bs
+    rfl
+  have hCtor (bs : BC.PartialMap Nat BC.Block) :
       instantiateConstructorBranchesWithSymbols ν σ (constructorBranchesWithSymbols ρ bs) =
-        bs.map (fun br => (br.1, B br.2)) := by
-    induction bs with
-    | nil => rfl
-    | cons br bs ih =>
-        rcases br with ⟨n, b⟩
-        simp only [constructorBranchesWithSymbols, instantiateConstructorBranchesWithSymbols,
-          List.map_cons, B, ih]
+        bs.map B := by
+    cases bs
+    rfl
   refine {
     block_nil := by simp only [B, blockWithSymbols, instantiateBlockWithSymbols]
     block_cons := by
@@ -226,9 +218,9 @@ theorem instantiatedCheckingBodyMap
           (V n) :=
       unfold_cons_instantiateRenamed_layout ν ρ σ η hη hD hσ hd hn
         (envAccess_wellFormed hw ha)
-    have hwrite_i (k : Nat) (br : Nat × BC.Block) (hget : branches[k]? = some br) :
-        BC.EnvWrite (Φ Ω) π (V br.1) (Φ (Ωs k)) :=
-      envWrite_instantiateWithSymbols ν σ η hη ((hwrites k br hget).substSymbols ρ)
+    have hwrite_i (k : Nat) (b : BC.Block) (hget : branches[k]? = some b) :
+        BC.EnvWrite (Φ Ω) π (V k) (Φ (Ωs k)) :=
+      envWrite_instantiateWithSymbols ν σ η hη ((hwrites k b hget).substSymbols ρ)
     obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front Φ V hD hd ha ha_i hbounds
       hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
     exact ⟨_, us, Es, ha_a, hEs⟩
@@ -316,44 +308,56 @@ theorem instantiateStatement_identity (s : BC.Statement) :
         funext instantiateOperand_identity
       simp only [instantiateStatementWithSymbols, hl, hv, ho, List.map_id]
   | switch p bs fallback =>
-      simp only [instantiateStatementWithSymbols, instantiateLiteralBranches_identity,
-        instantiateFallback_identity]
+      rw [instantiateStatementWithSymbols, instantiateLiteralBranches_identity bs,
+        instantiateFallback_identity fallback]
   | «match» p bs =>
-      simp only [instantiateStatementWithSymbols, instantiateConstructorBranches_identity]
+      rw [instantiateStatementWithSymbols, instantiateConstructorBranches_identity bs]
   | loop b =>
-      simp only [instantiateStatementWithSymbols, instantiateBlock_identity]
+      rw [instantiateStatementWithSymbols, instantiateBlock_identity b]
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 theorem instantiateBlock_identity (b : BC.Block) :
     instantiateBlockWithSymbols id ⟨id, BC.Value.var⟩ b = b := by
   cases b with
   | nil => rfl
   | cons s b =>
-      simp only [instantiateBlockWithSymbols, instantiateStatement_identity, instantiateBlock_identity]
+      rw [instantiateBlockWithSymbols, instantiateStatement_identity s, instantiateBlock_identity b]
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
-private theorem instantiateLiteralBranches_identity (bs : List (BC.Literal.Val × BC.Block)) :
+private theorem instantiateLiteralBranches_identity (bs : BC.PartialMap BC.Literal.Val BC.Block) :
     instantiateLiteralBranchesWithSymbols id ⟨id, BC.Value.var⟩ bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons br bs =>
-      rcases br with ⟨lv, b⟩
-      simp only [instantiateLiteralBranchesWithSymbols, instantiateBlock_identity,
-        instantiateLiteralBranches_identity]
+  | mk dom get =>
+      rw [instantiateLiteralBranchesWithSymbols]
+      congr
+      funext k h
+      exact instantiateBlock_identity (get k h)
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
-private theorem instantiateConstructorBranches_identity (bs : List (Nat × BC.Block)) :
+private theorem instantiateConstructorBranches_identity (bs : BC.PartialMap Nat BC.Block) :
     instantiateConstructorBranchesWithSymbols id ⟨id, BC.Value.var⟩ bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons br bs =>
-      rcases br with ⟨n, b⟩
-      simp only [instantiateConstructorBranchesWithSymbols, instantiateBlock_identity,
-        instantiateConstructorBranches_identity]
+  | mk dom get =>
+      rw [instantiateConstructorBranchesWithSymbols]
+      congr
+      funext k h
+      exact instantiateBlock_identity (get k h)
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem instantiateFallback_identity (fallback : Option BC.Block) :
     instantiateFallbackWithSymbols id ⟨id, BC.Value.var⟩ fallback = fallback := by
   cases fallback with
   | none => rfl
   | some b =>
-      simp only [instantiateFallbackWithSymbols, instantiateBlock_identity]
+      rw [instantiateFallbackWithSymbols, instantiateBlock_identity b]
+termination_by BC.Statement.fallbackRank fallback
+decreasing_by statement_rank_decreasing
 end
 
 theorem renamedCheckingBodyMap
@@ -513,6 +517,9 @@ theorem checking_statement_fixed (ρ : SymbolId → SymbolId) (s : BC.Statement)
   | «match» p bs =>
       simp only [statementWithSymbols, checking_constructorBranches_fixed ρ bs h]
   | loop b => simp only [statementWithSymbols, checking_block_fixed ρ b h]
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
 
 theorem checking_block_fixed (ρ : SymbolId → SymbolId) (b : BC.Block)
     (h : ∀ a ∈ blockSymbols b, ρ a = a) : blockWithSymbols ρ b = b := by
@@ -522,37 +529,46 @@ theorem checking_block_fixed (ρ : SymbolId → SymbolId) (b : BC.Block)
       have hs := checking_statement_fixed ρ s (fun a ha => h a (Finset.mem_union_left _ ha))
       have hb := checking_block_fixed ρ b (fun a ha => h a (Finset.mem_union_right _ ha))
       simp only [blockWithSymbols, hs, hb]
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
 
 private theorem checking_literalBranches_fixed (ρ : SymbolId → SymbolId)
-    (bs : List (BC.Literal.Val × BC.Block))
+    (bs : BC.PartialMap BC.Literal.Val BC.Block)
     (h : ∀ a ∈ literalBranchSymbols bs, ρ a = a) : literalBranchesWithSymbols ρ bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons br bs =>
-      rcases br with ⟨lv, b⟩
-      have hb := checking_block_fixed ρ b (fun a ha => h a (Finset.mem_union_left _ ha))
-      have hs := checking_literalBranches_fixed ρ bs
-        (fun a ha => h a (Finset.mem_union_right _ ha))
-      simp only [literalBranchesWithSymbols, hb, hs]
+  | mk dom get =>
+      rw [literalBranchSymbols] at h
+      rw [literalBranchesWithSymbols]
+      congr
+      funext k hk
+      exact checking_block_fixed ρ (get k hk)
+        (fun a ha => h a (Finset.mem_sup.mpr ⟨⟨k, hk⟩, Finset.mem_attach _ _, ha⟩))
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem checking_constructorBranches_fixed (ρ : SymbolId → SymbolId)
-    (bs : List (Nat × BC.Block))
+    (bs : BC.PartialMap Nat BC.Block)
     (h : ∀ a ∈ constructorBranchSymbols bs, ρ a = a) :
     constructorBranchesWithSymbols ρ bs = bs := by
   cases bs with
-  | nil => rfl
-  | cons br bs =>
-      rcases br with ⟨n, b⟩
-      have hb := checking_block_fixed ρ b (fun a ha => h a (Finset.mem_union_left _ ha))
-      have hs := checking_constructorBranches_fixed ρ bs
-        (fun a ha => h a (Finset.mem_union_right _ ha))
-      simp only [constructorBranchesWithSymbols, hb, hs]
+  | mk dom get =>
+      rw [constructorBranchSymbols] at h
+      rw [constructorBranchesWithSymbols]
+      congr
+      funext k hk
+      exact checking_block_fixed ρ (get k hk)
+        (fun a ha => h a (Finset.mem_sup.mpr ⟨⟨k, hk⟩, Finset.mem_attach _ _, ha⟩))
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
 
 private theorem checking_fallback_fixed (ρ : SymbolId → SymbolId) (b : Option BC.Block)
     (h : ∀ a ∈ fallbackSymbols b, ρ a = a) : fallbackWithSymbols ρ b = b := by
   cases b with
   | none => rfl
   | some b => simp only [fallbackWithSymbols, checking_block_fixed ρ b h]
+termination_by BC.Statement.fallbackRank b
+decreasing_by statement_rank_decreasing
 end
 
 end BorrowCheck.LLBCA.Call
