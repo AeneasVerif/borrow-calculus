@@ -15,8 +15,8 @@ def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
 @[rules "LLBCα overwritable-value rules", "Overwritable",
   typst "poverwritable" [true, true] false]
 inductive Overwritable : Env → Value → Prop where
-  | lit : ∀ {Ω : Env} {v : Value} {lv : Literal},
-      v = .lit lv → Overwritable Ω v
+  | lit : ∀ {Ω : Env} {v : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
+      v = .lit q lv → Overwritable Ω v
   | var : ∀ {Ω : Env} {v v₀ : Value} {a : String},
       v = .var a v₀ → Overwritable Ω v₀ → Overwritable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
@@ -77,6 +77,10 @@ inductive Overwritable : Env → Value → Prop where
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       Ω.NoSharedBorrowFor ℓ → Overwritable Ω v₀ → Overwritable Ω v
+  | ifThenElse : ∀ {Ω : Env} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Overwritable Ω v →
+      Overwritable Ω source
 
 attribute [docRule "Literal"] Overwritable.lit
 attribute [docRule "Var"] Overwritable.var
@@ -99,6 +103,7 @@ attribute [docRule "Bottom-Some"] Overwritable.botSome
 attribute [docRule "VirtualMutableLoan"] Overwritable.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Overwritable.fakeMutLoan
 attribute [docRule "SharedLoan"] Overwritable.shrLoan
+attribute [docRule "IfThenElse"] Overwritable.ifThenElse
 
 end BorrowCheck.LLBCA
 

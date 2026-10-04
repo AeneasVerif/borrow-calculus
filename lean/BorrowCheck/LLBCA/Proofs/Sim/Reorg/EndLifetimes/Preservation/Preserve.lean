@@ -29,7 +29,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     TyVarForget Δ name := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | var htarget hconstraint =>
       injection htarget with hname _
       subst hname
@@ -56,7 +56,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ i (hi : i < vs.length), Forgettable D Δ Γ Α inside vs[i] := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | tuple htarget hcomponents =>
       injection htarget with hvs
       subst hvs
@@ -85,7 +85,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ ∅ true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | mutBorrow htarget hsub hinner =>
       injection htarget with _ _ hβ hp hv
       subst hβ
@@ -115,7 +115,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_p τ_c) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | deadMutBorrow htarget hbc =>
       injection htarget with hβ hp hc _
       subst hβ
@@ -146,7 +146,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       BC.Forgettable D Δ.toBC Γ Α true τ_c := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | cyclicMutBorrow htarget hsub hbc =>
       injection htarget with _ hβ hp hc _
       subst hβ
@@ -178,7 +178,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
       injection htarget with _ hβ hv hf hs
       subst hβ
@@ -208,7 +208,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (inside = true ∨ BC.LftDead Γ β) ∧ Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | fakeMutLoan htarget hallow hinner =>
       injection htarget with hβ hv
       subst hβ
@@ -239,7 +239,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Forgettable D Δ Γ Α inside v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | shrLoan htarget hallow hinner =>
       injection htarget with hvis _ hβ hv
       subst hvis
@@ -268,7 +268,7 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Forgettable D Δ Γ Α true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | box htarget hinner =>
       injection htarget with hv
       subst hv
@@ -305,7 +305,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields =>
       injection htarget with hT hn hc hαs hτs hvs
       subst hT
@@ -330,6 +330,20 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
   | bot htarget => simp at htarget
+
+private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
+    (h : Forgettable D Δ Γ Α inside (.ifThenElse s b v τ)) :
+    Forgettable D Δ Γ Α inside v ∧ BC.Forgettable D Δ.toBC Γ Α inside τ := by
+  cases h with
+  | ifThenElse hv hc ht =>
+      cases hv
+      exact ⟨hc, ht⟩
+  | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
+  | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+  | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | box hv | adt hv | bot hv => cases hv
 
 /-- Side condition of `Value.EndWritePreserves.forgettable`: the write position
     carries the well-formedness index `Α`, while the forgettability obligation
@@ -491,6 +505,9 @@ theorem Value.Frozen.write
     (hnew : old.Frozen Γ → new.Frozen Γ) :
     target.Frozen Γ := by
   induction hwrite generalizing old with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      exact ⟨ih hsource.1 (hread.after_child rfl) hnew, hsource.2⟩
   | resLoan hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1,
@@ -672,6 +689,31 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   revert hsourceWf hsourceEndable hread hnewWf hnewForget
     hnewEndable hnewFrozen hnewSubtype
   induction hwrite generalizing old hidden Α allowDead with
+  | @ifThenElse source new target current out s b τ P Q hs hp ht hw ih =>
+      intro hwf hend hr hnw hnf hne hnfr hns
+      subst hs; subst hp; subst ht
+      have hread := hr.after_child (show Value.childAt _ .ifThenElse = some current from rfl)
+      have hnfr' := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
+      simp only [Value.Endable] at hend
+      have hpres := ih hwf.1 (fun h => (hend h).1) hread hnw hnf hne hnfr' hns
+      have hcompat := (hpres.subtype.toCompat hD hpres.wellFormed.toBC).trans hwf.2.2
+      refine ⟨⟨hpres.wellFormed, hwf.2.1, hcompat⟩, ?_, ?_, ?_⟩
+      · intro h
+        simp only [Value.Endable]
+        exact ⟨hpres.endable h, (hend h).2⟩
+      · cases b with
+        | false =>
+            simpa only [Value.toBC, Bool.false_eq_true, if_false] using BC.Subtype.ifThenElse
+              (D := D) (Δ := Δ.toBC) (Γ := Γ.killSet Alpha) (Α := Α)
+              (s := s) rfl rfl (.refl rfl) hpres.subtype
+        | true =>
+            simpa only [Value.toBC, if_true] using BC.Subtype.ifThenElse
+              (D := D) (Δ := Δ.toBC) (Γ := Γ.killSet Alpha) (Α := Α)
+              (s := s) rfl rfl hpres.subtype (.refl rfl)
+      · intro Α' inside hside hf
+        obtain ⟨hc, ht⟩ := hf.ifThenElse_inv
+        exact .ifThenElse rfl
+          (hpres.forgettable (hside.descend (fun h => h.1)) hc) ht
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
       intro hwf hend hr hnw hnf hne hnfr hns
       subst hs; subst hp; subst ht
@@ -1610,7 +1652,7 @@ theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : 
       | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-      | box | adt | bot => simp only [Value.childAt, reduceCtorEq] at hchild
+      | box | adt | bot | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hchild
 
 theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
@@ -1704,7 +1746,7 @@ private theorem Read.virtualMutLoan_inner
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Read.fakeMutLoan_inner
     {α : Option Lifetime} {v : Value}
@@ -1730,7 +1772,7 @@ private theorem Read.fakeMutLoan_inner
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1759,7 +1801,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
-        | field i => simp [Value.childAt] at hchild)
+        | field i | ifThenElse => simp [Value.childAt] at hchild)
       (by
         intro e' u hchild
         cases e' with
@@ -1768,7 +1810,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hchild
         | cycle => simp [Value.childAt] at hchild
-        | field i => simp [Value.childAt] at hchild)
+        | field i | ifThenElse => simp [Value.childAt] at hchild)
       rfl rfl trivial trivial hlinks.cyclicLinks
   }
   · constructor
@@ -2277,7 +2319,7 @@ private theorem Read.deadMutBorrow_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -2370,6 +2412,7 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 decreasing_by
   all_goals
@@ -2414,7 +2457,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -2423,7 +2466,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -2432,6 +2475,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
   · exact h.deadMutBorrow_sharedView α τ_p τ_c
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -3486,6 +3530,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | deadShrBorrow => simp [Value.loanKindIdx] at h
   | box => simp [Value.loanKindIdx] at h
   | bot => simp [Value.loanKindIdx] at h
+  | ifThenElse => simp [Value.loanKindIdx] at h
 
 private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
@@ -3716,6 +3761,18 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   revert hread
   induction hwrite generalizing old Α with
+  | @ifThenElse source new target current out s b τ P Q hs hp ht hi ih =>
+      intro hr
+      subst hs; subst hp; subst ht
+      have hsub : BC.Subtype D Δ.toBC Γ Α out.toBC current.toBC :=
+        ih hback (hr.after_child rfl)
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+            BC.Subtype.ifThenElse (s := s) (Α := Α) rfl rfl (.refl rfl) hsub
+      | true =>
+          simpa only [Value.toBC, if_true] using
+            BC.Subtype.ifThenElse (s := s) (Α := Α) rfl rfl hsub (.refl rfl)
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hi ih =>
       intro hr
       subst hs; subst hp; subst ht
@@ -3881,6 +3938,14 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
     (hwrite : Write w P new out) (hnp : ¬ (P <+: R)) :
     Value.alphaAt Α out R = Value.alphaAt Α w R := by
   induction hwrite generalizing Α R with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      cases R with
+      | nil => rfl
+      | cons f R =>
+          cases f with
+          | ifThenElse => exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
+          | var | deref | loan | cycle | bot | field => rfl
   | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
   | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
       subst hv; subst hp; subst ho
@@ -3889,7 +3954,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
       | cons f R =>
           cases f with
           | loan => exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
-          | var | deref | cycle | bot | field => rfl
+          | var | deref | cycle | bot | field | ifThenElse => rfl
   | base hP _ =>
       subst hP
       exact absurd List.nil_prefix hnp
@@ -3907,7 +3972,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | derefBox hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3922,7 +3987,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | derefMutBorrow hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3937,7 +4002,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | loan => rfl
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | deadMutBorrow hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3952,7 +4017,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | bot =>
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | deadShrBorrow hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3967,7 +4032,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | bot =>
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | cyclicMutBorrow hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3982,7 +4047,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | bot => rfl
           | cycle =>
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | virtualMutLoan hv hP hout _ ih =>
       subst hv
       subst hP
@@ -3997,7 +4062,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | fakeMutLoan hv hP hout _ ih =>
       subst hv
       subst hP
@@ -4012,7 +4077,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | bot hv hP hout _ ih =>
       subst hv
       subst hP
@@ -4027,7 +4092,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | bot =>
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | shrLoan hv hP hout _ ih =>
       subst hv
       subst hP
@@ -4042,7 +4107,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
               exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
           | bot => rfl
           | cycle => rfl
-          | field _ => rfl
+          | field _ | ifThenElse => rfl
   | @fieldTuple _ _ _ vi vi' vs i _ _ hv hlookup hP hout _ ih =>
       subst hv
       subst hP
@@ -4056,6 +4121,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | loan => rfl
           | bot => rfl
           | cycle => rfl
+          | ifThenElse => rfl
           | field j =>
               by_cases hji : j = i
               · subst hji
@@ -4081,6 +4147,7 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
           | loan => rfl
           | bot => rfl
           | cycle => rfl
+          | ifThenElse => rfl
           | field j =>
               by_cases hji : j = i
               · subst hji

@@ -9,6 +9,24 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem Literal.toBC_compat (D : BC.DeclCtx) (lv : Literal) :
+    BC.Compat D (.lit lv.toBC) (.lit (.val lv.lit)) := by
+  obtain ⟨transparent, lit⟩ := lv
+  cases transparent with
+  | false => exact (BC.Compat.literalValue rfl rfl).symm
+  | true => exact .refl rfl
+
+theorem Value.literal_toBC_compat (D : BC.DeclCtx)
+    (q : Option (SymbolId × Bool)) (lv : Literal) :
+    BC.Compat D (Value.lit q lv).toBC (.lit (.val lv.lit)) := by
+  cases q with
+  | none => simpa only [Value.toBC] using lv.toBC_compat D
+  | some tag =>
+      obtain ⟨s, vis⟩ := tag
+      cases vis with
+      | false => simpa only [Value.toBC] using lv.toBC_compat D
+      | true => exact .symbolic (s := s) (by simp only [Value.toBC]) (lv.toBC_compat D)
+
 /-- Every raw ADT converts to a BC value whose `Shape` is
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
@@ -115,10 +133,30 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     v.toBC.shape = τ.shape := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
+  | lit hv hτ hs =>
       intro hwf
       subst_vars
-      simp only [Value.toBC]
+      rename_i Γ₀ transparent lit τ_lit
+      exact (Value.literal_toBC_compat D none ⟨transparent, lit⟩).toShape.trans hs.toShape
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      rename_i Γ s vis lv τlit
+      cases vis with
+      | false =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+      | true =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+  | ifThenElseTrue hv hτ hi ht hw ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
+  | ifThenElseFalse hv hτ ht hw hi ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
   | var hv hτ hcontains =>
       intro hwf
       subst_vars
@@ -399,10 +437,30 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
     BC.Value.WellFormed D Δ.toBC τ := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
-      intro _
+  | lit hv hτ hs =>
+      intro hwf
       subst_vars
-      simp [BC.Literal.Val.toType]
+      simp only [BC.Value.WellFormed]
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      simp only [BC.Value.WellFormed]
+  | ifThenElseTrue hv hτ hi ht halternative ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have hshape := (hi.toBC_shape hwf.1).symm.trans
+        (hwf.2.2.toShape.trans ht.toShape)
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape hactual halternative hshape, hactual, halternative⟩
+  | ifThenElseFalse hv hτ ht halternative hi ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have hshape := ht.toShape.symm.trans
+        (hwf.2.2.toShape.symm.trans (hi.toBC_shape hwf.1))
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape halternative hactual hshape, halternative, hactual⟩
   | var hv hτ hcontains =>
       intro _
       subst_vars

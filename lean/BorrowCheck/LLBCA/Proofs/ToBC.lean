@@ -20,9 +20,14 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
 /-- Case analysis of a total functional equality. Every function equation is
     covered, including folded values with no lifetime list and constructors with
     a present lifetime list. The folded case uses `[]` for an absent list.
+    Untagged, hidden-tagged, and visible-tagged literals retain their exact metadata.
     Recursive images are equalities, not derivations of a separate conversion relation. -/
 theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
-    (lit : ∀ {lv}, v = .lit lv → τ = lv.toType → P)
+    (litUntagged : ∀ {lv}, v = .lit none lv → τ = .lit lv.toBC → P)
+    (litHidden : ∀ {s lv},
+      v = .lit (some (s, false)) lv → τ = .lit lv.toBC → P)
+    (litVisible : ∀ {s lv},
+      v = .lit (some (s, true)) lv → τ = .symbolic s lv.toBC → P)
     (var : ∀ {name inner}, v = .var name inner → τ = .var name → P)
     (tuple : ∀ {vs : List Value} {τs : List BC.Value},
       v = .tuple vs → τ = .tuple τs → (hlen : vs.length = τs.length) →
@@ -96,10 +101,23 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (box : ∀ {inner τ_inner},
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
-      v = .bot inner τ_inner → τ = .bot τ_inner → P) :
+      v = .bot inner τ_inner → τ = .bot τ_inner → P)
+    (ifThenElseTrue : ∀ {s inner τ_inner τ_other},
+      v = .ifThenElse s true inner τ_other → inner.toBC = τ_inner →
+      τ = .ifThenElse s τ_inner τ_other → P)
+    (ifThenElseFalse : ∀ {s inner τ_inner τ_other},
+      v = .ifThenElse s false inner τ_other → inner.toBC = τ_inner →
+      τ = .ifThenElse s τ_other τ_inner → P) :
     P := by
   cases v with
-  | lit lv => exact lit rfl (by simpa only [Value.toBC] using h.symm)
+  | lit s? lv =>
+      cases s? with
+      | none => exact litUntagged rfl (by simpa only [Value.toBC] using h.symm)
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false => exact litHidden rfl (by simpa only [Value.toBC] using h.symm)
+          | true => exact litVisible rfl (by simpa only [Value.toBC] using h.symm)
   | var name inner => exact var rfl (by simpa only [Value.toBC] using h.symm)
   | tuple vs =>
       apply tuple (τs := vs.map Value.toBC) rfl
@@ -167,6 +185,12 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           simpa only [Value.toBC] using h.symm
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
+  | ifThenElse s b inner τ_other =>
+      cases b with
+      | false =>
+          exact ifThenElseFalse rfl rfl (by simpa [Value.toBC] using h.symm)
+      | true =>
+          exact ifThenElseTrue rfl rfl (by simpa [Value.toBC] using h.symm)
 
 /-- Every element of a value list is structurally smaller than the list itself. -/
 theorem Values.getElem_sizeOf_lt (vs : List Value) (i : Nat)
@@ -228,23 +252,43 @@ private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
             exact hp)
           omega
 
+private theorem Literal.toBC_sizeOf_le (lv : Literal) :
+    sizeOf lv.toBC ≤ sizeOf lv := by
+  cases lv with
+  | mk transparent lit =>
+      cases transparent with
+      | false =>
+          cases lit with
+          | bool b => simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+          | u32 n =>
+              simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+              omega
+          | i32 n =>
+              simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+              omega
+      | true =>
+          simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Ty.val.sizeOf_spec]
+
 mutual
 /-- Structural size bound for total conversion. -/
 theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   cases v with
-  | lit lv =>
-      cases lv with
-      | bool b =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
-      | u32 n =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
+  | lit s? lv =>
+      have h := Literal.toBC_sizeOf_le lv
+      cases s? with
+      | none =>
+          simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
           omega
-      | i32 n =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
-          omega
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.symbolic.sizeOf_spec,
+                Option.some.sizeOf_spec, Prod.mk.sizeOf_spec]
+              omega
   | var name inner =>
       simp only [Value.toBC, Value.var.sizeOf_spec, BC.Value.var.sizeOf_spec]
       omega
@@ -378,6 +422,15 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
       omega
+  | ifThenElse s b inner τ_other =>
+      have h := Value.toBC_sizeOf_le inner
+      cases b with
+      | false =>
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          omega
+      | true =>
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          omega
 termination_by sizeOf v
 
 theorem Values.toBC_sizeOf_le (vs : List Value) :

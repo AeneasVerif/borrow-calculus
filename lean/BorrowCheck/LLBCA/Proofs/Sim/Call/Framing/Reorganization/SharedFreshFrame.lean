@@ -16,6 +16,9 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   generalize hk : Capa.noShrDeref = k at h
   induction h with
   | base hp hv => rfl
+  | ifThenElse hs h ih =>
+      subst_vars
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) rfl
   | derefBox hs hp h ih =>
       subst_vars
       exact ih (hr.append (.derefBox rfl rfl (.base rfl rfl))) rfl

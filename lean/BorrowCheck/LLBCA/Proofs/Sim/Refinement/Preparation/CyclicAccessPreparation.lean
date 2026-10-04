@@ -18,6 +18,7 @@ theorem PlaceEval.cml_step
       PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut
         (.adt T n cons αs τs values) π := by
   cases hp with
+  | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | cyclicMutLoan he hb hp => cases he; exact ⟨_, _, _, _, _, hb, hp⟩
   | base hP hout => cases hout

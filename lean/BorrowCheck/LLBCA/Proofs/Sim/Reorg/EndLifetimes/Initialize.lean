@@ -81,6 +81,9 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       crbToCrl := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
+      symbolicAgreement := h.symbolicAgreement
+      symbolicConditionalAgreement := h.symbolicConditionalAgreement
+      conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset hDeadBack
@@ -175,6 +178,10 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
     | bot => simp only [BC.Value.AllFrozen]
+    | symbolic => simp only [BC.Value.AllFrozen]
+    | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨ih₀ hτ.1, ih₁ hτ.2⟩
   have hfrozenCtx :
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
     constructor

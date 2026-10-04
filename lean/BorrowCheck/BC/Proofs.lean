@@ -23,6 +23,7 @@ public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.Frozen
+public import BorrowCheck.BC.Proofs.Symbols
 
 @[expose] public section
 

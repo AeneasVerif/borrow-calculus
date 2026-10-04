@@ -2,13 +2,19 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Copy
 public import BorrowCheck.LLBC.Proofs.Sim.Moveable
+public import BorrowCheck.LLBC.Proofs.Sim.WeakValues
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
+import all BorrowCheck.LLBC.Proofs.Sim.Layout
+import all BorrowCheck.LLBC.Proofs.Sim.Moveable
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+open private literal_layout_compat from BorrowCheck.LLBC.Proofs.Sim.Layout
+open private wrapperSafe from BorrowCheck.LLBC.Proofs.Sim.Moveable
 
 /-- Missing constructor lifetime metadata uses the declaration's empty layout
 vector. The undeclared fallback is excluded by `OperandPreservation.Declared`. -/
@@ -18,7 +24,8 @@ def Value.operandLifetimes (D : BC.DeclCtx) (T : String)
 
 /-- A proof-only layout expression, not a choice of an erased runtime value. -/
 def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
-  | .lit lv => lv.toType
+  | .lit _ lv => lv.lit.toType
+  | .ifThenElse _ _ v _ => v.operandLayout D Δ
   | .var _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v => v.operandLayout D Δ
   | .tuple vs => .tuple (vs.map (Value.operandLayout D Δ))
@@ -46,6 +53,7 @@ termination_by v => sizeOf v
 namespace OperandPreservation
 
 private def bcAdtArity (D : BC.DeclCtx) : BC.Value → Option (String × Nat)
+  | .ifThenElse _ left _ => bcAdtArity D left
   | .adt T αs _ => some (T, αs.length)
   | .cons T _ _ _ => (D.types T).map (fun Td => (T, Td.lifetimes.length))
   | .mutLoan _ v | .shrLoan _ v | .bot v => bcAdtArity D v
@@ -55,6 +63,10 @@ private def bcAdtArity (D : BC.DeclCtx) : BC.Value → Option (String × Nat)
 private theorem bcAdtArity_compat {D : BC.DeclCtx} {v w : BC.Value}
     (h : BC.Compat D v w) : bcAdtArity D v = bcAdtArity D w := by
   induction h with
+  | literalValue hv hw =>
+      simp only [hv, hw, BC.Literal.Val.toType, bcAdtArity]
+  | symbolic hv hi ih => simpa only [hv, bcAdtArity] using ih
+  | ifThenElse hv hl hr ihl ihr => simpa only [hv, bcAdtArity] using ihl
   | refl he => rw [he]
   | symm h ih => exact ih.symm
   | trans h₁ h₂ ih₁ ih₂ => exact ih₁.trans ih₂
@@ -112,6 +124,10 @@ mutual
 theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     (hd : Declared D v) (he : ToLLBC D Δ v w) : w.Compatible D (v.operandLayout D Δ) := by
   cases v with
+  | ifThenElse s b child other =>
+      simp only [Value.operandLayout]
+      exact layout_of_related (hd.read (.ifThenElse rfl rfl (.base rfl rfl)))
+        (ToLLBC.cases_iff.mp he)
   | resBorrow ℓ α₀ α τ ts β₀ β tf | cyclicResBorrow ℓ β₀ β tf τ ts =>
       obtain ⟨τ_l, rfl, hc⟩ := ToLLBC.cases_iff.mp he
       simp only [Value.operandLayout]
@@ -129,10 +145,10 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       simp only [Value.operandLayout]
       exact layout_of_related (hd.read (.activatedResLoan rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
-  | lit lv =>
+  | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
-      refine ⟨lv.toType, ?_, .refl ?_⟩
+      refine ⟨lv.lit.toType, ?_, .refl ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
       · simp [Value.operandLayout]
   | var a v =>
@@ -417,6 +433,21 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P old) (ht : LayoutTree D Δ v)
     (hc : BC.Compat D old.toBC new.toBC) : BC.Compat D v.toBC out.toBC := by
   induction hw generalizing old with
+  | @ifThenElse v new out child child' s b other P Q hv hp hout hw ih =>
+      subst hv; subst hp; subst hout
+      have hi := ih (hr.after_child rfl) (ht.read (.ifThenElse rfl rfl (.base rfl rfl))) hc
+      have hb := ht.root.bcWf
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false] at hb ⊢
+          obtain ⟨hcomp, ho, hv⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hb
+          exact (BC.Compat.ifThenElse rfl (.refl rfl) hcomp.symm).trans
+            (BC.Compat.ifThenElse rfl (.refl rfl) (hi.symm.trans hcomp.symm)).symm
+      | true =>
+          simp only [Value.toBC, if_true] at hb ⊢
+          obtain ⟨hcomp, hv, ho⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hb
+          exact (BC.Compat.ifThenElse rfl hi (hcomp.symm.trans hi)).trans
+            (BC.Compat.ifThenElse rfl (.refl rfl) (hcomp.symm.trans hi)).symm
   | base hP hout =>
       subst hP; subst hout
       have he := hr.det (.base rfl rfl)
@@ -522,6 +553,9 @@ theorem write_operandLayout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P old) (hc : BC.Compat D (old.operandLayout D Δ) (new.operandLayout D Δ)) :
     BC.Compat D (v.operandLayout D Δ) (out.operandLayout D Δ) := by
   induction hw generalizing old with
+  | ifThenElse hv hp hout hw ih =>
+      subst hv; subst hp; subst hout
+      simpa only [Value.operandLayout] using ih (hr.after_child rfl) hc
   | base hP hout =>
       subst hP; subst hout
       have he := hr.det (.base rfl rfl)
@@ -594,6 +628,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
       out = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f := by
     intros res vis ℓ α₀ α p c β₀ β f ts heq
     cases hw with
+    | ifThenElse hv hp hout hw => subst hout; cases heq
     | base hP hout => subst hout; exact hn.reservedCopyView heq
     | resLoan hv hP hout hw =>
         subst hv
@@ -614,6 +649,7 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     hl.symm.trans (ht.root.aligned.trans hs), ?_, hreserved⟩
   intro ℓ Q α₀ τ₀ α τ heq
   cases hw with
+  | ifThenElse hv hp hout hw => subst hout; cases heq
   | base hP hout => subst hout; exact hn.copyView heq
   | var hv hP hout hw => subst hout; cases heq
   | derefBox hv hP hout hw => subst hout; cases heq
@@ -685,15 +721,39 @@ theorem LayoutTree.of_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   cases hg
 
 theorem LayoutTree.lit {D : BC.DeclCtx} {Δ : TyVarCtx} (lv : Literal) :
-    LayoutTree D Δ (.lit lv) := by
+    LayoutTree D Δ (.lit none lv) := by
   apply LayoutTree.of_leaf
-  · refine ⟨?_, .refl ?_, ?_, by intros; contradiction⟩
-    · simp [Value.toBC, BC.Literal.Val.toType]
-    · simp [Value.operandLayout, Value.toBC, BC.Literal.Val.toType, BC.Value.subst]
+  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+    · simp [Value.toBC]
+    · simpa only [Value.operandLayout, Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
     · intro ℓ P α₀ τ₀ α τ he
       cases he
   · intro e
     simp [Value.childAt]
+
+theorem LayoutTree.taggedLit {D : BC.DeclCtx} {Δ : TyVarCtx}
+    (q : Option (SymbolId × Bool)) (lv : Literal) :
+    LayoutTree D Δ (.lit q lv) := by
+  cases q with
+  | none => exact LayoutTree.lit lv
+  | some tag =>
+      obtain ⟨s, vis⟩ := tag
+      apply LayoutTree.of_leaf
+      · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+        · cases vis with
+          | false => simp [Value.toBC]
+          | true => simp [Value.toBC]
+        · cases vis with
+          | false =>
+              simpa only [Value.operandLayout, Value.toBC, BC.Value.subst] using
+                literal_layout_compat (D := D) lv
+          | true =>
+              simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
+              exact (BC.Compat.symbolic rfl (literal_layout_compat lv).symm).symm
+        · intro ℓ P α₀ τ₀ α τ he
+          cases he
+      · intro e
+        simp [Value.childAt]
 
 theorem LayoutTree.bot {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Value}
     (hw : τ.WellFormed D Δ.toBC) : LayoutTree D Δ (.bot none τ) := by
@@ -739,6 +799,7 @@ theorem LayoutTree.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
       cases he
   · intro e u hg
     cases e with
+    | ifThenElse => cases hg
     | deref => simp [Value.childAt] at hg
     | loan => simp [Value.childAt] at hg
     | bot => simp [Value.childAt] at hg
@@ -762,6 +823,7 @@ theorem LayoutTree.var {D : BC.DeclCtx} {Δ : TyVarCtx} {a : String} {v v' : Val
       cases he
   · intro e u hg
     cases e with
+    | ifThenElse => cases hg
     | deref => simp [Value.childAt] at hg
     | loan => simp [Value.childAt] at hg
     | bot => simp [Value.childAt] at hg
@@ -783,40 +845,104 @@ private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ws', hcs, hes⟩ := ih
       exact ⟨w' :: ws', .cons hc hcs, .cons he hes⟩
 
+/-- Copy preservation needs the source's raw local consistency as well as its
+    instantiated layout certificate; conditional alternatives use both. -/
 theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v') :
-    LayoutTree D Δ v →
+    LayoutTree D Δ v → v.WeakWellFormed D Δ →
     LayoutTree D Δ v' ∧ BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ) ∧
       ∀ {w}, ToLLBC D Δ v w → ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   induction hc with
-  | activatedResBorrowSkip hv hc ih =>
-      intro ht
+  | @ifThenElse source target child child' s b other other'
+      hv hv' hc hcompat hvalid ih =>
+      intro ht hw
+      subst hv; subst hv'
+      have hread : Read (.ifThenElse s b child other) [.ifThenElse] child :=
+        .ifThenElse rfl rfl (.base rfl rfl)
+      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read hread) (hw.read hread)
+      have hcopy : Copy D Δ Γ (.ifThenElse s b child other)
+          (.ifThenElse s b child' other') :=
+        .ifThenElse rfl rfl hc hcompat hvalid
+      obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
+      have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hbc
+      have hlayout : BC.Compat D
+          ((Value.ifThenElse s b child other).operandLayout D Δ)
+          ((Value.ifThenElse s b child' other').operandLayout D Δ) := by
+        simpa only [Value.operandLayout] using hl
+      refine ⟨LayoutTree.of_children ?_ ?_, hlayout, ?_⟩
+      · refine ⟨hw'.toBC, hlayout.symm.trans (ht.root.aligned.trans hsubst), ?_, ?_⟩
+        · intro ℓ P α₀ τ₀ α τ he
+          cases he
+        · intro res vis ℓ α₀ α p c β₀ β f ts he
+          cases he
+      · intro e u he
+        cases e with
+        | ifThenElse =>
+            cases he
+            exact ht'
+        | var | deref | loan | cycle | bot | field => cases he
+      · intro w he
+        obtain ⟨w', hc', he'⟩ := htransfer (ToLLBC.cases_iff.mp he)
+        exact ⟨w', hc', .ifThenElse rfl he'⟩
+  | literalValue hv hv' =>
+      intro ht hw
+      subst hv; subst hv'
+      refine ⟨LayoutTree.taggedLit _ _, .refl (by simp only [Value.operandLayout]), ?_⟩
+      intro w he
+      rw [ToLLBC.cases_iff] at he
+      subst w
+      exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
+  | symbolicElim hv hv' hc ih =>
+      intro ht hw
+      subst hv; subst hv'
+      obtain ⟨ht', hl, htransfer⟩ := ih (LayoutTree.lit _) (by trivial)
+      refine ⟨ht', ?_, ?_⟩
+      · simpa only [Value.operandLayout] using hl
+      · intro w he
+        exact htransfer (.lit rfl (ToLLBC.cases_iff.mp he))
+  | ifThenElseSkip hv hc ih =>
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.ifThenElse rfl rfl (.base rfl rfl))) hw.1
+      refine ⟨ht', ?_, ?_⟩
+      · simpa only [Value.operandLayout] using hl
+      · intro w he
+        exact htransfer (ToLLBC.cases_iff.mp he)
+  | activatedResBorrowSkip hv hc ih =>
+      intro ht hw
+      subst hv
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+          (hw.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         exact htransfer (ToLLBC.cases_iff.mp he)
   | activatedResLoanSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+          (hw.read (.activatedResLoan rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         exact htransfer (ToLLBC.cases_iff.mp he)
   | lit hv hv' =>
-      intro ht
+      intro ht hw
       subst hv; subst hv'
-      refine ⟨LayoutTree.lit _, .refl rfl, ?_⟩
+      refine ⟨ht, .refl rfl, ?_⟩
       intro w he
       rw [ToLLBC.cases_iff] at he
       subst w
       exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
   | var hv hv' hcopy hc ih =>
-      intro ht
+      intro ht hw
       subst hv; subst hv'
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.var rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.var rfl rfl (.base rfl rfl)))
+          (hw.read (.var rfl rfl (.base rfl rfl)))
       refine ⟨ht.var ht' hl, ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
@@ -824,7 +950,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨w', hc', he'⟩ := htransfer he
         exact ⟨w', hc', .var rfl he'⟩
   | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle =>
-      intro ht
+      intro ht hw
       subst hv; subst hv'
       obtain ⟨hw₀, hcurrent⟩ := ht.root.copyView rfl
       have hnew := hsub.toCompat hD hw₀
@@ -841,7 +967,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact ⟨.shrBorrow ℓ P τ_w, .shrBorrow rfl rfl (.refl rfl),
           .shrBorrow rfl (hs.symm.trans hAnn) rfl⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
-      intro ht
+      intro ht hw
       subst hv; subst hv'
       have hi : ∀ i (h : i < vs.length),
           LayoutTree D Δ vs'[i] ∧
@@ -849,7 +975,9 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           ∀ {w}, ToLLBC D Δ vs[i] w →
             ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ vs'[i] w' := by
         intro i h
-        exact ih i h (ht.read (.fieldTuple rfl (List.getElem?_eq_getElem h) rfl (.base rfl rfl)))
+        have hr : Read (.tuple vs) [.field i] vs[i] :=
+          .fieldTuple rfl (List.getElem?_eq_getElem h) rfl (.base rfl rfl)
+        exact ih i h (ht.read hr) (hw.read hr)
       have htrees : ∀ v' ∈ vs', LayoutTree D Δ v' := by
         intro v' hm
         obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hm
@@ -876,9 +1004,11 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · rw [ToLLBC.cases_iff]
           exact ⟨ws', rfl, hrels⟩
   | shrLoan hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.shrLoan rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.shrLoan rfl rfl (.base rfl rfl)))
+          (hw.read (.shrLoan rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
@@ -887,45 +1017,55 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨w', hc', he'⟩ := htransfer he
         exact ⟨w', .shrLoan rfl hc', he'⟩
   | virtualMutLoanSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+          (hw.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         rw [ToLLBC.cases_iff] at he
         exact htransfer he
   | fakeMutLoanSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
+          (hw.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         rw [ToLLBC.cases_iff] at he
         exact htransfer he
   | deadMutBorrowSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.deadMutBorrow rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.deadMutBorrow rfl rfl (.base rfl rfl)))
+          (hw.read (.deadMutBorrow rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         rw [ToLLBC.cases_iff] at he
         exact htransfer he
   | deadShrBorrowSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.deadShrBorrow rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.deadShrBorrow rfl rfl (.base rfl rfl)))
+          (hw.read (.deadShrBorrow rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
         rw [ToLLBC.cases_iff] at he
         exact htransfer he
   | botSkip hv hc ih =>
-      intro ht
+      intro ht hw
       subst hv
-      obtain ⟨ht', hl, htransfer⟩ := ih (ht.read (.bot rfl rfl (.base rfl rfl)))
+      obtain ⟨ht', hl, htransfer⟩ :=
+        ih (ht.read (.bot rfl rfl (.base rfl rfl)))
+          (hw.read (.bot rfl rfl (.base rfl rfl)))
       refine ⟨ht', ?_, ?_⟩
       · simpa only [Value.operandLayout] using hl
       · intro w he
@@ -1077,6 +1217,7 @@ theorem relocated_cmb {Ω Ω' : Env} {π ρ : Path} {v body : Value} {τ : BC.Va
         apply consAnon_envRead_succ.mpr
         simpa only [List.append_nil] using ho.read_append.mpr (Read.base (projs := []) rfl rfl)
       cases hi with
+      | ifThenElse hv => cases hv
       | base hP hout => exact (hne hP).elim
       | var hv => cases hv
       | derefBox hv => cases hv
@@ -1199,6 +1340,7 @@ theorem mutable_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · subst before
       exact h.crl hb₀
     · cases hi with
+      | ifThenElse hv hp ho hi => cases ho
       | cyclicResLoan he hp ho hi =>
           cases ho
           subst before
@@ -1281,6 +1423,73 @@ theorem mutable_cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨σ, he, hs⟩ := copied_loan_tail hv hr rfl
     exact h.crl hs
 
+private theorem owners_none_of_children {v : Value}
+    (hh : v.loanId = none ∧ v.mutBorrowId = none)
+    (hc : ∀ {e u}, v.childAt e = some u →
+      ∀ {Q w}, Read u Q w → w.loanId = none ∧ w.mutBorrowId = none) :
+    ∀ {P w}, Read v P w → w.loanId = none ∧ w.mutBorrowId = none := by
+  intro P w hr
+  cases P with
+  | nil =>
+      cases hr.det (.base rfl rfl)
+      exact hh
+  | cons e P =>
+      obtain ⟨u, hg, hi⟩ := Read.cons_iff.mp hr
+      exact hc hg hi
+
+private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    OperandSafety.Mutable D Δ Γ v' ∧
+      (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
+  induction h with
+  | lit hv ht | literalValue hv ht | shrBorrow hv ht =>
+      subst ht
+      refine ⟨by simp [OperandSafety.Mutable, wrapperSafe], owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      intro e u he
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => cases he
+  | var hv ht hcopy hc ih =>
+      subst ht
+      refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      · rw [OperandSafety.Mutable.eq_def]
+        refine ⟨?_, trivial⟩
+        simpa only [OperandSafety.WrapperSafe, wrapperSafe] using ih.1.wrapper
+      · intro e u he
+        cases e with
+        | var => cases he; exact ih.2
+        | deref | loan | cycle | bot | field | ifThenElse => cases he
+  | ifThenElse hv ht hc hcompat hvalid ih =>
+      subst ht
+      refine ⟨?_, owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      · rw [OperandSafety.Mutable.eq_def]
+        exact ⟨by simp only [wrapperSafe], ih.1⟩
+      · intro e u he
+        cases e with
+        | ifThenElse => cases he; exact ih.2
+        | var | deref | loan | cycle | bot | field => cases he
+  | @tuple v v' vs vs' hv ht hlen hc ih =>
+      subst ht
+      have hg : ∀ u ∈ vs', OperandSafety.Mutable D Δ Γ u ∧
+          (∀ {P w}, Read u P w → w.loanId = none ∧ w.mutBorrowId = none) := by
+        intro u hu
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+        exact ih i (by omega)
+      refine ⟨OperandSafety.Mutable.tuple (fun u hu => (hg u hu).1),
+        owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
+      intro e u he
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at he
+          exact (hg u (List.mem_of_getElem? he)).2
+      | var | deref | loan | cycle | bot | ifThenElse => cases he
+  | shrLoan hv hc ih | virtualMutLoanSkip hv hc ih | fakeMutLoanSkip hv hc ih
+  | deadMutBorrowSkip hv hc ih | deadShrBorrowSkip hv hc ih | botSkip hv hc ih
+  | activatedResBorrowSkip hv hc ih | activatedResLoanSkip hv hc ih
+  | ifThenElseSkip hv hc ih => exact ih
+  | symbolicElim hv ht hc ih =>
+      subst ht
+      exact ih
+
 structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
   declsWf : D.WellFormed
   layout : EnvLayout D Δ Ω
@@ -1292,7 +1501,7 @@ theorem Context.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
   ⟨h.declsWf, EnvLayout.of_wf h, OperandSafety.facts_of_wf h, OperandSafety.MutableEnv.of_wf h⟩
 
 theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit lv) Ω) := by
+    (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   have hcopy := OperandSafety.copied_lit lv
   refine ⟨h.declsWf, EnvLayout.cons h.layout (LayoutTree.lit lv), ?_, mutable_cons_copied h.mutable hcopy⟩
   apply facts_cons_copied h.runtime hcopy
@@ -1302,15 +1511,69 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
-    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
+    (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
+    (hw : v.WeakWellFormed D Δ) :
     Context D Δ Γ (Env.consAnon v' Ω) := by
-  have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (EnvLayout.read h.layout hr)).1
-  have hcopy := OperandSafety.copied_of_copy hc
-  refine ⟨h.declsWf, EnvLayout.cons h.layout ht, ?_, mutable_cons_copied h.mutable hcopy⟩
-  apply facts_cons_copied h.runtime hcopy
-  intro Q ℓ P α₀ τ₀ α τ hb
-  obtain ⟨R, β₀, σ₀, β, σ, hs⟩ := OperandSafety.copied_borrow_origin hc hb
-  exact ⟨π ++ R, P, β₀, σ₀, β, σ, hr.append hs⟩
+  have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (EnvLayout.read h.layout hr) hw).1
+  obtain ⟨hmutable, howners⟩ := copy_runtime_guards hc
+  have loanTail {ρ u ℓ} (hu : EnvRead (Env.consAnon v' Ω) ρ u)
+      (hi : u.loanId = some ℓ) :
+      ∃ σ, ρ = ⟨σ.pos + 1, σ.projs⟩ ∧ EnvRead Ω σ u := by
+    obtain ⟨i, P⟩ := ρ
+    cases i with
+    | zero =>
+        rw [(howners (consAnon_envRead_zero.mp hu)).1] at hi
+        cases hi
+    | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp hu⟩
+  have cmbTail {ρ ℓ β p c body}
+      (hu : EnvRead (Env.consAnon v' Ω) ρ (.cyclicMutBorrow ℓ β p c body)) :
+      ∃ σ, EnvRead Ω σ (.cyclicMutBorrow ℓ β p c body) := by
+    obtain ⟨i, P⟩ := ρ
+    cases i with
+    | zero =>
+        have hn := (howners (consAnon_envRead_zero.mp hu)).2
+        cases hn
+    | succ i => exact ⟨⟨i, P⟩, consAnon_envRead_succ.mp hu⟩
+  refine ⟨h.declsWf, EnvLayout.cons h.layout ht, ?_, ?_⟩
+  · apply OperandSafety.Facts.intro
+    · intro ρ ℓ β p c body hu
+      obtain ⟨σ, hs⟩ := cmbTail hu
+      exact h.runtime.cmb_safe hs
+    · intro ρ vis ℓ f ts hu hf
+      obtain ⟨σ, he, hs⟩ := loanTail hu rfl
+      obtain ⟨σ_b, β, p, c, body, hb, hm⟩ := h.runtime.cml_shape hs hf
+      exact ⟨⟨σ_b.pos + 1, σ_b.projs⟩, β, p, c, body, consAnon_envRead_succ.mpr hb, hm⟩
+    · intro ρ vis ℓ body hu ρ_b P α₀ τ₀ α τ hb
+      obtain ⟨σ_l, he, hs⟩ := loanTail hu rfl
+      obtain ⟨i, Q⟩ := ρ_b
+      cases i with
+      | zero =>
+          obtain ⟨R, β₀, σ₀, β, σ, hb₀⟩ :=
+            OperandSafety.copied_borrow_origin hc (consAnon_envRead_zero.mp hb)
+          exact h.runtime.no_sharedBorrow hs (hr.append hb₀)
+      | succ i => exact h.runtime.no_sharedBorrow hs (consAnon_envRead_succ.mp hb)
+    · intro ρ₀ ρ₁ ℓ u₀ u₁ hu₀ hu₁ hi₀ hi₁
+      obtain ⟨σ₀, he₀, hs₀⟩ := loanTail hu₀ hi₀
+      obtain ⟨σ₁, he₁, hs₁⟩ := loanTail hu₁ hi₁
+      have he := h.runtime.loan_unique hs₀ hs₁ hi₀ hi₁
+      subst σ₁
+      exact he₁.trans he₀.symm
+  · constructor
+    · intro i u hu
+      cases i with
+      | zero =>
+          simp only [consAnon_lookup_zero, Option.some.injEq] at hu
+          subst u
+          exact hmutable
+      | succ i =>
+          simp only [consAnon_lookup_succ] at hu
+          exact h.mutable.root hu
+    · intro ρ ℓ β p c body hu
+      obtain ⟨σ, hs⟩ := cmbTail hu
+      exact h.mutable.cmb hs
+    · intro ρ vis ℓ β₀ β f ts body hu
+      obtain ⟨σ, he, hs⟩ := loanTail hu rfl
+      exact h.mutable.crl hs
 
 theorem Context.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {p : BC.Place} {v : Value} {τ : BC.Value}
@@ -1491,6 +1754,7 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
       cases he
   · intro e u hg
     cases e with
+    | ifThenElse => cases hg
     | deref => simp [Value.childAt] at hg
     | loan => simp [Value.childAt] at hg
     | bot => simp [Value.childAt] at hg
@@ -1547,39 +1811,8 @@ theorem sequence_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hlast := hstates ops.length le_rfl
   simpa only [← hvalues, List.take_length] using hlast
 
-theorem evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω op v Ω') :
-    Context D Δ Γ Ω → Context D Δ Γ (Env.consAnon v Ω') := by
-  induction he with
-  | move hop hp hm hc hw =>
-      intro h
-      exact h.move hp hc hw
-  | copy hop hp hc hΩ =>
-      intro h
-      subst hΩ
-      exact h.copy hp.read_at_output hc
-  | lit hop hv hΩ =>
-      intro h
-      subst hv; subst hΩ
-      exact h.lit _
-  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
-      intro h
-      subst hv
-      have h₀ : Context D Δ Γ Ωs[0] := hstart ▸ h
-      have hs := sequence_context henvs hvalues h₀ ih
-      rw [hend] at hs
-      exact hs.tuple
-  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
-      intro h
-      subst hv; subst τf
-      have h₀ : Context D Δ Γ Ωs[0] := hstart ▸ h
-      have hs := sequence_context henvs hvalues h₀ ih
-      rw [hend] at hs
-      exact hs.cons hd hn (by simpa only [List.length_map] using hα) hτ hargs hlen hfields
-
 theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {lv : Literal} (h : Context D Δ Γ (Env.consAnon (.lit lv) Ω)) :
+    {Ω : Env} {lv : Literal} (h : Context D Δ Γ (Env.consAnon (.lit none lv) Ω)) :
     Context D Δ Γ Ω := by
   refine ⟨h.declsWf, EnvLayout.tail h.layout, ?_, ?_⟩
   · apply OperandSafety.Facts.intro
@@ -1604,7 +1837,7 @@ theorem Context.tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa only [Path.mk.injEq, Nat.add_right_cancel_iff] using he
   · constructor
     · intro i v hl
-      have hl' : (Env.consAnon (.lit lv) Ω).lookup (i + 1) = some v := by
+      have hl' : (Env.consAnon (.lit none lv) Ω).lookup (i + 1) = some v := by
         simpa only [consAnon_lookup_succ] using hl
       exact h.mutable.root hl'
     · intro π ℓ β τ_p τ_c body hr

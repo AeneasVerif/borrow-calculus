@@ -34,6 +34,9 @@ theorem PlaceEval.envRead_output {Ω : Env}
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -117,6 +120,7 @@ theorem PlaceEval.then {Ω : Env}
     (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
     PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
@@ -238,7 +242,8 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
   | shrBorrowDeadRight hw hd hc =>
       subst hw
       exact fun _ => hd
-  | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv =>
+  | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
+  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv =>
       subst hv
       simp only [sharedAccessBlockedAux, false_implies]
   | covariant hs ih => trivial
@@ -291,6 +296,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
   | shrLoan hs hc ih =>
       subst hs
       exact fun hal hb => ih hal.2 hb
+  | symbolic hs ht | ifThenElse hs ht hc₀ hc₁ ih₀ ih₁ =>
+      subst hs
+      exact fun _ hb => hb
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -510,7 +518,8 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
     | shrBorrow α τ =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
-    | lit | var | tuple | box | adt | cons => simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
+    | lit | var | tuple | box | adt | cons | symbolic | ifThenElse =>
+        simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
 
 /-- A depth-indexed copy of `BC.Access`.
 

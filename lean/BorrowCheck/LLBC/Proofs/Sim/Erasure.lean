@@ -11,7 +11,8 @@ namespace BorrowCheck.LLBCA
 theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value} :
     ToLLBC D Δ v w ↔
       match v with
-      | .lit lv => w = .lit lv
+      | .lit _ lv => w = .lit lv.lit
+      | .ifThenElse _ _ v₀ _ => ToLLBC D Δ v₀ w
       | .var _ v₀ => ToLLBC D Δ v₀ w
       | .tuple vs => ∃ ws, w = .tuple ws ∧ List.Forall₂ (ToLLBC D Δ) vs ws
       | .mutLoan _ ℓ _ _ τ_f _ =>
@@ -56,6 +57,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
   · intro h
     cases h with
     | lit hv hw => subst hv; exact hw
+    | ifThenElse hv h => subst hv; exact h
     | var hv h => subst hv; exact h
     | tuple hv hw hlen hs =>
         subst hv
@@ -85,7 +87,8 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | botNone hv hc hw => subst hv; exact ⟨_, hw, hc⟩
     | botSome hv h => subst hv; exact h
   · cases v with
-    | lit lv => intro h; exact .lit rfl h
+    | lit q lv => intro h; exact .lit rfl h
+    | ifThenElse s b v τ => intro h; exact .ifThenElse rfl h
     | var a v => intro h; exact .var rfl h
     | tuple vs =>
         rintro ⟨ws, hw, hs⟩
@@ -179,6 +182,7 @@ theorem ToLLBC.loans_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.V
     (h : ToLLBC D Δ v w) : w.loans = v.loans := by
   induction h with
   | lit hv hw => subst hv; subst hw; rfl
+  | ifThenElse hv h ih => subst hv; exact ih
   | var hv h ih => subst hv; exact ih
   | tuple hv hw hlen hs ih => subst hv; subst hw; exact loans_of_pointwise hlen ih
   | mutLoan hv hc hw => subst hv; subst hw; rfl
@@ -565,7 +569,10 @@ mutual
 theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
     ∃ w, ToLLBC D Δ v w := by
   cases v with
-  | lit lv => exact ⟨.lit lv, .lit rfl rfl⟩
+  | lit q lv => exact ⟨.lit lv.lit, .lit rfl rfl⟩
+  | ifThenElse s b v τ =>
+      obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
+      exact ⟨w, .ifThenElse rfl h⟩
   | var a v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .var rfl h⟩

@@ -12,7 +12,9 @@ mutual
 theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
-  | lit lv => exact .lit rfl rfl
+  | lit q lv => exact .lit rfl rfl
+  | ifThenElse s b v τ =>
+      exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
   | resLoan =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)
@@ -110,6 +112,9 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P old) (hnew : EqModComp D old new) :
     EqModComp D v out := by
   induction h generalizing old with
+  | ifThenElse hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .ifThenElse rfl rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl)
   | resLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)

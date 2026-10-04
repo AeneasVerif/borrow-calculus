@@ -43,6 +43,9 @@ theorem Write.mutableSpineHead_eq {v w new : Value} {P : PathElems}
   | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi =>
       subst hv; subst hw
       rfl
+  | ifThenElse hv hp hw hi =>
+      subst hv; subst hw
+      rfl
 
 /-- Physical path correspondence for inserting one retained `loan` child.
 The outside alternative excludes the moved region, making it functional. -/
@@ -160,6 +163,7 @@ private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElem
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases ho
   | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases ho
+  | ifThenElse hv hp ho hi => cases ho
 
 private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElems}
     {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
@@ -178,6 +182,7 @@ private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElem
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases hv
   | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases hv
+  | ifThenElse hv hp ho hi => cases hv
 
 theorem MutRead.nest_mutBorrow_read {root out current new : Value}
     {P Q : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
@@ -246,7 +251,7 @@ private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
   | deadShrBorrow hv hp ho | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho => cases ho
+  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
 
 private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -261,7 +266,7 @@ private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv => cases hv
+  | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -508,6 +513,9 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hp : PlaceEval Γ Ω π v P k out π') (pre : Path) :
     ∃ ρ, PlaceEval Γ Ω' pre v P k out ρ := by
   induction hp generalizing pre with
+  | ifThenElse hv hi ih =>
+      obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.ifThenElse])
+      exact ⟨ρ, .ifThenElse hv hr⟩
   | base hP hv => exact ⟨pre, .base hP hv⟩
   | derefBox hv hP hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])

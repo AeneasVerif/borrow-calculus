@@ -34,6 +34,7 @@ noncomputable def Value.strictView : Value → Value
   | .box v => .box v.strictView
   | .adt T n cons αs ts vs => .adt T n cons αs ts (Values.strictView vs)
   | .bot (some v) τ => .bot (some v.strictView) τ
+  | .ifThenElse s b v τ => .ifThenElse s b v.strictView τ
   | v => v
 
 noncomputable def Values.strictView : List Value → List Value
@@ -49,6 +50,8 @@ end
 
 @[simp] theorem Value.strictView_toBC (v : Value) : v.strictView.toBC = v.toBC := by
   cases v with
+  | ifThenElse s b v τ =>
+      simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow =>
       simp only [Value.strictView]
@@ -109,6 +112,7 @@ private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
 theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.strictView.AllValidLifetimes Γ := by
   cases v with
+  | ifThenElse s b v τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
   | mutBorrow =>
@@ -183,6 +187,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
+      | ifThenElse s b v τ =>
+          obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
+          refine ⟨⟨hw', hw.2.1, ?_⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
+          simpa only [CompatType, Value.strictView_toBC] using hw.2.2
       | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | resBorrow | cyclicResBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩

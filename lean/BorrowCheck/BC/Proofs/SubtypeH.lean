@@ -75,6 +75,11 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ n₀ Γ Α v₀ v₁ →
       SubtypeH D Δ n₁ Γ Α v₁ v₂ →
       SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₂
+  /-- Subtype-Literal-Value -/
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) →
+      v₁ = lit.toType →
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} {n_p n_c : Nat},
@@ -328,6 +333,28 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
       SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
 
+  /-- Subtype-Symbolic-Elim -/
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .lit τ_lit →
+      SubtypeH D Δ 1 Γ Α v₀ v₁
+  /-- Subtype-SymbolicSubtype -/
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty} {n : Nat},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .symbolic s τ'_lit →
+      SubtypeH D Δ n Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
+  /-- Subtype-IfThenElse -/
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId} {n₀ n₁ : Nat},
+      v₀ = .ifThenElse s τ₀ τ₁ →
+      v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SubtypeH D Δ n₀ Γ Α τ₀ τ'₀ →
+      SubtypeH D Δ n₁ Γ Α τ₁ τ'₁ →
+      SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₁
+
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
     Nat → LftCtx → Variance → Value → Value → Prop where
@@ -381,6 +408,11 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | lit he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | var he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | transRule h₀ h₁ => exact .transRule h₀.toSubtype h₁.toSubtype
+  | literalValue he₀ he₁ => exact .literalValue he₀ he₁
+  | symbolicElim he₀ he₁ => exact .symbolicElim he₀ he₁
+  | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ h.toSubtype
+  | ifThenElse he₀ he₁ h₀ h₁ =>
+      exact .ifThenElse he₀ he₁ h₀.toSubtype h₁.toSubtype
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ hlft hp.toSubtype hc.toSubtype
   | shrBorrow he₀ he₁ hlft hss => exact .shrBorrow he₀ he₁ hlft hss
@@ -462,6 +494,11 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | lit he₀ he₁ => exact .lit he₀ he₁
   | var he₀ he₁ => exact .var he₀ he₁
   | transRule h₀ h₁ => exact .transRule (h₀.mono hΓΓ') (h₁.mono hΓΓ')
+  | literalValue he₀ he₁ => exact .literalValue he₀ he₁
+  | symbolicElim he₀ he₁ => exact .symbolicElim he₀ he₁
+  | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ (h.mono hΓΓ')
+  | ifThenElse he₀ he₁ h₀ h₁ =>
+      exact .ifThenElse he₀ he₁ (h₀.mono hΓΓ') (h₁.mono hΓΓ')
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ (hΓΓ'.lftLe hlft) (hp.mono hΓΓ') (hc.mono hΓΓ')
   | shrBorrow he₀ he₁ hlft hss =>
@@ -609,6 +646,12 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   induction v using Value.induct with
   | lit _ => exact fun _ => ⟨1, .lit rfl rfl⟩
   | var _ => exact fun _ => ⟨1, .var rfl rfl⟩
+  | symbolic s l => exact fun _ => ⟨2, .symbolicSubtype rfl rfl (.lit rfl rfl)⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Α
+      obtain ⟨n₀, h₀⟩ := ih₀ Α
+      obtain ⟨n₁, h₁⟩ := ih₁ Α
+      exact ⟨1 + n₀ + n₁, .ifThenElse rfl rfl h₀ h₁⟩
   | tuple τs ih =>
       intro Α
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
@@ -679,15 +722,34 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h
+  case literalValue =>
+      intros; rename_i he₀ he₁
+      exact ⟨1, .literalValue he₀ he₁⟩
+  case symbolicElim =>
+      intros; rename_i he₀ he₁
+      exact ⟨1, .symbolicElim he₀ he₁⟩
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨1 + n, .symbolicSubtype he₀ he₁ hn⟩
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      obtain ⟨n₀, hn₀⟩ := ih₀
+      obtain ⟨n₁, hn₁⟩ := ih₁
+      exact ⟨1 + n₀ + n₁, .ifThenElse he₀ he₁ hn₀ hn₁⟩
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
       intro _ _ _ _ he₀
       subst he₀

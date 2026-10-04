@@ -105,7 +105,7 @@ private theorem EnvRead.cyclicReserved_disjoint_or_inside {Ω : Env}
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hi
         cases e with
         | loan => exact .inr ⟨rfl, ⟨S, by simp⟩⟩
-        | var | deref | cycle | bot | field => cases hc
+        | var | deref | cycle | bot | field | ifThenElse => cases hc
   · apply Or.inl
     refine ⟨hp, ?_⟩
     intro hrev
@@ -123,7 +123,7 @@ private theorem EnvRead.cyclicReserved_disjoint_or_inside {Ω : Env}
     | cons e S =>
         obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hi
         cases e with
-        | var | deref | loan | cycle | bot | field => cases hc
+        | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
 
 theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}

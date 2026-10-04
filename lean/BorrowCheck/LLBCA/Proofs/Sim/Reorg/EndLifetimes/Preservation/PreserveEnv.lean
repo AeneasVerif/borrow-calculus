@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.NoHardShrBorrow
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 
 @[expose] public section
 
@@ -34,6 +35,12 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
+  | ifThenElse hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl))) hcap
+        (pre' ++ [PathElem.ifThenElse])
+      exact ⟨out', π', .ifThenElse rfl he, ht⟩
   | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih
@@ -276,6 +283,11 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     hloan', .trans hα₀β hβγ,
     hpe', hshared₁ (hshared₀ hshared)⟩
 
+/-- A root end-transform preserves well-formedness when its physical symbolic
+    reads and conditional headers originate in the source environment.
+    Symbolic-literal transparency may change; conditional payloads
+    and alternatives may change. These premises exclude the independently
+    refuted literal-to-conflicting-symbol transform without changing EndTransform. -/
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
@@ -284,27 +296,48 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
-  declsWf := hwf.declsWf
-  tyVarsWf := hwf.tyVarsWf
-  bindingsWf := by
-    rw [h.output]
-    exact update_forall
-      (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-      h.get hwf.bindingsWf h.transform.targetWf
-  mlToMb := h.mlToMb hwf
-  mbToMl := h.mbToMl hwf
-  cmlToCmb := h.cmlToCmb hwf
-  cmbToCml := h.cmbToCml hwf
-  rlToRb := h.rlToRb hwf
-  rbToRl := h.rbToRl hwf
-  crlToCrb := h.crlToCrb hwf
-  crbToCrl := h.crbToCrl hwf
-  loanUnique := h.loanUnique hwf
-  borrowUnique := h.borrowUnique hwf
-  sbToSl := h.sbToSl hwf hnosb
-}
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
+      ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
+    (hconditionals : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
+      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) :
+    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+  refine {
+    declsWf := hwf.declsWf
+    tyVarsWf := hwf.tyVarsWf
+    bindingsWf := ?_
+    mlToMb := h.mlToMb hwf
+    mbToMl := h.mbToMl hwf
+    cmlToCmb := h.cmlToCmb hwf
+    cmbToCml := h.cmbToCml hwf
+    rlToRb := h.rlToRb hwf
+    rbToRl := h.rbToRl hwf
+    crlToCrb := h.crlToCrb hwf
+    crbToCrl := h.crbToCrl hwf
+    loanUnique := h.loanUnique hwf
+    borrowUnique := h.borrowUnique hwf
+    sbToSl := h.sbToSl hwf hnosb
+    symbolicAgreement := ?_
+    symbolicConditionalAgreement := ?_
+    conditionalAgreement := ?_ }
+  · intro p hp
+    rw [h.output] at hp
+    rcases Env.mem_bindings_update Ω changed target p hp with hp | ⟨he, old, hm, hl⟩
+    · exact hwf.bindingsWf p hp
+    · rw [he]
+      exact h.transform.targetWf
+  · intro π π' s vis vis' lv lv' hr hr'
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
+    obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := hsymbols hr'
+    exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
+  · intro π π' s vis lv b v τ hr hr'
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
+    obtain ⟨ρ', v₀, τ₀, hs'⟩ := hconditionals hr'
+    exact he.trans (hwf.symbolicConditionalAgreement hs hs')
+  · intro π π' s b b' v v' τ τ' hr hr'
+    obtain ⟨ρ, v₀, τ₀, hs⟩ := hconditionals hr
+    obtain ⟨ρ', v₁, τ₁, hs'⟩ := hconditionals hr'
+    exact hwf.conditionalAgreement hs hs'
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}

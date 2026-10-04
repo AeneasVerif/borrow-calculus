@@ -132,21 +132,21 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | boolNeg hrv hop hv =>
-      rename_i o b
+  | boolNeg hrv hop hguard hv =>
+      rename_i o b q
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
       rw [ToLLBC.cases_iff] at hrel
       subst w
       exact ⟨.lit (.bool (!b)), Ω'_l, .boolNeg (by simp [BC.Rvalue.subst]) hop_l rfl,
         .lit rfl rfl, hfinal⟩
-  | u32Add hrv hop₁ hop₂ hv =>
-      rename_i o₁ o₂ Ω₁ n m
+  | u32Add hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i o₁ o₂ Ω₁ n m q₁ q₂
       subst hrv; subst hv
       obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁⟩ := EvalOp.toLLBC hinv hEnv hop₁
       rw [ToLLBC.cases_iff] at hrel₁
       subst w₁
-      have hctx₁ := (hop₁.weak_preserves hinv).2 _ rfl
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hinv).1
       obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol⟩ :=
         OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
       rw [ToLLBC.cases_iff] at hrel₂
@@ -258,8 +258,8 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | boolNeg hrv hop hv =>
-      rename_i op b
+  | boolNeg hrv hop hguard hv =>
+      rename_i op b q
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
         OperandSimulation.weak_evalOp_transfer hop hctx hEnv
@@ -267,14 +267,14 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst w
       exact ⟨.lit (.bool (!b)), Ω'_l, .boolNeg (by simp [BC.Rvalue.subst]) hop_l rfl,
         .lit rfl rfl, hfinal⟩
-  | u32Add hrv hop₁ hop₂ hv =>
-      rename_i op₁ op₂ Ω₁ n m
+  | u32Add hrv hop₁ hguard₁ hop₂ hguard₂ hv =>
+      rename_i op₁ op₂ Ω₁ n m q₁ q₂
       subst hrv; subst hv
       obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁, hevol₁⟩ :=
         OperandSimulation.weak_evalOp_transfer hop₁ hctx hEnv
       rw [ToLLBC.cases_iff] at hrel₁
       subst w₁
-      have hctx₁ := (hop₁.weak_preserves hctx).2 _ rfl
+      have hctx₁ := WeakOperands.tail_lit (hop₁.weak_preserves hctx).1
       obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol₂⟩ :=
         OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
       rw [ToLLBC.cases_iff] at hrel₂

@@ -6,12 +6,15 @@ public import BorrowCheck.LLBCA.Proofs.RawRepresentation
 
 namespace BorrowCheck.LLBCA
 
-/-- Runtime inversion; ADT exposure/refolding may change optional-list presence,
-    so the target list is existential rather than fixed to the source list. -/
+/-- Runtime inversion preserves concrete literals, but not transparency.
+    ADT exposure/refolding may change optional-list presence, so the target
+    list is existential rather than fixed to the source list. -/
 theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match v with
-    | .lit l => w = .lit l
+    | .lit q l => ∃ transparent', w = .lit q ⟨transparent', l.lit⟩
+    | .ifThenElse s b u τ =>
+        ∃ u' τ', w = .ifThenElse s b u' τ' ∧ EqModComp D u u' ∧ BC.Compat D τ τ'
     | .var a u => ∃ u', w = .var a u' ∧ EqModComp D u u'
     | .tuple vs => ∃ ws, w = .tuple ws ∧ EqModCompList D vs ws
     | .box u => ∃ u', w = .box u' ∧ EqModComp D u u'
@@ -67,7 +70,10 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     | .bot u τ =>
         ∃ u' τ', w = .bot u' τ' ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u' := by
   cases h with
-  | lit hv hw => subst v; exact hw
+  | lit hv hw =>
+      subst v
+      exact ⟨_, hw⟩
+  | ifThenElse hv hw hr hc => subst v; exact ⟨_, _, hw, hr, hc⟩
   | var hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | tuple hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | box hv hr hw => subst v; exact ⟨_, hw, hr⟩
@@ -95,7 +101,9 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
 theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match w with
-    | .lit l => v = .lit l
+    | .lit q l => ∃ transparent, v = .lit q ⟨transparent, l.lit⟩
+    | .ifThenElse s b u' τ' =>
+        ∃ u τ, v = .ifThenElse s b u τ ∧ EqModComp D u u' ∧ BC.Compat D τ τ'
     | .var a u' => ∃ u, v = .var a u ∧ EqModComp D u u'
     | .tuple ws => ∃ vs, v = .tuple vs ∧ EqModCompList D vs ws
     | .box u' => ∃ u, v = .box u ∧ EqModComp D u u'
@@ -146,7 +154,10 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     | .bot u' τ' =>
         ∃ u τ, v = .bot u τ ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u' := by
   cases h with
-  | lit hv hw => subst w; exact hv
+  | lit hv hw =>
+      subst w
+      exact ⟨_, hv⟩
+  | ifThenElse hv hw hr hc => subst w; exact ⟨_, _, hv, hr, hc⟩
   | var hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | tuple hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | box hv hr hw => subst w; exact ⟨_, hv, hr⟩
@@ -186,6 +197,7 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     v.loanId = w.loanId ∧ v.mutBorrowId = w.mutBorrowId := by
   cases h with
+  | ifThenElse hv hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | lit hv hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | var hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | tuple hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
@@ -211,113 +223,118 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) (e : PathElem) :
     Option.Rel (EqModComp D) (v.childAt e) (w.childAt e) := by
   cases h with
+  | ifThenElse hv hw hr hc =>
+      subst v; subst w
+      cases e with
+      | ifThenElse => exact .some hr
+      | var | deref | loan | cycle | bot | field i => exact .none
   | resLoan hv hw hp hf hs hr | activatedResLoan hv hw hp hc hf hr
   | activatedResBorrow hv hw hp hf hr | cyclicResLoan hv hw hf hs hr =>
       subst v; subst w
       cases e with
       | loan => exact .some hr
-      | var | deref | cycle | bot | field i => exact .none
+      | var | deref | cycle | bot | field i | ifThenElse => exact .none
   | resBorrow hv hw | cyclicResBorrow hv hw =>
       subst v; subst w
       cases e with
-      | var | deref | loan | cycle | bot | field i => exact .none
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | lit hv hw =>
       subst v; subst w
       cases e with
-      | var | deref | loan | cycle | bot | field i => exact .none
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | var hv hr hw =>
       subst v; subst w
       cases e with
       | var => exact .some hr
-      | deref | loan | cycle | bot | field i => exact .none
+      | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | tuple hv hr hw =>
       subst v; subst w
       cases e with
       | field i => exact hr.getElem? i
-      | var | deref | loan | cycle | bot => exact .none
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
   | box hv hr hw =>
       subst v; subst w
       cases e with
       | deref => exact .some hr
-      | var | loan | cycle | bot | field i => exact .none
+      | var | loan | cycle | bot | field i | ifThenElse => exact .none
   | mutLoan hv hc ht hw =>
       subst v; subst w
       cases e with
-      | var | deref | loan | cycle | bot | field i => exact .none
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | mutBorrow hv hc hr hw =>
       subst v; subst w
       cases e with
       | deref => exact .some hr
-      | var | loan | cycle | bot | field i => exact .none
+      | var | loan | cycle | bot | field i | ifThenElse => exact .none
   | deadMutBorrow hv hp hc hr hw =>
       subst v; subst w
       cases hr with
       | none hv hw =>
           subst_vars
           cases e with
-          | var | deref | loan | cycle | bot | field i => exact .none
+          | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
       | some hv hr hw =>
           subst_vars
           cases e with
           | bot => exact .some hr
-          | var | deref | loan | cycle | field i => exact .none
+          | var | deref | loan | cycle | field i | ifThenElse => exact .none
   | cyclicMutLoan hv hc ht hw =>
       subst v; subst w
       cases e with
-      | var | deref | loan | cycle | bot | field i => exact .none
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | cyclicMutBorrow hv hp hc hr hw =>
       subst v; subst w
       cases e with
       | cycle => exact .some hr
-      | var | deref | loan | bot | field i => exact .none
+      | var | deref | loan | bot | field i | ifThenElse => exact .none
   | virtualMutLoan hv hr hc ht hw =>
       subst v; subst w
       cases e with
       | loan => exact .some hr
-      | var | deref | cycle | bot | field i => exact .none
+      | var | deref | cycle | bot | field i | ifThenElse => exact .none
   | fakeMutLoan hv hr hw =>
       subst v; subst w
       cases e with
       | loan => exact .some hr
-      | var | deref | cycle | bot | field i => exact .none
+      | var | deref | cycle | bot | field i | ifThenElse => exact .none
   | shrLoan hv hr hw =>
       subst v; subst w
       cases e with
       | loan => exact .some hr
-      | var | deref | cycle | bot | field i => exact .none
+      | var | deref | cycle | bot | field i | ifThenElse => exact .none
   | shrBorrow hv h₀ hc hw =>
       subst v; subst w
       cases e with
-      | var | deref | loan | cycle | bot | field i => exact .none
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | deadShrBorrow hv hc hr hw =>
       subst v; subst w
       cases hr with
       | none hv hw =>
           subst_vars
           cases e with
-          | var | deref | loan | cycle | bot | field i => exact .none
+          | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
       | some hv hr hw =>
           subst_vars
           cases e with
           | bot => exact .some hr
-          | var | deref | loan | cycle | field i => exact .none
+          | var | deref | loan | cycle | field i | ifThenElse => exact .none
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; subst w
       cases e with
       | field i => exact hr.getElem? i
-      | var | deref | loan | cycle | bot => exact .none
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
   | bot hv hc hr hw =>
       subst v; subst w
       cases hr with
       | none hv hw =>
           subst_vars
           cases e with
-          | var | deref | loan | cycle | bot | field i => exact .none
+          | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
       | some hv hr hw =>
           subst_vars
           cases e with
           | bot => exact .some hr
-          | var | deref | loan | cycle | field i => exact .none
+          | var | deref | loan | cycle | field i | ifThenElse => exact .none
 
 theorem EqModComp.read {D : BC.DeclCtx} {v w u : Value} {P : PathElems}
     (h : EqModComp D v w) (hr : Read v P u) :

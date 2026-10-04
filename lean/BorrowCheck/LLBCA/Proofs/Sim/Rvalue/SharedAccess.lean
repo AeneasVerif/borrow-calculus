@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ set_option maxHeartbeats 3000000 in
     one, so `V` strictly grows at every jump.
 
     Every step that leaves the access fuel unchanged extends the environment read
-    path by a `.bot` or a `.loan`, neither of which `PathElems.derefCount`
+    path by a `.bot`, `.loan`, or `.ifThenElse`, none of which `PathElems.derefCount`
     counts, so `Env.ZeroReach` survives them (`Env.ZeroReach.elem`). Every step
     that consumes fuel resets `V` to `∅`. -/
 private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
@@ -195,16 +196,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
                   exact Or.inr (Or.inr (Or.inr ⟨γ, rfl, .trans hle hb⟩))
           exact ⟨va, π', .cyclicResBorrow rfl hp hk' hl he, ht, hla⟩
       | _ => simp only [reduceCtorEq] at *
-  | @lit _ _ _ lv hv hσ =>
+  | lit hv hσ hshared =>
       subst_vars
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
-          exact ⟨_, pre, PlaceEval.base rfl rfl,
-            SharedSubtypeVT.lit rfl rfl, hal⟩
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
       | _ =>
           clear decr
-          simp only [reduceCtorEq, BC.Literal.Val.toType] at *
+          simp only [reduceCtorEq] at *
   | @var _ _ _ name v_inner hv hσ hcontains =>
       subst_vars
       cases hacc with
@@ -931,6 +931,24 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih =>
+      subst_vars
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv
+      | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
+      | fieldTuple hv | fieldCons hv => cases hv
+  | ifThenElseTrue hv ht h₀ h₁ ih | ifThenElseFalse hv ht h₀ h₁ ih =>
+      subst_vars
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv
+      | enterMutableLoan hv | enterSharedLoan hv | enterReservedLoan hv
+      | fieldTuple hv | fieldCons hv => cases hv
   }
   }
 

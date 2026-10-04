@@ -60,6 +60,11 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       (τ.subst σ).Endable D Δ (Γ.killSet Beta) := by
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s l => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
+  | ifThenElse s left right ihl ihr =>
+      intro ha he
+      simp only [BC.Value.subst]
+      exact ⟨ihl ha.1 he.1, ihr ha.2 he.2⟩
   | lit l => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
   | var a => intro ha he; simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a
   | tuple τs ih =>

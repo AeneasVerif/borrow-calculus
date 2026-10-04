@@ -10,6 +10,7 @@ namespace BorrowCheck.LLBCA
 /-- The pre-substitution base/current shape agreement needed when raw cyclic
     refinement replaces a future list. This is derived, not a SimInv conjunct. -/
 def Value.CyclicBaseShape : Value → Prop
+  | .ifThenElse _ _ v _ => v.CyclicBaseShape
   | .cyclicMutLoan _ _ _ τ ts => (latestFuture τ ts).shape = τ.shape
   | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
@@ -18,12 +19,14 @@ def Value.CyclicBaseShape : Value → Prop
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.CyclicBaseShape
   | .deadMutBorrow _ _ _ ov | .deadShrBorrow _ _ ov | .bot ov _ =>
       ∀ v, ov = some v → v.CyclicBaseShape
-  | .lit _ | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => True
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => True
 
 theorem Value.CyclicBaseShape.read {v u : Value} {P : PathElems}
     (h : v.CyclicBaseShape) (hr : Read v P u) : u.CyclicBaseShape := by
   induction hr with
   | base hp hu => subst hu; exact h
+  | ifThenElse hv hp hr ih =>
+      subst hv; simp only [Value.CyclicBaseShape] at h; exact ih h
   | var hv hp hr ih => subst hv; simp only [Value.CyclicBaseShape] at h; exact ih h
   | derefBox hv hp hr ih => subst hv; simp only [Value.CyclicBaseShape] at h; exact ih h
   | derefMutBorrow hv hp hr ih =>
@@ -56,7 +59,10 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
     (h : ∀ {P vis ℓ α τ ts}, Read v P (.cyclicMutLoan vis ℓ α τ ts) →
       (latestFuture τ ts).shape = τ.shape) : v.CyclicBaseShape := by
   cases v with
-  | lit lv => simp [Value.CyclicBaseShape]
+  | ifThenElse s b v τ =>
+      simp only [Value.CyclicBaseShape]
+      exact of_reads (fun hr => h (.ifThenElse rfl rfl hr))
+  | lit tag lv => simp [Value.CyclicBaseShape]
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.CyclicBaseShape]
   | shrBorrow ℓ P α₀ τ₀ α τ => simp [Value.CyclicBaseShape]
   | resBorrow | cyclicResBorrow => simp [Value.CyclicBaseShape]
@@ -122,6 +128,15 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
       exact of_reads (fun hr => h (.bot rfl rfl hr))
 termination_by sizeOf v
 
+theorem Value.CyclicBaseShape.iff_reads {v : Value} :
+    v.CyclicBaseShape ↔
+      ∀ {P vis ℓ α τ ts}, Read v P (.cyclicMutLoan vis ℓ α τ ts) →
+        (latestFuture τ ts).shape = τ.shape := by
+  constructor
+  · intro h P vis ℓ α τ ts hr
+    simpa only [Value.CyclicBaseShape] using h.read hr
+  · exact of_reads
+
 theorem Value.WellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.CyclicBaseShape := by
@@ -142,6 +157,10 @@ theorem Value.CyclicBaseShape.write {v out new : Value} {P : PathElems}
     out.CyclicBaseShape := by
   induction hw with
   | base hp he => subst he; exact hn
+  | ifThenElse hv hp he hw ih =>
+      subst hv; subst he
+      simp only [Value.CyclicBaseShape] at h ⊢
+      exact ih h hn
   | var hv hp he hw ih =>
       subst hv; subst he; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h hn
   | derefBox hv hp he hw ih =>
@@ -189,6 +208,15 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ v v' _ => v.CyclicBaseShape → v'.CyclicBaseShape)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    simp only [Value.CyclicBaseShape]
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ τ' hv hv' hs ht ih h
+    subst source; subst target
+    simp only [Value.CyclicBaseShape] at h ⊢
+    exact ih h
   case refl => intro Α Λ v v' he h; subst v'; exact h
   case transRule => intro Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
   case resBorrow =>
@@ -336,6 +364,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intro Α Λ v v' vi vi' vis ℓ α hv hv' hf₁ hf₂ hd hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case lit => intros; trivial
+  case ifThenElse => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial

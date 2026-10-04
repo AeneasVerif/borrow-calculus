@@ -36,6 +36,8 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
 
 mutual
 /-- Every inspected lifetime in an LLBCα value is concrete and frozen.
@@ -43,7 +45,7 @@ mutual
     ending may replace these annotations by compatible types. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.Frozen Γ
   | .tuple vs => Values.Frozen Γ vs
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -118,6 +120,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
+  | .ifThenElse _ _ v τ => v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ
 
 def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
   | [] => True

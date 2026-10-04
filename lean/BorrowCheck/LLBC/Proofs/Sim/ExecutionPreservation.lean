@@ -133,6 +133,11 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
   | base hP hv =>
       intro ρ hρ
       exact ⟨ρ, hρ, .base hP hv⟩
+  | ifThenElse hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ :=
+        ih (ρ ++ [PathElem.ifThenElse]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .ifThenElse hv hp'⟩
   | derefBox hv hP hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.deref]) (by rw [boxedHeadPath_append, hρ])
@@ -328,7 +333,7 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he
-  | switchBranch he | switchFallback he | «match» he
+  | switchBranch he | switchFallback he | switchSymbolic he | «match» he
   | loopOutOfFuel he | loopContinue he | loopExit he | callOutOfFuel he
   | callBodyReturn he | callBodyStop he => cases he
 

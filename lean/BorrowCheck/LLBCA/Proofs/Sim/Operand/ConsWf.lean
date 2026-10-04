@@ -35,6 +35,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List
           subst hp
           subst he
           exact Or.inl ⟨rfl, rfl⟩
+      | ifThenElse hv => cases hv
       | var hv hP hinner => cases hv
       | @fieldAdt _ _ vi _ _ _ _ _ vs' i _ Pi hv hlookup hpr hrd =>
           injection hv
@@ -130,6 +131,9 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   induction h generalizing σt with
   | base hP hv =>
       exact ⟨σt, hcorr, .base hP hv⟩
+  | ifThenElse hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .ifThenElse)
+      exact ⟨σt', hcorr', .ifThenElse hv hpe⟩
   | derefBox hv hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σt', hcorr', .derefBox hv hP hpe⟩
@@ -292,7 +296,19 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
-      allLive := ?_ }
+      allLive := ?_
+      symbolicAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.symbolicAgreement hr₀ hr₁
+      symbolicConditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.conditionalAgreement hr₀ hr₁ }
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

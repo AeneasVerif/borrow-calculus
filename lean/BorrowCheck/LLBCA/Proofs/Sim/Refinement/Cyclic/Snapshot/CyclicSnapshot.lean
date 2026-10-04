@@ -19,7 +19,8 @@ mutual
     enable constructor exposure, synchronization of current shared views, and
     materialization of activated annotations and reserved-borrow base-aligned suffixes. -/
 def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value → Value
-  | .lit l => .lit l
+  | .lit q lv => .lit q lv
+  | .ifThenElse s b v τ => .ifThenElse s b (v.cyclicSnapshot bases hidden) τ
   | .var x v => .var x (v.cyclicSnapshot bases hidden)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden vs)
   | .box v => .box (v.cyclicSnapshot bases hidden)
@@ -137,6 +138,9 @@ theorem Read.cyclicSnapshot
     (bases : LoanId → BC.Value) (hidden : Bool) :
     ∃ hidden', Read (v.cyclicSnapshot bases hidden) P (r.cyclicSnapshot bases hidden') := by
   induction h generalizing hidden with
+  | ifThenElse hv hP hr ih =>
+      obtain ⟨hidden', hs⟩ := ih hidden
+      exact ⟨hidden', .ifThenElse (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
   | resLoan hv hP hr ih =>
       obtain ⟨hidden', hs⟩ := ih hidden
       exact ⟨hidden', .resLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
@@ -216,12 +220,20 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
+  | ifThenElse s b c τ =>
+      exact ⟨rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.1 hw.1
+        (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.resLoan rfl rfl (.base rfl rfl)))⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       cases hidden with
-      | false => exact CyclicRepr.refl _
+      | false =>
+          refine ⟨rfl, .inl rfl, ?_⟩
+          clear hv hw hb
+          induction ts with
+          | nil => exact .nil
+          | cons τ ts ih => exact .cons (.refl rfl) ih
       | true =>
           refine ⟨rfl, .inr rfl, ?_⟩
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ p τ :=
@@ -253,15 +265,26 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           cases β with
           | none => exact .refl rfl
           | some β =>
-              obtain ⟨c, hc, ht, hp⟩ :=
-                (hdec.trans hv.2.2).borrowCurrent hD hw.2.1.toBC (hb.ready (.base rfl rfl))
-              simpa only [hc, Option.getD_some, Bool.true_and, Option.isSome_some, ↓reduceIte] using hp
+              cases hc : (v.cyclicSnapshot bases true).toBC.borrowCurrent with
+              | none =>
+                  simp only [Option.getD_none, Bool.true_and, Option.isSome_some, ↓reduceIte]
+                  exact .refl rfl
+              | some c =>
+                  obtain ⟨ht, hp⟩ :=
+                    (hdec.trans hv.2.2).borrowCurrent hD hw.2.1.toBC
+                      (hb.ready (.base rfl rfl)) hc
+                  simpa only [hc, Option.getD_some, Bool.true_and, Option.isSome_some, ↓reduceIte] using hp
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
   | cyclicResBorrow ℓ β₀ β f p ts =>
       cases hidden with
-      | false => exact CyclicRepr.refl _
+      | false =>
+          refine ⟨rfl, .refl rfl, .inl rfl, ?_⟩
+          clear hv hw hb
+          induction ts with
+          | nil => exact .nil
+          | cons τ ts ih => exact .cons (.refl rfl) ih
       | true =>
           refine ⟨rfl, .refl rfl, .inr rfl, ?_⟩
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ p τ :=
@@ -272,7 +295,7 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           | cons τ ts ih =>
               exact .cons (hbelow τ (by simp))
                 (ih (fun σ hσ => hbelow σ (by simp [hσ])))
-  | lit l => rfl
+  | lit q lv => exact ⟨rfl, rfl⟩
   | var x c =>
       obtain ⟨τ, hτ, hc, hrest⟩ := hv
       obtain ⟨τ', hτ', hc', hrest'⟩ := hw

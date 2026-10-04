@@ -21,6 +21,8 @@ private theorem SharedSubtypeVT.adt_transparent
     (hc : v.placeTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ child (.adt T αs τs) := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -50,6 +52,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
   cases h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs =>
       cases hv
       exact ⟨_, hm, hs.mutLoan_adt_inv.2⟩
@@ -72,6 +75,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     (h : SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α p current vis β₀ β f ts) (.adt T αs τs)) :
     False := by
   cases h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoan hv ha hb hp hc hm hs =>
       cases hv
       exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
@@ -103,6 +107,18 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
+  | ifThenElse hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs hidden
+      subst hv
+      cases hs with
+      | var | lit | tuple | box | mutBorrow | deadMutBorrow | deadMutBorrowSkip | shrBorrow
+      | deadShrBorrow | deadShrBorrowSkip | mutLoan | cyclicMutBorrow | cyclicMutLoan
+      | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
+      | botBot | botEnter | shrLoanLeft | adt | cons | resLoan | resBorrow | cyclicResLoan
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
+      | activatedResBorrowSkip | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight
+      | shrBorrowDeadRight | resLoanDeadRight | resBorrowDeadRight | symbolicElim
+      | symbolicSubtype | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs hidden
       subst hv

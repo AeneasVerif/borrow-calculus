@@ -16,6 +16,7 @@ private theorem read_write_same {v w : Value} {P : PathElems}
     (hr : Read v P w) : Write v P w v := by
   induction hr with
   | base hp hv => exact .base hp hv.symm
+  | ifThenElse hv hp hr ih => exact .ifThenElse hv hp hv ih
   | var hv hp hr ih => exact .var hv hp hv ih
   | derefBox hv hp hr ih => exact .derefBox hv hp hv ih
   | derefMutBorrow hv hp hr ih => exact .derefMutBorrow hv hp hv ih

@@ -36,6 +36,9 @@ theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
     (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
     τ.AllValidLifetimes (liveIntersection Γ Ξ) := by
   induction τ using BC.Value.induct with
+  | symbolic => trivial
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      exact ⟨ih₀ hΓ.1 hΞ.1, ih₁ hΓ.2 hΞ.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         ihp hΓ.2.2.1 hΞ.2.2.1, ihc hΓ.2.2.2.1 hΞ.2.2.2.1,
@@ -77,6 +80,9 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
     (hΓ : v.AllValidLifetimes Γ) (hΞ : v.AllValidLifetimes Ξ) :
     v.AllValidLifetimes (liveIntersection Γ Ξ) := by
   cases v with
+  | ifThenElse s b child τ =>
+      exact ⟨runtime_valid_intersection child hΓ.1 hΞ.1,
+        bc_valid_intersection hΓ.2 hΞ.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         live_intersection hΓ.2.2.1 hΞ.2.2.1, opt_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
@@ -111,7 +117,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
-  | lit l => trivial
+  | lit q l => trivial
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
       exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v

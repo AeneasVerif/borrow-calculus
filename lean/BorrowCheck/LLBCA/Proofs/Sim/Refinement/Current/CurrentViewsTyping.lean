@@ -65,10 +65,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .activatedResBorrowSkip rfl hi
-  | lit hv hσ =>
+  | lit hv hσ hs =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .lit rfl hσ
+      exact .lit rfl hσ hs
   | var hv hσ hx =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -181,6 +181,22 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | shrBorrowDeadRight hσ hd hc =>
       exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
+  | symbolicElim hv ht hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .symbolicElim rfl ht hs
+  | symbolicSubtype hv ht hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .symbolicSubtype rfl ht hs
+  | ifThenElseTrue hv ht hs hBC hwb ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .ifThenElseTrue rfl ht hs hBC hwb
+  | ifThenElseFalse hv ht hBC hwb hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .ifThenElseFalse rfl ht hBC hwb hs
 
 end BorrowCheck.LLBCA
 

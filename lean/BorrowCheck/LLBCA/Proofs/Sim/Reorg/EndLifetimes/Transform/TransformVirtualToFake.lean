@@ -29,7 +29,7 @@ private theorem Read.fakeMutLoan_inner_vtf
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -157,6 +157,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -207,7 +208,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -216,7 +217,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
     reservedRecords := hsteps.reservedRecords.wrap rfl rfl
@@ -224,6 +225,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out

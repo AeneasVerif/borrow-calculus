@@ -200,6 +200,11 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       simp only [Value.substDecl, Value.isMoveable]
       exact Values.isMoveable_substDecl hlen hargs ws h
   | .bot _, _ => by simp only [Value.substDecl, Value.isMoveable]
+  | .symbolic _ _, _ => by simp only [Value.substDecl, Value.isMoveable]
+  | .ifThenElse s τ₀ τ₁, h => by
+      simp only [Value.substDecl, Value.isMoveable] at h ⊢
+      exact ⟨Value.isMoveable_substDecl hlen hargs τ₀ h.1,
+        Value.isMoveable_substDecl hlen hargs τ₁ h.2⟩
 
 private theorem Values.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
@@ -269,12 +274,34 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         w₀.ArityOk D → w₁.ArityOk D →
         SharedSubtypeV D Δ' Γ var (w₀.substDecl T_d αs ρs)
           (w₁.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
+  case literalValue =>
+      intros; rename_i he₀ he₁ Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl, Literal.Val.toType]
+      exact .literalValue rfl rfl
+  case symbolicElim =>
+      intros; subst_vars
+      simp only [Value.substDecl]
+      exact .symbolicElim rfl rfl
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .symbolicSubtype rfl rfl
+        (by simpa only [Value.substDecl] using ih Δ' Γ hΓ trivial trivial)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .ifThenElse rfl rfl
+        (ih₀ Δ' Γ hΓ h₀.1 h₁.1) (ih₁ Δ' Γ hΓ h₀.2 h₁.2)
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf Δ' Γ hΓ h₀ h₁
       subst he₀; subst he₁
@@ -521,6 +548,35 @@ set_option hygiene false in
 public meta section
 macro_rules
   | `(tactic| substDeclCases) => `(tactic| (
+      case literalValue =>
+          intros; rename_i he₀ he₁ Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl, Literal.Val.toType]
+          exact .literalValue rfl rfl
+      case symbolicElim =>
+          intros; subst_vars
+          simp only [Value.substDecl]
+          exact .symbolicElim rfl rfl
+      case symbolicSubtype =>
+          intros; rename_i he₀ he₁ hs ih Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          exact .symbolicSubtype rfl rfl
+            (by simpa only [Value.substDecl] using ih Γ hΓ trivial trivial)
+      case ifThenElse =>
+          intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          exact .ifThenElse rfl rfl (ih₀ Γ hΓ h₀.1 h₁.1) (ih₁ Γ hΓ h₀.2 h₁.2)
+      case symbolic =>
+          intros; subst_vars
+          simp only [Value.substDecl]
+          exact .symbolic rfl
+      case ifThenElse_1 =>
+          intros; rename_i he hs₀ hs₁ ih₀ ih₁ Γ hΓ h₀
+          subst he
+          simp only [Value.substDecl]
+          exact .ifThenElse rfl (ih₀ Γ hΓ h₀.1) (ih₁ Γ hΓ h₀.2)
       case resLoan =>
           intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf Γ hΓ h₀ h₁
           subst he₀; subst he₁
@@ -902,15 +958,17 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+    ?symbolic ?ifThenElse_1
   substDeclCases
 
 /-- `Subtype.substDecl` read at the empty index: `∅` is a fixed point of the
@@ -959,15 +1017,17 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+    ?symbolic ?ifThenElse_1
   substDeclCases
 
 /-- `Forgettable.substDecl` read at the empty index: `∅` is a fixed point of the

@@ -103,6 +103,7 @@ private theorem SharedReservedRoot.not_observation
     (hr : SharedReservedRoot D Δ Γ observe observer current τ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ) : False := by
   cases τ with
+  | symbolic | ifThenElse => cases ho
   | box | tuple | adt | cons =>
       simp only [SharedReservedRoot] at hr
   | mutBorrow α p c | shrBorrow α c =>
@@ -235,6 +236,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
       subst η
       cases hs with
+      | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
+          cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -286,7 +289,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
       | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
@@ -297,6 +300,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i old new
       have ho : (BC.Value.box old).ObservationHead := trivial
       cases hs with
+      | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
+          cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -333,7 +338,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
       | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
@@ -347,6 +352,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         simp only [BC.ConstructorRefines]
         exact ⟨trivial, trivial, hcf⟩
       cases hs with
+      | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
+          cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -402,7 +409,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutBorrowDeadRight ht hd hc =>
           cases ht
           exact (hd.not_live hl.1).elim
-      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      | lit he ht => cases ht
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
       | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
@@ -411,6 +418,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i old α new
       have ho : (BC.Value.shrBorrow (some α) old).ObservationHead := trivial
       cases hs with
+      | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
+          cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -444,7 +453,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | shrBorrowDeadRight ht hd hc =>
           cases ht
           exact (hd.not_live hl.1).elim
-      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
       | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight =>
           simp_all only [reduceCtorEq]
@@ -470,6 +479,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i olds news
       have ho : (BC.Value.tuple olds).ObservationHead := trivial
       cases hs with
+      | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
+          cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
@@ -519,7 +530,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl himage).elim
-      | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      | lit he ht => cases ht
       | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
       | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
@@ -586,6 +597,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
         exact .transRule hresult (.transRule (.resBorrowDeadRight rfl rfl .empty)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
       · cases v with
+        | ifThenElse s b child other =>
+            apply False.elim
+            apply hmutable
+            cases b with
+            | false | true =>
+                exact himage.resBorrow_nonloan_to_mutBorrow hl.2.1
+                  (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
+                  (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
         | resBorrow res_b ℓ a₀ a p ts b₀ b future =>
             have hnew := hs.pendingBorrow_initial_current hD hw hv hnewLive.2.1
             cases res_b with
@@ -598,10 +617,11 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | cyclicResBorrow ℓ b₀ b future p ts =>
             have hnew : BC.SharedSubtype D Δ.toBC Γ p new := by
               cases hs with
+              | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
               | resBorrowDeadRight ht hi =>
                   cases ht
                   exact hi.cyclicBorrow_live_current hD hw hl.2.1
-              | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+              | lit he ht => cases ht
               | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResLoan he ht
@@ -724,9 +744,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | true =>
                 simp only [Value.toBC] at himage
                 exact (((himage.resLoan_to_resBorrow_dead hl.2.1).leDead hw.2.1).not_live hv.2.2.1).elim
-        | lit lv =>
+        | lit tag lv =>
             have hshape := himage.toShape
-            simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.shape, reduceCtorEq] at hshape
+            cases tag with
+            | none => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+            | some tag =>
+                obtain ⟨s, visible⟩ := tag
+                cases visible with
+                | false => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+                | true => simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
         | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
         | shrBorrow | deadShrBorrow | bot =>
             apply False.elim

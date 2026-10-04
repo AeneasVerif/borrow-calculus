@@ -135,7 +135,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
               (BC.Compat.resBorrow rfl (.refl rfl)).symm
       · intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | cyclicResBorrowKeep hr hd hl hw =>
       have hnew := hs.read hr
@@ -145,7 +145,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
       · intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | activatedResBorrow hr hα hβ hw =>
       rename_i π α α' β β' p f vb
@@ -161,7 +161,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
           (BC.Compat.resBorrow rfl (.refl rfl)).symm
       · intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | resLoanKeep hr hd hl hw =>
       rename_i π res vis ℓ α₀ β₀ α β p f ts vc
@@ -178,7 +178,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true => simp [Value.toBC, BC.Value.shape]
       · intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | activatedResLoan hr hα hβ hw =>
       rename_i π α α' β β' p c f vl
@@ -193,7 +193,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp [Value.toBC, BC.Value.shape]
       · intro e
         cases e with
-        | var | deref | loan | bot | cycle | field => rfl
+        | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
       rename_i π_l π_b vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current returned Ω₁

@@ -7,6 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.RawRelocation
 public import BorrowCheck.LLBC.Proofs.Sim.ClosedCycles
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
+import all BorrowCheck.LLBC.Proofs.Sim.OperandPreservation
 
 @[expose] public section
 
@@ -27,6 +28,13 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | base hP hout =>
       subst hout
       exact hn
+  | ifThenElse he hP hout hw ih =>
+      subst he; subst hP; subst hout
+      have hread := hr.after_child rfl
+      have hchild' := ih hv.1 hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hv.1) hc
+      exact ⟨hchild', hv.2.1, replace_compatible hv.2.2 hcomp⟩
   | var he hP hout hw ih =>
       subst he; subst hP; subst hout
       obtain ⟨τ, hl, ht, hcompat, hchild⟩ := hv
@@ -255,11 +263,28 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ P β₀ σ₀ β σ) ∧ BC.Compat D σ₀ τ₀ := by
   induction h with
-  | lit hv hv' =>
+  | lit hv hv' | literalValue hv hv' =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv'
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       cases he
+  | symbolicElim hv hv' hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv; subst hv'
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih (by trivial) hr
+      have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hb).2
+      cases he
+  | ifThenElseSkip hv hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
+      exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
+  | ifThenElse hv hv' hc hcompat hvalid ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv; subst hv'
+      obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hread
+      exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
   | var hv hv' hcopy hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv; subst hv'
@@ -281,6 +306,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | bot => simp [Value.childAt] at hg
           | cycle => simp [Value.childAt] at hg
           | field i => simp [Value.childAt] at hg
+          | ifThenElse => simp [Value.childAt] at hg
   | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle =>
       intro Q ℓ₁ P₁ α₁ τ₁ β₁ σ₁ hr
       subst hv; subst hv'
@@ -312,6 +338,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | bot => simp [Value.childAt] at hg
           | var => simp [Value.childAt] at hg
           | cycle => simp [Value.childAt] at hg
+          | ifThenElse => simp [Value.childAt] at hg
   | shrLoan hv hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv
@@ -370,16 +397,13 @@ private theorem read_added_noId {Ω : Env} {v u : Value} {π : Path} {ℓ : Loan
       cases hid
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp hr⟩
 
-theorem Env.WeakWellFormed.cons_copied
+private theorem Env.WeakWellFormed.cons_ownerFree
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
-    (hcopied : OperandSafety.Copied v') :
+    (hloan : ∀ {P w}, Read v' P w → w.loanId = none)
+    (hborrow : ∀ {P w}, Read v' P w → w.mutBorrowId = none) :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
-  have hloan : ∀ {P w}, Read v' P w → w.loanId = none :=
-    fun h => (hcopied.read h).loanId
-  have hborrow : ∀ {P w}, Read v' P w → w.mutBorrowId = none :=
-    fun h => (hcopied.read h).mutBorrowId
   refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
@@ -420,13 +444,24 @@ theorem Env.WeakWellFormed.cons_copied
     obtain ⟨ρ_b, he_b, hb₀⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     exact hs.crlCrbCompat hl₀ hb₀
 
+theorem Env.WeakWellFormed.cons_copied
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {v' : Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
+    (hcopied : OperandSafety.Copied v') :
+    (Env.consAnon v' Ω).WeakWellFormed D Δ Γ :=
+  hs.cons_ownerFree hw' (fun h => (hcopied.read h).loanId)
+    (fun h => (hcopied.read h).mutBorrowId)
+
 theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hw := hs.read hr
-  exact hs.cons_copied (hc.weak_preserves_value hs.declsWf hw).1
-    (OperandSafety.copied_of_copy hc)
+  have howners : ∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none :=
+    (OperandPreservation.copy_runtime_guards hc).2
+  exact hs.cons_ownerFree (hc.weak_preserves_value hs.declsWf hw).1
+    (fun h => (howners h).1) (fun h => (howners h).2)
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}

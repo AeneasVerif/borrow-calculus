@@ -64,6 +64,10 @@ theorem PlaceEval.preparationFuel
     (ho : ∃ T n cons αs τs values, out = .adt T n cons αs τs values) :
     ∃ fuel, v.PreparationFuel Ω fuel := by
   induction hp with
+  | ifThenElse he hp ih =>
+      subst he
+      refine ⟨0, ?_⟩
+      simp only [Value.PreparationFuel]
   | base hP hout =>
       obtain ⟨T, n, cons, αs, τs, values, heq⟩ := ho
       subst_vars

@@ -70,7 +70,24 @@ theorem Value.cyclicSnapshot_image_allValid
     (v.cyclicSnapshot bases true).toBC.AllValidLifetimes Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | lit l => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+  | lit q l =>
+      cases q with
+      | none => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+  | ifThenElse s b child τ =>
+      have hc := child.cyclicSnapshot_image_allValid hal.1
+        (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))
+      cases b with
+      | false =>
+          simp only [Value.toBC]
+          exact ⟨hal.2, hc⟩
+      | true =>
+          simp only [Value.toBC]
+          exact ⟨hc, hal.2⟩
   | var name child => simp only [Value.toBC, BC.Value.AllValidLifetimes]
   | box child =>
       simp only [Value.toBC, BC.Value.AllValidLifetimes]
@@ -205,6 +222,9 @@ theorem Value.cyclicSnapshot_allValid
     (v.cyclicSnapshot bases hidden).AllValidLifetimes Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | ifThenElse s b child τ =>
+      exact ⟨child.cyclicSnapshot_allValid hidden hal.1
+        (hb.subread (.ifThenElse rfl rfl (.base rfl rfl))), hal.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid hidden hal.2.2.2.2.1
@@ -255,7 +275,7 @@ theorem Value.cyclicSnapshot_allValid
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid true hal.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
   | var name c =>
       exact c.cyclicSnapshot_allValid hidden hal
         (hb.subread (Read.var rfl rfl (.base rfl rfl)))

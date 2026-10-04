@@ -22,6 +22,10 @@ private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
     (h : BCValueAllFrozenDeep Γ τ) : τ.AllValidLifetimes Γ.frozenOnly := by
   induction τ using BC.Value.induct with
+  | symbolic s l => trivial
+  | ifThenElse s left right ihl ihr =>
+      simp only [BCValueAllFrozenDeep] at h
+      exact ⟨ihl h.1, ihr h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at h
       exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1,
@@ -71,6 +75,10 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
     (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.AllValidLifetimes Γ₀.frozenOnly) :
     BCValueAllFrozenDeep Γ₀ τ := by
   induction τ using BC.Value.induct with
+  | symbolic s l => simp only [BCValueAllFrozenDeep]
+  | ifThenElse s left right ihl ihr =>
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨ihl hf.1 hv.1, ihr hf.2 hv.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨frozen_opt_intersection hf.1 hv.1, frozen_opt_intersection hf.2.1 hv.2.1,

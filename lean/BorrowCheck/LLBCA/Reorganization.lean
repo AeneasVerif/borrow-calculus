@@ -12,7 +12,7 @@ open BorrowCheck.BC (LftCtx LftLive LftDead)
 
 @[typst "pnolft" [true, true] false]
 def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.noLifetimeFor Γ
   | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .mutLoan _ _ α_s α _ _ => LftLive Γ α_s ∧ LftLive Γ α
@@ -54,6 +54,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Γ
+  | .ifThenElse _ _ v _ => v.noLifetimeFor Γ
 
 /-- `closed_cycles(Ω)`: every cyclic mutable loan lies inside its matching
     cyclic mutable borrow, and every cyclic reserved borrow lies inside its
@@ -91,9 +92,9 @@ abbrev Values.noLifetimeFor
 @[rules "LLBCα lifetime-ending rules", "EndValue", typst "jend" [true, true, true, true]]
 inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
     Value → Value → Prop where
-  | lit : ∀ {v v' : Value} {l : Literal},
-      v = .lit l →
-      v' = .lit l →
+  | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)} {l : Literal},
+      v = .lit q l →
+      v' = .lit q l →
       EndLifetimes D Γ v v'
   | var : ∀ {v v' v_inner v'_inner : Value} {name : String},
       v = .var name v_inner →
@@ -292,6 +293,14 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ v v'
 
+  | ifThenElse : ∀ {source target v v' : Value} {s : SymbolId} {b : Bool}
+      {τ τ' : BC.Value},
+      source = .ifThenElse s b v τ →
+      target = .ifThenElse s b v' τ' →
+      EndLifetimes D Γ v v' →
+      BC.Value.EndLifetimes D Γ τ τ' →
+      EndLifetimes D Γ source target
+
 @[typst "pnolft" [true, true] false]
 def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ
@@ -321,7 +330,7 @@ def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
 
 @[typst "lsubst" [true, true] false]
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
-  | .lit l => .lit l
+  | .lit q l => .lit q l
   | .var name v => .var name (v.substLifetimes σ)
   | .tuple vs => .tuple (vs.map (Value.substLifetimes σ))
   | .mutLoan vis ℓ α₀ α τ_f τs =>
@@ -389,6 +398,7 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .bot none (τ.substLifetimes σ)
   | .bot (some v) τ =>
       .bot (some (v.substLifetimes σ)) (τ.substLifetimes σ)
+  | .ifThenElse s b v τ => .ifThenElse s b (v.substLifetimes σ) (τ.substLifetimes σ)
 
 @[typst "lsubst" [true, true] false]
 def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
@@ -440,7 +450,7 @@ def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 def Value.Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.Endable D Δ Γ
   | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ
   | .mutLoan _ _ _ _ τ_f τs =>
@@ -503,6 +513,7 @@ def Value.Endable
         ∃ αs, αs? = some αs ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
+  | .ifThenElse _ _ v τ => v.Endable D Δ Γ ∧ τ.Endable D Δ.toBC Γ
 
 abbrev Values.Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -773,11 +784,6 @@ def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
-  | subtype :
-      Γ' = Γ →
-      EnvSubtype D Δ Γ Ω Ω' →
-      Env.AllValidLifetimes Γ Ω' →
-      DirectReorg D Δ Γ Ω Γ' Ω'
   /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
      the environment being left untouched. -/
   | equiv :
@@ -813,6 +819,11 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  | subtype :
+      Γ' = Γ →
+      EnvSubtype D Δ Γ Ω Ω' →
+      Env.AllValidLifetimes Γ Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.EndableLifetimeCtx Γ Alpha →
       Endable D Δ (Γ.killSet Alpha) Ω →
@@ -823,6 +834,34 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          which is exactly the simulation invariant's own requirement. -/
       Ωe.ClosedCycles →
       Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  | freshSymbolic : ∀ {s : SymbolId} {p : BC.Place} {π : Path}
+      {q : Option (SymbolId × Bool)} {v_lit : Literal},
+      s ∉ Ω.symbols →
+      Place Γ Ω p .mut (.lit q v_lit) π →
+      (q = none ∨ ∃ s₀, q = some (s₀, false)) →
+      EnvWrite Ω π (.lit (some (s, true)) v_lit) Ω' →
+      Γ' = Γ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  | addIfThenElseTrue : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
+      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool true⟩) π →
+      Place Γ Ω p' .mut v π' →
+      BC.Compat D v.toBC τ' →
+      τ'.AllValidLifetimes Γ →
+      τ'.WellFormed D Δ.toBC →
+      EnvWrite Ω π' (.ifThenElse s true v τ') Ω' →
+      Γ' = Γ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  | addIfThenElseFalse : ∀ {s : SymbolId} {p p' : BC.Place} {π π' : Path}
+      {v : Value} {τ' : BC.Value} {vis transparent : Bool},
+      Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool false⟩) π →
+      Place Γ Ω p' .mut v π' →
+      BC.Compat D v.toBC τ' →
+      τ'.AllValidLifetimes Γ →
+      τ'.WellFormed D Δ.toBC →
+      EnvWrite Ω π' (.ifThenElse s false v τ') Ω' →
+      Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
 
 /-- The full reorganization judgement.
@@ -866,6 +905,7 @@ attribute [docRule "CyclicMutBorrow"] Value.EndLifetimes.cyclicMutBorrow
 attribute [docRule "VirtualMutLoan"] Value.EndLifetimes.virtualMutLoan
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
+attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 
 attribute [docRule "DeadMutableBorrow"] DirectReorgEnd.deadMutBorrow
 attribute [docRule "DeadSharedBorrow"] DirectReorgEnd.deadShrBorrow
@@ -890,13 +930,16 @@ attribute [docRule "ActivatedReservedBorrow"] DirectReorgEnd.activatedResBorrow
 attribute [docRule "ReservedLoan-Keep"] DirectReorgEnd.resLoanKeep
 attribute [docRule "ActivatedReservedLoan"] DirectReorgEnd.activatedResLoan
 
-attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
+attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
+attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic
+attribute [docRule "AddIfThenElse-True"] DirectReorg.addIfThenElseTrue
+attribute [docRule "AddIfThenElse-False"] DirectReorg.addIfThenElseFalse
 
 end BorrowCheck.LLBCA
 

@@ -124,6 +124,8 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   the clauses (including the lifetime constraints) are bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
 - no empty lifetime appears in the constructor fields;
+- no symbolic identifier occurs in the type declaration, including signature,
+  constructor fields or clauses, ignoring layout annotations;
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;

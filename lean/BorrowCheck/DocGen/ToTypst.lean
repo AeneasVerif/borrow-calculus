@@ -160,7 +160,7 @@ partial def needsParens (e : Expr) : MetaM Bool := do
     return false
   if fn == ``List.cons then
     return (litListElems? e).isNone
-  if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd then
+  if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd || fn == ``Bool.not then
     return true
   match typstEntry? (← getEnv) fn with
   | some entry =>
@@ -184,6 +184,7 @@ partial def mappedArgs
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
       (entry.name == "avbot" && i == 0) ||
+      (entry.name == "avlit" && i == 0) ||
       optionalAdtLifetimes ||
       (entry.name == "prawcyclicrepr" && i > 0)
     let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
@@ -217,6 +218,12 @@ partial def ppTypst (e : Expr) : TypstM String := do
         let vector := s!"#ov(${translateName (Name.mkSimple itemName)}^?$)"
         return if ty.isAppOf ``Option then s!"{vector}^?" else vector
     if ty.isAppOf ``Option then
+      let tagTy ← whnf ty.getAppArgs[0]!
+      if tagTy.isAppOf ``Prod then
+        let symbolTy ← whnf tagTy.getAppArgs[0]!
+        if symbolTy.isConstOf `BorrowCheck.BC.SymbolId &&
+            tagTy.getAppArgs[1]!.isConstOf ``Bool then
+          return translateName decl.userName
       -- Optional values carry a `?` decoration in the reference. A binder that
       -- is *already* spelled with a trailing `?` (such as `n?`) must not gain a
       -- second one: strip it and let the decoration supply it.
@@ -286,6 +293,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let renderedArgs ← e.getAppArgs.mapM ppArg
       return s!"{fnName} \\({String.intercalate ", " renderedArgs.toList}\\)"
     let (fn, args) := e.getAppFnArgs
+    if fn == `BorrowCheck.LLBCA.Literal.mk then
+      return s!"({← ppTypst args[0]!}, {← ppArg args[1]!})"
     -- Structural list syntax
     if fn == ``List.nil then
       return "#nil"
@@ -438,6 +447,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
         return s!"{← ppTypst lhs} = #psome(${← ppTypst rhsArgs[1]!}$)"
       if rhsFn == ``Option.none && !(← rendersAsNotation lhs) then
         let listTy ← whnf rhsArgs[0]!
+        if listTy.isAppOf ``Prod then
+          let symbolTy ← whnf listTy.getAppArgs[0]!
+          if symbolTy.isConstOf `BorrowCheck.BC.SymbolId &&
+              listTy.getAppArgs[1]!.isConstOf ``Bool then
+            return s!"{← ppTypst lhs} = #pnone"
         if listTy.isAppOf ``List then
           if (← whnf listTy.getAppArgs[0]!).isAppOf ``Option then
             return s!"{← ppTypst lhs} = #pnone"
@@ -499,6 +513,11 @@ partial def ppGrouped (e : Expr) : TypstM String := do
   if e.isForall || fn == ``Exists || fn == ``Or then return s!"({s})" else return s
 
 end
+
+run_meta do
+  let neg := mkApp (mkConst ``Bool.not) (mkConst ``Bool.true)
+  unless (← needsParens neg) do
+    throwError "Boolean negation must be grouped in an ungrouped argument"
 
 
 /-- Split a telescope into value binders and Prop-typed premise binders. -/
@@ -570,6 +589,19 @@ private partial def estWidthGo : List Char → Nat
     else
       1 + estWidthGo rest
 
+private def hasSecondMacroArg (s : String) : Bool := Id.run do
+  let mut depth : Nat := 0
+  for c in s.toList do
+    if c == '(' then
+      depth := depth + 1
+    else if c == ')' then
+      if depth == 0 then
+        return false
+      depth := depth - 1
+    else if c == ',' && depth == 0 then
+      return true
+  return false
+
 /-- Rough estimate of the rendered width (in glyph units) of a typst-math string. Counts
     letter runs (macro/symbol names) as ~2, sub/superscript groups as ~1, and visible
     operators as 1; ignores markup punctuation, parentheses, and dots.
@@ -580,6 +612,8 @@ def estWidth (s : String) : Nat :=
     ("#pissharedloan(", "is_shared_loan"),
     ("#pisfakemutloan(", "is_fake_mutable_loan"),
     ("#pstrongendable(", "strong_endable"),
+    ("#pexpand(", "expand"),
+    ("#symbof(", "symbols"),
     ("#ppolarityok(", "polarity_ok"),
     ("#pwfvariance(", "wf_variance"),
     ("#vreverse(", "reverse"),
@@ -600,15 +634,19 @@ def estWidth (s : String) : Nat :=
     ("#llbcCallInit(", "init"),
     ("#denvcall(", "init_stack"),
     ("#llbcDisjoint(", "disjoint")]
+  let literalLabels := ((s.splitOn "#avlit(").drop 1).filter hasSecondMacroArg
   textMacros.foldl (fun width (macroName, label) =>
     width + (s.splitOn macroName).length.pred * (label.length - 2))
-    (estWidthGo s.toList)
+    (estWidthGo s.toList + literalLabels.length * ("Literal".length - 2))
 
 #guard estWidth "#llbcMoveable($Omega$, $v$)" =
   estWidth "#opaque($Omega$, $v$)" + 6
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
+#guard estWidth "#pexpand($s$, $b$, $Omega$)" =
+  estWidth "#opaque($s$, $b$, $Omega$)" + 4
+#guard estWidth "#symbof($Omega$)" = estWidth "#opaque($Omega$)" + 5
 #guard estWidth "#denvcall($f_d$, $sigma$, $vs$)" =
   estWidth "#opaque($f_d$, $sigma$, $vs$)" + 8
 

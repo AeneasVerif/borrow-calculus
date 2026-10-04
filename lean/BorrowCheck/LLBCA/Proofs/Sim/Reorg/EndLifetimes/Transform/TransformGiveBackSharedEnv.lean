@@ -170,6 +170,7 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                 have hold := Read.det hreadAtLoan hreadLoan
                 subst oldAtLoan
                 cases hwriteAtLoan with
+                | ifThenElse hv => cases hv
                 | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
                 | @shrLoan sourceValue newValue targetValue
                     sourceInner targetInner visW k β P Pi
@@ -259,6 +260,7 @@ private theorem Write.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
       out = .cyclicMutBorrow ℓ β τ_p τ_c w' ∧
       Write v_c Pi new w' := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hP _ => exact (hS hP).elim
   | var hsource _ _ _ => cases hsource
@@ -385,7 +387,8 @@ private theorem Write.cyclicResLoan_inv
       exact ⟨_, _, hp, ht, hi⟩
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv | derefBox hv
   | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | fieldTuple hv | fieldAdt hv =>
+  | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | fieldTuple hv | fieldAdt hv
+  | ifThenElse hv =>
       cases hv
 
 theorem EnvWrite.cyclicResLoanTarget_outside {Δ : TyVarCtx}
@@ -645,6 +648,12 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ pre' with
+  | ifThenElse hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, hp⟩ := ih
+        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (pre' ++ [PathElem.ifThenElse]) hcapa
+      exact ⟨out', π', .ifThenElse rfl he, hp⟩
   | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, hp⟩ := ih

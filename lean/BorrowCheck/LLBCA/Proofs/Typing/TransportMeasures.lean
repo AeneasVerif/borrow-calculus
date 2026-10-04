@@ -26,7 +26,9 @@ noncomputable def bcListWork : List BC.Value → Nat
 
 mutual
 noncomputable def Value.transportWork : Value → Nat
-  | .lit lv => 1 + sizeOf lv
+  | .lit none lv => 1 + sizeOf lv
+  | .lit (some (s, _)) lv => 1 + sizeOf s + sizeOf lv
+  | .ifThenElse s b v τ => 1 + sizeOf s + sizeOf b + v.transportWork + sizeOf τ
   | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
@@ -70,7 +72,8 @@ mutual
 /-- Proof-only hard-ending classifier. Mandatory reservation lifetimes require
     activation/return; optional activated observers are normalized separately. -/
 def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
+  | .ifThenElse _ _ v _ => v.NoHardPending Alpha
   | .var _ v => v.NoHardPending Alpha
   | .tuple vs => Values.NoHardPending Alpha vs
   | .mutLoan _ _ α₀ α _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha
@@ -104,7 +107,8 @@ mutual
 /-- Pending reserved loans reserve the future-head charge at their immutable
     initial lifetime, so changing an observer cannot create termination work. -/
 noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
-  | .lit _ => 0
+  | .lit _ _ => 0
+  | .ifThenElse _ _ v _ => v.hardCount Alpha
   | .var _ v => v.hardCount Alpha
   | .tuple vs => Values.hardCount Alpha vs
   | .mutLoan _ _ α₀ α _ _ => (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0)
@@ -180,7 +184,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
       | lit => simp [Value.hardCount, Value.NoHardPending]
       | var name w | cyclicMutBorrow ℓ β p c w | fakeMutLoan α w
       | shrLoan vis ℓ α w | activatedResLoan α p c β f w
-      | activatedResBorrow α p β f w | box w =>
+      | activatedResBorrow α p β f w | box w | ifThenElse s b w τ =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simpa only [Value.hardCount, Value.NoHardPending] using hw
       | tuple vs =>

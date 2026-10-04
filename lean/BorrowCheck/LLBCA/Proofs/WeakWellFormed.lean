@@ -86,6 +86,9 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v u : Value} {P : PathElems} (h : v.WeakWellFormed D Δ) (hr : Read v P u) :
     u.WeakWellFormed D Δ := by
   induction hr with
+  | ifThenElse he hp hr ih =>
+      subst he
+      exact ih h.1
   | base hp he => subst he; exact h
   | var he hp hr ih =>
       subst he
@@ -159,11 +162,23 @@ mutual
 theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.toBC.WellFormed D Δ.toBC := by
   cases v with
-  | lit lv =>
-      cases lv with
-      | bool b => simp [Value.toBC, BC.Literal.Val.toType]
-      | u32 n => simp [Value.toBC, BC.Literal.Val.toType]
-      | i32 n => simp [Value.toBC, BC.Literal.Val.toType]
+  | lit q lv =>
+      cases q with
+      | none => simp [Value.toBC]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases vis with
+          | false => simp [Value.toBC]
+          | true => simp [Value.toBC]
+  | ifThenElse s b v τ =>
+      have hw := Value.WeakWellFormed.toBC h.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed]
+          exact ⟨h.2.2.symm, h.2.1, hw⟩
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed]
+          exact ⟨h.2.2, hw, h.2.1⟩
   | var name v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := h
       simp only [Value.toBC, BC.Value.WellFormed, TyVarCtx.toBC, Set.mem_ofPred_eq,

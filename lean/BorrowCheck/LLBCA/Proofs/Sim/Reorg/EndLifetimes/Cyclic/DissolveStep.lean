@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveDissolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolveShared
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
 
@@ -24,6 +25,11 @@ the count falls by at least one. `Ω.loanSet.card` would *not* do: the backward
 transport mints fresh shared-loan identifiers. -/
 
 namespace BorrowCheck.LLBCA
+
+open private ReturnObservation ReturnObservation.At Value.returnObservations
+  Value.returnObservations_read SubtypeSteps.returnObservations EnvWrite.returnObservation_origin
+  ReturnObservation.symbolic_at ReturnObservation.conditional_at
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 open scoped Classical
 
@@ -125,10 +131,46 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
+  have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
+      ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
+    apply EnvWrite.returnObservation_origin hwLoan (fun hr ha => ⟨_, _, hr, ha⟩)
+    intro a ha
+    simp only [Value.returnObservations, List.not_mem_nil] at ha
+  have horigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₂ ρ v → a.At v →
+      ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
+    apply EnvWrite.returnObservation_origin hwBorrow hmidOrigin
+    intro a ha
+    have ha' : a ∈ out.returnObservations := by
+      simpa only [Value.returnObservations] using ha
+    obtain ⟨Q, w, hr, ha⟩ := Value.returnObservations_read
+      (SubtypeSteps.returnObservations hsequence.subtypeSteps ha')
+    exact ⟨π_l ++ (.loan :: Q), w, hloan.append (.cyclicResLoan rfl rfl hr), ha⟩
+  have hsymOrigin {ρ s visible lv} (hr : EnvRead Ω₂ ρ (.lit (some (s, visible)) lv)) :
+      ∃ ρ₀ visible₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, visible₀)) lv₀) ∧ lv.lit = lv₀.lit := by
+    obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
+    obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+    exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
+  have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
+      ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+    obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
+    obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+    exact ⟨ρ₀, child₀, other₀, hs⟩
   have hw₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     { declsWf := hinv.wellFormed.declsWf
       tyVarsWf := hinv.wellFormed.tyVarsWf
       bindingsWf := hlocal.bindingsWf
+      symbolicAgreement := fun hr hr' => by
+        obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
+        obtain ⟨ρ', visible', lv', hs', he'⟩ := hsymOrigin hr'
+        exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
+      symbolicConditionalAgreement := fun hr hr' => by
+        obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
+        obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+        exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
+        obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+        exact hinv.wellFormed.conditionalAgreement hs hs'
       mlToMb := Env.resolveReserved_mlToMb hinv.wellFormed
         hloan hborrow hdisj hfuture hwLoan hwBorrow hlinks
       mbToMl := Env.resolveReserved_mbToMl hinv.wellFormed

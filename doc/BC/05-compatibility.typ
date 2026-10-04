@@ -64,6 +64,11 @@ end(x);
       $jcompat(cal(D), (#ov($tau$)), (#ov($tau'$)))$,
     ) $,
     $ #nrule(
+      name: [Compat-Literal-Value],
+      $$,
+      $#jcompat($cal(D)$, $l i t$, $tau_(l i t)$)$,
+    ) $,
+    $ #nrule(
       name: [Compat-MutableBorrow],
       $jcompat(cal(D), tau_1, tau'_1)
         quad jcompat(cal(D), tau_2, tau'_2)$,
@@ -108,6 +113,7 @@ end(x);
       $#jcompat($cal(D)$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Adt],
@@ -132,6 +138,19 @@ end(x);
       $jcompat(cal(D),
         #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
         #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+    ) $),
+    $ #nrule(
+      name: [Compat-Symbolic],
+      $#jcompat($cal(D)$, $tau_"lit"$, $tau$)$,
+      $#jcompat($cal(D)$, $#tsymb($s$, $tau_"lit"$)$, $tau$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Compat-IfThenElse],
+      $#jcompat($cal(D)$, $tau_0$, $tau'$)
+        quad #jcompat($cal(D)$, $tau_1$, $tau'$)$,
+      $#jcompat($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
     ) $),
     ),
   caption: [Compatibility rules],

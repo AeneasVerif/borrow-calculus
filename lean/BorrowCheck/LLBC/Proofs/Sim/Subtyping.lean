@@ -634,6 +634,55 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' he hm w hr hweak
     subst v'
     exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
+  case literalValue =>
+    intro Α Λ v v' lit hv hv' hm w hr hweak
+    subst v; subst v'
+    have hr' : ToLLBC D Δ (.lit none ⟨false, lit⟩) w :=
+      ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+    apply subtype_result (Γ := Γ) (Α := Α) (.literalValue rfl rfl)
+      hD hweak hm hr hr' (.refl D Λ w)
+    intro e u he
+    simp [Value.childAt] at he
+  case symbolicElim =>
+    intro Α Λ v v' s lit hv hv' hm w hr hweak
+    subst v; subst v'
+    have hr' : ToLLBC D Δ (.lit (some (s, false)) lit) w :=
+      ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+    apply subtype_result (Γ := Γ) (Α := Α) (.symbolicElim rfl rfl)
+      hD hweak hm hr hr' (.refl D Λ w)
+    intro e u he
+    simp [Value.childAt] at he
+  case symbolicSubtype =>
+    intro Α Λ v v' s vis lit lit' hv hv' hsub ih hm w hr hweak
+    subst v; subst v'
+    have hrlit : ToLLBC D Δ (.lit none lit) w :=
+      ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+    have hmemlit : (Value.lit none lit).MemoryWf D Δ := by
+      constructor
+      intro P u hu
+      obtain ⟨rfl, rfl⟩ := OperandSafety.read_leaf_self
+        (by intro e; simp [Value.childAt]) hu
+      refine ⟨OperandPreservation.LayoutTree.root (OperandPreservation.LayoutTree.lit lit),
+        by simp only [Value.AnnotationsWf], ?_⟩
+      intro T tag cons αs ts vs he
+      cases he
+    obtain ⟨w', hrlit', hc, hmemlit'⟩ := ih hmemlit hrlit trivial
+    have hr' : ToLLBC D Δ (.lit (some (s, vis)) lit') w' :=
+      ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hrlit')
+    apply subtype_result (.symbolicSubtype rfl rfl hsub) hD hweak hm hr hr' hc
+    intro e u he
+    simp [Value.childAt] at he
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ τ' hv hv' hsub hτ ih hm w hr hweak
+    subst source; subst target
+    have hi := hm.read (.ifThenElse rfl rfl (.base rfl rfl))
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi (ToLLBC.cases_iff.mp hr) hweak.1
+    apply subtype_result (.ifThenElse rfl rfl hsub hτ) hD hweak hm hr
+      (.ifThenElse rfl hr') hc
+    intro e u he
+    have hu : u = v' := by unfold Value.childAt at he; grind
+    subst u
+    exact hm'
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm w hr hweak
     obtain ⟨w₁, hr₁, hc₁, hm₁⟩ := ih₀ hm hr hweak
@@ -1398,6 +1447,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
       exact hmems' u hu
   case lit => intros; trivial
+  case ifThenElse => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial

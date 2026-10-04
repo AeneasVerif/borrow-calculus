@@ -32,7 +32,8 @@ private theorem read_succ {Ω : Env} {v u : Value} {π : Path}
   exact consAnon_envRead_succ.mpr h
 
 private theorem read_lit_tail {Ω : Env} {lv : Literal} {u : Value} {π : Path}
-    (h : EnvRead (Env.consAnon (.lit lv) Ω) π u) (hn : u ≠ .lit lv) :
+    {q : Option (SymbolId × Bool)}
+    (h : EnvRead (Env.consAnon (.lit q lv) Ω) π u) (hn : u ≠ .lit q lv) :
     ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
   obtain ⟨i, P⟩ := π
   cases i with
@@ -43,14 +44,14 @@ private theorem read_lit_tail {Ω : Env} {lv : Literal} {u : Value} {π : Path}
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
 
 private theorem read_pred {Ω : Env} {lv : Literal} {u : Value} {π : Path}
-    (h : EnvRead (Env.consAnon (.lit lv) Ω) π u) (hn : u ≠ .lit lv) :
+    (h : EnvRead (Env.consAnon (.lit none lv) Ω) π u) (hn : u ≠ .lit none lv) :
     EnvRead Ω (predPath π) u := by
   obtain ⟨ρ, rfl, hr⟩ := read_lit_tail h hn
   exact hr
 
 theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) (lv : Literal) :
-    LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω) := by
+    LLBC.SimInv D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -93,7 +94,8 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   · exact h.2.consAnon Value.ClosedCycles.lit
 
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
-    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
+    {q : Option (SymbolId × Bool)}
+    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit q lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -198,7 +200,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | copy hop hp hcopy henv =>
       subst henv
       exact Env.ClosedCycles.consAnon hc hcopy.closedCycles
-  | lit hop hv henv =>
+  | lit hop hv henv | literalValue hop hv henv =>
       subst hv; subst henv
       exact Env.ClosedCycles.consAnon hc Value.ClosedCycles.lit
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
@@ -269,7 +271,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | copy hop hp hc he =>
       subst he
       exact WeakOperands.bindings_cons hb (hc.weak_preserves_value hD (hp.read_at_output.weak_value hb)).1
-  | lit hop hv he =>
+  | lit hop hv he | literalValue hop hv he =>
       subst hv; subst he
       exact WeakOperands.bindings_cons hb trivial
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
@@ -295,7 +297,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') ∧
-      (∀ lv, v = .lit lv → LLBC.SimInv D Δ Γ Ω') := by
+      (∀ lv, v = .lit none lv → LLBC.SimInv D Δ Γ Ω') := by
   suffices hh : LLBC.SimInv D Δ Γ (Env.consAnon v Ω') from
     ⟨hh, fun lv he => WeakOperands.tail_lit (he ▸ hh)⟩
   refine ⟨?_, h.closed_preserves hs.2⟩
@@ -305,7 +307,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | copy hop hp hc hΩ =>
       subst hΩ
       exact hs.1.copy hp.read_at_output hc
-  | lit hop hv hΩ =>
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
       subst hv; subst hΩ
       exact (WeakOperands.cons_lit hs _).1
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
@@ -334,6 +336,52 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_cons_to_stack' hr hn)
+
+/-- The existing layout/runtime certificate is transported using the actual
+    weak execution state, without strengthening the certificate itself. -/
+theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
+    (he : EvalOp D Δ Γ Ω op v Ω') :
+    OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →
+      OperandPreservation.Context D Δ Γ (Env.consAnon v Ω') := by
+  induction he with
+  | move hop hp hm hc hw =>
+      intro h hs
+      exact h.move hp hc hw
+  | copy hop hp hc hΩ =>
+      intro h hs
+      subst hΩ
+      exact h.copy hp.read_at_output hc (hs.1.read hp.read_at_output)
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
+      intro h hs
+      subst hv; subst hΩ
+      exact h.lit _
+  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+      intro h hs
+      subst hv
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+        henvs hvalues h₀
+        (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
+          ((hsteps i hi).weak_preserves hcur.2).1⟩)
+      rw [hend] at hstack
+      exact hstack.1.tuple
+  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      intro h hs
+      subst hv; subst τf
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+        henvs hvalues h₀
+        (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
+          ((hsteps i hi).weak_preserves hcur.2).1⟩)
+      rw [hend] at hstack
+      exact hstack.1.cons hd hn (by simpa only [List.length_map] using hα)
+        hτ hargs hlen hfields
 
 end BorrowCheck.LLBCA
 

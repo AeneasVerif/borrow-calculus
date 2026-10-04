@@ -60,41 +60,49 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List BC.Lifetime}
   simp only [BC.Statement.subst]
   exact .callOutOfFuel rfl rfl rfl
 
-theorem switchBranch_case {op : BC.Operand} {lv : Literal} {Ω' : Env}
-    {b : BC.Block} {i : Nat} {branches : List (Literal × BC.Block)}
-    {fallback : Option BC.Block} (he : s = .switch op branches fallback)
-    (hop : EvalOp D Δ Γ Ω op (.lit lv) Ω')
-    (hb : branches[i]? = some (lv, b))
-    (ih : BlockSimulation D Δ Γ Ω' n b o) :
+theorem switchBranch_case {p : BC.Place} {π : Path} {lv : Literal}
+    {q : Option (SymbolId × Bool)}
+    {b : BC.Block} {i : Nat} {branches : List (BC.Literal.Val × BC.Block)}
+    {fallback : Option BC.Block} (he : s = .switch p branches fallback)
+    (hp : Place Γ Ω p .immut (.lit q lv) π)
+    (hb : branches[i]? = some (lv.lit, b))
+    (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
   intro hs Ω_l hEnv
-  obtain ⟨Ω'_l, hop_l, hEnv', hs'⟩ := hop.literal_execution_transfer hs hEnv
-  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs' Ω'_l hEnv'
+  obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hrel
+  subst w
+  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs Ω_l hEnv
   refine ⟨o_l, ?_, ho, hout⟩
   simp only [BC.Statement.subst]
-  refine .switchBranch (i := i) rfl hop_l ?_ hbody
-  rw [Call.substLitBranches_eq_map, List.getElem?_map, hb]
-  rfl
+  refine .switchBranch (i := i) (π := π_l) (lv := lv.lit) rfl ?_ ?_ hbody
+  · simpa only [Capa.toLLBC] using hp_l
+  · rw [Call.substLitBranches_eq_map, List.getElem?_map, hb]
+    rfl
 
-theorem switchFallback_case {op : BC.Operand} {lv : Literal} {Ω' : Env}
-    {b : BC.Block} {branches : List (Literal × BC.Block)}
-    (he : s = .switch op branches (some b))
-    (hop : EvalOp D Δ Γ Ω op (.lit lv) Ω')
-    (hn : ∀ br ∈ branches, br.1 ≠ lv)
-    (ih : BlockSimulation D Δ Γ Ω' n b o) :
+theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
+    {q : Option (SymbolId × Bool)}
+    {b : BC.Block} {branches : List (BC.Literal.Val × BC.Block)}
+    (he : s = .switch p branches (some b))
+    (hp : Place Γ Ω p .immut (.lit q lv) π)
+    (hn : ∀ br ∈ branches, br.1 ≠ lv.lit)
+    (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
   intro hs Ω_l hEnv
-  obtain ⟨Ω'_l, hop_l, hEnv', hs'⟩ := hop.literal_execution_transfer hs hEnv
-  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs' Ω'_l hEnv'
+  obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hrel
+  subst w
+  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs Ω_l hEnv
   refine ⟨o_l, ?_, ho, hout⟩
   simp only [BC.Statement.subst, BC.Statement.substFallback]
-  refine .switchFallback rfl hop_l ?_ hbody
-  intro br hm
-  rw [Call.substLitBranches_eq_map] at hm
-  obtain ⟨br', hm', rfl⟩ := List.mem_map.mp hm
-  exact hn br' hm'
+  refine .switchFallback (π := π_l) (lv := lv.lit) rfl ?_ ?_ hbody
+  · simpa only [Capa.toLLBC] using hp_l
+  · intro br hm
+    rw [Call.substLitBranches_eq_map] at hm
+    obtain ⟨br', hm', rfl⟩ := List.mem_map.mp hm
+    exact hn br' hm'
 
 theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : Option (List (Option BC.Lifetime))} {τs : List BC.Value} {vs : List Value}

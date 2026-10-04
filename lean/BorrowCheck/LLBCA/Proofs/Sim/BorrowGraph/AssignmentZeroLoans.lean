@@ -52,6 +52,11 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm hwf.2.1 hal.2.2.1
       (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
   case lit => intros; rfl
+  case ifThenElse =>
+    intro s b v τ ih hm hwf hal hc
+    simp only [Value.StructMoveable] at hm
+    exact ih hm hwf.1 hal.1
+      (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
   case box => intros; rfl
   case mutBorrow => intros; rfl
   case cyclicMutBorrow => intros; rfl
@@ -160,6 +165,10 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutBorrow hv
   | shrBorrow hv
   | box hv => subst hv; rfl
+  | ifThenElse hv hm ih =>
+      subst hv
+      exact ih hwf.1 hal.1
+        (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
   | var hv hm ih =>
       subst hv
       exact ih hwf.choose_spec.2.1 hal
@@ -228,8 +237,12 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction h with
   | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
   | lit hv hw
+  | literalValue hv hw
   | shrBorrow hv hw hs hl => subst hw; rfl
+  | symbolicElim hv hw hi ih => subst hw; rfl
+  | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
+  | ifThenElse hv hw hi hcompat hvalid ih => subst hw; exact ih
   | tuple hv hw hlen hfields ih =>
       subst hw
       apply Values.zeroLoans_eq_nil_iff.mpr
@@ -251,7 +264,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction he with
   | move hop hp hm hcompat hw => exact hm.zeroLoans hwf hal hc
   | copy hop hp hcopy hout => exact hcopy.zeroLoans
-  | lit hop hv hout => subst hv; rfl
+  | lit hop hv hout | literalValue hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
       subst hv
       apply Values.zeroLoans_eq_nil_iff.mpr
@@ -286,8 +299,8 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hv
   | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hv
-  | boolNeg hrv hop hv
-  | u32Add hrv hop₁ hop₂ hv
+  | boolNeg hrv hop hview hv
+  | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
 
 end BorrowCheck.LLBCA

@@ -85,6 +85,11 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (fun c hc => (BC.Ctx.Le.killSet_self Ξ Alpha).lftLe (horder c hc))
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s τ => intro hw hl he; trivial
+  | ifThenElse s left right ihl ihr =>
+      intro hw hl he
+      simp only [BC.Value.WellFormed] at hw
+      exact ⟨ihl hw.2.1 hl.1 he.1, ihr hw.2.2 hl.2 he.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl

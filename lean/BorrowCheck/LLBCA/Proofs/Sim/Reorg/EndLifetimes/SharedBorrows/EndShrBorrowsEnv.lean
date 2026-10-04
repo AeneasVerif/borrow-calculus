@@ -65,6 +65,7 @@ private theorem Value.endHardShrBorrows_mutLoan_inv
       .mutLoan vis ℓ α₀ α τ_f τs) :
     v = .mutLoan vis ℓ α₀ α τ_f τs := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.endHardShrBorrows] at h
   | cyclicMutLoan => simp [Value.endHardShrBorrows] at h
@@ -104,6 +105,7 @@ private theorem Value.endHardShrBorrows_resLoan_inv
     ∃ source, v = .resLoan res ℓ α₀ α p source vis β₀ β f ts ∧
       current = source.endHardShrBorrows Ξ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resLoan =>
       simp only [Value.endHardShrBorrows, Value.resLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, he, rfl, rfl, rfl, rfl, rfl⟩ := h
@@ -126,6 +128,7 @@ private theorem Value.endHardShrBorrows_resBorrow_inv
     (h : v.endHardShrBorrows Ξ = .resBorrow res_b ℓ α₀ α p ts β₀ β f) :
     v = .resBorrow res_b ℓ α₀ α p ts β₀ β f := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resBorrow => exact h
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases hh : ¬ BC.LftLive Ξ α₀
@@ -146,6 +149,7 @@ private theorem Value.endHardShrBorrows_cyclicResLoan_inv
     ∃ source, v = .cyclicResLoan vis ℓ β₀ β f ts source ∧
       current = source.endHardShrBorrows Ξ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | cyclicResLoan =>
       simp only [Value.endHardShrBorrows, Value.cyclicResLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, he⟩ := h
@@ -168,6 +172,7 @@ private theorem Value.endHardShrBorrows_cyclicResBorrow_inv
     (h : v.endHardShrBorrows Ξ = .cyclicResBorrow ℓ β₀ β f p ts) :
     v = .cyclicResBorrow ℓ β₀ β f p ts := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | cyclicResBorrow => exact h
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases hh : ¬ BC.LftLive Ξ α₀
@@ -191,6 +196,7 @@ private theorem Value.endHardShrBorrows_mutBorrow_inv
       v = .mutBorrow ℓ α₀ α τ_p sourceCurrent ∧
       current = sourceCurrent.endHardShrBorrows Ξ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.endHardShrBorrows] at h
   | cyclicMutLoan => simp [Value.endHardShrBorrows] at h
@@ -234,6 +240,7 @@ private theorem Value.endHardShrBorrows_shrLoan_inv
       v = .shrLoan vis ℓ α sourceInner ∧
       inner = sourceInner.endHardShrBorrows Ξ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.endHardShrBorrows] at h
   | cyclicMutLoan => simp [Value.endHardShrBorrows] at h
@@ -277,6 +284,7 @@ private theorem Value.endHardShrBorrows_shrBorrow_inv
       .shrBorrow ℓ P α₀ τ₀ α τ) :
     v = .shrBorrow ℓ P α₀ τ₀ α τ ∧ BC.LftLive Ξ α₀ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.endHardShrBorrows] at h
   | cyclicMutLoan => simp [Value.endHardShrBorrows] at h
@@ -442,6 +450,8 @@ private theorem Value.AllValidLifetimes.endHardShrBorrows
       generalizing v with
   | h n ih =>
     cases v with
+    | ifThenElse s b child τ =>
+        exact ⟨ih (sizeOf child) (by simp at hsize ⊢; omega) hvalid.1 rfl, hvalid.2⟩
     | resBorrow | cyclicResBorrow => exact hvalid
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
         exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
@@ -560,6 +570,9 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
       generalizing v Α with
   | h n ih =>
     cases v with
+    | ifThenElse s b child τ =>
+        simp only [Value.endHardShrBorrows, Value.Endable] at hend ⊢
+        exact ⟨ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 hend.1 rfl, hend.2⟩
     | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan =>
         simpa only [Value.endHardShrBorrows, Value.Endable] using hend
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
@@ -752,6 +765,47 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
       hinv.wellFormed.declsWf hdead hwf_vc
   exact BC.Subtype.trans hresult.subtypeBack htype
 
+private theorem Value.endHardShrBorrows_symbolic_inv
+    {Ξ : BC.LftCtx} {v : Value} {s : SymbolId} {transparent : Bool} {lv : Literal}
+    (h : v.endHardShrBorrows Ξ = .lit (some (s, transparent)) lv) :
+    v = .lit (some (s, transparent)) lv := by
+  cases v with
+  | lit => exact h
+  | shrBorrow ℓ P α₀ initial α current =>
+      simp only [Value.endHardShrBorrows] at h
+      split at h
+      · cases h
+      · cases h
+  | deadMutBorrow α p c inner | deadShrBorrow α τ inner | bot inner τ =>
+      cases inner with
+      | none | some => simp [Value.endHardShrBorrows] at h
+  | ifThenElse | var | tuple | box | mutLoan | mutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | adt | resLoan
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.endHardShrBorrows] at h
+
+private theorem Value.endHardShrBorrows_conditional_inv
+    {Ξ : BC.LftCtx} {v child : Value} {s : SymbolId} {b : Bool} {τ : BC.Value}
+    (h : v.endHardShrBorrows Ξ = .ifThenElse s b child τ) :
+    ∃ old, v = .ifThenElse s b old τ := by
+  cases v with
+  | ifThenElse s' b' old τ' =>
+      simp only [Value.endHardShrBorrows, Value.ifThenElse.injEq] at h
+      obtain ⟨rfl, rfl, hc, rfl⟩ := h
+      exact ⟨old, rfl⟩
+  | shrBorrow ℓ P α₀ initial α current =>
+      simp only [Value.endHardShrBorrows] at h
+      split at h
+      · cases h
+      · cases h
+  | deadMutBorrow α p c inner | deadShrBorrow α τ inner | bot inner τ =>
+      cases inner with
+      | none | some => simp [Value.endHardShrBorrows] at h
+  | lit | var | tuple | box | mutLoan | mutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | adt | resLoan
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.endHardShrBorrows] at h
+
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -857,6 +911,27 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hbindingsWf
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
+      obtain ⟨old', hs', he'⟩ := hr'.endHardShrBorrows_inv
+      rw [old.endHardShrBorrows_symbolic_inv he.symm] at hs
+      rw [old'.endHardShrBorrows_symbolic_inv he'.symm] at hs'
+      exact hinv.wellFormed.symbolicAgreement hs hs'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
+      obtain ⟨old', hs', he'⟩ := hr'.endHardShrBorrows_inv
+      rw [old.endHardShrBorrows_symbolic_inv he.symm] at hs
+      obtain ⟨child, hv⟩ := old'.endHardShrBorrows_conditional_inv he'.symm
+      rw [hv] at hs'
+      exact hinv.wellFormed.symbolicConditionalAgreement hs hs'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨old, hs, he⟩ := hr.endHardShrBorrows_inv
+      obtain ⟨old', hs', he'⟩ := hr'.endHardShrBorrows_inv
+      obtain ⟨child, hv⟩ := old.endHardShrBorrows_conditional_inv he.symm
+      obtain ⟨child', hv'⟩ := old'.endHardShrBorrows_conditional_inv he'.symm
+      rw [hv] at hs
+      rw [hv'] at hs'
+      exact hinv.wellFormed.conditionalAgreement hs hs'
     rlToRb := by
       intro π res vis ℓ α₀ β₀ β α p f ts current hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv

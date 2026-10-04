@@ -31,7 +31,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 mutual
 /-- The number of old CMB and whole reserved CRB occurrences a value carries. -/
 noncomputable def Value.cmbCount : Value → Nat
-  | .lit _ => 0
+  | .lit _ _ => 0
+  | .ifThenElse _ _ v _ => v.cmbCount
   | .var _ v => v.cmbCount
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
@@ -123,6 +124,15 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    exact Nat.le_refl _
+  case ifThenElse =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
+    assumption
   case resLoan =>
     intros
     subst_vars
@@ -284,6 +294,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
@@ -308,6 +319,7 @@ private noncomputable def Value.cmbCountAt
   | [] => some v.cmbCount
   | e :: P =>
       match v, e with
+      | .ifThenElse _ _ v _, .ifThenElse => v.cmbCountAt P
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
       | .mutBorrow _ _ _ _ v, .deref => v.cmbCountAt P
@@ -350,6 +362,7 @@ private theorem Read.cmbCountAt
       subst hP
       exact ih
   | derefBox hv hP hinner ih
+  | ifThenElse hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
   | deadMutBorrow hv hP hinner ih
   | deadShrBorrow hv hP hinner ih
@@ -418,6 +431,7 @@ private theorem Write.cmbCount_balance
       simp only [Value.cmbCount, Value.cmbCountAt]
       omega
   | derefBox hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
   | deadMutBorrow hv hP hout hinner ih
   | deadShrBorrow hv hP hout hinner ih

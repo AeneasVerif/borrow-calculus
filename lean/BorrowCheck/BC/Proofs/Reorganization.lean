@@ -94,6 +94,10 @@ theorem Value.EndLifetimes.refl_of_noLifetime
   intro τ hnone
   induction τ using Value.induct with
   | lit l => exact .lit rfl rfl
+  | symbolic s l => exact .symbolic rfl rfl
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Value.noLifetimeFor] at hnone
+      exact .ifThenElse rfl rfl (ih₀ hnone.1) (ih₁ hnone.2)
   | var name => exact .var rfl rfl
   | tuple τs ihs =>
       simp only [Value.noLifetimeFor] at hnone
@@ -151,6 +155,11 @@ private theorem Value.EndLifetimes.noLifetimeFor_right
       τ'.noLifetimeFor Γ := by
   intro τ τ' hend
   induction hend with
+  | symbolic he he' => subst_vars; simp only [Value.noLifetimeFor]
+  | ifThenElse he he' h₀ h₁ ih₀ ih₁ =>
+      subst_vars
+      simp only [Value.noLifetimeFor]
+      exact ⟨ih₀, ih₁⟩
   | resLoan hτ hτ' hα hβ _ _ _ ihp ihc ihf =>
       subst_vars
       simp only [Value.noLifetimeFor]
@@ -253,6 +262,10 @@ private theorem allValid_of_noLifetime_mono {Γ Γ' : LftCtx}
       exact ⟨liveOpt_mono hmap h.1, liveOpt_mono hmap h.2.1,
         ihp h.2.2.1, ihf h.2.2.2⟩
   | lit l => trivial
+  | symbolic s l => trivial
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Value.noLifetimeFor] at h
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | var a => trivial
   | tuple τs ih =>
       simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
@@ -300,6 +313,10 @@ theorem Value.EndLifetimes.shape {Γ : LftCtx}
     {τ τ' : Value} (h : τ.EndLifetimes D Γ τ') :
     τ'.shape = τ.shape := by
   induction h with
+  | symbolic he he' => subst_vars; rfl
+  | ifThenElse he he' h₀ h₁ ih₀ ih₁ =>
+      subst_vars
+      simpa only [Value.shape] using ih₀
   | resLoan hτ hτ' _ _ _ _ _ _ ihc _ =>
       subst hτ; subst hτ'
       simpa only [Value.shape] using ihc
@@ -679,6 +696,22 @@ theorem Value.EndLifetimes.wellFormed_compat (hD : D.WellFormed) {Δ : TyVarCtx}
     (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
       (τ.WellFormed D Δ → Compat D τ τ') := by
   induction h with
+  | symbolic he he' => subst_vars; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | @ifThenElse τ τ' τ₀ τ₁ τ'₀ τ'₁ s he he' h₀ h₁ ih₀ ih₁ =>
+      subst he; subst he'
+      have hw : (Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
+          (Value.ifThenElse s τ'₀ τ'₁).WellFormed D Δ := by
+        simp only [Value.WellFormed.ifThenElse_iff]
+        constructor
+        · intro hw
+          exact ⟨(ih₀.2 hw.2.1).symm.trans (hw.1.trans (ih₁.2 hw.2.2)),
+            ih₀.1.mp hw.2.1, ih₁.1.mp hw.2.2⟩
+        · intro hw
+          exact ⟨(ih₀.2 (ih₀.1.mpr hw.2.1)).trans
+              (hw.1.trans (ih₁.2 (ih₁.1.mpr hw.2.2)).symm),
+            ih₀.1.mpr hw.2.1, ih₁.1.mpr hw.2.2⟩
+      refine ⟨hw, fun h => Compat.ofShape h (hw.mp h) ?_⟩
+      simpa only [Value.shape] using h₀.shape.symm
   | resLoan he he' _ _ _ _ _ ihp ihc ihf =>
       subst he; subst he'
       exact resLoanEnd_wellFormed_compat ihp ihc ihf
@@ -758,6 +791,17 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
       (τ.WellFormed D Δ → Compat D τ τ') := by
   suffices hc : Compat D τ τ' from ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
   induction h with
+  | symbolic he he' => subst_vars; exact .refl rfl
+  | ifThenElse he he' h₀ h₁ ih₀ ih₁ =>
+      subst he; subst he'
+      rename_i τ₀ τ₁ τ'₀ τ'₁ s
+      have hr := Value.WellFormed.ifThenElse_iff.mp hw
+      have hc₀ := ih₀ hr.2.1
+      have hc₁ := ih₁ hr.2.2
+      have htarget := Compat.ifThenElse (s := s) rfl (Compat.refl rfl)
+        (hc₁.symm.trans (hr.1.symm.trans hc₀))
+      exact .ifThenElse rfl (hc₀.trans htarget.symm)
+        ((hr.1.symm.trans hc₀).trans htarget.symm)
   | resLoanLive he he' _ _ _ _ ihp ihc ihf =>
       subst he; subst he'
       have hr := Value.WellFormed.resLoan_iff.mp hw

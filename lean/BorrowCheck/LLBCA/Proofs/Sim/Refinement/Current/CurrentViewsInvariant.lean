@@ -31,6 +31,24 @@ theorem Env.CurrentViews.wellFormed
     crbToCrl := ?_
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      rw [hrel.symm.invert] at ho
+      rw [hrel'.symm.invert] at ho'
+      exact hwf.symbolicAgreement ho ho'
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      rw [hrel.symm.invert] at ho
+      rw [hrel'.symm.invert] at ho'
+      exact hwf.symbolicConditionalAgreement ho ho'
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
+      obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
+      rw [hrel.symm.invert] at ho
+      rw [hrel'.symm.invert] at ho'
+      exact hwf.conditionalAgreement ho ho'
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl

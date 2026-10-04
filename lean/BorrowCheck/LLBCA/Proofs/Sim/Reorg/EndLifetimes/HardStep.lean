@@ -22,6 +22,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.shrBorrow none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | shrBorrowDead hsource htarget hmem' hinner =>
@@ -56,6 +57,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutLoan none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutLoanDead hsource htarget hmem' hinner =>
@@ -90,6 +92,7 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutBorrow none τ_p τ_c) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutBorrowDead hsource htarget hmem' hp hc =>
@@ -158,6 +161,20 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Value.alphaAt Α v P) (π ++ P)) ∨
       r.Frozen Γ := by
   induction hread with
+  | ifThenElse hv hP hi ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      have hchild := hbase.append (.ifThenElse rfl rfl (.base rfl rfl))
+      rcases ih hchild hwf.1 with ⟨P_src, hwalk⟩ |
+        ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfrozen
+      · refine .inl ⟨P_src, ?_⟩
+        rw [← path_append_cons]
+        exact .ifThenElse rfl hwalk
+      · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        exact hwalk
+      · exact .inr (.inr hfrozen)
   | resLoan hv hP hi ih | cyclicResLoan hv hP hi ih =>
       intro Α π hbase hwf
       subst hv
@@ -442,6 +459,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -474,6 +492,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
@@ -505,6 +524,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -1319,6 +1339,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             exact BC.Value.EndLifetimes.mutBorrow_none_left hαPending
               (by simpa only [Value.toBC] using hold)
           cases hold' with
+          | symbolic hv | ifThenElse hv => cases hv
           | resLoan hv | resBorrow hv => cases hv
           | mutBorrowDead hsource htarget hmem hp hc =>
               injection hsource with hαx hpx hcx

@@ -260,6 +260,12 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ')
     {τ : BC.Value} (hw : τ.WellFormed D δ) : (τ.subst σ).WellFormed D δ' := by
   induction τ using BC.Value.induct with
+  | symbolic s l => simp [BC.Value.subst]
+  | ifThenElse s left right ihl ihr =>
+      obtain ⟨hc, hl, hr⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      rw [BC.Value.subst]
+      exact BC.Value.WellFormed.ifThenElse_iff.mpr
+        ⟨compat_subst hD hl.arityOk hc, ihl hl, ihr hr⟩
   | lit l => simp [BC.Value.subst]
   | var a =>
       rw [BC.Value.subst]

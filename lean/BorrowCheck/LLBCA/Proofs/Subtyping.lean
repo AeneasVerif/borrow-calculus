@@ -63,6 +63,9 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (ih₀₁ Λ hΛ)
       (ih₁₂ (Λ ∪ v₀.loanSet)
         (Finset.union_subset_union hΛ subset_rfl))
+  case literalValue =>
+    intros
+    exact .literalValue (by assumption) (by assumption)
   case mutBorrow =>
     intros
     subst_vars
@@ -194,6 +197,15 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
           (Finset.union_subset_union
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
       htyped
+  case symbolicElim =>
+    intros
+    exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+    intro Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
+    exact .symbolicSubtype hv hv' (ih Λ hΛ)
+  case ifThenElse =>
+    intro Α Λ' source target v v' s b τ τ' hsource htarget hsub hτ ih Λ hΛ
+    exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
   case lit => intros; trivial
   case resLoan =>
     intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ α α' β β'
@@ -256,6 +268,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case deadShrBorrow => intros; trivial
   case box => intros; trivial
   case bot => intros; trivial
+  case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}

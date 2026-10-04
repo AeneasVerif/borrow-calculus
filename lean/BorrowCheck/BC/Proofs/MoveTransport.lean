@@ -137,6 +137,8 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hv => simp at hv
   | struct hv => simp at hv
   | bot hv => simp at hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
 
 /-! ### Inverting `SubtypeTF` for moveability, by source head -/
 
@@ -173,6 +175,11 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -238,6 +245,11 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -311,6 +323,11 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -385,6 +402,11 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -417,6 +439,8 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
                   · exact Or.inr ⟨hd, hwitness⟩
               | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
               | resLoan he | resBorrow he | box he | adt he | struct he | cons he | bot he => cases he
+              | symbolic he => cases he
+              | ifThenElse he => cases he
             · rcases hd with rfl | hd
               · exact Or.inr ⟨.empty, hwitness⟩
               · exact Or.inr ⟨hd, hwitness⟩
@@ -475,6 +499,11 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he
@@ -562,6 +591,11 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
     | succ nn ih =>
         intro τ hs h hmv
         cases h with
+        | literalValue he => cases he
+        | symbolicElim he => cases he
+        | symbolicLeft he => cases he
+        | symbolicSubtype he => cases he
+        | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
         | resLoanRight he _ _ _ hsub =>
             subst he

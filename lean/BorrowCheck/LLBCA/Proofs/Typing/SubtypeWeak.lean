@@ -121,6 +121,41 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨hm, hc₀⟩ := ih₀ hw
     obtain ⟨hf, hc₁⟩ := ih₁ hm
     exact ⟨hf, hc₀.trans hc₁⟩
+  case literalValue =>
+    intros
+    subst_vars
+    simp only [Value.toBC, Literal.toBC]
+    exact ⟨trivial, .literalValue rfl rfl⟩
+  case symbolicElim =>
+    intros
+    subst_vars
+    simp only [Value.toBC]
+    exact ⟨trivial, .symbolic rfl (.refl rfl)⟩
+  case symbolicSubtype =>
+    intro Α Λ source target s vis l l' he he' h ih hw
+    subst source; subst target
+    have hc := (ih trivial).2
+    simp only [Value.toBC] at hc
+    cases vis with
+    | false =>
+        simp only [Value.toBC]
+        exact ⟨trivial, hc⟩
+    | true =>
+        simp only [Value.toBC]
+        exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
+          (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+  case ifThenElse =>
+    intro Α Λ source target inner inner' s b τ τ' hv hw' hr ht ih hw
+    subst source; subst target
+    obtain ⟨hinner, hchild⟩ := ih hw.1
+    have hc := ht.toCompat hD hw.2.1
+    have hnew : (Value.ifThenElse s b inner' τ').WeakWellFormed D Δ :=
+      ⟨hinner, (ht.wellFormed_iff hD).mp hw.2.1,
+        hchild.symm.trans (hw.2.2.trans hc)⟩
+    refine ⟨hnew, BC.Compat.ofShape hw.toBC hnew.toBC ?_⟩
+    cases b with
+    | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
+    | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih hw
     subst v; subst v'
@@ -494,6 +529,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

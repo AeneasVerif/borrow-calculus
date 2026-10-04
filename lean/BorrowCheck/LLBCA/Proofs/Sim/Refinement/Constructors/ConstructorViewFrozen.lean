@@ -43,6 +43,14 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     BCValueAllFrozenDeep Γ (ρ.substDecl T_d αs τs) := by
   cases ρ with
   | lit l => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+  | symbolic s l => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+  | ifThenElse s τ₀ τ₁ =>
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep,
+        BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
+      exact ⟨BCValueAllFrozenDeep.substDecl hnone.1
+        (fun a ha => hlft a (Finset.mem_union_left _ ha)) hty,
+        BCValueAllFrozenDeep.substDecl hnone.2
+          (fun a ha => hlft a (Finset.mem_union_right _ ha)) hty⟩
   | var x =>
       cases hi : T_d.typeVars.findIdx? (fun b => b.name = x) with
       | none =>

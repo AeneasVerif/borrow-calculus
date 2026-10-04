@@ -11,6 +11,9 @@ private theorem Write.read_source
     (hwrite : Write v P new out) :
     ∃ old, Read v P old := by
   induction hwrite with
+  | ifThenElse hv hp ho hi ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .ifThenElse hv hp hr⟩
   | resLoan hv hp ho hi ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .resLoan hv hp hr⟩
@@ -75,6 +78,29 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       new.toBC.EndLifetimes D Γ target) :
     out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
+  | @ifThenElse source new out inner inner' s b τ P Q hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      cases b with
+      | false =>
+          simp only [Value.toBC] at hend ⊢
+          cases hend with
+          | ifThenElse hs ht h₀ h₁ =>
+              cases hs
+              exact .ifThenElse rfl ht h₀ (ih h₁ (hread.after_child rfl) hsame)
+          | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
+          | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
+          | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
+          | resBorrow hs | box hs | bot hs | symbolic hs => cases hs
+      | true =>
+          simp only [Value.toBC] at hend ⊢
+          cases hend with
+          | ifThenElse hs ht h₀ h₁ =>
+              cases hs
+              exact .ifThenElse rfl ht (ih h₀ (hread.after_child rfl) hsame) h₁
+          | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
+          | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
+          | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
+          | resBorrow hs | box hs | bot hs | symbolic hs => cases hs
   | @resLoan source new out c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
@@ -92,7 +118,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
-          | box hs | bot hs => cases hs
+          | box hs | bot hs | symbolic hs | ifThenElse hs => cases hs
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simpa only [Value.toBC] using hend
@@ -378,7 +404,8 @@ private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
       exact .resLoan rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hc hf
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
-  | shrLoanDead hs | shrLoanLive hs | resBorrow hs | box hs | bot hs => cases hs
+  | shrLoanDead hs | shrLoanLive hs | resBorrow hs | box hs | bot hs
+  | symbolic hs | ifThenElse hs => cases hs
 
 private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
     {α α' β β' : Option Lifetime} {p f target : BC.Value}
@@ -392,7 +419,8 @@ private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
       exact .resBorrow rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hf
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
-  | shrLoanDead hs | shrLoanLive hs | resLoan hs | box hs | bot hs => cases hs
+  | shrLoanDead hs | shrLoanLive hs | resLoan hs | box hs | bot hs
+  | symbolic hs | ifThenElse hs => cases hs
 
 theorem DirectSimpleEnd.endTarget
     {Γ : BC.LftCtx}

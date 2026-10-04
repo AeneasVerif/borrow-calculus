@@ -22,7 +22,7 @@ private theorem ReservedShell.child_inv {s : ReservedShell} {v u : Value} {e : P
   | loan | cyclicLoan | activatedLoan | activatedBorrow =>
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
-      | var | deref | bot | cycle | field => cases h
+      | var | deref | bot | cycle | field | ifThenElse => cases h
 
 private theorem ReservedShell.read {s : ReservedShell} {v out : Value} {P : PathElems}
     (h : Read v P out) : Read (s.wrap v) (.loan :: P) out :=
@@ -115,7 +115,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
-    | fieldTuple hv | fieldAdt hv =>
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hv
   · constructor

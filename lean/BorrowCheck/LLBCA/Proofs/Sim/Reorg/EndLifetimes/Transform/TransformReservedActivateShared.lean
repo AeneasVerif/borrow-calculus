@@ -3,10 +3,16 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivate
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedReturnShared
+import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+open private ReturnObservation ReturnObservation.At Value.returnObservations
+  Value.returnObservations_read SubtypeSteps.returnObservations EnvWrite.returnObservation_origin
+  ReturnObservation.symbolic_at ReturnObservation.conditional_at
+  from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
@@ -25,6 +31,10 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   have hc : BC.Compat D target.toBC
       (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).toBC := .refl hto
   induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro he hΓ
+      cases hv
+      cases he
   | resLoan hv hα hβ hpc hcur hm hs =>
       intro he hΓ
       cases hv
@@ -90,6 +100,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨target, π, .base hQ rfl,
@@ -138,6 +149,10 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   have hc := Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) hD hn
     (hviews (.refl Γ₀) (.refl rfl) (latestFuture_mem p ts) (.refl rfl))
   induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro he hΓ
+      cases hv
+      cases he
   | resBorrow hv hα hβ hm hcf hs =>
       intro he hΓ
       cases hv
@@ -201,6 +216,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
@@ -217,7 +233,7 @@ private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v 
     ¬ Path.IsPrefix π_b π := by
   intro hp
   exact hne (hb.leaf_prefix_eq hr hp (by
-    intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+    intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
 
 section Disjoint
 
@@ -259,7 +275,7 @@ private theorem activation_sharedLoan_target
       BC.LftLe Γ a b ∧ Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', b, inner', ht, hbranch, hle, hsteps⟩ := hlinks.sharedLoanTargets.read hi hu
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
@@ -282,7 +298,7 @@ private theorem activation_cmb_target
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, b, promise', stored', ht, htrace⟩ := hlinks.cyclicLinks.borrowTarget hi
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
@@ -306,7 +322,7 @@ private theorem activation_crl_target
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     obtain ⟨R, visible', b, suffix', ht⟩ := hlinks.cyclicResLoanTarget hi
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
@@ -336,6 +352,7 @@ private theorem activation_sharedBorrow_origin
         (inner := .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l)
         ho (by intro he; cases he) (by intro he; cases he)
       cases hi with
+      | ifThenElse hv => cases hv
       | base hp hv => cases hv
       | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
@@ -349,13 +366,13 @@ private theorem activation_sharedBorrow_origin
       | true =>
           rcases hs.single_child (Value.single_child_of_equations (e := .loan)
               (inner := .mutBorrow ℓ β₀ β_b f_b returned)
-              (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+              (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
             ⟨he, hv⟩ | ⟨R, he, hi⟩
           · cases hv
           · exact ⟨R, hi⟩
     obtain ⟨R, hi⟩ := hinner
     rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨he, hv⟩ | ⟨S, he, hr⟩
     · cases hv
     · obtain ⟨S₀, a, t₀, ho, ht, hle, hsub⟩ := hlinks.sharedBorrowOrigins.read hr
@@ -435,10 +452,60 @@ theorem Env.activateReserved_wellFormed
     have he := hwf.loanUnique (hloan.append (.resLoan rfl rfl hp))
       (hloan.append (.resLoan rfl rfl hq)) rfl rfl
     exact (List.cons.inj (List.append_cancel_left (congrArg Path.projs he))).2
+  have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
+      ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
+    apply EnvWrite.returnObservation_origin hwLoan (fun hr ha => ⟨_, _, hr, ha⟩)
+    intro a ha
+    cases res with
+    | false | true =>
+        cases vis with
+        | false | true =>
+            cases β_l with
+            | none | some β =>
+                simp [Value.activationMutLoan, Value.reservedFutureView, Value.returnObservations] at ha
+  have horigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₂ ρ v → a.At v →
+      ∃ σ w, EnvRead Ω σ w ∧ a.At w := by
+    apply EnvWrite.returnObservation_origin hwBorrow hmidOrigin
+    intro a ha
+    have ha' : a ∈ returned.returnObservations := by
+      cases res_b with
+      | false =>
+          simpa only [Bool.false_eq_true, if_false, Value.returnObservations] using ha
+      | true => simpa only [if_true, Value.returnObservations] using ha
+    obtain ⟨P, w, hr, hm⟩ := Value.returnObservations_read
+      (SubtypeSteps.returnObservations hseq.subtypeSteps ha')
+    exact ⟨π_l ++ (.loan :: P), w, hloan.append (.resLoan rfl rfl hr), hm⟩
+  have hsymOrigin {ρ s transparent lv}
+      (hr : EnvRead Ω₂ ρ (.lit (some (s, transparent)) lv)) :
+      ∃ ρ₀ transparent₀ lv₀,
+        EnvRead Ω ρ₀ (.lit (some (s, transparent₀)) lv₀) ∧ lv₀.lit = lv.lit := by
+    obtain ⟨ρ₀, w, hs, ha⟩ := horigin hr
+      (show (ReturnObservation.symbolic s lv.lit).At
+        (.lit (some (s, transparent)) lv) from ⟨rfl, rfl⟩)
+    obtain ⟨transparent₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
+    exact ⟨ρ₀, transparent₀, lv₀, hs, he.symm⟩
+  have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
+      ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+    obtain ⟨ρ₀, w, hs, ha⟩ := horigin hr
+      (show (ReturnObservation.conditional s b).At (.ifThenElse s b child other) from ⟨rfl, rfl⟩)
+    obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+    exact ⟨ρ₀, child₀, other₀, hs⟩
   exact {
     declsWf := hD
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings₂
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
+      obtain ⟨ρ', transparent', lv', hs', he'⟩ := hsymOrigin hr'
+      exact he.symm.trans ((hwf.symbolicAgreement hs hs').trans he')
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
+      obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+      exact he.symm.trans (hwf.symbolicConditionalAgreement hs hs')
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
+      obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+      exact hwf.conditionalAgreement hs hs'
     mlToMb := Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     mbToMl := Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     cmlToCmb := Env.activateReserved_cmlToCmb hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf

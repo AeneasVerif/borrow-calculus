@@ -44,19 +44,16 @@ theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
-    (h : EvalOp D Δ Γ Ω op (.lit lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
+    {q : Option (SymbolId × Bool)}
+    (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
   | move hop hp hm hc hw =>
       rename_i p π τ'
-      simp only [Value.toBC] at hc
-      have ht : lv.toType.WellFormed D Δ.toBC := by
-        cases lv with
-        | bool b => simp [BC.Literal.Val.toType]
-        | u32 n => simp [BC.Literal.Val.toType]
-        | i32 n => simp [BC.Literal.Val.toType]
+      have ht : (Value.lit q lv).toBC.WellFormed D Δ.toBC :=
+        (hs.1.read hp.read_at_output).toBC
       have ht' := (BC.Compat.wellFormed_iff hs.declsWf hc).mp ht
-      have hbot : BC.Compat D (Value.lit lv).toBC (Value.bot none τ').toBC := by
+      have hbot : BC.Compat D (Value.lit q lv).toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
       exact hs.refinement.write hp.read_at_output hw (.botNone ht')
@@ -64,7 +61,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   | copy hop hp hc he =>
       subst Ω'
       exact hs.refinement
-  | lit hop hv he =>
+  | lit hop hv he | literalValue hop hv he =>
       subst Ω'
       exact hs.refinement
   | tuple hop hv => cases hv
@@ -72,16 +69,17 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {lv : Literal}
-    (h : EvalOp D Δ Γ Ω op (.lit lv) Ω') (hs : ExecutionState D Δ Γ Ω)
+    {q : Option (SymbolId × Bool)}
+    (h : EvalOp D Δ Γ Ω op (.lit q lv) Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
-    ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv) Ω'_l ∧
+    ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv.lit) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
   cases h with
   | move hop hp hm hc hw =>
       rename_i p π τ'
       subst hop
       have hsafe : ∀ {π_l w}, Ω.pathToLLBC π = some π_l → LLBC.EnvRead Ω_l π_l w →
-          ToLLBC D Δ (.lit lv) w → LLBC.Moveable Ω_l w := by
+          ToLLBC D Δ (.lit q lv) w → LLBC.Moveable Ω_l w := by
         intro π_l w hπ hr hv
         rw [ToLLBC.cases_iff] at hv
         subst w
@@ -99,7 +97,7 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hv
       subst w
       exact ⟨Ω_l, he, hEnv', hs⟩
-  | lit hop hv hΩ =>
+  | lit hop hv hΩ | literalValue hop hv hΩ =>
       subst hop; subst hΩ
       cases hv
       exact ⟨Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl, hEnv, hs⟩
@@ -125,6 +123,21 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         dsimp at hlast ih ⊢
         have hstate := ih hsource
         cases hlast with
+        | freshSymbolic hf hp hhidden hw hΓ =>
+            subst hΓ
+            have hweak := ReorganizationSimulation.symbolic_write_weak_preservation
+              hstate.1 hp.read_at_output hw
+            have hsafe := hp.cycleSafe hstate.2
+              ⟨(by intro h; cases h), (by intro α h; cases h)⟩
+            exact ⟨hweak, hstate.2.envWrite hw .lit hsafe.1⟩
+        | addIfThenElseTrue hf hp hc hl ht hw hΓ
+        | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
+            subst hΓ
+            have hsafe := hp.cycleSafe hstate.2
+              ⟨(by intro h; cases h), (by intro α h; cases h)⟩
+            exact ⟨ReorganizationSimulation.conditional_write_weak_preservation
+              hstate.1 hp.read_at_output hw ht hc,
+              hstate.2.envWrite hw hsafe.2.ifThenElse hsafe.1⟩
         | subtype hΓ hsub hvalid =>
             subst hΓ
             exact ⟨hsub.weak_preservation hstate.1, hsub.closedCycles hstate.2⟩

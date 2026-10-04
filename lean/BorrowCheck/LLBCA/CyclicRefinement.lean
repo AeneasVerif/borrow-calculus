@@ -13,8 +13,11 @@ mutual
 @[rules "Compatible annotation changes", "EqModComp",
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
-  | lit : ∀ {v v' : Value} {lv : Literal},
-      v = .lit lv → v' = .lit lv → EqModComp D v v'
+  | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)}
+      {transparent transparent' : Bool} {lit : BC.Literal.Val},
+      v = .lit q ⟨transparent, lit⟩ →
+      v' = .lit q ⟨transparent', lit⟩ →
+      EqModComp D v v'
   | var : ∀ {v v' w w' : Value} {a : String},
       v = .var a w → EqModComp D w w' →
       v' = .var a w' → EqModComp D v v'
@@ -142,8 +145,15 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
   | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Value},
       v = .bot w τ → BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .bot w' τ' → EqModComp D v v'
+  | ifThenElse : ∀ {source target v v' : Value} {s : SymbolId} {b : Bool}
+      {τ τ' : BC.Value},
+      source = .ifThenElse s b v τ →
+      target = .ifThenElse s b v' τ' →
+      EqModComp D v v' →
+      BC.Compat D τ τ' →
+      EqModComp D source target
 
-@[rules_ext EqModComp "EqModComp" 22,
+@[rules_ext EqModComp "EqModComp" 23,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop where
   | nil : ∀ {vs vs' : List Value},
@@ -152,7 +162,7 @@ inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop wh
       vs = v :: v_s → EqModComp D v v' → EqModCompList D v_s v'_s →
       vs' = v' :: v'_s → EqModCompList D vs vs'
 
-@[rules_ext EqModComp "EqModComp" 24,
+@[rules_ext EqModComp "EqModComp" 25,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop where
   | none : ∀ {v v' : Option Value},
@@ -162,7 +172,7 @@ inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop
       v' = some w' → EqModCompOpt D v v'
 end
 
-@[rules_ext EqModComp "EqModComp" 26,
+@[rules_ext EqModComp "EqModComp" 27,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EnvEqModComp (D : BC.DeclCtx) : Env → Env → Prop where
   | empty : ∀ {Ω Ω' : Env},
@@ -198,6 +208,7 @@ attribute [docRule "ActivatedReservedLoan"] EqModComp.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] EqModComp.cyclicResLoan
 attribute [docRule "Adt"] EqModComp.adt
 attribute [docRule "Bottom"] EqModComp.bot
+attribute [docRule "IfThenElse"] EqModComp.ifThenElse
 attribute [docRule "List-Nil"] EqModCompList.nil
 attribute [docRule "List-Cons"] EqModCompList.cons
 attribute [docRule "None"] EqModCompOpt.none

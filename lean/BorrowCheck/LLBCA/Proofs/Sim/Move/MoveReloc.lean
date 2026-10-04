@@ -56,6 +56,9 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
     (hnt : Value.AllValidLifetimes Γ nt) :
     Value.AllValidLifetimes Γ w' := by
   induction hw with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ⟨ih hal.1 hnt, hal.2⟩
   | resLoan hv hP ho hi ih =>
       subst hv; subst ho
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
@@ -232,6 +235,12 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hshape : nt.toBC.shape = old.toBC.shape) :
     w'.toBC.shape = w.toBC.shape := by
   induction hwrite generalizing old with
+  | @ifThenElse source new target inner inner' s b τ P Q hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      have hinner := ih (hread.after_child rfl) hshape
+      cases b with
+      | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape]
+      | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hinner
   | @resLoan _ _ _ current current' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
@@ -398,6 +407,12 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
     (hpath : w.UnfoldedPath P) :
     w'.WellFormed D Δ Γ Α := by
   induction hwrite generalizing old Α with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp
+      cases hread with
+      | base hp hv => cases hp
+      | derefBox hv | derefMutBorrow hv | fakeMutLoan hv | virtualBottom hv
+      | fieldTuple hv | fieldAdt hv | resLoan hv => cases hv
   | activatedResLoan hv hp ho hi ih
   | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
       subst hv; subst hp
@@ -964,7 +979,7 @@ theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
     | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht
     | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
     | activatedResBorrow hs hp ht | cyclicResLoan hs hp ht | shrLoan hs hp ht
-    | bot hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht => cases ht
+    | bot hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
@@ -1145,7 +1160,7 @@ theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
     | var hs | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
     | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
     | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
-    | fieldAdt hs => cases hs
+    | fieldAdt hs | ifThenElse hs => cases hs
 
 theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
@@ -1239,6 +1254,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       exact ⟨ρ', hrel', .cyclicResBorrow hu hP hc hr' hp⟩
   | base hP hu =>
       exact ⟨ρ, hrel, .base hP hu⟩
+  | ifThenElse hu hi ih =>
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .ifThenElse)
+      exact ⟨ρ', hrel', .ifThenElse hu hpe⟩
   | derefBox hu hP _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
       exact ⟨ρ', hrel', .derefBox hu hP hpe⟩
@@ -1462,6 +1480,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
   cases r with
+  | ifThenElse => simp [Value.loanId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
@@ -1484,6 +1503,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
 private theorem loanId_notBot {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
+  | ifThenElse => simp [Value.loanId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.loanId]
   | lit => simp_all [Value.loanId]
@@ -1506,6 +1526,7 @@ private theorem loanId_notBot {r : Value} {ℓ : LoanId}
 private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
     (h : r.mutBorrowId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
   cases r with
+  | ifThenElse => simp [Value.mutBorrowId] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
   | cyclicResBorrow => simp_all [Value.mutBorrowId]
   | lit => simp_all [Value.mutBorrowId]
@@ -1537,7 +1558,7 @@ private theorem Write.loanIds_back {source target : Value} {P : PathElems}
   | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
   | activatedResBorrow hs hp ht | bot hs hp ht | fieldTuple hs hg hp ht
-  | fieldAdt hs hg hp ht =>
+  | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       subst ht
       simp only [Value.loanId, reduceCtorEq] at hid
 
@@ -1686,6 +1707,24 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             borrowUnique := ?_
             sbToSl := ?_
             allLive := ?_
+            symbolicAgreement := fun hr hr' => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              obtain ⟨π₁, hrel₁, hr₁⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr'
+              exact hwf.symbolicAgreement hr₀ hr₁
+            symbolicConditionalAgreement := fun hr hr' => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              obtain ⟨π₁, hrel₁, hr₁⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr'
+              exact hwf.symbolicConditionalAgreement hr₀ hr₁
+            conditionalAgreement := fun hr hr' => by
+              obtain ⟨π₀, hrel₀, hr₀⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr
+              obtain ⟨π₁, hrel₁, hr₁⟩ :=
+                reloc_in_simple hlook hreadV hwrite (by simp) hr'
+              exact hwf.conditionalAgreement hr₀ hr₁
           }
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem

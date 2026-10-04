@@ -77,32 +77,32 @@ theorem CyclicRepr.currentViewSpine
       cases v with
       | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | mutBorrow ℓ α₀ α τ v =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | shrLoan vis ℓ α v =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | fakeMutLoan α v =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | tuple vs =>
           cases e with
           | field i =>
@@ -112,12 +112,12 @@ theorem CyclicRepr.currentViewSpine
               have hi' : i < ws.length := by omega
               obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
               exact ⟨out', ⟨hi', hs'⟩, ho⟩
-          | var | deref | loan | cycle | bot => cases hs
+          | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | adt T n cons αs τs vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | field i =>
@@ -132,13 +132,13 @@ theorem CyclicRepr.currentViewSpine
                   have hi' : i < ws.length := by omega
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
-              | var | deref | loan | cycle | bot => cases hs
-      | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
+              | var | deref | loan | cycle | bot | ifThenElse => cases hs
+      | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ α τ_f τs | cyclicMutBorrow ℓ α τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ P α₀ τ₀ α τ
-      | deadShrBorrow α τ v | bot v τ =>
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 private theorem image_at {vs ws : List Value} {i : Nat} {v w : Value}
     (heq : ws.map Value.toBC = vs.map Value.toBC)
@@ -156,6 +156,9 @@ theorem CyclicRepr.spine_image
     (hs : CurrentViewSpine Γ v Pi out) (hs' : CurrentViewSpine Γ w Pi out')
     (heq : w.toBC = v.toBC) : out'.toBC = out.toBC := by
   induction hs.read generalizing w with
+  | ifThenElse hv hP hr ih =>
+      subst_vars
+      cases hs
   | base hP hv =>
       subst_vars
       exact heq
@@ -232,6 +235,9 @@ theorem CyclicRepr.write_current_image
     (heq : w.toBC = v.toBC) (hw : Write v Pi new out) :
     ∃ out', Write w Pi new out' ∧ out'.toBC = out.toBC := by
   induction hw generalizing w with
+  | ifThenElse hv hP hout hinner ih =>
+      subst_vars
+      cases hs
   | @base source new target P hP hout =>
       subst P
       subst target

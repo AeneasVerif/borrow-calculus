@@ -24,6 +24,25 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       v.WeakWellFormed D Δ → ToLLBC D Δ v w →
       ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   induction h with
+  | literalValue hv hv' =>
+      intro hD w hw he
+      subst hv; subst hv'
+      rw [ToLLBC.cases_iff] at he
+      subst w
+      exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
+  | symbolicElim hv hv' hc ih =>
+      intro hD w hw he
+      subst hv; subst hv'
+      exact ih hD trivial (ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he))
+  | ifThenElseSkip hv hc ih =>
+      intro hD w hw he
+      subst hv
+      exact ih hD hw.1 (ToLLBC.cases_iff.mp he)
+  | ifThenElse hv hv' hi hcompat hvalid ih =>
+      intro hD w hw he
+      subst hv; subst hv'
+      obtain ⟨w', hc, ht⟩ := ih hD hw.1 (ToLLBC.cases_iff.mp he)
+      exact ⟨w', hc, .ifThenElse rfl ht⟩
   | lit hv hv' =>
       intro hD w hw he
       subst hv; subst hv'

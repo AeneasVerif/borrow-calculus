@@ -28,7 +28,7 @@ private theorem Read.mutBorrow_root_or_inner
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -115,6 +115,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -155,7 +156,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -164,7 +165,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl
@@ -172,6 +173,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out

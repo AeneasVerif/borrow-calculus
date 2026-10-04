@@ -1,3 +1,5 @@
+/- Reserved initial-borrow views: a shared subtyping into a live reserved
+   borrow exposes a unique physical loan-spine current in its source. -/
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.BorrowCurrent
@@ -31,6 +33,16 @@ private theorem InitialBorrowView.backward
     InitialBorrowView D Δ Γ reservation observer future current source := by
   revert ho
   induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | literalValue hs ht =>
+      subst ht
+      intro ho
+      simp only [Literal.Val.toType, InitialBorrowView] at ho
+  | symbolicElim hs ht | symbolicSubtype hs ht =>
+      subst ht
+      exact fun ho => ho.elim
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutBorrow hs ht hl hc hi ih =>
@@ -97,6 +109,8 @@ private theorem InitialBorrowView.project
     (h : InitialBorrowView D Δ Γ reservation observer future current source) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | mutBorrow α p c => exact ⟨c, rfl, h.2.2.2⟩
   | resBorrow α p β f => exact ⟨p, rfl, h.2.2.2.2⟩
   | mutLoan α c => exact InitialBorrowView.project (source := c) h.2
@@ -114,6 +128,8 @@ private theorem InitialBorrowView.replace
     (hn : SharedSubtype D Δ Γ selected new) :
     InitialBorrowView D Δ Γ reservation observer future new source := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => cases he
   | mutBorrow α p c =>
       cases Option.some.inj he
       exact ⟨h.1, h.2.1, h.2.2.1, hn⟩
@@ -133,6 +149,8 @@ private theorem InitialBorrowView.realize
     (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.resBorrow reservation current (some observer) future) := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | mutBorrow α p c =>
       apply SharedSubtype.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2)
       exact .transRule (.resBorrowDeadRight rfl rfl .empty)
@@ -204,6 +222,8 @@ theorem SharedSubtype.resBorrow_nonloan_source
   have ho := InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   cases source with
+  | symbolic => exact ho.elim
+  | ifThenElse s a b => exact ho.elim
   | mutBorrow α p c =>
       cases α with
       | none => exact (ho.1 .empty).elim
@@ -239,6 +259,8 @@ private theorem InitialBorrowView.realize_mutBorrow
     (hr : source.BorrowReady Γ) (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future current) := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | mutBorrow => exact .mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2
   | resBorrow =>
       exact .transRule (.resBorrowActivate rfl rfl hr.1)

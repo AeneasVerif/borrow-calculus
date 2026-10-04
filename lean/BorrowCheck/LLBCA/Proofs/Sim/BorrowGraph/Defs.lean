@@ -28,6 +28,7 @@ def PathElem.derefCount : PathElem → Nat
   | .bot => 0
   | .var => 0
   | .field _ => 0
+  | .ifThenElse => 0
 
 /-- `derefCount` of a projection sequence: see `PathElem.derefCount`. -/
 def PathElems.derefCount (Pi : PathElems) : Nat :=

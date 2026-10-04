@@ -35,7 +35,8 @@ private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | shrBorrow => exact h.2 hr
     | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | deadShrBorrow | resLoan | resBorrow
-    | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot => trivial
+    | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
+    | ifThenElse => trivial
 
 private theorem child_unary {P : Value → Prop} {v c : Value} {e : PathElem}
     (hv : P v) (hchild : ∀ e', v.childAt e' = if e' = e then some c else none)
@@ -74,6 +75,15 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih h
+    apply child_unary (e := .ifThenElse) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih (h.child (e := .ifThenElse) rfl)
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih h
     subst v; subst v'
@@ -84,7 +94,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule hp hpf⟩
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact hc
   case shrBorrow =>
     intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' ha hc h
@@ -93,7 +103,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact h.root
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case deadMutBorrow =>
     intro Α Λ v v' α β p p' c c' inner hv hv' ha hp hc h
     subst v; subst v'
@@ -102,9 +112,9 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases inner with
       | none => cases e with
-          | var | deref | loan | cycle | bot | field i => rfl
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
       | some inner => cases e with
-          | var | deref | loan | cycle | bot | field i => rfl
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case deadShrBorrow =>
     intro Α Λ v v' α β τ τ' inner hv hv' ha hc h
     subst v; subst v'
@@ -113,9 +123,9 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases inner with
       | none => cases e with
-          | var | deref | loan | cycle | bot | field i => rfl
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
       | some inner => cases e with
-          | var | deref | loan | cycle | bot | field i => rfl
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case cyclicMutBorrow | cyclicResLoan =>
     intros
     subst_vars
@@ -124,14 +134,15 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
-  case mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty =>
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  case mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty
+  | literalValue | symbolicElim | symbolicSubtype =>
     intros
     subst_vars
     apply child_leaf trivial
     intro e
     cases e with
-    | var | deref | loan | cycle | bot | field i => rfl
+    | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case resLoan =>
     intros
     subst_vars
@@ -139,7 +150,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .loan) rfl)
   case activatedResLoan | activatedResBorrow | fakeMutLoan | shrLoan =>
     intros
@@ -148,7 +159,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .loan) rfl)
   case virtualMutLoan =>
     intros
@@ -157,7 +168,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .loan) rfl)
   case activatedResLoanLeft | activatedResBorrowLeft | fakeMutLoanDeadLeft | shrLoanDeadLeft =>
     intros
@@ -171,7 +182,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact h
   case virtualMutLoanDeadLeft =>
     intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
@@ -192,7 +203,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .deref) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .deref) rfl)
   case tuple =>
     intro Α Λ v v' vs vs' hv hv' hlen hs ih h
@@ -204,7 +215,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
         subst c
         exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
-    | var | deref | loan | cycle | bot => simp [Value.childAt] at he
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
@@ -216,7 +227,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
         subst c
         exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
-    | var | deref | loan | cycle | bot => simp [Value.childAt] at he
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case bot =>
     intros
     subst_vars
@@ -224,7 +235,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
   case botBotValue =>
     intros
@@ -233,7 +244,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .bot) rfl)
   case mutBorrowDeadRight | shrBorrowDeadRight =>
     intros
@@ -242,7 +253,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .bot) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact h
   case virtualMutLoanRight =>
     intros
@@ -251,7 +262,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
   case fakeMutLoanRight =>
     intros
@@ -260,7 +271,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
   case shrLoanRight =>
     intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
@@ -268,12 +279,12 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply child_unary (e := .loan) trivial
     · intro e
       cases e with
-      | var | deref | loan | cycle | bot | field i => rfl
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

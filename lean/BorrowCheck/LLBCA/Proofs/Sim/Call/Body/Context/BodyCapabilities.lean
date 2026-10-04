@@ -39,6 +39,11 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
   intro v
   induction v using BC.Value.induct with
   | lit l => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  | symbolic s l => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  | ifThenElse s v₀ v₁ ih₀ ih₁ =>
+      intro h
+      simp only [BC.Value.subst, BC.Value.isMoveable]
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | var a => intro h; simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a h
   | tuple vs ih =>
       intro h
@@ -110,6 +115,14 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       subst hv; subst ho
       simp only [BC.Value.subst]
       exact .lit rfl rfl
+  | symbolic hv ho =>
+      subst hv; subst ho
+      simp only [BC.Value.subst]
+      exact .symbolic rfl rfl
+  | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
+      subst hv; subst ho
+      simp only [BC.Value.subst]
+      exact .ifThenElse rfl rfl ih₀ ih₁
   | var hv ho hc => exact (funDecl_not_copy f_d _ hc).elim
   | shrBorrow hv ho =>
       subst hv; subst ho
@@ -126,23 +139,45 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       simp only [BC.Value.subst]
       exact .shrLoan rfl ih
 
-theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Value} (h : BC.Copy Δ v v') :
-    v.WellFormed D Δ → v'.WellFormed D Δ := by
+    v.WellFormed D Δ → v'.WellFormed D Δ ∧ BC.Compat D v v' := by
   induction h with
-  | lit hv ho => subst hv; subst ho; exact id
-  | var hv ho hc => subst hv; subst ho; exact id
-  | shrBorrow hv ho => subst hv; subst ho; exact id
+  | lit hv ho | symbolic hv ho | var hv ho hc | shrBorrow hv ho =>
+      subst hv; subst ho
+      exact fun hw => ⟨hw, .refl rfl⟩
+  | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
+      subst hv; subst ho
+      intro hw
+      have hw := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨hw₀, hc₀⟩ := ih₀ hw.2.1
+      obtain ⟨hw₁, hc₁⟩ := ih₁ hw.2.2
+      refine ⟨BC.Value.WellFormed.ifThenElse_iff.mpr
+        ⟨hc₀.symm.trans (hw.1.trans hc₁), hw₀, hw₁⟩, ?_⟩
+      exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
+        (BC.Compat.ifThenElse rfl (.refl rfl)
+          (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
   | tuple hv ho hlen hs ih =>
       subst hv; subst ho
       intro hw
-      simp only [BC.Value.WellFormed] at hw ⊢
-      intro τ hτ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-      exact ih i (by omega) (hw _ (List.getElem_mem (by omega)))
+      simp only [BC.Value.WellFormed] at hw
+      constructor
+      · simp only [BC.Value.WellFormed]
+        intro τ hτ
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact (ih i (by omega) (hw _ (List.getElem_mem (by omega)))).1
+      · exact .tuple rfl rfl hlen
+          (fun i hi => (ih i hi (hw _ (List.getElem_mem hi))).2)
   | shrLoan hv hs ih =>
       subst hv
-      simpa only [BC.Value.WellFormed] using ih
+      intro hw
+      obtain ⟨hw', hc⟩ := ih (BC.Value.WellFormed.shrLoan_iff.mp hw)
+      exact ⟨hw', .shrLoan rfl hc⟩
+
+theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {v v' : BC.Value} (h : BC.Copy Δ v v') :
+    v.WellFormed D Δ → v'.WellFormed D Δ :=
+  fun hw => (copy_wellFormed_compat h hw).1
 
 end BorrowCheck.LLBCA.Call
 

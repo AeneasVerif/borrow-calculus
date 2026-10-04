@@ -52,6 +52,9 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
     PlaceEval Γ Ω' (f π) v P k v' (f π') := by
   induction h with
   | base hP hv => exact .base hP hv
+  | ifThenElse hv hi ih =>
+      apply PlaceEval.ifThenElse hv
+      simpa only [happend] using ih
   | derefBox hv hP hi ih =>
       apply PlaceEval.derefBox hv hP
       simpa only [happend] using ih

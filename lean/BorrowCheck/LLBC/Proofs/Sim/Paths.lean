@@ -11,6 +11,7 @@ namespace BorrowCheck.LLBCA
 def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | _, [] => some []
   | .var _ v, .var :: P => v.pathToLLBC P
+  | .ifThenElse _ _ v _, .ifThenElse :: P => v.pathToLLBC P
   | .box v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
   | .mutBorrow _ _ _ _ v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
   | .deadMutBorrow _ _ _ (some v), .bot :: P => v.pathToLLBC P
@@ -40,7 +41,7 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       intro w ht
       subst hP; subst hr
       exact ⟨[], w, by simp [Value.pathToLLBC], .base rfl rfl, ht⟩
-  | var hv hP h ih =>
+  | var hv hP h ih | ifThenElse hv hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -139,6 +140,12 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       intro w w_n ht hn
       subst hP; subst ho
       exact ⟨[], w_n, by simp [Value.pathToLLBC], .base rfl rfl, hn⟩
+  | ifThenElse hv hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
+      exact ⟨Pi, wout, by simpa only [Value.pathToLLBC] using hPi, hw, .ifThenElse rfl hrel⟩
   | var hv hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
@@ -343,7 +350,7 @@ theorem Read.pathToLLBC_branches {v u : Value} {P : PathElems} (hr : Read v P u)
       simp only [Value.pathToLLBC, Option.some.injEq] at he
       subst Pi
       rfl
-  | var hv hp hr ih =>
+  | var hv hp hr ih | ifThenElse hv hp hr ih =>
       intro Pi he
       subst hv; subst hp
       simpa only [PathElems.branches, PathElem.branch?, List.filterMap_cons] using
@@ -492,6 +499,14 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
     ∀ Q, PathElems.Disjoint P Q → out.pathToLLBC Q = v.pathToLLBC Q := by
   induction h with
   | base hp hout => intro Q hd; subst hp; exact (hd.1 List.nil_prefix).elim
+  | ifThenElse hv hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | ifThenElse => simpa only [Value.pathToLLBC] using ih Q (disjoint_cons_tail hd)
+          | var | deref | loan | bot | cycle | field i => simp [Value.pathToLLBC]
   | var hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -503,7 +518,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | derefBox hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -515,7 +530,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | derefMutBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -527,7 +542,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | deadMutBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -539,7 +554,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | deadShrBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -551,7 +566,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | cyclicMutBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -563,7 +578,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | virtualMutLoan hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -575,7 +590,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | var => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | fakeMutLoan hv hp hout h ih | activatedResBorrow hv hp hout h ih
   | activatedResLoan hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
@@ -588,7 +603,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | var => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | bot hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -600,7 +615,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | loan => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | shrLoan hv hp hout h ih | resLoan hv hp hout h ih | cyclicResLoan hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -612,7 +627,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | var => simp [Value.pathToLLBC]
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
-          | field i => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | @fieldTuple v new out vi vi' vs i P R hv hg hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -624,6 +639,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | bot => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
+          | ifThenElse => simp [Value.pathToLLBC]
           | field j =>
               by_cases hij : i = j
               · subst j
@@ -642,6 +658,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | bot => simp [Value.pathToLLBC]
           | var => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
+          | ifThenElse => simp [Value.pathToLLBC]
           | field j =>
               by_cases hij : i = j
               · subst j

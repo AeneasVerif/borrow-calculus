@@ -79,6 +79,20 @@ private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [List.length_map] at hi
         simpa only [List.getElem_map, CompatType] using hf i hi (by omega)
 
+private theorem repr_literal_compat {D : BC.DeclCtx} {lit : BC.Literal.Val}
+    {transparent transparent' : Bool} :
+    BC.Compat D (.lit (Literal.toBC ⟨transparent, lit⟩))
+      (.lit (Literal.toBC ⟨transparent', lit⟩)) := by
+  cases transparent with
+  | false =>
+      cases transparent' with
+      | false => exact .refl rfl
+      | true => exact (BC.Compat.literalValue rfl rfl).symm
+  | true =>
+      cases transparent' with
+      | false => exact .literalValue rfl rfl
+      | true => exact .refl rfl
+
 mutual
 
 theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -86,9 +100,34 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : v.WeakWellFormed D Δ) :
     w.WeakWellFormed D Δ ∧ BC.Compat D v.toBC w.toBC := by
   cases h with
-  | lit hv hw' =>
+  | @lit v w q transparent transparent' lit hv hw' =>
       subst v; subst w
-      exact ⟨trivial, .refl rfl⟩
+      have hc := repr_literal_compat (D := D) (transparent := transparent)
+        (transparent' := transparent') (lit := lit)
+      cases q with
+      | none =>
+          simp only [Value.toBC]
+          exact ⟨trivial, hc⟩
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact ⟨trivial, hc⟩
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨trivial, (BC.Compat.symbolic rfl hc).trans
+                (BC.Compat.symbolic rfl (.refl rfl)).symm⟩
+  | @ifThenElse v w inner inner' s b τ τ' hv hw' hr hc =>
+      subst v; subst w
+      obtain ⟨hinner, hchild⟩ := hr.weak_compat hD hw.1
+      have hnew : (Value.ifThenElse s b inner' τ').WeakWellFormed D Δ :=
+        ⟨hinner, (BC.Compat.wellFormed_iff hD hc).mp hw.2.1,
+          hchild.symm.trans (hw.2.2.trans hc)⟩
+      refine ⟨hnew, BC.Compat.ofShape hw.toBC hnew.toBC ?_⟩
+      cases b with
+      | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
+      | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
   | var hv hr hw' =>
       subst v; subst w
       simp only [Value.toBC]

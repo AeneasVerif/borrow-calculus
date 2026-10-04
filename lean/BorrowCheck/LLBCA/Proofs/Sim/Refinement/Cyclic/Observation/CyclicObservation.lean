@@ -119,6 +119,14 @@ private theorem PlaceEval.snapshot_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
+  | ifThenElse hv hp ih =>
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst hv
+      have hh' := sharedAdtHead_back hs (by simp only [sharedAdtHead])
+      simp only [Value.toBC] at hh'
+      split at hh'
+      · simp only [sharedAdtHead, Bool.false_eq_true] at hh'
+      · simp only [sharedAdtHead, Bool.false_eq_true] at hh'
   | @enterReservedLoan pre endPath source child out res vis ℓ α₀ β₀ α β p f ts P k
       hv hcap hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs

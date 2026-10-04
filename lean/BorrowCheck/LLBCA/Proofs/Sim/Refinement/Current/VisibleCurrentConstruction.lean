@@ -27,6 +27,9 @@ theorem CyclicRepr.of_write
     (hr : Read source Pi old) (h : CyclicRepr D Δ Γ old new)
     (hw : Write source Pi new target) : CyclicRepr D Δ Γ source target := by
   induction hw with
+  | ifThenElse hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -79,6 +82,7 @@ theorem VisibleViewSpine.write_wellFormed
       (.shrBorrow ℓ P α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, rfl, hc⟩
   generalize heq : Value.shrBorrow ℓ P α₀ τ₀ α τ' = new at hw
   induction hw generalizing Α with
+  | ifThenElse hv hp hout hw ih => subst_vars; cases hs
   | base hp hout =>
       subst_vars
       exact hnew
@@ -155,6 +159,7 @@ theorem WriteRead.nonempty_not_cycle
     {v w : Value} {Pi : PathElems} (h : WriteRead v Pi w) (hn : Pi ≠ []) :
     v.notCycleOwner ∧ v.notCycleTarget := by
   cases h with
+  | ifThenElse hv hp hr => subst hv; trivial
   | base hp hv => exact (hn hp).elim
   | derefBox hv hp hr | derefMutBorrow hv hp hr | shrLoan hv hp hr
   | fakeMutLoan hv hp hr | resLoan hv hp hr | activatedResLoan hv hp hr

@@ -32,6 +32,7 @@ private theorem Read.box_inner
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
@@ -58,6 +59,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.Value.WellFormed.box_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -144,7 +146,8 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -153,7 +156,8 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -161,6 +165,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -318,6 +323,7 @@ private theorem Read.deadShrBorrow_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
@@ -340,6 +346,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -438,7 +445,8 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -447,7 +455,8 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -455,6 +464,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -629,6 +639,7 @@ private theorem Read.fakeMutLoan_inner
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
@@ -657,6 +668,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.Value.WellFormed.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -750,7 +762,8 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -759,7 +772,8 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -767,6 +781,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -925,6 +940,7 @@ private theorem Read.virtualMutLoan_inner
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
@@ -947,6 +963,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1036,7 +1053,8 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -1045,7 +1063,8 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
         | loan => simp_all [Value.childAt]
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -1053,6 +1072,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1210,6 +1230,7 @@ private theorem Read.bot_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
@@ -1227,6 +1248,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -1314,7 +1336,8 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -1323,7 +1346,8 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp_all [Value.childAt]
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -1331,6 +1355,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1470,6 +1495,7 @@ private theorem Read.var_inner
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.var {Δ : TyVarCtx}
@@ -1505,7 +1531,8 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -1514,7 +1541,8 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i => simp [Value.childAt] at hc
+        | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
@@ -1522,6 +1550,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | cyclicMutLoan hv hcyc hinner => cases hv
     | base hP hout =>
@@ -1658,6 +1687,7 @@ private theorem Read.cyclicMutBorrow_root_or_inner
           subst child
           exact Or.inr ⟨R, rfl, hinner⟩
       | field i => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
 
 /-- BC cannot see the retained value of a cyclic mutable borrow, and
     `SharedSubtype-CyclicMutableBorrow` does not descend into it either, so the
@@ -1679,6 +1709,7 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc =>
       injection hv
       subst_vars
@@ -1783,6 +1814,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -1952,6 +1984,147 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
                 (.cyclicMutBorrow rfl rfl hsourceOuter)
                 hsourceInner
 
+private theorem Read.ifThenElse_inner
+    {s : SymbolId} {b : Bool} {v r : Value} {other : BC.Value} {P : PathElems}
+    (hr : Read (.ifThenElse s b v other) P r)
+    (hn : r ≠ .ifThenElse s b v other) :
+    ∃ Q, P = .ifThenElse :: Q ∧ Read v Q r := by
+  cases P with
+  | nil => exact (hn (hr.det (.base rfl rfl))).elim
+  | cons e Q =>
+      obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hr
+      cases e with
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst child
+          exact ⟨Q, rfl, hi⟩
+      | var | deref | loan | cycle | bot | field => cases hc
+
+private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value}
+    (hD : D.WellFormed) (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (s : SymbolId) (b : Bool) (other : BC.Value)
+    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ Α true)
+    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ Α true) :
+    Value.EndTransform D Δ Γ Α Λ
+      (.ifThenElse s b source other) (.ifThenElse s b target other) := by
+  have hshared := (h.toSharedTransform hD).ifThenElse hD s b other hs ht
+  have child {v u : Value} {e : PathElem}
+      (hc : (Value.ifThenElse s b v other).childAt e = some u) :
+      e = .ifThenElse ∧ u = v := by
+    cases e with
+    | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
+    | var | deref | loan | cycle | bot | field => cases hc
+  refine {
+    sourceWf := hs
+    targetWf := ht
+    subtypeBack := ?_
+    sharedView := hshared.sharedView
+    placeEval := ?_
+    mutLoanTargets := ?_
+    mutLoanOrigins := ?_
+    mutBorrowTargets := ?_
+    mutBorrowOrigins := ?_
+    sharedLoanTargets := ?_
+    sharedLoanOriginsOrFresh := ?_
+    sharedBorrowOrigins := ?_
+    cyclicLinks := Value.CyclicLinksR.wrap child child rfl rfl trivial trivial h.cyclicLinks
+    reservedRecords := h.reservedRecords.wrap rfl rfl
+    sharedLoanUnique := ?_
+    borrowEdgeOrigin := ?_
+  }
+  · cases b with
+    | false =>
+        simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+          BC.Subtype.ifThenElse rfl rfl (.refl rfl) h.subtypeBack
+    | true =>
+        simpa only [Value.toBC, if_true] using
+          BC.Subtype.ifThenElse rfl rfl h.subtypeBack (.refl rfl)
+  · intro Ω π π_out P capa out hp hcap
+    cases hp with
+    | ifThenElse hv hi =>
+        cases hv
+        obtain ⟨out', π', hi', hpres⟩ := h.placeEval hi hcap
+        exact ⟨out', π', .ifThenElse rfl hi', hpres⟩
+    | base hP hout =>
+        subst out
+        exact ⟨.ifThenElse s b target other, π, .base hP rfl,
+          fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+    | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+    | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+    | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+  · constructor
+    intro P vis ℓ α₀ α f ts hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', vis', β, ts', hr', hbranch, hle, hsub⟩ := h.mutLoanTargets.read hi
+    exact ⟨.ifThenElse :: Q', vis', β, ts', .ifThenElse rfl rfl hr',
+      by simpa using hbranch, hle, hsub⟩
+  · constructor
+    intro P vis ℓ α₀ α f ts hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', vis', β, ts', hr', hbranch, hle, hsub⟩ := h.mutLoanOrigins.read hi
+    exact ⟨.ifThenElse :: Q', vis', β, ts', .ifThenElse rfl rfl hr',
+      by simpa using hbranch, hle, hsub⟩
+  · constructor
+    intro P ℓ α₀ α p current hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', β, p', current', hr', htrace, hle, hpromise⟩ := h.mutBorrowTargets.read hi
+    exact ⟨.ifThenElse :: Q', β, p', current', .ifThenElse rfl rfl hr',
+      by simpa using htrace, hle, hpromise⟩
+  · constructor
+    intro P ℓ α₀ α p current hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', β₀, β, p', current', hr', htrace⟩ := h.mutBorrowOrigins.read hi
+    exact ⟨.ifThenElse :: Q', β₀, β, p', current', .ifThenElse rfl rfl hr',
+      by simpa using htrace⟩
+  · constructor
+    intro P vis ℓ α inner hr hu
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', vis', β, inner', hr', hbranch, hle, hview, hplace⟩ :=
+      h.sharedLoanTargets.read hi hu
+    exact ⟨.ifThenElse :: Q', vis', β, inner', .ifThenElse rfl rfl hr',
+      by simpa using hbranch, hle, hview, hplace⟩
+  · constructor
+    intro P vis ℓ α inner hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    rcases h.sharedLoanOriginsOrFresh.read hi with
+      ⟨Q', vis', β, inner', hr', hbranch⟩ | hfresh
+    · exact .inl ⟨.ifThenElse :: Q', vis', β, inner', .ifThenElse rfl rfl hr',
+        by simpa using hbranch⟩
+    · exact .inr hfresh
+  · constructor
+    intro P ℓ Q_b α₀ initial α current hr
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', β, current', hr', hbranch, hle, hsub⟩ := h.sharedBorrowOrigins.read hi
+    exact ⟨.ifThenElse :: Q', β, current', .ifThenElse rfl rfl hr',
+      by simpa using hbranch, hle, hsub⟩
+  · intro hu P P' vis vis' ℓ α α' inner inner' hr hr'
+    obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
+    obtain ⟨Q', rfl, hi'⟩ := hr'.ifThenElse_inner (by simp)
+    have hus : source.SharedLoanUnique := by
+      intro R R' vis₀ vis₁ k β₀ β₁ c₀ c₁ h₀ h₁
+      exact List.cons.inj (hu (.ifThenElse rfl rfl h₀) (.ifThenElse rfl rfl h₁)) |>.2
+    exact congrArg (PathElem.ifThenElse :: ·) (h.sharedLoanUnique hus hi hi')
+  · intro hu ℓ ℓ' hedge
+    have hus : source.MutBorrowUnique := by
+      intro R R' k α₀ α'₀ α α' p p' c c' h₀ h₁
+      exact List.cons.inj (hu (.ifThenElse rfl rfl h₀) (.ifThenElse rfl rfl h₁)) |>.2
+    have lift : source.BorrowEdge ℓ ℓ' →
+        (Value.ifThenElse s b source other).BorrowEdge ℓ ℓ' := by
+      intro he
+      cases he with
+      | mutLoan ho hi => exact .mutLoan (.ifThenElse rfl rfl ho) hi
+      | mutBorrow ho hi => exact .mutBorrow (.ifThenElse rfl rfl ho) hi
+    cases hedge with
+    | mutLoan ho hi =>
+        obtain ⟨Q, rfl, ho'⟩ := ho.ifThenElse_inner (by simp)
+        exact lift (h.borrowEdgeOrigin hus (.mutLoan ho' hi))
+    | mutBorrow ho hi =>
+        obtain ⟨Q, rfl, ho'⟩ := ho.ifThenElse_inner (by simp)
+        exact lift (h.borrowEdgeOrigin hus (.mutBorrow ho' hi))
+
 private theorem Value.endTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
@@ -1970,6 +2143,14 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old Α with
+  | @ifThenElse source new target inner out s b other P Q hs hp ht hw ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst target
+      subst P
+      have hinnerLoans : inner.loanSet ⊆ Λ := hsourceLoans
+      exact (ih hsourceWf.1 htargetWf.1 hinnerLoans (hread.after_child rfl) hlocal).ifThenElse
+        hD s b other hsourceWf htargetWf
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source
@@ -2368,7 +2549,8 @@ handles such a write through `Value.EndTransform.cyclicMutBorrow`, so no
 restriction on the write path is needed. -/
 
 /-- Environment well-formedness (and the absence of hard shared borrows) after a
-    reorganization write whose local effect is an end-transform:
+    reorganization write whose local effect is an end-transform and whose
+    physical symbolic reads and conditional headers originate in the input:
     `EnvWrite.rootEndTransform` followed by
     `Env.RootEndTransform.wellFormed`. -/
 theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
@@ -2386,13 +2568,17 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
-        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true) :
+        target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hsymbols : ∀ {ρ s vis lv}, EnvRead Ω' ρ (.lit (some (s, vis)) lv) →
+      ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
+    (hconditionals : ∀ {ρ s b v τ}, EnvRead Ω' ρ (.ifThenElse s b v τ) →
+      ∃ ρ₀ v₀ τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
       htransform htargetRootWf
-  exact ⟨hroot.wellFormed hwf hnosb,
+  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

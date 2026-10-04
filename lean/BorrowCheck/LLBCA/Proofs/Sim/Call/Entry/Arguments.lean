@@ -49,7 +49,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro i hi
     induction i with
     | zero =>
-        refine ⟨fun _ => Ω, fun _ => .lit (.bool false), rfl, ?_, ?_, ?_⟩
+        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_⟩
         · intro k hk
           omega
         · intro k hk

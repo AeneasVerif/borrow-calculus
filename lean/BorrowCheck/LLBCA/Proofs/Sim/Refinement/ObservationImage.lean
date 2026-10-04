@@ -40,7 +40,7 @@ theorem SharedSubtype.observed_head
         | some α =>
             have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
             exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
-    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
+    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
   · obtain ⟨α, as, ha, _, _⟩ := h.preserves_accessFields kind β bs ht
@@ -82,7 +82,7 @@ theorem SharedSubtype.observation_source
       rcases hv with hv | ⟨kind, β, bs, hv⟩
       · cases hv
       · cases hv
-  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow => trivial
+  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse => trivial
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
@@ -168,6 +168,7 @@ theorem Value.no_opaque_observation
       | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
   cases v with
+  | ifThenElse => trivial
   | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       cases res with
@@ -197,7 +198,7 @@ theorem Value.no_opaque_observation
               | none => cases ho
               | some a => exact hh.not_live hl.1
           | box | tuple | adt | cons => exact hh
-          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
+          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
   | cyclicResLoan vis ℓ b₀ β f ts current =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1

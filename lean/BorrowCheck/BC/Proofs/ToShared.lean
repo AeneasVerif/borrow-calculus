@@ -38,15 +38,29 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     (motive_2 := fun Γ p τ τ' _ =>
       τ.WellFormed D Δ → τ'.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h h₀ h₁
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih hw₀ hw₁
+      exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp))
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hw₀ hw₁
+      subst he₀; subst he₁
+      rw [Value.WellFormed.ifThenElse_iff] at hw₀ hw₁
+      exact .ifThenElse rfl rfl (ih₀ hw₀.2.1 hw₁.2.1) (ih₁ hw₀.2.2 hw₁.2.2)
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw₀ hw₁
       subst he₀; subst he₁

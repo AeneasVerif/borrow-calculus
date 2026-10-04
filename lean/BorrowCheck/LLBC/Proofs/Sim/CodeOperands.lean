@@ -94,6 +94,15 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       clear hcode
       subst op_l
       exact ⟨_, Ω_l, .lit rfl rfl rfl, .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | literalValue hop hv hΩ =>
+      intro op_l hcode Ω_l hs hEnv
+      subst hop; subst hv; subst hΩ
+      rw [BC.Operand.subst] at hcode
+      have he := Program.operand_erasure_inv hcode
+      dsimp at he
+      clear hcode
+      subst op_l
+      exact ⟨_, Ω_l, .lit rfl rfl rfl, .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hv
@@ -204,8 +213,8 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 end OperandSimulation
 
 theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : Literal}
-    (h : EvalOp D Δ Γ Ω op (.lit lv) Ω')
+    {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : BC.Literal.Val}
+    (h : EvalOp D Δ Γ Ω op (.lit none ⟨false, lv⟩) Ω')
     (hcode : (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
       op_l.subst Program.eraseLifetimes)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :

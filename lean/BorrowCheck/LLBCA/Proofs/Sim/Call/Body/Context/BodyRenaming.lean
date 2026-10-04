@@ -234,52 +234,6 @@ theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   intro γ hg
   simp only [ρ', if_neg hg]
 
-/-- All seven source direct rules are transported by the actual CALL
-substitution and its original argument premises. -/
-theorem callee_directReorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω Ω' : BC.Env}
-    (hD : D.WellFormed)
-    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ Γ ∅ false τ)
-    (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D)
-    (h : BC.DirectReorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
-    BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-      (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω') := by
-  cases h with
-  | subtype hΓ hs hv =>
-      subst Ξ'
-      exact callee_reorg_subtype hD hσlft hσty hfallback hfresh
-        (fun α ha => Ξ.frozenLive (hsig α ha)) hw hl hf ha hs hv
-  | equiv hle hge hΩ =>
-      subst hΩ
-      exact callee_reorg_equiv hσlft hfresh
-        (fun α ha => Ξ.frozenLive (hsig α ha)) hle hge
-  | freshLifetime hnew hΓ hΩ =>
-      subst hΓ; subst hΩ
-      exact callee_reorg_fresh hσlft hfresh
-        (fun α ha => Ξ.frozenLive (hsig α ha)) hnew
-  | addConstraint hα hβ hΓ hΩ =>
-      subst hΓ; subst hΩ
-      exact callee_reorg_addConstraint hα hβ
-  | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
-      subst hΓ; subst hΩ
-      exact callee_reorg_collapseLifetimes hσlft hσty hfallback hfresh hsig hmap heq hnot hfixed
-  | substLifetimes hinj hfixed hΓ hΩ =>
-      subst hΓ; subst hΩ
-      exact callee_reorg_substLifetimes hσlft hσty hfallback hfresh hsig hinj hfixed
-  | endLifetimes hgroup he hfinish hΓ =>
-      subst hΓ
-      exact callee_reorg_end hD hσlft hσty hfallback hfresh hsig hw hl heargs hf ha hgroup he hfinish
-
 theorem typeVariables_rename_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs : List BC.Value} {ρ : Lifetime → Lifetime}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))

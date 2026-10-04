@@ -15,6 +15,7 @@ def Value.CurrentRefinementOpaque : Value → Prop
 private theorem Value.CurrentRefinementOpaque.not_head {v : Value}
     (h : v.CurrentRefinementOpaque) : ¬ v.ConstructorHead := by
   cases v with
+  | symbolic | ifThenElse => cases h
   | lit | var | bot => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
   | mutBorrow a p c =>
       cases a with
@@ -88,6 +89,7 @@ theorem SourceConstructorRefines.box_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | box c =>
           rw [ConstructorRefines] at h
           exact ⟨c, rfl, .legacy h⟩
@@ -113,6 +115,7 @@ theorem SourceConstructorRefines.shrBorrow_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | shrBorrow b c =>
           cases b with
           | none => simp only [ConstructorRefines] at h; cases h
@@ -142,6 +145,7 @@ theorem SourceConstructorRefines.mutLoan_none_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | mutLoan a c =>
           cases a with
           | none => rw [ConstructorRefines] at h; exact ⟨_, rfl, .legacy h⟩
@@ -168,6 +172,7 @@ theorem SourceConstructorRefines.shrLoan_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | shrLoan b c =>
           rw [ConstructorRefines] at h
           obtain ⟨rfl, hc⟩ := h
@@ -194,6 +199,7 @@ theorem SourceConstructorRefines.resLoan_none_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | resLoan a' p' c' b' f' =>
           cases b' with
           | some b' => simp only [ConstructorRefines] at h; cases h
@@ -223,6 +229,7 @@ theorem SourceConstructorRefines.resBorrow_some_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | resBorrow a' p' b' f' =>
           cases b' with
           | none => simp only [ConstructorRefines] at h; cases h
@@ -253,6 +260,7 @@ theorem SourceConstructorRefines.tuple_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | tuple ns =>
           rw [ConstructorRefines] at h
           exact ⟨ns, rfl, h.1, fun i hi hi' => .legacy (h.2 i hi' hi)⟩
@@ -288,6 +296,7 @@ theorem SourceConstructorRefines.cons_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | cons U m as ns =>
           rw [ConstructorRefines] at h
           obtain ⟨rfl, rfl, rfl, hlen, hs⟩ := h
@@ -328,6 +337,7 @@ theorem SourceConstructorRefines.adt_inv
       subst he
       rename_i new
       cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
       | cons U n ts fields =>
           rw [ConstructorRefines] at h
           obtain ⟨rfl, rfl, Td, hT, hc, hlen, hs⟩ := h

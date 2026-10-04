@@ -13,7 +13,7 @@ mutual
     without the stronger typing, forgetting, or lifetime obligations. -/
 def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   match v with
-  | .lit _ => True
+  | .lit _ _ => True
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
         BC.Value.WellFormed D Δ.toBC τ ∧
@@ -96,6 +96,8 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .bot (some v) τ =>
       CompatType D v τ ∧ v.WeakWellFormed D Δ ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .ifThenElse _ _ v τ =>
+      v.WeakWellFormed D Δ ∧ BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
 
 def Values.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
   match vs with

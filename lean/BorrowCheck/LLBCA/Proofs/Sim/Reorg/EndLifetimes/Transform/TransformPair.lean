@@ -24,6 +24,7 @@ private theorem Read.tuple_root_or_field
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | field i =>
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
@@ -123,6 +124,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem List.set_lookup_cases
     {vs : List Value} {i j : Nat} {target component : Value}
@@ -215,6 +217,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -569,6 +572,7 @@ private theorem Read.adt_root_or_field
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
+      | ifThenElse => simp [Value.childAt] at hchild
       | field i =>
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
@@ -714,6 +718,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.adt {Δ : TyVarCtx}
@@ -787,6 +792,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out

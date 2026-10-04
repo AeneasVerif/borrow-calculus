@@ -12,6 +12,9 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' v' := by
   induction hp with
+  | ifThenElse hv hp ih =>
+      subst hv
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hp ih =>
       subst hv
       exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -122,7 +125,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | copy hop hp hc hout =>
       subst hout
       exact Env.borrowBound_consAnon_iff.mpr ⟨hc.borrowBound, hb⟩
-  | lit hop hv hout =>
+  | lit hop hv hout | literalValue hop hv hout =>
       subst hv
       subst hout
       apply Env.borrowBound_consAnon_iff.mpr

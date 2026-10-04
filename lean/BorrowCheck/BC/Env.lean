@@ -13,13 +13,6 @@ end
 
 namespace BorrowCheck.BC
 
-/-- Literal.Ty types -/
-inductive Literal.Ty where
-  | bool : Literal.Ty
-  | u32 : Literal.Ty
-  | i32 : Literal.Ty
-  deriving DecidableEq, Inhabited
-
 /-- A concrete literal value. -/
 inductive Literal.Val where
   | bool : Bool → Literal.Val
@@ -27,7 +20,21 @@ inductive Literal.Val where
   | i32 : Int32 → Literal.Val
   deriving DecidableEq, Inhabited
 
+/-- Scalar literal types and singleton literal types. -/
+inductive Literal.Ty where
+  | bool : Literal.Ty
+  | u32 : Literal.Ty
+  | i32 : Literal.Ty
+  | val : Literal.Val → Literal.Ty
+  deriving DecidableEq, Inhabited
+
+/-- Symbolic identifiers have a separate namespace from program variables. -/
+structure SymbolId where
+  id : Nat
+  deriving DecidableEq, Inhabited
+
 /-- The type corresponding to a concrete literal value. -/
+@[typst "vtype" [true] false]
 def Literal.Val.ty : Literal.Val → Literal.Ty
   | .bool _ => .bool
   | .u32 _ => .u32
@@ -51,12 +58,19 @@ inductive Value where
       The type arguments record layout only; `υ⃗` are the current field types. -/
   | cons : String → Nat → List Value → List Value → Value
   | bot : Value → Value
+  | symbolic : SymbolId → Literal.Ty → Value
+  | ifThenElse : SymbolId → Value → Value → Value
   deriving Inhabited
 
 /-- The BC type corresponding to a literal value. -/
 @[typst "vtype" [true] false]
 def Literal.Val.toType (lv : Literal.Val) : Value :=
   .lit lv.ty
+
+/-- Literal membership in a scalar or singleton literal type. -/
+@[typst "vty" [true, true] false]
+def Literal.Val.HasType (lit : Literal.Val) (τ : Value) : Prop :=
+  lit.toType = τ ∨ Value.lit (.val lit) = τ
 
 /-- `is_literal_type(τ)`: `τ` is one of the literal types.
 
@@ -91,6 +105,8 @@ def Value.lifetimes : Value → Finset Lifetime
   | .cons _ _ _ υs =>
       υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
   | .bot _ => ∅
+  | .symbolic _ _ => ∅
+  | .ifThenElse _ τ₀ τ₁ => τ₀.lifetimes ∪ τ₁.lifetimes
 
 /-- `lifetimes(τ)`: every lifetime occurring in a BC type, *including* the ones of
     a bottom annotation.
@@ -125,6 +141,66 @@ def Value.allLifetimes : Value → Finset Lifetime
       τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
   | .bot τ => τ.allLifetimes
+  | .symbolic _ _ => ∅
+  | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes ∪ τ₁.allLifetimes
+
+/-- Symbolic identifiers occurring outside layout annotations. -/
+@[typst "symbof" [true] false]
+def Value.symbols : Value → Finset SymbolId
+  | .lit _ | .var _ | .bot _ => ∅
+  | .tuple τs | .adt _ _ τs | .cons _ _ _ τs =>
+      τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .mutBorrow _ τ_p τ_c => τ_p.symbols ∪ τ_c.symbols
+  | .shrBorrow _ τ | .mutLoan _ τ | .shrLoan _ τ | .box τ => τ.symbols
+  | .resBorrow _ τ_p _ τ_f => τ_p.symbols ∪ τ_f.symbols
+  | .resLoan _ τ_p τ_c _ τ_f => τ_p.symbols ∪ τ_c.symbols ∪ τ_f.symbols
+  | .symbolic s _ => {s}
+  | .ifThenElse s τ₀ τ₁ => {s} ∪ τ₀.symbols ∪ τ₁.symbols
+
+/-- Rename symbolic identifiers, preserving layout annotations. -/
+@[typst "tsubst" [true, true] false]
+def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
+  | .lit τ => .lit τ
+  | .var a => .var a
+  | .tuple τs => .tuple (τs.map (substSymbols σ))
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (substSymbols σ τ_p) (substSymbols σ τ_c)
+  | .shrBorrow α τ => .shrBorrow α (substSymbols σ τ)
+  | .mutLoan α τ => .mutLoan α (substSymbols σ τ)
+  | .shrLoan α τ => .shrLoan α (substSymbols σ τ)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (substSymbols σ τ_p) β (substSymbols σ τ_f)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan α (substSymbols σ τ_p) (substSymbols σ τ_c) β (substSymbols σ τ_f)
+  | .box τ => .box (substSymbols σ τ)
+  | .adt T αs τs => .adt T αs (τs.map (substSymbols σ))
+  | .cons T n τs υs => .cons T n τs (υs.map (substSymbols σ))
+  | .bot τ => .bot τ
+  | .symbolic s τ => .symbolic (σ s) τ
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbols σ τ₀) (substSymbols σ τ₁)
+
+/-- `expand(s, b, τ)`: simplify the conditional types on `s`; symbolic literals and
+    layouts are unchanged. -/
+@[typst "pexpand" [true, true, true] false]
+def Value.expand (s : SymbolId) (b : Bool) : Value → Value
+  | .lit τ => .lit τ
+  | .var a => .var a
+  | .tuple τs => .tuple (τs.map (expand s b))
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (expand s b τ_p) (expand s b τ_c)
+  | .shrBorrow α τ => .shrBorrow α (expand s b τ)
+  | .mutLoan α τ => .mutLoan α (expand s b τ)
+  | .shrLoan α τ => .shrLoan α (expand s b τ)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (expand s b τ_p) β (expand s b τ_f)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan α (expand s b τ_p) (expand s b τ_c) β (expand s b τ_f)
+  | .box τ => .box (expand s b τ)
+  | .adt T αs τs => .adt T αs (τs.map (expand s b))
+  | .cons T n τs υs => .cons T n τs (υs.map (expand s b))
+  | .bot τ => .bot τ
+  | .symbolic s' τ => .symbolic s' τ
+  | .ifThenElse s' τ₀ τ₁ =>
+      if s = s' then
+        if b then expand s b τ₀ else expand s b τ₁
+      else
+        .ifThenElse s' (expand s b τ₀) (expand s b τ₁)
 
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
@@ -145,6 +221,18 @@ inductive Binder where
 structure Env where
   bindings : List (String × Value)
   deriving Inhabited
+
+@[typst "symbof" [true] false]
+def Env.symbols (Ω : Env) : Finset SymbolId :=
+  Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.symbols) ∅
+
+@[typst "tsubst" [true, true] false]
+def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
+  ⟨Ω.bindings.map fun (x, τ) => (x, τ.substSymbols σ)⟩
+
+@[typst "pexpand" [true, true, true] false]
+def Env.expand (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+  ⟨Ω.bindings.map fun (x, τ) => (x, τ.expand s b)⟩
 
 @[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
@@ -177,9 +265,12 @@ attribute [typst "tbox" [true]] Value.box
 attribute [typst "tadt" [true, true, true]] Value.adt
 attribute [typst "tcons" [true, true, true, false]] Value.cons
 attribute [typst "tbot" [true] false] Value.bot
+attribute [typst "tsymb" [true, true] false] Value.symbolic
+attribute [typst "tite" [true, true, true] false] Value.ifThenElse
 attribute [typst "tbool"] Literal.Ty.bool
 attribute [typst "tu32"] Literal.Ty.u32
 attribute [typst "ti32"] Literal.Ty.i32
+attribute [typst "tlit" [true] false] Literal.Ty.val
 
 end BorrowCheck.BC
 

@@ -627,7 +627,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldCons _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
 
-private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
+theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env}
     (h : EnvRead env ⟨pos, π⟩ r) (h' : EnvRead env ⟨pos, π⟩ r') : r = r' := by
   cases h with
   | base hl hr =>
@@ -636,7 +636,7 @@ private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : E
         rw [hl] at hl'; injection hl' with ht; subst ht
         exact Read.det hr hr'
 
-private theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env}
+theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env}
     (h : EnvWrite env ⟨pos, π⟩ nt env') (h' : EnvWrite env ⟨pos, π⟩ nt env'') :
     env' = env'' := by
   cases h with
@@ -776,6 +776,8 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | adt _ _ _ => simp [Value.childAt] at hc
         | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
+        | symbolic _ _ => simp [Value.childAt] at hc
+        | ifThenElse _ _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
         | mutLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.mutLoan rfl rfl hr
@@ -794,6 +796,8 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | adt _ _ _ => simp [Value.childAt] at hc
         | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
+        | symbolic _ _ => simp [Value.childAt] at hc
+        | ifThenElse _ _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple τs => exact Read.fieldTuple rfl hc rfl hr
@@ -809,6 +813,8 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | resLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | resBorrow _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
+        | symbolic _ _ => simp [Value.childAt] at hc
+        | ifThenElse _ _ _ => simp [Value.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
 private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}

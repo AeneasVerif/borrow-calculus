@@ -27,6 +27,11 @@
 
     * `SubtypeTF.trans` : the trans-free judgement is closed under composition.
 
+  Symbolic elimination also has a focused left rule: its continuation starts
+  at the source's literal annotation. This represents elimination after
+  symbolic widening without introducing an arbitrary intermediate type.
+  `symbolicNormalizationRegression` checks the widening/elimination chain.
+
   The old literal no-Trans mirror was not closed under an empty structure's
   unfold/refold round trip. `adtStructAdt` represents that missing case.
   The positive regression below checks that round trip directly. Cut elimination
@@ -62,6 +67,29 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
   | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
       v₀ = τ →
       SubtypeTF D Δ Γ Α v₀ τ
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) → v₁ = lit.toType →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
+      SubtypeTF D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value}
+      {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SubtypeTF D Δ Γ Α τ₀ τ'₀ → SubtypeTF D Δ Γ Α τ₁ τ'₁ →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Focus symbolic elimination at the literal annotation of the source. -/
+  | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      SubtypeTF D Δ Γ Α (.lit τ_lit) w →
+      SubtypeTF D Δ Γ Α v w
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
@@ -326,6 +354,24 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
     Nat → LftCtx → LftSet → Value → Value → Prop where
   | refl {n Γ Α v₀ τ} :
       v₀ = τ → SubtypeTFHeight D Δ (n + 1) Γ Α v₀ τ
+  | literalValue {n Γ Α v₀ v₁ lit} :
+      v₀ = .lit (.val lit) → v₁ = lit.toType →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | symbolicElim {n Γ Α v₀ v₁ s τ_lit} :
+      v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | symbolicSubtype {n Γ Α v₀ v₁ s τ_lit τ'_lit} :
+      v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
+      SubtypeTFHeight D Δ n Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | ifThenElse {n Γ Α v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s} :
+      v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SubtypeTFHeight D Δ n Γ Α τ₀ τ'₀ → SubtypeTFHeight D Δ n Γ Α τ₁ τ'₁ →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | symbolicLeft {n Γ Α v w s τ_lit} :
+      v = .symbolic s τ_lit →
+      SubtypeTFHeight D Δ n Γ Α (.lit τ_lit) w →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v w
   | mutBorrow {n Γ Α v₀ v₁ α β τ_p τ'_p τ_c τ'_c} :
       v₀ = .mutBorrow α τ_p τ_c → v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
@@ -479,6 +525,15 @@ end
 
 /-! ### Soundness — a trans-free derivation is a derivation -/
 
+private theorem symbolicNormalizationRegression {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} :
+    (Value.symbolic ⟨0⟩ (.val (.bool true))).WellFormed D Δ ∧
+    SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ (.val (.bool true))) (.symbolic ⟨0⟩ .bool) ∧
+    SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ .bool) (.lit .bool) ∧
+    SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ (.val (.bool true))) (.lit .bool) := by
+  exact ⟨by simp, .symbolicSubtype rfl rfl (.literalValue rfl rfl),
+    .symbolicElim rfl rfl, .symbolicLeft rfl (.literalValue rfl rfl)⟩
+
 /-- `SubtypeTF … → Subtype …`. The structural folded comparison maps to
     an unfold/refold round trip; the other rules map to their core twins. -/
 theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -486,7 +541,8 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => Subtype D Δ Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => SubtypeV D Δ Γ q τ τ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -517,6 +573,17 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
         (.transRule (.resBorrowDeadRight (α := none) rfl rfl .empty)
           (.resBorrow rfl he (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   case refl => intro _ _ _ _ he; exact .refl he
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih
+      exact .symbolicSubtype he₀ he₁ ih
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
+      exact .ifThenElse he₀ he₁ ih₀ ih₁
+  case symbolicLeft =>
+      intros; rename_i he hs ih
+      exact .transRule (.symbolicElim he rfl) ih
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ihc
       exact .mutBorrow he₀ he₁ hlft ihp ihc
@@ -606,7 +673,8 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeTF D Δ Γ' Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeVTF D Δ Γ' q τ τ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -631,6 +699,17 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
       intros; rename_i he _ ih _ hΓ
       exact .resBorrowRight he (ih _ hΓ)
   case refl => intro _ _ _ _ he₀ _ _; exact .refl he₀
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih Γ' hΓ
+      exact .symbolicSubtype he₀ he₁ (ih Γ' hΓ)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Γ' hΓ
+      exact .ifThenElse he₀ he₁ (ih₀ Γ' hΓ) (ih₁ Γ' hΓ)
+  case symbolicLeft =>
+      intros; rename_i he hs ih Γ' hΓ
+      exact .symbolicLeft he (ih Γ' hΓ)
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle _ _ ihp ihc _ hΓ
       exact .mutBorrow he₀ he₁ (hΓ.lftLe hle) (ihp _ hΓ) (ihc _ hΓ)
@@ -809,7 +888,8 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α v₀ v₁ _ =>
       ∀ Α' : LftSet, AlphaRetarget Γ Α Α' → SubtypeTF D Δ Γ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -834,6 +914,17 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he _ ih Α'' hΑ''
       exact .resBorrowRight he (ih Α'' hΑ'')
   case refl => intro _ _ _ _ he₀ _ _; exact .refl he₀
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih Α' hΑ
+      exact .symbolicSubtype he₀ he₁ (ih Α' hΑ)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ Α' hΑ
+      exact .ifThenElse he₀ he₁ (ih₀ Α' hΑ) (ih₁ Α' hΑ)
+  case symbolicLeft =>
+      intros; rename_i he hs ih Α' hΑ
+      exact .symbolicLeft he (ih Α' hΑ)
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hp hc _ _ _ _
       exact .mutBorrow he₀ he₁ hle hp hc
@@ -931,7 +1022,8 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   refine SubtypeTFHeight.rec
     (motive_1 := fun _ Γ Α v w _ => SubtypeTF D Δ Γ Α v w)
     (motive_2 := fun _ Γ p v w _ => SubtypeVTF D Δ Γ p v w)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -956,6 +1048,17 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he _ ih
     exact .resBorrowRight he ih
   case refl => intros; rename_i he; exact .refl he
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih
+      exact .symbolicSubtype he₀ he₁ ih
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
+      exact .ifThenElse he₀ he₁ ih₀ ih₁
+  case symbolicLeft =>
+      intros; rename_i he hs ih
+      exact .symbolicLeft he ih
   case mutBorrow =>
     intros; rename_i he₀ he₁ hle _ _ ihp ihc
     exact .mutBorrow he₀ he₁ hle ihp ihc
@@ -1039,7 +1142,8 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
         SubtypeTFHeight D Δ m Γ' Α' v w)
     (motive_2 := fun n Γ p v w _ =>
       ∀ {m Γ'}, n ≤ m → Ctx.Le Γ Γ' → SubtypeVTFHeight D Δ m Γ' p v w)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1076,6 +1180,26 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intro n Γ Α v τ he m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .refl he
+  case literalValue =>
+    intros; rename_i he₀ he₁ m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .literalValue he₀ he₁
+  case symbolicElim =>
+    intros; rename_i he₀ he₁ m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .symbolicElim he₀ he₁
+  case symbolicSubtype =>
+    intros; rename_i he₀ he₁ hs ih m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .symbolicSubtype he₀ he₁ (ih (by omega) hΓ hΑ)
+  case ifThenElse =>
+    intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .ifThenElse he₀ he₁ (ih₀ (by omega) hΓ hΑ) (ih₁ (by omega) hΓ hΑ)
+  case symbolicLeft =>
+    intros; rename_i he hs ih m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .symbolicLeft he (ih (by omega) hΓ hΑ)
   case mutBorrow =>
     intros; rename_i he₀ he₁ hle _ _ ihp ihc m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1220,7 +1344,8 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v w _ => ∃ n, SubtypeTFHeight D Δ n Γ Α v w)
     (motive_2 := fun Γ p v w _ => ∃ n, SubtypeVTFHeight D Δ n Γ p v w)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1256,6 +1381,22 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨n, hn⟩ := ih
     exact ⟨n + 1, .resBorrowRight he hn⟩
   case refl => intros; rename_i he; exact ⟨1, .refl he⟩
+  case symbolicLeft =>
+    intros; rename_i he hs ih
+    obtain ⟨n, hn⟩ := ih
+    exact ⟨n + 1, .symbolicLeft he hn⟩
+  case literalValue => intros; exact ⟨1, .literalValue (by assumption) (by assumption)⟩
+  case symbolicElim => intros; exact ⟨1, .symbolicElim (by assumption) (by assumption)⟩
+  case symbolicSubtype =>
+    intros; rename_i he₀ he₁ hs ih
+    obtain ⟨n, hn⟩ := ih
+    exact ⟨n + 1, .symbolicSubtype he₀ he₁ hn⟩
+  case ifThenElse =>
+    intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁
+    obtain ⟨n₀, hn₀⟩ := ih₀
+    obtain ⟨n₁, hn₁⟩ := ih₁
+    exact ⟨max n₀ n₁ + 1, .ifThenElse he₀ he₁
+      (hn₀.widen (Nat.le_max_left ..)) (hn₁.widen (Nat.le_max_right ..))⟩
   case mutBorrow =>
     intros; rename_i he₀ he₁ hle _ _ ihp ihc
     obtain ⟨np, hp⟩ := ihp
@@ -2118,6 +2259,18 @@ private theorem tfCounterCtx_wellFormed : tfCounterCtx.WellFormed := by
     TypeDecl.WellFormed, TypeDecl.Consistent, TypeDecl.WellFormedCtors,
     TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfForgettable]
 
+private theorem symbolicCutRegression {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} :
+    tfCounterCtx.WellFormed ∧
+    (Value.symbolic ⟨0⟩ (.val (.bool true))).WellFormed tfCounterCtx Δ ∧
+    SubtypeTFHeight tfCounterCtx Δ 2 Γ Α
+      (.symbolic ⟨0⟩ (.val (.bool true))) (.symbolic ⟨0⟩ .bool) ∧
+    SubtypeTFHeight tfCounterCtx Δ 1 Γ Α (.symbolic ⟨0⟩ .bool) (.lit .bool) ∧
+    SubtypeTF tfCounterCtx Δ Γ Α
+      (.symbolic ⟨0⟩ (.val (.bool true))) (.lit .bool) := by
+  exact ⟨tfCounterCtx_wellFormed, by simp,
+    .symbolicSubtype rfl rfl (.literalValue rfl rfl),
+    .symbolicElim rfl rfl, symbolicNormalizationRegression.2.2.2⟩
+
 private theorem tfCounterSource_wellFormed {Δ : TyVarCtx} :
     (Value.adt "Empty" [none] []).WellFormed tfCounterCtx Δ := by
   apply Value.WellFormed.adt_iff.mpr
@@ -2236,6 +2389,28 @@ private theorem SubstHdrTF.guardTransport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
       (.mutBorrow rfl rfl (.refl rfl)
         (hpv.of_le (Variance.reverse_le_reverse hpol)).out_cov (hcv.of_le hpol).out_contra) hf
 
+private theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Variance}
+    {T_d : TypeDecl} {f : Value} (h : WfVariance D shared p T_d f) :
+    match f with
+    | .symbolic _ _ => False
+    | .ifThenElse _ _ _ => False
+    | _ => True := by
+  cases h with
+  | lit he => subst he; trivial
+  | var hi he hname hle => subst he; trivial
+  | tuple he hfields => subst he; trivial
+  | mutBorrow hi he hname hle hp hc => subst he; trivial
+  | shrBorrow hi he hname hle hc => subst he; trivial
+  | mutLoan hi he hname hle hc => subst he; trivial
+  | resBorrow hi hj he hα hβ hαle hβle hp hf => subst he; trivial
+  | resLoan hi hj he hα hβ hαle hβle hp hc hf => subst he; trivial
+  | shrLoanRegular hi he hname hle hc => subst he; trivial
+  | shrLoanShared he hc => subst he; trivial
+  | box he hc => subst he; trivial
+  | adt he hd hlenα hlft hlenτ hargs => subst he; trivial
+  | cons he hfields => subst he; trivial
+  | bot he => subst he; trivial
+
 private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -2271,12 +2446,96 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs τs) b) ∧
         (q.reverse ≤ p → a = f.substDecl T_d αs τs →
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs' τs') b))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?covariant ?contravariant ?invariant d
+  case symbolicLeft =>
+      intro Γ' Α v w s l he hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α v w := .symbolicLeft he hs
+      refine ⟨fun hp hw => .symbolicLeft he ((ih hΓ hf).1 hp hw),
+        fun hp hw => .symbolicLeft he ((ih hΓ hf).2.1 hp hw), ?_⟩
+      subst he
+      cases f with
+      | var a => exact (hdr.varTrans hΓ hf d).2.2
+      | symbolic s' l' => exact hf.variance.staticHead.elim
+      | ifThenElse s' f₀ f₁ => exact hf.variance.staticHead.elim
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
+      | bot _ =>
+          exact ⟨fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he⟩
+  case literalValue =>
+      intro Γ' Α v w lit he₀ he₁ hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α v w := .literalValue he₀ he₁
+      subst he₀; subst he₁
+      cases f with
+      | var a => exact hdr.varTrans hΓ hf d
+      | lit l =>
+          simp only [Value.substDecl]
+          exact ⟨fun _ he => he ▸ d, fun _ he => he ▸ d,
+            fun _ he => he ▸ d, fun _ he => he ▸ d⟩
+      | symbolic s l => exact hf.variance.staticHead.elim
+      | ifThenElse s f₀ f₁ => exact hf.variance.staticHead.elim
+      | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
+      | bot _ =>
+          exact ⟨fun _ he => by simp [Value.substDecl, Literal.Val.toType] at he,
+            fun _ he => by simp [Value.substDecl, Literal.Val.toType] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he⟩
+  case symbolicElim =>
+      intro Γ' Α v w s l he₀ he₁ hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α v w := .symbolicElim he₀ he₁
+      subst he₀; subst he₁
+      cases f with
+      | var a => exact hdr.varTrans hΓ hf d
+      | lit l' =>
+          simp only [Value.substDecl]
+          exact ⟨fun _ he => he ▸ d, fun _ he => he ▸ d,
+            (fun _ he => by cases he), (fun _ he => by cases he)⟩
+      | symbolic s' l' => exact hf.variance.staticHead.elim
+      | ifThenElse s' f₀ f₁ => exact hf.variance.staticHead.elim
+      | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
+      | bot _ =>
+          exact ⟨fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he⟩
+  case symbolicSubtype =>
+      intro Γ' Α v w s l l' he₀ he₁ hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α v w := .symbolicSubtype he₀ he₁ hs
+      subst he₀; subst he₁
+      cases f with
+      | var a => exact hdr.varTrans hΓ hf d
+      | symbolic s' l'' => exact hf.variance.staticHead.elim
+      | ifThenElse s' f₀ f₁ => exact hf.variance.staticHead.elim
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
+      | bot _ =>
+          exact ⟨fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he⟩
+  case ifThenElse =>
+      intro Γ' Α v w τ₀ τ₁ τ'₀ τ'₁ s he₀ he₁ hs₀ hs₁ ih₀ ih₁ hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α v w := .ifThenElse he₀ he₁ hs₀ hs₁
+      subst he₀; subst he₁
+      cases f with
+      | var a => exact hdr.varTrans hΓ hf d
+      | symbolic s' l => exact hf.variance.staticHead.elim
+      | ifThenElse s' f₀ f₁ => exact hf.variance.staticHead.elim
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
+      | bot _ =>
+          exact ⟨fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he,
+            fun _ he => by simp [Value.substDecl] at he⟩
   case resLoanLeft =>
       intro Γ' Α₀ v w α β τp τc τf he hpc₀ hcf₀ hguard hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hguard hs
@@ -3792,6 +4051,7 @@ private theorem natLex_right_of_eq {a b c d : Nat} (he : a = c) (hlt : b < d) :
    finite partner. A manufactured field transport may therefore enlarge only
    the secondary component. Swapping mutable promises also flips focus.
    Ordinary wrapper commutations decrease one input and preserve the other. -/
+set_option maxHeartbeats 2000000 in
 private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {n m : Nat} {Γ : LftCtx} {Α : LftSet} {a b c : Value}
     (h₀ : SubtypeTFHeight D Δ n Γ Α a b) (h₁ : SubtypeTFHeight D Δ m Γ Α b c)
@@ -3809,6 +4069,201 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       exact SubtypeTFHeight.cut hD hz hx hwz false
   have hright := h₁
   cases h₁ with
+  | symbolicLeft he h =>
+      subst he
+      cases h₀ with
+      | refl he => subst he; exact hright.erase
+      | symbolicSubtype he₀ he₁ g =>
+          cases he₁
+          exact .symbolicLeft he₀ (SubtypeTFHeight.cut hD g h (by simp) focus)
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | resLoanLeft he hp hc hf g =>
+          subst he
+          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormed.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | mutLoanDeadLeft he₀ he₁ hd g =>
+          subst he₀; subst he₁
+          exact .mutLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he₁ hd g =>
+          subst he₀; subst he₁
+          exact .shrLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | shrLoanSubsumed he₀ he₁ hm hl g =>
+          subst he₀; subst he₁
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | literalValue _ he | symbolicElim _ he | ifThenElse _ he
+      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
+      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
+      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
+      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
+  | symbolicElim he₀ he₁ =>
+      subst he₀; subst he₁
+      cases h₀ with
+      | refl he => subst he; exact hright.erase
+      | symbolicSubtype he₀ he₁ g =>
+          cases he₁
+          exact .symbolicLeft he₀ g.erase
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | resLoanLeft he hp hc hf g =>
+          subst he
+          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormed.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | mutLoanDeadLeft he₀ he₁ hd g =>
+          subst he₀; subst he₁
+          exact .mutLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he₁ hd g =>
+          subst he₀; subst he₁
+          exact .shrLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | shrLoanSubsumed he₀ he₁ hm hl g =>
+          subst he₀; subst he₁
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | literalValue _ he | symbolicElim _ he | ifThenElse _ he
+      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
+      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
+      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
+      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
+  | symbolicSubtype he₀ he₁ h =>
+      subst he₀
+      cases h₀ with
+      | refl he => subst he; exact hright.erase
+      | symbolicSubtype he₀ he g =>
+          cases he
+          exact .symbolicSubtype he₀ he₁ (SubtypeTFHeight.cut hD g h (by simp) focus)
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | resLoanLeft he hp hc hf g =>
+          subst he
+          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormed.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | mutLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .mutLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .shrLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | shrLoanSubsumed he₀ he hm hl g =>
+          subst he₀; subst he
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | literalValue _ he | symbolicElim _ he | ifThenElse _ he
+      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
+      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
+      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
+      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
+  | literalValue he₀ he₁ =>
+      subst he₀
+      cases h₀ with
+      | refl he => subst he; exact hright.erase
+      | literalValue he₀ he =>
+          rename_i lit
+          cases lit with
+          | bool b => simp [Literal.Val.toType, Literal.Val.ty] at he
+          | u32 v => simp [Literal.Val.toType, Literal.Val.ty] at he
+          | i32 v => simp [Literal.Val.toType, Literal.Val.ty] at he
+      | symbolicElim he₀ he =>
+          cases he
+          exact .symbolicLeft he₀ (.literalValue rfl he₁)
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | resLoanLeft he hp hc hf g =>
+          subst he
+          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormed.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | mutLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .mutLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .shrLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | shrLoanSubsumed he₀ he hm hl g =>
+          subst he₀; subst he
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | symbolicSubtype _ he | ifThenElse _ he
+      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
+      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
+      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
+      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
+  | ifThenElse he₀ he₁ h₀' h₁' =>
+      subst he₀
+      cases h₀ with
+      | refl he => subst he; exact hright.erase
+      | ifThenElse he₀ he g₀ g₁ =>
+          cases he
+          subst he₀
+          have hr := Value.WellFormed.ifThenElse_iff.mp hw
+          exact .ifThenElse rfl he₁
+            (SubtypeTFHeight.cut hD g₀ h₀' hr.2.1 focus)
+            (SubtypeTFHeight.cut hD g₁ h₁' hr.2.2 focus)
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | resLoanLeft he hp hc hf g =>
+          subst he
+          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormed.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | mutLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .mutLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he hd g =>
+          subst he₀; subst he
+          exact .shrLoanDeadLeft rfl rfl hd
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | shrLoanSubsumed he₀ he hm hl g =>
+          subst he₀; subst he
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeTFHeight.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
+      | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
+      | mutLoanRight _ he | mutLoanSame _ he | shrLoanRight _ he | adt _ he
+      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he => cases he
   | resLoanRight he hd hpc hcf g =>
       exact .resLoanRight he hd hpc hcf (SubtypeTFHeight.cut hD h₀ g hw focus)
   | resBorrowRight he g =>
@@ -3816,6 +4271,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | resLoanLeft he hpc₀ hcf₀ hguard h =>
       subst he
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he hα hβ gp gc gf =>
           injection he
@@ -3861,6 +4321,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | resBorrowLeft he hd h =>
       subst he
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he hα hβ gp gf =>
           injection he
@@ -3904,6 +4369,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hfinal := (hright.erase.wellFormed_iff hD).mp hmid
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he gα gβ gp gc gf =>
           injection he
@@ -3951,6 +4421,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hfinal := (hright.erase.wellFormed_iff hD).mp hmid
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he gα gβ gp gf =>
           injection he
@@ -4001,6 +4476,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hcompat := right.toCompat hD hmid
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4060,6 +4540,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hcompat := right.toCompat hD ((h₀.erase.wellFormed_iff hD).mp hw)
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4113,6 +4598,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | mutLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4173,6 +4663,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | shrLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4231,6 +4726,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | shrLoanSubsumed he₀ he₁ hm hle h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4290,6 +4790,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | box he₀ he₁ h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4343,6 +4848,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | tuple he₀ he₁ hlen h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4407,6 +4917,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4464,6 +4979,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | shrLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4547,6 +5067,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           simp only [↓reduceIte] at small
           have hargs := (Value.WellFormed.adt_iff.mp hmid).2
           cases h₀ with
+          | symbolicLeft he g =>
+              subst he
+              exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) true)
+          | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+          | ifThenElse _ he => cases he
           | resLoan _ he _ _ _ _ _ => cases he
           | resBorrow _ he _ _ _ _ => cases he
           | resLoanRight he _ _ _ _ => cases he
@@ -4624,6 +5149,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4682,6 +5212,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   | consAdt he₀ he₁ hd hnα hnτ hc hi hf hnυ hυ =>
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4742,6 +5277,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hmid := (h₀.erase.wellFormed_iff hD).mp hw
       subst he₀; subst hf
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4833,6 +5373,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       have hmid := (h₀.erase.wellFormed_iff hD).mp hw
       subst he₀
       cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
       | resLoan _ he _ _ _ _ _ => cases he
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
@@ -4957,15 +5502,29 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
     (motive_2 := fun Γ q a b _ =>
       a.WellFormed D Δ → b.WellFormed D Δ → SubtypeVTF D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h hwf
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h hwf
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ hs ih hw
+      exact .symbolicSubtype he₀ he₁ (ih (by simp))
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw
+      subst he₀
+      rw [Value.WellFormed.ifThenElse_iff] at hw
+      exact .ifThenElse rfl he₁ (ih₀ hw.2.1) (ih₁ hw.2.2)
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp hc hf ihp ihc ihf hw
       subst he₀; subst he₁

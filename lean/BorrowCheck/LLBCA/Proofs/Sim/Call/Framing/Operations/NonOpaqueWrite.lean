@@ -9,6 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 theorem writeRead_no_var {v w : Value} {P : PathElems} (h : WriteRead v P w) :
     PathElem.var ∉ P := by
   induction h with
+  | ifThenElse hv hp hr ih => simp [hp, ih]
   | base hp hv => simp [hp]
   | derefBox hv hp hr ih => simp [hp, ih]
   | derefMutBorrow hv hp hr ih => simp [hp, ih]
@@ -37,6 +38,7 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
   · exact hnew hs
   · have hvar : PathElem.var ∈ S := by
       cases hwrite with
+      | ifThenElse hv hp ht hw => cases ht
       | base hp ht => exact (hn hp).elim
       | var hv hp ht hw => simp [hp]
       | derefBox hv hp ht hw => cases ht

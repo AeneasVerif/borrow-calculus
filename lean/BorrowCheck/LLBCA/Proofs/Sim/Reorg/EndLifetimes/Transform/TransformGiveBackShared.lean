@@ -167,6 +167,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -261,6 +263,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
@@ -371,6 +374,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         exact BC.Compat.ofShape htargetWf.toBC hwfσ
           (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -501,6 +506,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
@@ -566,6 +572,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -656,6 +664,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P' δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>

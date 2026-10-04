@@ -11,7 +11,7 @@ shared borrows) does not fit the local `⟦ ⟧` value-projection notation used 
 
 namespace BorrowCheck.LLBCA
 
-/-- Rendering of the LLBC^α-only projections (`bot`, `var`, `cycle`) lives here rather than
+/-- Rendering of the LLBC^α-only projections (`bot`, `var`, `cycle`, `ifThenElse`) lives here rather than
     with BC's formatter, because BC's path category has no such elements. -/
 def PathElem.fmt : PathElem → String
   | .deref => "*"
@@ -20,6 +20,7 @@ def PathElem.fmt : PathElem → String
   | .var => "↓₍var₎"
   | .cycle => "*₍cycle₎"
   | .field i => s!".{i}"
+  | .ifThenElse => "↓₍if₎"
 
 def Path.fmt (p : Path) : String :=
   match p.projs with

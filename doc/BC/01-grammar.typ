@@ -4,7 +4,7 @@
 *Types:*
 $
   tau ::=& &"               "& "types" \
-    & #tbool | #tu32 | #ti32 | ... && "literal types" \
+    & tau_"lit" && "literal types (including singletons)" \
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha^?$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
@@ -17,14 +17,21 @@ $
     & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \
     & #tbot($tau$) && "bottom (invalid) value" \
+    & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
+    & #tite($s$, $tau_0$, $tau_1$) && "conditional type" \
 $
 where:
 $
+  tau_"lit" ::= #tbool | #tu32 | #ti32 | ... | l i t \
+  l i t ::= #ktrue | #kfalse | n_(sans("u32")) | n_(sans("i32")) | ... \
   alpha, beta "lifetimes" \
   alpha^?, beta^? ::= alpha | emptyset "optional lifetimes" \
-  #lerased "erased lifetime" \
-  #lstatic "static lifetime"
+  s "symbolic identifier (distinct from program variables)"
 $
+
+#info[The same symbolic id $s$ can be used at the same time for literals of
+different types (e.g., #tbool and #tu32): we consider that symbolic ids used for
+different types belong to different namespaces.]
 
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 We write $#pislit($tau$)$ when $tau$ is one of the literal types:
@@ -32,6 +39,7 @@ $
   #pislit($#tbool$) &::= top \
   #pislit($#tu32$) &::= top \
   #pislit($#ti32$) &::= top \
+  #pislit($l i t$) &::= top \
   &... \
   #pislit($tau$) &::= bot quad "otherwise."
 $
@@ -51,7 +59,27 @@ The types specific to our system:
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
 - #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor Note that the types #ov($tau$) are only used for layout information (and in contrast with folded ADTs, constructors do not receive lifetime parameters).
 
-*Static lifetime*: we model the #lstatic lifetime by selecting a lifetime identifierthat we mark as #lfrozen(lstatic) in the lifetime context for the duration of the program execution, meaning we can never end it.
+*Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
+identifier that we mark as #lfrozen(lstatic) in the lifetime context for the duration of
+the program execution, meaning we can never end it. We leave this outside of the formalism.
+
+*Symbolic values*:
+We introduce singleton literal types, symbolic annotations and conditional types
+purely to reason about drop flags.
+The singleton type $l i t$ contains exactly that literal value; $tau_(l i t)$
+denotes a scalar type, such as #tbool or #tu32.
+
+We write $#symbof($tau$)$ for the symbolic identifiers occurring in $tau$,
+ignoring layout annotations (bottom annotations and the type arguments of
+unfolded constructors). For instance:
+$
+  #symbof($tau_"lit"$) &::= emptyset \
+  #symbof($a$) &::= emptyset \
+  #symbof($#tsymb($s$, $tau_"lit"$)$) &::= {s} \
+  #symbof($#tite($s$, $tau_0$, $tau_1$)$)
+    &::= {s} union #symbof($tau_0$) union #symbof($tau_1$).
+$
+We lift this definition to environments (we define environments later).
 
 Variables and places:
 $
@@ -68,13 +96,6 @@ $
 $
 
 Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
-
-*Literals:*
-$
-  l i t ::=& &"               "& "literal" \
-    & #ktrue | #kfalse && "boolean" \
-    & n_(sans("i32")) | n_(sans("u32")) | ... && "machine integer" \
-$
 
 *Operands:*
 $
@@ -107,7 +128,7 @@ $
     & #ebreak($n$) && "break out of the " n "-th enclosing loop" \
     & #econtinue($n$) && "continue the " n "-th enclosing loop" \
     & #enop && "no-op" \
-    & #eswitch($o p$, $| #ov($l i t arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
+    & #eswitch($p$, $| #ov($l i t arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
       && "switch (includes if-then-else)" \
     & #ematch($p$, $| #ov($#dcons($Tau$, $n$) arrow.r #sblock$)$)
       && "match over an ADT" \
@@ -121,8 +142,8 @@ $
     & #bcons($s$, $#sblock$) && "sequence (cons)" \
 $
 
-Both the #kw("switch") and the #kw("match") statements carry an optional default
-branch. Statement and block evaluation are defined in @sec-statements.
+The #kw("switch") carries an optional default branch.
+Statement and block evaluation are defined in @sec-statements.
 
 *Declarations:*
 $

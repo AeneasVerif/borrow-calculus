@@ -126,6 +126,7 @@ def Value.alphaAt : BC.LftSet → Value → PathElems → BC.LftSet
   | Α, _, [] => Α
   | Α, .var _ v, .var :: P => Value.alphaAt Α v P
   | Α, .box v, .deref :: P => Value.alphaAt Α v P
+  | Α, .ifThenElse _ _ v _, .ifThenElse :: P => Value.alphaAt Α v P
   | _, .mutBorrow _ _ _ _ v, .deref :: P => Value.alphaAt ∅ v P
   | _, .cyclicMutBorrow _ _ _ _ v, .cycle :: P => Value.alphaAt ∅ v P
   | Α, .deadMutBorrow _ _ _ (some v), .bot :: P => Value.alphaAt Α v P
@@ -167,7 +168,9 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     | succ n ih =>
         intro v Α hwf hsize
         cases v with
-        | lit _ => trivial
+        | lit q lv => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih hwf.1 (by simp at hsize; omega), hwf.2⟩
         | var name w =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := hwf
             exact ⟨τ, hlookup, hwfInner,
@@ -317,6 +320,9 @@ private theorem Value.WellFormed.read_at_true {Δ : TyVarCtx} {Γ : LftCtx}
     (hread : Read v P r) :
     r.WellFormed D Δ Γ (Value.alphaAt Α v P) true := by
   induction hread generalizing Α with
+  | ifThenElse hv hP hr ih =>
+      subst hv; subst hP
+      simpa only [Value.alphaAt] using ih hwf.1
   | base hP hv =>
       subst hv
       subst hP
@@ -437,6 +443,10 @@ theorem Value.alphaAt_append {v r : Value} {P : PathElems}
     ∀ {Α : BC.LftSet} {Q : PathElems},
       Value.alphaAt Α v (P ++ Q) = Value.alphaAt (Value.alphaAt Α v P) r Q := by
   induction hread with
+  | ifThenElse hv hP hr ih =>
+      intro Α Q
+      subst hv; subst hP
+      exact ih
   | base hP hv =>
       intro Α Q
       subst hv
@@ -526,6 +536,9 @@ theorem Values.Frozen.get {Γ : LftCtx} {vs : List Value}
 theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
     (hfrozen : v.Frozen Γ) (hread : Read v P r) : r.Frozen Γ := by
   induction hread with
+  | ifThenElse hv hp hr ih =>
+      subst hv
+      exact ih hfrozen.1
   | base _ hv =>
       subst hv
       exact hfrozen
@@ -615,6 +628,9 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
     {P : PathElems} (hal : Value.AllValidLifetimes Γ w)
     (hr : Read w P r) : Value.AllValidLifetimes Γ r := by
   induction hr with
+  | ifThenElse he hp hr ih =>
+      subst he
+      exact ih hal.1
   | base _ hv =>
       subst hv
       exact hal
@@ -788,6 +804,13 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ Α' : BC.LftSet,
         (∀ β ∈ Α, inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) →
         Forgettable D Δ Γ Α' inside v)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElse =>
+      intros; rename_i he hv ht ih Α' hΑ
+      exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha hΑ)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -983,7 +1006,9 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         intro v Α Α' allowDead hwf hΑ hsize
         have hΑ' : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ := hΑ
         cases v with
-        | lit _ => trivial
+        | lit q lv => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih hwf.1 hΑ (by simp at hsize; omega), hwf.2⟩
         | var name w =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := hwf
             exact ⟨τ, hlookup,
@@ -1204,6 +1229,13 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun Α inside v _ => Forgettable D Δ Γ' Α inside v)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElse =>
+      intros; rename_i he hv ht ih
+      exact .ifThenElse he ih (ht.mono hΓΓ')
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -1345,6 +1377,10 @@ private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
     | none => exact hα.elim
     | some α => exact hΓΓ' hα
   induction τ using BC.Value.induct with
+  | symbolic s l => simp only [BCValueAllFrozenDeep]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | lit => simp only [BCValueAllFrozenDeep]
   | var => simp only [BCValueAllFrozenDeep]
   | tuple τs ihs =>
@@ -1397,7 +1433,9 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
     | succ n ih =>
         intro v h hsize
         cases v with
-        | lit _ => trivial
+        | lit q lv => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih h.1 (by simp at hsize; omega), BCValueAllFrozenDeep.mono hΓΓ' h.2⟩
         | var name v =>
             change v.Frozen Γ at h
             apply ih h
@@ -1575,7 +1613,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     | succ n ih =>
         intro v Α allowDead hDeadBack hwf hsize
         cases v with
-        | lit _ => trivial
+        | lit q lv => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih hDeadBack hwf.1 (by simp at hsize; omega), hwf.2⟩
         | var name v =>
             obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ,
               hforget⟩ := hwf
@@ -1796,7 +1836,11 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
     (hΓΓ' : BC.Ctx.Le Γ Γ') (h : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ' v τ := by
   induction h generalizing Γ' with
-  | lit hv hτ => exact .lit hv hτ
+  | lit hv hτ hs => exact .lit hv hτ (hs.mono hΓΓ')
+  | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hΓΓ')
+  | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ')
+  | ifThenElseTrue hv hτ hs hc hw ih => exact .ifThenElseTrue hv hτ (ih hΓΓ') hc hw
+  | ifThenElseFalse hv hτ hc hw hs ih => exact .ifThenElseFalse hv hτ hc hw (ih hΓΓ')
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | tuple hv hτ hlen _ ih =>
       exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ')
@@ -1903,6 +1947,14 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun _ _ v v' _ =>
       v.MutLoansLive Γ → v'.MutLoansLive Γ)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue => intros; subst_vars; trivial
+  case symbolicElim => intros; subst_vars; trivial
+  case symbolicSubtype => intros; subst_vars; trivial
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs ht ih h
+      subst he₀; subst he₁
+      exact ih h
+  case ifThenElse => intros; trivial
   case refl =>
     intro _ Λ v v' hv h
     subst v'
@@ -2145,9 +2197,23 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v Α hwf hsize
         cases v with
-        | lit lv =>
-            simp only [Value.toBC, BC.Literal.Val.toType,
-              BC.Value.WellFormed.lit_iff]
+        | lit q lv =>
+            cases q with
+            | none => simp [Value.toBC]
+            | some tag =>
+                rcases tag with ⟨s, vis⟩
+                cases vis with
+                | false => simp [Value.toBC]
+                | true => simp [Value.toBC]
+        | ifThenElse s b v τ =>
+            have hv := ih hwf.1 (by simp at hsize; omega)
+            cases b with
+            | false =>
+                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed]
+                exact ⟨hwf.2.2.symm, hwf.2.1, hv⟩
+            | true =>
+                simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed]
+                exact ⟨hwf.2.2, hv, hwf.2.1⟩
         | var name v =>
             obtain ⟨τ, hlookup, _⟩ := hwf
             simpa only [Value.toBC, BC.Value.WellFormed.var_iff,
@@ -2446,7 +2512,7 @@ mutual
     embedded BC types are well formed, and ADTs retain their cons/list shape,
     declared arities, and layout compatibility. -/
 def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var name v =>
       (∃ τ, Δ.types name = some τ ∧ BC.Value.WellFormed D Δ.toBC τ) ∧
       v.BCWellFormed D Δ
@@ -2518,6 +2584,8 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       BC.Value.WellFormed D Δ.toBC τ ∧ v.BCWellFormed D Δ
+  | .ifThenElse _ _ v τ =>
+      v.BCWellFormed D Δ ∧ τ.WellFormed D Δ.toBC ∧ CompatType D v τ
 
 def Values.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : List Value → Prop
   | [] => True
@@ -2559,7 +2627,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
               exact ⟨ih hws.1 (by simp at hsz; omega),
                 ihTail hws.2 (by simp at hsz; omega)⟩
         cases v with
-        | lit lv => simp only [Value.BCWellFormed]
+        | lit q lv => simp only [Value.BCWellFormed]
+        | ifThenElse s b v τ =>
+            exact ⟨ih hwf.1 (by simp at hsize; omega), hwf.2⟩
         | var name w =>
             obtain ⟨τ, hlookup, hw, _, _, hwfτ, _⟩ := hwf
             simp only [Value.BCWellFormed]
@@ -2677,9 +2747,23 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     | succ n ih =>
         intro v hwf hsize
         cases v with
-        | lit lv =>
-            simp only [Value.toBC, BC.Literal.Val.toType,
-              BC.Value.WellFormed.lit_iff]
+        | lit q lv =>
+            cases q with
+            | none => simp [Value.toBC]
+            | some tag =>
+                rcases tag with ⟨s, vis⟩
+                cases vis with
+                | false => simp [Value.toBC]
+                | true => simp [Value.toBC]
+        | ifThenElse s b v τ =>
+            have hv := ih hwf.1 (by simp at hsize; omega)
+            cases b with
+            | false =>
+                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed]
+                exact ⟨hwf.2.2.symm, hwf.2.1, hv⟩
+            | true =>
+                simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed]
+                exact ⟨hwf.2.2, hv, hwf.2.1⟩
         | var name w =>
             obtain ⟨⟨τ, hlookup, _⟩, _⟩ := hwf
             simpa only [Value.toBC, BC.Value.WellFormed.var_iff,
@@ -2850,6 +2934,15 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
+      | ifThenElse s b v τ =>
+          have hv := ih (sizeOf v) (by simp at hsize; omega) hfrozen.1 rfl
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2, hv⟩
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BCValueAllFrozenDeep]
+              exact ⟨hv, hfrozen.2⟩
       | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
           have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
           cases res with
@@ -2887,7 +2980,14 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.2.1, hfrozen.2.2.1,
             latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
-      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BCValueAllFrozenDeep]
+      | lit q lv =>
+          cases q with
+          | none => simp [Value.toBC, BCValueAllFrozenDeep]
+          | some tag =>
+              rcases tag with ⟨s, vis⟩
+              cases vis with
+              | false => simp [Value.toBC, BCValueAllFrozenDeep]
+              | true => simp [Value.toBC, BCValueAllFrozenDeep]
       | var name inner => simp only [Value.toBC, BCValueAllFrozenDeep]
       | tuple vs =>
           simp only [Value.toBC, BCValueAllFrozenDeep]

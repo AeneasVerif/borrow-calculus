@@ -21,6 +21,10 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro he hΓ
+      cases hv
+      cases he
   | cyclicResBorrow hv ht hge hm hc hs =>
       intro he hΓ
       cases hv
@@ -82,6 +86,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
+  | ifThenElse hv => cases hv
   | base hQ ho =>
       cases ho
       exact ⟨_, π, .base hQ rfl,
@@ -130,6 +135,10 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => exact hviews σ hσ
     | true => exact .fakeMutLoanSkip rfl (hviews σ hσ)
   induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro he hΓ
+      cases hv
+      cases he
   | cyclicResLoan hv hle hm hs =>
       intro he hΓ
       cases hv
@@ -196,6 +205,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     | true => simp only [↓reduceIte, Value.toBC, hto, BC.Value.shape]
   · intro Ω π π_out Q δ out hδ hp
     cases hp with
+    | ifThenElse hv => cases hv
     | base hQ ho =>
         cases ho
         exact ⟨_, π, .base hQ rfl,
@@ -295,7 +305,7 @@ private theorem Read.crb_not_prefix {source v : Value} {P Q : PathElems}
     (hne : v ≠ .cyclicResBorrow ℓ β₀ β f p ts) : ¬ P <+: Q := by
   intro hp
   have he := (returnValueEnv_read hb).leaf_prefix_eq (returnValueEnv_read hr) ⟨rfl, hp⟩
-    (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+    (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   exact hne he.2
 
 private theorem EnvWrite.returned_read {Ω Ω' : Env} {π : Path} {vis : Bool} {β : Option Lifetime}
@@ -333,7 +343,7 @@ private theorem return_sharedLoan_target
       BC.LftLe Γ a b ∧ Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
@@ -357,7 +367,7 @@ private theorem return_cmb_target
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
@@ -380,7 +390,7 @@ private theorem return_crl_target (hdead : BC.LftDead Γ (some β₀))
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he; exact hdead.not_live hlive)
     have hn := hborrow.crb_not_prefix hi (by intro he; cases he)
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1

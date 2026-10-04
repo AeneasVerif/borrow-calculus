@@ -11,7 +11,7 @@ open Classical
 mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
-  | .lit lv => .lit lv
+  | .lit q lv => .lit q lv
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f => .resBorrow res_b ℓ α₀ α p ts β₀ β f
@@ -60,6 +60,7 @@ noncomputable def Value.endHardShrBorrows
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Γ)) τ
+  | .ifThenElse s b v τ => .ifThenElse s b (v.endHardShrBorrows Γ) τ
 
 noncomputable def Values.endHardShrBorrows
     (Γ : BC.LftCtx) : List Value → List Value
@@ -119,7 +120,7 @@ noncomputable def Env.endHardShrBorrows
 mutual
 def Value.NoHardShrBorrow
     (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
   | .resBorrow .. | .cyclicResBorrow .. => True
@@ -149,6 +150,7 @@ def Value.NoHardShrBorrow
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Γ
+  | .ifThenElse _ _ v _ => v.NoHardShrBorrow Γ
 
 def Values.NoHardShrBorrow
     (Γ : BC.LftCtx) : List Value → Prop
@@ -263,6 +265,10 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
             exact ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) (v := inner) rfl
+    | ifThenElse s b inner τ =>
+        exact ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) (v := inner) rfl
 
 private theorem Value.NoHardShrBorrow.read
     {Γ : BC.LftCtx} {v r : Value}
@@ -272,7 +278,7 @@ private theorem Value.NoHardShrBorrow.read
     r.NoHardShrBorrow Γ := by
   induction hread with
   | resLoan hs hp hr ih | activatedResLoan hs hp hr ih
-  | activatedResBorrow hs hp hr ih | cyclicResLoan hs hp hr ih =>
+  | activatedResBorrow hs hp hr ih | cyclicResLoan hs hp hr ih | ifThenElse hs hp hr ih =>
       subst hs
       exact ih h
   | base hQ hr =>
@@ -321,6 +327,112 @@ private theorem Value.NoHardShrBorrow.read
       apply ih
       rw [← hget]
       exact Values.NoHardShrBorrow.get h _ hi
+
+private theorem Values.NoHardShrBorrow.of_get {Γ : BC.LftCtx} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].NoHardShrBorrow Γ) :
+    Values.NoHardShrBorrow Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      refine ⟨h 0 (by simp), ih ?_⟩
+      intro i hi
+      exact h (i + 1) (by simpa using Nat.succ_lt_succ hi)
+
+private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
+    (h : ∀ {Pi : PathElems} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+      {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
+      Read v Pi (.shrBorrow ℓ P α₀ τ₀ α τ) → BC.LftLive Γ α₀) :
+    v.NoHardShrBorrow Γ := by
+  cases v with
+  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => trivial
+  | var name inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.var rfl rfl hr))
+  | box inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.derefBox rfl rfl hr))
+  | mutBorrow ℓ α₀ α τ inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.derefMutBorrow rfl rfl hr))
+  | cyclicMutBorrow ℓ β p c inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.cyclicMutBorrow rfl rfl hr))
+  | virtualMutLoan α₀ α inner f ts =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.virtualMutLoan rfl rfl hr))
+  | fakeMutLoan α inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.fakeMutLoan rfl rfl hr))
+  | shrLoan vis ℓ α inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.shrLoan rfl rfl hr))
+  | resLoan res ℓ α₀ α p inner vis β₀ β f ts =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.resLoan rfl rfl hr))
+  | activatedResLoan α p c β f inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.activatedResLoan rfl rfl hr))
+  | activatedResBorrow α p β f inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.activatedResBorrow rfl rfl hr))
+  | cyclicResLoan vis ℓ β₀ β f ts inner =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.cyclicResLoan rfl rfl hr))
+  | deadMutBorrow α p c inner =>
+      cases inner with
+      | none => trivial
+      | some inner =>
+          exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.deadMutBorrow rfl rfl hr))
+  | deadShrBorrow α τ inner =>
+      cases inner with
+      | none => trivial
+      | some inner =>
+          exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.deadShrBorrow rfl rfl hr))
+  | bot inner τ =>
+      cases inner with
+      | none => trivial
+      | some inner =>
+          exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.bot rfl rfl hr))
+  | shrBorrow ℓ P α₀ τ₀ α τ => exact h (.base rfl rfl)
+  | tuple vs =>
+      apply Values.NoHardShrBorrow.of_get
+      intro i hi
+      have hsize := Values.getElem_sizeOf_lt vs i hi
+      exact Value.NoHardShrBorrow.of_reads (v := vs[i])
+        (fun hr => h (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr))
+  | adt T n cons αs ts vs =>
+      apply Values.NoHardShrBorrow.of_get
+      intro i hi
+      have hsize := Values.getElem_sizeOf_lt vs i hi
+      exact Value.NoHardShrBorrow.of_reads (v := vs[i])
+        (fun hr => h (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
+  | ifThenElse s b inner τ =>
+      exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.ifThenElse rfl rfl hr))
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
+/-- The structural proof mirror is exactly the fixed physical-read condition.
+    Conditional alternatives and layout annotations are not physical children. -/
+theorem Value.noHardShrBorrow_iff_reads {Γ : BC.LftCtx} {v : Value} :
+    v.NoHardShrBorrow Γ ↔
+      ∀ {Pi : PathElems} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+        {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
+        Read v Pi (.shrBorrow ℓ P α₀ τ₀ α τ) → BC.LftLive Γ α₀ := by
+  constructor
+  · intro h Pi ℓ P α₀ τ₀ α τ hr
+    exact h.read hr
+  · exact Value.NoHardShrBorrow.of_reads
+
+/-- The auxiliary structural mirror agrees exactly with the unchanged
+    environment invariant, across all bindings and retained physical values. -/
+theorem Env.noHardShrBorrow_iff_bindings {Γ : BC.LftCtx} {Ω : Env} :
+    Ω.NoHardShrBorrow Γ ↔ ∀ p ∈ Ω.bindings, p.2.NoHardShrBorrow Γ := by
+  constructor
+  · intro h p hp
+    apply Value.noHardShrBorrow_iff_reads.mpr
+    intro Pi ℓ P α₀ τ₀ α τ hr
+    obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hp
+    have hl : Ω.lookup i = some p.2 := by
+      simp only [Env.lookup, List.getElem?_eq_getElem hi, hget, Option.map_some]
+    exact h (EnvRead.base (π := ⟨i, Pi⟩) hl hr)
+  · intro h π ℓ P α₀ τ₀ α τ hr
+    cases hr with
+    | base hl hi =>
+        obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
+        exact (h (binder, _) hm).read hi
 
 theorem Env.endHardShrBorrows_noHardShr
     {Γ : BC.LftCtx} {Ω : Env} :

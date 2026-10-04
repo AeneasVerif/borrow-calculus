@@ -23,37 +23,37 @@ theorem InitialViews.visibleViewSpine
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | mutBorrow ℓ a₀ a p child =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | shrLoan vis ℓ a child =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | fakeMutLoan a child =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
           cases res with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | loan =>
                   obtain ⟨c, rfl, hc⟩ := h.invert
                   exact ih hc hs
-              | var | deref | cycle | bot | field => cases hs
+              | var | deref | cycle | bot | field | ifThenElse => cases hs
       | tuple vs =>
           cases e with
           | field i =>
@@ -63,12 +63,12 @@ theorem InitialViews.visibleViewSpine
               have hi' : i < ws.length := by omega
               obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
               exact ⟨out', ⟨hi', hs'⟩, ho⟩
-          | var | deref | loan | cycle | bot => cases hs
+          | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | adt T n cons as args vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | field i =>
@@ -78,12 +78,13 @@ theorem InitialViews.visibleViewSpine
                   have hi' : i < ws.length := by omega
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
-              | var | deref | loan | cycle | bot => cases hs
+              | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
-      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ifThenElse =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visibleViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
@@ -101,37 +102,37 @@ theorem CyclicRepr.visibleViewSpine
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | mutBorrow ℓ a₀ a p child =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | shrLoan vis ℓ a child =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | fakeMutLoan a child =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
           cases res with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | loan =>
                   obtain ⟨c, rfl, hc⟩ := h.invert
                   exact ih hc hs
-              | var | deref | cycle | bot | field => cases hs
+              | var | deref | cycle | bot | field | ifThenElse => cases hs
       | tuple vs =>
           cases e with
           | field i =>
@@ -141,12 +142,12 @@ theorem CyclicRepr.visibleViewSpine
               have hi' : i < ws.length := by omega
               obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
               exact ⟨out', ⟨hi', hs'⟩, ho⟩
-          | var | deref | loan | cycle | bot => cases hs
+          | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | adt T n cons as args vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | field i =>
@@ -161,12 +162,13 @@ theorem CyclicRepr.visibleViewSpine
                   have hi' : i < ws.length := by omega
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
-              | var | deref | loan | cycle | bot => cases hs
+              | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
-      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ifThenElse =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visible_spine_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
@@ -175,6 +177,9 @@ theorem CyclicRepr.visible_spine_image
     (hs' : VisibleViewSpine Ξ w P out') (heq : w.toBC = v.toBC) :
     out'.toBC = out.toBC := by
   induction hs.read generalizing w with
+  | ifThenElse hv hp hr ih =>
+      subst_vars
+      cases hs
   | base hp hv =>
       subst_vars
       exact heq
@@ -265,6 +270,9 @@ theorem CyclicRepr.write_visible_image
     (heq : w.toBC = v.toBC) (hw : Write v P new out) :
     ∃ out', Write w P new out' ∧ out'.toBC = out.toBC := by
   induction hw generalizing w with
+  | ifThenElse hv hp hout hw ih =>
+      subst_vars
+      cases hs
   | @base source replacement target P hp hout =>
       subst hp; subst hout
       exact ⟨target, .base rfl rfl, rfl⟩

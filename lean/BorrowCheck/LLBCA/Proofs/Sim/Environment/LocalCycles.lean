@@ -117,6 +117,7 @@ theorem Value.ClosedCycles.cyclicResBorrow_elim {ℓ : LoanId} {β₀ : Lifetime
 theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
     v.notCycleTarget := by
   cases v with
+  | ifThenElse => trivial
   | cyclicMutLoan => exact h.cyclicMutLoan_elim
   | cyclicResBorrow => exact h.cyclicResBorrow_elim
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
@@ -173,10 +174,26 @@ theorem Value.ClosedCycles.of_noCyclicMutLoan {v : Value}
     v.ClosedCycles :=
   ⟨fun hr => (hml hr).elim, fun hr => (hrb hr).elim⟩
 
-theorem Value.ClosedCycles.lit {lv : Literal} : (Value.lit lv).ClosedCycles := by
+theorem Value.ClosedCycles.lit {q : Option (SymbolId × Bool)} {lv : Literal} :
+    (Value.lit q lv).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
+  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+theorem Value.ClosedCycles.symbolic {s : SymbolId} {lv : Literal} :
+    (Value.lit (some (s, true)) lv).ClosedCycles :=
+  .lit
+
+theorem Value.ClosedCycles.ifThenElse {s : SymbolId} {b : Bool} {v : Value}
+    {τ : BC.Value} (h : v.ClosedCycles) :
+    (Value.ifThenElse s b v τ).ClosedCycles := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | ifThenElse =>
+      simp only [Value.childAt, Option.some.injEq] at hc
+      exact hc ▸ h
   | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.box {v : Value} (h : v.ClosedCycles) : (Value.box v).ClosedCycles := by
@@ -184,7 +201,7 @@ theorem Value.ClosedCycles.box {v : Value} (h : v.ClosedCycles) : (Value.box v).
   intro e c hc
   cases e with
   | deref => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.unbox {v : Value} (h : (Value.box v).ClosedCycles) :
     v.ClosedCycles := h.child (e := .deref) trivial rfl
@@ -196,7 +213,7 @@ theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
   intro e c hc
   cases e with
   | deref => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.shrLoan {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {v : Value} (h : v.ClosedCycles) : (Value.shrLoan vis ℓ α v).ClosedCycles := by
@@ -204,14 +221,14 @@ theorem Value.ClosedCycles.shrLoan {vis : Bool} {ℓ : LoanId} {α : Option Life
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.mutLoan {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {f : BC.Value} {ts : List BC.Value} : (Value.mutLoan vis ℓ α₀ α f ts).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
-  | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.shrBorrow {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} :
@@ -219,7 +236,7 @@ theorem Value.ClosedCycles.shrBorrow {ℓ : LoanId} {P : Projs} {α₀ : Lifetim
   refine .of_children trivial ?_
   intro e c hc
   cases e with
-  | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.var {name : String} {v : Value}
     (h : v.ClosedCycles) : (Value.var name v).ClosedCycles := by
@@ -227,7 +244,7 @@ private theorem Value.ClosedCycles.var {name : String} {v : Value}
   intro e c hc
   cases e with
   | var => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
     (h : ∀ v, v? = some v → v.ClosedCycles) : (Value.bot v? τ).ClosedCycles := by
@@ -235,13 +252,13 @@ theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
   intro e c hc
   cases v? with
   | none => cases e with
-      | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   | some v =>
       cases e with
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hc
           exact hc ▸ h v rfl
-      | var | deref | loan | cycle | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p c : BC.Value}
     {v? : Option Value} (h : ∀ v, v? = some v → v.ClosedCycles) :
@@ -250,13 +267,13 @@ private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p c : B
   intro e w hc
   cases v? with
   | none => cases e with
-      | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   | some v =>
       cases e with
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hc
           exact hc ▸ h v rfl
-      | var | deref | loan | cycle | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ : BC.Value}
     {v? : Option Value} (h : ∀ v, v? = some v → v.ClosedCycles) :
@@ -265,13 +282,13 @@ private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ : BC
   intro e w hc
   cases v? with
   | none => cases e with
-      | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
   | some v =>
       cases e with
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hc
           exact hc ▸ h v rfl
-      | var | deref | loan | cycle | field i => simp [Value.childAt] at hc
+      | var | deref | loan | cycle | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
     {f : BC.Value} {ts : List BC.Value} (h : v.ClosedCycles) :
@@ -280,7 +297,7 @@ private theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Val
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
     (h : v.ClosedCycles) : (Value.fakeMutLoan α v).ClosedCycles := by
@@ -288,7 +305,7 @@ private theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
     {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {v : Value}
@@ -297,7 +314,7 @@ theorem Value.ClosedCycles.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ 
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} :
@@ -305,7 +322,7 @@ theorem Value.ClosedCycles.resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀
   refine .of_children trivial ?_
   intro e c hc
   cases e with
-  | var | deref | loan | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.activatedResLoan {α β : Option Lifetime}
     {p c f : BC.Value} {v : Value} (h : v.ClosedCycles) :
@@ -314,7 +331,7 @@ theorem Value.ClosedCycles.activatedResLoan {α β : Option Lifetime}
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.activatedResBorrow {α β : Option Lifetime}
     {p f : BC.Value} {v : Value} (h : v.ClosedCycles) :
@@ -323,7 +340,7 @@ theorem Value.ClosedCycles.activatedResBorrow {α β : Option Lifetime}
   intro e c hc
   cases e with
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
-  | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
+  | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.tuple {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].ClosedCycles) : (Value.tuple vs).ClosedCycles := by
@@ -333,7 +350,7 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
   | field i =>
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hc
       exact he ▸ h i hi
-  | var | deref | loan | cycle | bot => simp [Value.childAt] at hc
+  | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value}
@@ -345,7 +362,7 @@ theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
   | field i =>
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hc
       exact he ▸ h i hi
-  | var | deref | loan | cycle | bot => simp [Value.childAt] at hc
+  | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
     {α β : Option Lifetime} {p c p' c' : BC.Value} {v : Value}
@@ -354,7 +371,7 @@ private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
   apply h.retag (w := .cyclicMutBorrow ℓ β p' c' v) trivial
   · intro e
     cases e with
-    | var | deref | loan | cycle | bot | field i => rfl
+    | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   · intro ℓ₀ β₀ p₀ c₀ inner he
     cases he
     exact ⟨β, p', c', v, rfl⟩
@@ -368,7 +385,7 @@ private theorem Value.ClosedCycles.cyclicResLoan_congr {ℓ : LoanId} {β₀ β 
   apply h.retag (w := .cyclicResLoan vis' ℓ β₀ β' f' ts' v) trivial
   · intro e
     cases e with
-    | var | deref | loan | cycle | bot | field i => rfl
+    | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   · intros
     contradiction
   · intro vis₀ ℓ₀ β₀' β_l f_l ts_l inner he
@@ -394,7 +411,7 @@ theorem Read.no_cycle_of_safe {v w : Value} {P : PathElems}
   | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | resLoan hv hp hi ih
   | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih =>
+  | shrLoan hv hp hi ih | bot hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       simpa using ih (hsafe.2 _ rfl)
   | cyclicMutBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
@@ -440,6 +457,12 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | base hP hv =>
       subst hv
       exact ⟨[], (append_path_nil _).symm, .base rfl rfl, trivial, hclosed⟩
+  | ifThenElse hv hi ih =>
+      subst hv
+      apply lift_local_path (e := .ifThenElse)
+      · trivial
+      · rfl
+      · exact ih (hclosed.child (e := .ifThenElse) trivial rfl) hk
   | derefBox hv hP hi ih | derefMutBorrow hv hP hcap hi ih =>
       subst hv
       apply lift_local_path (e := .deref)
@@ -486,6 +509,9 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
     (hsafe : w.CycleFreePath P) : out.ClosedCycles := by
   induction hw with
   | base hp ho => subst ho; exact hn
+  | ifThenElse hv hp ho hw ih =>
+      subst_vars
+      exact .ifThenElse (ih (h.child (e := .ifThenElse) trivial rfl) hn (hsafe.2 _ rfl))
   | var hv hp ho hw ih =>
       subst_vars
       exact .var (ih (h.child (e := .var) trivial rfl) hn (hsafe.2 _ rfl))
@@ -578,6 +604,19 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
+  case literalValue | symbolicElim =>
+    intros
+    subst_vars
+    exact .lit
+  case symbolicSubtype =>
+    intros
+    subst_vars
+    exact .lit
+  case ifThenElse =>
+    intros
+    subst_vars
+    rename_i ih h
+    exact .ifThenElse (ih (h.child (e := .ifThenElse) trivial rfl))
   case mutBorrow =>
     intros
     subst_vars
@@ -777,7 +816,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

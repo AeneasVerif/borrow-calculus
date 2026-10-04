@@ -140,6 +140,12 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
       Read v R (.cyclicMutBorrow ℓ₀ β τ'_p τ'_c w) → R <+: S → R = S) :
     Value.dissolveAt ℓ₀ v_f v' = Value.dissolveAt ℓ₀ v_f v := by
   induction hwrite with
+  | ifThenElse hv hp ht hw ih =>
+      subst_vars
+      have he := ih (fun hr => himage (.ifThenElse rfl rfl hr))
+        (fun hr hpre => (List.cons_eq_cons.mp
+          (hthrough (.ifThenElse rfl rfl hr) (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩))).2)
+      simp only [Value.dissolveAt, he]
   | resLoan hv hp ht hw ih =>
       subst_vars
       have he := ih (fun hr => himage (.resLoan rfl rfl hr))
@@ -734,6 +740,16 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ v' pre' with
+  | ifThenElse hv hi ih =>
+      subst hv
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', he', hp⟩ := ih
+        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (.outer rfl) (pre' ++ [PathElem.ifThenElse]) hcapa
+      refine ⟨out', π', ?_, hp⟩
+      simp only [Value.dissolveAt]
+      exact .ifThenElse rfl he'
   | enterReservedLoan hv hk hi ih =>
       subst hv
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'

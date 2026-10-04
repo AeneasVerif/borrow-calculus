@@ -91,7 +91,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
   | shrBorrow id P α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
-  | bot v τ => cases h
+  | bot v τ | ifThenElse => cases h
 
 private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
@@ -101,7 +101,7 @@ private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resLoan | activatedResLoan
-  | activatedResBorrow | cyclicResLoan => cases h
+  | activatedResBorrow | cyclicResLoan | ifThenElse => cases h
 
 private theorem Read.loanSet_mono {v w : Value} {P : PathElems} (h : Read v P w) :
     w.loanSet ⊆ v.loanSet := by
@@ -218,7 +218,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
         | shrBorrow id P α₀ τ₀ α τ
         | deadShrBorrow α τ v
         | adt T n cons αs τs vs
-        | bot v τ => cases hid
+        | bot v τ | ifThenElse => cases hid
       have hp := congrArg Path.pos (hu.borrowUnique hroot hread' rfl hid')
       simp at hp
     · exact hbound
@@ -315,7 +315,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases he
       | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
       | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resBorrow | activatedResLoan
-      | activatedResBorrow | cyclicResBorrow => cases hid
+      | activatedResBorrow | cyclicResBorrow | ifThenElse => cases hid
     · exact hbound
   have hfinal : (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω').BorrowBound S := by
     apply Env.borrowBound_consAnon_iff.mpr
@@ -359,12 +359,12 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, hbase⟩
-  | boolNeg hrv hop hv =>
+  | boolNeg hrv hop hview hv =>
       subst hv
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop.borrowBound hbase)).2⟩
-  | u32Add hrv hop₁ hop₂ hv =>
+  | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv =>
       subst hv
       obtain ⟨hvalue₁, henv₁⟩ := Env.borrowBound_consAnon_iff.mp (hop₁.borrowBound hbase)
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha

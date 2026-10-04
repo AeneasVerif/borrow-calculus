@@ -46,6 +46,22 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun Α Λ v w _ => Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue =>
+    intro Α Λ v w lit hv hw
+    exact .literalValue hv hw
+  case symbolicElim =>
+    intro Α Λ v w s lv hv hw
+    exact .symbolicElim hv hw
+  case symbolicSubtype =>
+    intro Α Λ v w s vis lv lv' hv hw hs ih
+    subst v; subst w
+    simp only [Value.loanSet, Value.loans] at ih ⊢
+    exact .symbolicSubtype rfl rfl ih
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ τ' hs ht hi ho ih
+    subst source; subst target
+    simp only [Value.loanSet, Value.loans] at ih ⊢
+    exact .ifThenElse rfl rfl ih ho
   case refl =>
     intro Α Λ v w he
     exact .refl he
@@ -227,7 +243,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | ifThenElse =>
     intros
     trivial
 

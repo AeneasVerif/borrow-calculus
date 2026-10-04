@@ -133,7 +133,8 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       cases he
       exact .some ⟨rfl, hc⟩
   case h_18 | h_19 | h_20 | h_22 => exact .none
-  case h_23 => cases h
+  case h_23 => exact .none
+  case h_24 => cases h
 
 theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
@@ -165,7 +166,8 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
   | h_12 | h_13 | h_14 | h_15 => rfl
   case h_17 | h_21 => cases h.1; rfl
   case h_18 | h_19 | h_20 | h_22 => rfl
-  case h_23 => cases h
+  case h_23 => rfl
+  case h_24 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
@@ -209,6 +211,11 @@ theorem Env.CyclicRepr.placeEval
     (h : PlaceEval Γ Ω π v P k out π') :
     ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧ LLBCA.CyclicRepr D Δ Γ_s out out' := by
   induction h generalizing w with
+  | ifThenElse hv hi ih =>
+      subst hv
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .ifThenElse rfl he, ho⟩
   | enterReservedLoan hv hk hi ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert

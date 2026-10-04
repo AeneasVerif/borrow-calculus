@@ -16,7 +16,8 @@ def Value.operandNodes : Value → Nat
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
-  | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
+  | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _
+  | .ifThenElse _ _ v _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
@@ -26,7 +27,8 @@ namespace OperandSimulation
 
 theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none τ := by
   cases v with
-  | lit lv => simp [Value.operandNodes] at h
+  | lit tag lv => simp [Value.operandNodes] at h
+  | ifThenElse s b v τ => simp [Value.operandNodes] at h
   | var a v => simp [Value.operandNodes] at h
   | tuple vs => simp [Value.operandNodes] at h
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.operandNodes] at h
@@ -83,7 +85,8 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       subst old
       simp [Value.operandNodes]
   | var hv hP hout hw ih | activatedResBorrow hv hP hout hw ih
-  | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih =>
+  | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih
+  | ifThenElse hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]
@@ -383,12 +386,13 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
 theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v') :
+    (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
+    (hw : v.WeakWellFormed D Δ) :
     OpTransfer D Δ Ω_r Ω_l (.copy p) v' Ω_r := by
   obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
   have ht : OperandPreservation.LayoutTree D Δ v :=
     OperandPreservation.EnvLayout.read h.layout hp.read_at_output
-  obtain ⟨w', hc_l, he⟩ := (OperandPreservation.copy_preserves h.declsWf hc ht).2.2 hrel
+  obtain ⟨w', hc_l, he⟩ := (OperandPreservation.copy_preserves h.declsWf hc ht hw).2.2 hrel
   refine ⟨w', Ω_l, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl, he, hEnv, EnvEvolution.refl hEnv⟩
   · simp [BC.Operand.subst]
   · simpa only [Capa.toLLBC] using hp_l
@@ -625,32 +629,45 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨μ, hl, hview⟩ := ht.compatible he
   exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.arityOk hc)⟩
 
+/-- Transfer the actual operand trace with its weak state threaded separately
+    from the unchanged layout/runtime certificate. -/
 theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
-    ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
+    ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → LLBC.SimInv D Δ Γ Ω_r →
+      EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
   | move hop hp hm hc hw =>
-      intro Ω_l h hEnv
+      intro Ω_l h hs hEnv
       subst hop
       exact move_transfer h hEnv hp hm hc hw
   | copy hop hp hc hΩ =>
-      intro Ω_l h hEnv
+      intro Ω_l h hs hEnv
       subst hop; subst hΩ
-      exact copy_transfer h hEnv hp hc
+      exact copy_transfer h hEnv hp hc (hs.1.read hp.read_at_output)
   | lit hop hv hΩ =>
-      intro Ω_l h hEnv
+      intro Ω_l h hs hEnv
+      subst hop; subst hv; subst hΩ
+      exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
+        .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | literalValue hop hv hΩ =>
+      intro Ω_l h hs hEnv
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
         .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
-      intro Ω_l h hEnv
+      intro Ω_l h hs hEnv
       subst hop; subst hv
-      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] := hstart ▸ h
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
       have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
       obtain ⟨ws, Λ, heval, hvals, hfinal, hevol⟩ :=
-        sequence_transfer henvs hvalues
-          (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc) ih h₀ hEnv₀
+        sequence_transfer
+          (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+          henvs hvalues
+          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.1 hcur.2,
+            ((hsteps i hi).weak_preserves hcur.2).1⟩)
+          (fun i hi {Λ} hcur hrel => ih i hi (Ω_l := Λ) hcur.1 hcur.2 hrel) h₀ hEnv₀
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
       refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol.1⟩
@@ -658,15 +675,19 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨ws, rfl, hvals⟩
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
       hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
-      intro Ω_l h hEnv
+      intro Ω_l h hs hEnv
       subst hop; subst hv
-      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] := hstart ▸ h
+      have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] ∧ LLBC.SimInv D Δ Γ Ωs[0] :=
+        ⟨hstart ▸ h, hstart ▸ hs⟩
       have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
       obtain ⟨ws, Λ, heval, hvals, hfinal, hevol⟩ :=
-        sequence_transfer henvs hvalues
-          (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc) ih h₀ hEnv₀
-      have hstack := OperandPreservation.sequence_context henvs hvalues h₀
-        (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc)
+        sequence_transfer
+          (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
+          henvs hvalues
+          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.1 hcur.2,
+            ((hsteps i hi).weak_preserves hcur.2).1⟩)
+          (fun i hi {Λ} hcur hrel => ih i hi (Ω_l := Λ) hcur.1 hcur.2 hrel) h₀ hEnv₀
+      have hstack := hevol.2.1
       have hfieldEq :
           T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
             (τs.map (BC.Value.subst Δ.layoutSubst)) =
@@ -722,6 +743,11 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · simp [BC.Operand.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | lit hop hv hΩ =>
+      intro Ω_l h hEnv
+      subst hop; subst hv; subst hΩ
+      exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
+        .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | literalValue hop hv hΩ =>
       intro Ω_l h hEnv
       subst hop; subst hv; subst hΩ
       exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,

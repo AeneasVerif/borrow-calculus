@@ -357,6 +357,11 @@ private theorem Value.endHardShrBorrows_steps
           (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
     | lit | mutLoan | cyclicMutLoan =>
         exact .refl
+    | ifThenElse s b inner τ =>
+        have hi := ih (sizeOf inner) (by simp at hsize; omega) inner rfl
+        exact hi.wrap (fun w => .ifThenElse s b w τ)
+          (fun hr => .ifThenElse rfl rfl hr)
+          (fun hw => .ifThenElse rfl rfl rfl hw)
     | cyclicMutBorrow ℓ β τ_p τ_c current =>
         exact (ih (sizeOf current) (by
           simp at hsize ⊢

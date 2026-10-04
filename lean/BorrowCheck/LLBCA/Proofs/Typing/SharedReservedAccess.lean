@@ -68,7 +68,8 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
   | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc => subst ht; exact fun _ => hd
-  | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs =>
+  | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
@@ -136,7 +137,8 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih => subst hv; exact ih hr hal.2
-  | lit hv ho | var hv ho ht | tuple hv ho hn hi ih =>
+  | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
+  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>

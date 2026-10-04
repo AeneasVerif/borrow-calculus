@@ -22,6 +22,8 @@ def Value.hasNoVariable : Value → Prop
   | .cons _ _ τs υs =>
       (∀ τ ∈ τs, τ.hasNoVariable) ∧ (∀ υ ∈ υs, υ.hasNoVariable)
   | .bot τ => τ.hasNoVariable
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.hasNoVariable ∧ τ₁.hasNoVariable
 
 end BorrowCheck.BC
 

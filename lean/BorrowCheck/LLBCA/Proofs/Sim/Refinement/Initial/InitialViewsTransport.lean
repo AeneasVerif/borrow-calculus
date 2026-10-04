@@ -101,32 +101,32 @@ theorem InitialViews.currentViewSpine
       cases v with
       | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | mutBorrow ℓ α₀ α τ v =>
           cases e with
           | deref =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | loan | cycle | bot | field => cases hs
+          | var | loan | cycle | bot | field | ifThenElse => cases hs
       | shrLoan vis ℓ α v =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               exact ih hc hs
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | fakeMutLoan α v =>
           cases e with
           | loan =>
               obtain ⟨c, rfl, hc⟩ := h.invert
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
-          | var | deref | cycle | bot | field => cases hs
+          | var | deref | cycle | bot | field | ifThenElse => cases hs
       | tuple vs =>
           cases e with
           | field i =>
@@ -136,12 +136,12 @@ theorem InitialViews.currentViewSpine
               have hi' : i < ws.length := by omega
               obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
               exact ⟨out', ⟨hi', hs'⟩, ho⟩
-          | var | deref | loan | cycle | bot => cases hs
+          | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | adt T n cons αs τs vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases hs
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
           | true =>
               cases e with
               | field i =>
@@ -151,13 +151,13 @@ theorem InitialViews.currentViewSpine
                   have hi' : i < ws.length := by omega
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
-              | var | deref | loan | cycle | bot => cases hs
-      | lit l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
+              | var | deref | loan | cycle | bot | ifThenElse => cases hs
+      | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ α τ_f τs | cyclicMutBorrow ℓ α τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ P α₀ τ₀ α τ
-      | deadShrBorrow α τ v | bot v τ =>
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases hs
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 /-- An actual initial generator preserves the whole current-frame BC image,
     not merely the converted value at the written physical path. -/

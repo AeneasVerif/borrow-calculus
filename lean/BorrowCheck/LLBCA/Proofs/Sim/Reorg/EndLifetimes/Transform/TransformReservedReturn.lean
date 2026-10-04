@@ -26,7 +26,7 @@ private theorem Read.returnPayload_path {vis : Bool} {β : Option Lifetime}
   | false => exact ⟨Q, rfl, hr⟩
   | true =>
       rcases hr.single_child (Value.single_child_of_equations (e := .loan) (inner := returned)
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
         ⟨hQ, he⟩ | ⟨R, hQ, hi⟩
       · exact (hn _ _ he.symm).elim
       · exact ⟨R, hQ, hi⟩
@@ -72,7 +72,7 @@ private theorem Write.clear_mutLoan_origin {source cut : Value} {P Q : PathElems
   · exact hs
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · exact (hw.mutLoan_not_ancestor hn).elim
 
@@ -85,7 +85,7 @@ private theorem Write.clear_mutBorrow_origin {source cut : Value} {P Q : PathEle
   · exact ⟨current, hs⟩
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · obtain ⟨oldCurrent, he⟩ := hw.mutBorrow_ancestor hn
     subst old
@@ -122,7 +122,7 @@ private theorem Write.clear_mutBorrow_target {source cut : Value} {P Q : PathEle
   apply hw.mutBorrow_target_outside hr
   exact hb.leaf_not_prefix (by
     intro e
-    cases e with | var | deref | loan | cycle | bot | field => rfl) hr (by intro he; cases he)
+    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr (by intro he; cases he)
 
 private theorem Write.clear_mutLoan_target {source cut : Value} {P Q : PathElems}
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
@@ -133,10 +133,10 @@ private theorem Write.clear_mutLoan_target {source cut : Value} {P Q : PathElems
     Read cut Q (.mutLoan vis k a₀ a future suffix) := by
   have hnp := hb.leaf_not_prefix (by
     intro e
-    cases e with | var | deref | loan | cycle | bot | field => rfl) hr (by intro he; cases he)
+    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr (by intro he; cases he)
   have hnq := hr.leaf_not_prefix (by
     intro e
-    cases e with | var | deref | loan | cycle | bot | field => rfl) hb (by intro he; cases he)
+    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hb (by intro he; cases he)
   exact (hw.read_disjoint_value ⟨hnp, hnq⟩).mpr hr
 
 private theorem EnvRead.below_cyclicResLoan {Ω : Env} {π_l π : Path}
@@ -166,7 +166,7 @@ private theorem EnvRead.below_cyclicResLoan {Ω : Env} {π_l π : Path}
           have he : child = current := (Option.some.inj hc).symm
           subst child
           exact ⟨Q, rfl, hr⟩
-      | var | deref | cycle | bot | field => cases hc
+      | var | deref | cycle | bot | field | ifThenElse => cases hc
 
 private theorem Write.clear_cml_origin {source cut : Value} {P Q : PathElems} {p c : BC.Value}
     {vis : Bool} {k : LoanId} {a : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
@@ -176,7 +176,7 @@ private theorem Write.clear_cml_origin {source cut : Value} {P Q : PathElems} {p
   · exact hs
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · exact (hw.cyclicMutLoan_not_ancestor hn).elim
 
@@ -189,10 +189,10 @@ private theorem Write.clear_cml_target {source cut : Value} {P Q : PathElems}
     Read cut Q (.cyclicMutLoan vis k a future suffix) := by
   have hnp := hb.leaf_not_prefix (by
     intro e
-    cases e with | var | deref | loan | cycle | bot | field => rfl) hr (by intro he; cases he)
+    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr (by intro he; cases he)
   have hnq := hr.leaf_not_prefix (by
     intro e
-    cases e with | var | deref | loan | cycle | bot | field => rfl) hb (by intro he; cases he)
+    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hb (by intro he; cases he)
   exact (hw.read_disjoint_value ⟨hnp, hnq⟩).mpr hr
 
 private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -207,7 +207,7 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   · exact ⟨current, hs, fun ht => ht⟩
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     cases he
   · obtain ⟨R, before, rfl, rfl, hinner⟩ := hw.cyclicMutBorrow_ancestor hn
     have hrOld : Read before R old := by
@@ -320,7 +320,7 @@ private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
   · exact ⟨v, d, hs, hv, return_descriptor_refl d⟩
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst v
     cases hv
   · have hrOld : Read root S old := by
@@ -372,7 +372,7 @@ private theorem Write.clear_ownedBorrow_origin {source cut : Value} {P Q : PathE
   · exact ⟨v, hs, hid⟩
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst v
     cases hid
   · exact ⟨root, hs, (hw.ownedBorrowId_eq_of_nonempty hn).trans hid⟩
@@ -386,7 +386,7 @@ private theorem Write.clear_ownedLoan_origin {source cut : Value} {P Q : PathEle
   · exact ⟨v, hs, hid⟩
   · have he := (hs.leaf_exact (by
         intro e
-        cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
     subst v
     cases hid
   · exact ⟨root, hs, (hw.ownedLoanId_eq_of_nonempty hn).trans hid⟩
@@ -564,7 +564,7 @@ theorem Env.returnReserved_cml_target
     obtain ⟨R, visible', b, suffix', ht, hbranch⟩ := hlinks.cyclicLinks.loanTarget hcutRead
     exact ⟨π_l ++ returnPath vis R, visible', b, suffix', hwrite.read_written.append ht.returnWrap⟩
   · have hn := hr.return_leaf_not_prefix hloan
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     exact ⟨π, visible, a, suffix, (hwrite.read_disjoint ⟨hp, hn⟩).mpr hr⟩
 
@@ -618,7 +618,7 @@ theorem Env.returnReserved_cmb_target
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := hloan.below_cyclicResLoan hr hp (by intro he; cases he)
     have hn := hborrow.leaf_not_prefix
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; cases he)
     obtain ⟨cutCurrent, hcutRead, htypes⟩ := hcut.cmb_target_outside hbackCut hborrow hi hn
     obtain ⟨R, b, promise', currentType', htarget, htrace⟩ := hlinks.cyclicLinks.borrowTarget hcutRead
@@ -738,7 +738,7 @@ theorem Env.returnReserved_reserved_target {π : Path} {v : Value} {d : Reserved
       exact hk rfl
     obtain ⟨Q, hπ, hi⟩ := hloan.below_cyclicResLoan hr hp hne
     have hn := hborrow.leaf_not_prefix
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; subst v; cases hv; exact hk rfl)
     obtain ⟨v₁, d₁, hcutRead, hd₁, hcutRel⟩ := hcut.reserved_target_outside hbackCut hborrow hi hv hn
     obtain ⟨R, v', d', ht, hd', hrel, htrace⟩ :=

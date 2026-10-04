@@ -5,6 +5,8 @@ public import BorrowCheck.LLBC.Proofs.Sim.Subtyping
 public import BorrowCheck.LLBC.Proofs.Sim.EndLifetimes
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.WeakCleanup
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRuntimeMetadata
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRelocation
 
 @[expose] public section
 
@@ -909,6 +911,30 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (hweak : Ω.WeakWellFormed D Δ Γ) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   cases he with
+  | freshSymbolic hf hp hq hw hΓ =>
+      apply value_write_transfer hm hEnv hp.read_at_output hw
+      · rcases hq with rfl | ⟨s₀, rfl⟩
+        · simp [Value.toBC, BC.Value.shape]
+        · simp [Value.toBC, BC.Value.shape]
+      · intro w hv
+        rw [ToLLBC.cases_iff] at hv
+        subst w
+        exact ⟨_, .lit rfl rfl, ValueChange.refl D Ω.loanSet _,
+          Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf (by trivial)⟩
+  | addIfThenElseTrue hf hp hc hl ht hw hΓ =>
+      apply value_write_transfer hm hEnv hp.read_at_output hw
+        (by simp [Value.toBC, BC.Value.shape])
+      intro w hv
+      exact ⟨w, .ifThenElse rfl hv, ValueChange.refl D Ω.loanSet w,
+        Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf
+          ⟨hweak.read hp.read_at_output, ht, hc⟩⟩
+  | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
+      apply value_write_transfer hm hEnv hp.read_at_output hw
+        (by simpa [Value.toBC, BC.Value.shape] using hc.toShape)
+      intro w hv
+      exact ⟨w, .ifThenElse rfl hv, ValueChange.refl D Ω.loanSet w,
+        Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf
+          ⟨hweak.read hp.read_at_output, ht, hc⟩⟩
   | subtype hΓ hs hvalid => exact envSubtype_transfer hm hs hEnv hweak.bindingsWf
   | equiv hle hge hΩ =>
       subst Ω'
@@ -933,10 +959,121 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨Λ, htarget, Env.EndLifetimes.toLLBC hmem.declsWf ha hmetadata hrel,
         Env.EndLifetimes.memory hmetadata hmem hno⟩
 
+theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
+    {q : Option (SymbolId × Bool)} {lv : Literal}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.lit q lv))
+    (hw : EnvWrite Ω π (.lit (some (s, true)) lv) Ω') : Ω'.WeakWellFormed D Δ Γ := by
+  have hnew : (Value.lit (some (s, true)) lv).WeakWellFormed D Δ := by trivial
+  have hshape : (Value.lit q lv).toBC.shape =
+      (Value.lit (some (s, true)) lv).toBC.shape := by
+    cases q with
+    | none => simp [Value.toBC, BC.Value.shape]
+    | some tag =>
+        obtain ⟨s₀, visible⟩ := tag
+        cases visible with
+        | false => simp [Value.toBC, BC.Value.shape]
+        | true => simp [Value.toBC, BC.Value.shape]
+  have hc := BC.Compat.ofShape (hs.read hr).toBC hnew.toBC hshape
+  apply hw.weak_runtime_metadata hr hs hnew hc
+  · intro e
+    cases e with
+    | var | deref | loan | bot | cycle | ifThenElse | field => rfl
+  · exact ⟨rfl, rfl⟩
+
+private def ConditionalPath (cut source target : Path) : Prop :=
+  (¬ cut.IsPrefix source ∧ target = source) ∨
+    ∃ Q : PathElems, source = cut ++ Q ∧ target = cut ++ (.ifThenElse :: Q)
+
+private theorem ConditionalPath.functional {cut source target target' : Path}
+    (h : ConditionalPath cut source target) (h' : ConditionalPath cut source target') :
+    target = target' := by
+  rcases h with ⟨hn, he⟩ | ⟨Q, hs, ht⟩
+  · rcases h' with ⟨hn', he'⟩ | ⟨Q, hs, ht⟩
+    · exact he.trans he'.symm
+    · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
+  · rcases h' with ⟨hn, he⟩ | ⟨Q', hs', ht'⟩
+    · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
+    · have he := congrArg Path.projs (hs.symm.trans hs')
+      have hQ : Q = Q' := List.append_cancel_left he
+      subst Q'
+      exact ht.trans ht'.symm
+
+theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {cut : Path} {s : SymbolId}
+    {b : Bool} {v : Value} {τ : BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω cut v)
+    (hw : EnvWrite Ω cut (.ifThenElse s b v τ) Ω')
+    (ht : τ.WellFormed D Δ.toBC) (hc : BC.Compat D v.toBC τ) :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hnew : (Value.ifThenElse s b v τ).WeakWellFormed D Δ :=
+    ⟨hs.read hr, ht, hc⟩
+  have hshape : v.toBC.shape = (Value.ifThenElse s b v τ).toBC.shape := by
+    cases b with
+    | false => simpa [Value.toBC, BC.Value.shape] using hc.toShape
+    | true => simp [Value.toBC, BC.Value.shape]
+  have hcompat := BC.Compat.ofShape (hs.read hr).toBC hnew.toBC hshape
+  have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnew hr hcompat
+  apply hs.relocate_heads hbindings (ConditionalPath cut)
+  · intro π u hu hhead
+    by_cases hunder : cut.IsPrefix π
+    · obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hunder.2
+      have hπ : π = cut ++ Q := congrArg₂ Path.mk hunder.1.symm hQ
+      subst π
+      obtain ⟨mid, hmid, hchild⟩ := hu.split
+      have he := hmid.det hr
+      subst mid
+      exact ⟨cut ++ (.ifThenElse :: Q), u,
+        hw.readback.append (.ifThenElse rfl rfl hchild),
+        .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+    · obtain ⟨u', hu', hloan, hborrow⟩ :=
+        hw.weak_heads_outside hs.declsWf hs.tyVarsWf hbindings hr hcompat hu hunder
+      exact ⟨π, u', hu', .inl ⟨hunder, rfl⟩, hloan, hborrow⟩
+  · intro ρ u hu hhead
+    rcases hw.read_cases hu with ⟨hd, hold⟩ | ⟨Q, he, hread⟩ |
+      ⟨Q, he, hn, old, hold, hwrite⟩
+    · exact ⟨ρ, u, hold, .inl ⟨hd.1, rfl⟩, rfl, rfl⟩
+    · subst ρ
+      cases Q with
+      | nil =>
+          have he := hread.det (.base rfl rfl)
+          subst u
+          simp [Value.loanId, Value.mutBorrowId] at hhead
+      | cons e Q =>
+          obtain ⟨child, hchild, hrest⟩ := Read.cons_iff.mp hread
+          cases e with
+          | ifThenElse =>
+              simp only [Value.childAt, Option.some.injEq] at hchild
+              subst child
+              exact ⟨cut ++ Q, u, hr.append hrest, .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+          | var | deref | loan | bot | cycle | field =>
+              simp [Value.childAt] at hchild
+    · have hinner := EnvRead.inside_from_prefix hold hr he
+      have hheads := hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf
+        hinner hn (hs.read hold) hcompat
+      have houtside : ¬ cut.IsPrefix ρ := by
+        intro hp
+        have hlen := List.IsPrefix.length_le hp.2
+        have heq := congrArg (fun p : Path => p.projs.length) he
+        change cut.projs.length = (ρ.projs ++ Q).length at heq
+        simp only [List.length_append] at heq
+        have hnon := List.length_pos_iff.mpr hn
+        omega
+      exact ⟨ρ, old, hold, .inl ⟨houtside, rfl⟩, hheads⟩
+  · intro π ρ ρ' u u' hR hR' hu hu' hbot hbot'
+    exact (ConditionalPath.functional hR hR').symm
+
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ' := by
   cases he with
+  | freshSymbolic hf hp hq hw hΓ =>
+      subst hΓ
+      exact symbolic_write_weak_preservation hs hp.read_at_output hw
+  | addIfThenElseTrue hf hp hc hl ht hw hΓ
+  | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
+      subst hΓ
+      exact conditional_write_weak_preservation hs hp.read_at_output hw ht hc
   | subtype hΓ hsub hvalid => subst hΓ; exact hsub.weak_preservation hs
   | equiv hle hge hΩ => subst hΩ; exact hs.mono hle
   | freshLifetime hfresh hΓ hΩ =>

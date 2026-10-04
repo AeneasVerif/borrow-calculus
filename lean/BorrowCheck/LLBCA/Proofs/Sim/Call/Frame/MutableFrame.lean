@@ -16,6 +16,9 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     π'.pos = π.pos := by
   generalize hk : Capa.mut = k at h
   induction h with
+  | ifThenElse hs h ih =>
+      subst_vars
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) rfl
   | base hp hv => rfl
   | derefBox hs hp h ih =>
       subst_vars
@@ -120,6 +123,7 @@ theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
   | move hop hp hm hcompat he => exact mutable_write_outer_bindings hw hc hp he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
+  | literalValue hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop
 

@@ -99,7 +99,7 @@ theorem Read.reservedFutureView_payload {inner v : Value} {P : PathElems}
     simp only [if_pos hwrap]
     rcases hr.single_child
         (Value.single_child_of_equations (e := .loan) (inner := inner)
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hP, he⟩ | ⟨Q, hP, hi⟩
     · exact (hn he.symm).elim
     · exact ⟨Q, hP, hi⟩
@@ -130,7 +130,7 @@ theorem Read.reservedLoanActivation_payload {inner v : Value} {P : PathElems}
   | true =>
       rcases hr.single_child
           (Value.single_child_of_equations (e := .loan) (inner := inner.reservedFutureView vis β)
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
         ⟨hP, he⟩ | ⟨R, hP, hi⟩
       · exact (hn he.symm).elim
       · obtain ⟨Q, hR, hread⟩ := hi.reservedFutureView_payload hf

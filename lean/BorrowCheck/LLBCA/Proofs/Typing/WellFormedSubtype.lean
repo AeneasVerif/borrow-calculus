@@ -70,6 +70,17 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hwf
     exact ih₁₂ (ih₀₁ hwf)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    trivial
+  case ifThenElse =>
+    intro Α Λ source target v v' s b τ τ' hv hv' hinner ht ih hwf
+    subst source; subst target
+    have hinnerWf := ih hwf.1
+    exact ⟨hinnerWf, (ht.wellFormed_iff hD).mp hwf.2.1,
+      (hwf.2.2.subtype hD hinner hwf.1 hinnerWf).compat
+        (ht.toCompat hD hwf.2.1)⟩
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hsubInner ih hwf
@@ -523,6 +534,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case ifThenElse => intros; trivial
 
 /-- The ambient-context specialisation of `Value.WellFormed.subtype_of_le`; like
     it, its conclusion is in the permissive mode. -/

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 
 @[expose] public section
 
@@ -8,7 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 
 `Place.normalize_sharedBorrow`: a place whose value shared-subtypes a shared
 borrow can be re-evaluated to an actual shared borrow, by entering through the
-loans, bottoms and dead borrows the value may be wrapped in. The
+loans, bottoms, dead borrows, and actual conditional payloads the value may be
+wrapped in. The
 `Place.enter_output_*` lemmas are those entering steps. -/
 
 namespace BorrowCheck.LLBCA
@@ -21,6 +23,7 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
     PlaceEval Γ Ω π v P k out π'' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
@@ -69,6 +72,15 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
+
+theorem Place.enter_output_ifThenElse {Ω : Env} {p : BC.Place} {π : Path}
+    {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
+    (h : Place Γ Ω p .immut (.ifThenElse s b v τ) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.ifThenElse]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact .base hfind hlook
+        (hpe.then_empty (.ifThenElse rfl (.base rfl rfl)))
 
 theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {τ : BC.Value}
@@ -169,7 +181,6 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
   | @base i v₀ hfind hlook hpe =>
       exact hpe.envRead_output
         (EnvRead.base (π := ⟨i, []⟩) hlook (Read.base rfl rfl))
-
 
 /-- The measure is `|Ω.loanSet| - |V|`, as in the auxiliary induction behind
     `placeEval_shared_subtype` (see `Proofs/Sim/Rvalue/SharedAccess.lean`);
@@ -355,6 +366,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           (Env.ZeroReach.jump hzr hborrow rfl hloanId)
       · exact absurd (htarget.trans hσ) (by simp)
       · exact absurd (htarget.trans hσ) (by simp)
+  | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
+  | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
+      cases htarget.trans ht
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

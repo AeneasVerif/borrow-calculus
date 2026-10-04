@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveHard
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 @[expose] public section
 
@@ -48,6 +49,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -79,6 +81,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -486,17 +489,33 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
   have hreserved := Env.returnReservedTransport (edge := .deref)
     hborrow hloan rfl (fun e => by
       cases e with
-      | var | deref | loan | cycle | bot | field => rfl)
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     rfl (fun e => by
       cases e with
-      | var | deref | loan | cycle | bot | field => rfl)
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     hdisj hwrite_b hwrite_l hdata_b hdata_l
     (hlinks.returned_reservedRecords vis α'_l)
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
+  obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
+    hwrite_b.returnedSymbolicOrigins hwrite_l
+      (hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+      hsequence.subtypeSteps
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
+    symbolicAgreement := fun hr hr' => by
+      obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
+      obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := symbolOrigin hr'
+      exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
+    symbolicConditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := symbolOrigin hr
+      obtain ⟨ρ', child₀, other₀, hs'⟩ := conditionalOrigin hr'
+      exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
+    conditionalAgreement := fun hr hr' => by
+      obtain ⟨ρ, child₀, other₀, hs⟩ := conditionalOrigin hr
+      obtain ⟨ρ', child₁, other₁, hs'⟩ := conditionalOrigin hr'
+      exact hinv.wellFormed.conditionalAgreement hs hs'
     rlToRb := hreservedPairs.rlToRb
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb

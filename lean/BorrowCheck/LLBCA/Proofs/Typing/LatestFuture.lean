@@ -56,16 +56,6 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-/- The conversion claim fails without the hereditary weak-WF premise below. -/
-private theorem toBC_allLive_counterexample :
-    Value.AllValidLifetimes BC.LftCtx.empty
-      (.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []) ∧
-    ¬ BC.Value.AllValidLifetimes BC.LftCtx.empty
-      (Value.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []).toBC := by
-  simp [Value.AllValidLifetimes, Values.AllValidLifetimes, Value.toBC,
-    BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes, BC.LftLiveOpt,
-    BC.LftLive, BC.LftCtx.empty]
-
 /-- Conversion preserves liveness for structurally well-formed values.
     Weak WF supplies cons/list consistency throughout recursive conversion,
     excluding malformed nested ADTs as well as malformed roots. -/
@@ -78,7 +68,23 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+      | lit q lv =>
+          cases q with
+          | none => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          | some tag =>
+              obtain ⟨s, vis⟩ := tag
+              cases vis with
+              | false => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | ifThenElse s b v τ =>
+          have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hal.2, hv⟩
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hv, hal.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]

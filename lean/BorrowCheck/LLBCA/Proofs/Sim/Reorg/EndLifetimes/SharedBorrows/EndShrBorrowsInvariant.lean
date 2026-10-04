@@ -62,7 +62,10 @@ theorem Value.Frozen.endHardShrBorrows_eq
     | succ n ih =>
         intro v hsize hfrozen
         cases v with
-        | lit _ => rfl
+        | lit annotation literal => rfl
+        | ifThenElse s b child τ =>
+            simp only [Value.endHardShrBorrows]
+            rw [ih (by simp_all; omega) hfrozen.1]
         | resBorrow | cyclicResBorrow => rfl
         | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
             simp only [Value.endHardShrBorrows]
@@ -190,6 +193,19 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
       generalizing v Α allowDead with
   | h n ih =>
     cases v with
+    | ifThenElse s b child τ =>
+        have hc := ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 rfl
+        have ht : (Value.ifThenElse s b (child.endHardShrBorrows Ξ) τ).WellFormed
+            D Δ Γ Α allowDead :=
+          ⟨hc.wellFormed, hwf.2.1, hc.shared.compatType hD hwf.2.2⟩
+        refine ⟨ht, ?_, hc.shared.ifThenElse hD s b τ hwf.to_allowDead ht.to_allowDead⟩
+        cases b with
+        | false =>
+            simpa only [Value.endHardShrBorrows, Value.toBC, Bool.false_eq_true, if_false] using
+              BC.Subtype.ifThenElse rfl rfl (.refl rfl) hc.subtypeBack
+        | true =>
+            simpa only [Value.endHardShrBorrows, Value.toBC, if_true] using
+              BC.Subtype.ifThenElse rfl rfl hc.subtypeBack (.refl rfl)
     | resBorrow | cyclicResBorrow =>
         exact ⟨hwf, .refl rfl, Value.SharedTransform.refl hwf.to_allowDead⟩
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
@@ -253,9 +269,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         exact ⟨htarget, .refl (by simp only [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.reservedShell (.activatedBorrow α p β f) hD
             hwf.to_allowDead htarget.to_allowDead⟩
-    | lit lv =>
+    | lit annotation lv =>
         exact ⟨trivial, .refl rfl,
-          Value.SharedTransform.refl (Α := Α) (v := .lit lv) trivial⟩
+          Value.SharedTransform.refl (Α := Α) (v := .lit annotation lv) trivial⟩
     | var name inner =>
         have hwrapWf : (Value.var name inner).WellFormed D Δ Γ Α allowDead := hwf
         obtain ⟨_, _, _, _, hfrozen, _⟩ := hwf

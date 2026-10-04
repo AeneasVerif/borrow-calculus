@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement
 public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgSuffix
 public import BorrowCheck.LLBC.Proofs.Sim.CodeStatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.SymbolicExpansion
 
 @[expose] public section
 
@@ -54,6 +55,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hop hn hbody ih
     exact CodeStatementCases.switchFallback_case hs hop hn ih
+  case switchSymbolic =>
+    intros
+    rename_i hs hbc hp hbody ih
+    exact CodeStatementCases.switchSymbolic_case hs hp ih
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih
@@ -160,6 +165,7 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial
+  case switchSymbolic => intros; trivial
   case «match» => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial

@@ -20,7 +20,7 @@ mutual
 def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) (allowDead : Bool := false) : Prop :=
   match v with
-  | .lit _ => True
+  | .lit _ _ => True
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
         v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
@@ -186,6 +186,9 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       CompatType D v τ ∧
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .ifThenElse _ _ v τ =>
+      v.WellFormed D Δ Γ Α allowDead ∧
+      BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=

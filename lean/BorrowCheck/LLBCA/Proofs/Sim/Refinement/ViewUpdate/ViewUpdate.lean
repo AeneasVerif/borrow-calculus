@@ -297,6 +297,8 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
   generalize htarget : BC.Value.adt T αs τs = target at hrel
   induction hrel generalizing pre ρ root P k π with
+  | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
+      cases htarget.trans ht
   | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
@@ -603,6 +605,8 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
     generalize htarget : BC.Value.cons T c τs fields = target at hrel
     induction hrel generalizing pre ρ root P k π with
+    | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
+        cases htarget.trans ht
     | cons hv ht hlenτ hc hlen hfields ih =>
         subst hv
         cases htarget.trans ht
@@ -931,11 +935,31 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
     UpdateViewOutcome D Δ Γ Α (.adt T αs τs) τ_n v P τ' := by
   subst τ
   cases v with
-  | lit l =>
-      have hb : (Value.lit l).toBC.BlockedAdtAccess Γ := by
-        cases l with
-        | u32 | i32 | bool => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.BlockedAdtAccess]
-      exact (ha.not_from_blocked hb).elim
+  | lit q l =>
+      cases q with
+      | none =>
+          exact (ha.not_from_blocked (by
+            simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+      | some tag =>
+          obtain ⟨s, transparent⟩ := tag
+          cases transparent with
+          | false =>
+              exact (ha.not_from_blocked (by
+                simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+          | true =>
+              simp only [Value.toBC] at ha
+              cases ha with
+              | base hp ht hPi => cases ht
+              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
+              | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
+  | ifThenElse s b child other =>
+      cases b with
+      | false | true =>
+          simp only [Value.toBC] at ha
+          cases ha with
+          | base hp ht hPi => cases ht
+          | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
+          | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
   | var | bot | activatedResBorrow =>
       exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
   | resBorrow res =>
@@ -1430,10 +1454,14 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         rename_i hv hinner hτ
         subst w
         exact (hnsl (by simp [Value.IsSharedLoan])).elim
-    case lit =>
+    case litUntagged | litHidden =>
         intros
         rename_i hv hτ
-        simp [BC.Literal.Val.toType] at hτ
+        cases hτ
+    case litVisible | ifThenElseTrue | ifThenElseFalse =>
+        intros
+        rename_i hτ
+        cases hτ
     case tuple =>
         intros
         rename_i hv hτ hlen hfields

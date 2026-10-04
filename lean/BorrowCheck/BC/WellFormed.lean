@@ -53,6 +53,9 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
           Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormed D Δ)
   | .bot τ => τ.WellFormed D Δ
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ =>
+      Compat D τ₀ τ₁ ∧ τ₀.WellFormed D Δ ∧ τ₁.WellFormed D Δ
   termination_by τ => sizeOf τ
   decreasing_by
     all_goals
@@ -60,7 +63,8 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
         Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
         Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
         Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
-        Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec]
+        Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec,
+        Value.ifThenElse.sizeOf_spec]
     all_goals
       first
         | omega

@@ -1,5 +1,5 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts — Public contracts for the exact LLBC^α-to-BC
+  BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts — Public contracts for the LLBC^α-to-BC
   forward simulation.
 -/
 module
@@ -7,6 +7,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.EvalStatement
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 
 @[expose] public section
 
@@ -78,7 +79,8 @@ Running out of fuel discharges nothing: the LLBC^α run simply stopped, and the
 fuel-monotonicity theorem (`Sim/Core/Fuel.lean`) is what lets a caller re-run it with
 more. Aborting must be one of the ways BC allows the statement to abort. Giving
 control back must land on a BC outcome with the *same* result and lifetime
-context, at the converted environment, and must re-establish the invariant.
+context, at the environment interpreted by one injective result namespace,
+and must re-establish the invariant.
 
 Counted borrow-dependency acyclicity is part of the simulation invariant at
 both endpoints, including intermediate states in mutual statement/block
@@ -91,23 +93,36 @@ def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
   | .abort => BC.Outcome.abort ∈ Out
   | .state r Γ' Ω' =>
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      BC.Outcome.state r Γ' Ω'.toBC ∈ Out
+      ∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
+        BC.Outcome.state r Γ' (Ω'.toBCWithSymbols σ') ∈ Out
 
-/-- **Statement simulation** at fuel `n`. -/
-def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (Ω : Env) (s : Statement) : Prop :=
+/-- Statement simulation at one injective input namespace and fuel `n`. -/
+def StmtSimWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (ν : SymbolId → SymbolId) (Ω : Env) (s : Statement) : Prop :=
+  Function.Injective ν →
   Env.SimInvariant D Δ Γ [] Ω →
   ∀ Out : Set BC.Outcome,
-    BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν) (statementWithSymbols ν s) Out →
     ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
 
-/-- **Block simulation** at fuel `n`. -/
-def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
-    (Ω : Env) (b : Block) : Prop :=
+/-- Block simulation at one injective input namespace and fuel `n`. -/
+def BlockSimWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (ν : SymbolId → SymbolId) (Ω : Env) (b : Block) : Prop :=
+  Function.Injective ν →
   Env.SimInvariant D Δ Γ [] Ω →
   ∀ Out : Set BC.Outcome,
-    BC.EvalBlock D Δ.toBC Γ Ω.toBC b Out →
+    BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbols ν) (blockWithSymbols ν b) Out →
     ∃ out : Outcome, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out
+
+/-- **Statement simulation** at fuel `n`, for every injective input namespace. -/
+def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (Ω : Env) (s : Statement) : Prop :=
+  ∀ ν : SymbolId → SymbolId, StmtSimWithSymbols D Δ Γ n ν Ω s
+
+/-- **Block simulation** at fuel `n`, for every injective input namespace. -/
+def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (Ω : Env) (b : Block) : Prop :=
+  ∀ ν : SymbolId → SymbolId, BlockSimWithSymbols D Δ Γ n ν Ω b
 
 end BorrowCheck.LLBCA
 

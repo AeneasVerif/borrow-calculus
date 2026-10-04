@@ -17,8 +17,11 @@ def TyVarCtx.layoutSubst (Δ : TyVarCtx) : BC.Subst where
 @[rules "Conversion from LLBCα values to LLBC", "ToLLBC",
   typst "jtollbc" [true, true, true, true] false]
 inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Prop where
-  | lit : ∀ {v : Value} {w : LLBC.Value} {lv : Literal},
-      v = .lit lv → w = .lit lv → ToLLBC D Δ v w
+  | lit : ∀ {v : Value} {w : LLBC.Value} {q : Option (SymbolId × Bool)}
+      {transparent : Bool} {lit : BC.Literal.Val},
+      v = .lit q ⟨transparent, lit⟩ →
+      w = .lit lit →
+      ToLLBC D Δ v w
   | var : ∀ {v v₀ : Value} {w : LLBC.Value} {a : String},
       v = .var a v₀ → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | tuple : ∀ {v : Value} {w : LLBC.Value} {vs : List Value} {ws : List LLBC.Value},
@@ -143,6 +146,11 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       ToLLBC D Δ v w
   | botSome : ∀ {v v₀ : Value} {w : LLBC.Value} {τ : BC.Value},
       v = .bot (some v₀) τ → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
+  | ifThenElse : ∀ {source v : Value} {w : LLBC.Value}
+      {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      ToLLBC D Δ v w →
+      ToLLBC D Δ source w
 
 /-- Pointwise conversion preserves named/anonymous binders and every frame. -/
 @[rules "Conversion from LLBCα environments to LLBC", "ToLLBC-Env",
@@ -202,6 +210,7 @@ attribute [docRule "Box"] ToLLBC.box
 attribute [docRule "Adt"] ToLLBC.adt
 attribute [docRule "Bottom-None"] ToLLBC.botNone
 attribute [docRule "Bottom-Some"] ToLLBC.botSome
+attribute [docRule "IfThenElse"] ToLLBC.ifThenElse
 attribute [docRule "Empty"] EnvToLLBC.empty
 attribute [docRule "Frame"] EnvToLLBC.frame
 attribute [docRule "Binding"] EnvToLLBC.binding

@@ -14,6 +14,8 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (τ : BC.Value) (h : τ.AllValidLifetimes Γ) : BC.Value.EndLifetimes D Γ τ τ := by
   induction τ using BC.Value.induct with
   | lit l => exact .lit rfl rfl
+  | symbolic s l => exact .symbolic rfl rfl
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => exact .ifThenElse rfl rfl (ih₀ h.1) (ih₁ h.2)
   | var a => exact .var rfl rfl
   | tuple τs ih =>
       exact .tuple rfl rfl rfl
@@ -58,6 +60,9 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (he : Value.EndLifetimes D Γ v w) : Value.EndLifetimes D Γ v v := by
   induction he with
   | lit hs ht => subst_vars; exact .lit rfl rfl
+  | ifThenElse hs ht hc hτ ih =>
+      subst_vars
+      exact .ifThenElse rfl rfl (ih h.1) (bc_ending_refl_of_valid _ h.2)
   | var hs ht hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h

@@ -31,6 +31,11 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     | some α => exact hlive α ha
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s l => intro h; simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+  | ifThenElse s left right ihl ihr =>
+      intro h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      exact ⟨ihl h.1, ihr h.2⟩
   | lit l => intro h; simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
   | var a => intro h; simpa only [BC.Value.subst, hT] using hvars a
   | tuple τs ih =>
@@ -93,6 +98,14 @@ theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
     ∀ {τ : BC.Value}, τ.WellFormed D Δ → ∀ a ∈ τ.typeVars, a ∈ Δ.names := by
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s l => intro h; simp [BC.Value.typeVars]
+  | ifThenElse s left right ihl ihr =>
+      intro h a ha
+      simp only [BC.Value.WellFormed] at h
+      simp only [BC.Value.typeVars] at ha
+      rcases Finset.mem_union.mp ha with ha | ha
+      · exact ihl h.2.1 a ha
+      · exact ihr h.2.2 a ha
   | lit l => intro h; simp [BC.Value.typeVars]
   | var x =>
       intro h a ha

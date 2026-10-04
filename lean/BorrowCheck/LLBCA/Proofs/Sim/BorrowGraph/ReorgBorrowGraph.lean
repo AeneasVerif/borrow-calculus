@@ -41,10 +41,11 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hcurrent : current.ZeroBound R ℓ ∧ current.BorrowBound R := by
     have h := hb.read hborrow
     cases borrow with
+    | ifThenElse => cases hbid
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
     | cyclicMutBorrow id β τ σ v => cases hbid; exact h
-    | lit l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
+    | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id P β₀ σ β τ | deadShrBorrow β τ v
@@ -256,6 +257,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
+  | ifThenElse hv hw hi ht ih => subst hv; subst hw; exact ih
   | resBorrow hv hw hp hlen hviews hf
   | cyclicResBorrow hv hw hp hlen hviews hf => subst hv; subst hw; exact ⟨rfl, id⟩
   | activatedResLoan hv hw hp hc hf hi ih | activatedResBorrow hv hw hp hf hi ih =>
@@ -368,6 +370,10 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
       (v.substLifetimes σ).zeroLoans = v.zeroLoans ∧
         (v.BorrowBound R → (v.substLifetimes σ).BorrowBound R))
     (t := v)
+  case ifThenElse =>
+    intros
+    simp only [Value.substLifetimes]
+    assumption
   case resBorrow | cyclicResBorrow =>
     intros
     simp only [Value.substLifetimes]
@@ -467,11 +473,81 @@ theorem Env.BorrowBound.substLifetimes {R : LoanId → LoanId → Prop} {Ω : En
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact (q.2.substLifetimes_borrowBound σ).2 (Env.borrowBound_bindings_iff.mp hb q hq)
 
+private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
+    {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k w π') (hr : EnvRead Ω π v) :
+    EnvRead Ω π' w := by
+  induction h with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+  | base hp hv => subst hv; exact hr
+  | derefBox hv hp hi ih =>
+      subst hv
+      exact ih (hr.append (.derefBox rfl rfl (.base rfl rfl)))
+  | derefMutBorrow hv hp hk hi ih | derefMutBorrowDerefCapa hv hp hk hl hi ih =>
+      subst hv
+      exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  | derefShrBorrow hv hl hp hk hi ih =>
+      exact ih (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
+  | enterDeadMutBorrow hv hk hi ih =>
+      subst hv
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+  | enterDeadShrBorrow hv hk hi ih =>
+      subst hv
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+  | enterVirtualMutLoan hv hk hi ih =>
+      subst hv
+      exact ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
+  | enterFakeMutLoan hv hi ih =>
+      subst hv
+      exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
+  | enterSharedLoan hv hk hi ih =>
+      subst hv
+      exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+  | cyclicMutLoan hv hb hi ih =>
+      exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+  | enterVirtualBottom hv hi ih =>
+      subst hv
+      exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+  | enterReservedLoan hv hk hi ih =>
+      subst hv
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hi ih =>
+      subst hv
+      exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hi ih =>
+      subst hv
+      exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+  | fieldTuple hv hg hp hi ih =>
+      subst hv
+      exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl)))
+  | fieldAdt hv hg hp hi ih =>
+      subst hv
+      exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
+
+private theorem Place.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
+    {p : BC.Place} {k : Capa} {v : Value} {π : Path}
+    (h : Place Γ Ω p k v π) : EnvRead Ω π v := by
+  cases h with
+  | base hf hl hi => exact hi.borrowGraph_read (.base hl (.base rfl rfl))
+
 theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
+  | freshSymbolic hfresh hp hhidden hw he =>
+      exact hb.write hw hp.borrowGraph_read
+        (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+  | addIfThenElseTrue hflag hp hc hl hwf hw he
+  | addIfThenElseFalse hflag hp hc hl hwf hw he =>
+      have hchild := hb.read hp.borrowGraph_read
+      apply hb.write hw hp.borrowGraph_read
+      · exact fun _ h => h
+      · simpa only [Value.BorrowBound] using hchild
   | subtype hΓ hsub hvalid => exact hsub.borrowBound @hb
   | equiv hle hge hΩ
   | freshLifetime hfresh hΓ hΩ

@@ -192,6 +192,9 @@ theorem PathElems.isPrefix_exists_append {π π' : PathElems} (h : π <+: π') :
 theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : Read v₀ π₀ v₁) (h₁ : Read v₁ π₁ v₂) :
     Read v₀ (π₀ ++ π₁) v₂ := by
   induction h₀ with
+  | ifThenElse he hp hr ih =>
+      subst he; subst hp
+      exact .ifThenElse rfl rfl (ih h₁)
   | base hp he => subst hp; subst he; exact h₁
   | var he0 hp _ ih =>
       subst he0; subst hp; exact Read.var rfl rfl (ih h₁)
@@ -229,6 +232,11 @@ theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ 
   | nil => exact ⟨v₀, Read.base rfl rfl, h⟩
   | cons e P ih =>
       cases h with
+      | ifThenElse he hp hr =>
+          injection hp with he' hQ
+          subst he'; subst hQ
+          obtain ⟨v₁, h₁, h₂⟩ := ih hr
+          exact ⟨v₁, .ifThenElse he rfl h₁, h₂⟩
       | base hp _ => simp at hp
       | var he0 hp hr =>
           injection hp with he hQ; subst he; subst hQ
@@ -313,9 +321,23 @@ theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env 
 theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v₁')
     (hw₀ : Write v₀ π₀ v₁' out) : Write v₀ (π₀ ++ π₁) nt out := by
   induction hr generalizing v₁' out with
+  | ifThenElse he hp hr ih =>
+      subst he; subst hp
+      cases hw₀ with
+      | ifThenElse he' hp' ho hw =>
+          injection he'
+          injection hp'
+          subst_vars
+          exact .ifThenElse rfl rfl rfl (ih hw₁ hw)
+      | base hp _ => simp at hp
+      | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
+      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
       subst hp; subst he
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base _ ho => subst ho; exact hw₁
       | var _ hp' _ _ => simp at hp'
       | derefBox _ hp' _ _ => simp at hp'
@@ -334,6 +356,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | var he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' hp' _ hw₀' =>
           injection he0' with hname hinner
@@ -356,6 +379,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | derefBox he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox he0' hp' ho hw₀' =>
@@ -376,6 +400,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | derefMutBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox he0' _ _ _ => simp at he0'
@@ -396,6 +421,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | cyclicMutBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox he0' _ _ _ => simp at he0'
@@ -416,6 +442,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | deadMutBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -437,6 +464,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | deadShrBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -458,6 +486,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | virtualMutLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -478,6 +507,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | fakeMutLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -498,6 +528,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | bot he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -519,6 +550,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | shrLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -539,6 +571,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | resLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | resLoan he0' hp' ho hw₀' =>
           injection he0'
@@ -554,6 +587,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | activatedResLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | activatedResLoan he0' hp' ho hw₀' =>
           injection he0'
@@ -569,6 +603,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | activatedResBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | activatedResBorrow he0' hp' ho hw₀' =>
           injection he0'
@@ -584,6 +619,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
   | cyclicResLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | cyclicResLoan he0' hp' ho hw₀' =>
           injection he0'
@@ -600,6 +636,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       subst he0
       subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -628,6 +665,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       subst he0
       subst hp
       cases hw₀ with
+      | ifThenElse _ hp' _ _ => simp at hp'
       | base hp' _ => simp at hp'
       | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
@@ -659,6 +697,11 @@ theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v
   | nil => exact ⟨v₀, out, Read.base rfl rfl, h, Write.base rfl rfl⟩
   | cons e P ih =>
       cases h with
+      | ifThenElse he hp ho hw =>
+          injection hp with he' hQ
+          subst he'; subst hQ
+          obtain ⟨v₁, v₁', hr, hw₁, hw₀⟩ := ih hw
+          exact ⟨v₁, v₁', .ifThenElse he rfl hr, hw₁, .ifThenElse he rfl ho hw₀⟩
       | base hp _ => simp at hp
       | var he0 hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
@@ -760,9 +803,23 @@ theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env e
 
 theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read v π r') : r = r' := by
   induction h generalizing r' with
+  | ifThenElse he hp hr ih =>
+      subst he; subst hp
+      cases h' with
+      | ifThenElse he' hp' hr' =>
+          injection he'
+          injection hp'
+          subst_vars
+          exact ih hr'
+      | base hp _ => simp at hp
+      | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
+      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
     subst he
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base _ he' => exact he'.symm
     | var _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -780,6 +837,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow _ hp' _ | cyclicResLoan _ hp' _ => rw [hp] at hp'; simp at hp'
   | var he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' hp' hread' =>
         rw [hp] at hp'
@@ -803,6 +861,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' hp' hread' =>
@@ -823,6 +882,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | derefMutBorrow he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -843,6 +903,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | cyclicMutBorrow he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -863,6 +924,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | deadMutBorrow he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -883,6 +945,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | deadShrBorrow he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -903,6 +966,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | virtualMutLoan he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -923,6 +987,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | fakeMutLoan he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -943,6 +1008,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | bot he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -963,6 +1029,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | shrLoan he0 hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -984,6 +1051,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
   | resLoan he0 hp _ ih =>
     subst he0; subst hp
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => simp at hp'
     | resLoan he0' hp' hr =>
         injection he0'
@@ -999,6 +1067,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
   | activatedResLoan he0 hp _ ih =>
     subst he0; subst hp
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => simp at hp'
     | activatedResLoan he0' hp' hr =>
         injection he0'
@@ -1014,6 +1083,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
   | activatedResBorrow he0 hp _ ih =>
     subst he0; subst hp
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => simp at hp'
     | activatedResBorrow he0' hp' hr =>
         injection he0'
@@ -1029,6 +1099,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
   | cyclicResLoan he0 hp _ ih =>
     subst he0; subst hp
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => simp at hp'
     | cyclicResLoan he0' hp' hr =>
         injection he0'
@@ -1043,6 +1114,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | fieldTuple hv _ _ _ | fieldAdt hv _ _ _ => simp at hv
   | fieldTuple he0 hlookup hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -1071,6 +1143,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
   | fieldAdt he0 hlookup hp _ ih =>
     cases h' with
+    | ifThenElse _ hp' _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -1101,9 +1174,23 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
 
 private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
   induction h generalizing o' with
+  | ifThenElse he hp ho hw ih =>
+      subst he; subst hp; subst ho
+      cases h' with
+      | ifThenElse he' hp' ho' hw' =>
+          injection he'
+          injection hp'
+          subst_vars
+          rw [ih hw']
+      | base hp _ => simp at hp
+      | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
+      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
+      | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp ho =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base _ ho' => exact ho'.symm
     | var _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1122,6 +1209,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | var he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' hp' ho' hw' =>
         rw [he0] at he0'
@@ -1146,6 +1234,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | derefBox he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' hp' ho' hw' =>
@@ -1167,6 +1256,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | derefMutBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1188,6 +1278,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | cyclicMutBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1209,6 +1300,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | deadMutBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1231,6 +1323,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | deadShrBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1253,6 +1346,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | virtualMutLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1274,6 +1368,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | fakeMutLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1295,6 +1390,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | bot he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1317,6 +1413,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | shrLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1338,6 +1435,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | resLoan he0 hp ho _ ih =>
     subst he0; subst hp; subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => simp at hp'
     | resLoan he0' hp' ho' hw' =>
         injection he0'
@@ -1353,6 +1451,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | activatedResLoan he0 hp ho _ ih =>
     subst he0; subst hp; subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => simp at hp'
     | activatedResLoan he0' hp' ho' hw' =>
         injection he0'
@@ -1368,6 +1467,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | activatedResBorrow he0 hp ho _ ih =>
     subst he0; subst hp; subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => simp at hp'
     | activatedResBorrow he0' hp' ho' hw' =>
         injection he0'
@@ -1383,6 +1483,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | cyclicResLoan he0 hp ho _ ih =>
     subst he0; subst hp; subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => simp at hp'
     | cyclicResLoan he0' hp' ho' hw' =>
         injection he0'
@@ -1398,6 +1499,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | fieldTuple he0 hlookup hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1427,6 +1529,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
   | fieldAdt he0 hlookup hp ho _ ih =>
     subst ho
     cases h' with
+    | ifThenElse _ hp' _ _ => simp_all
     | base hp' _ => rw [hp] at hp'; simp at hp'
     | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1480,6 +1583,7 @@ theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' :
 /-- Reading back the path that was just written returns the written value. -/
 theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt out) : Read out π nt := by
   induction h with
+  | ifThenElse he hp ho hw ih => exact .ifThenElse ho hp ih
   | base hp ho => subst ho; exact Read.base hp rfl
   | var _ hp ho _ ih => subst ho; exact Read.var rfl hp ih
   | derefBox _ hp ho _ ih => subst ho; exact Read.derefBox rfl hp ih
@@ -1575,6 +1679,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
   | .adt _ _ _ _ _ υs, .field f => υs[f]?
+  | .ifThenElse _ _ v _, .ifThenElse => some v
   | _, _ => none
 
 /-- `v.UnfoldedPath Pi`: following the path elements `Pi` from `v`, no `field`
@@ -1643,6 +1748,9 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
     (hwrite : Write w P nt w') (h : w.UnfoldedPath P) :
     w'.UnfoldedPath P := by
   induction hwrite with
+  | ifThenElse hv hP hout _ ih =>
+      subst hv; subst hout; subst hP
+      exact .step rfl rfl (by simp) (ih (h.tail rfl))
   | base hP hout => exact .nil hP
   | var hv hP hout _ ih
   | derefBox hv hP hout _ ih
@@ -1707,6 +1815,11 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
   constructor
   · intro h
     cases h with
+    | ifThenElse he0 hp hr =>
+        subst he0
+        injection hp with he hQ
+        subst he; subst hQ
+        exact ⟨_, rfl, hr⟩
     | base hp _ => simp at hp
     | var he0 hp hr =>
         subst he0
@@ -1741,13 +1854,25 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         exact ⟨_, hlookup, hr⟩
   · rintro ⟨c, hc, hr⟩
     cases e with
+    | ifThenElse =>
+        cases v with
+        | ifThenElse s b inner τ =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            exact .ifThenElse rfl rfl hr
+        | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+        | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
+        | cyclicResLoan | cyclicResBorrow | box | adt | bot =>
+            simp [Value.childAt] at hc
     | var =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | var _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
             exact Read.var rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1766,13 +1891,14 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
         | mutBorrow _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
             exact Read.derefMutBorrow rfl rfl hr
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1789,6 +1915,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
         | virtualMutLoan _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
@@ -1809,7 +1936,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicResLoan rfl rfl hr
         | resBorrow | cyclicResBorrow => simp [Value.childAt] at hc
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1824,6 +1951,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | bot v _ =>
             cases v with
             | none => simp [Value.childAt] at hc
@@ -1842,7 +1970,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
             | some _ =>
                 simp only [Value.childAt, Option.some.injEq] at hc; subst hc
                 exact Read.deadShrBorrow rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1859,10 +1987,11 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
     | cycle =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicMutBorrow rfl rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1881,9 +2010,10 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
+        | ifThenElse => simp [Value.childAt] at hc
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
         | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
-        | lit _ => simp [Value.childAt] at hc
+        | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1902,7 +2032,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
 
 def PathElem.branch? : PathElem → Option Nat
   | .field i => some i
-  | .deref | .loan | .bot | .var | .cycle => none
+  | .deref | .loan | .bot | .var | .cycle | .ifThenElse => none
 
 def PathElems.branches (P : PathElems) : List Nat :=
   P.filterMap PathElem.branch?
@@ -1921,10 +2051,16 @@ theorem Read.after_child {source child out : Value} {e : PathElem} {P : PathElem
 def PathElem.borrowTrace? : PathElem → Option (Option Nat)
   | .deref | .cycle => some none
   | .field i => some (some i)
-  | .loan | .bot | .var => none
+  | .loan | .bot | .var | .ifThenElse => none
 
 def PathElems.borrowTrace (P : PathElems) : List (Option Nat) :=
   P.filterMap PathElem.borrowTrace?
+
+@[simp] theorem PathElems.branches_ifThenElse (P : PathElems) :
+    PathElems.branches (.ifThenElse :: P) = PathElems.branches P := rfl
+
+@[simp] theorem PathElems.borrowTrace_ifThenElse (P : PathElems) :
+    PathElems.borrowTrace (.ifThenElse :: P) = PathElems.borrowTrace P := rfl
 
 @[simp] theorem PathElems.branches_deref (P : PathElems) :
     PathElems.branches (.deref :: P) = PathElems.branches P := rfl
@@ -1976,6 +2112,7 @@ theorem PathElems.branches_append (P Q : PathElems) :
   | nil => rfl
   | cons e P ih =>
       cases e with
+      | ifThenElse => exact ih
       | deref =>
           change PathElems.branches (P ++ Q) =
             PathElems.branches P ++ PathElems.branches Q
@@ -2008,6 +2145,7 @@ theorem PathElems.borrowTrace_append (P Q : PathElems) :
   | nil => rfl
   | cons e P ih =>
       cases e with
+      | ifThenElse => exact ih
       | deref =>
           change none :: PathElems.borrowTrace (P ++ Q) =
             none :: (PathElems.borrowTrace P ++
@@ -2043,6 +2181,7 @@ private theorem PathElems.borrowTrace_filterMap (P : PathElems) :
   | nil => rfl
   | cons e P ih =>
       cases e with
+      | ifThenElse => exact ih
       | deref =>
           change (PathElems.borrowTrace P).filterMap id =
             PathElems.branches P
@@ -2110,6 +2249,18 @@ theorem Read.comparable_of_branches_comparable
       PathElems.branches Q <+: PathElems.branches P) :
     P <+: Q ∨ Q <+: P := by
   induction hP generalizing Q r' with
+  | ifThenElse hvalue hpath hinner ih =>
+      subst hvalue; subst hpath
+      cases Q with
+      | nil => exact Or.inr List.nil_prefix
+      | cons e Q =>
+          obtain ⟨child, hchild, hread⟩ := Read.cons_iff.mp hQ
+          cases e with
+          | ifThenElse =>
+              simp only [Value.childAt, Option.some.injEq] at hchild
+              subst child
+              exact PathElems.comparable_cons (ih hread hbranches)
+          | var | deref | loan | bot | cycle | field => simp [Value.childAt] at hchild
   | base hpath hvalue =>
       subst hpath
       subst hvalue
@@ -2123,6 +2274,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var =>
               simp only [Value.childAt, Option.some.injEq] at hchild
               subst child
@@ -2141,6 +2293,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref =>
               simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2159,6 +2312,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref =>
               simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2177,6 +2331,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2195,6 +2350,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2213,6 +2369,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2231,6 +2388,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
@@ -2253,6 +2411,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
@@ -2271,6 +2430,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2289,6 +2449,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
@@ -2308,6 +2469,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2336,6 +2498,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | ifThenElse => simp [Value.childAt] at hchild
           | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
@@ -2368,6 +2531,7 @@ private theorem Read.mutBorrow_nonempty_borrowTrace
       rw [Read.cons_iff] at hread
       obtain ⟨child, hchild, hinner⟩ := hread
       cases e with
+      | ifThenElse => simp [Value.childAt] at hchild
       | var => simp [Value.childAt] at hchild
       | deref => simp
       | loan => simp [Value.childAt] at hchild
@@ -2433,6 +2597,17 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
     (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
     Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
+  | ifThenElse he hp ho hw ih =>
+      subst he; subst hp; subst ho
+      cases π' with
+      | nil => exact absurd List.nil_prefix hd.2
+      | cons e P =>
+          rw [Read.cons_iff, Read.cons_iff]
+          cases e with
+          | ifThenElse =>
+              simp only [Value.childAt, Option.some.injEq, exists_eq_left']
+              exact ih (PathElems.disjoint_cons hd)
+          | var | deref | loan | bot | cycle | field => simp [Value.childAt]
   | base hp _ => subst hp; exact absurd List.nil_prefix hd.1
   | var he0 hp ho hw' ih =>
       subst he0
@@ -2443,6 +2618,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq,
@@ -2460,6 +2636,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2475,6 +2652,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2490,6 +2668,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
@@ -2505,6 +2684,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2520,6 +2700,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2535,6 +2716,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2554,6 +2736,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2569,6 +2752,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2584,6 +2768,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
@@ -2602,6 +2787,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
@@ -2628,6 +2814,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | ifThenElse => simp [Value.childAt]
           | var => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
@@ -2705,6 +2892,7 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction h with
+  | ifThenElse hv _ ih => exact .ifThenElse hv ih
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP ih
   | derefMutBorrow hv hP hallow _ ih =>
@@ -2760,6 +2948,7 @@ private theorem PlaceEval.deref_mono_aux
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω π v P (.deref α) v' π' := by
   induction h generalizing α β with
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hle hk)
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP (ih hle hk)
   | derefMutBorrow hv hP hallow _ ih =>
@@ -2836,6 +3025,7 @@ private theorem PlaceEval.deref_to_immut_aux
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω π v P .immut v' π' := by
   induction h with
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hk)
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hallow _ ih =>
@@ -2877,6 +3067,9 @@ theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
 theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
     (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
   induction h with
+  | ifThenElse he _ _ ih =>
+      subst he
+      exact ih
   | base _ he =>
       subst he
       exact fun _ hℓ => hℓ

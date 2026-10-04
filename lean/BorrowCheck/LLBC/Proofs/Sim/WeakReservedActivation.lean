@@ -141,7 +141,7 @@ theorem Env.activateReserved_identity_weak
         (by intro he; subst v; simp [WeakHeads.loan, WeakHeads.borrow] at hptr)
         (by intro he; subst v; simp [WeakHeads.loan, WeakHeads.borrow] at hptr)
       have he := hi.weakActivation_leaf (by
-        intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+        intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       subst v
       exact (hforeign rfl).elim
   have hback : ∀ {π v}, EnvRead Ω₂ π v →
@@ -163,14 +163,14 @@ theorem Env.activateReserved_identity_weak
         | true =>
             rcases hread.single_child (Value.single_child_of_equations (e := .loan)
                 (inner := .mutBorrow ℓ β₀ β_b f_b current)
-                (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+                (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
               ⟨hQ, he⟩ | ⟨R, hQ, hi⟩
             · subst v
               simp [WeakHeads.loan, WeakHeads.borrow] at hptr
             · exact ⟨R, hi⟩
       obtain ⟨R, hi⟩ := hinner
       rcases hi.single_child (Value.single_child_of_equations (e := .deref) (inner := current)
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
         ⟨hR, he⟩ | ⟨S, hR, hv⟩
       · subst v
         exact (hforeignB rfl).elim
@@ -182,7 +182,7 @@ theorem Env.activateReserved_identity_weak
     by_cases hp : Path.IsPrefix π_l π
     · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
         hloan hr hp
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         (by intro he; cases he)
       exact ⟨_, b, p, c, body, Env.activateReserved_returned_read hwBorrow hi, .refl rfl⟩
     · obtain ⟨middle, hm, hlm, hbm⟩ := hwLoan.weak_heads_outside
@@ -190,7 +190,7 @@ theorem Env.activateReserved_identity_weak
       have hn : ¬ π_b.IsPrefix π := by
         intro hpre
         have he := (hborrow₁.leaf_prefix_eq hm hpre
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)).2
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)).2
         rw [he] at hbm
         cases hbm
       obtain ⟨last, ht, hlt, hbt⟩ := hwBorrow.weak_heads_outside

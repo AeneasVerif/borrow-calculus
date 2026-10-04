@@ -88,6 +88,12 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
     τ.subst σ = τ.substDecl T_d αs τs := by
   induction τ using BC.Value.induct with
   | lit l => intro _ _; simp [BC.Value.subst, BC.Value.substDecl]
+  | symbolic s l => intro hl ht; simp only [BC.Value.subst, BC.Value.substDecl]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hl ht
+      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at hl
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp, forall_and] at ht
+      simp only [BC.Value.subst, BC.Value.substDecl, ih₀ hl.1 ht.1, ih₁ hl.2 ht.2]
   | var a =>
       intro _ ht
       rw [BC.Value.subst, BC.Value.substDecl, ht a (by simp [BC.Value.typeVars])]
@@ -266,6 +272,15 @@ theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst} (τ : BC.Valu
   | lit l =>
       intro _ _
       simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+  | symbolic s l =>
+      intro hl ht
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hl ht
+      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at hl
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp, forall_and] at ht
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      exact ⟨ih₀ hl.1 ht.1, ih₁ hl.2 ht.2⟩
   | var a =>
       intro _ ht
       simpa only [BC.Value.subst, BC.Subst.applyTy] using

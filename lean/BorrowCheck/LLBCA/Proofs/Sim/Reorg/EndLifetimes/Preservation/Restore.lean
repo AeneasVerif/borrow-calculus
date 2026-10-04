@@ -221,6 +221,12 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall hnone rfl
+    | ifThenElse s b w τ =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hall.1 hnone rfl
     | bot inner τ =>
         cases inner with
         | none => trivial
@@ -349,6 +355,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       | shrLoan hvalue _ _ => simp at hvalue
       | fieldTuple hvalue _ _ _ => simp at hvalue
       | fieldAdt hvalue _ _ _ => simp at hvalue
+      | ifThenElse hvalue _ _ => simp at hvalue
     · rcases Classical.em (P_b <+: P_l) with ⟨Q, hQ⟩ | hnotbl
       · -- the loan is reachable from the borrow: the first step is `deref`
         subst hQ

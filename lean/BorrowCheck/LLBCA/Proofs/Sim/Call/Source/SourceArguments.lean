@@ -1,0 +1,208 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+theorem wellFormed_of_namespace
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v : BC.Value} {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν) (hw : (v.substSymbols ν).WellFormed D Δ) :
+    v.WellFormed D Δ := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using
+    hw.substSymbols ρ
+
+theorem subtype_of_namespace
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {v w : BC.Value} {ν : SymbolId → SymbolId}
+    (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
+    (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
+    BC.Subtype D Δ Γ Α v w := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hs' := hs.substSymbols_of_compat hD
+    (fun hw => hw.compat_substSymbols ρ) (hw.substSymbols ν)
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hs'
+
+theorem endable_of_namespace
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {v : BC.Value} {ν : SymbolId → SymbolId}
+    (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
+    (he : (v.substSymbols ν).Endable D Δ Γ) : v.Endable D Δ Γ := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using
+    he.substSymbols hD (hw.substSymbols ν) ρ
+
+theorem forgettable_of_namespace
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
+    {v : BC.Value} {ν : SymbolId → SymbolId}
+    (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
+    (he : BC.Forgettable D Δ Γ Α inside (v.substSymbols ν)) :
+    BC.Forgettable D Δ Γ Α inside v := by
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have he' := he.substSymbols_of_compat hD
+    (fun hw => hw.compat_substSymbols ρ) (hw.substSymbols ν)
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using he'
+
+theorem hasType_of_namespace_layout
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
+    (hD : D.WellFormed) (hinj : Function.Injective ν)
+    (hw : v.WellFormed D Δ Γ ∅)
+    (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
+    (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
+    HasType D Δ Γ ∅ v τ := by
+  have hws := hw.toBC.substSymbols ν
+  have hwt := (hs.wellFormed_iff hD).mp hws
+  have hwt' := layout_wellFormed hD hl hwt
+  exact subtype_of_namespace hD hinj hw.toBC
+    (.trans hs (hl.subtype hD Δ.toBC Γ ∅ hwt hwt').1)
+
+theorem held_value_wellFormed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E : Env} {held : List Value} {v : Value}
+    (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
+    v.WellFormed D Δ Γ ∅ := by
+  apply hi.core.wellFormedAndLive.bindingsWf (.anon, v)
+  rw [Env.bindings_consAnonList]
+  exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
+
+theorem callee_env_namespace
+    {D : BC.DeclCtx} {f_d : BC.FunDecl} (hwf : f_d.WellFormed D)
+    (σ : BC.Subst) (ν : SymbolId → SymbolId) :
+    (substEnv σ f_d.env).substSymbols ν = instantiateEnvWithSymbols ν σ f_d.env := by
+  simp only [substEnv, BC.Env.substSymbols, instantiateEnvWithSymbols, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  have hs : p.2.symbols = ∅ := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hinputs, _⟩ := hwf
+    simp only [BC.FunDecl.env, List.mem_append, List.mem_map,
+      List.mem_reverse, List.mem_singleton] at hp
+    rcases hp with (⟨q, hq, rfl⟩ | hp) | rfl
+    · simp only [BC.Value.symbols]
+    · exact hinputs p.2 (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
+    · simp only [BC.Value.symbols]
+  exact congrArg (Prod.mk p.1)
+    (instantiate_source_value_namespace σ ν ν (fun _ _ => rfl) p.2
+      (funDecl_env_wellFormed hwf p hp) hs).symm
+
+private theorem arguments_prefix_update {A : Type*} (f : Nat → A) (i k : Nat) (v : A)
+    (hk : k ≤ i) :
+    (List.range k).map (fun j => if j = i then v else f j) = (List.range k).map f := by
+  apply List.map_congr_left
+  intro j hj
+  have hji : j ≠ i := by
+    have := List.mem_range.mp hj
+    omega
+  simp [hji]
+
+/-- A single input namespace is retained throughout the actual held argument
+    chain, including all prior argument values and caller-frame provenance. -/
+theorem arguments_sim_framed_namespace
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
+    {ν : SymbolId → SymbolId}
+    (hinj : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
+    (hty : TyVarCtx.WellFormed D Δ Γ₀)
+    (hstart : Ωr 0 = Ω.toBCWithSymbols ν)
+    (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
+      BC.EvalOp D Δ.toBC Γ (Ωr k) (operandWithSymbols ν op) (υr k) (Ωr (k + 1)))
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ (Ωs : Nat → Env) (υs : Nat → Value),
+      Ωs 0 = Ω ∧
+      (∀ k < ops.length, ∀ op, ops[k]? = some op →
+        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+          op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
+      (∀ k ≤ ops.length,
+        (Ωs k).toBCWithSymbols ν = Ωr k ∧
+        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        (Ωs k).outFrames = Ω.outFrames ∧
+        ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
+          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) := by
+  have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
+      Ωs 0 = Ω ∧
+      (∀ k < i, ∀ op, ops[k]? = some op →
+        EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+          op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
+      (∀ k ≤ i,
+        (Ωs k).toBCWithSymbols ν = Ωr k ∧
+        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
+        (Ωs k).outFrames = Ω.outFrames ∧
+        ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
+          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      (∀ k < i, (υs k).toBCWithSymbols ν = υr k) := by
+    intro i hi
+    induction i with
+    | zero =>
+        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_⟩
+        · intro k hk
+          omega
+        · intro k hk
+          have hk0 : k = 0 := by omega
+          subst k
+          exact ⟨hstart.symm, hinv, rfl, hvars⟩
+        · intro k hk
+          omega
+    | succ i ih =>
+        obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
+        obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
+        have hi' : i < ops.length := by omega
+        have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
+        rw [← himage] at hbc
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
+          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+        let Ωs' := fun k => if k = i + 1 then next else Ωs k
+        let υs' := fun k => if k = i then value else υs k
+        have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
+          fun k hk => arguments_prefix_update υs i k value hk
+        have hlast : ((List.range (i + 1)).map υs').reverse =
+            value :: ((List.range i).map υs).reverse := by
+          simp [List.range_succ, hprefix i (by omega), υs']
+        refine ⟨Ωs', υs', ?_, ?_, ?_, ?_⟩
+        · simpa [Ωs'] using hzero
+        · intro k hk op hget
+          by_cases hki : k < i
+          · have hne : k ≠ i := by omega
+            have hne' : k ≠ i + 1 := by omega
+            have hsucc : k + 1 ≠ i + 1 := by omega
+            simpa [Ωs', υs', hprefix k (by omega), hne, hne', hsucc] using
+              hchain k hki op hget
+          · have hki' : k = i := by omega
+            subst k
+            have hop : op = ops[i] := by
+              simpa [List.getElem?_eq_getElem hi'] using hget.symm
+            subst op
+            simpa [Ωs', υs', hprefix i (by omega)] using heval
+        · intro k hk
+          by_cases hki : k ≤ i
+          · have hne : k ≠ i + 1 := by omega
+            simpa [Ωs', hne, hprefix k hki] using hstage k hki
+          · have hk' : k = i + 1 := by omega
+            subst k
+            simp only [Ωs', if_pos rfl, hlast]
+            exact ⟨himage_next, hinv_next, hout.trans hframe_i, hv⟩
+        · intro k hk
+          by_cases hki : k < i
+          · have hne : k ≠ i := by omega
+            simpa [υs', hne] using htypes k hki
+          · have hk' : k = i := by omega
+            subst k
+            simpa [υs'] using hto
+  exact build ops.length (by omega)
+
+end BorrowCheck.LLBCA.Call

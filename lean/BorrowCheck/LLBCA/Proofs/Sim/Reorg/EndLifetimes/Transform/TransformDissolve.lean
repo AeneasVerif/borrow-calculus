@@ -136,7 +136,7 @@ theorem EnvRead.cyclicMutBorrow_prefix_inner
                     cases hprojs
                     rfl,
                     hinner⟩
-              | field i => simp [Value.childAt] at hchild
+              | field i | ifThenElse => simp [Value.childAt] at hchild
 
 /-- Nothing can be read at a path that the dissolve emptied: the retained value
     of the borrow was replaced by a childless dead borrow. -/

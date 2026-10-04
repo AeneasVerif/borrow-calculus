@@ -75,6 +75,7 @@ theorem PlaceEval.crb_step
       EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β_l f ts current) ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs) π := by
   cases hp with
+  | ifThenElse hv => cases hv
   | cyclicResBorrow hv hQ hk hl hp =>
       cases hv; cases hQ
       exact ⟨_, _, _, _, _, _, hl, hp⟩
@@ -116,46 +117,18 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
       (.transRule (hbase₁.toShared hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.1) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
-  have hwf₂ : Env.WellFormedAndLive D Δ Γ (Ω₁.cyclicSnapshot bases) := by
-    simpa only [Env.consAnonList_nil] using hi₂.core.wellFormedAndLive
   have hbounds : w.SnapshotBounds D Δ Γ bases := by
     cases hwread with
     | base hlook hread => exact (hwf₁.snapshot_bounds htable hlook).subread hread
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli hbounds himage hnew hcf
-  have hrCurrent₂ := hloan₁.cyclicSnapshot_crl_current bases
-  obtain ⟨base₂, suffix₂, hr₂, hbase₂⟩ := hsnap.preparation.read_crb hi₁ hr₁
-  obtain ⟨π₂, vis₂, β₂, f₂, ts₂, current₂, hloan₂, htyped₂, hfuture₂⟩ := hwf₂.crbToCrl hr₂
+  obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
   have hloanSame := hloan₁.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hloanSame
-  have hpath₂ := hwf₂.toWellFormed.loanUnique hloanSame hloan₂ rfl rfl
-  subst π₂
-  cases hloanSame.det hloan₂
-  have hwCurrent₂ := Env.wellFormed_read_at hwf₂.bindingsWf hrCurrent₂
-  have hwBase₂ := (Env.wellFormed_read_at hwf₂.bindingsWf hr₂).2.2.2.2.1
-  have hlBase₂ := (hwf₂.allLive_of_envRead hr₂).2.2.2.1
-  have hsubBase₂ : BC.SharedSubtype D Δ.toBC Γ base₂ initial :=
-    .transRule ((hbase₂.trans hbase₁).toShared hwf₂.declsWf hwBase₂) hbase
-  have hco : BC.AccessCoherent D Δ.toBC Γ (w.cyclicSnapshot bases true).toBC :=
-    hwf₂.accessCoherent hi₂.borrowDepAcyclic hrCurrent₂ (hwf₂.sharedSubtype_refl hrCurrent₂ rfl)
-  obtain ⟨ζ, hζ, hcurrentζ, hζη⟩ := hcf.pullback hwf₂.declsWf hwBase₂ hlBase₂ hli
-    (toBC_allLive (hwCurrent₂.weak hwf₂.declsWf) (hwf₂.allLive_of_envRead hrCurrent₂) rfl)
-    hco hsubBase₂ (htyped₂.toShared hwf₂.declsWf hwCurrent₂.toBC) hreflect
-  have htypedζ : HasType D Δ Γ ∅ (w.cyclicSnapshot bases true) ζ :=
-    hζ.refine_subtype hwf₂.declsWf hwCurrent₂.toBC
-      (toBC_allLive (hwCurrent₂.weak hwf₂.declsWf) (hwf₂.allLive_of_envRead hrCurrent₂) rfl)
-      hlBase₂ htyped₂ hcurrentζ (.inr hco)
+  let ζ := (w.cyclicSnapshot bases true).toBC
   obtain ⟨Ω₃, hwrite⟩ := hr₂.write_exists (new := .cyclicResBorrow ℓ b₀ β future ζ suffix₂)
-  have howner : ∀ {π_l vis β_l f ts c},
-      EnvRead (Ω₁.cyclicSnapshot bases) π_l (.cyclicResLoan vis ℓ b₀ β_l f ts c) →
-      HasType D Δ Γ ∅ c ζ := by
-    intro π_l vis β_l f ts c hread
-    have hp := hwf₂.toWellFormed.loanUnique hloanSame hread rfl rfl
-    subst π_l
-    cases hloanSame.det hread
-    exact htypedζ
-  have hlast := hwrite.refine_cyclicBase hi₂ hr₂ hζ howner
-  exact ⟨Ω₃, ζ, suffix₂, hprep.trans (hsnap.trans hlast), hwrite.read_written, hζη⟩
+  have hlast := hwrite.rebase_cyclicBase_from_current hi₂ hr₂ hloanSame
+  exact ⟨Ω₃, ζ, suffix₂, hprep.trans (hsnap.trans hlast), hwrite.read_written, hreflect⟩
 
 end BorrowCheck.LLBCA
 

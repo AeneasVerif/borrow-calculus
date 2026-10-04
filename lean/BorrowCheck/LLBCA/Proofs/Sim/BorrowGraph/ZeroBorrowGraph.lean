@@ -14,6 +14,7 @@ mutual
 
 /-- A proof-local bound on the zero-distance dependency edges inside a value. -/
 def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
+  | .ifThenElse _ _ v _ => v.BorrowBound R
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
@@ -50,7 +51,7 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
   | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv
       exact ih h.2
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih =>
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv
       exact ih h
   | base hP hw => subst hw; exact h
@@ -78,6 +79,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
     (hid : v.toBorrowCurrent = some (ℓ, v_c)) :
     v_c.ZeroBound R ℓ := by
   cases v with
+  | ifThenElse => cases hid
   | resLoan | cyclicResLoan =>
       cases hid
       exact h.1
@@ -86,7 +88,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | cyclicMutBorrow id α τ_p τ_c current =>
       cases hid
       exact h.1
-  | lit l
+  | lit q l
   | var name v
   | tuple vs
   | box v
@@ -137,6 +139,9 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
         w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (t := v)
+  case ifThenElse =>
+    intro s b v τ ih h
+    exact ih (fun hr => h (.ifThenElse rfl rfl hr))
   case resLoan =>
     intro res ℓ a₀ α p c vis b₀ β f ts ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.resLoan rfl rfl hr))⟩
@@ -272,7 +277,8 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
     (∀ ℓ, v.ZeroBound R ℓ → out.ZeroBound R ℓ) ∧
       (v.BorrowBound R → out.BorrowBound R) := by
   induction hw with
-  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | ifThenElse hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       exact ih (hr.after_child rfl) hzero hnew
   | resLoan hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
@@ -379,6 +385,13 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros; subst_vars; trivial
+  case ifThenElse =>
+    intros; subst_vars
+    rename_i ih hb
+    exact ih hb
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h

@@ -92,7 +92,7 @@ private theorem SharedSubtype.lift_cons_pullback
     have hiSource : i < sourceFields.length := by omega
     simpa only [newFields, List.getElem_ofFn] using htarget ⟨i, hiSource⟩
 
-private theorem SharedSubtype.cons_pullback_form
+theorem SharedSubtype.cons_pullback_form
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source initial : Value}
     {T : String} {c : Nat}
     {υs oldFields targetFields : List Value}
@@ -135,6 +135,7 @@ private theorem SharedSubtype.adt_pullback_form
       SharedSubtype D Δ Γ source (.cons T c τs initialFields) := by
   have hh := LLBCA.sharedAdtHead_back hbase rfl
   cases initial with
+  | symbolic | ifThenElse => cases hh
   | adt U as ts =>
       have he := hbase.toShape
       simp only [Value.shape, Shape.adt.injEq] at he
@@ -162,6 +163,7 @@ theorem SharedSubtype.box_source
     ∃ inner, source = .box inner ∧ SharedSubtype D Δ Γ inner target := by
   obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 0 none [target] rfl
   cases source with
+  | symbolic | ifThenElse => simp [accessFields] at ha
   | box v =>
       simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
@@ -187,6 +189,7 @@ theorem SharedSubtype.mutBorrow_source
   obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [target]
     (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
   cases source with
+  | symbolic | ifThenElse => simp [accessFields] at ha
   | mutBorrow α p inner =>
       by_cases hd : LftDead Γ α
       · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at ha
@@ -222,6 +225,7 @@ theorem SharedSubtype.shrBorrow_source
   obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [target]
     (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
   cases source with
+  | symbolic | ifThenElse => simp [accessFields] at ha
   | shrBorrow α inner =>
       by_cases hd : LftDead Γ α
       · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at ha
@@ -246,6 +250,7 @@ theorem SharedSubtype.tuple_source
       ∀ i (hi : i < fields.length), SharedSubtype D Δ Γ fields[i] types[i] := by
   obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 1 none types rfl
   cases source with
+  | symbolic | ifThenElse => simp [accessFields] at ha
   | tuple vs =>
       simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
@@ -683,7 +688,72 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
-private theorem SharedSubtypeVT.constructor_source
+/-- A physical conditional has no constructor-sensitive shared view with valid
+    lifetimes: its views are conditional types, bottoms, ended borrows, and loan
+    or reserved wrappers around such views. -/
+theorem SharedSubtypeVT.conditional_not_constructorHead
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    ∀ {s b child other}, v = .ifThenElse s b child other →
+      τ.AllValidLifetimes Γ → ¬ τ.ConstructorHead := by
+  induction h with
+  | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
+      intro s b child other he hl hh
+      subst ht
+      simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | bot ht =>
+      intro s b child other he hl hh
+      subst ht
+      simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | @mutBorrowDeadRight _ _ _ α _ _ ht hd hc =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some α => exact hd.not_live hl.1
+  | @shrBorrowDeadRight _ _ _ α _ ht hd hc =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some α => exact hd.not_live hl.1
+  | @mutLoanRight _ _ _ α _ ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases α with
+      | none => exact ih he hl.2 hh
+      | some α => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | shrLoanRight ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      exact ih he hl.2 hh
+  | @resLoanDeadRight _ _ _ _ _ _ α β ht hd hpc hcf hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases β with
+      | none => exact ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh
+      | some β => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+  | @resBorrowDeadRight _ _ _ _ _ α β ht hi ih =>
+      intro s b child other he hl hh
+      subst ht
+      cases β with
+      | none => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
+      | some β =>
+          exact ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩
+            (by simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead])
+  | lit hv | var hv | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
+  | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv | deadShrBorrowSkip hv
+  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
+  | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resBorrow hv
+  | cyclicResBorrow hv | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv
+  | cyclicResLoan hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
+  | botBot hv | botEnter hv | shrLoanLeft hv | adt hv | cons hv | symbolicElim hv
+  | symbolicSubtype hv =>
+      intro s b child other he
+      rw [hv] at he
+      cases he
+
+theorem SharedSubtypeVT.constructor_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
     (hw : v.WellFormed D Δ Γ Α allow)
@@ -692,6 +762,7 @@ private theorem SharedSubtypeVT.constructor_source
     (hcyclic : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix)
     (hactivatedLoan : ∀ α p c β f child, v ≠ .activatedResLoan α p c β f child)
     (hactivatedBorrow : ∀ α p β f child, v ≠ .activatedResBorrow α p β f child)
+    (hconditional : ¬ ∃ s b child other, v = .ifThenElse s b child other)
     (h : SharedSubtypeVT D Δ Γ v τ) :
     match τ with
     | .box _ => ∃ child, v = .box child
@@ -705,7 +776,8 @@ private theorem SharedSubtypeVT.constructor_source
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
-  | lit hv ht => simp only [BC.Literal.Val.toType] at ht; cases ht; trivial
+  | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
+  | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hf hlen hs
   | fakeMutLoan hv ht hle hs | shrLoan hv ht hs | botBot hv ht hc
   | bot ht hc | mutLoanRight ht hs | shrLoanRight ht hs =>
@@ -739,6 +811,7 @@ private theorem SharedSubtypeVT.constructor_source
   | resBorrow hv ha hb hm hc hs =>
       subst v
       cases τ with
+      | symbolic | ifThenElse => trivial
       | box | tuple | cons =>
           have hd := hs.constructor_resBorrow_dead htl trivial
           exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
@@ -817,11 +890,13 @@ private theorem SharedSubtypeVT.constructor_source
       | none => trivial
       | some α => exact (hd.not_live htl.1).elim
 
-private theorem SharedSubtypeVT.box_components
+theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.box v) (.box τ)) :
     SharedSubtypeVT D Δ Γ v τ := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [reduceCtorEq]
   | box hv ht hs => cases hv; cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
@@ -832,13 +907,15 @@ private theorem SharedSubtypeVT.box_components
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
-private theorem SharedSubtypeVT.mutBorrow_components
+theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ child τ := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [reduceCtorEq]
   | mutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
@@ -857,6 +934,8 @@ private theorem SharedSubtypeVT.cmb_components
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧ BC.SharedSubtype D Δ.toBC Γ current τ := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [reduceCtorEq]
   | cyclicMutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | deadMutBorrow | deadMutBorrowSkip
@@ -880,6 +959,8 @@ private theorem SharedSubtypeVT.crb_components
     BC.LftGe Γ (some β₀) (some β) ∧ BC.Compat D future p ∧
       BC.SharedSubtype D Δ.toBC Γ promise τ := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [reduceCtorEq]
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases hv; cases ht
       exact ⟨hge, hc, .transRule
@@ -900,6 +981,8 @@ theorem SharedSubtypeVT.shrBorrow_components
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
   cases h with
+  | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      simp_all only [reduceCtorEq]
   | shrBorrow hv ht hge hs => cases hv; cases ht; exact ⟨hge, hs⟩
   | shrBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
@@ -978,6 +1061,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
         (.cons T c τs initialFields) := by
   have hh := sharedAdtHead_back hbase rfl
   cases initial with
+  | symbolic | ifThenElse => cases hh
   | adt U as ts =>
       have he := hbase.toShape
       simp only [BC.Value.shape, BC.Shape.adt.injEq] at he
@@ -1011,6 +1095,21 @@ theorem SharedSubtypeVT.constructor_pullback
     ∃ ζ, BC.ConstructorRefines D initial ζ ∧ SharedSubtypeVT D Δ Γ v ζ ∧
       BC.SharedSubtype D Δ.toBC Γ ζ target := by
   classical
+  by_cases hconditional : ∃ s b child other, v = .ifThenElse s b child other
+  · obtain ⟨s, b, child, other, rfl⟩ := hconditional
+    by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
+    · exact ⟨initial, .refl D initial, hold, hready⟩
+    have hD := hwf.declsWf
+    have hchanged : target ≠ base := by
+      intro he
+      subst target
+      exact hready hbase
+    have hheadB := hctor.head_of_ne hchanged
+    have hwb := (hbase.wellFormed_iff hD).mp hw
+    have hlt := (hctor.initial_support hD hwb).1 Γ hlb
+    have hheadT :=
+      (hctor.sharedSubtype hD hwb).constructor_head hlt hlb hheadB
+    exact (hnew.conditional_not_constructorHead rfl hlt hheadT).elim
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
   have hD := hwf.declsWf
@@ -1122,6 +1221,8 @@ theorem SharedSubtypeVT.constructor_pullback
                   (.mutLoanDeadLeft rfl rfl .empty ht)⟩
           | some observer =>
               cases hold with
+              | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+              | ifThenElseFalse he ht => cases ht
               | resLoan he hge hle hc hi hm hs =>
                   subst v
                   have hws := (hs.wellFormed_iff hD).mpr hw
@@ -1157,7 +1258,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | resLoanDeadRight ht hd hc hf hi =>
                   cases ht
                   exact (hd.not_live hli.1).elim
-              | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+              | lit he ht => cases ht
               | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
@@ -1173,6 +1274,8 @@ theorem SharedSubtypeVT.constructor_pullback
             | some α => simp only [Option.some.sizeOf_spec]; omega
           have hmutable : SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
             cases hold with
+            | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+            | ifThenElseFalse he ht => cases ht
             | resBorrowDeadRight ht hi => cases ht; exact hi
             | resBorrow he ha hb hm hf hs =>
                 subst v
@@ -1196,7 +1299,7 @@ theorem SharedSubtypeVT.constructor_pullback
             | resLoan he hge hle hc hi hm hs =>
                 subst v
                 exact (((hs.resLoan_to_resBorrow_dead hli.2.1).leDead hle).not_live hvl.2.2.1).elim
-            | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+            | lit he ht => cases ht
             | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
             | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
             | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
@@ -1232,7 +1335,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_1 =>
       rename_i oldChild newChild
       obtain ⟨i, rfl, hbi⟩ := hbase.box_source hmi hsi hri
-      obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+      obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback (initial := i) (base := oldChild) (target := newChild)
           hwf (hr.append (Read.derefBox rfl rfl (.base rfl rfl)))
@@ -1245,7 +1348,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
       obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmi hsi hri hrbi
-      rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb with
+      rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional with
         ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, α, promise, current, child, rfl⟩ |
         ⟨ℓ, β₀, β, future, promise, suffix, rfl⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
@@ -1286,7 +1389,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, hctor⟩ := hctor
       obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi hri
       obtain ⟨ℓ, P, α₀, stored, α, current, rfl⟩ :=
-        hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+        hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hli.1
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hlt.1
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1317,7 +1420,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hlenBT, hcf⟩ := hctor
       rename_i baseFields targetFields
       obtain ⟨initialFields, rfl, hlenIB, hbi⟩ := hbase.tuple_source hmi hsi hri
-      obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb
+      obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hlenVI, hsI⟩ := hold.tuple_fields
       obtain ⟨hlenVT, hsT⟩ := hnew.tuple_fields
       have hresult (i : Fin values.length) :
@@ -1354,7 +1457,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨τs, initialFields, hform, hbase', hnorm⟩ :=
         hbase.cons_pullback_form hD hw hmi hsi hri (BC.SharedSubtype.refl rfl) hbase
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb hconditional
       have hold' := SharedSubtypeVT.trans hD hvw hold hnorm
       have hw' := ((hform.sharedSubtype (Γ := Γ) hD hw).wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
@@ -1376,7 +1479,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, rfl, T_d, hT, hc, hlenBT, hcf⟩ := hctor
       rename_i βs U n υs targetFields
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb hconditional
       obtain ⟨τs, initialFields, hform, hbase', hold'⟩ :=
         hold.adt_pullback_form hwf hr hw hmi hsi hri hT hc hbase hnew
       have hw' := ((hform.sharedSubtype (Γ := Γ) hD hw).wellFormed_iff hD).mpr hw

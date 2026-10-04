@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only well-formedness of stored BC annotations, independent of runtime lifetimes. -/
 def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
-  | .lit _ => True
+  | .ifThenElse _ _ v τ => v.AnnotationsWf D δ ∧ τ.WellFormed D δ
+  | .lit _ _ => True
   | .var _ v | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v => v.AnnotationsWf D δ
   | .tuple vs => ∀ v ∈ vs, v.AnnotationsWf D δ
   | .mutLoan _ _ _ _ τ ts | .cyclicMutLoan _ _ _ τ ts =>
@@ -44,6 +45,9 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
+  | ifThenElse s b child other =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨Value.WellFormed.annotationsWf h.1, h.2.1⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨hle, hβ, hαβ, hres, hs, hpf, hp, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
@@ -70,7 +74,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hf, hts, hwv.annotationsWf⟩
-  | lit lv => simp [Value.AnnotationsWf]
+  | lit tag lv => simp [Value.AnnotationsWf]
   | var a v =>
       obtain ⟨τ, hlookup, hw, htype, hfrozen, hτ, hforget⟩ := h
       simp only [Value.AnnotationsWf]
@@ -146,6 +150,9 @@ termination_by sizeOf v
 theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (h : v.WeakWellFormed D Δ) : v.AnnotationsWf D Δ.toBC := by
   cases v with
+  | ifThenElse s b child other =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨Value.WeakWellFormed.annotationsWf h.1, h.2.1⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨hpf, hp, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
@@ -172,7 +179,7 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hwv, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hf, (fun t ht => (hs t ht).1), hwv.annotationsWf⟩
-  | lit lv => simp only [Value.AnnotationsWf]
+  | lit tag lv => simp only [Value.AnnotationsWf]
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := h
       simp only [Value.AnnotationsWf]
@@ -239,6 +246,10 @@ theorem Value.AnnotationsWf.read {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {v u : Value} {P : PathElems} (h : v.AnnotationsWf D δ) (hr : Read v P u) :
     u.AnnotationsWf D δ := by
   induction hr with
+  | ifThenElse hv hp hr ih =>
+      subst hv
+      simp only [Value.AnnotationsWf] at h
+      exact ih h.1
   | base hp hv => subst hv; exact h
   | var hv hp hr ih => subst hv; simp only [Value.AnnotationsWf] at h; exact ih h
   | derefBox hv hp hr ih => subst hv; simp only [Value.AnnotationsWf] at h; exact ih h
@@ -482,6 +493,10 @@ theorem Value.AnnotationsWf.write {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {v out new : Value} {P : PathElems} (hw : Write v P new out)
     (h : v.AnnotationsWf D δ) (hn : new.AnnotationsWf D δ) : out.AnnotationsWf D δ := by
   induction hw with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst ho
+      simp only [Value.AnnotationsWf] at h ⊢
+      exact ⟨ih h.1 hn, h.2⟩
   | base hp hout => subst hout; exact hn
   | var hv hp hout hw ih =>
       subst hv; subst hout
@@ -565,6 +580,7 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.AnnotationsWf.write hw h.root.annotations hn.root.annotations, ?_⟩
   intro T tag cons αs ts vs he
   cases hw with
+  | ifThenElse hv hp ho hi => subst ho; cases he
   | base hp hout => subst hout; exact hn.root.ctor he
   | var hv hp hout hw => subst hout; cases he
   | derefBox hv hp hout hw => subst hout; cases he

@@ -318,7 +318,10 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
   induction hs : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit l => rfl
+      | lit q l => rfl
+      | ifThenElse s b v τ =>
+          have he := ih _ (by simp_all; omega) v h.1 rfl
+          exact congrArg (fun w => Value.ifThenElse s b w τ) he
       | var name v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg (Value.var name) he

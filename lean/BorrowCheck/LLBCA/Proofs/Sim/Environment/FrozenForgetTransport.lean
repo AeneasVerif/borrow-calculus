@@ -100,6 +100,10 @@ theorem allFrozen_killRel {Γ : BC.LftCtx} {τ : BC.Value}
         List.map_congr_left (fun α hα => hopt (hf α hα))
   induction τ using BC.Value.induct with
   | lit | var | bot => rfl
+  | symbolic s l => exact ⟨rfl, rfl⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      rw [BC.Value.AllFrozen] at h
+      exact ⟨rfl, ih₀ h.1, ih₁ h.2⟩
   | tuple τs ih =>
       rw [BC.Value.AllFrozen] at h
       exact killRels_self (fun τ hτ => ih τ hτ (h τ hτ))
