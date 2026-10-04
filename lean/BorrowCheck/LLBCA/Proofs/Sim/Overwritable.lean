@@ -245,6 +245,162 @@ theorem Env.SimInvariant.overwritable_box_payload
   exact hf.overwritable_of_wellFormed hwf hw ha
     (hc.read_without_cycle hr (by simp)) ((place_envRead hp).append hr)
 
+/-- A moveable value whose cycles are closed can be overwritten: moveability
+    already demands the absence of shared borrowers for every shared loan it
+    crosses, and closed cycles exclude an outer cyclic mutable loan. -/
+theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Ω : Env} {v : Value} (h : Moveable D Δ Ω v) :
+    v.ClosedCycles → Overwritable Ω v := by
+  induction h with
+  | lit hv => intro _; exact .lit hv
+  | @var _ _ v_inner name hv _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.var name v_inner) _ v_inner := .var rfl rfl (.base rfl rfl)
+      exact .var rfl (ih (hc.read_without_cycle hread (by simp)))
+  | @tuple _ _ vs hv _ ih =>
+      subst hv
+      intro hc
+      refine .tuple rfl ?_
+      intro w hw
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+      have hread : Read (.tuple vs) _ vs[k] :=
+        .fieldTuple rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
+      exact ih _ hw (hc.read_without_cycle hread (by simp))
+  | @adt _ _ T n cons αs τs vs hv _ ih =>
+      subst hv
+      intro hc
+      refine .adt rfl ?_
+      intro w hw
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+      have hread : Read (.adt T n cons αs τs vs) _ vs[k] :=
+        .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
+      exact ih _ hw (hc.read_without_cycle hread (by simp))
+  | mutBorrow hv => intro _; exact .mutBorrow hv
+  | @deadMutBorrow _ _ α τ_p τ_c ov hv _ ih =>
+      subst hv
+      intro hc
+      cases ov with
+      | none => exact .deadMutBorrowNone rfl
+      | some w =>
+          have hread : Read (.deadMutBorrow α τ_p τ_c (some w)) _ w :=
+            .deadMutBorrow rfl rfl (.base rfl rfl)
+          exact .deadMutBorrowSome rfl (ih w rfl (hc.read_without_cycle hread (by simp)))
+  | cyclicMutBorrow hv => intro _; exact .cyclicMutBorrow hv
+  | shrBorrow hv => intro _; exact .shrBorrow hv
+  | @deadShrBorrow _ _ α τ ov hv _ ih =>
+      subst hv
+      intro hc
+      cases ov with
+      | none => exact .deadShrBorrowNone rfl
+      | some w =>
+          have hread : Read (.deadShrBorrow α τ (some w)) _ w :=
+            .deadShrBorrow rfl rfl (.base rfl rfl)
+          exact .deadShrBorrowSome rfl (ih w rfl (hc.read_without_cycle hread (by simp)))
+  | resBorrow hv => intro _; exact .resBorrow hv
+  | @activatedResBorrow _ _ v_b α β τ_p τ_f hv _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.activatedResBorrow α τ_p β τ_f v_b) _ v_b :=
+        .activatedResBorrow rfl rfl (.base rfl rfl)
+      exact .activatedResBorrow rfl (ih (hc.read_without_cycle hread (by simp)))
+  | cyclicResBorrow hv => intro _; exact .cyclicResBorrow hv
+  | @activatedResLoan _ _ v_l α β τ_p τ_c τ_f hv _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.activatedResLoan α τ_p τ_c β τ_f v_l) _ v_l :=
+        .activatedResLoan rfl rfl (.base rfl rfl)
+      exact .activatedResLoan rfl (ih (hc.read_without_cycle hread (by simp)))
+  | box hv => intro _; exact .box hv
+  | @bot _ _ ov τ hv _ ih =>
+      subst hv
+      intro hc
+      cases ov with
+      | none => exact .botNone rfl
+      | some w =>
+          have hread : Read (.bot (some w) τ) _ w := .bot rfl rfl (.base rfl rfl)
+          exact .botSome rfl (ih w rfl (hc.read_without_cycle hread (by simp)))
+  | @fakeMutLoan _ _ v_inner α hv _ _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.fakeMutLoan α v_inner) _ v_inner :=
+        .fakeMutLoan rfl rfl (.base rfl rfl)
+      exact .fakeMutLoan rfl (ih (hc.read_without_cycle hread (by simp)))
+  | cyclicMutLoan hv =>
+      subst hv
+      intro hc
+      obtain ⟨Q, β, τ_p, τ_c, v_c, hread, hpre⟩ := hc.1 (Read.base rfl rfl)
+      have hlen := hpre.length_le
+      simp at hlen
+  | @shrLoan _ _ v_inner vis ℓ α hv _ hno _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.shrLoan vis ℓ α v_inner) _ v_inner :=
+        .shrLoan rfl rfl (.base rfl rfl)
+      exact .shrLoan rfl hno (ih (hc.read_without_cycle hread (by simp)))
+  | @ifThenElse _ _ v_inner s b τ hv _ ih =>
+      subst hv
+      intro hc
+      have hread : Read (.ifThenElse s b v_inner τ) _ v_inner :=
+        .ifThenElse rfl rfl (.base rfl rfl)
+      exact .ifThenElse rfl (ih (hc.read_without_cycle hread (by simp)))
+
+/-- Evaluating a move only succeeds on a moveable value. -/
+theorem EvalOp.moveable_of_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    (h : EvalOp D Δ Γ Ω (.move p) v Ω') : Moveable D Δ Ω v := by
+  cases h with
+  | move _ _ hmv _ _ => exact hmv
+  | copy hop => cases hop
+  | lit hop => cases hop
+  | literalValue hop => cases hop
+  | tuple hop => cases hop
+  | cons hop => cases hop
+
+/-- At a function return, every binding of the callee frame can be overwritten
+    just before the output is moved out: the output binding holds the moved
+    value (moveable), and every other binding is unchanged by the move, so it
+    is forgettable after the move and, being well formed and live, overwritable. -/
+theorem Env.SimInvariant.curFrame_overwritable_of_move
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {out w : Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlook : Ω.lookup i = some out)
+    (hmv : Moveable D Δ Ω out)
+    (hd : ∀ bv ∈ (Ω.update i w).curFrame.bindings, Forgettable D Δ Γ ∅ false bv.2) :
+    ∀ bv ∈ Ω.curFrame.bindings, Overwritable Ω bv.2 := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hclosed : Ω.ClosedCycles := by
+    have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
+    rwa [Env.consAnonList_nil] at hc
+  intro bv hbv
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hbv
+  have hgetk : Ω.bindings[k]? = some Ω.curFrame.bindings[k] := by
+    rw [← Env.curFrame_bindings_getElem? hk, List.getElem?_eq_getElem hk]
+  have hlookk : Ω.lookup k = some Ω.curFrame.bindings[k].2 := by
+    simp [Env.lookup, hgetk]
+  by_cases hki : k = i
+  · subst hki
+    have he := Option.some.inj (hlookk.symm.trans hlook)
+    rw [he]
+    exact hmv.overwritable_of_closedCycles (hclosed.root hlook)
+  · have hmem : Ω.curFrame.bindings[k] ∈ (Ω.update i w).curFrame.bindings := by
+      cases hget : Ω.curFrame.bindings[i]? with
+      | none =>
+          rw [Env.curFrame_bindings_update_of_none Ω i w hget]
+          exact List.getElem_mem hk
+      | some p =>
+          rw [Env.curFrame_bindings_update Ω i w (b := p.1) (w := p.2) hget]
+          have hk' : k < (Ω.curFrame.bindings.set i (p.1, w)).length := by simpa using hk
+          have hset : (Ω.curFrame.bindings.set i (p.1, w))[k] = Ω.curFrame.bindings[k] :=
+            List.getElem_set_ne (Ne.symm hki) hk'
+          rw [← hset]
+          exact List.getElem_mem hk'
+    have hread : EnvRead Ω ⟨k, []⟩ Ω.curFrame.bindings[k].2 := .base hlookk (.base rfl rfl)
+    exact (hd _ hmem).overwritable_of_wellFormed hwf
+      (hwf.bindingsWf _ (List.mem_of_getElem? hgetk)) (hwf.allLive_read hread)
+      (hclosed.root hlookk) hread
+
 end BorrowCheck.LLBCA
 
 end

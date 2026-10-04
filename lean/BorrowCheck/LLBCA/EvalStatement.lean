@@ -269,8 +269,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
       of `@out`. It may first be widened in place to a moveable view.
-      Every remaining binding of the
-      callee frame must then be forgettable, the frame is popped,
+      Before the move, every binding of the callee frame (including `@out`)
+      must be overwritable, as in LLBC. After the move, every remaining binding
+      of the callee frame must be forgettable, the frame is popped,
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
@@ -312,6 +313,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
       Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
+      (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →

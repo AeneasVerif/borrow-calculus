@@ -428,7 +428,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

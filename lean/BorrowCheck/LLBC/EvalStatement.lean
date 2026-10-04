@@ -156,6 +156,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D Ω f αs τs ops b Ω_e →
       EvalBlock D Ω_e n' b (.state .«return» Ω₁) →
+      (∀ bv ∈ Ω₁.curFrame.bindings, Overwritable Ω₁ bv.2) →
       EvalOp D Ω₁ (.move BC.outPlace) v_out Ω₂ →
       Ω₃ = Ω₂.popFrame →
       Place Ω₃ p .mut v_dest π →

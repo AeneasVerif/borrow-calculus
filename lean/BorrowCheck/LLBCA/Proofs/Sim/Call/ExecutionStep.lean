@@ -366,7 +366,7 @@ theorem call_realization_step
                   exact callee_moveable_subst hσty hmove hmove_s
                 obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
                   hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
-                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r⟩ :=
+                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
                   widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_raw
                     hvalid_out hmove_out
                 have hbottoms_raw : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
@@ -377,6 +377,9 @@ theorem call_realization_step
                 obtain ⟨hd_r, hi_pop, hpop_image, hpop_values, hpop_scope⟩ :=
                   return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
                     hmove_out_rt hi_r hbottoms_raw hget_out himage_r
+                have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
+                  hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
+                    (by rw [← hΩ_r]; exact hd_r)
                 have hle_b : Γ_b.Le Γ.freeze := by
                   rw [hcontext_b]
                   have hlift := liftContext_le hσlft hfresh
@@ -415,7 +418,7 @@ theorem call_realization_step
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
-                    hle_b hplace_out hwiden_out hwrite_out hmove_out_rt hd_r rfl
+                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ?_, ?_⟩
                 · refine ⟨hi_final, id, Function.injective_id, ?_⟩
@@ -686,7 +689,7 @@ theorem call_frozen_induction_step
                 have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out
                 obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
                   hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
-                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r⟩ :=
+                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
                   widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_desired
                     hvalid_desired hmove_desired
                 have hreturned : v_out.toBCWithSymbols ν = τ_out := by
@@ -700,6 +703,9 @@ theorem call_frozen_induction_step
                 obtain ⟨hd_r, hi_pop, hpop_image, hpop_values, hpop_scope⟩ :=
                   return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
                     hmove_out_rt hi_r hbottoms_raw hget_out himage_r
+                have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
+                  hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
+                    (by rw [← hΩ_r]; exact hd_r)
                 have hle_b : Γ_b.Le Γ.freeze := by
                   rw [hcontext_b]
                   have hlift := liftContext_le hσlft hfresh
@@ -741,7 +747,7 @@ theorem call_frozen_induction_step
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
-                    hle_b hplace_out hwiden_out hwrite_out hmove_out_rt hd_r rfl
+                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ⟨hi_final, ν, hinj, hmember⟩,
                   ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ?_, hv_final⟩

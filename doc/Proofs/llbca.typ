@@ -4465,6 +4465,8 @@ $
         quad #jsubv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
         quad #jwrite($Omega'_1$, $pi_o$, $v_"out"$, $Omega'_2$)$,
+      $forall (#ebinding($b$, $v$)) in #ebindings($#ecurframe($Omega'_2$)$),
+        thin #poverwritable($Omega'_2$, $v$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma'$, $Omega'_2$, $#emove($#xout$)$,
         $v_"out"$, $Omega'_3$)$,
       $forall (#ebinding($b$, $v$)) in #ebindings($#ecurframe($Omega'_3$)$),

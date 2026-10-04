@@ -81,7 +81,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
+      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -99,6 +99,13 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
     simp only [BC.Operand.subst] at hmove_l
+    have hframe_l : ∀ bv ∈ Ω_p_l.curFrame.bindings, LLBC.Overwritable Ω_p_l bv.2 := by
+      intro bv hbv
+      have hrel := hEnv_p.curFrame.bindings
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hbv
+      obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hrel
+      exact (hoverFrame _ (List.getElem_mem (hlen ▸ hk))).toLLBC hEnv_p
+        (hget k (hlen ▸ hk) hk).2
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
@@ -120,7 +127,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst ho
     refine ⟨.state .unit (Ω_f_l.pushAnon w_dest), ?_,
       .state rfl rfl (hEnv_f.pushAnon hDest), hsDest.store hpDest hcDest hwDest⟩
-    exact .callBodyReturn rfl hn hinit_l hbody_p hmove_l rfl hp_l
+    exact .callBodyReturn rfl hn hinit_l hbody_p hframe_l hmove_l rfl hp_l
       hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
     intros

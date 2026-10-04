@@ -63,6 +63,9 @@ Anonymous bindings retain overwritten values.
 All field indices are zero-based and must be in bounds.
 Notation $b |-> v, Omega$ is an abbreviation for
 $(b |-> v) :: Omega$.
+$#ebindings($Omega$)$ is the list of the bindings $(b |-> v)$ of $Omega$, with
+the frame markers removed, and $#ecurframe($Omega$)$ is the current frame: the
+prefix of $Omega$ up to (excluding) its first frame marker.
 
 Places, operands, rvalues, statements, blocks and declarations reuse the BC
 syntax: we preserve type arguments as layout information. We also preserve
@@ -570,7 +573,7 @@ $
       not (#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$))
 $
 
-== Overwritable values
+== Overwritable values <sec-llbc-overwritable>
 
 We introduce the predicate $#poverwritable($Omega$, $v$)$, which states that
 we can overwrite a value $v$. In practice, we check that the value does not
@@ -1290,6 +1293,11 @@ $
   caption: [LLBC function call initialization],
 )
 
+Before moving the result out of #xout and popping the callee frame,
+Eval-Call-Body-Return checks that every value bound in the current frame
+(including #xout) is overwritable (@sec-llbc-overwritable): it has no outer
+loans that are still borrowed.
+
 #figure(
   grid(
     columns: 1,
@@ -1304,8 +1312,10 @@ $
     $ #nrule(
       name: [Eval-Call-Body-Return],
       $#jcallinit($Omega$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
-      $#jvblock($Omega_e$, $n$, $b$, $#vstate($#rreturn$, $Omega_1$)$)
-        quad #jveval($Omega_1$, $#emove($#xout$)$, $v_"out"$, $Omega_2$)$,
+      $#jvblock($Omega_e$, $n$, $b$, $#vstate($#rreturn$, $Omega_1$)$)$,
+      $forall (#ebinding($b'$, $v$)) in #ebindings($#ecurframe($Omega_1$)$),
+        thin #poverwritable($Omega_1$, $v$)$,
+      $#jveval($Omega_1$, $#emove($#xout$)$, $v_"out"$, $Omega_2$)$,
       $Omega_3 = #epopframe($Omega_2$)
         quad #jplace($Omega_3$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
       $#poverwritable($(\_ |-> v_"out", Omega_3)$, $v_"dest"$)
