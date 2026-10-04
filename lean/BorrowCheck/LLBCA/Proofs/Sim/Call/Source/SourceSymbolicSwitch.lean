@@ -218,7 +218,10 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case mutBorrow =>
     intro α p c ihp ihc hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expand, instantiateValueWithSymbols, ihc hw.2.2]
+    cases α with
+    | none => simp only [BC.Value.expand, instantiateValueWithSymbols, Option.map_none]
+    | some α =>
+        simp only [BC.Value.expand, instantiateValueWithSymbols, Option.map_some, ihc hw.2.2]
   case shrBorrow | shrLoan =>
     intro α v ih hw
     simp only [BC.Value.WellFormed] at hw

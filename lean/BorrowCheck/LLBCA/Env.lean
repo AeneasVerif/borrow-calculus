@@ -394,8 +394,9 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
 /-- `expand(s, b, v)`: apply BC's `expand` to the types which appear at a current
     position of the BC image of `v` (and to the initial views of shared borrows), and
     turn the visible Boolean literals annotated with `s` into transparent literals
-    whose annotation is hidden. Hidden values (absent from the BC image) and fake
-    mutable loans (whose content appears in a future type in BC) are not traversed. -/
+    whose annotation is hidden. Hidden values (absent from the BC image), fake mutable
+    loans (whose content appears in a future type in BC) and values whose BC image is
+    an ended mutable borrow are not traversed. -/
 @[typst "pexpand" [true, true, true] false]
 def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .lit (some (s', true)) l =>
@@ -407,12 +408,16 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .mutLoan true ℓ α₀ α τ_f τs => .mutLoan true ℓ α₀ α τ_f τs
   | .mutLoan false ℓ α₀ α τ_f τs =>
       .mutLoan false ℓ α₀ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p (expand s b v)
-  | .deadMutBorrow α τ_p τ_c v => .deadMutBorrow α τ_p (τ_c.expand s b) v
+  | .mutBorrow ℓ α₀ none τ_p v => .mutBorrow ℓ α₀ none τ_p v
+  | .mutBorrow ℓ α₀ (some α) τ_p v => .mutBorrow ℓ α₀ (some α) τ_p (expand s b v)
+  | .deadMutBorrow none τ_p τ_c v => .deadMutBorrow none τ_p τ_c v
+  | .deadMutBorrow (some α) τ_p τ_c v => .deadMutBorrow (some α) τ_p (τ_c.expand s b) v
   | .cyclicMutLoan true ℓ α τ_f τs => .cyclicMutLoan true ℓ α τ_f τs
   | .cyclicMutLoan false ℓ α τ_f τs =>
       .cyclicMutLoan false ℓ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .cyclicMutBorrow ℓ α τ_p τ_c v => .cyclicMutBorrow ℓ α τ_p (τ_c.expand s b) v
+  | .cyclicMutBorrow ℓ none τ_p τ_c v => .cyclicMutBorrow ℓ none τ_p τ_c v
+  | .cyclicMutBorrow ℓ (some α) τ_p τ_c v =>
+      .cyclicMutBorrow ℓ (some α) τ_p (τ_c.expand s b) v
   | .virtualMutLoan α₀ α v τ_f τs => .virtualMutLoan α₀ α v τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expand s b v)
@@ -420,11 +425,14 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
       .shrBorrow ℓ P α₀ (τ₀.expand s b) α (τ.expand s b)
   | .deadShrBorrow α τ v => .deadShrBorrow α (τ.expand s b) v
   | .resBorrow true ℓ α₀ α τ_p τs β₀ β τ_f => .resBorrow true ℓ α₀ α τ_p τs β₀ β τ_f
-  | .resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f =>
-      .resBorrow false ℓ α₀ α (τ_p.expand s b) (τs.map (BC.Value.expand s b)) β₀ β τ_f
+  | .resBorrow false ℓ α₀ α τ_p τs β₀ none τ_f => .resBorrow false ℓ α₀ α τ_p τs β₀ none τ_f
+  | .resBorrow false ℓ α₀ α τ_p τs β₀ (some β) τ_f =>
+      .resBorrow false ℓ α₀ α (τ_p.expand s b) (τs.map (BC.Value.expand s b)) β₀ (some β)
+        τ_f
   | .activatedResBorrow α τ_p β τ_f v => .activatedResBorrow α τ_p β τ_f v
-  | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
-      .cyclicResBorrow ℓ β₀ β τ_f (τ_p.expand s b) (τs.map (BC.Value.expand s b))
+  | .cyclicResBorrow ℓ β₀ none τ_f τ_p τs => .cyclicResBorrow ℓ β₀ none τ_f τ_p τs
+  | .cyclicResBorrow ℓ β₀ (some β) τ_f τ_p τs =>
+      .cyclicResBorrow ℓ β₀ (some β) τ_f (τ_p.expand s b) (τs.map (BC.Value.expand s b))
   | .resLoan true ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       .resLoan true ℓ α₀ α τ_p (expand s b v) vis β₀ β τ_f τs
   | .resLoan false ℓ α₀ α τ_p v true β₀ β τ_f τs =>

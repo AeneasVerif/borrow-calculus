@@ -58,7 +58,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case switchSymbolic =>
     intros
     rename_i hs hbc hp hbody ih
-    exact CodeStatementCases.switchSymbolic_case hs hbc hp ih
+    exact CodeStatementCases.switchSymbolic_case hs hp ih
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih

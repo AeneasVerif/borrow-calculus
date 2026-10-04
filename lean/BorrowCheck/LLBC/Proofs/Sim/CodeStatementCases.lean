@@ -4,6 +4,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.StatementCases
 public import BorrowCheck.LLBC.Proofs.Sim.CodeRvalues
 public import BorrowCheck.LLBC.Proofs.Sim.Program
 public import BorrowCheck.LLBC.Proofs.Sim.SymbolicExpansion
+public import BorrowCheck.LLBC.Proofs.Sim.ExpandTransfer
 
 @[expose] public section
 
@@ -205,33 +206,21 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal} {b : BC.Bl
       obtain ⟨br₀, hbr₀, he⟩ := List.mem_map.mp hmem
       exact he ▸ hn br₀ hbr₀
 
-/-- **Symbolic expansion preserves the LLBC execution state and conversion.**
-
-    TODO(symbolic-switch-expand-llbc): not proved (missing proof work, no
-    counterexample known). Since expansion only replaces Boolean symbolic values
-    by Boolean singletons and hides tags, it keeps every layout, so every
-    `Compat`/`CompatType` obligation of `Env.WeakWellFormed` and of `ToLLBC`
-    should transfer through `Compat ((v.expand s c).toBC) v.toBC`, every
-    path-based field through `EnvRead.of_expand`/`EnvRead.expand`, and
-    `ClosedCycles` through `Env.ClosedCycles.expand`; the LLBC image of a value
-    does not depend on symbolic tags. What is missing is the per-constructor
-    transport of `Value.WeakWellFormed` and `ToLLBC` (layout-substituted
-    annotations included). -/
-theorem expand_transfer {p : BC.Place} {π : Path} {π_BC : BC.Path} {symbol : SymbolId}
-    {q : Option (SymbolId × Bool)} {transparent c : Bool} {Ω_l : LLBC.Env}
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic symbol .bool) π_BC)
-    (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
+/-- **Symbolic expansion preserves the LLBC execution state and conversion**:
+    it keeps every layout, path, and identifier, and the LLBC image of a value
+    does not depend on symbolic views. -/
+theorem expand_transfer {symbol : SymbolId} {c : Bool} {Ω_l : LLBC.Env}
     (hs : ExecutionState D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
-    ExecutionState D Δ Γ (Ω.expand symbol c) ∧ EnvToLLBC D Δ (Ω.expand symbol c) Ω_l := by
-  sorry
+    ExecutionState D Δ Γ (Ω.expand symbol c) ∧ EnvToLLBC D Δ (Ω.expand symbol c) Ω_l :=
+  ⟨⟨Expansion.env_weakWellFormed hs.1 symbol c, hs.2.expand symbol c⟩,
+    Expansion.envToLLBC hs.declsWf hs.1.bindingsWf hEnv symbol c⟩
 
 /-- The ordinary target switch observes the original store: expansion and the
     simplification of the conditionals do not change the LLBC image. -/
-theorem switchSymbolic_case {p : BC.Place} {π : Path} {π_BC : BC.Path} {symbol : SymbolId}
+theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     {q : Option (SymbolId × Bool)} {transparent c : Bool}
     {b_true b_false : BC.Block}
     (he : s = .switch p [(.bool true, b_true), (.bool false, b_false)] none)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.symbolic symbol .bool) π_BC)
     (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
     (ih : BlockCodeSimulation D Δ Γ ((Ω.expand symbol c).simpIfs symbol c) n
       (if c then b_true else b_false) o) :
@@ -256,7 +245,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {π_BC : BC.Path} {symbol
       branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
     simpa only [Call.substLitBranches_eq_map, List.map_map, Function.comp_def] using hbCode
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
-  obtain ⟨hs', hEnv'⟩ := expand_transfer hacc hp hs hEnv
+  obtain ⟨hs', hEnv'⟩ := expand_transfer (symbol := symbol) (c := c) hs hEnv
   have hExpanded := SymbolicExpansion.envToLLBC hs'.declsWf hs'.1.bindingsWf
     hEnv' symbol c
   have hstate : ExecutionState D Δ Γ ((Ω.expand symbol c).simpIfs symbol c) :=

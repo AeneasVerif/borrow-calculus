@@ -189,14 +189,15 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbols σ τ₀) (substSymbols σ τ₁)
 
 /-- `expand(s, b, τ)`: replace the Boolean symbolic value `s` with the singleton `b` in the
-    current types. Promised and future types, layouts and ADT type parameters are
-    unchanged. -/
+    current types. Promised and future types, layouts, ADT type parameters and
+    ended mutable borrows are unchanged. -/
 @[typst "pexpand" [true, true, true] false]
 def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (expand s b))
-  | .mutBorrow α τ_p τ_c => .mutBorrow α τ_p (expand s b τ_c)
+  | .mutBorrow none τ_p τ_c => .mutBorrow none τ_p τ_c
+  | .mutBorrow (some α) τ_p τ_c => .mutBorrow (some α) τ_p (expand s b τ_c)
   | .shrBorrow α τ => .shrBorrow α (expand s b τ)
   | .mutLoan α τ => .mutLoan α τ
   | .shrLoan α τ => .shrLoan α (expand s b τ)

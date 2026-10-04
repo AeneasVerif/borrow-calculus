@@ -30,7 +30,9 @@ theorem Value.expand_eq_self (s : SymbolId) (b : Bool) (v : Value) :
   case mutBorrow =>
     intro α p c ihp ihc hs
     simp only [Value.symbols, Finset.mem_union, not_or] at hs
-    simp only [Value.expand, ihc hs.2]
+    cases α with
+    | none => simp only [Value.expand]
+    | some α => simp only [Value.expand, ihc hs.2]
   case shrBorrow | shrLoan | box =>
     intros
     rename_i ih hs
@@ -84,8 +86,13 @@ theorem Value.symbols_expand_subset (s : SymbolId) (b : Bool) (v : Value) :
     exact foldl_symbols_map_subset _ ih
   case mutBorrow =>
     intro α p c ihp ihc
-    simp only [Value.expand, Value.symbols]
-    exact Finset.union_subset_union (Finset.Subset.refl _) ihc
+    cases α with
+    | none =>
+        simp only [Value.expand]
+        exact Finset.Subset.refl _
+    | some α =>
+        simp only [Value.expand, Value.symbols]
+        exact Finset.union_subset_union (Finset.Subset.refl _) ihc
   case shrBorrow | shrLoan | box =>
     intros
     rename_i ih
@@ -144,8 +151,13 @@ theorem Value.AllValidLifetimes.expand {Γ : LftCtx} (s : SymbolId) (b : Bool)
     exact ih h
   case mutBorrow =>
     intro α p c ihp ihc h
-    simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, ihc h.2.2⟩
+    cases α with
+    | none =>
+        simp only [Value.expand]
+        exact h
+    | some α =>
+        simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
+        exact ⟨h.1, h.2.1, ihc h.2.2⟩
   case shrBorrow | shrLoan =>
     intro α v ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
@@ -197,7 +209,9 @@ theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
     simp only [Value.expand, Value.substSymbols, ih]
   case mutBorrow =>
     intro α p c ihp ihc
-    simp only [Value.expand, Value.substSymbols, ihc]
+    cases α with
+    | none => simp only [Value.expand, Value.substSymbols]
+    | some α => simp only [Value.expand, Value.substSymbols, ihc]
   case shrBorrow | shrLoan | box =>
     intros
     rename_i ih

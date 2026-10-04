@@ -9,7 +9,7 @@
     annotated with the switched symbol holds the observed value, so the BC
     image of the expansion is the expanded BC image
     (`Env.toBCWithSymbols_expand`, Proofs/Expand.lean);
-  * `Env.SimInvariant.expand` (ExpandInvariant.lean): expansion preserves the
+  * `Env.SimInvariant.expand` (ExpandWellFormed.lean): expansion preserves the
     full invariant (its typing obligations are blocked, see there);
   * `Env.SimInvariant.simpIfs` (SimpIfsInvariant.lean) and
     `Env.toBCWithSymbols_simpIfs` (Proofs/SimpIfs.lean) for the simplification
@@ -17,7 +17,7 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 
 @[expose] public section
@@ -69,7 +69,7 @@ theorem symbolic_switch_branch_state {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   have htags : Ω.TagsAgree s c := hwf.tagsAgree_of_tag hρ
   have hguards : (Ω.expand s c).GuardsAgree s c :=
     Env.GuardsAgree.expand (hwf.guardsAgree_of_tag hρ) s c
-  refine ⟨(hinv.expand s c).simpIfs hguards, ?_, htags, hguards, ?_⟩
+  refine ⟨(hinv.expand htags).simpIfs hguards, ?_, htags, hguards, ?_⟩
   · rw [Env.toBCWithSymbols_simpIfs hinj hguards, Env.toBCWithSymbols_expand hinj htags]
   · intro Γ₀ hv
     exact Env.varPayloads_simpIfs (Env.varPayloads_expand hv)

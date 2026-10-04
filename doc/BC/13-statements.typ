@@ -278,41 +278,82 @@ which it is undefined simply do not contribute to $#kw("Out")'$.
 
 The function $#pexpand($s$, $b$, $tau$)$ replaces the symbolic value $s$ with
 $b$ in the current types. It only explores the current types: it does not dive into
-promised types, future types (i.e., mutable loans), layouts or the type parameters of ADTs:
+promised types, future types (i.e., mutable loans), layouts, the type parameters of
+ADTs or the ended mutable borrows (we lift $#kw("expand")$ and $#kw("simp_ifs")$
+to lists pointwise):
+#[
+#show math.equation: set block(breakable: true)
 $
-  #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
-    &::= #kw("if") thin s = s' and tau_"lit" in {#tbool, #ktrue, #kfalse}
-      thin #kw("then") thin b
-      thin #kw("else") thin #tsymb($s'$, $tau_"lit"$) \
-  #pexpand($s$, $b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-    &::= #tmutb($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$) \
-  #pexpand($s$, $b$, $#tmutl($alpha^?$, $tau$)$) &::= #tmutl($alpha^?$, $tau$) \
-  #pexpand($s$, $b$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
-    &::= #tresl($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $beta^?$, $tau_f$) \
+  #pexpand($s$, $b$, $tau_"lit"$) &::= tau_"lit" \
+  #pexpand($s$, $b$, $a$) &::= a \
+  #pexpand($s$, $b$, $(#ov($tau$))$) &::= (#pexpand($s$, $b$, $#ov($tau$)$)) \
+  #pexpand($s$, $b$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)
+    &::= #tmutb($alpha$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$) \
+  #pexpand($s$, $b$, $#tmutb($emptyset$, $tau_p$, $tau_c$)$)
+    &::= #tmutb($emptyset$, $tau_p$, $tau_c$) \
+  #pexpand($s$, $b$, $#tshrb($alpha^?$, $tau$)$)
+    &::= #tshrb($alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
   #pexpand($s$, $b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
     &::= #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) \
+  #pexpand($s$, $b$, $#tbox($tau$)$) &::= #tbox($#pexpand($s$, $b$, $tau$)$) \
   #pexpand($s$, $b$, $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$)
     &::= #tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) \
   #pexpand($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= #tcons($Tau$, $n$, $#ov($tau$)$,
-      $#ov($#pexpand($s$, $b$, $upsilon$)$)$) \
+      $#pexpand($s$, $b$, $#ov($upsilon$)$)$) \
+  #pexpand($s$, $b$, $#tmutl($alpha^?$, $tau$)$) &::= #tmutl($alpha^?$, $tau$) \
+  #pexpand($s$, $b$, $#tshrl($alpha^?$, $tau$)$)
+    &::= #tshrl($alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #tresl($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $beta^?$, $tau_f$) \
   #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
+    &::= #kw("if") thin s = s' and tau_"lit" in {#tbool, #ktrue, #kfalse}
+      thin #kw("then") thin b
+      thin #kw("else") thin #tsymb($s'$, $tau_"lit"$) \
+  #pexpand($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$)
+    &::= #tite($s'$, $#pexpand($s$, $b$, $tau_0$)$, $#pexpand($s$, $b$, $tau_1$)$) \
   #pexpand($s$, $b$, $Omega$) &::=
     [(x, #pexpand($s$, $b$, $tau$)) | (x, tau) in Omega].
 $
-It is homomorphic on the other types.
+]
 
 #info[$#kw("expand")$ can update a symbolic singleton type in a non-consistent manner
 (e.g., by replacing $#tsymb($s$, $#ktrue$)$ with $#kfalse$). This is fine,
 because if it happens, it simply means the code path is actually unreachable.]
 
+#info[$#kw("expand")$ doesn't dive into the current type of borrows with lifetime
+$emptyset$ because of a technical issue with cyclic mutable borrows in $"LLBC"^alpha$.]
+
 The function $#simpifs($s$, $b$, $tau$)$ simplifies the `if then else` types.
-We show the most important rules below:
+It dives into all the types but the layouts:
+#[
+#show math.equation: set block(breakable: true)
 $
-  #simpifs($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #simpifs($s$, $b$, $tau_"lit"$) &::= tau_"lit" \
+  #simpifs($s$, $b$, $a$) &::= a \
+  #simpifs($s$, $b$, $(#ov($tau$))$) &::= (#simpifs($s$, $b$, $#ov($tau$)$)) \
+  #simpifs($s$, $b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+    &::= #tmutb($alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_c$)$) \
+  #simpifs($s$, $b$, $#tshrb($alpha^?$, $tau$)$)
+    &::= #tshrb($alpha^?$, $#simpifs($s$, $b$, $tau$)$) \
+  #simpifs($s$, $b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #tresb($alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $beta^?$,
+      $#simpifs($s$, $b$, $tau_f$)$) \
+  #simpifs($s$, $b$, $#tbox($tau$)$) &::= #tbox($#simpifs($s$, $b$, $tau$)$) \
+  #simpifs($s$, $b$, $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$)
+    &::= #tadt($Tau$, $#ov($alpha^?$)$, $#simpifs($s$, $b$, $#ov($tau$)$)$) \
   #simpifs($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= #tcons($Tau$, $n$, $#ov($tau$)$,
-      $#ov($#simpifs($s$, $b$, $upsilon$)$)$) \
+      $#simpifs($s$, $b$, $#ov($upsilon$)$)$) \
+  #simpifs($s$, $b$, $#tmutl($alpha^?$, $tau$)$)
+    &::= #tmutl($alpha^?$, $#simpifs($s$, $b$, $tau$)$) \
+  #simpifs($s$, $b$, $#tshrl($alpha^?$, $tau$)$)
+    &::= #tshrl($alpha^?$, $#simpifs($s$, $b$, $tau$)$) \
+  #simpifs($s$, $b$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
+  & quad "where" tau'_x = #simpifs($s$, $b$, $tau_x$) \
+  #simpifs($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
   #simpifs($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \
   #simpifs($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \
@@ -326,6 +367,7 @@ $
   #simpifs($s$, $b$, $Omega$) &::=
     [(x, #simpifs($s$, $b$, $tau$)) | (x, tau) in Omega].
 $
+]
 
 == Block evaluation rules
 

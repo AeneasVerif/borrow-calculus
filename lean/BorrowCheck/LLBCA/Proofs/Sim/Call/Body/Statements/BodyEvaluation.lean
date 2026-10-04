@@ -189,8 +189,13 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case mutBorrow =>
     intro α p c ihp ihc hw
     simp only [BC.Value.WellFormed] at hw
-    simp only [BC.Value.expand]
-    exact .mutBorrow rfl rfl (.refl rfl) (ihc hw.2.2)
+    cases α with
+    | none =>
+        simp only [BC.Value.expand]
+        exact .refl rfl
+    | some α =>
+        simp only [BC.Value.expand]
+        exact .mutBorrow rfl rfl (.refl rfl) (ihc hw.2.2)
   case shrBorrow =>
     intro α v ih hw
     simp only [BC.Value.WellFormed] at hw
@@ -853,7 +858,9 @@ private theorem subst_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   case mutBorrow =>
       intro α p c ihp ihc hw
       simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ihc hw.2.2]
+      cases α with
+      | none => simp only [BC.Value.expand, BC.Value.subst, Option.map_none]
+      | some α => simp only [BC.Value.expand, BC.Value.subst, Option.map_some, ihc hw.2.2]
   case shrBorrow | shrLoan | box =>
       intros
       rename_i ih hw
@@ -892,6 +899,11 @@ private theorem substEnv_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 end BorrowCheck.LLBCA.Call
 
 namespace BorrowCheck.BC
+
+/-- Expansion keeps the layout of a well-formed type. -/
+theorem Value.compat_expand {D : DeclCtx} {Δ : TyVarCtx} (s : SymbolId) (b : Bool)
+    (v : Value) (hw : v.WellFormed D Δ) : Compat D (v.expand s b) v :=
+  LLBCA.Call.expand_compat s b v hw
 
 /-- **Expansion preserves well-formedness**: it keeps the layout of every type
     (`expand_compat`). -/

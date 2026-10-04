@@ -280,10 +280,15 @@ theorem Value.LayoutEquivalent.expand
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | mutBorrow hv hw hp hc ihp ihc =>
+  | @mutBorrow v w α p p' c c' hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      simp only [Value.expand]
-      exact .mutBorrow rfl rfl hp ihc
+      cases α with
+      | none =>
+          simp only [Value.expand]
+          exact .mutBorrow rfl rfl hp hc
+      | some α =>
+          simp only [Value.expand]
+          exact .mutBorrow rfl rfl hp ihc
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
       simp only [Value.expand]
@@ -464,7 +469,13 @@ theorem instantiateRenamed_expand
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
   case mutBorrow =>
     intro α p c ihp ihc
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihc]
+    cases α with
+    | none =>
+        simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+          Option.map_none]
+    | some α =>
+        simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+          Option.map_some, ihc]
   case shrBorrow | shrLoan =>
     intro α v ih
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
