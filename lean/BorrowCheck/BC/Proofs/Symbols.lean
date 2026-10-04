@@ -442,59 +442,59 @@ theorem Copy.substSymbols {Δ : TyVarCtx} {v w : Value}
       simp only [Value.substSymbols]
       exact .ifThenElse rfl rfl ih₀ ih₁
 
-theorem Value.substSymbols_simpIfs (σ : SymbolId → SymbolId)
+theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
     (hinj : Function.Injective σ) (s : SymbolId) (b : Bool) (v : Value) :
-    (v.simpIfs s b).substSymbols σ = (v.substSymbols σ).simpIfs (σ s) b := by
+    (v.expand s b).substSymbols σ = (v.substSymbols σ).expand (σ s) b := by
   apply Value.rec
     (motive_1 := fun v =>
-      (v.simpIfs s b).substSymbols σ = (v.substSymbols σ).simpIfs (σ s) b)
+      (v.expand s b).substSymbols σ = (v.substSymbols σ).expand (σ s) b)
     (motive_2 := fun vs =>
-      (vs.map (Value.simpIfs s b)).map (Value.substSymbols σ) =
-        (vs.map (Value.substSymbols σ)).map (Value.simpIfs (σ s) b))
+      (vs.map (Value.expand s b)).map (Value.substSymbols σ) =
+        (vs.map (Value.substSymbols σ)).map (Value.expand (σ s) b))
     (t := v)
-  case lit | var | bot | symbolic => intros; simp only [Value.simpIfs, Value.substSymbols]
+  case lit | var | bot | symbolic => intros; simp only [Value.expand, Value.substSymbols]
   case tuple =>
     intro vs ih
-    simp only [Value.simpIfs, Value.substSymbols, ih]
+    simp only [Value.expand, Value.substSymbols, ih]
   case mutBorrow =>
     intro α p c ihp ihc
-    simp only [Value.simpIfs, Value.substSymbols, ihp, ihc]
+    simp only [Value.expand, Value.substSymbols, ihp, ihc]
   case shrBorrow | mutLoan | shrLoan | box =>
     intros
     rename_i ih
-    simp only [Value.simpIfs, Value.substSymbols, ih]
+    simp only [Value.expand, Value.substSymbols, ih]
   case resBorrow =>
     intro α p β f ihp ihf
-    simp only [Value.simpIfs, Value.substSymbols, ihp, ihf]
+    simp only [Value.expand, Value.substSymbols, ihp, ihf]
   case resLoan =>
     intro α p c β f ihp ihc ihf
-    simp only [Value.simpIfs, Value.substSymbols, ihp, ihc, ihf]
+    simp only [Value.expand, Value.substSymbols, ihp, ihc, ihf]
   case adt =>
     intro T αs vs ih
-    simp only [Value.simpIfs, Value.substSymbols, ih]
+    simp only [Value.expand, Value.substSymbols, ih]
   case cons =>
     intro T n ts vs iht ihv
-    simp only [Value.simpIfs, Value.substSymbols, ihv]
+    simp only [Value.expand, Value.substSymbols, ihv]
   case ifThenElse =>
     intro s' τ₀ τ₁ ih₀ ih₁
     by_cases he : s = s'
     · subst s'
       cases b with
-      | false => simpa only [Value.simpIfs, Value.substSymbols, ↓reduceIte, Bool.false_eq_true] using ih₁
-      | true => simpa only [Value.simpIfs, Value.substSymbols, ↓reduceIte] using ih₀
+      | false => simpa only [Value.expand, Value.substSymbols, ↓reduceIte, Bool.false_eq_true] using ih₁
+      | true => simpa only [Value.expand, Value.substSymbols, ↓reduceIte] using ih₀
     · have hne : σ s ≠ σ s' := fun h => he (hinj h)
-      simp only [Value.simpIfs, he, hne, ↓reduceIte, Value.substSymbols, ih₀, ih₁]
+      simp only [Value.expand, he, hne, ↓reduceIte, Value.substSymbols, ih₀, ih₁]
   case nil => rfl
   case cons =>
     intro v vs ih iht
     simp only [List.map_cons, ih, iht]
 
-theorem Env.substSymbols_simpIfs (σ : SymbolId → SymbolId)
+theorem Env.substSymbols_expand (σ : SymbolId → SymbolId)
     (hinj : Function.Injective σ) (s : SymbolId) (b : Bool) (Ω : Env) :
-    (Ω.simpIfs s b).substSymbols σ = (Ω.substSymbols σ).simpIfs (σ s) b := by
+    (Ω.expand s b).substSymbols σ = (Ω.substSymbols σ).expand (σ s) b := by
   cases Ω
-  simp [Env.simpIfs, Env.substSymbols, List.map_map, Function.comp_def,
-    Value.substSymbols_simpIfs σ hinj]
+  simp [Env.expand, Env.substSymbols, List.map_map, Function.comp_def,
+    Value.substSymbols_expand σ hinj]
 
 /-- Realize every requested external name. Names already visible retain their
     existing preimage; every other requested name gets a distinct fresh

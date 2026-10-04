@@ -599,7 +599,6 @@ def estWidth (s : String) : Nat :=
     ("#pissharedloan(", "is_shared_loan"),
     ("#pisfakemutloan(", "is_fake_mutable_loan"),
     ("#pstrongendable(", "strong_endable"),
-    ("#simpifs(", "simp_ifs"),
     ("#pexpand(", "expand"),
     ("#symbof(", "symbols"),
     ("#ppolarityok(", "polarity_ok"),
@@ -631,8 +630,6 @@ def estWidth (s : String) : Nat :=
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
-#guard estWidth "#simpifs($s$, $b$, $Omega$)" =
-  estWidth "#opaque($s$, $b$, $Omega$)" + 6
 #guard estWidth "#pexpand($s$, $b$, $Omega$)" =
   estWidth "#opaque($s$, $b$, $Omega$)" + 4
 #guard estWidth "#symbof($Omega$)" = estWidth "#opaque($Omega$)" + 5

@@ -1,6 +1,5 @@
 module
 
-public import BorrowCheck.BC.Proofs.Expand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 
@@ -8,8 +7,8 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 
 namespace BorrowCheck.BC
 
-open private BorrowCheck.LLBCA.Call.simpIfs_eq_of_not_mem
-  BorrowCheck.LLBCA.Call.simpIfs_wellFormed
+open private BorrowCheck.LLBCA.Call.expand_eq_of_not_mem
+  BorrowCheck.LLBCA.Call.expand_wellFormed
   from BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 
 private theorem tyArg_layout {D : DeclCtx} (T_d : TypeDecl)
@@ -195,80 +194,6 @@ theorem Value.LayoutEquivalent.adt_right
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | cons hv hw
   | bot hv hw | ifThenElse hv hw => cases hw
 
-theorem Value.LayoutEquivalent.simpIfs
-    {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (symbol : SymbolId) (b : Bool) :
-    LayoutEquivalent D (v.simpIfs symbol b) (w.simpIfs symbol b) := by
-  induction h with
-  | refl he => exact .refl (congrArg (Value.simpIfs symbol b) he)
-  | tuple hv hw hlen hs ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
-      intro i hi
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | mutBorrow hv hw hp hc ihp ihc =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .mutBorrow rfl rfl ihp ihc
-  | shrBorrow hv hw h ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .shrBorrow rfl rfl ih
-  | mutLoan hv hw h ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .mutLoan rfl rfl ih
-  | shrLoan hv hw h ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .shrLoan rfl rfl ih
-  | resBorrow hv hw hp hf ihp ihf =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .resBorrow rfl rfl ihp ihf
-  | resLoan hv hw hp hc hf ihp ihc ihf =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .resLoan rfl rfl ihp ihc ihf
-  | box hv hw h ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .box rfl rfl ih
-  | adt hv hw hd hlen hs ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      refine .adt rfl rfl hd (by simpa only [List.length_map] using hlen) ?_
-      intro i hi
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | cons hv hw hlent ht hlen hs ih =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      refine .cons rfl rfl hlent ht (by simpa only [List.length_map] using hlen) ?_
-      intro i hi
-      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | bot hv hw hc =>
-      subst hv; subst hw
-      simp only [Value.simpIfs]
-      exact .bot rfl rfl hc
-  | @ifThenElse v w s a b' c d hv hw ha hb iha ihb =>
-      subst hv; subst hw
-      by_cases hs : symbol = s
-      · subst s
-        cases b with
-        | false => simpa only [Value.simpIfs, ↓reduceIte, Bool.false_eq_true] using ihb
-        | true => simpa only [Value.simpIfs, ↓reduceIte] using iha
-      · simp only [Value.simpIfs, hs, ↓reduceIte]
-        exact .ifThenElse rfl rfl iha ihb
-
-theorem Env.LayoutEquivalent.simpIfs
-    {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (symbol : SymbolId) (b : Bool) :
-    LayoutEquivalent D (Ω.simpIfs symbol b) (Ω'.simpIfs symbol b) := by
-  unfold LayoutEquivalent Env.simpIfs at *
-  generalize Ω.bindings = ps, Ω'.bindings = qs at *
-  induction h with
-  | nil => exact .nil
-  | cons hp hs ih => exact .cons ⟨hp.1, hp.2.simpIfs symbol b⟩ ih
-
 theorem Value.LayoutEquivalent.expand
     {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (symbol : SymbolId) (b : Bool) :
     LayoutEquivalent D (v.expand symbol b) (w.expand symbol b) := by
@@ -280,15 +205,10 @@ theorem Value.LayoutEquivalent.expand
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | @mutBorrow v w α p p' c c' hv hw hp hc ihp ihc =>
+  | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      cases α with
-      | none =>
-          simp only [Value.expand]
-          exact .mutBorrow rfl rfl hp hc
-      | some α =>
-          simp only [Value.expand]
-          exact .mutBorrow rfl rfl hp ihc
+      simp only [Value.expand]
+      exact .mutBorrow rfl rfl ihp ihc
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
       simp only [Value.expand]
@@ -296,7 +216,7 @@ theorem Value.LayoutEquivalent.expand
   | mutLoan hv hw h ih =>
       subst hv; subst hw
       simp only [Value.expand]
-      exact .mutLoan rfl rfl h
+      exact .mutLoan rfl rfl ih
   | shrLoan hv hw h ih =>
       subst hv; subst hw
       simp only [Value.expand]
@@ -304,11 +224,11 @@ theorem Value.LayoutEquivalent.expand
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
       simp only [Value.expand]
-      exact .resBorrow rfl rfl hp hf
+      exact .resBorrow rfl rfl ihp ihf
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
       simp only [Value.expand]
-      exact .resLoan rfl rfl hp ihc hf
+      exact .resLoan rfl rfl ihp ihc ihf
   | box hv hw h ih =>
       subst hv; subst hw
       simp only [Value.expand]
@@ -316,7 +236,9 @@ theorem Value.LayoutEquivalent.expand
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
       simp only [Value.expand]
-      exact .adt rfl rfl hd hlen hs
+      refine .adt rfl rfl hd (by simpa only [List.length_map] using hlen) ?_
+      intro i hi
+      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       simp only [Value.expand]
@@ -327,10 +249,15 @@ theorem Value.LayoutEquivalent.expand
       subst hv; subst hw
       simp only [Value.expand]
       exact .bot rfl rfl hc
-  | ifThenElse hv hw ha hb iha ihb =>
+  | @ifThenElse v w s a b' c d hv hw ha hb iha ihb =>
       subst hv; subst hw
-      simp only [Value.expand]
-      exact .ifThenElse rfl rfl iha ihb
+      by_cases hs : symbol = s
+      · subst s
+        cases b with
+        | false => simpa only [Value.expand, ↓reduceIte, Bool.false_eq_true] using ihb
+        | true => simpa only [Value.expand, ↓reduceIte] using iha
+      · simp only [Value.expand, hs, ↓reduceIte]
+        exact .ifThenElse rfl rfl iha ihb
 
 theorem Env.LayoutEquivalent.expand
     {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (symbol : SymbolId) (b : Bool) :
@@ -341,97 +268,18 @@ theorem Env.LayoutEquivalent.expand
   | nil => exact .nil
   | cons hp hs ih => exact .cons ⟨hp.1, hp.2.expand symbol b⟩ ih
 
-theorem Env.simpIfs_wellFormed
+theorem Env.expand_wellFormed
     {D : DeclCtx} {Δ : TyVarCtx} {Ω : Env} (hD : D.WellFormed) (symbol : SymbolId) (b : Bool)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
-    ∀ p ∈ (Ω.simpIfs symbol b).bindings, p.2.WellFormed D Δ :=
-  LLBCA.Call.simpIfs_wellFormed hD symbol b Ω hw
+    ∀ p ∈ (Ω.expand symbol b).bindings, p.2.WellFormed D Δ :=
+  LLBCA.Call.expand_wellFormed hD symbol b Ω hw
 
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA.Call
 
-open private simpIfs_eq_of_not_mem
+open private expand_eq_of_not_mem
   from BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
-
-theorem instantiateRenamed_simpIfs
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
-    (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
-    (s : SymbolId) (b : Bool) (v : BC.Value) :
-    (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).simpIfs (ρ s) b =
-      instantiateValueWithSymbols ν σ ((v.simpIfs s b).substSymbols ρ) := by
-  apply BC.Value.rec
-    (motive_1 := fun v =>
-      (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).simpIfs (ρ s) b =
-        instantiateValueWithSymbols ν σ ((v.simpIfs s b).substSymbols ρ))
-    (motive_2 := fun vs =>
-      (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
-        (BC.Value.simpIfs (ρ s) b)) =
-      (((vs.map (BC.Value.simpIfs s b)).map (BC.Value.substSymbols ρ)).map
-        (instantiateValueWithSymbols ν σ)))
-    (t := v)
-  case lit | symbolic | bot =>
-    intros
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs]
-  case var =>
-    intro a
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs]
-    exact simpIfs_eq_of_not_mem _ _ _ (havoid s a)
-  case tuple =>
-    intro vs ih
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ih]
-  case mutBorrow =>
-    intro α p c ihp ihc
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ihp, ihc]
-  case shrBorrow | mutLoan | shrLoan =>
-    intro α v ih
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ih]
-  case resBorrow =>
-    intro α p β f ihp ihf
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ihp, ihf]
-  case resLoan =>
-    intro α p c β f ihp ihc ihf
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs,
-      ihp, ihc, ihf]
-  case box =>
-    intro v ih
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ih]
-  case adt =>
-    intro T αs vs ih
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ih]
-  case cons =>
-    intro T n ts vs iht ihv
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs, ihv]
-  case ifThenElse =>
-    intro t left right ihl ihr
-    by_cases hs : s = t
-    · subst t
-      cases b with
-      | false =>
-          simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
-            BC.Value.simpIfs, ↓reduceIte, Bool.false_eq_true] using ihr
-      | true =>
-          simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
-            BC.Value.simpIfs, ↓reduceIte] using ihl
-    · have hne : ρ s ≠ ρ t := fun he => hs (hρ he)
-      simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.simpIfs,
-        hs, hne, ↓reduceIte, ihl, ihr]
-  case nil => rfl
-  case cons =>
-    intro v vs ih ihs
-    simp only [List.map_cons, ih, ihs]
-
-theorem instantiateRenamedEnv_simpIfs
-    (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
-    (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
-    (s : SymbolId) (b : Bool) (Ω : BC.Env) :
-    (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).simpIfs (ρ s) b =
-      instantiateEnvWithSymbols ν σ ((Ω.simpIfs s b).substSymbols ρ) := by
-  simp only [instantiateEnvWithSymbols, BC.Env.simpIfs, BC.Env.substSymbols, List.map_map]
-  congr 1
-  apply List.map_congr_left
-  intro p hp
-  exact congrArg (Prod.mk p.1) (instantiateRenamed_simpIfs ν ρ σ hρ havoid s b p.2)
 
 theorem instantiateRenamed_expand
     (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
@@ -449,48 +297,52 @@ theorem instantiateRenamed_expand
       (((vs.map (BC.Value.expand s b)).map (BC.Value.substSymbols ρ)).map
         (instantiateValueWithSymbols ν σ)))
     (t := v)
-  case lit | bot | mutLoan | resBorrow | adt =>
+  case lit | symbolic | bot =>
     intros
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand]
-  case symbolic =>
-    intro t τ
-    by_cases hs : s = t ∧ τ.isBool = true
-    · simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
-        hs, and_self, ↓reduceIte]
-    · have hne : ¬ (ρ s = ρ t ∧ τ.isBool = true) := fun he => hs ⟨hρ he.1, he.2⟩
-      simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
-        hs, hne, ↓reduceIte]
   case var =>
     intro a
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand]
-    exact BC.Value.expand_eq_self _ _ _ (havoid s a)
+    exact expand_eq_of_not_mem _ _ _ (havoid s a)
   case tuple =>
     intro vs ih
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
   case mutBorrow =>
     intro α p c ihp ihc
-    cases α with
-    | none =>
-        simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
-          Option.map_none]
-    | some α =>
-        simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
-          Option.map_some, ihc]
-  case shrBorrow | shrLoan =>
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihp, ihc]
+  case shrBorrow | mutLoan | shrLoan =>
     intro α v ih
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
+  case resBorrow =>
+    intro α p β f ihp ihf
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihp, ihf]
   case resLoan =>
     intro α p c β f ihp ihc ihf
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihc]
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+      ihp, ihc, ihf]
   case box =>
     intro v ih
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
+  case adt =>
+    intro T αs vs ih
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ih]
   case cons =>
     intro T n ts vs iht ihv
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihv]
   case ifThenElse =>
     intro t left right ihl ihr
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihl, ihr]
+    by_cases hs : s = t
+    · subst t
+      cases b with
+      | false =>
+          simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
+            BC.Value.expand, ↓reduceIte, Bool.false_eq_true] using ihr
+      | true =>
+          simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
+            BC.Value.expand, ↓reduceIte] using ihl
+    · have hne : ρ s ≠ ρ t := fun he => hs (hρ he)
+      simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+        hs, hne, ↓reduceIte, ihl, ihr]
   case nil => rfl
   case cons =>
     intro v vs ih ihs

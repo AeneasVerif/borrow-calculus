@@ -355,23 +355,6 @@ private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω))
               cases h
               exact ⟨.continue (n + 1), rfl⟩
 
-theorem scope_simpIfs (s : SymbolId) (b : Bool) (Ω : Env) :
-    envScope (Ω.simpIfs s b) = envScope Ω := by
-  cases Ω with
-  | mk es =>
-      induction es with
-      | nil => rfl
-      | cons e es ih =>
-          cases e with
-          | frame =>
-              simpa [envScope, Env.simpIfs, elementScope] using
-                congrArg (none :: ·) ih
-          | binding binder v =>
-              change envScope ⟨.binding binder (v.simpIfs s b) ::
-                ((⟨es⟩ : Env).simpIfs s b).elems⟩ = _
-              rw [scope_cons_binding, scope_cons_binding]
-              exact congrArg ((binderScope binder).toList ++ ·) ih
-
 theorem scope_expand (s : SymbolId) (b : Bool) (Ω : Env) :
     envScope (Ω.expand s b) = envScope Ω := by
   cases Ω with
@@ -380,18 +363,14 @@ theorem scope_expand (s : SymbolId) (b : Bool) (Ω : Env) :
       | nil => rfl
       | cons e es ih =>
           cases e with
-          | frame => rfl
+          | frame =>
+              simpa [envScope, Env.expand, elementScope] using
+                congrArg (none :: ·) ih
           | binding binder v =>
-              cases binder with
-              | named x =>
-                  change envScope ⟨.binding (.named x) (v.expand s b) ::
-                    EnvElem.expandCurrent s b es⟩ = _
-                  rw [scope_cons_binding, scope_cons_binding]
-                  exact congrArg ((binderScope (.named x)).toList ++ ·) ih
-              | anon =>
-                  change envScope ⟨.binding .anon v :: EnvElem.expandCurrent s b es⟩ = _
-                  rw [scope_cons_binding, scope_cons_binding]
-                  exact congrArg ((binderScope .anon).toList ++ ·) ih
+              change envScope ⟨.binding binder (v.expand s b) ::
+                ((⟨es⟩ : Env).expand s b).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope binder).toList ++ ·) ih
 
 mutual
 
@@ -434,11 +413,9 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
   | switchSymbolic hs hbc hp heval =>
       split at heval
       case isTrue hc =>
-          exact (scope_block heval hout).trans
-            ((scope_simpIfs _ _ _).trans (scope_expand _ _ _))
+          exact (scope_block heval hout).trans (scope_expand _ _ _)
       case isFalse hc =>
-          exact (scope_block heval hout).trans
-            ((scope_simpIfs _ _ _).trans (scope_expand _ _ _))
+          exact (scope_block heval hout).trans (scope_expand _ _ _)
   | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout

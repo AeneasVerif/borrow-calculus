@@ -40,17 +40,6 @@ def Literal.Val.ty : Literal.Val → Literal.Ty
   | .u32 _ => .u32
   | .i32 _ => .i32
 
-/-- Whether a literal value is a Boolean. -/
-def Literal.Val.isBool : Literal.Val → Bool
-  | .bool _ => true
-  | _ => false
-
-/-- Whether a literal type is `bool` or a Boolean singleton. -/
-def Literal.Ty.isBool : Literal.Ty → Bool
-  | .bool => true
-  | .val lit => lit.isBool
-  | _ => false
-
 /-- BC values/types -/
 inductive Value where
   | lit : Literal.Ty → Value
@@ -188,52 +177,30 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .symbolic s τ => .symbolic (σ s) τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbols σ τ₀) (substSymbols σ τ₁)
 
-/-- `expand(s, b, τ)`: replace the Boolean symbolic value `s` with the singleton `b` in the
-    current types. Promised and future types, layouts, ADT type parameters and
-    ended mutable borrows are unchanged. -/
+/-- `expand(s, b, τ)`: simplify the conditional types on `s`; symbolic literals and
+    layouts are unchanged. -/
 @[typst "pexpand" [true, true, true] false]
 def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .lit τ => .lit τ
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (expand s b))
-  | .mutBorrow none τ_p τ_c => .mutBorrow none τ_p τ_c
-  | .mutBorrow (some α) τ_p τ_c => .mutBorrow (some α) τ_p (expand s b τ_c)
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (expand s b τ_p) (expand s b τ_c)
   | .shrBorrow α τ => .shrBorrow α (expand s b τ)
-  | .mutLoan α τ => .mutLoan α τ
+  | .mutLoan α τ => .mutLoan α (expand s b τ)
   | .shrLoan α τ => .shrLoan α (expand s b τ)
-  | .resBorrow α τ_p β τ_f => .resBorrow α τ_p β τ_f
-  | .resLoan α τ_p τ_c β τ_f => .resLoan α τ_p (expand s b τ_c) β τ_f
-  | .box τ => .box (expand s b τ)
-  | .adt T αs τs => .adt T αs τs
-  | .cons T n τs υs => .cons T n τs (υs.map (expand s b))
-  | .bot τ => .bot τ
-  | .symbolic s' τ =>
-      if s = s' ∧ τ.isBool then .lit (.val (.bool b)) else .symbolic s' τ
-  | .ifThenElse s' τ₀ τ₁ => .ifThenElse s' (expand s b τ₀) (expand s b τ₁)
-
-/-- Simplify conditional guards; symbolic literals and layouts are unchanged. -/
-@[typst "simpifs" [true, true, true] false]
-def Value.simpIfs (s : SymbolId) (b : Bool) : Value → Value
-  | .lit τ => .lit τ
-  | .var a => .var a
-  | .tuple τs => .tuple (τs.map (simpIfs s b))
-  | .mutBorrow α τ_p τ_c => .mutBorrow α (simpIfs s b τ_p) (simpIfs s b τ_c)
-  | .shrBorrow α τ => .shrBorrow α (simpIfs s b τ)
-  | .mutLoan α τ => .mutLoan α (simpIfs s b τ)
-  | .shrLoan α τ => .shrLoan α (simpIfs s b τ)
-  | .resBorrow α τ_p β τ_f => .resBorrow α (simpIfs s b τ_p) β (simpIfs s b τ_f)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (expand s b τ_p) β (expand s b τ_f)
   | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan α (simpIfs s b τ_p) (simpIfs s b τ_c) β (simpIfs s b τ_f)
-  | .box τ => .box (simpIfs s b τ)
-  | .adt T αs τs => .adt T αs (τs.map (simpIfs s b))
-  | .cons T n τs υs => .cons T n τs (υs.map (simpIfs s b))
+      .resLoan α (expand s b τ_p) (expand s b τ_c) β (expand s b τ_f)
+  | .box τ => .box (expand s b τ)
+  | .adt T αs τs => .adt T αs (τs.map (expand s b))
+  | .cons T n τs υs => .cons T n τs (υs.map (expand s b))
   | .bot τ => .bot τ
   | .symbolic s' τ => .symbolic s' τ
   | .ifThenElse s' τ₀ τ₁ =>
       if s = s' then
-        if b then simpIfs s b τ₀ else simpIfs s b τ₁
+        if b then expand s b τ₀ else expand s b τ₁
       else
-        .ifThenElse s' (simpIfs s b τ₀) (simpIfs s b τ₁)
+        .ifThenElse s' (expand s b τ₀) (expand s b τ₁)
 
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
@@ -266,10 +233,6 @@ def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
 @[typst "pexpand" [true, true, true] false]
 def Env.expand (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
   ⟨Ω.bindings.map fun (x, τ) => (x, τ.expand s b)⟩
-
-@[typst "simpifs" [true, true, true] false]
-def Env.simpIfs (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
-  ⟨Ω.bindings.map fun (x, τ) => (x, τ.simpIfs s b)⟩
 
 @[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=

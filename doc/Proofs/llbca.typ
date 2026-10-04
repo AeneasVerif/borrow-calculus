@@ -4164,153 +4164,64 @@ optional values, and environments.
 
 = Statement evaluation <sec-llbca-statements>
 
-For symbolic switching, $#pexpand($s$, $b$, $v$)$ traverses the values which
-appear in the BC image, and applies BC's $#kw("expand")$ to the types which
-appear at a current position in the BC image of the value (for instance
-the current views of the shared borrows, or the future types of the invisible
-loans) and to the initial views of the shared borrows.
-It turns the visible boolean literals annotated with $s$ into transparent
-literals whose annotation is hidden. It does not dive into the hidden values
-(e.g., the content of the virtual mutable loans, of the bottoms or of the dead
-borrows), into the fake mutable loans (their content appears in a future type
-in BC), nor into the values whose BC image is an ended mutable borrow
-$#tmutb($emptyset$, $tau_p$, $tau_c$)$.
-It is defined as follows (on BC types, $#kw("expand")$ is BC's $#kw("expand")$; we lift
-$#kw("expand")$ pointwise to lists and optional values; $alpha$, $beta$ are
-concrete lifetimes and $tau_s$ are lists of types):
+For symbolic switching, $#pexpand($s$, $b$, $v$)$ traverses all the concrete values,
+including the hidden ones, and applies BC's $#kw("expand")$ to every type which
+is not used for layout information. It is defined as follows (on BC types,
+$#kw("expand")$ is BC's $#kw("expand")$; we lift $#kw("expand")$ pointwise to
+lists and optional values):
 #[
 #show math.equation: set block(breakable: true)
 $
-  & #pexpand($s$, $b$, $#avliteral($#kw("transparent")$, $l i t$, symbol: $(s', #lltrue)$)$) ::= \
-  & quad #kw("if") thin s = s' and l i t in {#lltrue, #llfalse}
-    thin #kw("then") thin #avliteral($#lltrue$, $l i t$, symbol: $(s', #llfalse)$) \
-  & quad #kw("else") thin #avliteral($#kw("transparent")$, $l i t$, symbol: $(s', #lltrue)$) \
-  & #pexpand($s$, $b$, $#avlit($(s', #llfalse)^?$, $v_"lit"$)$) ::= #avlit($(s', #llfalse)^?$, $v_"lit"$) \
-  & #pexpand($s$, $b$, $#avvar($a$, $v$)$) ::= #avvar($a$, $v$) \
+  & #pexpand($s$, $b$, $#avlit($(s', #kw("vis"))^?$, $v_"lit"$)$) ::= \
+  & quad #avlit($(s', #kw("vis"))^?$, $v_"lit"$) \
+  & #pexpand($s$, $b$, $#avvar($a$, $v$)$) ::= #avvar($a$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $(#ov($v$))$) ::= (#pexpand($s$, $b$, $#ov($v$)$)) \
-  & #pexpand($s$, $b$, $#avml($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avml($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avml($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avml($#llfalse$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
-  & #pexpand($s$, $b$, $#avmb($ell$, $alpha_0$, $emptyset$, $tau_p$, $v$)$) ::= \
-  & quad #avmb($ell$, $alpha_0$, $emptyset$, $tau_p$, $v$) \
-  & #pexpand($s$, $b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_p$, $v$)$) ::= \
-  & quad #avmb($ell$, $alpha_0$, $alpha$, $tau_p$, $#pexpand($s$, $b$, $v$)$) \
-  & #pexpand($s$, $b$, $#avdmb($emptyset$, $tau_p$, $tau_c$, $v^?$)$) ::= \
-  & quad #avdmb($emptyset$, $tau_p$, $tau_c$, $v^?$) \
-  & #pexpand($s$, $b$, $#avdmb($alpha$, $tau_p$, $tau_c$, $v^?$)$) ::= \
-  & quad #avdmb($alpha$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $v^?$) \
-  & #pexpand($s$, $b$, $#avcml($#lltrue$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avcml($#lltrue$, $ell$, $alpha^?$, $tau_f$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avcml($#llfalse$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avcml($#llfalse$, $ell$, $alpha^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
-  & #pexpand($s$, $b$, $#avcmb($ell$, $emptyset$, $tau_p$, $tau_c$, $v$)$) ::= \
-  & quad #avcmb($ell$, $emptyset$, $tau_p$, $tau_c$, $v$) \
-  & #pexpand($s$, $b$, $#avcmb($ell$, $alpha$, $tau_p$, $tau_c$, $v$)$) ::= \
-  & quad #avcmb($ell$, $alpha$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $v$) \
+  & #pexpand($s$, $b$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) ::= \
+  & quad #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & #pexpand($s$, $b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$) ::= \
+  & quad #avmb($ell$, $alpha_0$, $alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $v$)$) \
+  & #pexpand($s$, $b$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) ::= \
+  & quad #avdmb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_c$)$, $#pexpand($s$, $b$, $v^?$)$) \
+  & #pexpand($s$, $b$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) ::= \
+  & quad #avcml($#kw("vis")$, $ell$, $alpha^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & #pexpand($s$, $b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$)$) ::= \
+  & quad #avcmb($ell$, $alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_c$)$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avfml($alpha^?$, $v$)$) ::= #avfml($alpha^?$, $v$) \
+  & quad #avvml($alpha_0$, $alpha$, $#pexpand($s$, $b$, $v$)$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & #pexpand($s$, $b$, $#avfml($alpha^?$, $v$)$) ::= #avfml($alpha^?$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) ::= \
   & quad #avsl($#kw("vis")$, $ell$, $alpha^?$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avsb($ell$, $p$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) ::= \
   & quad #avsb($ell$, $p$, $alpha_0$, $#pexpand($s$, $b$, $tau_0$)$, $alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
   & #pexpand($s$, $b$, $#avdsb($alpha^?$, $tau$, $v^?$)$) ::= \
-  & quad #avdsb($alpha^?$, $#pexpand($s$, $b$, $tau$)$, $v^?$) \
-  & #pexpand($s$, $b$, $#avrb($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_f$)$) ::= \
-  & quad #avrb($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_f$) \
-  & #pexpand($s$, $b$, $#avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $emptyset$, $tau_f$)$) ::= \
-  & quad #avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $emptyset$, $tau_f$) \
-  & #pexpand($s$, $b$, $#avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta$, $tau_f$)$) ::= \
-  & quad #avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$, $beta_0$, $beta$, $tau_f$) \
+  & quad #avdsb($alpha^?$, $#pexpand($s$, $b$, $tau$)$, $#pexpand($s$, $b$, $v^?$)$) \
+  & #pexpand($s$, $b$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_f$)$) ::= \
+  & quad #avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$) \
   & #pexpand($s$, $b$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$) ::= \
-  & quad #avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$) \
-  & #pexpand($s$, $b$, $#avcrb($ell$, $beta_0$, $emptyset$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
-  & quad #avcrb($ell$, $beta_0$, $emptyset$, $tau_f$, $tau_p$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avcrb($ell$, $beta_0$, $beta$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
-  & quad #avcrb($ell$, $beta_0$, $beta$, $tau_f$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$) \
-  & #pexpand($s$, $b$, $#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $#pexpand($s$, $b$, $v$)$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#lltrue$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#lltrue$, $beta_0$, $beta^?$, $tau_f$, $tau_s$) \
-  & #pexpand($s$, $b$, $#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#llfalse$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#llfalse$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & quad #avarb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $v$)$) \
+  & #pexpand($s$, $b$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
+  & quad #avcrb($ell$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & #pexpand($s$, $b$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
+  & quad #kw("RL") thin #kw("res") thin ell thin (alpha_0, alpha^?) thin
+    (#pexpand($s$, $b$, $tau_p$) | #pexpand($s$, $b$, $v$)) thin #kw("vis") \
+  & quad quad (beta_0, beta^?) thin #pexpand($s$, $b$, $tau_f$) thin #pexpand($s$, $b$, $tau_s$) \
   & #pexpand($s$, $b$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$)$) ::= \
-  & quad #avarl($alpha^?$, $tau_p$, $#pexpand($s$, $b$, $tau_c$)$, $beta^?$, $tau_f$, $v$) \
-  & #pexpand($s$, $b$, $#avcrl($#lltrue$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$)$) ::= \
-  & quad #avcrl($#lltrue$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$) \
-  & #pexpand($s$, $b$, $#avcrl($#llfalse$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$)$) ::= \
-  & quad #avcrl($#llfalse$, $ell$, $beta_0$, $beta$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$, $v$) \
+  & quad #avarl($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_c$)$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $v$)$) \
+  & #pexpand($s$, $b$, $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$)$) ::= \
+  & quad #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avbox($v$)$) ::= #avbox($#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
   & quad #avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#pexpand($s$, $b$, $#ov($v$)$)$) \
   & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
-  & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$) \
-  & #pexpand($s$, $b$, $#avbot($v^?$, $tau$)$) ::= #avbot($v^?$, $tau$) \
-  & #pexpand($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= #avite($s'$, $b'$, $#pexpand($s$, $b$, $v$)$, $#pexpand($s$, $b$, $tau$)$)
+  & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $#ov($v$)$)$) \
+  & #pexpand($s$, $b$, $#avbot($v^?$, $tau$)$) ::= #avbot($#pexpand($s$, $b$, $v^?$)$, $tau$) \
+  & #pexpand($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= \
+  & quad #kw("if") thin s = s' thin #kw("then") thin #pexpand($s$, $b$, $v$) \
+  & quad #kw("else") thin #avite($s'$, $b'$, $#pexpand($s$, $b$, $v$)$, $#pexpand($s$, $b$, $tau$)$)
 $
 ]
-
-Similarly, $#simpifs($s$, $b$, $v$)$ traverses all the concrete values,
-including the hidden ones, and applies BC's $#kw("simp_ifs")$ to every type which
-is not used for layout information. It is defined as follows (on BC types,
-$#kw("simp_ifs")$ is BC's $#kw("simp_ifs")$; we lift $#kw("simp_ifs")$ pointwise to
-lists and optional values):
-#[
-#show math.equation: set block(breakable: true)
-$
-  & #simpifs($s$, $b$, $#avlit($(s', #kw("vis"))^?$, $v_"lit"$)$) ::= \
-  & quad #avlit($(s', #kw("vis"))^?$, $v_"lit"$) \
-  & #simpifs($s$, $b$, $#avvar($a$, $v$)$) ::= #avvar($a$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $(#ov($v$))$) ::= (#simpifs($s$, $b$, $#ov($v$)$)) \
-  & #simpifs($s$, $b$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $tau_s$)$) \
-  & #simpifs($s$, $b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$) ::= \
-  & quad #avmb($ell$, $alpha_0$, $alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) ::= \
-  & quad #avdmb($alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_c$)$, $#simpifs($s$, $b$, $v^?$)$) \
-  & #simpifs($s$, $b$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avcml($#kw("vis")$, $ell$, $alpha^?$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $tau_s$)$) \
-  & #simpifs($s$, $b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$)$) ::= \
-  & quad #avcmb($ell$, $alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_c$)$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) ::= \
-  & quad #avvml($alpha_0$, $alpha$, $#simpifs($s$, $b$, $v$)$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $tau_s$)$) \
-  & #simpifs($s$, $b$, $#avfml($alpha^?$, $v$)$) ::= #avfml($alpha^?$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) ::= \
-  & quad #avsl($#kw("vis")$, $ell$, $alpha^?$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avsb($ell$, $p$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) ::= \
-  & quad #avsb($ell$, $p$, $alpha_0$, $#simpifs($s$, $b$, $tau_0$)$, $alpha^?$, $#simpifs($s$, $b$, $tau$)$) \
-  & #simpifs($s$, $b$, $#avdsb($alpha^?$, $tau$, $v^?$)$) ::= \
-  & quad #avdsb($alpha^?$, $#simpifs($s$, $b$, $tau$)$, $#simpifs($s$, $b$, $v^?$)$) \
-  & #simpifs($s$, $b$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_f$)$) ::= \
-  & quad #avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_s$)$, $beta_0$, $beta^?$, $#simpifs($s$, $b$, $tau_f$)$) \
-  & #simpifs($s$, $b$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$) ::= \
-  & quad #avarb($alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $beta^?$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
-  & quad #avcrb($ell$, $beta_0$, $beta^?$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_s$)$) \
-  & #simpifs($s$, $b$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
-  & quad #kw("RL") thin #kw("res") thin ell thin (alpha_0, alpha^?) thin
-    (#simpifs($s$, $b$, $tau_p$) | #simpifs($s$, $b$, $v$)) thin #kw("vis") \
-  & quad quad (beta_0, beta^?) thin #simpifs($s$, $b$, $tau_f$) thin #simpifs($s$, $b$, $tau_s$) \
-  & #simpifs($s$, $b$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$)$) ::= \
-  & quad #avarl($alpha^?$, $#simpifs($s$, $b$, $tau_p$)$, $#simpifs($s$, $b$, $tau_c$)$, $beta^?$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v$)$) ::= \
-  & quad #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $#simpifs($s$, $b$, $tau_f$)$, $#simpifs($s$, $b$, $tau_s$)$, $#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avbox($v$)$) ::= #avbox($#simpifs($s$, $b$, $v$)$) \
-  & #simpifs($s$, $b$, $#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
-  & quad #avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#simpifs($s$, $b$, $#ov($v$)$)$) \
-  & #simpifs($s$, $b$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
-  & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#simpifs($s$, $b$, $#ov($tau$)$)$, $#simpifs($s$, $b$, $#ov($v$)$)$) \
-  & #simpifs($s$, $b$, $#avbot($v^?$, $tau$)$) ::= #avbot($#simpifs($s$, $b$, $v^?$)$, $tau$) \
-  & #simpifs($s$, $b$, $#avite($s'$, $b'$, $v$, $tau$)$) ::= \
-  & quad #kw("if") thin s = s' thin #kw("then") thin #simpifs($s$, $b$, $v$) \
-  & quad #kw("else") thin #avite($s'$, $b'$, $#simpifs($s$, $b$, $v$)$, $#simpifs($s$, $b$, $tau$)$)
-$
-]
-We lift $#kw("simp_ifs")$ and $#symbof($v$)$ to environments pointwise over all
-bindings, preserving binders and frame delimiters. We lift $#kw("expand")$ to
-environments by applying it to the named bindings of the current frame only (the
-anonymous bindings and the outer frames are hidden from BC).
+We lift $#kw("expand")$ and $#symbof($v$)$ to environments pointwise over all
+bindings, preserving binders and frame delimiters.
 
 As in BC, we only manipulate well-formed lifetime contexts.
 A context $Gamma$ is well-formed if, for concrete $alpha$ and $beta$:
@@ -4607,7 +4518,7 @@ $
         $#avliteral($#kw("transparent")$, $c$, symbol: $(s', #kw("vis"))^?$)$, $pi$)
         quad c in {#lltrue, #llfalse}$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$,
-        $#simpifs($s$, $c$, $#pexpand($s$, $c$, $Omega$)$)$, $n$, $b_c$, $o$)$,
+        $#pexpand($s$, $c$, $Omega$)$, $n$, $b_c$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#eswitch($p$, $#lltrue arrow.r b_"true" | #llfalse arrow.r b_"false"$,
           $$)$, $o$)$,

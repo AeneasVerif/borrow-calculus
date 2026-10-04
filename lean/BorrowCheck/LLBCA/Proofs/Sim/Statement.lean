@@ -345,7 +345,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hguard
           have hselect : ∃ Out_c,
               BC.EvalBlock D Δ.toBC Γ
-                (((Ω.toBCWithSymbols ν).expand (ν s_r) c).simpIfs (ν s_r) c)
+                ((Ω.toBCWithSymbols ν).expand (ν s_r) c)
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
             | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩

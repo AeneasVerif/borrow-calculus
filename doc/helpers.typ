@@ -85,7 +85,6 @@
 /// Symbolic literal and conditional type; sans-serif distinguishes type syntax.
 #let tsymb(s, t) = $#s : #t$
 #let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
-#let simpifs(s, b, t) = $#kw("simp_ifs") (#s, #b, #t)$
 #let pexpand(s, b, t) = $#kw("expand") (#s, #b, #t)$
 #let symbof(t) = $#kw("symbols") (#t)$
 

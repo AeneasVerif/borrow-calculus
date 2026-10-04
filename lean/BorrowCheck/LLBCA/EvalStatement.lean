@@ -363,7 +363,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
       Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
-      EvalBlock D Δ Γ ((Ω.expand s c).simpIfs s c) n (if c then b_true else b_false) o →
+      EvalBlock D Δ Γ (Ω.expand s c) n (if c then b_true else b_false) o →
       EvalStmt D Δ Γ Ω n stmt o
 
 /-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n b ⇓ o`. -/

@@ -204,15 +204,14 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EnvWrite (Ωs m) π_dest τ_out Ω' →
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
-  /-- Eval-Switch-Symbolic: expand the Boolean symbolic value in the current types,
-      then simplify the conditional types. -/
+  /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
       {p : Place} {π : Path} {s : SymbolId}
       {b_true b_false : Block} {Out_true Out_false : Set Outcome},
       stmt = .switch p [(.bool true, b_true), (.bool false, b_false)] none →
       EnvAccess Γ Ω p .immut (.symbolic s .bool) π →
-      EvalBlock D Δ Γ ((Ω.expand s true).simpIfs s true) b_true Out_true →
-      EvalBlock D Δ Γ ((Ω.expand s false).simpIfs s false) b_false Out_false →
+      EvalBlock D Δ Γ (Ω.expand s true) b_true Out_true →
+      EvalBlock D Δ Γ (Ω.expand s false) b_false Out_false →
       Out_true ∪ Out_false ⊆ Out →
       EvalStmt D Δ Γ Ω stmt Out
 

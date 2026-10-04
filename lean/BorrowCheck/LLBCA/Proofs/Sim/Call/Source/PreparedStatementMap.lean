@@ -239,11 +239,10 @@ theorem instantiatedCheckingBodyMap
     obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
     obtain rfl := hv.eq_of_symbolic_right
     refine ⟨ρ symbol, ha_a, fun b => ⟨?_,
-      BC.Env.simpIfs_wellFormed hD _ _ (BC.Env.expand_wellFormed hD hwa (ρ symbol) b),
-      BC.Env.simpIfs_wellFormed hD _ _ (BC.Env.expand_wellFormed hD hw symbol b)⟩⟩
-    simpa only [Φ, instantiateRenamedEnv_simpIfs ν ρ σ hρ havoid,
-      instantiateRenamedEnv_expand ν ρ σ hρ havoid] using
-      (hr.expand (ρ symbol) b).simpIfs (ρ symbol) b
+      BC.Env.expand_wellFormed hD _ _ hwa,
+      BC.Env.expand_wellFormed hD _ _ hw⟩⟩
+    simpa only [Φ, instantiateRenamedEnv_expand ν ρ σ hρ havoid] using
+      hr.expand (ρ symbol) b
 
 theorem instantiateValue_identity (v : BC.Value) :
     instantiateValueWithSymbols id ⟨id, BC.Value.var⟩ v = v := by

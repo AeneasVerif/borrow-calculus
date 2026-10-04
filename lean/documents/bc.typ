@@ -1179,7 +1179,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Switch-Symbolic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π$) quad #jevalblock($D$, $Delta$, $Gamma$, $#simpifs($s$, $#lltrue$, $#pexpand($s$, $#lltrue$, $Omega$)$)$, $b_("true")$, $"Out"_("true")$)$, $#jevalblock($D$, $Delta$, $Gamma$, $#simpifs($s$, $#llfalse$, $#pexpand($s$, $#llfalse$, $Omega$)$)$, $b_("false")$, $"Out"_("false")$) quad #fsetunion($"Out"_("true")$, $"Out"_("false")$) <= "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π$) quad #jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#lltrue$, $Omega$)$, $b_("true")$, $"Out"_("true")$)$, $#jevalblock($D$, $Delta$, $Gamma$, $#pexpand($s$, $#llfalse$, $Omega$)$, $b_("false")$, $"Out"_("false")$) quad #fsetunion($"Out"_("true")$, $"Out"_("false")$) <= "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eswitch($p$, $[(#lvbool($#lltrue$), b_("true")), (#lvbool($#llfalse$), b_("false"))]$, $emptyset$)$, $"Out"$)$,
     ) $)
 ],
@@ -4771,7 +4771,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Switch-Symbolic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π_("BC")$) quad #jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", #lvbool($c$))$)$, $π$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $#simpifs($s$, $c$, $#pexpand($s$, $c$, $Omega$)$)$, $n$, $#kw("if") thin c thin #kw("then") thin b_("true") thin #kw("else") thin b_("false")$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$, $#tsymb($s$, $#tbool$)$, $π_("BC")$) quad #jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avlit($q$, $("transparent", #lvbool($c$))$)$, $π$)$, $#jevalblockfuel($D$, $Delta$, $Gamma$, $#pexpand($s$, $c$, $Omega$)$, $n$, $#kw("if") thin c thin #kw("then") thin b_("true") thin #kw("else") thin b_("false")$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n$, $#eswitch($p$, $[(#lvbool($#lltrue$), b_("true")), (#lvbool($#llfalse$), b_("false"))]$, $emptyset$)$, $o$)$,
     ) $)
 ],

@@ -333,7 +333,7 @@ private theorem source_statement_step
             intro hm
             exact hnotImported (himported (Finset.mem_union_left _ hm))
           have hselect : ∃ Out_c,
-              BC.EvalBlock D f_d.tyVarCtx Ξ ((Ω_s.expand s c).simpIfs s c)
+              BC.EvalBlock D f_d.tyVarCtx Ξ (Ω_s.expand s c)
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
             | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩
@@ -348,37 +348,33 @@ private theorem source_statement_step
             refine Finset.mem_image.mpr ⟨t, himported (Finset.mem_union_right _ ?_), hts⟩
             exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ t).mpr
               (Or.inr ⟨a, ha, ht⟩)
-          obtain ⟨hi', himage, htags, hagreeE, hvars⟩ :=
+          obtain ⟨hi', himage, hagreeE, hvars⟩ :=
             symbolic_switch_branch_state hinj hinv hplace
           rw [hguard] at himage
-          have hw_e := BC.Env.expand_wellFormed hD hw s c
           have hb' : BC.Env.LayoutEquivalent D
-              (((E.expand s_r c).simpIfs s_r c).toBCWithSymbols ν)
-              (instantiateEnvWithSymbols ν₀ σ ((Ω_s.expand s c).simpIfs s c)) := by
-            rw [himage, instantiateEnvWithSymbols_simpIfs c havoid hw_e,
-              instantiateEnvWithSymbols_expand c havoid hw]
-            exact (hb.expand s c).simpIfs s c
-          have hw' := BC.Env.simpIfs_wellFormed hD s c hw_e
-          have hsubset : ((Ω_s.expand s c).simpIfs s c).symbols ⊆ Ω_s.symbols :=
-            (BC.Env.symbols_simpIfs_subset s c _).trans (BC.Env.symbols_expand_subset s c Ω_s)
+              ((E.expand s_r c).toBCWithSymbols ν)
+              (instantiateEnvWithSymbols ν₀ σ (Ω_s.expand s c)) := by
+            rw [himage, instantiateEnvWithSymbols_expand c havoid hw]
+            exact hb.expand s c
+          have hw' := BC.Env.expand_wellFormed hD s c hw
+          have hsubset : (Ω_s.expand s c).symbols ⊆ Ω_s.symbols :=
+            BC.Env.symbols_expand_subset s c _
           have hp' : PreparedSourceNamespace (imported.image ν₀)
-              ((∅ : Finset SymbolId).image ν₀) ((Ω_s.expand s c).simpIfs s c) := by
+              ((∅ : Finset SymbolId).image ν₀) (Ω_s.expand s c) := by
             unfold PreparedSourceNamespace at hprepared ⊢
             exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
-          have hguardsOut : ∀ q ∈ E.outFrames.bindings, q.2.GuardsAgree s_r c := by
-            intro q hq
-            rw [← Env.expand_outFrames s_r c E] at hq
-            exact hagreeE.outFrames hq
+          have hguardsOut : ∀ q ∈ E.outFrames.bindings, q.2.GuardsAgree s_r c :=
+            fun q hq => hagreeE.outFrames hq
           have hnotOut := hsaved.toBC_symbols_not_mem hnotSaved
-          have hsaved' : FrameTransport saved ((E.expand s_r c).simpIfs s_r c).outFrames := by
-            rw [Env.simpIfs_outFrames, Env.expand_outFrames]
+          have hsaved' : FrameTransport saved (E.expand s_r c).outFrames := by
+            rw [Env.expand_outFrames]
             have hnot : ∀ q ∈ saved.bindings, s_r ∉ q.2.toBC.symbols :=
               fun q hq hm => hnotSaved (Env.symbols_of_mem hq
                 (Value.toBC_symbols_subset q.2 hm))
-            exact hsaved.simpIfs hnot hguardsOut
-          have hf' : FrameTransport E.outFrames ((E.expand s_r c).simpIfs s_r c).outFrames := by
-            rw [Env.simpIfs_outFrames, Env.expand_outFrames]
-            exact (FrameTransport.refl _).simpIfs hnotOut hguardsOut
+            exact hsaved.expand hnot hguardsOut
+          have hf' : FrameTransport E.outFrames (E.expand s_r c).outFrames := by
+            rw [Env.expand_outFrames]
+            exact (FrameTransport.refl _).expand hnotOut hguardsOut
           have hmem : (BC.Literal.Val.bool c, if c then b_true else b_false) ∈
               [(BC.Literal.Val.bool true, b_true), (.bool false, b_false)] := by
             cases c with
