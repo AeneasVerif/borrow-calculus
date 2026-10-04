@@ -142,18 +142,18 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @switchBranch S n s o op lv b_i i branches fallback hs hop hbr hblock
+  | @switchBranch S n s o p π lv b_i i branches fallback hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @switchBranch _ _ _ _ op₂ lv₂ b_j j branches₂ fallback₂ hs₂ hop₂
+      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j j branches₂ fallback₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
           subst hfbEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           have hbranch : b_j = b_i := by
@@ -170,12 +170,12 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
             sorry
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
-      | switchFallback hs₂ hop₂ hnotin₂ hblock₂ =>
+      | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           exact absurd rfl (hnotin₂ _ (List.mem_of_getElem? hbr))
@@ -185,19 +185,19 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | switchFallback hs hop hnotin hblock ih =>
+  | switchFallback hs hplace hnotin hblock ih =>
       intro hclosed o' h'
       cases h' with
-      | switchBranch hs₂ hop₂ hbr₂ hblock₂ =>
+      | switchBranch hs₂ hplace₂ hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           exact absurd rfl (hnotin _ (List.mem_of_getElem? hbr₂))
-      | switchFallback hs₂ hop₂ hnotin₂ hblock₂ =>
+      | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
@@ -669,18 +669,18 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | @switchBranch S n s o op lv b_i i branches fallback hs hop hbr hblock
+  | @switchBranch S n s o p π lv b_i i branches fallback hs hplace hbr hblock
       ih =>
       intro hclosed o' h'
       cases h' with
-      | @switchBranch _ _ _ _ op₂ lv₂ b_j j branches₂ fallback₂ hs₂ hop₂
+      | @switchBranch _ _ _ _ p₂ π₂ lv₂ b_j j branches₂ fallback₂ hs₂ hplace₂
           hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
           subst hfbEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           have hbranch : b_j = b_i := by
@@ -697,12 +697,12 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
             sorry
           rw [hbranch] at hblock₂
           exact ih hclosed o' hblock₂
-      | switchFallback hs₂ hop₂ hnotin₂ hblock₂ =>
+      | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           exact absurd rfl (hnotin₂ _ (List.mem_of_getElem? hbr))
@@ -712,19 +712,19 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callOutOfFuel hs₂ | callBodyReturn hs₂ | callBodyStop hs₂ =>
           rw [hs] at hs₂
           exact absurd hs₂ (by simp)
-  | switchFallback hs hop hnotin hblock ih =>
+  | switchFallback hs hplace hnotin hblock ih =>
       intro hclosed o' h'
       cases h' with
-      | switchBranch hs₂ hop₂ hbr₂ hblock₂ =>
+      | switchBranch hs₂ hplace₂ hbr₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
           subst hbrEq
-          have hlit := EvalOp.deterministic hop _ hop₂
+          obtain ⟨hlit, -⟩ := Place.deterministic hplace hplace₂
           injection hlit with hlv
           subst hlv
           exact absurd rfl (hnotin _ (List.mem_of_getElem? hbr₂))
-      | switchFallback hs₂ hop₂ hnotin₂ hblock₂ =>
+      | switchFallback hs₂ hplace₂ hnotin₂ hblock₂ =>
           rw [hs] at hs₂
           injection hs₂ with hopEq hbrEq hfbEq
           subst hopEq
