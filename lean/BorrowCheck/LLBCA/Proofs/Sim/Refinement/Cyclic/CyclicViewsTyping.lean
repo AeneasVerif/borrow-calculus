@@ -373,14 +373,14 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hc hs ih =>
+  | ifThenElseTrue hv ht hc hs hwb ih =>
       rw [hv] at hrel hsrc
       obtain ⟨d, rfl, hr⟩ := hrel.invert
-      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) hs
-  | ifThenElseFalse hv ht hs hc ih =>
+      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) hs hwb
+  | ifThenElseFalse hv ht hs hwb hc ih =>
       rw [hv] at hrel hsrc
       obtain ⟨d, rfl, hr⟩ := hrel.invert
-      exact .ifThenElseFalse rfl ht hs (ih hΓ hr hsrc.1 hw.1)
+      exact .ifThenElseFalse rfl ht hs hwb (ih hΓ hr hsrc.1 hw.1)
 
 end BorrowCheck.LLBCA
 

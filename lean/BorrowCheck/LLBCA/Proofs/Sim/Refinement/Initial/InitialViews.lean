@@ -1058,14 +1058,14 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       change _ = w at hrel
       rw [← hrel]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hs hBC ih =>
+  | ifThenElseTrue hv ht hs hBC hwb ih =>
       rw [hv] at hrel
       obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
-      exact .ifThenElseTrue rfl ht (ih hr hw.1) hBC
-  | ifThenElseFalse hv ht hBC hs ih =>
+      exact .ifThenElseTrue rfl ht (ih hr hw.1) hBC hwb
+  | ifThenElseFalse hv ht hBC hwb hs ih =>
       rw [hv] at hrel
       obtain ⟨w', rfl, hr⟩ := hrel.ifThenElse_inv
-      exact .ifThenElseFalse rfl ht hBC (ih hr hw.1)
+      exact .ifThenElseFalse rfl ht hBC hwb (ih hr hw.1)
 
 /-- Symbolic initial-view preparation preserves identity and the entire
     concrete literal, including its transparency bit. -/

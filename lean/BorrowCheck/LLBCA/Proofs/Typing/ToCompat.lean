@@ -149,11 +149,11 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       | true =>
           simpa only [Value.toBC, BC.Value.shape] using
             ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
-  | ifThenElseTrue hv hτ hi ht ih =>
+  | ifThenElseTrue hv hτ hi ht hw ih =>
       intro hwf
       subst_vars
       simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
-  | ifThenElseFalse hv hτ ht hi ih =>
+  | ifThenElseFalse hv hτ ht hw hi ih =>
       intro hwf
       subst_vars
       simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
@@ -445,20 +445,18 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       intro hwf
       subst_vars
       simp only [BC.Value.WellFormed]
-  | ifThenElseTrue hv hτ hi ht ih =>
+  | ifThenElseTrue hv hτ hi ht halternative ih =>
       intro hwf
       subst_vars
       have hactual := ih hwf.1
-      have halternative := (ht.wellFormed_iff hD).mp hwf.2.1
       have hshape := (hi.toBC_shape hwf.1).symm.trans
         (hwf.2.2.toShape.trans ht.toShape)
       simp only [BC.Value.WellFormed]
       exact ⟨BC.Compat.ofShape hactual halternative hshape, hactual, halternative⟩
-  | ifThenElseFalse hv hτ ht hi ih =>
+  | ifThenElseFalse hv hτ ht halternative hi ih =>
       intro hwf
       subst_vars
       have hactual := ih hwf.1
-      have halternative := (ht.wellFormed_iff hD).mp hwf.2.1
       have hshape := ht.toShape.symm.trans
         (hwf.2.2.toShape.symm.trans (hi.toBC_shape hwf.1))
       simp only [BC.Value.WellFormed]

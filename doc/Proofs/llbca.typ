@@ -1462,14 +1462,16 @@ no rule looks up a matching loan.
     $ #nrule(
       name: [SharedSubtype-IfThenElse-True],
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau'_0$)
-        quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'_1$)$,
+        quad #jcompat($cal(D)$, $tau$, $tau'_1$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'_1$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avite($s$, $#lltrue$, $v$, $tau$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-IfThenElse-False],
-      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'_0$)
+      $#jcompat($cal(D)$, $tau$, $tau'_0$)
+        quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau'_0$)
         quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau'_1$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avite($s$, $#llfalse$, $v$, $tau$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,

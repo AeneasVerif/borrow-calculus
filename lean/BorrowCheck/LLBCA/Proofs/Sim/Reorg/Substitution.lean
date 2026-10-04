@@ -2517,14 +2517,16 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes] at ih ⊢
       exact .symbolicSubtype rfl rfl ih
-  | ifThenElseTrue hv ht hc ha ih =>
+  | ifThenElseTrue hv ht hc ha hwa ih =>
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .ifThenElseTrue rfl rfl ih (BC.SharedSubtype.substLifetimes σ ha)
-  | ifThenElseFalse hv ht ha hc ih =>
+      exact .ifThenElseTrue rfl rfl ih (BC.Compat.substLifetimes σ ha)
+        (BC.Value.WellFormed.substLifetimes σ hwa)
+  | ifThenElseFalse hv ht ha hwa hc ih =>
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .ifThenElseFalse rfl rfl (BC.SharedSubtype.substLifetimes σ ha) ih
+      exact .ifThenElseFalse rfl rfl (BC.Compat.substLifetimes σ ha)
+        (BC.Value.WellFormed.substLifetimes σ hwa) ih
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       simp only [Value.substLifetimes]

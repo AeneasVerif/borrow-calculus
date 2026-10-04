@@ -670,7 +670,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       rw [hendv.symbolic_inv, bcSymbolicEnd_inv hend]
       exact .symbolicSubtype rfl rfl
         (ih hctx trivial (.lit rfl rfl) (.lit rfl rfl) (by simp))
-  | ifThenElseTrue hv hτ hs ht ih =>
+  | ifThenElseTrue hv hτ hs hc hwb ih =>
       intro v' τ' hendv hend hwfτ
       subst hv; subst hτ
       obtain ⟨w, alt, ho, hw, ha⟩ := hendv.ifThenElse_inv
@@ -679,8 +679,9 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       have hwt := BC.Value.WellFormed.ifThenElse_iff.mp hwfτ
       exact .ifThenElseTrue rfl rfl
         (ih hctx hwfv.1 hw hea hwt.2.1)
-        (ht.endLifetimes hD hctx.endCtx hwfv.2.1 ha heb)
-  | ifThenElseFalse hv hτ ht hs ih =>
+        (hc.endLifetimes hD hwfv.2.1 ha heb)
+        ((heb.wellFormed_compat hD).1.mp hwb)
+  | ifThenElseFalse hv hτ hc hwb hs ih =>
       intro v' τ' hendv hend hwfτ
       subst hv; subst hτ
       obtain ⟨w, alt, ho, hw, ha⟩ := hendv.ifThenElse_inv
@@ -688,7 +689,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       rw [ho, ht']
       have hwt := BC.Value.WellFormed.ifThenElse_iff.mp hwfτ
       exact .ifThenElseFalse rfl rfl
-        (ht.endLifetimes hD hctx.endCtx hwfv.2.1 ha hea)
+        (hc.endLifetimes hD hwfv.2.1 ha hea)
+        ((hea.wellFormed_compat hD).1.mp hwb)
         (ih hctx hwfv.1 hw heb hwt.2.2)
   | var hv hτ hcontains =>
       intro v' τ' hendv hend hwfτ

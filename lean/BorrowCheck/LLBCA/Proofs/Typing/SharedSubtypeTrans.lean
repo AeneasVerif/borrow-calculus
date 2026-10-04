@@ -469,16 +469,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             have hb₁ := h₁.mono hΓ
             have hstep := BC.SharedSubtype.ifThenElse (s := s) rfl rfl hb₀ hb₁
             cases h with
-            | ifThenElseTrue hv ht hi ha =>
+            | ifThenElseTrue hv ht hi ha hw =>
                 cases ht
                 subst v
                 exact .ifThenElseTrue rfl rfl
                   (ihv hwf.1 hi hb₀ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
-                  (.transRule ha hb₁)
-            | ifThenElseFalse hv ht ha hi =>
+                  (ha.trans (h₁.toCompat hD hw)) ((h₁.wellFormed_iff hD).mp hw)
+            | ifThenElseFalse hv ht ha hw hi =>
                 cases ht
                 subst v
-                exact .ifThenElseFalse rfl rfl (.transRule ha hb₀)
+                exact .ifThenElseFalse rfl rfl
+                  (ha.trans (h₀.toCompat hD hw)) ((h₀.wellFormed_iff hD).mp hw)
                   (ihv hwf.1 hi hb₁ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
             | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht => cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
@@ -2513,9 +2514,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             have hinner := ih hwf.1 (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
             cases b with
             | false =>
-                exact .ifThenElseFalse rfl (by simp [Value.toBC]) (.refl rfl) hinner
+                exact .ifThenElseFalse rfl (by simp [Value.toBC]) (.refl rfl) hwf.2.1 hinner
             | true =>
-                exact .ifThenElseTrue rfl (by simp [Value.toBC]) hinner (.refl rfl)
+                exact .ifThenElseTrue rfl (by simp [Value.toBC]) hinner (.refl rfl) hwf.2.1
         | var name v =>
             obtain ⟨τ, hlookup, _⟩ := hwf
             exact .var rfl (by simp only [Value.toBC]) ⟨τ, hlookup⟩

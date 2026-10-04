@@ -420,15 +420,15 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hi ho ih =>
+  | ifThenElseTrue hv ht hi ho hwo ih =>
       intro hΓ π hr
       subst hv
       exact .ifThenElseTrue rfl ht
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho
-  | ifThenElseFalse hv ht ho hi ih =>
+        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) ho hwo
+  | ifThenElseFalse hv ht ho hwo hi ih =>
       intro hΓ π hr
       subst hv
-      exact .ifThenElseFalse rfl ht ho
+      exact .ifThenElseFalse rfl ht ho hwo
         (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl))))
   | lit hv ht hs =>
       intro hΓ π hr

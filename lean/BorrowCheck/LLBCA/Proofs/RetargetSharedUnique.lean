@@ -342,16 +342,16 @@ private theorem SubtypeSteps.sharedSubtype_true {Δ : TyVarCtx}
     (hwf : ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ := by
-  /- TODO(SubtypeSteps.sharedSubtype_true): the statement is false. A single
-  `Subtype-IfThenElse` step whose BC premise is `Subtype-Bot` forgets the stored
-  alternative and loses the conditional shared view; see
-  `conditional_bot_sharedView_blocked` in Tests/ConditionalSharedViewBoundary.lean
-  (one step, `Α = ∅`). Closing this needs an owner decision on the rule
-  `Subtype-IfThenElse` or on this statement. -/
-  sorry
+  induction h with
+  | refl => exact hshared
+  | @step Α₁ Λ w w' hsub =>
+      obtain ⟨Α₀, hwf⟩ := hwf
+      exact hshared.subtype hD (hwf.mono_alpha Finset.subset_union_left)
+        (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
+  | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
+      exact ih₁₂ (h₀₁.wellFormed_true hD hwf) (ih₀₁ hwf hshared)
 
-/-- Shared-view chain preservation, pending the structural core used by
-    `sharedSubtype_true`. -/
+/-- Shared-view preservation along a chain of subtyping steps. -/
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value} {allowDead : Bool}
     (hD : D.WellFormed)

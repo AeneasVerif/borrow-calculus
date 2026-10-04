@@ -1014,7 +1014,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.expand, BC.Value.expand]
       exact .symbolicSubtype rfl rfl hin
-  | ifThenElseTrue hv ht hin hss ih =>
+  | ifThenElseTrue hv ht hin hss hwb ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
       rename_i w τ₀ τ'₀ τ'₁ s'
@@ -1027,8 +1027,8 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         subst hb
         simpa only [Value.expand, BC.Value.expand, ↓reduceIte] using hih
       · simp only [Value.expand, BC.Value.expand, hs, ↓reduceIte]
-        exact .ifThenElseTrue rfl rfl hih (hss.expand hD s c hw.2.1)
-  | ifThenElseFalse hv ht hss hin ih =>
+        exact .ifThenElseTrue rfl rfl hih (hss.expand s c hw.2.1 hwb) (hwb.expand hD s c)
+  | ifThenElseFalse hv ht hss hwb hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
       rename_i w τ₀ τ'₀ τ'₁ s'
@@ -1042,7 +1042,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         simpa only [Value.expand, BC.Value.expand, ↓reduceIte, Bool.false_eq_true]
           using hih
       · simp only [Value.expand, BC.Value.expand, hs, ↓reduceIte]
-        exact .ifThenElseFalse rfl rfl (hss.expand hD s c hw.2.1) hih
+        exact .ifThenElseFalse rfl rfl (hss.expand s c hw.2.1 hwb) (hwb.expand hD s c) hih
 
 end BorrowCheck.LLBCA
 

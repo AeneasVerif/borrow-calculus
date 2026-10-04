@@ -1727,15 +1727,15 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       intro hΓ hsource
       subst hv
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hs hBC ih =>
+  | ifThenElseTrue hv ht hs hBC hwb ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv
       exact .ifThenElseTrue rfl ht
-        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hBC
-  | ifThenElseFalse hv ht hBC hs ih =>
+        (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩) hBC hwb
+  | ifThenElseFalse hv ht hBC hwb hs ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv
-      exact .ifThenElseFalse rfl ht hBC
+      exact .ifThenElseFalse rfl ht hBC hwb
         (ih hΓ ⟨Α, hw.1, fun hr => hocc (.ifThenElse rfl rfl hr)⟩)
 
 /-! ## 7 — the bundle -/

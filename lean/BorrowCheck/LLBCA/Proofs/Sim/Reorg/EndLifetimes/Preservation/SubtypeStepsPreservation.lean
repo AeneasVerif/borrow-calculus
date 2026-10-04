@@ -84,14 +84,6 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ := by
-  /- TODO(sharedSubtype_of_le_true): the statement is false. A single
-  `Subtype-IfThenElse` step whose BC premise is `Subtype-Bot` loses a
-  conditional shared view even with all contexts equal; see
-  `conditional_bot_sharedView_blocked` in Tests/ConditionalSharedViewBoundary.lean.
-  Closing this needs an owner decision on the rule `Subtype-IfThenElse` or on
-  this statement. -/
-  sorry
-  /- Inactive proof pending completion of SharedSubtypeVT.subtype_of_le.
   induction hsteps with
   | refl =>
       exact hview
@@ -104,12 +96,10 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       have hview₁ := ih₀₁ hwf hview
       have hwf₁ := h₀₁.wellFormed_of_le_true hD hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
-  -/
 
 /-- Shared-view preservation along a chain of subtyping steps, under a context
     weakening. `hwf` is existential in `Α` for the reason recorded on
-    `SubtypeSteps.wellFormed_of_le_true`. This remains admission-dependent:
-    `Subtype-IfThenElse` refutes the unconditional claim, as documented above. -/
+    `SubtypeSteps.wellFormed_of_le_true`. -/
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     {Γ Γ' Γwf : BC.LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)

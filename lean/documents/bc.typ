@@ -3518,12 +3518,12 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-IfThenElse-True],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(0)$) quad #jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'_(1)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(0)$) quad #jcompat($D$, $tau$, $tau'_(1)$)$, $#pwellformed($D$, $#tobc($Delta$)$, $tau'_(1)$)$),
       $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $#lltrue$, $v$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-IfThenElse-False],
-      $#jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $tau$, $tau'_(0)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(1)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $tau$, $tau'_(0)$) quad #pwellformed($D$, $#tobc($Delta$)$, $tau'_(0)$)$, $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(1)$)$),
       $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $#llfalse$, $v$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
     ) $,
   )

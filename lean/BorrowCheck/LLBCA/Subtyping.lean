@@ -4,6 +4,7 @@ public import Mathlib.Data.Finset.Basic
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -366,13 +367,15 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       source = .ifThenElse s true v τ →
       target = .ifThenElse s τ'₀ τ'₁ →
       SharedSubtypeVT D Δ Γ v τ'₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ τ'₁ →
+      BC.Compat D τ τ'₁ →
+      BC.Value.WellFormed D Δ.toBC τ'₁ →
       SharedSubtypeVT D Δ Γ source target
   | ifThenElseFalse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {source v : Value} {target τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
       source = .ifThenElse s false v τ →
       target = .ifThenElse s τ'₀ τ'₁ →
-      BC.SharedSubtype D Δ.toBC Γ τ τ'₀ →
+      BC.Compat D τ τ'₀ →
+      BC.Value.WellFormed D Δ.toBC τ'₀ →
       SharedSubtypeVT D Δ Γ v τ'₁ →
       SharedSubtypeVT D Δ Γ source target
 

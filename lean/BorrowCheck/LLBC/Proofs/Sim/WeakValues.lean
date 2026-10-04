@@ -72,24 +72,20 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact (BC.Compat.symbolic rfl hc).trans
             (BC.Compat.symbolic rfl (.refl rfl)).symm
-  | ifThenElseTrue hv ht hi ho ih =>
+  | ifThenElseTrue hv ht hi hcOther hwo ih =>
       subst hv; subst ht
       have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
       apply BC.Compat.ofShape hw.toBC
         (BC.Value.WellFormed.ifThenElse_iff.mpr
           ⟨hc.symm.trans (hw.2.2.trans hcOther),
-            (hc.wellFormed_iff hD).mp hw.1.toBC,
-            (hcOther.wellFormed_iff hD).mp hw.2.1⟩)
+            (hc.wellFormed_iff hD).mp hw.1.toBC, hwo⟩)
       simpa only [Value.toBC, if_true, BC.Value.shape] using hc.toShape
-  | ifThenElseFalse hv ht ho hi ih =>
+  | ifThenElseFalse hv ht hcOther hwo hi ih =>
       subst hv; subst ht
       have hc := ih hw.1
-      have hcOther := ho.toCompat hD hw.2.1
       apply BC.Compat.ofShape hw.toBC
         (BC.Value.WellFormed.ifThenElse_iff.mpr
-          ⟨hcOther.symm.trans (hw.2.2.symm.trans hc),
-            (hcOther.wellFormed_iff hD).mp hw.2.1,
+          ⟨hcOther.symm.trans (hw.2.2.symm.trans hc), hwo,
             (hc.wellFormed_iff hD).mp hw.1.toBC⟩)
       simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
   | var hv ht hc =>

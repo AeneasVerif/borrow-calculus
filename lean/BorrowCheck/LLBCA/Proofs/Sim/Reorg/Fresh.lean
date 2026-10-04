@@ -2253,20 +2253,15 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (recurse (Γw := Γwf) (Αw := Αwf) (ad := allowDead)
           hfreshΓ hfreshΓ' trivial trivial trivial hs
           (by apply Prod.Lex.left; simp; omega))
-  | ifThenElseTrue heq hty hs hother =>
+  | ifThenElseTrue heq hty hs hother hwo =>
       subst heq; subst hty
       exact .ifThenElseTrue rfl rfl
         (recurse hfreshΓ hfreshΓ' hw.1 hv.1 hτ.1 hs
           (by apply Prod.Lex.left; simp; omega))
-        (BC.SharedSubtype.addLive hD hw.2.1 hfreshΓ
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2)
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ.2) hother)
-  | ifThenElseFalse heq hty hother hs =>
+        hother hwo
+  | ifThenElseFalse heq hty hother hwo hs =>
       subst heq; subst hty
-      exact .ifThenElseFalse rfl rfl
-        (BC.SharedSubtype.addLive hD hw.2.1 hfreshΓ
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2)
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ.1) hother)
+      exact .ifThenElseFalse rfl rfl hother hwo
         (recurse hfreshΓ hfreshΓ' hw.1 hv.1 hτ.2 hs
           (by apply Prod.Lex.left; simp; omega))
   | var heq hty hcontains => exact .var heq hty hcontains

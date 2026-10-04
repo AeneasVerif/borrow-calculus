@@ -2126,12 +2126,12 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape ht.toBC (hc.wellFormed_target hD hs)
       ((h.ifThenElse_shape s b other).trans hc.toShape)
   cases hview with
-  | ifThenElseTrue hv hτ hi ho =>
+  | ifThenElseTrue hv hτ hi ho hwo =>
       cases hv
-      exact .ifThenElseTrue rfl hτ (h.sharedView hΓ hi) ho
-  | ifThenElseFalse hv hτ ho hi =>
+      exact .ifThenElseTrue rfl hτ (h.sharedView hΓ hi) ho hwo
+  | ifThenElseFalse hv hτ ho hwo hi =>
       cases hv
-      exact .ifThenElseFalse rfl hτ ho (h.sharedView hΓ hi)
+      exact .ifThenElseFalse rfl hτ ho hwo (h.sharedView hΓ hi)
   | bot hτ hc => exact .bot hτ (compat hc)
   | mutBorrowDeadRight hτ hd hc => exact .mutBorrowDeadRight hτ hd (compat hc)
   | shrBorrowDeadRight hτ hd hc => exact .shrBorrowDeadRight hτ hd (compat hc)

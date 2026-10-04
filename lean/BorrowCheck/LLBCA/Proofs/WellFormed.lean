@@ -1839,8 +1839,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | lit hv hτ hs => exact .lit hv hτ (hs.mono hΓΓ')
   | symbolicElim hv hτ hs ih => exact .symbolicElim hv hτ (ih hΓΓ')
   | symbolicSubtype hv hτ hs ih => exact .symbolicSubtype hv hτ (ih hΓΓ')
-  | ifThenElseTrue hv hτ hs ht ih => exact .ifThenElseTrue hv hτ (ih hΓΓ') (ht.mono hΓΓ')
-  | ifThenElseFalse hv hτ ht hs ih => exact .ifThenElseFalse hv hτ (ht.mono hΓΓ') (ih hΓΓ')
+  | ifThenElseTrue hv hτ hs hc hw ih => exact .ifThenElseTrue hv hτ (ih hΓΓ') hc hw
+  | ifThenElseFalse hv hτ hc hw hs ih => exact .ifThenElseFalse hv hτ hc hw (ih hΓΓ')
   | var hv hτ hcontains => exact .var hv hτ hcontains
   | tuple hv hτ hlen _ ih =>
       exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ')

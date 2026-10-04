@@ -92,7 +92,7 @@ private theorem SharedSubtype.lift_cons_pullback
     have hiSource : i < sourceFields.length := by omega
     simpa only [newFields, List.getElem_ofFn] using htarget ⟨i, hiSource⟩
 
-private theorem SharedSubtype.cons_pullback_form
+theorem SharedSubtype.cons_pullback_form
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source initial : Value}
     {T : String} {c : Nat}
     {υs oldFields targetFields : List Value}
@@ -691,7 +691,7 @@ namespace BorrowCheck.LLBCA
 /-- A physical conditional has no constructor-sensitive shared view with valid
     lifetimes: its views are conditional types, bottoms, ended borrows, and loan
     or reserved wrappers around such views. -/
-private theorem SharedSubtypeVT.conditional_not_constructorHead
+theorem SharedSubtypeVT.conditional_not_constructorHead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {s b child other}, v = .ifThenElse s b child other →
@@ -753,7 +753,7 @@ private theorem SharedSubtypeVT.conditional_not_constructorHead
       rw [hv] at he
       cases he
 
-private theorem SharedSubtypeVT.constructor_source
+theorem SharedSubtypeVT.constructor_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
     (hw : v.WellFormed D Δ Γ Α allow)
@@ -890,7 +890,7 @@ private theorem SharedSubtypeVT.constructor_source
       | none => trivial
       | some α => exact (hd.not_live htl.1).elim
 
-private theorem SharedSubtypeVT.box_components
+theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.box v) (.box τ)) :
     SharedSubtypeVT D Δ Γ v τ := by
@@ -907,7 +907,7 @@ private theorem SharedSubtypeVT.box_components
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
-private theorem SharedSubtypeVT.mutBorrow_components
+theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)

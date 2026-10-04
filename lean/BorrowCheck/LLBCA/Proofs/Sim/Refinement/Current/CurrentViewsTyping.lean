@@ -189,14 +189,14 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hs hBC ih =>
+  | ifThenElseTrue hv ht hs hBC hwb ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseTrue rfl ht hs hBC
-  | ifThenElseFalse hv ht hBC hs ih =>
+      exact .ifThenElseTrue rfl ht hs hBC hwb
+  | ifThenElseFalse hv ht hBC hwb hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseFalse rfl ht hBC hs
+      exact .ifThenElseFalse rfl ht hBC hwb hs
 
 end BorrowCheck.LLBCA
 

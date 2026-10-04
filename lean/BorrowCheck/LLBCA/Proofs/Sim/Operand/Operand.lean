@@ -2337,7 +2337,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨Α, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
   have hviewWf := hrel.wellFormed hD hsourceWf
   cases hrel with
-  | ifThenElseTrue hv ht hinner hother =>
+  | ifThenElseTrue hv ht hinner hother hwo =>
       subst hv
       subst ht
       cases hcp with
@@ -2346,7 +2346,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           subst ho
           have hwcopy := (bcCopy_wf_shape (.ifThenElse rfl rfl hc₀ hc₁) hviewWf).1
           simp only [BC.Value.WellFormed] at hwcopy hviewWf
-          have hcOther := (hother.toCompat hD hsourceWf.2.1).trans
+          have hcOther := hother.trans
             (BC.Compat.ofShape hviewWf.2.2 hwcopy.2.2
               (bcCopy_wf_shape hc₁ hviewWf.2.2).2.symm)
           exact Value.ExactCopyResult.ifThenElse hread hcOther hwcopy.2.2
@@ -2356,7 +2356,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               hal.1 hinner halτ.1 hc₀
               (by apply Prod.Lex.left; simp; omega))
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs => cases hs
-  | ifThenElseFalse hv ht hother hinner =>
+  | ifThenElseFalse hv ht hother hwo hinner =>
       subst hv
       subst ht
       cases hcp with
@@ -2365,7 +2365,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           subst ho
           have hwcopy := (bcCopy_wf_shape (.ifThenElse rfl rfl hc₀ hc₁) hviewWf).1
           simp only [BC.Value.WellFormed] at hwcopy hviewWf
-          have hcOther := (hother.toCompat hD hsourceWf.2.1).trans
+          have hcOther := hother.trans
             (BC.Compat.ofShape hviewWf.2.1 hwcopy.2.1
               (bcCopy_wf_shape hc₀ hviewWf.2.1).2.symm)
           exact Value.ExactCopyResult.ifThenElse hread hcOther hwcopy.2.1
