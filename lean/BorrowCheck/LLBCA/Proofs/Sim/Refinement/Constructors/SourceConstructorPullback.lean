@@ -900,7 +900,7 @@ private theorem source_pullback_cons
   · simp only [List.getElem_set, if_neg hij]
     exact hsI' j hj
 
-private theorem SharedSubtypeVT.pending_current_view
+theorem SharedSubtypeVT.pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α b : Option Lifetime} {p f promise current future : BC.Value}
@@ -1008,8 +1008,8 @@ private theorem source_pullback_resLoanCurrent
             cases v with
             | resLoan res ℓ a₀ αv pv vc vis b₀ βv fv ts =>
                 obtain ⟨view, hm₀, hα₀, hβ₀, hp₀, hcI, hf₀⟩ :=
-                  hold.pending_current_view hD hvw hvl hli.1
-                obtain ⟨-, -, -, -, -, hcT, -⟩ := hnew.pending_current_view hD hvw hvl ha
+                  hold.pending_current hD hvw hvl hli.1
+                obtain ⟨-, -, -, -, -, hcT, -⟩ := hnew.pending_current hD hvw hvl ha
                 obtain ⟨ζ, hcζ, hs, ht⟩ := ih (hr.append (Read.resLoan rfl rfl (.base rfl rfl)))
                   (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hli.2.2.2.1 hlb.2.2.2.1
                   hc₀ hcI hcT

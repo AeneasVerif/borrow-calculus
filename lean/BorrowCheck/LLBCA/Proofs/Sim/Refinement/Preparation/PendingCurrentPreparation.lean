@@ -89,44 +89,6 @@ theorem MatchPreparation.read_resLoan
   obtain ⟨w, hr', c, rfl⟩ := h.read_property hi hc hr ⟨current, rfl⟩
   exact ⟨c, hr'⟩
 
-theorem SharedSubtypeVT.pending_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
-    {β α b : Option Lifetime} {p f promise current future : BC.Value}
-    {ts : List BC.Value} {v_c : Value}
-    (hD : D.WellFormed)
-    (hw : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).WellFormed D Δ Γ Α allow)
-    (hl : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).AllValidLifetimes Γ)
-    (ha : BC.LftLive Γ a)
-    (hs : SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
-      (.resLoan (some a) promise current b future)) :
-    ∃ view, view ∈ f :: ts ∧ BC.LftGe Γ (some a₀) (some a) ∧
-      BC.LftLe Γ (some b₀) b ∧ BC.Compat D p promise ∧
-      SharedSubtypeVT D Δ Γ v_c current ∧
-      BC.SharedSubtype D Δ.toBC Γ view future := by
-  cases hs with
-  | resLoan hv hα hβ hp hc hm hs =>
-      cases hv
-      have hn : ¬ BC.LftDead Γ _ := fun hd => (hd.leDead hβ).not_live hl.2.2.1
-      obtain ⟨hα', hβ', hp', hc', hf'⟩ := hs.live_reserved_current ha hn
-      exact ⟨_, hm, .trans hα' hα, .trans hβ hβ', hp.trans hp',
-        hc.trans hD hw.2.2.2.1 hc', hf'⟩
-  | resLoanDeadRight ht hd hp hc hi =>
-      cases ht
-      exact (hd.not_live ha).elim
-  | resBorrowDeadRight ht => cases ht
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
-  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
-  | deadMutBorrow hv | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv
-  | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
-  | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
-  | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
-  | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
-
 theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
