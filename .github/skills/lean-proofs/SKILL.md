@@ -43,8 +43,8 @@ However:
 - only do so when I allow it or instruct it explicitly
 - use at most one agent at a time (we don't want several agents working on the
   proofs in parallel)
-- by default, use **GPT-6 Astra** (`gpt-6-astra`),
-  with `reasoning_effort: high` and `context_tier: long_context`.
+- by default, use **Claude Opus 5.5** (`claude-opus-5.5`),
+  with `reasoning_effort: medium` and `context_tier: default`.
 
 An explicit user model choice overrides this default for that session.
 
