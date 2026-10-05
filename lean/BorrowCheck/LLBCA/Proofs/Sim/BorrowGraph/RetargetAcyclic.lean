@@ -193,7 +193,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
-  | shrBorrow id P α₀ τ₀ α τ
+  | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
   | bot v τ => cases h
@@ -362,7 +362,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
       | box v
       | mutBorrow id α₀ α τ_p v
       | cyclicMutBorrow id α τ_p τ_c v
-      | shrBorrow id P α₀ τ₀ α τ => simp [Value.zeroLoans] at hmem
+      | shrBorrow id α₀ τ₀ α τ => simp [Value.zeroLoans] at hmem
   exact aux (sizeOf v) v le_rfl h
 
 /-- Zero-distance loan reads can be transported backwards across any finite
@@ -714,7 +714,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | virtualMutLoan α₀ α v τ_f τs
       | fakeMutLoan α v
       | shrLoan vis id α v
-      | shrBorrow id P α₀ τ₀ α τ
+      | shrBorrow id α₀ τ₀ α τ
       | deadShrBorrow α τ v
       | adt T n cons αs τs vs
       | bot v τ => cases hid

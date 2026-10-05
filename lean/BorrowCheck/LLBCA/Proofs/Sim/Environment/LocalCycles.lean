@@ -230,9 +230,9 @@ theorem Value.ClosedCycles.mutLoan {vis : Bool} {ℓ : LoanId} {α₀ α : Lifet
   cases e with
   | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
-theorem Value.ClosedCycles.shrBorrow {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+theorem Value.ClosedCycles.shrBorrow {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} :
-    (Value.shrBorrow ℓ P α₀ τ₀ α τ).ClosedCycles := by
+    (Value.shrBorrow ℓ α₀ τ₀ α τ).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
@@ -471,7 +471,7 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · exact ih (hclosed.child (e := .deref) trivial rfl) hk
   | derefMutBorrowDerefCapa hv hP hcap hle hi ih =>
       exact (hk.2 _ hcap).elim
-  | derefShrBorrow hv hr hP hcap hi ih =>
+  | derefShrBorrow hv hr hcap hi ih =>
       rcases hcap with he | ⟨α, he, hle⟩
       · exact (hk.1 he).elim
       · exact (hk.2 α he).elim

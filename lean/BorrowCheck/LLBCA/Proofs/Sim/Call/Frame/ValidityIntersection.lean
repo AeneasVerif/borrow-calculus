@@ -153,7 +153,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
   | shrLoan vis ℓ α v =>
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
-  | shrBorrow ℓ Q α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
         opt_live_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2 hΞ.2.2.2⟩
   | deadShrBorrow α τ v =>

@@ -129,7 +129,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen.2
-        | shrBorrow _ _ α₀ _ _ _ =>
+        | shrBorrow _ α₀ _ _ _ =>
             have hnot : BC.LftLive Ξ α₀ := by
               by_contra hmem
               exact (hdead α₀ hmem).not_live (Γ.frozenLive hfrozen.1)
@@ -219,8 +219,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             hpf, hs, ?_, hrest⟩
           intro hv
           obtain ⟨hd, ht, hf⟩ := hh hv
-          have hf' := transportForgettableBackward hD hcurrent.wellFormed rfl
-            (hcurrent.subtypeBack.forgettable_left hD hcurrent.wellFormed.toBC (hf.toBC hc))
+          have hf' : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
+            (transportForgettableBackward hD hcurrent.wellFormed rfl
+              (BC.Subtype.forgettable_left hD hcurrent.wellFormed.toBC
+                hcurrent.subtypeBack.of_empty_alpha
+                (hf.toBC hc).change_alpha_inside)).change_alpha
+              (fun _ _ => Or.inl rfl)
           exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack ht, hf'⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
           (.loan res ℓ α₀ α p vis β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
@@ -232,7 +236,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
               BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                hcurrent.subtypeBack (.refl rfl)
+                (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)) (.refl rfl)
     | cyclicResLoan vis ℓ β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 rfl
@@ -363,7 +367,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         exact ⟨htargetWf, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
             BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              hcurrent.subtypeBack,
+              (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
           hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
     | deadMutBorrow α τ_p τ_c inner =>
@@ -467,7 +471,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             simpa only [Value.endHardShrBorrows, Value.toBC] using
               BC.Subtype.shrLoan rfl rfl (.refl rfl)
                 hinner.subtypeBack.of_empty_alpha
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · have hfixed := hdead α₀ hmem
           have hcurrent : BC.LftDead Γ α :=

@@ -6,9 +6,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.SharedRe
 
 namespace BorrowCheck.LLBCA
 
-def ReservedShell.childAlpha (s : ReservedShell) (Α : BC.LftSet) : BC.LftSet :=
+noncomputable def ReservedShell.childAlpha (Γ : BC.LftCtx) (s : ReservedShell)
+    (Α : BC.LftSet) : BC.LftSet :=
   match s with
-  | .loan .. | .cyclicLoan .. => ∅
+  | .loan _ _ α₀ .. => BC.LftSet.filterLe Γ (some α₀) Α
+  | .cyclicLoan .. => ∅
   | .activatedLoan .. | .activatedBorrow .. => Α
 
 private theorem ReservedShell.child (s : ReservedShell) (v : Value) :
@@ -45,7 +47,7 @@ private theorem ReservedShell.notCyclic (s : ReservedShell) (v : Value) :
 
 theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     {s : ReservedShell}
-    (h : Value.EndTransform D Δ Γ (s.childAlpha Α) Λ source target)
+    (h : Value.EndTransform D Δ Γ (s.childAlpha Γ Α) Λ source target)
     (hD : D.WellFormed)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
@@ -78,9 +80,11 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             | false => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
             | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
         | true =>
+            /- `subtypeBack` is pinned at `∅`, which is where BC's `Subtype-ReservedLoan`
+               subtypes the contents. -/
             simpa only [ReservedShell.wrap, Value.toBC] using
-              BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                h.subtypeBack (.refl rfl)
+              BC.Subtype.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+                h.subtypeBack.of_empty_alpha (.refl rfl)
     | cyclicLoan vis =>
         cases vis with
         | false | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
@@ -162,7 +166,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     · exact .inl ⟨.loan :: Q', vis', β, inner', ReservedShell.read hr', by simpa using hb⟩
     · exact .inr hn
   · constructor
-    intro P ℓ projs α₀ τ₀ α τ hr
+    intro P ℓ α₀ τ₀ α τ hr
     obtain ⟨Q, rfl, hi⟩ := ReservedShell.readInner hr (by
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => simp [ReservedShell.wrap])

@@ -50,7 +50,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       CompatType D (Value.box target) σ := by
     intro σ hsourceCompat
     have hsub :
-        BC.Subtype D Δ.toBC Γ' Α (Value.box target).toBC
+        BC.Subtype D Δ.toBC Γ' ∅ (Value.box target).toBC
           (Value.box source).toBC := by
       simpa only [Value.toBC] using
         BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
@@ -182,7 +182,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         exact ⟨out', π', .derefBox rfl rfl hinner', hpres⟩
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -242,7 +242,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         .derefBox rfl rfl hsource, by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P α₀ τ₀ α τ hread
+    intro Q ℓ α₀ τ₀ α τ hread
     obtain ⟨R, rfl, hinner⟩ := hread.box_inner (by simp)
     obtain ⟨R₀, β, σ, hsource, hbranches, hle, hsub⟩ :=
       h.sharedBorrowOrigins.read hinner
@@ -487,7 +487,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -554,7 +554,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
         by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P α₀ τ₀ β τ' hread
+    intro Q ℓ α₀ τ₀ β τ' hread
     obtain ⟨R, rfl, hinner⟩ :=
       hread.deadShrBorrow_inner (by simp)
     obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
@@ -658,7 +658,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.fakeMutLoan α target) σ := by
     intro σ hsourceCompat
     have hsub :
-        BC.Subtype D Δ.toBC Γ' Α (Value.fakeMutLoan α target).toBC
+        BC.Subtype D Δ.toBC Γ' ∅ (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
         BC.Subtype.mutLoan rfl rfl (.refl rfl)
@@ -799,7 +799,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -858,7 +858,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
         .fakeMutLoan rfl rfl hsource, by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P α₀ τ₀ β τ hread
+    intro Q ℓ α₀ τ₀ β τ hread
     obtain ⟨R, rfl, hinner⟩ := hread.fakeMutLoan_inner (by simp)
     obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
       h.sharedBorrowOrigins.read hinner
@@ -1091,7 +1091,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -1150,7 +1150,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
         .virtualMutLoan rfl rfl hsource, by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P β₀ τ₀ β τ hread
+    intro Q ℓ β₀ τ₀ β τ hread
     obtain ⟨R, rfl, hinner⟩ := hread.virtualMutLoan_inner (by simp)
     obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
       h.sharedBorrowOrigins.read hinner
@@ -1375,7 +1375,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -1427,7 +1427,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
         .bot rfl rfl hsource, by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P α₀ τ₀ β τ' hread
+    intro Q ℓ α₀ τ₀ β τ' hread
     obtain ⟨R, rfl, hinner⟩ := hread.bot_inner (by simp)
     obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
       h.sharedBorrowOrigins.read hinner
@@ -1561,7 +1561,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -1617,7 +1617,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
         .var rfl rfl hsource, by simpa using hbranches⟩
     · exact Or.inr hfresh
   · constructor
-    intro Q ℓ P α₀ τ₀ α τ hread
+    intro Q ℓ α₀ τ₀ α τ hread
     obtain ⟨R, rfl, hinner⟩ := hread.var_inner (by simp)
     obtain ⟨R₀, β, σ, hsource, hbranches, hle, hsub⟩ :=
       h.sharedBorrowOrigins.read hinner
@@ -1826,7 +1826,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -1907,7 +1907,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
           by simpa using hbranches⟩
       · exact Or.inr hfresh
   · constructor
-    intro Q k P γ₀ σ₀ γ σ hread
+    intro Q k γ₀ σ₀ γ σ hread
     rcases hread.cyclicMutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
@@ -2095,7 +2095,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
         by simpa using hbranch⟩
     · exact .inr hfresh
   · constructor
-    intro P ℓ Q_b α₀ initial α current hr
+    intro P ℓ α₀ initial α current hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
     obtain ⟨Q', β, current', hr', hbranch, hle, hsub⟩ := h.sharedBorrowOrigins.read hi
     exact ⟨.ifThenElse :: Q', β, current', .ifThenElse rfl rfl hr',
@@ -2138,8 +2138,8 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
        at the root's. That index is discovered by the induction, so the local
        transform is supplied as a function of the position's well formedness —
        exactly the datum the base case has to hand. -/
-    (hlocal : old.WellFormed D Δ Γ (Value.alphaAt Α source P) true →
-      Value.EndTransform D Δ Γ (Value.alphaAt Α source P) Λ old new) :
+    (hlocal : old.WellFormed D Δ Γ (Value.alphaAt Γ Α source P) true →
+      Value.EndTransform D Δ Γ (Value.alphaAt Γ Α source P) Λ old new) :
     Value.EndTransform D Δ Γ Α Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old Α with
@@ -2500,8 +2500,8 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hnewTransform :
-      old.WellFormed D Δ Γ (Ω.alphaAt π) true →
-      Value.EndTransform D Δ Γ (Ω.alphaAt π) Ω.loanSet old new)
+      old.WellFormed D Δ Γ (Ω.alphaAt Γ π) true →
+      Value.EndTransform D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
     (htargetRootWf :
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
@@ -2561,8 +2561,8 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (htransform :
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
-      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
         Ω.loanSet old new)
     (htargetRootWf :
       ∀ {root target : Value},

@@ -297,7 +297,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hkcap
       · simp at hkcap
-  | derefShrBorrow _ _ _ hallow _ _ =>
+  | derefShrBorrow _ _ hallow _ _ =>
       intro hk
       rcases hk with rfl | rfl
       · simp at hallow
@@ -447,7 +447,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hkcap
       · simp at hkcap
-  | derefShrBorrow _ _ _ hallow _ _ =>
+  | derefShrBorrow _ _ hallow _ _ =>
       intro hk
       rcases hk with rfl | rfl
       · simp at hallow
@@ -578,7 +578,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro hk
       rw [hk] at hkcap
       cases hkcap
-  | derefShrBorrow _ _ _ hk _ _ =>
+  | derefShrBorrow _ _ hk _ _ =>
       intro hmut
       subst hmut
       rcases hk with hk | ⟨β, hk, _⟩

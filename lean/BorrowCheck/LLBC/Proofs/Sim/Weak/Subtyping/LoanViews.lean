@@ -169,7 +169,7 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
               congrArg (i :: ·) hP⟩
           · simp [mutLoanView, hi] at h
   | lit tag l | cyclicMutLoan vis k α tf ts
-  | shrBorrow k P α₀ τ₀ α τ | resBorrow | cyclicResBorrow =>
+  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow =>
       simp [mutLoanView] at h
 termination_by sizeOf v
 decreasing_by
@@ -268,7 +268,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     | none => simp only [Value.mutLoanView]
     | some u => simp only [Value.mutLoanView]
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' hα hc Q
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case deadShrBorrow =>

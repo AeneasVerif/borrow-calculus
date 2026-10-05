@@ -49,9 +49,12 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     {out : Value}
-    (hsequence : subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p :: ts_b) out)
+    (hsequence : subtypedValSequence D Δ (Γ.killSet Alpha)
+      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
+      Ω.loanSet current (p :: ts_b) out)
     (hto : out.toBC = latestFuture p ts_b)
-    (hwout : out.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hwout : out.WellFormed D Δ (Γ.killSet Alpha)
+      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true)
     (hlout : out.AllValidLifetimes Γ)
     (hclean : ∀ Α : Finset Lifetime,
       (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
@@ -69,8 +72,10 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b out) ∧
       out.toBC = latestFuture p ts_b := by
+  obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :=
+    Env.outerSharedLoans_alphaAt_of_noVar hinv.wellFormed.bindingsWf hborrow hnoVar
   obtain ⟨Ω₁, Ω₂, hwLoan, hwBorrow, hstep, hcount⟩ :=
-    Env.cyclicResBorrow_step hloan hborrow hdisj hsequence
+    Env.cyclicResBorrow_step hloan hborrow hdisj hsrc houter hsequence
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
   have hn₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resolveReserved_noHardShrBorrow hloan hwLoan hwBorrow hlinks hnosb
@@ -381,7 +386,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π_l) π_l := by
+        OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src (Ω.alphaAt (Γ.killSet Alpha) π_l) π_l := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
         hwf.bindingsWf hloan with hwalk | hfroz
     · exact hwalk
@@ -568,7 +573,8 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
         hinv.dissolve_checked hnosb hhard hpayloads hclosed
       have hpayloads₁ : ∀ {π name payload},
           EnvRead Ω₁ π (.var name payload) → payload.ClosedCycles :=
-        (hstep.var_payload_property hpayloads hpayloads).1
+        (hstep.var_payload_property hpayloads hpayloads
+          Value.ClosedCycles.hiddenShrLoanEnd).1
       obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
         ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ hpayloads₁ rfl
       exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,

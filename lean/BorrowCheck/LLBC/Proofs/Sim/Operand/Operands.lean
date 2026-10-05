@@ -43,7 +43,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
   | fakeMutLoan α v => simp [Value.operandNodes] at h
   | shrLoan vis ℓ α v => simp [Value.operandNodes] at h
-  | shrBorrow ℓ P α₀ τ₀ α τ => simp [Value.operandNodes] at h
+  | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.operandNodes] at h
   | deadShrBorrow α τ ov =>
       cases ov with
       | none => simp [Value.operandNodes] at h

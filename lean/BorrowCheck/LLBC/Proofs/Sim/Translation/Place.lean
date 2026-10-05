@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 def Capa.toLLBC : Capa → LLBC.Capa
   | .mut => .mut
-  | .immut | .deref _ => .immut
+  | .immut => .immut
+  | .deref _ => .deref
   | .noShrDeref => .noShrDeref
 
 private theorem path_append_def (π : LLBC.Path) (Pi : LLBC.PathElems) :
@@ -173,10 +174,9 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .derefMutBorrow rfl rfl ht, hout⟩
-  | @derefShrBorrow π π' π'' v vl w ℓ P_b α₀ τ₀ α β τ vis P' P_k k hv hloan hP hk hp ih =>
+  | @derefShrBorrow π π' π'' v vl w ℓ α₀ τ₀ α β τ vis P' k hv hloan hk hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
-      subst hP
       rw [ToLLBC.cases_iff] at hrel
       obtain ⟨τ_b, rfl, hAnn⟩ := hrel
       obtain ⟨π_loan, wloan, hπ_loan, hloan_l, hloan_rel⟩ := hloan.toLLBC hEnv
@@ -186,7 +186,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.shrLoan rfl rfl (.base rfl rfl)) (.shrLoan rfl rfl (.base rfl rfl))
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
-      have hk_l : k.toLLBC = .immut := by
+      have hk_l : k.toLLBC = .immut ∨ k.toLLBC = .deref := by
         rcases hk with hk | ⟨γ, hk, hle⟩
         · simp [hk, Capa.toLLBC]
         · simp [hk, Capa.toLLBC]
@@ -245,7 +245,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.activatedResLoan rfl rfl (.base rfl rfl)) (.base rfl rfl)
         (by simp [Value.pathToLLBC])
       simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
-  | enterReservedLoan hv hk hp ih =>
+  | enterReservedLoan hv _ hp ih =>
       intro π_l w hr hl hπ hrel
       subst hv
       obtain ⟨τ, w₀, rfl, hrel, hc⟩ := ToLLBC.cases_iff.mp hrel
@@ -355,10 +355,10 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   | derefMutBorrowDerefCapa hv hP hk hl hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
       exact ⟨ρ', hR', .derefMutBorrowDerefCapa hv hP hk hl hp'⟩
-  | derefShrBorrow hv hr hP hk hp ih =>
+  | derefShrBorrow hv hr hk hp ih =>
       obtain ⟨ρ_l, hRl, hl⟩ := hsl hr
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hRl .loan)
-      exact ⟨ρ', hR', .derefShrBorrow hv hl hP hk hp'⟩
+      exact ⟨ρ', hR', .derefShrBorrow hv hl hk hp'⟩
   | enterDeadMutBorrow hv hk hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
       exact ⟨ρ', hR', .enterDeadMutBorrow hv hk hp'⟩
@@ -413,7 +413,7 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
   | derefMutBorrowDerefCapa hv hP hcap hl hp ih =>
       rw [hk] at hcap
       cases hcap
-  | derefShrBorrow hv hr hP hcap hp ih => exact .derefShrBorrow hv hr hP (Or.inl hk) (ih hk)
+  | derefShrBorrow hv hr hcap hp ih => exact .derefShrBorrow hv hr (Or.inl hk) (ih hk)
   | enterDeadMutBorrow hv hcap hp ih => exact .enterDeadMutBorrow hv hcap (ih hk)
   | enterDeadShrBorrow hv hcap hp ih => exact .enterDeadShrBorrow hv hcap (ih hk)
   | enterSharedLoan hv hcap hp ih => exact .enterSharedLoan hv hcap (ih hk)

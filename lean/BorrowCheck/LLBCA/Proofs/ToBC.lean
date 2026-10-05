@@ -64,8 +64,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .shrLoan true ℓ α inner → inner.toBC = τ_inner → τ = .shrLoan α τ_inner → P)
     (shrLoanHidden : ∀ {ℓ α inner τ_inner},
       v = .shrLoan false ℓ α inner → inner.toBC = τ_inner → τ = τ_inner → P)
-    (shrBorrow : ∀ {ℓ Q α₀ τ₀ α τ_inner},
-      v = .shrBorrow ℓ Q α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
+    (shrBorrow : ∀ {ℓ α₀ τ₀ α τ_inner},
+      v = .shrBorrow ℓ α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
     (deadShrBorrow : ∀ {α τ_inner inner},
       v = .deadShrBorrow α τ_inner inner → τ = .shrBorrow α τ_inner → P)
     (resLoanReserved : ∀ {ℓ α₀ α τ_p inner vis β₀ β τ_f τs},
@@ -146,7 +146,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       cases vis with
       | false => exact shrLoanHidden rfl rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact shrLoanVisible rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | shrBorrow ℓ Q α₀ τ₀ α τ_inner =>
+  | shrBorrow ℓ α₀ τ₀ α τ_inner =>
       exact shrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | deadShrBorrow α τ_inner inner =>
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
@@ -343,7 +343,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           simp only [Value.toBC, Value.shrLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]
           omega
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.toBC, Value.shrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
       omega
   | deadShrBorrow α τ inner =>

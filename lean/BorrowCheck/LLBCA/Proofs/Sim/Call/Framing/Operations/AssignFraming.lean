@@ -47,7 +47,7 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
       ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
-        Ω'.outFrames = Ω_i.outFrames ∧
+        FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀))
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -58,10 +58,10 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols ν) ∈ Out ∧
-      Ω'.outFrames = Ω.outFrames ∧
+      FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  let P := fun E : Env => E.outFrames = Ω.outFrames ∧
+  let P := fun E : Env => FrameTransport Ω.outFrames E.outFrames ∧
     ∀ b ∈ E.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ (Ω_i.toBCWithSymbols ν) (rvalueWithSymbols ν rv) τ Ω_r' →
@@ -72,17 +72,17 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Ω_i rv τ Ω_r' hbc hi hP
     obtain ⟨Ω', v, he, hi', hb, ht, hout, hv⟩ :=
       hchooseRv hbc hi hP.2
-    exact ⟨Ω', v, he, hi', hb, ht, hout.trans hP.1, hv⟩
+    exact ⟨Ω', v, he, hi', hb, ht, hP.1.trans hout, hv⟩
   have hfinish : ∀ {Ω_i Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω_i → P (Env.consAnon v Ω_i) →
       Place Γ Ω_i p .mut old π → EnvWrite Ω_i π v Ω' → P (Ω'.pushAnon old) := by
     intro Ω_i Ω' p v old π hi hP hp hw
     obtain ⟨hout, hv⟩ := assign_write_framed hi hP.2 hp hw
-    exact ⟨hout.trans hP.1, hv⟩
+    exact ⟨hP.1.trans (.of_outFrames_eq hout), hv⟩
   obtain ⟨Ω', he, hi, hm, hout, hv⟩ :=
     assign_sim_realization_of_namespace hinj hchoose hfinish rfl
       hinv.core.wellFormedAndLive.declsWf
-      hinv Out hbc ⟨rfl, hvars⟩
+      hinv Out hbc ⟨FrameTransport.refl _, hvars⟩
   exact ⟨Ω', he, hi, hm, hout, hv⟩
 
 /-- Extend the input namespace only on finite required support, then realize
@@ -104,7 +104,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
       Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
       BC.Outcome.state .unit Γ (Ω'.toBCWithSymbols η) ∈ Out ∧
-      Ω'.outFrames = Ω.outFrames ∧
+      FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj (Ω.symbols ∪ S)
@@ -120,7 +120,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
       ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
-        Ω'.outFrames = Ω_i.outFrames ∧
+        FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀) := by
     intro Ω_i rv τ Ω_r' hbc hi hv
@@ -141,7 +141,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC (.assign p rv) Out) :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.assign p rv) (.state .unit Γ Ω') ∧
-      Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ Ω'.outFrames = Ω.outFrames ∧
+      Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hchoose : ∀ {Ω_i rv τ Ω_r'},
@@ -151,7 +151,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) →
       ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBCWithSymbols id = Ω_r' ∧ v.toBCWithSymbols id = τ ∧
-        Ω'.outFrames = Ω_i.outFrames ∧
+        FrameTransport Ω_i.outFrames Ω'.outFrames ∧
         (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
           Read b.2 P (.var name w) → w.Frozen Γ₀) := by
     intro Ω_i rv τ Ω_r' he hi hv

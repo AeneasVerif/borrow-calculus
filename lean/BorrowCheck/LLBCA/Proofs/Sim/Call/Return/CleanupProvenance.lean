@@ -110,7 +110,8 @@ theorem resolve_reserved_var_frozen_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name payload) → payload.Frozen Γ₀) := by
   obtain ⟨hseq, hpres⟩ := subtypedValSequence.frozen_identity
     (Γ := Γ) (Γ₀ := Γ₀) (Λ := Ω.loanSet) hto hviews
-  exact ⟨.cyclicResBorrow hl hb hd hseq hwl hwb,
+  exact ⟨.cyclicResBorrow hl hb hd hb (.base rfl)
+      (hseq.mono_alpha (Finset.empty_subset _)) hwl hwb,
     resolve_reserved_var_frozen_of_current hvars hparity hl hb hd hwl hwb hseq hpres⟩
 
 theorem resolve_reserved_var_frozen_identity_exists {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -159,8 +160,8 @@ theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   | tail hprefix hlast ih =>
       obtain ⟨hi, hn, hv⟩ := ih
       have hv' := binding_var_frozen_iff.mpr
-        (Env.var_payload_property_of_lookup (binding_var_frozen_iff.mp hv)
-          (hlast.lookup_varPayloads hi.wellFormed))
+        (hlast.var_payload_property hi.wellFormed Value.Frozen.hiddenShrLoanEnd
+          (binding_var_frozen_iff.mp hv))
       obtain ⟨hi', hn'⟩ := hi.preserve_simple hn hlast
       exact ⟨hi', hn', hv'⟩
 
@@ -206,7 +207,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
   | fakeMutLoan α v => simp [Value.endHardShrBorrows] at he
   | shrLoan vis ℓ α v => simp [Value.endHardShrBorrows] at he
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.endHardShrBorrows] at he
       split at he
       case isTrue h => cases he

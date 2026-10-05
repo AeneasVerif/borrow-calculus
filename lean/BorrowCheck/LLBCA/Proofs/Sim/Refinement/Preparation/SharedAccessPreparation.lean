@@ -76,7 +76,7 @@ private theorem PlaceEval.box_step
   | derefBox hv hQ hp => cases hv; cases hQ; exact hp
   | base hQ hout => cases hQ
   | derefMutBorrow hv hQ hk hp | derefMutBorrowDerefCapa hv hQ hk hle hp
-  | derefShrBorrow hv hl hQ hk hp | enterDeadMutBorrow hv hk hp
+  | derefShrBorrow hv hl hk hp | enterDeadMutBorrow hv hk hp
   | enterDeadShrBorrow hv hk hp | enterSharedLoan hv hk hp
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
@@ -298,15 +298,15 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
     binding checks are derived; the current annotation and BC image stay fixed. -/
 theorem EnvRead.prepare_initial_access
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {π_b : Path} {ℓ : LoanId} {P_b Q : Projs} {α₀ : Lifetime}
+    {π_b : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {τ₀ σ : BC.Value} {Pi : BC.PathElems}
     {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ τ₀ α σ))
+    (hr : EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ))
     (ha : BC.Access Γ σ Q .immut (.adt T αs τs) Pi) :
     ∃ Ω₁ expanded leaf Pi₀,
       InitialPreparation D Δ Γ Ω Ω₁ ∧
-      EnvRead Ω₁ π_b (.shrBorrow ℓ P_b α₀ expanded α σ) ∧
+      EnvRead Ω₁ π_b (.shrBorrow ℓ α₀ expanded α σ) ∧
       BC.SharedSubtype D Δ.toBC Γ expanded τ₀ ∧
       BC.SharedSubtype D Δ.toBC Γ τ₀ expanded ∧
       BC.Access Γ expanded Q .immut leaf Pi₀ ∧
@@ -318,9 +318,8 @@ theorem EnvRead.prepare_initial_access
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
-  obtain ⟨π_l, π_p, vis, β, v_l, v_p, hloan, hle, hp, hv⟩ := hwf.sbToSl hr
-  obtain ⟨ρ_p, hr_p⟩ :=
-    hp.envRead_output (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
+  obtain ⟨π_l, vis, β, v_l, hloan, hle, hv⟩ := hwf.sbToSl hr
+  have hr_p := hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))
   have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
     hwf.accessCoherent hinv.borrowDepAcyclic hr_p hv
   have hall := hwf.allLive_of_envRead hr
@@ -328,17 +327,17 @@ theorem EnvRead.prepare_initial_access
     hw.2.1.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans hwf.declsWf
     (Env.wellFormed_read_at hwf.bindingsWf hr_p) hv he
-  have hlink : (Value.shrBorrow ℓ P_b α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
-    intro R id P γ₀ initial γ current hread
+  have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
+    intro R id γ₀ initial γ current hread
     obtain ⟨hR, heq⟩ := hread.shrBorrow_eq
     cases heq
-    exact ⟨π_l, π_p, vis, β, v_l, v_p, hloan, hle, hp, hv'⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hle, hv'⟩
   obtain ⟨Ω₁, hwrite⟩ := hr.write_exists
-    (new := .shrBorrow ℓ P_b α₀ expanded α σ)
+    (new := .shrBorrow ℓ α₀ expanded α σ)
   have href := hwrite.initialRefine hinv hr hb hl (hf Γ) hlink
   have hprep : InitialPreparation D Δ Γ Ω Ω₁ :=
     ⟨href, hwrite.initialViews_at hr hb, hwrite.curFrame_bindings_length⟩
-  have hr₁ : EnvRead Ω₁ π_b (.shrBorrow ℓ P_b α₀ expanded α σ) := by
+  have hr₁ : EnvRead Ω₁ π_b (.shrBorrow ℓ α₀ expanded α σ) := by
     simpa only [List.append_nil] using hwrite.read_append.mpr (Read.base rfl rfl)
   have hi := href.preserves hinv
   exact ⟨Ω₁, expanded, leaf, Pi₀, hprep, hr₁, hb, he, ha₀, hs, hl, hf, hwriteRel,
@@ -1120,13 +1119,13 @@ private theorem shared_access_preparation_fuel_supported
             | none => exact (hge.not_le_none hl.1).elim
             | some a =>
                 cases hview with
-                | @shrBorrow _ _ _ id projections initialLife initial currentLife storedCurrent
+                | @shrBorrow _ _ _ id initialLife initial currentLife storedCurrent
                     targetLife targetInner he ht hle hs =>
                     subst v
                     cases ht
-                    obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hloanLife, hpref,
-                        hrchild, hvstored, hpchild⟩ :=
+                    obtain ⟨π_l, vis, β, loan, hloan, hloanLife, hvstored, hpchild⟩ :=
                       hp.shared_link_suffix hwf.toWellFormed hr
+                    have hrchild := hloan.append (Read.shrLoan rfl rfl (.base rfl rfl))
                     have hvchild := SharedSubtypeVT.trans hwf.declsWf
                       (Env.wellFormed_read_at hwf.bindingsWf hrchild) hvstored hs
                     obtain ⟨nextFuel, hnextFuel⟩ :=
@@ -1140,7 +1139,7 @@ private theorem shared_access_preparation_fuel_supported
                     have hfinish :
                         ∃ Ω₂ initial₂ current₂, Call.SupportedMatchPreparation D Δ Γ Ω₁ Ω₂ ∧
                           EnvRead Ω₂ pre
-                            (.shrBorrow id projections initialLife initial₂ currentLife current₂) ∧
+                            (.shrBorrow id initialLife initial₂ currentLife current₂) ∧
                           BC.SharedSubtype D Δ.toBC Γ initial₂ η := by
                       by_cases hdone : BC.SharedSubtype D Δ.toBC Γ initial₁ η
                       · exact ⟨Ω₁, initial₁, current₁, .refl Ω₁, hrborrow₁, hdone⟩
@@ -1149,60 +1148,28 @@ private theorem shared_access_preparation_fuel_supported
                           simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
                         have hwi := (Env.wellFormed_read_at hwf₁.bindingsWf hrborrow₁).2.2.1
                         have hli := (hwf₁.allLive_of_envRead hrborrow₁).2.1
-                        have hleη := hv Γ hl₀.2
                         have hbi := BC.SharedSubtype.trans hwf₁.declsWf hwi hbelowInitial hs
-                        have hchanged : η ≠ inner := by
-                          intro heq
-                          subst η
-                          exact hdone hbi
-                        obtain ⟨depth, hdepth⟩ := hctor.sourceDepth_of_ne hchanged
-                        obtain ⟨loan₁, hloan₁, hpref₁⟩ :=
-                          hprep.preparation.shared_prefix hloan hpref hr₁
-                        obtain ⟨π_f, π_i, vis_i, β_i, loan_i, child_i, hloan_i, hle_i,
-                            hpref_i, hview_i⟩ := hwf₁.sbToSl hrborrow₁
+                        obtain ⟨loan₁, hloan₁, -⟩ :=
+                          hprep.preparation.shared_prefix (k := .immut) hloan (.base rfl rfl) hr₁
+                        cases (hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl))).det hr₁
+                        obtain ⟨π_i, vis_i, β_i, loan_i, hloan_i, hle_i, hview_i⟩ :=
+                          hwf₁.sbToSl hrborrow₁
                         cases hwf₁.toWellFormed.slUnique hloan₁ hloan_i
                         cases hloan₁.det hloan_i
-                        have hcompare := hpref₁.prefix_compare hwf₁.toWellFormed hpref_i
-                        have hri := hpref_i.read_endpoint
-                          (hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-                        have hbase_w := hv₁.trans hwf₁.declsWf
-                          (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hb
-                        have hbase_i := hview_i.trans hwf₁.declsWf
-                          (Env.wellFormed_read_at hwf₁.bindingsWf hri) hbi
-                        have hcommon :
-                            ∃ π_m merged,
-                              PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) loan₁ projections
-                                (.deref initialLife) merged π_m ∧
-                              SharedSubtypeVT D Δ Γ merged initial₁ ∧
-                              SharedSubtypeVT D Δ Γ merged η := by
-                          rcases hcompare with hforward | hbackward
-                          · exact ⟨π_i, child_i, hpref_i, hview_i,
-                              hforward.sharedCore_observation_forward hwf₁ hinv₁.borrowDepAcyclic
-                                rfl hr₁ hl₀.2 hdepth hbase_w hbase_i hv₁⟩
-                          · exact ⟨π_p, w, hpref₁,
-                              hbackward.sharedCore_observation_forward hwf₁ hinv₁.borrowDepAcyclic
-                                rfl hri hl₀.2 hdepth hbase_i hbase_w hview_i, hv₁⟩
-                        obtain ⟨π_m, merged, hpref_m, hview_m, hη_m⟩ := hcommon
-                        have hr_m := hpref_m.read_endpoint
-                          (hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-                        have hmerge :
-                            ∃ ζ, BC.SourceConstructorRefines D Γ initial₁ ζ ∧
-                              SharedSubtypeVT D Δ Γ merged ζ ∧
-                              BC.SharedSubtype D Δ.toBC Γ ζ η := by
-                          exact SharedSubtypeVT.source_constructor_pullback
-                            hwf₁ hinv₁.borrowDepAcyclic hr_m hwi hli hl₀.2 hbi hctor hview_m hη_m
-                        obtain ⟨ζ, hζ, hvζ, hbζ⟩ := hmerge
+                        have hr_m := hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl))
+                        obtain ⟨ζ, hζ, hvζ, hbζ⟩ :=
+                          SharedSubtypeVT.source_constructor_pullback
+                            hwf₁ hinv₁.borrowDepAcyclic hr_m hwi hli hl₀.2 hbi hctor hview_i hv₁
                         obtain ⟨hlζ, hfζ⟩ := hζ.initial_support hwf₁.declsWf hwi
                         have hlink :
-                            (Value.shrBorrow id projections initialLife ζ currentLife current₁).SharedBorrowLinked
+                            (Value.shrBorrow id initialLife ζ currentLife current₁).SharedBorrowLinked
                               D Δ Γ Ω₁ := by
-                          intro R id' P' γ₀ initial' γ current' hread
+                          intro R id' γ₀ initial' γ current' hread
                           obtain ⟨hR, heq⟩ := hread.shrBorrow_eq
                           cases heq
-                          exact ⟨π_l, π_m, vis, β, loan₁, merged, hloan₁,
-                            hloanLife, hpref_m, hvζ⟩
+                          exact ⟨π_l, vis, β, _, hloan₁, hloanLife, hvζ⟩
                         obtain ⟨Ω₂, hw₂⟩ := hrborrow₁.write_exists
-                          (new := .shrBorrow id projections initialLife ζ currentLife current₁)
+                          (new := .shrBorrow id initialLife ζ currentLife current₁)
                         have hζbelow := hζ.sharedSubtype (Γ := Γ) hwf₁.declsWf hwi
                         have href₂ := hw₂.initialRefine hinv₁ hrborrow₁
                           hζbelow hlζ (hfζ Γ) hlink

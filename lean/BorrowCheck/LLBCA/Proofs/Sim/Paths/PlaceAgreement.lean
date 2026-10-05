@@ -55,7 +55,7 @@ private theorem placeEval_adt_agree_aux
           exact ih rfl hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -79,7 +79,7 @@ private theorem placeEval_adt_agree_aux
           cases hP
           exact ih rfl hrec
       | derefBox hv hP hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -103,7 +103,7 @@ private theorem placeEval_adt_agree_aux
           cases hP
           exact ih rfl hrec
       | derefBox hv hP hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -115,15 +115,14 @@ private theorem placeEval_adt_agree_aux
       | fieldAdt hv hi hP hrec => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-  | derefShrBorrow hv hloan hP hk hrec ih =>
+  | derefShrBorrow hv hloan hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | ifThenElse hv hrec => cases hv
       | base hP hv => cases hP
-      | derefShrBorrow hv hloan₂ hP hk hrec =>
+      | derefShrBorrow hv hloan₂ hk hrec =>
           cases hv
-          subst_vars
           have hpath := hwf.loanUnique hloan hloan₂ rfl rfl
           cases hpath
           have hvalue := EnvRead.det hloan hloan₂
@@ -155,7 +154,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec
@@ -178,7 +177,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec
@@ -201,7 +200,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterVirtualMutLoan hv hk hrec
@@ -224,7 +223,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -247,7 +246,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -274,7 +273,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec
@@ -297,7 +296,7 @@ private theorem placeEval_adt_agree_aux
       | derefBox hv hP hrec
       | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hr hP hk hrec
+      | derefShrBorrow hv hr hk hrec
       | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec

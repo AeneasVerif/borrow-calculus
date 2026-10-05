@@ -583,8 +583,9 @@ macro_rules
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           have hp := ihp Γ hΓ h₁.1 h₀.1
           have hc := ihc Γ hΓ h₀.2.1 h₁.2.1
-          rw [Finset.image_empty] at hp hc
-          exact .resLoan rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) hp hc
+          rw [Finset.image_empty] at hp
+          exact .resLoan rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) hp
+            (hc.change_alpha (LftSet.filterLe_image hΓ.lft.1))
             (ihf Γ hΓ h₀.2.2 h₁.2.2)
       case resBorrow =>
           intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf Γ hΓ h₀ h₁
@@ -592,8 +593,9 @@ macro_rules
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           have hp := ihp Γ hΓ h₀.1 h₁.1
           have hf := ihf Γ hΓ h₁.2 h₀.2
-          rw [Finset.image_empty] at hp hf
-          exact .resBorrow rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) hp hf
+          rw [Finset.image_empty] at hf
+          exact .resBorrow rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ)
+            (hp.change_alpha (LftSet.filterLe_image hΓ.lft.1)) hf
       case resLoanActivate =>
           intros; rename_i he₀ he₁ hd hcf _ ih Γ hΓ h₀ h₁
           subst he₀; subst he₁
@@ -643,11 +645,13 @@ macro_rules
           intros; rename_i hv₀ hv₁ hge _ _ ihp ihc Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-          /- Both premises sit at `∅`, and `∅` is fixed by the renaming. -/
+          /- The promise sits at `∅`, which is fixed by the renaming; the
+             current value's filtered index travels along it. -/
           have hsp := ihp Γ hΓ h₁.1 h₀.1
           have hsc := ihc Γ hΓ h₀.2 h₁.2
-          rw [Finset.image_empty] at hsp hsc
-          exact .mutBorrow rfl rfl (hΓ.lft.1 hge) hsp hsc
+          rw [Finset.image_empty] at hsp
+          exact .mutBorrow rfl rfl (hΓ.lft.1 hge) hsp
+            (hsc.change_alpha (LftSet.filterLe_image hΓ.lft.1))
       case shrBorrow =>
           intros; rename_i hv₀ hv₁ hge hss Γ hΓ h₀ h₁
           subst hv₀; subst hv₁

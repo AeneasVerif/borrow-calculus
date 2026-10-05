@@ -80,9 +80,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   /-- SharedSubtype-SharedBorrow (uses the borrow's stored initial view `τ₀`, not a
       loan lookup). -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α β : Option Lifetime} {τ_b τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ_b →
+      v = .shrBorrow ℓ α₀ τ₀ α τ_b →
       τ = .shrBorrow β τ' →
       LftGe Γ (some α₀) β →
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
@@ -420,9 +420,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .mutBorrow ℓ α₀ β τ'_p v'_c →
       LftGe Γ α β →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      /- Dereferencing a mutable borrow resets the outer-shared-loan set, exactly
-         as BC's `Subtype-MutableBorrow` does. -/
-      Subtype D Δ Γ ∅ (insert ℓ Λ) v_c v'_c →
+      Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
@@ -447,10 +445,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-      {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α β : Option Lifetime} {τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
-      v' = .shrBorrow ℓ P α₀ τ₀ β τ' →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
+      v' = .shrBorrow ℓ α₀ τ₀ β τ' →
       LftGe Γ α β →
       BC.SharedSubtype D Δ.toBC Γ τ τ' →
       Subtype D Δ Γ Α Λ v v'
@@ -496,8 +494,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       List.IsPrefix τ_seq τ'_seq →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
-      /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`: only
-         dereferencing a borrow resets it, never entering a loan. -/
+      /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`. -/
       BC.Subtype D Δ.toBC (Γ.kill (some α₀)) Α v'_inner.toBC τ_f →
       Forgettable D Δ Γ Α true v'_inner →
       Subtype D Δ Γ Α Λ v v'
@@ -547,7 +544,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f →
       v' = .resBorrow res' ℓ α₀ α' τ_p τs' β₀ β' τ'_f →
       LftLe Γ (some α) (some α') → LftGe Γ β β' →
-      List.IsPrefix τs τs' → subtypeSequence D Δ Γ ∅ τ_p τs' →
+      List.IsPrefix τs τs' →
+      subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
       (res' = false → LftDead Γ (some α')) →
       Subtype D Δ Γ Α Λ v v'
@@ -559,7 +557,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .cyclicResBorrow ℓ β₀ β' τ'_f τ_p τs' →
       LftGe Γ β β' → List.IsPrefix τs τs' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
-      subtypeSequence D Δ Γ ∅ τ_p τs' →
+      subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       Subtype D Δ Γ Α Λ v v'
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_b v'_b : Value}
@@ -595,7 +593,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
       LftGe Γ α α' → LftLe Γ β β' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      Subtype D Δ Γ ∅ (insert ℓ Λ) v_c v'_c →
+      Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
       (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
@@ -879,9 +877,9 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v : Value} {ℓ : LoanId} {P : Projs} {β₀ : Lifetime} {τ₀ : BC.Value}
+      {v : Value} {ℓ : LoanId} {β₀ : Lifetime} {τ₀ : BC.Value}
       {β : Option Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P β₀ τ₀ β τ →
+      v = .shrBorrow ℓ β₀ τ₀ β τ →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}

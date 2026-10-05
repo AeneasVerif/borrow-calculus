@@ -1172,7 +1172,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | resLoan he0' _ _ | activatedResLoan he0' _ _
     | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
 
-private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
+theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
   induction h generalizing o' with
   | ifThenElse he hp ho hw ih =>
       subst he; subst hp; subst ho
@@ -1877,7 +1877,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1909,7 +1909,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoan | cyclicResBorrow => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
@@ -1942,7 +1942,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
@@ -1975,7 +1975,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ => simp [Value.childAt] at hc
@@ -1997,7 +1997,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
@@ -2018,7 +2018,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
@@ -2903,8 +2903,8 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inr (Or.inr h)
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       exact .derefMutBorrowDerefCapa hv hP hk (hΓΓ'.lftLe hle) ih
-  | derefShrBorrow hv hread hPk hallow _ ih =>
-      refine .derefShrBorrow hv hread hPk ?_ ih
+  | derefShrBorrow hv hread hallow _ ih =>
+      refine .derefShrBorrow hv hread ?_ ih
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΓ'.lftLe hle⟩
@@ -2919,11 +2919,11 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       exact .enterFakeMutLoan hv ih
   | enterReservedLoan hv hk _ ih =>
       refine .enterReservedLoan hv ?_ ih
-      rcases hk with hk | hk | hk | ⟨γ, hk, hle⟩
-      · exact .inl hk
-      · exact .inr (.inl hk)
-      · exact .inr (.inr (.inl hk))
-      · exact .inr (.inr (.inr ⟨γ, hk, hΓΓ'.lftLe hle⟩))
+      rcases hk with h | h | h | ⟨γ, hk, hle⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, hΓΓ'.lftLe hle⟩))
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv ih
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hallow hr _ ih =>
@@ -2962,14 +2962,14 @@ private theorem PlaceEval.deref_mono_aux
       subst e
       exact .derefMutBorrowDerefCapa hv hP rfl
         (BC.LftLe.trans hle hδ) (ih hle hk)
-  | derefShrBorrow hv hread hPk hallow _ ih =>
+  | derefShrBorrow hv hread hallow _ ih =>
       have ih' := ih hle hk
       rcases hallow with h | ⟨δ, hk', hδ⟩
       · rw [hk] at h; cases h
       · have he : Capa.deref β = Capa.deref δ := hk.symm.trans hk'
         injection he with e
         subst e
-        exact .derefShrBorrow hv hread hPk
+        exact .derefShrBorrow hv hread
           (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
   | enterDeadMutBorrow hv hallow _ ih =>
       exact .enterDeadMutBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
@@ -2982,13 +2982,15 @@ private theorem PlaceEval.deref_mono_aux
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv (ih hle hk)
   | enterReservedLoan hv hne _ ih =>
-      rw [hk] at hne
-      rcases hne with h | h | h | ⟨γ, he, hge⟩
-      · cases h
-      · cases h
-      · cases h
-      · cases he
-        exact .enterReservedLoan hv (.inr (.inr (.inr ⟨α, rfl, .trans hle hge⟩))) (ih hle hk)
+      rcases hne with hm | hi | hn | ⟨γ, hk', hγ⟩
+      · rw [hk] at hm; cases hm
+      · rw [hk] at hi; cases hi
+      · rw [hk] at hn; cases hn
+      · have he := hk.symm.trans hk'
+        injection he with he
+        subst he
+        exact .enterReservedLoan hv
+          (Or.inr (Or.inr (Or.inr ⟨α, rfl, BC.LftLe.trans hle hγ⟩))) (ih hle hk)
   | enterActivatedResLoan hv _ ih =>
       exact .enterActivatedResLoan hv (ih hle hk)
   | enterActivatedResBorrow hv _ ih =>
@@ -3032,8 +3034,8 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
   | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
-  | derefShrBorrow hv hread hPk hallow _ ih =>
-      exact .derefShrBorrow hv hread hPk (Or.inl rfl) (ih hk)
+  | derefShrBorrow hv hread hallow _ ih =>
+      exact .derefShrBorrow hv hread (Or.inl rfl) (ih hk)
   | enterDeadMutBorrow hv hallow _ ih =>
       exact .enterDeadMutBorrow hv (Or.inl rfl) (ih hk)
   | enterDeadShrBorrow hv hallow _ ih =>

@@ -41,24 +41,24 @@ theorem updateViewPlace_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 theorem finish_constructor_caller_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
@@ -100,7 +100,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hinv
     have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
     exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC hout⟩
-  · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
+  · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -110,7 +110,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
     have hview_w : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
@@ -125,7 +125,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
     have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
     have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1

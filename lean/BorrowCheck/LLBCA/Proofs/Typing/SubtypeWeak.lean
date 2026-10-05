@@ -194,7 +194,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
           hw.2.2.1, hwp, (hc.wellFormed_iff hD).mp hw.2.2.2.2⟩,
           by simpa only [Value.toBC] using hbc⟩
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' ha hs hw
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hs hw
     subst v; subst v'
     have hc := hs.toCompat hD hw.2.2
     exact ⟨⟨hw.1.trans hc, hw.2.1, (hs.wellFormed_iff hD).mp hw.2.2⟩,

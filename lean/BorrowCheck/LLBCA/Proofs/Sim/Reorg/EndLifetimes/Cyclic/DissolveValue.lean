@@ -64,7 +64,7 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .fakeMutLoan α v => .fakeMutLoan α (Value.dissolveAt ℓ₀ v_f v)
   | .shrLoan vis ℓ α v =>
       .shrLoan vis ℓ α (Value.dissolveAt ℓ₀ v_f v)
-  | .shrBorrow ℓ P α₀ τ₀ α τ => .shrBorrow ℓ P α₀ τ₀ α τ
+  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α τ
   | .deadShrBorrow α τ none => .deadShrBorrow α τ none
   | .deadShrBorrow α τ (some v) =>
       .deadShrBorrow α τ (some (Value.dissolveAt ℓ₀ v_f v))
@@ -283,7 +283,7 @@ of every reorganization write. -/
 /-- The data of one dissolution, as seen by a single value.
 
     `Α_l` is the enclosing *visible* shared-loan set of the dissolved loan's own
-    position — `Env.alphaAt π_l` at the call site. The restored value and the
+    position — `Env.alphaAt Γ π_l` at the call site. The restored value and the
     subtyped sequence live at that index and nowhere lower: the sequence comes
     from the loan's `Value.WellFormed`, whose `subtypeSequence` conjunct is
     stated at the loan's ambient index, and `Α` occurs only positively, so it
@@ -354,7 +354,7 @@ def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Value)
     index the descent reaches at each of them subsumes `Α_l`, the index at which
     `Value.DissolveData.restoredWf` and `-.sequence` hold.
 
-    `Value.alphaAt Α v Q` is exactly the index `Value.WellFormed` threads down to
+    `Value.alphaAt Γ Α v Q` is exactly the index `Value.WellFormed` threads down to
     the occurrence — resetting behind a borrow indirection, growing at a visible
     shared loan — so the subsumption clause is `Value.WellFormed.change_alpha`'s
     premise stated at the right place. The predicate descends for free, because
@@ -369,7 +369,7 @@ def Value.DissolveOcc (Γ : LftCtx) (ℓ₀ : LoanId) (τ_f : BC.Value)
     Read v Q (.cyclicMutLoan vis ℓ₀ α τ'_f τ's) →
     τ'_f = τ_f ∧ τ's = τs ∧
       ∀ β ∈ Α_l, BC.LftDead Γ β ∨
-        ∃ γ ∈ Value.alphaAt Α v Q, BC.LftLe Γ β γ
+        ∃ γ ∈ Value.alphaAt Γ Α v Q, BC.LftLe Γ β γ
 
 theorem Value.DissolveOcc.toUnique {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
     {τs : List BC.Value} {Α_l Α : BC.LftSet} {v : Value}
@@ -698,6 +698,125 @@ private theorem HasType.ofSubtypeBack_alpha {Γ : LftCtx}
     HasType D Δ Γ Α target τ := by
   exact BC.Subtype.trans hback h
 
+/-- **The BC image moves down at every index.** Dissolving changes the BC
+    image only at the dissolved cyclic mutable borrow, whose lifetime becomes
+    `none` (`β` is dead, so `none ≤ β`); at the dissolved loan the restored
+    value realizes the latest future view verbatim. Neither change depends on
+    the subtyping index, so the relation holds at every `Α` — in particular at
+    the filtered and empty indices the BC rules require below a borrow. -/
+private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
+    {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_f : Value}
+    (hto : v_f.toBC = latestFuture τ_f τs) :
+    ∀ (n : Nat) {v : Value} {Α_w : BC.LftSet} {mode : Bool},
+      sizeOf v = n → v.WellFormed D Δ Γ Α_w mode →
+      Value.DissolveUnique ℓ₀ τ_f τs v → ∀ (Α : BC.LftSet),
+      BC.Subtype D Δ.toBC Γ Α (Value.dissolveAt ℓ₀ v_f v).toBC v.toBC := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+  intro v Α_w mode hsize hwf hunique Α
+  cases v with
+  | lit q l => exact .refl rfl
+  | resLoan res ℓ a₀ α p c vis b₀ β f ss =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+          | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+      | true =>
+          have hc := ih (sizeOf c) (by simp at hsize; omega) rfl hwf.2.2.2.1
+            (fun hr => hunique (.resLoan rfl rfl hr))
+          simp only [Value.dissolveAt, Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hc _) (.refl rfl)
+  | resBorrow | cyclicResBorrow => exact .refl rfl
+  | activatedResLoan | activatedResBorrow | var | virtualMutLoan =>
+      exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+  | cyclicResLoan vis =>
+      cases vis with
+      | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+  | deadMutBorrow α τ_p τ_c inner | deadShrBorrow α τ inner | bot inner τ =>
+      cases inner with
+      | none => exact .refl rfl
+      | some inner => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+  | mutLoan | shrBorrow => exact .refl rfl
+  | tuple vs =>
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
+      exact .tuple rfl rfl (by simp) (fun i hi => by
+        have hiSource : i < vs.length := by simpa using hi
+        have hlt := Value.getElem_size_lt vs i hiSource
+        simpa only [List.getElem_map] using
+          ih (sizeOf vs[i]) (by omega) rfl (Values.WellFormed.get hwf i hiSource)
+            (fun hr => hunique (.fieldTuple rfl (List.getElem?_eq_getElem hiSource) rfl hr)) Α)
+  | mutBorrow ℓ α₀ α τ_p inner =>
+      have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2.2.1
+        (fun hr => hunique (.derefMutBorrow rfl rfl hr))
+      simp only [Value.dissolveAt, Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hi _)
+  | cyclicMutLoan vis ℓ α τ'_f τ's =>
+      by_cases hℓ : ℓ = ℓ₀
+      · obtain ⟨rfl, rfl⟩ := hunique (Q := []) (.base rfl (by rw [hℓ]))
+        cases vis with
+        | true =>
+            simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
+            rw [hto]
+            exact .refl rfl
+        | false =>
+            simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC, Bool.false_eq_true]
+            rw [hto]
+            exact .refl rfl
+      · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+        exact .refl rfl
+  | cyclicMutBorrow ℓ β τ_p τ_c inner =>
+      by_cases hℓ : ℓ = ℓ₀
+      · simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
+        exact .mutBorrow rfl rfl (.deadLe hwf.2.1) (.refl rfl) (.refl rfl)
+      · simp only [Value.dissolveAt, hℓ, ↓reduceIte, Value.toBC]
+        exact .refl rfl
+  | fakeMutLoan α inner =>
+      have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf
+        (fun hr => hunique (.fakeMutLoan rfl rfl hr))
+      simpa only [Value.dissolveAt, Value.toBC] using
+        BC.Subtype.mutLoan rfl rfl (.refl rfl) (hi Α)
+  | shrLoan vis ℓ α inner =>
+      have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2
+        (fun hr => hunique (.shrLoan rfl rfl hr))
+      cases vis with
+      | false => simpa only [Value.dissolveAt, Value.toBC] using hi Α
+      | true =>
+          simpa only [Value.dissolveAt, Value.toBC] using
+            BC.Subtype.shrLoan rfl rfl (.refl rfl) (hi _)
+  | box inner =>
+      have hi := ih (sizeOf inner) (by simp only [Value.box.sizeOf_spec] at hsize; omega)
+        rfl hwf (fun hr => hunique (.derefBox rfl rfl hr))
+      simpa only [Value.dissolveAt, Value.toBC] using BC.Subtype.box rfl rfl (hi Α)
+  | adt T n? cons αs τ's vs =>
+      cases cons with
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp [Value.dissolveAt, Value.toBC])
+          | some lfts => exact .refl (by simp [Value.dissolveAt, Value.toBC])
+      | true =>
+          simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
+          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+            (fun k hk => by
+              have hkSource : k < vs.length := by simpa using hk
+              have hlt := Values.getElem_sizeOf_lt vs k hkSource
+              simp only [Value.adt.sizeOf_spec] at hsize
+              simpa only [List.getElem_map] using
+                ih (sizeOf vs[k]) (by omega) rfl
+                  (Values.WellFormed.get hwf.2.1 k hkSource)
+                  (fun hr => hunique (.fieldAdt rfl (List.getElem?_eq_getElem hkSource) rfl hr)) Α)
+  | ifThenElse s b inner τ =>
+      have hi := ih (sizeOf inner) (by simp at hsize; omega) rfl hwf.1
+        (fun hr => hunique (.ifThenElse rfl rfl hr))
+      cases b with
+      | false =>
+          simpa only [Value.dissolveAt, Value.toBC, Bool.false_eq_true, if_false] using
+            BC.Subtype.ifThenElse (s := s) rfl rfl (.refl rfl) (hi Α)
+      | true =>
+          simpa only [Value.dissolveAt, Value.toBC, if_true] using
+            BC.Subtype.ifThenElse (s := s) rfl rfl (hi Α) (.refl rfl)
+
 /-- Inversion of `BC.Forgettable-MutableLoan`: the two facts the dissolved
     cyclic mutable loan hands to the restored value. -/
 private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -771,11 +890,15 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (hside.step (fun _ _ hr => ⟨_, .ifThenElse rfl rfl hr⟩)) rfl hc) ht
   | @resLoan Α inside source current res vis ℓ a₀ b₀ α β p f ss hv hty hc hfuture =>
       subst hv
-      have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ current :=
+      have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
+          (BC.LftSet.filterLe Γ (some a₀) Α_w) current :=
         fun hr => hunique (.resLoan rfl rfl hr)
       have hw := ihw (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
+      have hw0 : BC.Subtype D Δ.toBC Γ ∅
+          (Value.dissolveAt ℓ₀ v_f current).toBC current.toBC :=
+        Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1 hocc.toUnique ∅
       exact .resLoan rfl
-        (.transRule (hw.2.mono (BC.Ctx.Le.kill_self Γ α)) hty)
+        (.transRule (hw0.mono (BC.Ctx.Le.kill_self Γ α)) hty)
         (ihf (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hc)
         hfuture
   | resBorrow hv hf => subst hv; exact .resBorrow rfl hf
@@ -820,7 +943,8 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
   | @mutBorrow _ _ _ inner ℓ β₀ β τ_p hv hsub hinner =>
       subst hv
       simp only [Value.dissolveAt]
-      have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ inner :=
+      have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
+          (BC.LftSet.filterLe Γ (some β₀) Α_w) inner :=
         fun hread => hunique (.derefMutBorrow rfl rfl hread)
       have hres := ihw (sizeOf inner)
         (by
@@ -829,8 +953,12 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         hwf.2.2.1
         (hunique_inner) rfl
       refine .mutBorrow rfl ?_ ?_
-      · refine BC.Subtype.trans
-          (hres.2.mono (BC.Ctx.Le.kill_self Γ β)) ?_
+      · have hres0 : BC.Subtype D Δ.toBC Γ ∅
+            (Value.dissolveAt ℓ₀ v_f inner).toBC inner.toBC :=
+          Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.1
+            hunique_inner.toUnique ∅
+        refine BC.Subtype.trans
+          (hres0.mono (BC.Ctx.Le.kill_self Γ β)) ?_
         exact hsub
       · exact ihf (sizeOf inner)
           (by
@@ -1044,7 +1172,8 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       cases v with
       | resBorrow | cyclicResBorrow => exact ⟨hwf, .refl rfl⟩
       | resLoan res ℓ a₀ α p c vis b₀ β f ss =>
-          have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ c :=
+          have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
+              (BC.LftSet.filterLe Γ (some a₀) Α) c :=
             fun hr => hunique (.resLoan rfl rfl hr)
           have hc := ihw (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
           have hcompat := (hc.2.toCompat hD hc.1.toBC).trans hwf.2.2.2.2.1
@@ -1052,7 +1181,11 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_⟩
           · intro hvis
             obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 hvis
-            exact ⟨hd, .transRule hc.2 ht,
+            have hc0 : BC.Subtype D Δ.toBC Γ ∅
+                (Value.dissolveAt ℓ₀ v_f c).toBC c.toBC :=
+              Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
+                hocc.toUnique ∅
+            exact ⟨hd, .transRule hc0 ht,
               ihf (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hf⟩
           · cases res with
             | false =>
@@ -1060,8 +1193,8 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 | false => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
                 | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
             | true =>
-                simpa only [Value.dissolveAt, Value.toBC] using
-                  BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc.2 (.refl rfl)
+                exact Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
+                  hunique.toUnique Α
       | activatedResLoan α p c β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1
             (fun hr => hunique (.activatedResLoan rfl rfl hr)) rfl
@@ -1149,8 +1282,8 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1 hinner.2
                 hwf.2.1,
               hinner.1, hwf.2.2.2⟩, ?_⟩
-          simpa only [Value.dissolveAt, Value.toBC] using
-            BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hinner.2
+          exact Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
+            hunique.toUnique Α
       | deadMutBorrow α τ_p τ_c inner =>
           cases inner with
           | none => exact ⟨hwf, .refl rfl⟩
@@ -1278,7 +1411,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
               simpa only [Value.dissolveAt, Value.toBC] using
                 BC.Subtype.shrLoan rfl rfl (.refl rfl) hinner.2
-      | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨hwf, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨hwf, .refl rfl⟩
       | deadShrBorrow α τ inner =>
           cases inner with
           | none => exact ⟨hwf, .refl rfl⟩
@@ -1484,7 +1617,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv
       exact .resLoan rfl ha hb hp
-        (ih hΓ ⟨∅, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩) hm hs
+        (ih hΓ ⟨_, hw.2.2.2.1, fun hr => hocc (.resLoan rfl rfl hr)⟩) hm hs
   | resBorrow hv ha hb hm hf hs =>
       intro hΓ hsource
       subst hv

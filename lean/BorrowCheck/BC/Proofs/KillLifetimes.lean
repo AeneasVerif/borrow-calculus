@@ -1277,7 +1277,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           rw [Value.WellFormed.resLoan_iff] at hwa hwb
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
             (ihp hwb.2.2.1 hwa.2.2.1 hp₂ hp₁)
-            (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc₁ hc₂)
+            (Subtype.of_empty_alpha (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc₁ hc₂))
             (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf₁ hf₂)
   | resBorrow _ _ _ _ ihp ihf =>
       intro a' b' hwa hwb hra hrb
@@ -1288,7 +1288,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           subst hα₁; subst hα₂; subst hβ₁; subst hβ₂
           rw [Value.WellFormed.resBorrow_iff] at hwa hwb
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hwa.2.1 hwb.2.1 hp₁ hp₂)
+            (Subtype.of_empty_alpha (ihp hwa.2.1 hwb.2.1 hp₁ hp₂))
             (ihf hwb.2.2 hwa.2.2 hf₂ hf₁)
   | lit _ =>
       intro a' b' _ _ hra hrb
@@ -1328,7 +1328,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           rw [Value.WellFormed.mutBorrow_iff] at hwa hwb
           exact .mutBorrow rfl rfl (LftLe.refl rfl)
             (ihp hwb.2.1 hwa.2.1 hp₂ hp₁)
-            (ihc hwa.2.2 hwb.2.2 hc₁ hc₂)
+            (Subtype.of_empty_alpha (ihc hwa.2.2 hwb.2.2 hc₁ hc₂))
   | shrBorrow _ _ ih =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
@@ -1982,8 +1982,9 @@ macro_rules
               rw [Value.WellFormed.resLoan_iff] at hwa hwb hwa' hwb'
               have hp := ihp hclosed hlive hwb.2.2.1 hwa.2.2.1 hwb'.2.2.1 hwa'.2.2.1 hp₂ hp₁
               have hc := ihc hclosed hlive hwa.2.2.2.1 hwb.2.2.2.1 hwa'.2.2.2.1 hwb'.2.2.2.1 hc₁ hc₂
-              rw [Finset.image_empty] at hp hc
-              exact .resLoan rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp hc
+              rw [Finset.image_empty] at hp
+              exact .resLoan rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp
+                (hc.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed)))
                 (ihf hclosed hlive hwa.2.2.2.2 hwb.2.2.2.2 hwa'.2.2.2.2 hwb'.2.2.2.2 hf₁ hf₂)
       case resBorrow =>
           intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hclosed hlive a' b'
@@ -1997,8 +1998,9 @@ macro_rules
               rw [Value.WellFormed.resBorrow_iff] at hwa hwb hwa' hwb'
               have hp := ihp hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 hp₁ hp₂
               have hf := ihf hclosed hlive hwb.2.2 hwa.2.2 hwb'.2.2 hwa'.2.2 hf₂ hf₁
-              rw [Finset.image_empty] at hp hf
-              exact .resBorrow rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp hf
+              rw [Finset.image_empty] at hf
+              exact .resBorrow rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ)
+                (hp.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed))) hf
       case resLoanActivate =>
           intros; rename_i he₀ he₁ hd hcf _ ih hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁
@@ -2031,7 +2033,7 @@ macro_rules
               exact .transRule (.resBorrowActivate rfl rfl (LftDead.killOutside hclosed hd))
                 (.mutBorrow rfl rfl (.refl rfl)
                   (KillRel.subtypeDiag _ hwb'.2.1 hwa'.2.2 hf₂ hf₁)
-                  (KillRel.subtypeDiag _ hwa'.2.1 hwb'.2.2 hp₁ hp₂))
+                  (KillRel.subtypeDiag _ hwa'.2.1 hwb'.2.2 hp₁ hp₂).of_empty_alpha)
       case resLoanDeadRight =>
           intros; rename_i he₀ he₁ hd hpc hcf hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁
@@ -2060,7 +2062,7 @@ macro_rules
               exact .transRule
                 (.mutBorrow rfl rfl (.refl rfl)
                   (KillRel.subtypeDiag _ hwb'.2.2 hwa'.2.1 hf₂ hf₁)
-                  (KillRel.subtypeDiag _ hwa'.2.2 hwb'.2.1 hp₁ hp₂))
+                  (KillRel.subtypeDiag _ hwa'.2.2 hwb'.2.1 hp₁ hp₂).of_empty_alpha)
                 (.resBorrowDeadRight rfl rfl (LftDead.killOutside hclosed hd))
       case fResLoan =>
           intro Γ Α ins τ α β τ_p τ_c τ_f he _ _ ihc ihf hclosed hlive σ hw hw' hr
@@ -2114,8 +2116,9 @@ macro_rules
                 ihp hclosed hlive hwb.2.1 hwa.2.1 hwb'.2.1 hwa'.2.1 hp₂ hp₁
               have hsc : _ :=
                 ihc hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 hc₁ hc₂
-              rw [Finset.image_empty] at hsp hsc
-              exact .mutBorrow rfl rfl (LftLe.killOutside hclosed hlft) hsp hsc
+              rw [Finset.image_empty] at hsp
+              exact .mutBorrow rfl rfl (LftLe.killOutside hclosed hlft) hsp
+                (hsc.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed)))
       case shrBorrow =>
           intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss hclosed hlive a' b'
             hwa hwb hwa' hwb' hra hrb

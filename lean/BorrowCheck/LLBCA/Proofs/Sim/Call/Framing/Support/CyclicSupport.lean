@@ -41,7 +41,8 @@ theorem snapshot_binding_provenance
       EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
     List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
       Ω.bindings (Ω.cyclicSnapshot bases).bindings ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
         Read b.2 Q (.var name w) → w.Frozen Γ₀) := by
@@ -50,7 +51,8 @@ theorem snapshot_binding_provenance
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
-      (∀ Ξ, p.2.AllValidLifetimes Ξ → (p.2.cyclicSnapshot bases false).AllValidLifetimes Ξ) ∧
+      (∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
+        (p.2.cyclicSnapshot bases false).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
         w.Frozen Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
@@ -61,8 +63,7 @@ theorem snapshot_binding_provenance
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
     · intro Ξ hvalid
-      exact p.2.cyclicSnapshot_allValid false hvalid
-        (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
+      exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hpairs
     · exact snapshot_var_frozen hrel (hvars p hp)
   constructor
   · rw [snapshot_bindings_map]
@@ -113,8 +114,7 @@ theorem cyclic_snapshot_root_support
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_
   · intro Ξ hvalid
-    exact v.cyclicSnapshot_allValid false hvalid
-      (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
+    exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hpairs
   · intro Γ₀ hvars
     exact snapshot_var_frozen hrel hvars
 

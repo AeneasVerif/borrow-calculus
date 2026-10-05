@@ -380,7 +380,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
 
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_b : BC.Value} (h : v.toBC = .shrBorrow α τ_b) :
-    (∃ ℓ P α₀ τ₀, v = .shrBorrow ℓ P α₀ τ₀ α τ_b) ∨
+    (∃ ℓ α₀ τ₀, v = .shrBorrow ℓ α₀ τ₀ α τ_b) ∨
     (∃ v_inner, v = .deadShrBorrow α τ_b v_inner) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
@@ -391,9 +391,9 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     rename_i he
     cases he
   case shrBorrow =>
-    intro ℓ P α₀ τ₀ α' image hv hτ
+    intro ℓ α₀ τ₀ α' image hv hτ
     obtain ⟨rfl, rfl⟩ := BC.Value.shrBorrow.inj hτ
-    exact Or.inl ⟨ℓ, P, α₀, τ₀, hv⟩
+    exact Or.inl ⟨ℓ, α₀, τ₀, hv⟩
   case deadShrBorrow =>
     intro α' image inner hv hτ
     obtain ⟨rfl, rfl⟩ := BC.Value.shrBorrow.inj hτ

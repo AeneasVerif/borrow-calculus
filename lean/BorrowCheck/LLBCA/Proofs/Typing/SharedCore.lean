@@ -19,7 +19,7 @@ def Value.sharedCore : Value → BC.Value
   | .box c => .box c.sharedCore
   | .mutBorrow _ a₀ _ p c => .mutBorrow (some a₀) p c.sharedCore
   | .cyclicMutBorrow _ α p c _ => .mutBorrow α p c
-  | .shrBorrow _ _ a₀ initial _ _ => .shrBorrow (some a₀) initial
+  | .shrBorrow _ a₀ initial _ _ => .shrBorrow (some a₀) initial
   | .deadMutBorrow α p c none => .mutBorrow α p c
   | .deadShrBorrow α τ none => .shrBorrow α τ
   | .deadMutBorrow _ _ _ (some c) | .deadShrBorrow _ _ (some c) => c.sharedCore
@@ -79,7 +79,7 @@ theorem Value.sharedCore_toBC
   | mutBorrow ℓ a₀ α p c =>
       simp only [Value.sharedCore, Value.toBC]
       exact .mutBorrow rfl rfl hw.1 (.refl rfl) (c.sharedCore_toBC hD hw.2.2.1)
-  | shrBorrow ℓ P a₀ initial α current =>
+  | shrBorrow ℓ a₀ initial α current =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow rfl rfl hw.1 hw.2.1
   | deadMutBorrow α p c child =>
@@ -277,7 +277,7 @@ theorem Value.sharedCore_shared
         (child.sharedCore_shared D Δ Γ hw.2.2.1)
   | cyclicMutBorrow ℓ α p c child =>
       exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl) (.refl rfl)
-  | shrBorrow ℓ P a₀ initial α current =>
+  | shrBorrow ℓ a₀ initial α current =>
       exact .shrBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
   | deadMutBorrow α p c child =>
       cases child with
@@ -381,7 +381,7 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
         (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
   | mutBorrow ℓ a₀ α p child => exact ⟨h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2⟩
   | cyclicMutBorrow ℓ α p c child => exact ⟨h.1, h.2.1, h.2.2.1⟩
-  | shrBorrow ℓ P a₀ initial α current => exact ⟨h.1, h.2.1⟩
+  | shrBorrow ℓ a₀ initial α current => exact ⟨h.1, h.2.1⟩
   | mutLoan vis ℓ a₀ a f ts => exact ⟨h.1, h.2.2.1⟩
   | cyclicMutLoan vis ℓ α f ts => exact h.2.1
   | virtualMutLoan a₀ a child f ts => exact child.sharedCore_allLive h.2.2.1

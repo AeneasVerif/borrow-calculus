@@ -155,10 +155,10 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw
   | cyclicResBorrowKeep hr hd hl hw | activatedResLoan hr ha hb hw
   | activatedResBorrow hr ha hb hw => exact scope_write hw
-  | resBorrowActivate hr hb hd hdis hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
+  | resBorrowActivate hr hb hd hdis hsr hos hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | resBorrowCyclic hr hb hd hvb hvbb hw hβ hvis hvl hvFuture hvll he => exact scope_write he
-  | cyclicResBorrow hr hb hdis hs hw₁ hw₂ =>
+  | cyclicResBorrow hr hb hdis hsr hos hs hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | cyclicResBorrowMutReturn hr hb hd hw hs hsrc ho hsf hβ hv he =>
       exact scope_write he
@@ -324,8 +324,8 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
   | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
-  | shrBorrowBorrow he hp hr hl hg hpe hs hv ho => rfl
-  | shrBorrowLoan he hp hl hg hpe hs hv ho => rfl
+  | shrBorrowBorrow he hp hr hl hg hpe hs hv hf hw ho => exact scope_write hw
+  | shrBorrowLoan he hp hl hg hpe hs hv hf hw ho => exact scope_write hw
   | boolNeg he hop ht hv => exact scope_op hop
   | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop

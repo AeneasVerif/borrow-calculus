@@ -371,6 +371,7 @@
 #let kimmut = $#kw("immut")$
 #let knoshrderef = $#kw("no-deref-shared")$
 #let kderef(l) = $#kw("deref") (#l)$
+#let kderefllbc = $#kw("deref")$
 
 // ── Modifiers ───────────────────────────────────────────────────────────────
 #let mcopy = kw("copy")
@@ -656,13 +657,13 @@
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
-#let avsb(l, p, a0, t0, ..rest) = {
+#let avsb(l, a0, t0, ..rest) = {
   if rest.pos().len() == 0 {
-    $#kw("SB") #l thin #p thin #a0 thin #t0$
+    $#kw("SB") #l thin #a0 thin #t0$
   } else {
     let a = rest.pos().at(0)
     let tc = rest.pos().at(1)
-    $#kw("SB") #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+    $#kw("SB") #l thin #a0 thin #t0 thin #a thin #tc$
   }
 }
 
@@ -712,7 +713,7 @@
 
 #let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
 
-#let jouterloans(o, a, pi, v, projs, a2, pi2) = $#o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
+#let jouterloans(g, o, a, pi, v, projs, a2, pi2) = $#g, #o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
 
 // ── LLBCα stack frames ──────────────────────────────────────────────────────
 
@@ -971,6 +972,7 @@
 /// Written as a predicate rather than a turnstile precisely because it is
 /// *not* liveness: the empty lifetime is valid but not live.
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
+#let plftfilter(g, mu, a) = $#kw("filter")_(#g, #mu) (#a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
@@ -987,7 +989,7 @@
 #let vcrl(l, t, v) = $#kw("CRL") thin #l thin (#t) thin #v$
 #let vcrb(l, t) = $#kw("CRB") thin #l thin (#t)$
 #let vsl(l, v) = $#kw("SL") thin #l thin #v$
-#let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
+#let vsb(l, t) = $#kw("SB") thin #l thin (#t)$
 #let vbox(id_box, v) = $#kw("Box") thin #id_box thin #v$
 #let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
 #let vbot(t) = $bot(#t)$

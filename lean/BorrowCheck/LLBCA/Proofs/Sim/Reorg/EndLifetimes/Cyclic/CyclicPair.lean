@@ -338,10 +338,10 @@ private theorem Env.cyclicPair_shrBorrowOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
-    {π : Path} {ℓ' : LoanId} {P : Projs} {β₀ : Lifetime}
+    {π : Path} {ℓ' : LoanId} {β₀ : Lifetime}
     {σ₀ : BC.Value} {β : Option Lifetime} {σ : BC.Value}
-    (hread : EnvRead Ω₁ π (.shrBorrow ℓ' P β₀ σ₀ β σ)) :
-    ∃ π₀, EnvRead Ω π₀ (.shrBorrow ℓ' P β₀ σ₀ β σ) ∧
+    (hread : EnvRead Ω₁ π (.shrBorrow ℓ' β₀ σ₀ β σ)) :
+    ∃ π₀, EnvRead Ω π₀ (.shrBorrow ℓ' β₀ σ₀ β σ) ∧
       Env.CycledPath π_b π₀ π := by
   rcases Env.cyclicPair_read_cases hborrow hwriteInner hwrite hread with
     ⟨_, hval⟩ | ⟨_, hval⟩ | ⟨π₀, hsource, hrel⟩ |
@@ -1071,7 +1071,7 @@ private theorem Env.cyclicPair_noHardShrBorrow {Ξ : BC.LftCtx}
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
     (hnosb : Ω.NoHardShrBorrow Ξ) :
     Ω₁.NoHardShrBorrow Ξ := by
-  intro π ℓ' P β₀ σ₀ β σ hread
+  intro π ℓ' β₀ σ₀ β σ hread
   obtain ⟨π₀, hsource, _⟩ :=
     Env.cyclicPair_shrBorrowOrigin hborrow hwriteInner hwrite hread
   exact hnosb hsource
@@ -1255,7 +1255,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
       | derefMutBorrow hsource _ _ _ => cases hsource
       | derefMutBorrowDerefCapa hsource _ _ _ _ => cases hsource
       | derefBox hsource _ _ => cases hsource
-      | derefShrBorrow hsource _ _ _ _ => cases hsource
+      | derefShrBorrow hsource _ _ _ => cases hsource
       | enterDeadMutBorrow hsource _ _ => cases hsource
       | enterDeadShrBorrow hsource _ _ => cases hsource
       | enterSharedLoan hsource _ _ => cases hsource
@@ -1409,7 +1409,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
           subst_vars
           exact ((BC.LftDead.leDead hfixed hle).not_live hlive).elim
       | derefBox hsource _ _ => cases hsource
-      | derefShrBorrow hsource _ _ _ _ => cases hsource
+      | derefShrBorrow hsource _ _ _ => cases hsource
       | enterDeadMutBorrow hsource _ _ => cases hsource
       | enterDeadShrBorrow hsource _ _ => cases hsource
       | enterSharedLoan hsource _ _ => cases hsource
@@ -1538,7 +1538,7 @@ private theorem Env.cyclicPair_sharedTransform
             hlocalBorrow hrootWf hread hprefix
         exact ⟨π, vis', γ, inner', hout, .refl rfl, htrans⟩
     sharedBorrowOrigin := by
-      intro π ℓ' P γ₀ σ₀ γ σ hread
+      intro π ℓ' γ₀ σ₀ γ σ hread
       obtain ⟨π₀, hsource, _⟩ :=
         Env.cyclicPair_shrBorrowOrigin hborrow hwriteInner hwrite hread
       exact ⟨π₀, γ, σ, hsource, .refl rfl, .refl rfl⟩
@@ -1755,13 +1755,13 @@ theorem Env.cyclicPairCreated
   have htransform :=
     Env.cyclicPair_sharedTransform hwf.declsWf hwf hbindings hborrow
       hreadInner hwriteInner hwrite hlocalLoan hlocalBorrow
-  have hlive : ∀ {π π' : Path} {k : LoanId} {P : Projs}
+  have hlive : ∀ {π π' : Path} {k : LoanId}
       {γ₀ : Lifetime} {σ₀ : BC.Value}
       {γ γ' : Option Lifetime} {σ σ' : BC.Value},
-      EnvRead Ω π (.shrBorrow k P γ₀ σ₀ γ σ) →
-      EnvRead Ω₁ π' (.shrBorrow k P γ₀ σ₀ γ' σ') →
+      EnvRead Ω π (.shrBorrow k γ₀ σ₀ γ σ) →
+      EnvRead Ω₁ π' (.shrBorrow k γ₀ σ₀ γ' σ') →
       BC.LftLive (Γ.killSet Alpha) γ₀ := by
-    intro π π' k P γ₀ σ₀ γ γ' σ σ' hread _
+    intro π π' k γ₀ σ₀ γ γ' σ σ' hread _
     exact hnosb hread
   refine ⟨{
     declsWf := hwf.declsWf

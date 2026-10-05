@@ -372,14 +372,14 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       (¬ BC.LftLiveOpt Γ α) →
       EnvWrite Ω π (.deadShrBorrow none τ inner) Ω' →
       DirectSimpleEnd Γ Ω Ω'
-  | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       (¬ BC.LftLiveOpt Γ α) →
       BC.LftDead Γ α →
       BC.LftLive Γ α₀ →
-      EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
+      EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ none τ) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | shrLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
@@ -528,10 +528,10 @@ theorem DirectSimpleEnd.allValid
         | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ P α₀ τ₀ α τ
+      rename_i π ℓ α₀ τ₀ α τ
       have hold := hall.read hread
       have hnew :
-          (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllValidLifetimes Γ' :=
+          (Value.shrBorrow ℓ α₀ τ₀ none τ).AllValidLifetimes Γ' :=
         ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrLoan hread hmem hdead hwrite =>
@@ -602,13 +602,13 @@ theorem DirectSimpleEnd.outerFramesFrozen
       | none => exact ⟨trivial, hold.2⟩
       | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
-      rename_i π ℓ P α₀ τ₀ α τ
+      rename_i π ℓ α₀ τ₀ α τ
       exact hfrozen.envWrite hread hwrite
         (fun hold => ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩)
   | shrLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α v
       exact hfrozen.envWrite hread hwrite
-        (fun hold => ⟨trivial, hold.2⟩)
+        (fun hold => ⟨by rw [ite_self]; trivial, hold.2⟩)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p v
       exact hfrozen.envWrite hread hwrite
@@ -973,16 +973,16 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hα hnoHard).elim
   | shrBorrowCurrent hr hα =>
-      rename_i ℓ P α₀ τ₀ α τ
+      rename_i ℓ α₀ τ₀ α τ
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
         hread.write_exists
-          (new := .shrBorrow ℓ P α₀ τ₀ none τ)
+          (new := .shrBorrow ℓ α₀ τ₀ none τ)
       have hnewValid :
-          (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllValidLifetimes Γ :=
+          (Value.shrBorrow ℓ α₀ τ₀ none τ).AllValidLifetimes Γ :=
         ⟨hvalid.1, hvalid.2.1, trivial, hvalid.2.2.2⟩
       have hnewHard :
-          (Value.shrBorrow ℓ P α₀ τ₀ none τ).NoHardPendingIn (Γ.killSet Alpha) :=
+          (Value.shrBorrow ℓ α₀ τ₀ none τ).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
       exact ⟨Ω',
         .shrBorrowKeep hread hα

@@ -115,9 +115,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case mutBorrow hsub hinner he =>
               obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj he
               refine .mutBorrow rfl hsub ?_
-              exact ih (sizeOf inner) (by
+              -- at `inside = true` the index is inert: run the IH at the content's WF index
+              have hc := ih (sizeOf inner) (by
                 simp only [Value.mutBorrow.sizeOf_spec] at hsize
-                omega) hwf.2.2.1 rfl hinner rfl
+                omega) hwf.2.2.1 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
+              exact hc.change_alpha (fun _ _ => Or.inl rfl)
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
@@ -216,7 +218,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | mutLoan | bot | adt | struct | cons => contradiction
               case resLoan | resBorrow => contradiction
               case symbolic | ifThenElse => contradiction
-      | shrBorrow ℓ P α₀ τ₀ α τ => exact .shrBorrow rfl
+      | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ inner => exact .deadShrBorrow rfl
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
           cases res with
@@ -241,9 +243,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | symbolic | ifThenElse => contradiction
                   | mutBorrow he hsub hcurrent =>
                       cases he
-                      exact .resLoan rfl hsub
-                        (ih (sizeOf inner) (by simp at hsize; omega)
-                          hwf.2.2.2.1 rfl hcurrent rfl) hfuture
+                      have hc := ih (sizeOf inner) (by
+                        simp only [Value.resLoan.sizeOf_spec] at hsize
+                        omega) hwf.2.2.2.1 rfl
+                        (hcurrent.change_alpha (fun _ _ => Or.inl rfl)) rfl
+                      exact .resLoan rfl hsub (hc.change_alpha (fun _ _ => Or.inl rfl)) hfuture
                   | var | lit | tuple | shrBorrow | mutLoan | shrLoan | resLoan
                   | resBorrow | box | bot | adt | struct | cons => contradiction
               | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan

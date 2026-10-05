@@ -440,20 +440,19 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hcut : Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut)
     (hwCut : cut.WellFormed D Δ Γ ∅ true)
     (hseqP : subtypedValSequence D Δ Γ ∅ Ω.loanSet cut (p :: ts_b) v_p)
-    (hseqF : subtypedValSequence D Δ Γ (Ω.alphaAt π_l) Ω.loanSet v_p (f_l :: ts_l) v_f)
+    (hseqF : subtypedValSequence D Δ Γ (Ω.alphaAt Γ π_l) Ω.loanSet v_p (f_l :: ts_l) v_f)
     (htypeF : HasType D Δ Γ ∅ v_p f_l)
     (htoF : v_f.toBC = latestFuture f_l ts_l)
-    (hwF : v_f.WellFormed D Δ Γ (Ω.alphaAt π_l) true)
+    (hwF : v_f.WellFormed D Δ Γ (Ω.alphaAt Γ π_l) true)
     (hdead : BC.LftDead Γ (some β₀))
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω')
     (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ ∅ true)
     (hnosb : Ω.NoHardShrBorrow Γ) :
-    ∀ {π_b k Q a₀ initial b t},
-      EnvRead Ω' π_b (.shrBorrow k Q a₀ initial b t) →
-      ∃ π_l' π' visible β loan value,
+    ∀ {π_b k a₀ initial b t},
+      EnvRead Ω' π_b (.shrBorrow k a₀ initial b t) →
+      ∃ π_l' visible β loan,
         EnvRead Ω' π_l' (.shrLoan visible k β loan) ∧ BC.LftLe Γ (some a₀) β ∧
-        PlaceEval Γ Ω' (π_l' ++ [PathElem.loan]) loan Q (.deref a₀) value π' ∧
-        SharedSubtypeVT D Δ Γ value initial := by
+        SharedSubtypeVT D Δ Γ loan initial := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan
   have hwBorrow := hwLoan.2.2.2.1.read_at hborrow
@@ -466,11 +465,9 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hlinksP := subtypedValSequence.links hD hwCut hseqP
   have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF
   have hlinks := hlinksP.compose hD hwCut hlinksF
-  intro π_b k Q a₀ initial b t hr
+  intro π_b k a₀ initial b t hr
   exact Env.sbToSl_of_live_targets
     (return_sharedLoan_target hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot)
-    (return_cmb_target hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot)
-    (return_crl_target hwf hloan hborrow hcut hwCut hlinks hwrite hbindings hlocalCut hlocalRoot hdead)
     (Env.cyclicResBorrow_return_sharedBorrow_origin hloan hcut hlinksP hlinksF hwrite)
     hwf (fun hs _ => hnosb hs) hr
 

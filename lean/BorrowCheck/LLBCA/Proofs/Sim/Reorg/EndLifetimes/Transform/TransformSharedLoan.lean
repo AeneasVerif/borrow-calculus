@@ -44,7 +44,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
     intro σ hsourceCompat
     have hsub :
-        BC.Subtype D Δ.toBC Γ' Α
+        BC.Subtype D Δ.toBC Γ' ∅
           (Value.shrLoan vis ℓ α target).toBC
           (Value.shrLoan vis ℓ α source).toBC := by
       cases vis with
@@ -53,8 +53,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       | true =>
           simpa only [Value.toBC] using
             BC.Subtype.shrLoan rfl rfl (.refl rfl)
-              ((h.subtypeBack.mono hΓΓ').mono_alpha
-                (Finset.subset_insert α Α))
+              (h.subtypeBack.mono hΓΓ').of_empty_alpha
     exact BC.Compat.trans
         (hsub.toCompat hD (by
           cases vis with
@@ -140,13 +139,10 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     subtypeBack := by
       have hb := h.subtypeBack
       cases vis with
-      | false =>
-          simp only [Bool.false_eq_true, if_false] at hb
-          simpa only [Value.toBC] using hb
+      | false => simpa only [Value.toBC] using hb
       | true =>
-          simp only [if_true] at hb
           simpa only [Value.toBC] using
-            BC.Subtype.shrLoan rfl rfl (.refl rfl) hb
+            BC.Subtype.shrLoan rfl rfl (.refl rfl) hb.of_empty_alpha
     sharedView := h.shrLoan_sharedView hD vis ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -200,7 +196,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -282,7 +278,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
           .shrLoan rfl rfl hsource, by simpa using hbranches⟩
       · exact Or.inr hfresh
   · constructor
-    intro Q k P β₀ τ₀ β τ hread
+    intro Q k β₀ τ₀ β τ hread
     rcases hread.shrLoan_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q

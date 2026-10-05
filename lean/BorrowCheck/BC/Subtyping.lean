@@ -29,9 +29,26 @@ noncomputable def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
 /-- A set of (optional) lifetimes.
 
     Used as the index `Α` of the subtyping judgement, where it records the
-    lifetimes of the *target*-side shared loans enclosing the current position
-    that were traversed without dereferencing a borrow. -/
+    lifetimes of the *target*-side shared loans enclosing the current position.
+    Dereferencing a shared borrow, and the promised types of borrows and
+    reserved borrows, reset it; the current value of a mutable borrow or of a
+    reserved loan, and the reserved type of a reserved borrow (at its borrow
+    lifetime), filter it (`LftSet.filterLe`). -/
 abbrev LftSet := Finset (Option Lifetime)
+
+open Classical in
+/-- `filter_{Γ,α}(Α)`: the live lifetimes shorter than both `α` and a
+    (non-empty) lifetime of `Α`, lifted to optional lifetimes; empty when `α` is
+    empty. The current value of a mutable borrow or reserved loan of lifetime
+    `α`, and the reserved type of a reserved borrow of borrow lifetime `α`, are
+    subtyped under this set. -/
+@[typst "plftfilter" [true, true, true] false]
+noncomputable def LftSet.filterLe (Γ : LftCtx) (α : Option Lifetime) (Α : LftSet) : LftSet :=
+  match α with
+  | none => ∅
+  | some α =>
+      (Γ.live.filter (fun γ => LftLe Γ (some γ) (some α) ∧
+        ∃ β, some β ∈ Α ∧ LftLe Γ (some γ) (some β))).image some
 
 /-- `lifetime_comp(Γ, variance, α?, β?)`: compare two optional lifetimes according
     to the variance declared for the corresponding binder of an ADT.
@@ -369,7 +386,7 @@ inductive Subtype :
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →            -- β ≤ α
       Subtype D Δ Γ ∅ τ'_p τ_p →     -- τ'_p ≤ τ_p
-      Subtype D Δ Γ ∅ τ_c τ'_c → -- τ_c ≤ τ'_c
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c → -- τ_c ≤ τ'_c
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow (uses shared subtyping for the inner type) -/
   | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -401,7 +418,7 @@ inductive Subtype :
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      Subtype D Δ Γ ∅ τ_p τ'_p →
+      Subtype D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       Subtype D Δ Γ ∅ τ'_f τ_f →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedBorrow-Activate -/
@@ -426,7 +443,7 @@ inductive Subtype :
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Subtype D Δ Γ ∅ τ'_p τ_p →
-      Subtype D Δ Γ ∅ τ_c τ'_c →
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       Subtype D Δ Γ Α τ_f τ'_f →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedLoan-Activate -/

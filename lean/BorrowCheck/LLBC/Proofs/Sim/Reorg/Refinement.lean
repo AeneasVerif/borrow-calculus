@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBC
 /-- A property of runtime shared-borrow annotations, not of types nested in
     layout metadata. It includes values in anonymous bindings and outer frames. -/
 def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
-  | .shrBorrow _ _ τ => P τ
+  | .shrBorrow _ τ => P τ
   | .box _ v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
   | .resLoan _ v _ | .cyclicResLoan _ _ v =>
       v.SharedBorrowTypes P

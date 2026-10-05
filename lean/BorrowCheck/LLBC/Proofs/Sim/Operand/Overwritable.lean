@@ -11,9 +11,9 @@ theorem Env.NoSharedBorrowFor.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {ℓ : LoanId}
     (h : Ω.NoSharedBorrowFor ℓ) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     Ω_l.NoSharedBorrowFor ℓ := by
-  intro π P τ hr
+  intro π τ hr
   obtain ⟨π_r, α₀, τ₀, α, τ_r, hs⟩ := hEnv.sharedBorrow_origin hr
-  exact h π_r P α₀ τ₀ α τ_r hs
+  exact h π_r α₀ τ₀ α τ_r hs
 
 /-- Overwritability follows concrete erasure without a typing or lifetime invariant. -/
 theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}

@@ -37,7 +37,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .cyclicMutBorrow _ _ _ _ v => v.MutLoansLive Γ
   | .fakeMutLoan _ v => v.MutLoansLive Γ
   | .shrLoan _ _ _ v => v.MutLoansLive Γ
-  | .shrBorrow _ _ _ _ _ _ => True
+  | .shrBorrow _ _ _ _ _ => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.MutLoansLive Γ
@@ -290,7 +290,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             cases α with
             | none => trivial
             | some α => exact hlive α h.1
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             refine ⟨hlive α₀ h.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.1, ?_,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2⟩

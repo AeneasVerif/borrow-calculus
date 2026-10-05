@@ -358,12 +358,12 @@ private theorem consAnon_shrBorrow_read
     read from one is the borrow itself. Used to discharge the head branch of
     every `Env.WellFormed` obligation of `wf_consAnon_shrBorrow_existing`. -/
 private theorem read_shrBorrow_self {v u : Value}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     {Q : PathElems}
-    (hv : v = .shrBorrow ℓ P α₀ τ₀ α τ)
+    (hv : v = .shrBorrow ℓ α₀ τ₀ α τ)
     (hread : Read v Q u) :
-    u = .shrBorrow ℓ P α₀ τ₀ α τ := by
+    u = .shrBorrow ℓ α₀ τ₀ α τ := by
   subst hv
   cases hread with
   | ifThenElse hv => cases hv
@@ -384,23 +384,21 @@ private theorem read_shrBorrow_self {v u : Value}
 
 theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hwt : Value.WellFormed D Δ Γ ∅
-      (.shrBorrow ℓ P α₀ τ₀ α τ))
+      (.shrBorrow ℓ α₀ τ₀ α τ))
     (hal : Value.AllValidLifetimes Γ
-      (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hmatch : ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime)
-      (v_l v' : Value),
+      (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hmatch : ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime)
+      (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-        v_l P (.deref α₀) v' π' ∧
-      SharedSubtypeVT D Δ Γ v' τ₀) :
+      SharedSubtypeVT D Δ Γ v_l τ₀) :
     Env.WellFormedAndLive D Δ Γ
-      (Env.consAnon (.shrBorrow ℓ P α₀ τ₀ α τ) Ω) := by
-  let head := Value.shrBorrow ℓ P α₀ τ₀ α τ
+      (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω) := by
+  let head := Value.shrBorrow ℓ α₀ τ₀ α τ
   have backNotHead : ∀ {π r}, r ≠ head →
       EnvRead (Env.consAnon head Ω) π r → ∃ ρ, EnvRead Ω ρ r := by
     intro π r hn hr
@@ -521,32 +519,20 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
         have heq := hwf.borrowUnique hsource hsource' hid hid'
         subst ρ'
         rfl
-  · intro π_b k Q β₀ σ₀ β σ hread
+  · intro π_b k β₀ σ₀ β σ hread
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
     · cases hzero.2 with
       | ifThenElse hv => cases hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
       | base hQ hvalue =>
-          injection hvalue with hk hQ hβ₀ hσ₀ hβ hσ
+          injection hvalue with hk hβ₀ hσ₀ hβ hσ
           subst_vars
-          obtain ⟨π_l, π', visL, γ, v_l, v',
-              hloan, hle, hpe, hshared⟩ := hmatch
-          have hpe' := hpe.consAnon
-            (v₀ := Value.shrBorrow k Q β₀ σ₀ β σ)
-          exact ⟨⟨π_l.pos + 1, π_l.projs⟩,
-            shiftPath π', visL, γ, v_l, v',
+          obtain ⟨π_l, visL, γ, v_l, hloan, hle, hshared⟩ := hmatch
+          exact ⟨⟨π_l.pos + 1, π_l.projs⟩, visL, γ, v_l,
             (consAnon_envRead_succ
-              (v := Value.shrBorrow k Q β₀ σ₀ β σ)).mpr hloan,
-            hle, by
-              change PlaceEval Γ
-                (Env.consAnon
-                  (Value.shrBorrow k Q β₀ σ₀ β σ) Ω)
-                ⟨π_l.pos + 1,
-                  π_l.projs ++ [PathElem.loan]⟩
-                v_l Q (.deref β₀) v' (shiftPath π')
-              simpa [shiftPath] using hpe',
-            hshared⟩
+              (v := Value.shrBorrow k β₀ σ₀ β σ)).mpr hloan,
+            hle, hshared⟩
       | var hv _ _ => simp at hv
       | derefBox hv _ _ => simp at hv
       | derefMutBorrow hv _ _ => simp at hv
@@ -560,21 +546,11 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       | fieldTuple hv _ _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
     · subst π_b
-      obtain ⟨π_l, π', visL, γ, v_l, v',
-          hloan, hle, hpe, hshared⟩ :=
+      obtain ⟨π_l, visL, γ, v_l, hloan, hle, hshared⟩ :=
         hwf.sbToSl hsource
-      exact ⟨⟨π_l.pos + 1, π_l.projs⟩,
-        shiftPath π', visL, γ, v_l, v',
+      exact ⟨⟨π_l.pos + 1, π_l.projs⟩, visL, γ, v_l,
         (consAnon_envRead_succ (v := head)).mpr hloan,
-        hle,
-        by
-          change PlaceEval Γ (Env.consAnon head Ω)
-            ⟨π_l.pos + 1,
-              π_l.projs ++ [PathElem.loan]⟩
-            v_l Q (.deref β₀) v' (shiftPath π')
-          simpa [head, shiftPath] using
-            hpe.consAnon (v₀ := head),
-        hshared⟩
+        hle, hshared⟩
   · intro binding hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
@@ -1266,8 +1242,8 @@ private theorem ToBC.frozenDeep
           | false => simpa only [Value.toBC] using hf
           | true =>
               simp only [Value.toBC, BCValueAllFrozenDeep]
-              exact ⟨hfrozen.1, hf⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+              exact ⟨hfrozen.1.resolve_left Bool.noConfusion, hf⟩
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
       | deadShrBorrow α τ inner =>
@@ -1500,11 +1476,10 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨ρ, rfl, hs⟩ := back (by rintro rfl; simp [Value.mutBorrowId] at hid) hr
     obtain ⟨ρ', rfl, hs'⟩ := back (by rintro rfl; simp [Value.mutBorrowId] at hid') hr'
     exact congrArg shift (hwf.borrowUnique hs hs' hid hid')
-  · intro π ℓ P α₀ τ₀ α τ_b hr
+  · intro π ℓ α₀ τ₀ α τ_b hr
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hl, hle, hp, ht⟩ := hwf.sbToSl hs
-    exact ⟨shift π_l, shift π', vis, β, v_l, v', up hl, hle,
-      by simpa only [append] using hp.mapEnv shift append up up up, ht⟩
+    obtain ⟨π_l, vis, β, v_l, hl, hle, ht⟩ := hwf.sbToSl hs
+    exact ⟨shift π_l, vis, β, v_l, up hl, hle, ht⟩
   · intro p hp
     rcases List.mem_cons.mp (show p ∈ (.anon, Value.ifThenElse s b inner τ) :: Ω.bindings from hp)
       with rfl | hp
@@ -1994,17 +1969,16 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst source
       subst target
       rcases toBC_shrBorrow_inv hto with
-        ⟨ℓ, P, α₀, τ₀, hvalue⟩ |
+        ⟨ℓ, α₀, τ₀, hvalue⟩ |
         ⟨v_inner, hvalue⟩ | hhidden | hhidden |
         ⟨ℓ_h, α_h, inner, hvalue, hinner⟩ | hres
       · rw [hvalue] at hread
         obtain ⟨Α_b, hwt⟩ := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
-        obtain ⟨π_l, π', visL, β, v_l, v',
-            hloan, hle, hpe, hshared⟩ :=
+        obtain ⟨π_l, visL, β, v_l, hloan, hle, hshared⟩ :=
           hwf.sbToSl hread
         let copied :=
-          Value.shrBorrow ℓ P α τ (some α) τ
+          Value.shrBorrow ℓ α τ (some α) τ
         have hcopy : Copy D Δ Γ
             v copied :=
           .shrBorrow hvalue rfl hwt.2.1 hwt.1
@@ -2015,11 +1989,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             by simpa using hal.2.2.1, hal.2.2.2⟩
         have hrootLoan := hloan.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl))
-        obtain ⟨ρ_out, hreadOut⟩ :=
-          hpe.outputEnvRead hrootLoan
         obtain ⟨Α_o, hwfOut⟩ :=
-          hwf.wellFormed_of_envRead hreadOut
-        have hsharedCopied : SharedSubtypeVT D Δ Γ v' τ :=
+          hwf.wellFormed_of_envRead hrootLoan
+        have hsharedCopied : SharedSubtypeVT D Δ Γ v_l τ :=
           SharedSubtypeVT.trans hwf.declsWf hwfOut hshared hwt.2.1
         exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]),
             fun hfrozen => by
@@ -2029,9 +2001,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 hfrozen.2.2.1, hfrozen.2.2.2⟩,
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
-              ⟨π_l, π', visL, β, v_l, v', hloan,
+              ⟨π_l, visL, β, v_l, hloan,
                 .trans hwt.1 hle,
-                hpe.deref_mono hwt.1,
                 hsharedCopied⟩⟩
       · rw [hvalue] at hread
         obtain ⟨Α_d, hwt⟩ := hwf.wellFormed_of_envRead hread
@@ -2599,7 +2570,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | lit hsource htarget => simp at hsource
       | shrBorrow hsource htarget => simp at hsource
       | shrLoan hsource hinner => simp at hsource
-  | @shrBorrow _ _ _ ℓ P α₀ τ₀ α β τ_b τ
+  | @shrBorrow _ _ _ ℓ α₀ τ₀ α β τ_b τ
       hv hτ hge hshared =>
       subst hv
       subst hτ
@@ -2610,9 +2581,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           injection hsource
           subst_vars
           let copied :=
-            Value.shrBorrow ℓ P δ τ (some δ) τ
+            Value.shrBorrow ℓ δ τ (some δ) τ
           have hcopy : Copy D Δ Γ
-              (.shrBorrow ℓ P α₀ τ₀ α τ_b) copied :=
+              (.shrBorrow ℓ α₀ τ₀ α τ_b) copied :=
             .shrBorrow rfl rfl hshared hge
           have hwfτb :
               BC.Value.WellFormed D Δ.toBC τ := by
@@ -2632,23 +2603,19 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 change BC.LftLive Γ δ at h
                 exact h,
               halτ.2⟩
-          obtain ⟨π_l, π', visL, γ, v_l, v',
-              hloan, hα₀γ, hpe, hrel₀⟩ :=
+          obtain ⟨π_l, visL, γ, v_l, hloan, hα₀γ, hrel₀⟩ :=
             hwf.sbToSl hread
           have hrootLoan := hloan.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl))
-          obtain ⟨ρ_out, hreadOut⟩ :=
-            hpe.outputEnvRead hrootLoan
           obtain ⟨Α_o, hwfOut⟩ :=
-            hwf.wellFormed_of_envRead hreadOut
-          have hrel' : SharedSubtypeVT D Δ Γ v' τ :=
+            hwf.wellFormed_of_envRead hrootLoan
+          have hrel' : SharedSubtypeVT D Δ Γ v_l τ :=
             SharedSubtypeVT.trans hwf.declsWf hwfOut hrel₀ hshared
           exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]),
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
-              ⟨π_l, π', visL, γ, v_l, v', hloan,
-                .trans hge hα₀γ,
-                hpe.deref_mono hge, hrel'⟩⟩
+              ⟨π_l, visL, γ, v_l, hloan,
+                .trans hge hα₀γ, hrel'⟩⟩
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource

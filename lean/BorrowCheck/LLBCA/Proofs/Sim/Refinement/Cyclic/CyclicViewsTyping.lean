@@ -76,7 +76,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       rfl
   case h_12 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hs⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, hs⟩ := h
       simp only [Value.toBC, BC.Value.shape, hs.toShape]
   case h_6 =>
       obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h

@@ -12,11 +12,10 @@ private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
   | .mutBorrow ℓ α₀ _ p _ =>
       ∃ π vis α_l₀ α_l f ts, EnvRead Ω π (.mutLoan vis ℓ α_l₀ α_l f ts) ∧
         relatedMutb D Δ Γ α_l₀ α₀ f p
-  | .shrBorrow ℓ P α₀ τ₀ _ _ =>
-      ∃ π_l π' vis β vl v', EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
+  | .shrBorrow ℓ α₀ τ₀ _ _ =>
+      ∃ π_l vis β vl, EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
         BC.LftLe Γ (some α₀) β ∧
-        PlaceEval Γ Ω (π_l ++ [PathElem.loan]) vl P (.deref α₀) v' π' ∧
-        SharedSubtypeVT D Δ Γ v' τ₀
+        SharedSubtypeVT D Δ Γ vl τ₀
   | _ => True
 
 private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -97,7 +96,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact hc
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' ha hc h
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hc h
     subst v; subst v'
     apply child_leaf
     · exact h.root

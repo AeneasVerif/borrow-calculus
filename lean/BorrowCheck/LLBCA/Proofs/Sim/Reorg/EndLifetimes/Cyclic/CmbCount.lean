@@ -44,7 +44,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
   | .shrLoan _ _ _ v => v.cmbCount
-  | .shrBorrow _ _ _ _ _ _ => 0
+  | .shrBorrow _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
@@ -527,7 +527,11 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
-    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out) :
+    {π_src : Path} {v_src : Value} {P_src : Projs} {Α_b : BC.LftSet}
+    (hsrc : EnvRead Ω π_src v_src)
+    (houter : OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b)
+    (hs : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+      current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂ ∧
@@ -540,7 +544,7 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hle := hs.cmbCount_le
   simp only [Value.cmbCount] at hbLoan hbBorrow
   exact ⟨Ω₁, Ω₂, hwLoan, hwBorrow,
-    .cyclicResBorrow hloan hborrow hdisj hs hwLoan hwBorrow, by omega⟩
+    .cyclicResBorrow hloan hborrow hdisj hsrc houter hs hwLoan hwBorrow, by omega⟩
 
 end BorrowCheck.LLBCA
 

@@ -78,7 +78,7 @@ theorem OperandPreservation.Context.unbox {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ρ, β, tp, tc, body, hb, hm⟩ := h.runtime.cml_shape (read_boxed_head hr) hf
       obtain ⟨ρ', hρ', hb'⟩ := read_unboxed_head hb (by intro he; cases he)
       exact ⟨ρ', β, tp, tc, body, hb', hm⟩
-    · intro π vis ℓ body hr π_b P α₀ τ₀ α τ hb
+    · intro π vis ℓ body hr π_b α₀ τ₀ α τ hb
       exact h.runtime.no_sharedBorrow (read_boxed_head hr) (read_boxed_head hb)
     · intro π π' ℓ u u' hr hr' hi hi'
       exact boxedHeadPath_injective
@@ -149,12 +149,12 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.deref]) (by rw [boxedHeadPath_append, hρ])
       exact ⟨ρ', he, .derefMutBorrowDerefCapa hv hP hk hl hp'⟩
-  | derefShrBorrow hv hr hP hk hp ih =>
+  | derefShrBorrow hv hr hk hp ih =>
       intro ρ hρ
       obtain ⟨ρ_l, hρ_l, hr'⟩ := read_unboxed_head hr (by intro he; cases he)
       subst hρ_l
       obtain ⟨ρ', he, hp'⟩ := ih (ρ_l ++ [PathElem.loan]) (by rw [boxedHeadPath_append])
-      exact ⟨ρ', he, .derefShrBorrow hv hr' hP hk hp'⟩
+      exact ⟨ρ', he, .derefShrBorrow hv hr' hk hp'⟩
   | cyclicMutLoan hv hr hp ih =>
       intro ρ hρ
       obtain ⟨ρ_b, hρ_b, hr'⟩ := read_unboxed_head hr (by intro he; cases he)

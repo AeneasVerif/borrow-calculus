@@ -26,6 +26,11 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
 
 open scoped Classical
 
+/-- Below a dead lifetime, every member of the filter is dead. -/
+private theorem filterLe_dead_of_dead {Γ : BC.LftCtx} {μ : Option Lifetime} {Α : BC.LftSet}
+    (hd : BC.LftDead Γ μ) : ∀ β ∈ BC.LftSet.filterLe Γ μ Α, BC.LftDead Γ β :=
+  fun _ hβ => hd.leDead (BC.LftSet.le_of_mem_filterLe hβ)
+
 private theorem Values.hardCount_pos
     {Ξ : BC.LftCtx} {vs : List Value}
     (hpos : 0 < Values.hardCountIn Ξ vs) :
@@ -90,7 +95,7 @@ inductive Value.HardHead
       target = .virtualMutLoan α₀ α v τ_f τs →
       (¬ BC.LftLive Ξ α) → HardHead Ξ target
   | shrBorrow :
-      target = .shrBorrow ℓ P α₀ τ₀ α τ →
+      target = .shrBorrow ℓ α₀ τ₀ α τ →
       (¬ BC.LftLive Ξ α₀) → HardHead Ξ target
   /-- A cyclic mutable loan carries no initial lifetime, so the only pending
       obligation it can hold is its own current lifetime. -/
@@ -265,7 +270,7 @@ private theorem Value.hardCount_pos_ready_read
             omega) (by simpa only [Value.hardCountIn_shrLoan] using hpos) rfl
         exact ⟨.loan :: Q, r,
           .shrLoan rfl rfl hr, hh, hf⟩
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         have hα₀ : ¬ BC.LftLive Ξ α₀ := by
           by_contra hα₀
           simp [hα₀] at hpos
@@ -1414,15 +1419,19 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       refine ⟨?_, ?_⟩
       · intro hdead
         have htarget := hd.1 (.leDead hdead ha)
-        exact ⟨.transRule hc (.transRule htarget.1 hp),
-          BC.Forgettable.of_subtype hD (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hc htarget.2⟩
+        have hc0 := hc.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
+        exact ⟨.transRule hc0 (.transRule htarget.1 hp),
+          BC.Forgettable.of_subtype hD (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hc0
+            htarget.2⟩
       · intro hdead
         exact ihf rfl (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.2 (hd.2 (.leDead hdead ha))
   case resBorrow =>
       intro Γ₀ Α v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf hctx hw hd
       subst Γ₀; subst v; subst w
       intro hdead
-      exact .transRule hp (.transRule (hd (.leDead hdead hb)) hf)
+      exact .transRule
+        (hp.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h))
+        (.transRule (hd (hdead.leDead hb)) hf)
   case resLoanActivate =>
       intro Γ₀ Α v w α β p c f hs ht ha hcf hforget ihforget hctx hw hd
       subst Γ₀; subst v; subst w
@@ -1451,7 +1460,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
         hpromise hcurrent ihPromise ihCurrent hctx hw hd
       subst Γ₀; subst source; subst target
       intro hdead
-      exact BC.Subtype.trans hcurrent
+      exact BC.Subtype.trans (hcurrent.to_empty_alpha (filterLe_dead_of_dead hdead))
         (BC.Subtype.trans (hd (BC.LftDead.leDead hdead hle)) hpromise)
   case mutLoan | shrLoan =>
       intro Γ₀ Α₀ source target α β τ τ' hsource htarget hle hinner ih hctx hw hd
@@ -2157,7 +2166,9 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
         simpa only [Value.toBC] using hs
       obtain ⟨ht, hf⟩ := (hs'.deadBorrow hinv.wellFormed.declsWf
         (by simpa only [Value.toBC] using hw.toBC)).1 (.leDead hd hw.1)
-      exact ⟨ht, Forgettable.of_toBC hinv.wellFormed.declsWf hw.2.2.2.1 rfl hf⟩
+      exact ⟨ht, Forgettable.of_toBC hinv.wellFormed.declsWf
+        (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h))
+        rfl hf⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2280,10 +2291,10 @@ inductive Env.HardReady
       BC.LftDead (Γ.killSet Alpha) (some β₀) →
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f →
       HardReady D Δ Γ Alpha Ω
-  | shrBorrow : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       (¬ BC.LftLive (Γ.killSet Alpha) α₀) →
       HardReady D Δ Γ Alpha Ω
   | virtualMutLoan : ∀ {π : Path} {α₀ α : Lifetime}
@@ -2425,7 +2436,7 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
             hle.live hlive
           exact hcurrent hlive'
         exact .virtualMutLoan hread hfixed hinner
-    | @shrBorrow ℓ' P' α'₀ τ'₀ α' τ' hr hfixed =>
+    | @shrBorrow ℓ' α'₀ τ'₀ α' τ' hr hfixed =>
         subst hr
         exact .shrBorrow hread hfixed
     | cyclicMutLoan hr hmem =>

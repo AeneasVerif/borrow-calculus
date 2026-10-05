@@ -111,7 +111,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true)
     (hrestoredEndable :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
@@ -162,13 +162,13 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
   /- The borrow write is at a path disjoint from the loan's, so it does not move
      the loan position's descent index: the index `restore_cyclicMutBorrow_at`
      computed in `Ω` is the one the loan write asks about in `Ω₁`. -/
-  have halpha : Ω₁.alphaAt π_l = Ω.alphaAt π_l :=
+  have halpha : Ω₁.alphaAt (Γ.killSet Alpha) π_l = Ω.alphaAt (Γ.killSet Alpha) π_l :=
     Env.alphaAt_write_disjoint hwrite_b hdisj.symm
   have hfakeWf :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).WellFormed
-        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt π_l) true →
+        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt (Γ.killSet Alpha) π_l) true →
       (if vis then Value.fakeMutLoan α_l restored else restored).WellFormed
-        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt π_l) true := by
+        D Δ (Γ.killSet Alpha) (Ω₁.alphaAt (Γ.killSet Alpha) π_l) true := by
     intro _
     rw [halpha]
     cases vis with
@@ -180,7 +180,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
      index needs `ForgetSide`. The `Frozen` disjunct is refuted outright — a
      cyclic mutable loan is never frozen. -/
   have hloanForget : ∀ {Α' : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω₁.alphaAt π_l) Α' inside
+      ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicMutLoan vis ℓ α_l τ_f τs) →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside
         (.cyclicMutLoan vis ℓ α_l τ_f τs) →
@@ -194,7 +194,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
-            Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true restored :=
+            Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
           transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
@@ -267,7 +267,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true)
     (hrestoredEndable :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
@@ -307,11 +307,11 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hsequence : subtypedValSequence D Δ
-      (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet v_c
+      (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet v_c
       (τ_f :: τs) restored)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
-      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+      restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true)
     (hrestoredEndable :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
       restored.Endable D Δ (Γ.killSet Alpha))
@@ -347,7 +347,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     Env.DissolveCorrEnv.dissolve hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
   have hdata : Value.DissolveData D Δ (Γ.killSet Alpha) Ω.loanSet ℓ τ_f τs
-      v_c restored (Ω.alphaAt π_l) true :=
+      v_c restored (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     { retainedWf := hborrowWf.2.2.2.1
       restoredWf := hrestoredWf
       sequence := hsequence
@@ -355,13 +355,13 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       restoredFrozen := by
         intro vis' α' hfrozen
         simp only [Value.Frozen] at hfrozen }
-  have hshrLive : ∀ {π π' : Path} {k : LoanId} {P : Projs}
+  have hshrLive : ∀ {π π' : Path} {k : LoanId}
       {γ₀ : Lifetime} {σ₀ : BC.Value}
       {γ γ' : Option Lifetime} {σ σ' : BC.Value},
-      EnvRead Ω π (.shrBorrow k P γ₀ σ₀ γ σ) →
-      EnvRead Ω₂ π' (.shrBorrow k P γ₀ σ₀ γ' σ') →
+      EnvRead Ω π (.shrBorrow k γ₀ σ₀ γ σ) →
+      EnvRead Ω₂ π' (.shrBorrow k γ₀ σ₀ γ' σ') →
       BC.LftLive (Γ.killSet Alpha) γ₀ := by
-    intro π π' k P γ₀ σ₀ γ γ' σ σ' hread hread'
+    intro π π' k γ₀ σ₀ γ γ' σ σ' hread hread'
     exact hnosb hread
   have hsourceSharedUnique : v_c.SharedLoanUnique := by
     intro Q Q' visQ visQ' k γ γ' inner inner' hread hread'
@@ -445,8 +445,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       htargetSharedUnique
     borrowUnique := Env.dissolve_borrowUnique hinv.wellFormed
       hborrow hdisj hwrite_b hwrite_l hlinks
-    sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr
-      hborrow hloan hdisj hdata hsequence.subtypeSteps hshrLive
+    sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr hloan hdata hshrLive
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.dissolve_noHardShrBorrow (Γ' := Γ.killSet Alpha)
@@ -490,7 +489,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hto : out.toBC = latestFuture p ts_b)
-    (hwout : out.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hwout : out.WellFormed D Δ (Γ.killSet Alpha)
+      (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true)
     (hwLoan : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
     (hnoVar : PathElem.var ∉ π_b.projs) :
@@ -523,8 +523,10 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_
   · intro mode hm hw
     obtain rfl := hm rfl
-    refine ⟨hw.1, ?_, hwout, hw.2.2.2.1⟩
-    simpa only [CompatType, hto] using hw.2.1.symm
+    refine ⟨hw.1, ?_, ?_, hw.2.2.2.1⟩
+    · simpa only [CompatType, hto] using hw.2.1.symm
+    · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
+      exact hwout
   · intro Α inside hside hf
     cases hf with
     | ifThenElse hv => cases hv
@@ -536,7 +538,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
             cases hv
             apply Forgettable.mutBorrow rfl
             · simpa only [HasType, hto] using hs
-            · exact transportForgettableBackward hD hwout hto hc
+            · exact (transportForgettableBackward hD hwout hto
+                (hc.change_alpha (fun _ _ => .inl rfl))).change_alpha (fun _ _ => .inl rfl)
         | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | struct hv | bot hv
         | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv => cases hv
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv

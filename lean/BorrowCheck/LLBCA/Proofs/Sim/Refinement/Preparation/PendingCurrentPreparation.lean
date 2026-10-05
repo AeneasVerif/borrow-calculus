@@ -34,7 +34,7 @@ theorem PlaceEval.sharedPreparationChild_adt
       obtain ⟨rfl, rfl⟩ := he
       exact hp
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
-  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
+  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
   | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
       subst hv

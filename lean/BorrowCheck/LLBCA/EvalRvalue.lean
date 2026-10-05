@@ -83,9 +83,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ → Moveable D Δ Ω v
+      v = .shrBorrow ℓ α₀ τ₀ α τ → Moveable D Δ Ω v
   /-- Moveable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ : BC.Value} {v? : Option Value},
@@ -189,10 +189,10 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
-      {ℓ : LoanId} {P : Projs} {α₀ β : Lifetime}
+      {ℓ : LoanId} {α₀ β : Lifetime}
       {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
-      v' = .shrBorrow ℓ P β τ' (some β) τ' →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
+      v' = .shrBorrow ℓ β τ' (some β) τ' →
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
       LftGe Γ α₀ β →
       Copy D Δ Γ v v'
@@ -394,27 +394,33 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
-      v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
+      v = .shrBorrow ℓ β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. The
+  /-- Rv-SharedBorrow-Borrow: reborrow a sub-value of an existing shared borrow. The
       borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
       ADT, so the rule looks up the shared loan `ℓ` the borrow points to and projects the
-      shared value it holds, prefixing the borrow's own projections `P_b`. -/
+      shared value it holds. The reached value is wrapped in a fresh hidden shared loan
+      `ℓ'`, which the new borrow points to. -/
   | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ Ω rv v p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P}
+      {Γ Ω rv v Ω' p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P}
       {vis_l : Bool} {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
-      Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ α τ) π_b →
+      Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ) π_b →
       EnvRead Ω π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
       LftGe Γ α₀ β →
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ P) (.deref β) v_a π' →
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
-      v = .shrBorrow ℓ (P_b ++ P) β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω
-  /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
-  | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
+      Ω.FreshLoan ℓ' →
+      EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_a) Ω' →
+      v = .shrBorrow ℓ' β τ_c (some β) τ_c →
+      EvalRv D Δ Γ Ω rv v Ω'
+  /-- Rv-SharedBorrow-Loan: borrow a sub-value of an existing shared loan. The reached
+      value is wrapped in a fresh hidden shared loan `ℓ'`, which the new borrow points
+      to. -/
+  | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
+      {Γ Ω rv v Ω' p v_l v_a τ_c π π' α β ℓ ℓ' P},
       rv = .shrBorrow (p ++ P) →
       Place Γ Ω p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
@@ -422,8 +428,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
-      v = .shrBorrow ℓ P β τ_c (some β) τ_c →
-      EvalRv D Δ Γ Ω rv v Ω
+      Ω.FreshLoan ℓ' →
+      EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_a) Ω' →
+      v = .shrBorrow ℓ' β τ_c (some β) τ_c →
+      EvalRv D Δ Γ Ω rv v Ω'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
       {Γ Ω rv v Ω' p v_c τ_p τ_f π ℓ} {α β : Lifetime},
       rv = .resBorrow p →

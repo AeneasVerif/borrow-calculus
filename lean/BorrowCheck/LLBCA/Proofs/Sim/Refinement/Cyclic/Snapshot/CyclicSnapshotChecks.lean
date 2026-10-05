@@ -23,7 +23,7 @@ theorem CyclicRepr.sharedBorrowLinked_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v w : Value} (h : CyclicRepr D Δ Γ v w)
     (hq : v.SharedBorrowLinked D Δ Γ Ω) : w.SharedBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ P α₀ τ₀ α τ hr
+  intro Q ℓ α₀ τ₀ α τ hr
   obtain ⟨old, hold, hrel⟩ := h.read_back hr
   obtain ⟨oldCurrent, rfl, hs⟩ := hrel.invert_back
   exact hq hold
@@ -107,7 +107,7 @@ theorem Value.cyclicSnapshot_image_allValid
       cases vis with
       | false => simpa only [Value.toBC] using hc
       | true => simp only [Value.toBC]; exact ⟨hal.1, hc⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.toBC]
       exact ⟨hal.2.2.1, hal.2.1⟩
   | mutLoan vis ℓ α₀ α f ts =>
@@ -297,7 +297,7 @@ theorem Value.cyclicSnapshot_allValid
   | shrLoan vis ℓ α c =>
       exact ⟨hal.1, c.cyclicSnapshot_allValid hidden hal.2
         (hb.subread (Read.shrLoan rfl rfl (.base rfl rfl)))⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hal
       | true => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.1⟩
@@ -375,6 +375,89 @@ theorem Value.snapshot_lives_of_partners
   rw [heq]
   exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2 rfl
 
+mutual
+/-- The snapshot pass commutes with erasing hidden-loan lifetimes. -/
+private theorem Value.cyclicSnapshot_eraseHidden (bases : LoanId → BC.Value)
+    (v : Value) (hidden : Bool) :
+    (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes =
+      v.eraseHiddenLoanLifetimes.cyclicSnapshot bases hidden := by
+  match v with
+  | .tuple vs =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes,
+        Values.cyclicSnapshot_eraseHidden bases vs hidden]
+  | .adt T n cons αs τs vs =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes,
+        Values.cyclicSnapshot_eraseHidden bases vs hidden]
+  | .ifThenElse _ _ c _ | .var _ c | .box c | .mutBorrow _ _ _ _ c
+  | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes,
+        Value.cyclicSnapshot_eraseHidden bases c hidden]
+  | .cyclicMutBorrow _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ c =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes,
+        Value.cyclicSnapshot_eraseHidden bases c true]
+  | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes,
+        ← Value.cyclicSnapshot_eraseHidden bases c hidden, Value.toBC_eraseHidden]
+  | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ =>
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt,
+        Value.eraseHiddenLoanLifetimes]
+  | .deadMutBorrow _ _ _ (some c) | .deadShrBorrow _ _ (some c) | .bot (some c) _ =>
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt,
+        Value.eraseHiddenLoanLifetimes, Value.cyclicSnapshot_eraseHidden bases c hidden]
+  | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
+  | .cyclicResBorrow .. =>
+      simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes]
+termination_by sizeOf v
+
+private theorem Values.cyclicSnapshot_eraseHidden (bases : LoanId → BC.Value)
+    (vs : List Value) (hidden : Bool) :
+    Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden vs) =
+      Values.cyclicSnapshot bases hidden (Values.eraseHiddenLoanLifetimes vs) := by
+  match vs with
+  | [] => simp only [Values.cyclicSnapshot, Values.eraseHiddenLoanLifetimes]
+  | v :: vs =>
+      simp only [Values.cyclicSnapshot, Values.eraseHiddenLoanLifetimes,
+        Value.cyclicSnapshot_eraseHidden bases v hidden,
+        Values.cyclicSnapshot_eraseHidden bases vs hidden]
+termination_by sizeOf vs
+end
+
+/-- Erased form of `Value.snapshot_lives_of_partners` and
+    `Value.cyclicSnapshot_allValid`: validity of the erased view
+    (`eraseHiddenLoanLifetimes`) survives the snapshot pass, which commutes with
+    the erasure. -/
+theorem Value.cyclicSnapshot_erasedValid
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {v : Value} (hidden : Bool)
+    (hw : v.WeakWellFormed D Δ) (hf : v.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+    (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
+    (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
+  have hb : v.eraseHiddenLoanLifetimes.SnapshotLives Ξ bases := by
+    intro P vis ℓ α τ_f τs hr
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
+    have hrv := Value.eq_cyclicMutLoan_of_eraseHidden hreq.symm
+    subst hrv
+    obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ hr'
+    rw [heq, ← Value.toBC_eraseHidden c]
+    have hcE := Read.eraseHidden hc
+    exact toBC_allLive (hw.read hc).2.2.1.eraseHidden
+      (Value.AllValidLifetimes.read hf hcE).2.2.2 rfl
+  rw [Value.cyclicSnapshot_eraseHidden]
+  exact v.eraseHiddenLoanLifetimes.cyclicSnapshot_allValid hidden hf hb
+
+/-- Outer-frame form of `Value.cyclicSnapshot_erasedValid`: hidden shared loans
+    are exempt from the frozen check (`Value.FrozenLifetimes`). -/
+theorem Value.cyclicSnapshot_frozenLifetimes
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {v : Value} (hidden : Bool)
+    (hw : v.WeakWellFormed D Δ) (hf : Value.FrozenLifetimes Γ v)
+    (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
+    Value.FrozenLifetimes Γ (v.cyclicSnapshot bases hidden) :=
+  Value.cyclicSnapshot_erasedValid hidden hw hf hp
+
 /-- Local source bounds and same-binding partners produce a checked pass
     together with its complete invariant, using ordinary base lowering. -/
 theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
@@ -411,7 +494,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
         rw [Env.outFrames_bindings]
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-      exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hf hp)
+      exact Value.cyclicSnapshot_frozenLifetimes hidden (hv.weak hΩ.declsWf) hf hp
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hpairs hw
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases hidden)

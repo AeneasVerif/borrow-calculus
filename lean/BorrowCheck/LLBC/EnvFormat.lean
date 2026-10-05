@@ -204,13 +204,6 @@ def Value.isAtom : Value → Bool
   | .lit _ | .tuple _ | .bot _ => true
   | _ => false
 
-def projFmt : BC.Proj → String
-  | .deref => "*"
-  | .field i => s!".{i}"
-
-def projsFmt (P : Projs) : String :=
-  "[" ++ String.intercalate ", " (P.map projFmt) ++ "]"
-
 /-- Pretty-print an LLBC value in document style. -/
 def Value.fmt : Value → String
   | .lit lv => lv.fmt
@@ -230,7 +223,7 @@ def Value.fmt : Value → String
   | .shrLoan l v =>
     let inner := v.fmt
     s!"SL {l} {if v.isAtom then inner else s!"({inner})"}"
-  | .shrBorrow l P τ => s!"SB {l} {projsFmt P} ({τ})"
+  | .shrBorrow l τ => s!"SB {l} ({τ})"
   | .box id_box v =>
     let inner := v.fmt
     s!"Box {id_box} {if v.isAtom then inner else s!"({inner})"}"
@@ -359,9 +352,9 @@ info: SL ℓ₀ 7u32
 #guard_msgs in #eval Value.shrLoan l0 (.lit (.u32 7))
 
 /--
-info: SB ℓ₀ [*, .1] (u32)
+info: SB ℓ₀ (u32)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 [.deref, .field 1] (.lit .u32)
+#guard_msgs in #eval Value.shrBorrow l0 (.lit .u32)
 
 /--
 info: CML ℓ₀ (u32)

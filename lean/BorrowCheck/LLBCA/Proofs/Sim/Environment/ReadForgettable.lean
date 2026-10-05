@@ -202,7 +202,8 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
       | mutBorrow hv hs hc =>
           cases hv
           have hp := hw.2.2.1.baseToLatest hwf.declsWf hw.2.2.2.2.1
-          exact BC.Forgettable.of_subtype hwf.declsWf hw.2.2.2.2.1 hp hc
+          exact (BC.Forgettable.of_subtype hwf.declsWf hw.2.2.2.2.1 hp
+            (hc.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
       | var hv | lit hv | tuple hv | mutLoan hv | shrLoan hv | shrBorrow hv | box hv
       | adt hv | cons hv | struct hv | bot hv | resLoan hv | resBorrow hv => cases hv
   | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv

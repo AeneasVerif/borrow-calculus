@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.ReservedBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowGraphCut
 public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespacePermutation
@@ -473,7 +474,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   let target := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f
   have hloanWf : loan.WellFormed D Δ Γ ∅ := by
     simp only [loan, Value.WellFormed]
-    exact ⟨.refl rfl, .refl rfl, hab, hc, hpc'.symm, hpf,
+    exact ⟨.refl rfl, .refl rfl, hab, (by simpa using hc), hpc'.symm, hpf,
       trivial, (by intro he; cases he), (by intro he; cases he), hwp, hwfF, by simp⟩
   have htargetWf : target.WellFormed D Δ Γ ∅ := by
     simp only [target, Value.WellFormed, latestFuture]
@@ -572,7 +573,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       (fun r hr => ⟨Pi, hreal r hr⟩)
       (hreal_root.bot_not_mem) (hreal_root.var_not_mem)
   let target :=
-    Value.shrBorrow ℓ [] β τ_c (some β) τ_c
+    Value.shrBorrow ℓ β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ ∅ :=
     ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
@@ -583,11 +584,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         (Env.consAnon target Ω') := by
     apply wf_consAnon_shrBorrow_existing
       hwf' hwfTarget halTarget
-    exact ⟨⟨i_l, Pi_l⟩,
-      ⟨i_l, Pi_l ++ [PathElem.loan]⟩,
-      true, some α, v_a, v_a,
-      hwrite.read_written, hαβ,
-      PlaceEval.base rfl rfl, hrel_a⟩
+    exact ⟨⟨i_l, Pi_l⟩, true, some α, v_a,
+      hwrite.read_written, hαβ, hrel_a⟩
   have heval : EvalRv D Δ Γ Ω (.shrBorrow p) target Ω' :=
     .shrBorrowFresh rfl hpl hβ hαβ hrel_a hal_c hfreshΩ hwrite rfl
   refine ⟨Ω', target, heval,
@@ -635,68 +633,80 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     have h := halAccess.1
     change LftLive Γ α at h
     exact h
-  obtain ⟨ℓ, P_b, α₀, τ₀, currentα, τ_b,
-      π_b', ρ_b, π_l, π_a, vis, γ, v_l, v_a,
-      hpl, _, hα₀α, hread_b, hloan,
-      hγα, hpePrefix, hrel_a⟩ :=
+  obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
+      hpl, -, hα₀α, -, hloan, hγα, hrel_l⟩ :=
     hpl₀.normalize_sharedBorrow hwf hacyc hrel₀ hal₀ hαlive
-  obtain ⟨Α₀, hwf₀⟩ := hwf.wellFormed_of_envRead hread₀
-  have hwfτl : BC.Value.WellFormed D Δ.toBC τ_l :=
-    BC.Value.WellFormed.shrBorrow_iff.mp
-      (hrel₀.wellFormed hwf.declsWf hwf₀)
-  have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
-    hproj.wellFormed hwfτl
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
+  have hγβ : LftGe Γ γ (some β) :=
+    BC.LftLe.trans hαβ hγα
   have hread_l :
       EnvRead Ω (π_l ++ [PathElem.loan]) v_l :=
     hloan.append
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨ρ_a, hread_a⟩ :=
-    hpePrefix.envRead_output hread_l
-  obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
+  obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
     placeEval_shared_subtype hwf hacyc hproj
-      (.deref β rfl rfl) v_a hrel_a
-      P rfl τ_l rfl π_a ρ_a
-      (hwf.allLive_read hread_a)
-      halAccess.2 hread_a
+      (.deref β rfl rfl) v_l hrel_l
+      P rfl τ_l rfl (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
+      (hwf.allLive_read hread_l)
+      halAccess.2 hread_l
   obtain ⟨Α_out, hwf_out⟩ :=
     hwf.wellFormed_of_envRead
-      (hpe.envRead_output hread_a).choose_spec
+      (hpe.envRead_output hread_l).choose_spec
   have hrel_c :=
     SharedSubtypeVT.trans hwf.declsWf hwf_out hrel_out hss
-  have hγβ : LftGe Γ γ (some β) :=
-    BC.LftLe.trans hαβ hγα
-  have hpeFull :
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-        v_l (P_b ++ P) (.deref β) v_out π' :=
-    (hpePrefix.deref_mono hαβ).then hpe
-  let target :=
-    Value.shrBorrow ℓ (P_b ++ P) β τ_c
-      (some β) τ_c
-  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
-    (BC.SharedSubtype.wellFormed_compat hwf.declsWf hss).1.mp hwfτa
-  have hwfTarget : target.WellFormed D Δ Γ ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
-  have halTarget : target.AllValidLifetimes Γ :=
-    ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
-      hal_c⟩
-  have hwfResult :
-      Env.WellFormedAndLive D Δ Γ
-        (Env.consAnon target Ω) :=
-    wf_consAnon_shrBorrow_existing
-      hwf hwfTarget halTarget
-      ⟨π_l, π', vis, γ, v_l, v_out,
-        hloan, hγβ, hpeFull, hrel_c⟩
-  have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target Ω :=
-    .shrBorrowBorrow rfl hpl hloan hβ hα₀β hpeFull hrel_c hal_c rfl
-  refine ⟨Ω, target, heval,
-    ?_, rfl, (by simp only [target, Value.toBC])⟩
-  refine ⟨⟨by
-    simpa [Env.consAnonList, target] using hwfResult,
-    hanon, hfrozen⟩, ?_, heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩
-  exact Env.ClosedCycles.consAnon (w := target) hclosed
-    Value.ClosedCycles.shrBorrow
+  have hres : HiddenWrapSite Γ Ω β π' v_out ∨ HiddenWrapGap Γ Ω β :=
+    hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hloan hγβ)
+  rcases hres with ⟨root, hlook, hpath, hjust⟩ | hgap
+  · obtain ⟨ℓ', hfresh⟩ := exists_freshLoanSet Ω.loanSet
+    have hfreshΩ : Ω.FreshLoan ℓ' := fun hmem =>
+      hfresh (by simpa [Env.loanSet] using hmem)
+    obtain ⟨out, hw⟩ := read_write_exists hpath.read (.shrLoan false ℓ' (some β) v_out)
+    have hwrite : EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_out)
+        (Ω.update π'.pos out) := .base hlook hw rfl
+    obtain ⟨hwf', hanon', hfrozen', hclosed', hto⟩ :=
+      hiddenWrap_preserves hwf hanon hfrozen hclosed hlook hpath hjust hβ hfreshΩ hwrite
+    let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
+    have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+      hrel_c.wellFormed hwf.declsWf hwf_out
+    have hwfTarget : target.WellFormed D Δ Γ ∅ :=
+      ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
+    have halTarget : target.AllValidLifetimes Γ :=
+      ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
+    have hwfResult :
+        Env.WellFormedAndLive D Δ Γ (Env.consAnon target (Ω.update π'.pos out)) :=
+      wf_consAnon_shrBorrow_existing hwf' hwfTarget halTarget
+        ⟨π', false, some β, v_out, hwrite.read_written, BC.LftLe.refl rfl, hrel_c⟩
+    have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target
+        (Ω.update π'.pos out) :=
+      .shrBorrowBorrow rfl hpl hloan hβ hα₀β hpe hrel_c hal_c hfreshΩ hwrite rfl
+    refine ⟨_, target, heval, ?_, hto, (by simp only [target, Value.toBC])⟩
+    exact ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
+      Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
+      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩
+  · /- TODO(sb-change): `EvalRv.shrBorrowBorrow` writes a hidden shared loan
+       `.shrLoan false ℓ' (some β) v_a` at the endpoint `π'` of the place evaluation. The wrap
+       is proved (`hiddenWrap_preserves`, `PlaceEval.hiddenWrapSite`) whenever the
+       well-formedness descent from the binding root to `π'` carries a live lifetime above
+       `β` (a `HiddenWrapSite`). Every read step is a `HiddenWrapPath` step; since round 8
+       this includes entering an opaque `.var` payload, as `Value.Frozen` exempts hidden
+       shared loans. What remains is `hgap : HiddenWrapGap Γ Ω β`, whose single constructor
+       `cyclicJump` is a route from a `HiddenWrapSite` through
+       `PlaceProj-CyclicMutableLoan` / `-CyclicReservedBorrow`. These reset the
+       well-formedness index to `∅`, so the hidden loan's lifetime `β` has no live
+       justification. The owner postponed this case. It is reachable: the cyclic mutable
+       loan can be hidden (`SharedSubtype-MutableLoan-Dead-Left`), so BC's own access never
+       goes through a mutable loan.
+       COUNTER-EXAMPLE (not machine-checked): `R = Nil | Cons(Box<(R, u32)>)`;
+       `x ↦ CMB ℓc βd … (tuple [adt R Cons [box (SL true ℓ (some α) (CML false ℓc …))],
+       0u32])` with `βd = none` and the cyclic mutable loan's lifetime `none` (forced: WF
+       makes them dead, `AllValidLifetimes` makes them `LftLiveOpt`), `s ↦ SB ℓ α …`; the
+       BC side reaches the place (the CML is hidden in the BC image); `&'β *s.1` jumps
+       through the cyclic mutable loan, so the hidden `SL false ℓ' (some β) 0u32` lands at
+       an index `∅` where the hidden-loan clause of `Value.WellFormed` has no live lifetime
+       above `β`. If such environments are reachable, the rule (or the hidden-loan clause)
+       needs an owner decision. -/
+    sorry
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -714,7 +724,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi_p⟩ := π
-  obtain ⟨v, i_l, Pi_l, hpl, hto, hal, _hup, hreal, hnh⟩ :=
+  obtain ⟨v, i_l, Pi_l, hpl, hto, hal, -, hreal, hnh⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hclosed hacc
   have hEl : EnvRead Ω ⟨i_l, Pi_l⟩ v :=
     place_noShrDeref_envRead hclosed hpl
@@ -742,7 +752,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
     rw [← hto_l]
     exact hwf_vl.shared_toBC hwf.declsWf
-  obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
+  obtain ⟨v_out, π', hpe, hrel_out, -⟩ :=
     placeEval_shared_subtype hwf hacyc hproj
       (.deref β rfl rfl) v_l hrel_l
       P rfl τ_l rfl
@@ -754,31 +764,46 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (hpe.envRead_output hread_l).choose_spec
   have hrel_c :=
     SharedSubtypeVT.trans hwf.declsWf hwf_out hrel_out hss
-  obtain ⟨π_eval, hpe_eval⟩ :=
-    hpe.rebase ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan])
-  let target :=
-    Value.shrBorrow ℓ P β τ_c (some β) τ_c
-  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
-    hrel_c.wellFormed hwf.declsWf hwf_out
-  have hwtTarget : target.WellFormed D Δ Γ ∅ :=
-    ⟨.refl rfl, .refl rfl, hwfτc, hwfτc⟩
-  have halTarget : target.AllValidLifetimes Γ :=
-    ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
-  have hwfTarget :
-      Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω) :=
-    wf_consAnon_shrBorrow_existing
-      hwf hwtTarget halTarget
-      ⟨⟨i_l, Pi_l⟩, π', true, some α, v_l, v_out, hEl,
-        hαβ, hpe, hrel_c⟩
-  have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target Ω :=
-    .shrBorrowLoan rfl hpl hβ hαβ hpe_eval hrel_c hal_c rfl
-  refine ⟨Ω, target, heval,
-    ?_, rfl, (by simp only [target, Value.toBC])⟩
-  refine ⟨⟨by
-    simpa [target, Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_,
-    heval.borrowDepAcyclic hacyc hwfTarget.toWellFormed⟩
-  exact Env.ClosedCycles.consAnon (w := target) hclosed
-    Value.ClosedCycles.shrBorrow
+  have hres : HiddenWrapSite Γ Ω β π' v_out ∨ HiddenWrapGap Γ Ω β :=
+    hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hEl hαβ)
+  rcases hres with ⟨root, hlook, hpath, hjust⟩ | hgap
+  · obtain ⟨ℓ', hfresh⟩ := exists_freshLoanSet Ω.loanSet
+    have hfreshΩ : Ω.FreshLoan ℓ' := fun hmem =>
+      hfresh (by simpa [Env.loanSet] using hmem)
+    obtain ⟨out, hw⟩ := read_write_exists hpath.read (.shrLoan false ℓ' (some β) v_out)
+    have hwrite : EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_out)
+        (Ω.update π'.pos out) := .base hlook hw rfl
+    obtain ⟨hwf', hanon', hfrozen', hclosed', hto'⟩ :=
+      hiddenWrap_preserves hwf hanon hfrozen hclosed hlook hpath hjust hβ hfreshΩ hwrite
+    let target := Value.shrBorrow ℓ' β τ_c (some β) τ_c
+    have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+      hrel_c.wellFormed hwf.declsWf hwf_out
+    have hwtTarget : target.WellFormed D Δ Γ ∅ :=
+      ⟨.refl rfl, .refl rfl, hwfτc, hwfτc⟩
+    have halTarget : target.AllValidLifetimes Γ :=
+      ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
+    have hwfResult :
+        Env.WellFormedAndLive D Δ Γ (Env.consAnon target (Ω.update π'.pos out)) :=
+      wf_consAnon_shrBorrow_existing hwf' hwtTarget halTarget
+        ⟨π', false, some β, v_out, hwrite.read_written, BC.LftLe.refl rfl, hrel_c⟩
+    have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target (Ω.update π'.pos out) :=
+      .shrBorrowLoan rfl hpl hβ hαβ hpe hrel_c hal_c hfreshΩ hwrite rfl
+    refine ⟨_, target, heval, ?_, hto', (by simp only [target, Value.toBC])⟩
+    exact ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
+      Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
+      heval.borrowDepAcyclic hacyc hwfResult.toWellFormed⟩
+  · /- TODO(sb-change): `EvalRv.shrBorrowLoan` writes a hidden shared loan
+       `.shrLoan false ℓ' (some β) v_a` at the endpoint `π'` of the place evaluation. As in
+       `rvShrBorrowBorrow_sim`, the wrap is proved whenever the endpoint is a
+       `HiddenWrapSite`. Since round 8 this includes positions inside opaque `.var`
+       payloads. What remains is `hgap : HiddenWrapGap Γ Ω β`, whose single constructor
+       `cyclicJump` is a cyclic jump from a `HiddenWrapSite`; it resets the
+       well-formedness index to `∅`. The case is reachable and was postponed by the owner.
+       COUNTER-EXAMPLE: the cyclic one of `rvShrBorrowBorrow_sim`, with
+       `s ↦ SL true ℓ₂ (some γ) (SB ℓ α …)` (`γ` live, `α ≤ γ`) and the place `*s.1`.
+       If such environments are reachable, the rule (or the hidden-loan clause) needs an
+       owner decision. -/
+    sorry
 
 theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {τ_p τ_c : BC.Value} {π : BC.Path}

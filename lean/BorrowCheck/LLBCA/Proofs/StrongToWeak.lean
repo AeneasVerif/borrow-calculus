@@ -56,7 +56,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1⟩
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
   | shrLoan vis ℓ α v => exact h.2.weak hD
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨h.2.1.toCompat hD h.2.2.1, h.2.2.1, h.2.2.2⟩
   | deadShrBorrow α τ ov =>
       cases ov with

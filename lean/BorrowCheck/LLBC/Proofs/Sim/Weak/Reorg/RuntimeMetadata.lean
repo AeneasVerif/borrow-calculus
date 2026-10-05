@@ -32,7 +32,7 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
-  | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
+  | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | ifThenElse => rfl
@@ -42,7 +42,7 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
-  | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
+  | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | ifThenElse => rfl
@@ -455,17 +455,17 @@ theorem EnvWrite.weak_deadShrBorrow
 
 theorem EnvWrite.weak_shrBorrow_keep
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω') :
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ none τ) Ω') :
     Ω'.WeakWellFormed D Δ Γ :=
   metadata_of_shape hw hr hs (by simpa only [Value.WeakWellFormed] using hs.read hr)
     (by simp [Value.toBC, BC.Value.shape]) (fun _ => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_shrBorrow_kill
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π (.deadShrBorrow none τ none) Ω') :
     Ω'.WeakWellFormed D Δ Γ :=
   metadata_of_shape hw hr hs (hs.read hr).2.2

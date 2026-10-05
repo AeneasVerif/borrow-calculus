@@ -304,6 +304,19 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hto hforget
 
+/-- At `inside = true` the forgettability index is inert, so the value may be
+    well formed at any index `Α'`. -/
+theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
+    {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α' allowDead)
+    (hto : v.toBC = τ)
+    (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
+    Forgettable D Δ Γ Α true v :=
+  (transportForgettableBackward hD hwf hto
+    (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
+
 
 end BorrowCheck.LLBCA
 

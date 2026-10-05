@@ -42,7 +42,8 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
 mutual
 /-- Every inspected lifetime in an LLBCα value is concrete and frozen.
     Bottom and unfolded constructor layout annotations are ignored: lifetime
-    ending may replace these annotations by compatible types. -/
+    ending may replace these annotations by compatible types. The lifetimes of
+    hidden shared loans are ignored as well, since BC does not see them. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -80,9 +81,10 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .fakeMutLoan α v =>
       BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
-  | .shrLoan _ _ α v =>
-      BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrLoan vis _ α v =>
+      /- Hidden shared loans are invisible to BC: their lifetime is exempt. -/
+      (vis = false ∨ BC.LftFrozenOpt Γ α) ∧ v.Frozen Γ
+  | .shrBorrow _ α₀ τ₀ α τ =>
       α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .deadShrBorrow α τ none =>

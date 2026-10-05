@@ -95,7 +95,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       intro hr hsrc himm hderef
       exact (hderef _ hcap).elim
-  | derefShrBorrow hs hloan hp hcap h ih =>
+  | derefShrBorrow hs hloan hcap h ih =>
       intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he, hl⟩
       · exact (himm he).elim

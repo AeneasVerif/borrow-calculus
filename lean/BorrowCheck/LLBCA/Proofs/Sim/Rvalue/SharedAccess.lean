@@ -113,7 +113,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         refine ⟨va, π', .enterReservedLoan rfl ?_ he, ht, hl⟩
         cases hcap with
         | immut hk hk' => exact .inr (.inl hk')
-        | deref δ hk hk' => exact .inr (.inr (.inr ⟨δ, hk', .trans (hbound δ hk) ha⟩))
+        | deref δ hk hk' =>
+            subst hk
+            rcases hbound with hb' | hb' | hb' | ⟨γ, hγk, hγ⟩
+            · cases hb'
+            · cases hb'
+            · cases hb'
+            · cases hγk
+              exact .inr (.inr (.inr ⟨δ, hk', BC.LftLe.trans hγ ha⟩))
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -295,7 +302,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @shrBorrow _ _ _ ℓ P_b α₀ τ₀ α β τ_b τ'
+  | @shrBorrow _ _ _ ℓ α₀ τ₀ α β τ_b τ'
       hv hσ hge hshared =>
       subst hv
       subst hσ
@@ -309,44 +316,31 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           hv hP hPi hallow hacc_inner =>
           injection hv with e₁ e₂
           subst e₁; subst e₂
-          obtain ⟨π_l, π_prefix, vis_l, γ, v_l, v_prefix,
-              hloan, hα₀γ, hpePrefix, hprefixRel⟩ :=
+          obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, hprefixRel⟩ :=
             hwf.sbToSl hread
-          obtain ⟨ρ_a, hreal⟩ := hpePrefix.envRead_output
-            (hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          have hreal := hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨_, hprefixWf⟩ := hwf.wellFormed_of_envRead hreal
           have hprefixRel' :=
             SharedSubtypeVT.trans hwf.declsWf hprefixWf hprefixRel hshared
           obtain ⟨v_a, π_out, hpe', hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
-              hwf hacyc hVempty hCardEmpty hacc_inner hcap v_prefix hprefixRel'
+              hwf hacyc hVempty hCardEmpty hacc_inner hcap v_l hprefixRel'
               P_inner rfl τ' rfl
-              π_prefix ρ_a
+              (π_l ++ [PathElem.loan]) (π_l ++ [PathElem.loan])
               (hwf.allLive_read hreal) halσ.2 hreal Env.ZeroReach.empty
-          obtain ⟨hallow', hpePrefix'⟩ :
-              (k' = .immut ∨
-                ∃ δ, k' = .deref δ ∧ BC.LftLe _ δ α₀) ∧
-              PlaceEval _ Ω (π_l ++ [PathElem.loan])
-                v_l P_b k' v_prefix π_prefix := by
-            cases hcap with
-            | immut hk hk' =>
-                subst k; subst k'
-                exact ⟨Or.inl rfl, hpePrefix.deref_to_immut⟩
-            | deref δ hk hk' =>
-                subst k; subst k'
-                rcases hallow with h | ⟨δ', hk, hleδ⟩
-                · contradiction
-                · injection hk with e
-                  subst e
-                  exact ⟨Or.inr ⟨δ, rfl,
-                    BC.LftLe.trans hleδ hge⟩,
-                    hpePrefix.deref_mono
-                      (BC.LftLe.trans hleδ hge)⟩
           rw [hP]
-          exact ⟨v_a, π_out,
-            PlaceEval.derefShrBorrow rfl hloan rfl hallow'
-              (hpePrefix'.then hpe'),
-            hrel, hal_a⟩
+          refine ⟨v_a, π_out, PlaceEval.derefShrBorrow rfl hloan ?_ hpe', hrel, hal_a⟩
+          cases hcap with
+          | immut hk hk' =>
+              subst k; subst k'
+              exact Or.inl rfl
+          | deref δ hk hk' =>
+              subst k; subst k'
+              rcases hallow with h | ⟨δ', hk, hleδ⟩
+              · contradiction
+              · injection hk with e
+                subst e
+                exact Or.inr ⟨δ, rfl, BC.LftLe.trans hleδ hge⟩
       | _ =>
           clear decr
           subst σ₀

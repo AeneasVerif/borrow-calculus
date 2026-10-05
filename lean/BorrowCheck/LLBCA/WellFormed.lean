@@ -42,9 +42,9 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .mutBorrow _ α₀ α τ_p v =>
       BC.LftLe Γ α (some α₀) ∧
       CompatType D v τ_p ∧
-      /- The borrowed value sits behind a borrow indirection, so `Α` resets,
-         exactly as in `Subtype-MutableBorrow`. -/
-      v.WellFormed D Δ Γ ∅ allowDead ∧
+      /- The borrowed value sits behind a borrow indirection, so `Α` is
+         filtered, exactly as in `Subtype-MutableBorrow`. -/
+      v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ_p
   | .deadMutBorrow α τ_p τ_c none =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
@@ -80,9 +80,9 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          survives the step. Note this subsumes the `CompatType` conjunct that
          the mutable-borrow clause above carries. -/
       HasType D Δ Γ ∅ v τ_c ∧
-      /- `v` is the *borrowed* value the cyclic pair retains in place, like a
-         mutable borrow's content — not a wrapped source value as in
-         `DMB`/`DSB` — so `Α` resets. -/
+      /- `v` is the *borrowed* value the cyclic pair retains in place — not a
+         wrapped source value as in `DMB`/`DSB` — and
+         `Subtype-CyclicMutableBorrow` leaves it untouched, so `Α` resets. -/
       v.WellFormed D Δ Γ ∅ true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -101,7 +101,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         (allowDead ∧ BC.LftDead Γ α) ∨
         ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
       v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow α τ none =>
@@ -117,7 +117,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftLe Γ β (some β₀) ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
       (res = false → BC.LftDead Γ (some α)) ∧
-      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
       BC.Compat D (latestFuture τ_p τs) τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
@@ -129,7 +129,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
       BC.Compat D τ_f (latestFuture τ_p τs) ∧
-      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
@@ -137,7 +137,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftLe Γ α (some α₀) ∧
       BC.LftLe Γ (some β₀) β ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
-      v_c.WellFormed D Δ Γ ∅ allowDead ∧
+      v_c.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
       CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       (res = false →

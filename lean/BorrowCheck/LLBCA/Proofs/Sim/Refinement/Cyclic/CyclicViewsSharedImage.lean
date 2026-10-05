@@ -92,7 +92,7 @@ theorem CyclicRepr.toBC_shared
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs

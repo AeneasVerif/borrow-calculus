@@ -104,7 +104,7 @@ private theorem source_constructor_reflection_exact
       obtain ⟨inner, he, hcurrent⟩ := hmax.box_source (by intros; simp)
         (by intros; simp) (by intros; simp)
       cases he
-      have hcw : child.WellFormed D Δ Γ (Ω.alphaAt pre) true := hw
+      have hcw : child.WellFormed D Δ Γ (Ω.alphaAt Γ pre) true := hw
       have hchild := (hcvc.shared hcw).trans hwf.declsWf hcw hcurrent
       have hread : Read (.box child) [PathElem.deref] child := .derefBox rfl rfl (.base rfl rfl)
       have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
@@ -132,7 +132,7 @@ private theorem source_constructor_reflection_exact
   | cyclicMutBorrow ℓ α p c child =>
       rw [hcv.eq_sharedCore (by simp only [Value.CoreLeaf, Value.coreChild])] at hmax
       simpa only [Value.cyclicSnapshot, Value.toBC, Value.sharedCore] using hmax
-  | shrBorrow ℓ P a₀ initial α current =>
+  | shrBorrow ℓ a₀ initial α current =>
       cases α with
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | some a =>
@@ -260,7 +260,7 @@ private theorem source_constructor_reflection_exact
           obtain ⟨new, rfl, hc⟩ := hcf.mutLoan_none_inv
           have hcvc := hcv.wrapper_inv rfl
           have hn := BC.SharedSubtype.transRule hmax (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-          have hcw : child.WellFormed D Δ Γ (Ω.alphaAt pre) true := hw
+          have hcw : child.WellFormed D Δ Γ (Ω.alphaAt Γ pre) true := hw
           have hchild := (hcvc.shared hcw).trans hwf.declsWf hcw hn
           have hread : Read (.fakeMutLoan none child) [PathElem.loan] child :=
             .fakeMutLoan rfl rfl (.base rfl rfl)

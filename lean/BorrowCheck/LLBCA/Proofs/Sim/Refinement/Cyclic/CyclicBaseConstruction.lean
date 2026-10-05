@@ -135,7 +135,7 @@ theorem cyclicResBorrow_refine_local
   refine ⟨⟨hw.1, hw.2.1.trans hcomp.symm, hseq, hw.2.2.2.1, hnewW, hw.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ ∅)
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -163,7 +163,7 @@ theorem cyclicResBorrow_rebase_local
         (Value.cyclicResBorrow ℓ b₀ β future new suffix).toBC
         (Value.cyclicResBorrow ℓ b₀ β future old suffix).toBC) := by
   have hnewW := (hs.wellFormed_iff hD).mpr hw.2.2.2.2.1
-  have hseq := hw.2.2.1.strengthen_base hs
+  have hseq := hw.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
   have hback : BC.Subtype D Δ.toBC Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
@@ -175,7 +175,7 @@ theorem cyclicResBorrow_rebase_local
   refine ⟨⟨hw.1, hw.2.1.trans hcomp.symm, hseq, hw.2.2.2.1, hnewW, hw.2.2.2.2.2⟩, ?_⟩
   intro Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hback
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback.mono_alpha (Finset.empty_subset _))
 
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -190,7 +190,7 @@ theorem Write.rebase_cyclicBase_image
   simp only [Value.toBC]
   apply BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   cases suffix with
-  | nil => exact hs
+  | nil => exact hs.mono_alpha (Finset.empty_subset _)
   | cons head tail => exact .refl rfl
 
 theorem Write.rebase_cyclicBase_forgettable
@@ -523,9 +523,7 @@ theorem Write.rebase_cyclicBase_wellFormed
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      have hf' := Forgettable.of_toBC hD hc' rfl
-        (BC.Forgettable.of_subtype hD hc'.toBC (hb ∅) (hf.toBC hc))
-      exact ⟨hd, .trans (hb ∅) ht, hf'⟩
+      exact ⟨hd, .trans (hb ∅) ht, hw.rebase_cyclicBase_forgettable hD hr hs hc hc' hf⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

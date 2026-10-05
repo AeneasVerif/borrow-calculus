@@ -64,8 +64,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
       apply PlaceEval.derefMutBorrowDerefCapa hv hP hk hle
       simpa only [happend] using ih
-  | derefShrBorrow hv hr hP hk hi ih =>
-      apply PlaceEval.derefShrBorrow hv (hloan hr) hP hk
+  | derefShrBorrow hv hr hk hi ih =>
+      apply PlaceEval.derefShrBorrow hv (hloan hr) hk
       simpa only [happend] using ih
   | enterDeadMutBorrow hv hk hi ih =>
       apply PlaceEval.enterDeadMutBorrow hv hk

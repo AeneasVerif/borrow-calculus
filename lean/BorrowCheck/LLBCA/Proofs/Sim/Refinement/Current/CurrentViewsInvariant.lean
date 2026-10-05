@@ -113,22 +113,19 @@ theorem Env.CurrentViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     rw [hloan.invert] at hl'
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl', ht, hf⟩
-  · intro π ℓ P α₀ τ₀ α τ hb
+  · intro π ℓ α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        obtain ⟨π_l, π', vis, β, c, out, hl, hle, hp, ht⟩ := hsb (b, _) hmem hr
+        obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hsb (b, _) hmem hr
         obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
         obtain ⟨d, rfl, hd⟩ := hloan.invert
-        obtain ⟨out', hp', hout⟩ := hΩ.placeEval hd hp
-        obtain ⟨ρ₀, hread₀⟩ :=
-          hp.outputEnvRead (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
-        obtain ⟨ρ₁, hread₁⟩ :=
-          hp'.outputEnvRead (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-        have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf hread₀
-        have hwout₁ := Env.wellFormed_read_at hbindings hread₁
-        exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
-          hout.sharedSubtype hwf.declsWf hwout₀ hwout₁ ht⟩
+        have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf
+          (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
+        have hwout₁ := Env.wellFormed_read_at hbindings
+          (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
+        exact ⟨π_l, vis, β, d, hl', hle,
+          hd.sharedSubtype hwf.declsWf hwout₀ hwout₁ ht⟩
 
 theorem Env.CurrentViews.closedCycles
     {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}

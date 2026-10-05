@@ -367,13 +367,13 @@ private theorem Value.EndLifetimes.deadMutBorrowSome_inv
   | _ => simp at *
 
 private theorem Value.EndLifetimes.shrBorrow_inv
-    {Ξ : LftCtx} {ℓ : LoanId} {P : Projs}
+    {Ξ : LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
     {out : Value}
     (h : Value.EndLifetimes D Ξ
-      (.shrBorrow ℓ P α₀ τ₀ α τ) out) :
+      (.shrBorrow ℓ α₀ τ₀ α τ) out) :
     ∃ τ'₀ τ',
-      out = .shrBorrow ℓ P α₀ τ'₀ α τ' ∧
+      out = .shrBorrow ℓ α₀ τ'₀ α τ' ∧
       τ₀.EndLifetimes D Ξ τ'₀ ∧ τ.EndLifetimes D Ξ τ' := by
   cases h with
   | shrBorrow hsource hout h₀ hb =>

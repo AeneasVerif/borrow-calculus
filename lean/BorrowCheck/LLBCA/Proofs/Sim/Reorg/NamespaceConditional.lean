@@ -147,7 +147,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       · cases hi
       · cases hi
       · cases hi
-    · intro π ℓ P a₀ τ₀ a τ hr
+    · intro π ℓ a₀ τ₀ a τ hr
       simpa [Value.loans] using noLoans hr
     · cases wrapped with
       | false | true =>
@@ -162,7 +162,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     subst v
     exact .lit rfl
   · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames,
-      Env.bindings, Value.FrozenLifetimes, Value.AllValidLifetimes]
+      Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
+      Value.AllValidLifetimes]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl

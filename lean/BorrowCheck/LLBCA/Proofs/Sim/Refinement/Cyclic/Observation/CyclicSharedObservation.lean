@@ -158,7 +158,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs hidden
       rw [hn] at hP
       cases hP
-  | derefShrBorrow hv hloan hP hk hp ih =>
+  | derefShrBorrow hv hloan hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs hidden
       cases hn
   | enterDeadMutBorrow hv hk hp ih =>

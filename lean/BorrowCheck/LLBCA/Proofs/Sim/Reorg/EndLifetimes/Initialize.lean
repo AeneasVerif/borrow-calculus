@@ -117,12 +117,9 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π ℓ β₀ β f p ts hr
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
-  · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', vis, β, v_l, v', hloan,
-      hle, hpe, hsub⟩ := h.sbToSl hread
-    refine ⟨π_l, π', vis, β, v_l, v', hloan,
-      hΓΓ'.lftLe hle, ?_, hsub.mono hΓΓ'⟩
-    exact hpe.mono hΓΓ'
+  · intro π_b ℓ α₀ τ₀ α τ hread
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}

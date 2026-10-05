@@ -34,7 +34,7 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden) τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden)
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.cyclicSnapshot bases hidden)
-  | .shrBorrow ℓ P α₀ τ₀ α τ => .shrBorrow ℓ P α₀ τ₀ α (if hidden then τ₀ else τ)
+  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
   | .deadShrBorrow α τ v => .deadShrBorrow α τ (Value.cyclicSnapshotOpt bases hidden v)
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden v) τ
   | .adt T n cons αs τs vs =>
@@ -270,10 +270,40 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
                   simp only [Option.getD_none, Bool.true_and, Option.isSome_some, ↓reduceIte]
                   exact .refl rfl
               | some c =>
-                  obtain ⟨ht, hp⟩ :=
-                    (hdec.trans hv.2.2).borrowCurrent hD hw.2.1.toBC
-                      (hb.ready (.base rfl rfl)) hc
-                  simpa only [hc, Option.getD_some, Bool.true_and, Option.isSome_some, ↓reduceIte] using hp
+                  /- TODO(sb-change): the activated borrow's `HasType … Α v (MB β f p)` now
+                     only yields `current ≤ p` at `filterLe Γ β Α` (BC Subtype-MutableBorrow),
+                     while `CyclicRepr` (activatedResBorrow clause) demands `≤ p` at `∅`.
+                     COUNTER-EXAMPLE: Γ with live γ, β, γ' and `γ ≤ β`, `γ ≤ γ'`; Α = {γ'};
+                     v = `MB ℓ (some β) (some β) u32 (SL true ℓ₂ γ 0u32)`, p = f = u32. The
+                     well-formedness `HasType Α v (MB β u32 u32)` holds (content step
+                     `SL γ u32 ≤ u32` by Subtype-SharedLoan-Subsumed, γ ∈ filterLe Γ β Α), the
+                     snapshot leaves v unchanged so c = `SL γ u32`, and the goal `SL γ u32 ≤ u32`
+                     at `∅` is underivable while γ is live. Fixing it needs the frozen-in-doc
+                     `CyclicRepr` (typst `pcyclicrepr`) to accept the filter index.
+                     CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
+                     `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
+                     `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
+                     loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
+                     carrying the index `filterLe Γ β Α` in `CyclicRepr`'s activated-borrow clause
+                     would make this case and `CyclicRepr.toBC_subtype` go through, but moves the
+                     failure to `cyclicSnapshot_frozen_forgettable` (activatedResBorrow case),
+                     which needs the same decrease at an arbitrary forget index `Α_f` (the same
+                     counter-example with `Α_f = ∅`). Plausibly reachable.
+                     ROUND 8: the owner-approved fix is for LLBCα to *hide* such a shared loan
+                     (Subtype-SharedLoan to `vis' = false`, justified by the larger filter;
+                     hidden loans are now `Frozen`-exempt), so that the snapshot's BC view
+                     matches BC's.
+                     ROUND 10: rule change 1 (EqModComp-SharedLoan may change `vis`) removes the
+                     ROUND 9 obstruction, and hiding fixes the counter-example (a hidden `SL γ`
+                     lowers to its content, and `snapshot ≤ original` still holds by
+                     Subtype-SharedLoan-Right). What is still missing is proof-level:
+                     `Value.cyclicSnapshot` has no `Γ` and no index, so it cannot decide which
+                     visible loans are justified (`∃ γ' ∈ Α, γ ≤ γ'`, γ' live) for the hidden-loan
+                     clause. It needs an `alphaAt`-style tracked index threaded through the snapshot
+                     (~860 uses in 20 files), a `vis' ≠ vis` case in `CyclicRepr` and all its
+                     lemmas, and a lemma that typing at Α against a loan-free field type justifies
+                     every visible loan it eliminates. -/
+                  sorry
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
@@ -302,10 +332,10 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hc hc'
         (hb.subread (Read.var rfl rfl (.base rfl rfl)))⟩
   | mutLoan vis ℓ α₀ α τ_f τs => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
-      | false => exact ⟨rfl, rfl, rfl, rfl, rfl, .refl rfl⟩
-      | true => exact ⟨rfl, rfl, rfl, rfl, rfl, hv.2.1⟩
+      | false => exact ⟨rfl, rfl, rfl, rfl, .refl rfl⟩
+      | true => exact ⟨rfl, rfl, rfl, rfl, hv.2.1⟩
   | box c =>
       exact c.cyclicSnapshot_repr_of_wellFormed hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))

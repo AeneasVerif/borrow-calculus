@@ -67,7 +67,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
-  | derefShrBorrow hv hloan hPk hallow _ ih =>
+  | derefShrBorrow hv hloan hallow _ ih =>
       exact ih (hloan.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl)))
   | enterDeadMutBorrow hv hallow _ ih =>
@@ -138,10 +138,8 @@ theorem PlaceEval.then {Ω : Env}
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       exact .derefMutBorrowDerefCapa hv
         (by rw [hP]; rfl) hk hle (ih hnext)
-  | derefShrBorrow hv hloan hPk hallow _ ih =>
-      exact .derefShrBorrow hv hloan
-        (by rw [hPk]; simp [List.append_assoc])
-        hallow (ih hnext)
+  | derefShrBorrow hv hloan hallow _ ih =>
+      exact .derefShrBorrow hv hloan hallow (ih hnext)
   | enterDeadMutBorrow hv hallow _ ih =>
       exact .enterDeadMutBorrow hv hallow (ih hnext)
   | enterDeadShrBorrow hv hallow _ ih =>

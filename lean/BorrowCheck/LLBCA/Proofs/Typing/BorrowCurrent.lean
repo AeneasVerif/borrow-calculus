@@ -59,7 +59,7 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : SubtypeTF D Δ Γ Α source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
     SubtypeTF D Δ Γ Α source (.mutBorrow (some β) promise selected) ∧
-      SubtypeTF D Δ Γ ∅ selected current := by
+      SubtypeTF D Δ Γ Α selected current := by
   generalize ht : Value.mutBorrow (some β) promise current = target at h
   induction h using SubtypeTF.rec (motive_2 := fun _ _ _ _ _ => True)
       generalizing β promise current selected with
@@ -80,7 +80,10 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hs
       cases ht.trans ho
       cases Option.some.inj hproj
-      exact ⟨.mutBorrow rfl rfl hl hp (.refl rfl), hc⟩
+      refine ⟨.mutBorrow rfl rfl hl hp (.refl rfl), hc.retarget_alpha ?_⟩
+      intro γ hγ
+      obtain ⟨_, _, δ, hδ, hγδ⟩ := LftSet.mem_filterLe.mp hγ
+      exact Or.inr ⟨δ, hδ, hγδ⟩
   | resLoanLeft hs hpc hcf hf hi ih =>
       subst hs
       obtain ⟨hi', hout⟩ := ih hβ hproj ht
@@ -118,7 +121,7 @@ theorem Subtype.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Subtype D Δ Γ Α source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
     Subtype D Δ Γ Α source (.mutBorrow (some β) promise selected) ∧
-      Subtype D Δ Γ ∅ selected current := by
+      Subtype D Δ Γ Α selected current := by
   obtain ⟨hs, ht⟩ := (h.toTransFree hD hw).borrowCurrent hβ hproj
   exact ⟨hs.toSubtype, ht.toSubtype⟩
 

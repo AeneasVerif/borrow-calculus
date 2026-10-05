@@ -219,7 +219,7 @@ private theorem ToBC.sizeOf_le_transportWork
           | true =>
               simp only [Value.toBC, Value.transportWork, BC.Value.shrLoan.sizeOf_spec]
               omega
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
           omega
       | deadShrBorrow α τ inner =>

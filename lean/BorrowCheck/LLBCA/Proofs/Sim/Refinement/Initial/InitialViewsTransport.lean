@@ -154,7 +154,7 @@ theorem InitialViews.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ α τ_f τs | cyclicMutBorrow ℓ α τ_p τ_c v
-      | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ P α₀ τ₀ α τ
+      | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
@@ -164,12 +164,12 @@ theorem InitialViews.currentViewSpine
 theorem EnvWrite.initial_toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hlook : Ω.lookup i = some v)
-    (hr : Read v Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hw : Write v Pi (.shrBorrow ℓ P α₀ τ'₀ α τ) v')
+    (hw : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') : Ω'.toBC = Ω.toBC := by
   have henv := hroot.initialViews hlook (InitialViews.of_write hr hs hw)
   apply henv.toBC_eq

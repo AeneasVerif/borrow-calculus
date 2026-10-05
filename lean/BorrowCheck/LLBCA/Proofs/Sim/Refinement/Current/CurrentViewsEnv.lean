@@ -254,13 +254,13 @@ theorem Env.CurrentViews.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrowDerefCapa rfl rfl rfl hle he, ho⟩
-  | derefShrBorrow hv hl hp hk hr ih =>
+  | derefShrBorrow hv hl hk hr ih =>
       subst_vars
       obtain ⟨σ, rfl, hs⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
       obtain ⟨c, rfl, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .derefShrBorrow rfl hl' rfl hk he, ho⟩
+      exact ⟨out', .derefShrBorrow rfl hl' hk he, ho⟩
   | enterDeadMutBorrow hv hk hr ih =>
       subst_vars
       obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)

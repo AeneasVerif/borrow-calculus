@@ -45,7 +45,7 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
   | .shrLoan _ _ α v => BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLive Γ α₀ ∧ τ₀.AllValidLifetimes Γ ∧
       BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ
   | .deadShrBorrow α τ none => BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ
@@ -93,19 +93,58 @@ end
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
 
+mutual
+/-- `v` with the lifetime of every hidden shared loan replaced by `∅`. -/
+def Value.eraseHiddenLoanLifetimes : Value → Value
+  | .var a v => .var a v.eraseHiddenLoanLifetimes
+  | .tuple vs => .tuple (Values.eraseHiddenLoanLifetimes vs)
+  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p v.eraseHiddenLoanLifetimes
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow α τ_p τ_c (some v.eraseHiddenLoanLifetimes)
+  | .cyclicMutBorrow ℓ β τ_p τ_c v =>
+      .cyclicMutBorrow ℓ β τ_p τ_c v.eraseHiddenLoanLifetimes
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α v.eraseHiddenLoanLifetimes τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α v.eraseHiddenLoanLifetimes
+  | .shrLoan vis ℓ α v =>
+      .shrLoan vis ℓ (if vis then α else none) v.eraseHiddenLoanLifetimes
+  | .deadShrBorrow α τ (some v) => .deadShrBorrow α τ (some v.eraseHiddenLoanLifetimes)
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow α τ_p β τ_f v_b.eraseHiddenLoanLifetimes
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α τ_p v_c.eraseHiddenLoanLifetimes vis β₀ β τ_f τs
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseHiddenLoanLifetimes
+  | .cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
+  | .box v => .box v.eraseHiddenLoanLifetimes
+  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
+  | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
+  | .ifThenElse s b v τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ
+  | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
+  | v@(.deadMutBorrow _ _ _ none) | v@(.deadShrBorrow _ _ none) | v@(.resBorrow ..)
+  | v@(.cyclicResBorrow ..) | v@(.bot none _) => v
+
+def Values.eraseHiddenLoanLifetimes : List Value → List Value
+  | [] => []
+  | v :: vs => v.eraseHiddenLoanLifetimes :: Values.eraseHiddenLoanLifetimes vs
+end
+
 /-- `frozen_lifetimes(Γ, v)` — every lifetime occurrence of `v` is empty or
     *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
-    set is `Γ`'s frozen set. As for `Value.AllValidLifetimes` itself, the BC type
+    set is `Γ`'s frozen set, except the lifetimes of hidden shared loans, which
+    are invisible to BC. As for `Value.AllValidLifetimes` itself, the BC type
     carried by a bottom is *not* constrained: it is only a memory-layout witness.
 
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
 def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
-  Value.AllValidLifetimes Γ.frozenOnly v
+  Value.AllValidLifetimes Γ.frozenOnly v.eraseHiddenLoanLifetimes
 
 /-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
     `Γ`, every value bound outside the current frame has frozen lifetimes.
-    Bottom layout annotations retain the exemption of `Value.FrozenLifetimes`.
+    Bottom layout annotations and hidden shared loans retain the exemptions of
+    `Value.FrozenLifetimes`.
 
     A lifetime the caller still relies on must, from the callee's point of view,
     outlive the callee's body — which is exactly what `Γ.frozen` means. See

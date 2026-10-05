@@ -510,7 +510,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       cases vis with
       | false => simpa only [Value.toBC] using hcomp
       | true => simpa only [Value.toBC] using repr_shrLoan_compat (α := α) (β := α) hcomp
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       have h₀ := (metadata_compat s b τ₀ hw.2.1).symm
       have hc := (metadata_compat s b τ hw.2.2).symm
       simp only [Value.expand, Value.toBC]

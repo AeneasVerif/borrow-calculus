@@ -57,6 +57,11 @@ private theorem update_same {Ω : Env} {i : Nat} {v : Value}
                   exact congrArg (fun Ω : Env => Env.mk (.binding b w :: Ω.elems))
                     (ih (by simpa [Env.lookup] using h))
 
+/-- Writing back the value just read leaves the root unchanged. -/
+theorem Write.same_of_read {v w o : Value} {P : PathElems}
+    (hr : Read v P w) (hw : Write v P w o) : o = v :=
+  Write.det hw (read_write_same hr)
+
 theorem write_same {Ω Ω' : Env} {π : Path} {v : Value}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π v Ω') : Ω' = Ω := by
   cases hr with

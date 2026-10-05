@@ -772,7 +772,7 @@ theorem SharedSubtypeVT.constructor_source
         (∃ ℓ α promise current child, v = .cyclicMutBorrow ℓ α promise current child) ∨
         (∃ ℓ β₀ β future promise suffix, v = .cyclicResBorrow ℓ β₀ β future promise suffix)
     | .shrBorrow (some _) _ =>
-        ∃ ℓ P α₀ initial α current, v = .shrBorrow ℓ P α₀ initial α current
+        ∃ ℓ α₀ initial α current, v = .shrBorrow ℓ α₀ initial α current
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
@@ -841,10 +841,10 @@ theorem SharedSubtypeVT.constructor_source
       trivial
   | shrBorrow hv ht hge hs =>
       cases ht
-      rename_i ℓ P α₀ initial α β current target
+      rename_i ℓ α₀ initial α β current target
       cases β with
       | none => trivial
-      | some β => exact ⟨ℓ, P, α₀, initial, α, current, hv⟩
+      | some β => exact ⟨ℓ, α₀, initial, α, current, hv⟩
   | deadMutBorrow hv ht hge hc hs =>
       subst v
       cases ht
@@ -976,9 +976,9 @@ private theorem SharedSubtypeVT.crb_components
 
 theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
-    {P : Projs} {α : Option Lifetime} {initial current τ : BC.Value}
+    {α : Option Lifetime} {initial current τ : BC.Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
+    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
@@ -1388,7 +1388,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_3 =>
       obtain ⟨rfl, hctor⟩ := hctor
       obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi hri
-      obtain ⟨ℓ, P, α₀, stored, α, current, rfl⟩ :=
+      obtain ⟨ℓ, α₀, stored, α, current, rfl⟩ :=
         hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
       obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hli.1
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hlt.1

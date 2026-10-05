@@ -247,7 +247,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv

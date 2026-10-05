@@ -23,7 +23,7 @@ theorem PlaceEval.cml_step
   | cyclicMutLoan he hb hp => cases he; exact ⟨_, _, _, _, _, hb, hp⟩
   | base hP hout => cases hout
   | derefBox he hP hp | derefMutBorrow he hP hk hp
-  | derefMutBorrowDerefCapa he hP hk hle hp | derefShrBorrow he hl hP hk hp
+  | derefMutBorrowDerefCapa he hP hk hle hp | derefShrBorrow he hl hk hp
   | enterDeadMutBorrow he hk hp | enterDeadShrBorrow he hk hp
   | enterSharedLoan he hk hp | enterVirtualMutLoan he hk hp
   | enterFakeMutLoan he hp | enterVirtualBottom he hp

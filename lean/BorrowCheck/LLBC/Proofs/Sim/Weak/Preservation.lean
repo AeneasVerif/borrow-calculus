@@ -259,33 +259,33 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
-    ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
-      ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ P β₀ σ₀ β σ) ∧ BC.Compat D σ₀ τ₀ := by
+    ∀ {Q ℓ α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ α₀ τ₀ α τ) →
+      ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ β₀ σ₀ β σ) ∧ BC.Compat D σ₀ τ₀ := by
   induction h with
   | lit hv hv' | literalValue hv hv' =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv'
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       cases he
   | symbolicElim hv hv' hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih (by trivial) hr
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hb).2
       cases he
   | ifThenElseSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
   | ifThenElse hv hv' hc hcompat hvalid ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨Q', rfl, hread⟩ := hr.ifThenElse_payload (by intro he; cases he)
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hread
       exact ⟨.ifThenElse :: R, β₀, σ₀, β, σ, .ifThenElse rfl rfl hb, ht⟩
   | var hv hv' hcopy hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       obtain ⟨υ, hl, ht, hcompat, hwv⟩ := hw
       cases Q with
@@ -306,15 +306,15 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | cycle => simp [Value.childAt] at hg
           | field i => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
-  | @shrBorrow v v' ℓ P α₀ β α τ₀ τ τ' hv hv' hsub hle =>
-      intro Q ℓ₁ P₁ α₁ τ₁ β₁ σ₁ hr
+  | @shrBorrow v v' ℓ α₀ β α τ₀ τ τ' hv hv' hsub hle =>
+      intro Q ℓ₁ α₁ τ₁ β₁ σ₁ hr
       subst hv; subst hv'
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
-      injection he with hℓ hP ha ht hb hs
-      subst ℓ₁; subst P₁; subst α₁; subst τ₁; subst β₁; subst σ₁
+      injection he with hℓ ha ht hb hs
+      subst ℓ₁; subst α₁; subst τ₁; subst β₁; subst σ₁
       exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.toCompat hD hw.2.1⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'
       cases Q with
       | nil =>
@@ -339,42 +339,42 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | cycle => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
   | shrLoan hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .shrLoan rfl rfl hb, ht⟩
   | virtualMutLoanSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .virtualMutLoan rfl rfl hb, ht⟩
   | fakeMutLoanSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .fakeMutLoan rfl rfl hb, ht⟩
   | activatedResBorrowSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResBorrow rfl rfl hb, ht⟩
   | activatedResLoanSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb, ht⟩
   | deadMutBorrowSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.2.1 hr
       exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadMutBorrow rfl rfl hb, ht⟩
   | deadShrBorrowSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.bot :: R, β₀, σ₀, β, σ, .deadShrBorrow rfl rfl hb, ht⟩
   | botSkip hv hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
+      intro Q ℓ α₀ τ₀ α τ hr
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.bot :: R, β₀, σ₀, β, σ, .bot rfl rfl hb, ht⟩
@@ -463,12 +463,12 @@ theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (fun h => (howners h).1) (fun h => (howners h).2)
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+    {Ω : Env} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hv : (Value.shrBorrow ℓ P α₀ τ₀ α τ).WeakWellFormed D Δ) :
-    (Env.consAnon (.shrBorrow ℓ P α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by
-  exact hs.cons_copied hv (OperandSafety.copied_shrBorrow _ _ _ _ _ _)
+    (hv : (Value.shrBorrow ℓ α₀ τ₀ α τ).WeakWellFormed D Δ) :
+    (Env.consAnon (.shrBorrow ℓ α₀ τ₀ α τ) Ω).WeakWellFormed D Δ Γ := by
+  exact hs.cons_copied hv (OperandSafety.copied_shrBorrow _ _ _ _ _)
 
 theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {vs : List Value} {agg : Value}

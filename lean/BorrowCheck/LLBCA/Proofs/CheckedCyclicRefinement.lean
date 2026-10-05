@@ -51,8 +51,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       α' = α ∧ CyclicRepr D Δ Γ v v'
   | .shrLoan vis ℓ α v, .shrLoan vis' ℓ' α' v' =>
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧ CyclicRepr D Δ Γ v v'
-  | .shrBorrow ℓ P_b α₀ τ₀ α τ, .shrBorrow ℓ' P'_b α'₀ τ'₀ α' τ' =>
-      ℓ' = ℓ ∧ P'_b = P_b ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
+  | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
+      ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ' τ
   | .deadShrBorrow α τ v, .deadShrBorrow α' τ' v' =>
       α' = α ∧ τ' = τ ∧ CyclicReprOpt D Δ Γ v v'

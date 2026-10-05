@@ -28,7 +28,7 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       subst_vars
       cases hk
-  | derefShrBorrow hs hloan hp hcap h ih =>
+  | derefShrBorrow hs hloan hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he, hl⟩
       · cases he
@@ -107,25 +107,6 @@ theorem noShrDeref_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hl hv he =>
       subst Ω'
       exact Env.outFrames_bindings_update_of_lt _ _ _ hi
-
-/-- All three real shared-borrow rvalue rules preserve outer binding values.
-The reuse rules can traverse caller loans, but do not write the environment. -/
-theorem shared_borrow_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : EvalRv D Δ Γ Ω (.shrBorrow p) v Ω') :
-    Ω'.outFrames.bindings = Ω.outFrames.bindings := by
-  cases h with
-  | op he hop => cases he
-  | mutBorrow he => cases he
-  | resBorrow he => cases he
-  | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
-      exact noShrDeref_write_outer_bindings hw hc hp hwrite
-  | shrBorrowBorrow he hp hr hl hge hplace hsub hav hv => rfl
-  | shrBorrowLoan he hp hl hge hplace hsub hav hv => rfl
-  | boolNeg he => cases he
-  | u32Add he => cases he
-  | new he => cases he
 
 end BorrowCheck.LLBCA.Call
 

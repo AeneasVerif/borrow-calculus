@@ -198,7 +198,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (by simpa only [Value.toBC] using hwf)
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (hpBC.related hD hwfb.2.1 hp).1 (ih hwfb.2.2 hcBC)
+        (hpBC.related hD hwfb.2.1 hp).1 (ih hwfb.2.2 hcBC).of_empty_alpha
   | deadMutBorrowNone hsource hout hp hc =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -209,7 +209,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.related hD hwfb.2.1 hp).1
-        (hc.related hD hwfb.2.2 hcBC).1
+        (hc.related hD hwfb.2.2 hcBC).1.of_empty_alpha
   | deadMutBorrowSome hsource hout hp hc hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -220,7 +220,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.related hD hwfb.2.1 hp).1
-        (hc.related hD hwfb.2.2 hcBC).1
+        (hc.related hD hwfb.2.2 hcBC).1.of_empty_alpha
   | cyclicMutLoan hsource hout hf hlen hs =>
       subst_vars
       have hlatest := latestFuture.endLifetimes hf hlen hs
@@ -253,7 +253,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.related hD hwfb.2.1 hp).1
-        (hc.related hD hwfb.2.2 hcBC).1
+        (hc.related hD hwfb.2.2 hcBC).1.of_empty_alpha
   | virtualMutLoan hsource hout hinner hf hlen hs ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -287,7 +287,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           obtain ⟨ep, ec, ef, ho, hep, hec, hef⟩ := reservedLoan_end_inv hbc
           rw [ho]
           exact .resLoan rfl rfl (BC.LftLe.fromEnded _) (BC.LftLe.toEnded _)
-            (hep.related hD hwf.2.2.1 hp).1 (ih hwf.2.2.2.1 hec)
+            (hep.related hD hwf.2.2.1 hp).1 (ih hwf.2.2.2.1 hec).of_empty_alpha
             (hlatest.related hD hwf.2.2.2.2 hef).1
   | resBorrow hsource hout hp hlen hs hf =>
       subst_vars
@@ -300,14 +300,14 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rw [ho]
           exact .mutBorrow rfl rfl (BC.LftLe.fromEnded _)
             (hep.related hD hwf.2.1 hf).1
-            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.2 hec).1
+            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.2 hec).1.of_empty_alpha
       | true =>
           simp only [Value.toBC, BC.Value.WellFormed] at hwf
           simp only [Value.toBC] at hbc ⊢
           obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv hbc
           rw [ho]
           exact .resBorrow rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
-            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.1 hep).1
+            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.1 hep).1.of_empty_alpha
             (hef.related hD hwf.2.2 hf).1
   | activatedResLoan hsource hout hp hc hf hi ih =>
       subst_vars
@@ -316,7 +316,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ep, ec, ef, ho, hep, hec, hef⟩ := reservedLoan_end_inv hbc
       rw [ho]
       exact .resLoan rfl rfl (BC.LftLe.fromEnded _) (BC.LftLe.toEnded _)
-        (hep.related hD hwf.2.2.1 hp).1 (hc.related hD hwf.2.2.2.1 hec).1
+        (hep.related hD hwf.2.2.1 hp).1 (hc.related hD hwf.2.2.2.1 hec).1.of_empty_alpha
         (hf.related hD hwf.2.2.2.2 hef).1
   | activatedResBorrow hsource hout hp hf hi ih =>
       subst_vars
@@ -325,7 +325,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv hbc
       rw [ho]
       exact .resBorrow rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
-        (hp.related hD hwf.2.1 hep).1 (hef.related hD hwf.2.2 hf).1
+        (hp.related hD hwf.2.1 hep).1.of_empty_alpha (hef.related hD hwf.2.2 hf).1
   | cyclicResLoan hsource hout hf hlen hs hc ih =>
       subst_vars
       rename_i v_c v'_c vis ℓ β₀ β τ_f τ'_f τs τs'
@@ -348,7 +348,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ho]
       exact .mutBorrow rfl rfl (BC.LftLe.fromEnded _)
         (hef.related hD hwf.2.1 hf).1
-        ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.2 hep).1
+        ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.2 hep).1.of_empty_alpha
   | fakeMutLoan hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc

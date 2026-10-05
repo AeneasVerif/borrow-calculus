@@ -211,7 +211,7 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       obtain ⟨η₀, rfl, hs'⟩ := h'.invert
       exact ⟨rfl, BC.SharedSubtype.trans hD hw.2.2.1 hs' hs⟩

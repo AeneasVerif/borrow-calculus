@@ -18,10 +18,10 @@ private theorem Values.endHardShrBorrows_eq_map
 inductive DirectShrEnvEnd
     (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
-  | kill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | kill : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
       DirectShrEnvEnd Γ Ω Ω'
@@ -406,10 +406,10 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) inner rfl).shrLoan vis ℓ α
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · have hstep : DirectShrValueEnd Γ
-              (.shrBorrow ℓ P α₀ τ₀ α τ)
+              (.shrBorrow ℓ α₀ τ₀ α τ)
               (.deadShrBorrow none τ none) :=
             .step (.base rfl rfl) (.base rfl rfl)
               (fun hread hwrite =>

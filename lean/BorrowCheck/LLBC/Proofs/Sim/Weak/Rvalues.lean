@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.ExecutionPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.FreshReserved
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.WrapClosedCycles
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -26,12 +27,15 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       obtain ⟨hn, hv⟩ := hp.cycleSafe hc ⟨by simp, fun α => by simp⟩
       exact (hc.envWrite hw (Value.ClosedCycles.shrLoan hv) hn).consAnon Value.ClosedCycles.shrBorrow
-  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hv =>
+  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hfresh hw hv =>
       subst hv
-      exact hc.consAnon Value.ClosedCycles.shrBorrow
-  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hv =>
+      have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+      exact (hc.wrap hread hw).consAnon Value.ClosedCycles.shrBorrow
+  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hfresh hw hv =>
       subst hv
-      exact hc.consAnon Value.ClosedCycles.shrBorrow
+      have hread := hproj.read_at_output
+        (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
+      exact (hc.wrap hread hw).consAnon Value.ClosedCycles.shrBorrow
   | boolNeg hrv hop hscalar hv =>
       subst hv
       exact (hop.closed_preserves hc).tail_consAnon.consAnon Value.ClosedCycles.lit
@@ -88,17 +92,29 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         exact (BC.Compat.shrLoan rfl (.refl rfl)).symm
       exact WeakOperands.bindings_cons
         (hw.weak_bindings hD hΔ hb hva hp.read_at_output hcomp) ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hv =>
+  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hfresh hw hv =>
       subst hv
-      have hva := (hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
+      rename_i p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P vis_l α₀ β α α_l
+      have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+      have hva := hread.weak_value hb
       have hτ := (BC.Compat.wellFormed_iff hD (hs.toBC_compat_weak hD hva)).mp hva.toBC
-      exact WeakOperands.bindings_cons hb ⟨.refl rfl, hτ, hτ⟩
-  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hv =>
+      have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some β) v_a).toBC := by
+        simp only [Value.toBC]
+        exact .refl rfl
+      exact WeakOperands.bindings_cons
+        (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
+  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hfresh hw hv =>
       subst hv
-      have hva := (hproj.read_at_output
-        (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
+      rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
+      have hread := hproj.read_at_output
+        (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
+      have hva := hread.weak_value hb
       have hτ := (BC.Compat.wellFormed_iff hD (hs.toBC_compat_weak hD hva)).mp hva.toBC
-      exact WeakOperands.bindings_cons hb ⟨.refl rfl, hτ, hτ⟩
+      have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some β) v_a).toBC := by
+        simp only [Value.toBC]
+        exact .refl rfl
+      exact WeakOperands.bindings_cons
+        (hw.weak_bindings hD hΔ hb hva hread hcomp) ⟨.refl rfl, hτ, hτ⟩
   | boolNeg hrv hop hscalar hv =>
       subst hv
       have hheld := hop.weak_bindings_preserves hD hΔ hb

@@ -64,7 +64,7 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
       exact of_reads (fun hr => h (.ifThenElse rfl rfl hr))
   | lit tag lv => simp [Value.CyclicBaseShape]
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.CyclicBaseShape]
-  | shrBorrow ℓ P α₀ τ₀ α τ => simp [Value.CyclicBaseShape]
+  | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.CyclicBaseShape]
   | resBorrow | cyclicResBorrow => simp [Value.CyclicBaseShape]
   | activatedResBorrow α p β f v =>
       simp only [Value.CyclicBaseShape]
@@ -278,7 +278,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intro Α Λ v v' α β tp tp' tc tc' ov hv hv' hl hp hc h
     subst v; subst v'; simpa only [Value.CyclicBaseShape] using h
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' hl hs h
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hl hs h
     subst v'; simp [Value.CyclicBaseShape]
   case deadShrBorrow =>
     intro Α Λ v v' α β τ τ' ov hv hv' hl ht h

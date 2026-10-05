@@ -225,7 +225,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       cases vis with
       | false => simpa only [Value.toBC] using Value.WeakWellFormed.toBC h
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using Value.WeakWellFormed.toBC h
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨hc, hτ₀, hτ⟩ := h
       simpa only [Value.toBC, BC.Value.WellFormed] using hτ
   | deadShrBorrow α τ ov =>

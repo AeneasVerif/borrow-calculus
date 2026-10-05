@@ -817,7 +817,7 @@ private theorem source_pullback_shrBorrow
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hvl := hwf.allLive_of_envRead hr
   obtain ⟨hpc, hcy, hal, hab, hite⟩ := hstruct.exclusions
-  obtain ⟨ℓ, P, α₀, stored, α, current, rfl⟩ :=
+  obtain ⟨ℓ, α₀, stored, α, current, rfl⟩ :=
     hnew.constructor_source hvw hvl hlt trivial hpc hcy hal hab hite
   simp only [Value.CoreStructural] at hstruct
 

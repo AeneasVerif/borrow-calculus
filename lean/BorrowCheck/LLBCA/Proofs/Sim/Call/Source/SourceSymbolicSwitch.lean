@@ -43,7 +43,8 @@ theorem FrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
   have key : ∀ {ps qs : List (Binder × Value)},
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ) ps qs →
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
+            q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) ps qs →
       (∀ p ∈ ps, s ∉ p.2.symbols) → ∀ q ∈ qs, s ∉ q.2.toBC.symbols := by
     intro ps qs hf
     induction hf with
@@ -67,11 +68,13 @@ theorem FrameTransport.expand {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
   have key : ∀ {ps qs : List (Binder × Value)},
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ) ps qs →
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
+            q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) ps qs →
       (∀ p ∈ ps, s ∉ p.2.toBC.symbols) → (∀ q ∈ qs, q.2.GuardsAgree s c) →
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ (q.2.expand s c).toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.AllValidLifetimes Ξ → (q.2.expand s c).AllValidLifetimes Ξ) ps qs := by
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
+            (q.2.expand s c).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) ps qs := by
     intro ps qs hf
     induction hf with
     | nil => intros; exact .nil
@@ -83,7 +86,8 @@ theorem FrameTransport.expand {Ω₀ Ω : Env} {s : SymbolId} {c : Bool}
         · rw [Value.toBC_expand s c q.2 (hqs q (List.mem_cons_self ..)), hpq.2.1]
           exact BC.Value.expand_eq_self s c _ (hps p (List.mem_cons_self ..))
         · intro Ξ hv
-          exact Value.AllValidLifetimes.expand s c q.2 (hpq.2.2 Ξ hv)
+          rw [Value.eraseHidden_expand]
+          exact Value.AllValidLifetimes.expand s c _ (hpq.2.2 Ξ hv)
   exact key h.bindings hs hg
 
 /-- Instantiation commutes with expansion along a guard absent from every

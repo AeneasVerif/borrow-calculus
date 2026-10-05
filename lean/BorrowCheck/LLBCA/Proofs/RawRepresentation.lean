@@ -298,10 +298,21 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst w
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw
       refine ⟨hnew, ?_⟩
-      rename_i v v' vis ℓ α
+      rename_i v v' vis vis' ℓ α
       cases vis with
-      | false => simpa only [Value.toBC] using hcomp
-      | true => simpa only [Value.toBC] using repr_shrLoan_compat (α := α) (β := α) hcomp
+      | false =>
+          cases vis' with
+          | false => simpa only [Value.toBC] using hcomp
+          | true =>
+              simp only [Value.toBC]
+              exact (BC.Compat.shrLoan rfl hcomp.symm).symm
+      | true =>
+          cases vis' with
+          | false =>
+              simp only [Value.toBC]
+              exact BC.Compat.shrLoan rfl hcomp
+          | true =>
+              simpa only [Value.toBC] using repr_shrLoan_compat (α := α) (β := α) hcomp
   | shrBorrow hv h₀ hc hw' =>
       subst v; subst w
       simp only [Value.toBC]

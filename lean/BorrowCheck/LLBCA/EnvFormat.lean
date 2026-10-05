@@ -107,13 +107,12 @@ def delabValueShrLoan : Delab := do
 @[app_delab BorrowCheck.LLBCA.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
   let l ← delabArg 0
-  let p ← delabArg 1
-  let α₀ ← delabArg 2
-  let τ₀ ← delabArg 3
-  let α ← delabArg 4
-  let τ ← delabArg 5
+  let α₀ ← delabArg 1
+  let τ₀ ← delabArg 2
+  let α ← delabArg 3
+  let τ ← delabArg 4
   let sb := identTerm "SB"
-  `($sb $l $p $α₀ $τ₀ $α $τ)
+  `($sb $l $α₀ $τ₀ $α $τ)
 
 @[app_delab BorrowCheck.LLBCA.Value.box]
 def delabValueBox : Delab := do
@@ -228,13 +227,6 @@ def delabEnv : Delab := do
   let entries ← delabEnvEntries bindingsExpr
   `(⟪$[$entries],*⟫)
 
-/-- Format a place projection. -/
-def projFmt : BC.Proj → String := LLBC.projFmt
-
-/-- Format a list of place projections. -/
-def projsFmt (P : Projs) : String :=
-  LLBC.projsFmt P
-
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
   | .var .. | .bot .. | .mutLoan ..
@@ -269,8 +261,8 @@ def Value.fmt : Value → String
   | .shrLoan vis l α v =>
     let inner := v.fmt
     s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
-  | .shrBorrow l p α₀ τ₀ α τ =>
-    s!"SB {l} {projsFmt p} {α₀} {τ₀} {α} {τ}"
+  | .shrBorrow l α₀ τ₀ α τ =>
+    s!"SB {l} {α₀} {τ₀} {α} {τ}"
   | .deadShrBorrow α τ v =>
       match v with
       | none => s!"DSB {α} {τ} none"
@@ -364,16 +356,10 @@ info: SL true ℓ₀ (some 'α) (Literal none (false, 0u32))
 #guard_msgs in #eval Value.shrLoan true l0 (some α) (.lit none ⟨false, .u32 0⟩)
 
 /--
-info: SB ℓ₀ [] 'α u32 (some 'α) u32
+info: SB ℓ₀ 'α u32 (some 'α) u32
 -/
 #guard_msgs in
-#eval Value.shrBorrow l0 [] α (.lit .u32) (some α) (.lit .u32)
-
-/--
-info: SB ℓ₀ [*] 'α u32 (some 'α) u32
--/
-#guard_msgs in
-#eval Value.shrBorrow l0 [.deref] α (.lit .u32) (some α) (.lit .u32)
+#eval Value.shrBorrow l0 α (.lit .u32) (some α) (.lit .u32)
 
 /--
 info: Box (Literal none (false, 0u32))

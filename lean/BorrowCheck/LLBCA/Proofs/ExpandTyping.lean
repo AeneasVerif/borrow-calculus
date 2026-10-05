@@ -445,7 +445,7 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hw.1, ih (by simp at hsz; omega) hw.2 (hg.child (e := .loan) rfl)⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hw.1, hw.2.1.expand hD s c hw.2.2.1, hτ hw.2.2.1, hτ hw.2.2.2⟩

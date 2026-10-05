@@ -73,9 +73,9 @@ inductive Value where
       enclosing *visible* shared loan of a longer lifetime that subsumes it,
       exactly as BC's `Subtype-SharedLoan-Subsumed` requires. -/
   | shrLoan : Bool → LoanId → Option Lifetime → Value → Value
-  /-- Shared borrow `SB ℓ P α₀ τ₀ α? τ`. -/
+  /-- Shared borrow `SB ℓ α₀ τ₀ α? τ`. -/
   | shrBorrow :
-      LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
+      LoanId → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   /-- `res` selects the reserved BC view; otherwise BC sees a mutable borrow.
@@ -126,7 +126,7 @@ def Value.loans : Value → List LoanId
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
   | .shrLoan _ ℓ _ v => ℓ :: v.loans
-  | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
+  | .shrBorrow ℓ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
   | .resBorrow _ ℓ _ _ _ _ _ _ _ => [ℓ]
@@ -206,7 +206,7 @@ def Value.lifetimes : Value → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.lifetimes
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
   | .adt _ _ cons αs? τs vs =>
       (if cons then ∅ else
@@ -269,7 +269,7 @@ def Value.allLifetimes : Value → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.allLifetimes
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
   | .adt _ _ _ αs? τs vs =>
       (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
@@ -317,7 +317,7 @@ def Value.symbols : Value → Finset SymbolId
       τ_p.symbols ∪ τ_c.symbols ∪ v.symbols
   | .virtualMutLoan _ _ v τ_f τs =>
       v.symbols ∪ τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
-  | .shrBorrow _ _ _ τ₀ _ τ => τ₀.symbols ∪ τ.symbols
+  | .shrBorrow _ _ τ₀ _ τ => τ₀.symbols ∪ τ.symbols
   | .deadShrBorrow _ τ none => τ.symbols
   | .deadShrBorrow _ τ (some v) => τ.symbols ∪ v.symbols
   | .resBorrow _ _ _ _ τ_p τs _ _ τ_f | .cyclicResBorrow _ _ _ τ_f τ_p τs =>
@@ -361,8 +361,8 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
         (τs.map (BC.Value.substSymbols σ))
   | .fakeMutLoan α v => .fakeMutLoan α (v.substSymbols σ)
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.substSymbols σ)
-  | .shrBorrow ℓ P α₀ τ₀ α τ =>
-      .shrBorrow ℓ P α₀ (τ₀.substSymbols σ) α (τ.substSymbols σ)
+  | .shrBorrow ℓ α₀ τ₀ α τ =>
+      .shrBorrow ℓ α₀ (τ₀.substSymbols σ) α (τ.substSymbols σ)
   | .deadShrBorrow α τ none => .deadShrBorrow α (τ.substSymbols σ) none
   | .deadShrBorrow α τ (some v) =>
       .deadShrBorrow α (τ.substSymbols σ) (some (v.substSymbols σ))
@@ -416,8 +416,8 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
         (τs.map (BC.Value.expand s b))
   | .fakeMutLoan α v => .fakeMutLoan α (expand s b v)
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expand s b v)
-  | .shrBorrow ℓ P α₀ τ₀ α τ =>
-      .shrBorrow ℓ P α₀ (τ₀.expand s b) α (τ.expand s b)
+  | .shrBorrow ℓ α₀ τ₀ α τ =>
+      .shrBorrow ℓ α₀ (τ₀.expand s b) α (τ.expand s b)
   | .deadShrBorrow α τ none => .deadShrBorrow α (τ.expand s b) none
   | .deadShrBorrow α τ (some v) =>
       .deadShrBorrow α (τ.expand s b) (some (expand s b v))
@@ -641,7 +641,7 @@ attribute [typst "avcmb" [true, true, true, true, true]] Value.cyclicMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
 attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
-attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
+attribute [typst "avsb" [true, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
 attribute [typst "avrb" [true, true, true, true, true, true, true, true, true]] Value.resBorrow
 attribute [typst "avarb" [true, true, true, true, true]] Value.activatedResBorrow

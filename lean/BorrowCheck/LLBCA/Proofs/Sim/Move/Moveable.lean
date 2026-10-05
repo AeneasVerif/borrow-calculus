@@ -956,7 +956,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .virtualMutLoan _ _ v _ _ => v.cyclicMutLoanCount
   | .fakeMutLoan _ v => v.cyclicMutLoanCount
   | .shrLoan _ _ _ v => v.cyclicMutLoanCount
-  | .shrBorrow _ _ _ _ _ _ => 0
+  | .shrBorrow _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cyclicMutLoanCount
   | .box v => v.cyclicMutLoanCount
@@ -1279,9 +1279,9 @@ private theorem envRead_before_write_leaf {Ω Ω' : Env} {π_l π_b : Path}
     exact (hne (hreadnv.det (.base rfl rfl))).elim
   · exact (hw.read_disjoint ⟨hdisj.2, hdisj.1⟩).mp hr
 
-private theorem Read.nil_of_shrBorrow {ℓ : LoanId} {P : Projs}
+private theorem Read.nil_of_shrBorrow {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-    {Q : PathElems} {v : Value} (h : Read (.shrBorrow ℓ P α₀ τ₀ α τ) Q v) :
+    {Q : PathElems} {v : Value} (h : Read (.shrBorrow ℓ α₀ τ₀ α τ) Q v) :
     Q = [] := by
   cases h with
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
@@ -1347,16 +1347,16 @@ private theorem emptySharedLoansUnclaimed_writeBot {Ω Ω' : Env} {π : Path}
     (hw : EnvWrite Ω π (.bot none τ) Ω') :
     ∀ {π_l vis ℓ v}, EnvRead Ω' π_l (.shrLoan vis ℓ none v) →
       Ω'.NoSharedBorrowFor ℓ := by
-  intro π_l vis ℓ v hl π_b P α₀ τ₀ α τ_b hb
+  intro π_l vis ℓ v hl π_b α₀ τ₀ α τ_b hb
   have hb₀ := envRead_before_write_leaf Read.nil_of_botNone Read.nil_of_shrBorrow
     (by intro he; cases he) hw hb
   obtain ⟨v₀, hl₀, he | ⟨Q, hwrite⟩⟩ :=
     envRead_before_write_bot hw hl (by intro he; cases he)
   · subst v₀
-    exact hno hl₀ π_b P α₀ τ₀ α τ_b hb₀
+    exact hno hl₀ π_b α₀ τ₀ α τ_b hb₀
   · obtain ⟨w, he⟩ := hwrite.shrLoan_origin_bot
     subst v₀
-    exact hno hl₀ π_b P α₀ τ₀ α τ_b hb₀
+    exact hno hl₀ π_b α₀ τ₀ α τ_b hb₀
 
 /-- Structural moveability survives writing a structurally moveable value. -/
 private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
@@ -1592,7 +1592,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
                 exact ihm w (by omega) ⟨pos, projs ++ [PathElem.bot]⟩
                   (hread.append (.deadMutBorrow rfl rfl (.base rfl rfl))) hsm
             | .cyclicMutBorrow _ _ _ _ _ => exact .cyclicMutBorrow rfl
-            | .shrBorrow _ _ _ _ _ _ => exact .shrBorrow rfl
+            | .shrBorrow _ _ _ _ _ => exact .shrBorrow rfl
             | .deadShrBorrow _ _ none =>
                 exact .deadShrBorrow rfl (by intro w hw; cases hw)
             | .deadShrBorrow α τ (some w) =>
@@ -1712,7 +1712,7 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
   | enterReservedLoan hv hne hi ih =>
       intro hk hw
       subst hv
-      exact ih hk hw.2.2.2.1
+      exact ih hk (by simpa using hw.2.2.2.1)
   | enterActivatedResLoan hv hi ih =>
       intro hk hw
       subst hv
@@ -1745,12 +1745,12 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       intro hk hwf
       subst hv
       simp only [Value.WellFormed] at hwf
-      exact ih hk hwf.2.2.1
+      exact ih hk (by simpa using hwf.2.2.1)
   | derefMutBorrowDerefCapa _ _ hcapa _ _ =>
       intro hk
       rw [hk] at hcapa
       simp at hcapa
-  | derefShrBorrow _ _ _ hcapa _ _ =>
+  | derefShrBorrow _ _ hcapa _ _ =>
       intro hk
       subst hk
       rcases hcapa with hc | ⟨γ, hc, _⟩
@@ -1837,9 +1837,9 @@ private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {�
     (h : Forgettable D Δ Γ ∅ false v) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable (hwfΩ.cmlCertified htyMove)
-    (fun hl π_b P α₀ τ₀ α τ hb =>
+    (fun hl π_b α₀ τ₀ α τ hb =>
       hwfΩ.no_sharedBorrow_for_emptyLoan hl
-        (π_b := π_b) (P := P) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hread
+        (π_b := π_b) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hread
     (Forgettable.structMoveable hwfΩ.declsWf hwf hal h)
 
 /-- **Subtyping reflects moveability in LLBC^α.** -/
@@ -1852,9 +1852,9 @@ private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : 
     (hmv : τ.isMoveable D Δ.toBC) :
     Moveable D Δ Ω v :=
   Value.StructMoveable.moveable (hwfΩ.cmlCertified htyMove)
-    (fun hl π_b P α₀ τ₀ α τ hb =>
+    (fun hl π_b α₀ τ₀ α τ hb =>
       hwfΩ.no_sharedBorrow_for_emptyLoan hl
-        (π_b := π_b) (P := P) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hread
+        (π_b := π_b) (α₀ := α₀) (τ₀ := τ₀) (α := α) (τ := τ) hb) hread
     (hasType_structMoveable hwfΩ.declsWf htyMove hwf hal hto hsub hmv)
 
 /-- A BC-moveable type has an LLBC^α-moveable value behind it. -/

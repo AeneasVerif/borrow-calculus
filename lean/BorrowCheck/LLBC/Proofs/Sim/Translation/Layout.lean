@@ -351,7 +351,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC, BC.Value.subst]
             exact BC.Compat.symm (BC.Compat.shrLoan rfl hc.symm)
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ', rfl, hAnn⟩ := he
       refine ⟨.shrBorrow none τ', ?_, ?_⟩
@@ -682,7 +682,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC, BC.Value.subst]
             exact (BC.Compat.shrLoan rfl hc.symm).symm
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ', rfl, hAnn⟩ := he
       refine ⟨.shrBorrow none τ', ?_, ?_⟩

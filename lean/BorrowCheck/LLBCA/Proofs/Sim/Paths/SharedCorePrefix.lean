@@ -115,7 +115,7 @@ theorem PlaceEval.sharedCorePrefix
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih
   | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih
   | cyclicResBorrow hv hQ hk hl hp ih => cases hP; cases hQ
-  | derefShrBorrow hv hl hQ hk hp ih => cases hP
+  | derefShrBorrow hv hl hk hp ih => cases hP
   | enterDeadMutBorrow hv hk hp ih =>
       subst hv
       simpa only [Value.sharedCore] using
@@ -300,7 +300,7 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
               have hdepth := ih (sizeOf c) (by subst hm; simp only [Value.resLoan.sizeOf_spec]; omega)
                 c rfl hsc hcw hvl.2.2.2.2.1 (hco.resLoan_current hlcore) hlroot.2.2.2.1 hc'
               simp only [BC.Value.sourceDepth, hdepth, Option.map_some]
-      | lit q l | var a c | cyclicMutBorrow ℓ α p c child | shrBorrow ℓ P a₀ initial α current
+      | lit q l | var a c | cyclicMutBorrow ℓ α p c child | shrBorrow ℓ a₀ initial α current
       | deadMutBorrow α p c child | deadShrBorrow α t child | mutLoan vis ℓ a₀ a f ts
       | virtualMutLoan a₀ a child f ts | fakeMutLoan α child | shrLoan vis ℓ α child
       | cyclicMutLoan vis ℓ α f ts | resBorrow res ℓ a₀ a p ts b₀ β f
@@ -348,7 +348,7 @@ theorem PlaceEval.sharedCore_observation_forward
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih
   | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih
   | cyclicResBorrow hv hQ hk hl hp ih => cases hP; cases hQ
-  | derefShrBorrow hv hl hQ hk hp ih => cases hP
+  | derefShrBorrow hv hl hk hp ih => cases hP
   | enterDeadMutBorrow hv hk hp ih =>
       subst hv
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr

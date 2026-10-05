@@ -48,7 +48,7 @@ private theorem Env.resolveReserved_identity_weak
   have hfuture := hs.crlCrbCompat hl hb
   refine ⟨hs.declsWf, hs.tyVarsWf, hbindings₂,
     Env.resolveReserved_loanUnique hs.loanUnique hl hdisj hwl hwb
-      (views := []) rfl hlinks,
+      (views := []) (Αs := ∅) rfl hlinks,
     Env.resolveReserved_borrowUnique hs.borrowUnique hl hb hdisj hwl hwb hlinks,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π visible k a₀ a future suffix hr
@@ -194,8 +194,9 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
-  | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
-      rename_i π_l π_b vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current returned Ω₁
+  | cyclicResBorrow hl hb hdisj hsrc houter hseq hwl hwb =>
+      rename_i π_l π_b π_src vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current returned v_src Ω₁
+        P_src Α_b
       obtain ⟨Ωprep, hparent⟩ := hl.write_exists
         (new := .cyclicResLoan vis ℓ β₀ β_l f_l ts_l returned)
       have hinner : Write (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current) [.loan] returned
@@ -216,7 +217,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hfutureEq
       subst hwrapEq
       exact Env.activateCyclic_weak hs hl hb hcut hwrite
-  | resBorrowActivate hl hb hd hdisj hseq hbareEq hborrowEq hβEq hVisEq hloanEq hfutureEq hwrapEq hwl hwb =>
+  | resBorrowActivate hl hb hd hdisj hsrc houter hseq hbareEq hborrowEq hβEq hVisEq hloanEq hfutureEq hwrapEq hwl hwb =>
       subst hbareEq
       subst hborrowEq
       subst hβEq

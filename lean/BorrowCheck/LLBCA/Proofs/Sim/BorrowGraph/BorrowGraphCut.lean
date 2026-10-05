@@ -88,7 +88,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
-  | shrBorrow id P α₀ τ₀ α τ
+  | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
   | bot v τ | ifThenElse => cases h
@@ -215,7 +215,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
         | virtualMutLoan α₀ α v τ_f τs
         | fakeMutLoan α v
         | shrLoan vis id α v
-        | shrBorrow id P α₀ τ₀ α τ
+        | shrBorrow id α₀ τ₀ α τ
         | deadShrBorrow α τ v
         | adt T n cons αs τs vs
         | bot v τ | ifThenElse => cases hid
@@ -353,12 +353,25 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       apply hbase.write hw hp.read_at_output
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hbase.read hp.read_at_output
-  | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hv
-  | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hv =>
+  | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hfresh hw hv =>
       subst hv
+      have hread := hpe.read_at_output (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
-      exact ⟨trivial, hbase⟩
+      refine ⟨trivial, ?_⟩
+      apply hbase.write hw hread
+      · exact fun _ h => h
+      · simpa only [Value.BorrowBound] using hbase.read hread
+  | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hfresh hw hv =>
+      subst hv
+      have hread := hpe.read_at_output
+        (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
+      refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
+      apply Env.borrowBound_consAnon_iff.mpr
+      refine ⟨trivial, ?_⟩
+      apply hbase.write hw hread
+      · exact fun _ h => h
+      · simpa only [Value.BorrowBound] using hbase.read hread
   | boolNeg hrv hop hview hv =>
       subst hv
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha

@@ -65,7 +65,7 @@ theorem Value.cyclicSnapshot_toBC
   | lit q l | var name c | mutLoan vis ℓ α₀ α τ_f τs
   | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false]
   | box c =>
       have hc := hh.subread (Read.derefBox rfl rfl (.base rfl rfl)) (by simp)

@@ -300,7 +300,7 @@ theorem PlaceEval.mutBorrowReloc_out
       exact ⟨ρ', hrel',
         PlaceEval.derefMutBorrowDerefCapa
           hv hP hk hle hpe'⟩
-  | derefShrBorrow hv hloan hPk hallow hinner ih =>
+  | derefShrBorrow hv hloan hallow hinner ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         mutBorrowReloc_out_simple hlook hreadV hwrite
           ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
@@ -308,7 +308,7 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel_l.append .loan)
       exact ⟨ρ', hrel',
         PlaceEval.derefShrBorrow
-          hv hloan' hPk hallow hpe'⟩
+          hv hloan' hallow hpe'⟩
   | enterDeadMutBorrow hv hallow hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .bot)
@@ -1088,7 +1088,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
               (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
-              hwfCurrent, hwfτp⟩
+              by simpa using hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes Γ
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
@@ -1440,29 +1440,22 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (by
                     rintro rfl
                     simp [Value.mutBorrowId] at hid₁)).symm
-          · intro π_b k P α₀ τ₀ α' τ hborrow
+          · intro π_b k α₀ τ₀ α' τ hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               mutBorrowReloc_in_simple
                 hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp,
                   by simp⟩ hborrow
-            obtain ⟨source_l, sourceOut, vis, γ, v_l, value,
-                hloanSource, hle, hpeSource,
-                hshared⟩ := hwf.sbToSl hborrowSource
-            obtain ⟨π_l, hrel_l, hloan⟩ :=
+            obtain ⟨source_l, vis, γ, v_l, hloanSource, hle, hshared⟩ :=
+              hwf.sbToSl hborrowSource
+            obtain ⟨π_l, -, hloan⟩ :=
               mutBorrowReloc_out_simple
                 hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
-            obtain ⟨π', hrelOut, hpe⟩ :=
-              hpeSource.mutBorrowReloc_out
-                hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl)
-                (hrel_l.append .loan)
-            exact ⟨π_l, π', vis, γ, v_l, value, hloan,
-              hle, hpe, hshared⟩
+            exact ⟨π_l, vis, γ, v_l, hloan, hle, hshared⟩
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem

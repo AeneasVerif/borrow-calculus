@@ -78,11 +78,11 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       ToLLBC D Δ v₀ w₀ →
       w = .shrLoan ℓ w₀ →
       ToLLBC D Δ v w
-  | shrBorrow : ∀ {v : Value} {w : LLBC.Value} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {v : Value} {w : LLBC.Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
       BC.Compat D (τ.subst Δ.layoutSubst) τ' →
-      w = .shrBorrow ℓ P τ' →
+      w = .shrBorrow ℓ τ' →
       ToLLBC D Δ v w
   | deadShrBorrowNone : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
       {τ τ' : BC.Value},

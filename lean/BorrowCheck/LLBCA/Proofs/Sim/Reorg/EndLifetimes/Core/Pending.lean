@@ -66,7 +66,7 @@ noncomputable def Value.pendingCount
   | .shrLoan _ _ α v =>
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
       v.pendingCount Γ
-  | .shrBorrow _ _ α₀ _ α _ =>
+  | .shrBorrow _ α₀ _ α _ =>
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0)
   | .deadShrBorrow α _ none =>
@@ -269,7 +269,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor,
             hα, hi]
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
         · by_cases! hα : (¬ BC.LftLiveOpt Γ α)
@@ -531,10 +531,10 @@ inductive Value.PendingHead
       target = .shrLoan vis ℓ α v →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | shrBorrowFixed :
-      target = .shrBorrow ℓ P α₀ τ₀ α τ →
+      target = .shrBorrow ℓ α₀ τ₀ α τ →
       (¬ BC.LftLive Γ α₀) → PendingHead Γ target
   | shrBorrowCurrent :
-      target = .shrBorrow ℓ P α₀ τ₀ α τ →
+      target = .shrBorrow ℓ α₀ τ₀ α τ →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadShrBorrow :
       target = .deadShrBorrow α τ inner →
@@ -777,7 +777,7 @@ private theorem Value.pendingCount_pos_ready_read
           · exact ⟨[], _, .base rfl rfl,
               .shrLoan rfl hα, trivial⟩
           · simp [Value.pendingCount, hα, hw0] at hpos
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · exact ⟨[], _, .base rfl rfl,
             .shrBorrowFixed rfl hα₀, trivial⟩

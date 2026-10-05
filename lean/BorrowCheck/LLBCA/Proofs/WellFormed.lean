@@ -110,8 +110,10 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
     end of the path `P`, started from the ambient index `Α` at `v`.
 
     This mirrors, clause by clause, the way `Value.WellFormed` threads `Α` into
-    its sub-values: `∅` behind a borrow indirection into borrowed content
-    (`.mutBorrow`, `.cyclicMutBorrow`), `insert α Α` under a *visible* shared
+    its sub-values: the filter below `α₀` behind a mutable borrow and in a
+    reserved loan's current value, `∅` behind a cyclic mutable borrow and in a
+    cyclic reserved loan's current value,
+    `insert α Α` under a *visible* shared
     loan, and `Α` unchanged through every wrapper (`.var`, `.fakeMutLoan`,
     `.bot`, `.deadMutBorrow`, `.deadShrBorrow`, a *hidden* shared loan) and
     through ADT and tuple fields. Off-shape steps (a path element that selects
@@ -122,31 +124,33 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
     companion of `Value.WellFormed.read`: a caller that reads at a path and a
     caller that writes at the same path then agree on the index syntactically,
     which an existentially quantified index can never provide. -/
-def Value.alphaAt : BC.LftSet → Value → PathElems → BC.LftSet
+noncomputable def Value.alphaAt (Γ : LftCtx) : BC.LftSet → Value → PathElems → BC.LftSet
   | Α, _, [] => Α
-  | Α, .var _ v, .var :: P => Value.alphaAt Α v P
-  | Α, .box v, .deref :: P => Value.alphaAt Α v P
-  | Α, .ifThenElse _ _ v _, .ifThenElse :: P => Value.alphaAt Α v P
-  | _, .mutBorrow _ _ _ _ v, .deref :: P => Value.alphaAt ∅ v P
-  | _, .cyclicMutBorrow _ _ _ _ v, .cycle :: P => Value.alphaAt ∅ v P
-  | Α, .deadMutBorrow _ _ _ (some v), .bot :: P => Value.alphaAt Α v P
-  | Α, .deadShrBorrow _ _ (some v), .bot :: P => Value.alphaAt Α v P
-  | Α, .bot (some v) _, .bot :: P => Value.alphaAt Α v P
-  | Α, .virtualMutLoan _ _ v _ _, .loan :: P => Value.alphaAt Α v P
-  | Α, .fakeMutLoan _ v, .loan :: P => Value.alphaAt Α v P
-  | _, .resLoan _ _ _ _ _ v _ _ _ _ _, .loan :: P => Value.alphaAt ∅ v P
-  | Α, .activatedResLoan _ _ _ _ _ v, .loan :: P => Value.alphaAt Α v P
-  | Α, .activatedResBorrow _ _ _ _ v, .loan :: P => Value.alphaAt Α v P
-  | _, .cyclicResLoan _ _ _ _ _ _ v, .loan :: P => Value.alphaAt ∅ v P
+  | Α, .var _ v, .var :: P => Value.alphaAt Γ Α v P
+  | Α, .box v, .deref :: P => Value.alphaAt Γ Α v P
+  | Α, .ifThenElse _ _ v _, .ifThenElse :: P => Value.alphaAt Γ Α v P
+  | Α, .mutBorrow _ α₀ _ _ v, .deref :: P =>
+      Value.alphaAt Γ (BC.LftSet.filterLe Γ (some α₀) Α) v P
+  | _, .cyclicMutBorrow _ _ _ _ v, .cycle :: P => Value.alphaAt Γ ∅ v P
+  | Α, .deadMutBorrow _ _ _ (some v), .bot :: P => Value.alphaAt Γ Α v P
+  | Α, .deadShrBorrow _ _ (some v), .bot :: P => Value.alphaAt Γ Α v P
+  | Α, .bot (some v) _, .bot :: P => Value.alphaAt Γ Α v P
+  | Α, .virtualMutLoan _ _ v _ _, .loan :: P => Value.alphaAt Γ Α v P
+  | Α, .fakeMutLoan _ v, .loan :: P => Value.alphaAt Γ Α v P
+  | Α, .resLoan _ _ α₀ _ _ v _ _ _ _ _, .loan :: P =>
+      Value.alphaAt Γ (BC.LftSet.filterLe Γ (some α₀) Α) v P
+  | Α, .activatedResLoan _ _ _ _ _ v, .loan :: P => Value.alphaAt Γ Α v P
+  | Α, .activatedResBorrow _ _ _ _ v, .loan :: P => Value.alphaAt Γ Α v P
+  | _, .cyclicResLoan _ _ _ _ _ _ v, .loan :: P => Value.alphaAt Γ ∅ v P
   | Α, .shrLoan vis _ α v, .loan :: P =>
-      Value.alphaAt (if vis then insert α Α else Α) v P
+      Value.alphaAt Γ (if vis then insert α Α else Α) v P
   | Α, .tuple vs, .field i :: P =>
       match vs[i]? with
-      | some v => Value.alphaAt Α v P
+      | some v => Value.alphaAt Γ Α v P
       | none => Α
   | Α, .adt _ _ _ _ _ vs, .field i :: P =>
       match vs[i]? with
-      | some v => Value.alphaAt Α v P
+      | some v => Value.alphaAt Γ Α v P
       | none => Α
   | Α, _, _ => Α
 
@@ -227,7 +231,7 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
             rcases hwf.1 hvis with hdead | hex
             · exact Or.inl ⟨rfl, hdead.2⟩
             · exact Or.inr hex
-        | shrBorrow _ _ _ _ _ _ => exact hwf
+        | shrBorrow _ _ _ _ _ => exact hwf
         | resLoan =>
             obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
             exact ⟨ha, hb, hab, ih hc (by simp at hsize; omega),
@@ -318,7 +322,7 @@ private theorem Value.WellFormed.read_at_true {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet}
     {v r : Value} {P : PathElems} (hwf : v.WellFormed D Δ Γ Α true)
     (hread : Read v P r) :
-    r.WellFormed D Δ Γ (Value.alphaAt Α v P) true := by
+    r.WellFormed D Δ Γ (Value.alphaAt Γ Α v P) true := by
   induction hread generalizing Α with
   | ifThenElse hv hP hr ih =>
       subst hv; subst hP
@@ -416,7 +420,7 @@ theorem Value.WellFormed.read_at {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool}
     {v r : Value} {P : PathElems} (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hread : Read v P r) :
-    r.WellFormed D Δ Γ (Value.alphaAt Α v P) true :=
+    r.WellFormed D Δ Γ (Value.alphaAt Γ Α v P) true :=
   Value.WellFormed.read_at_true hwf.to_allowDead hread
 
 /-- Every value reachable inside a well-formed value is well-formed.
@@ -438,10 +442,10 @@ theorem Value.WellFormed.read {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     Only the *reached* value is fixed by the read; the continuation `Q` is
     arbitrary, and an off-shape `Q` answers the index reached at `r`, on both
     sides. -/
-theorem Value.alphaAt_append {v r : Value} {P : PathElems}
+theorem Value.alphaAt_append {Γ : LftCtx} {v r : Value} {P : PathElems}
     (hread : Read v P r) :
     ∀ {Α : BC.LftSet} {Q : PathElems},
-      Value.alphaAt Α v (P ++ Q) = Value.alphaAt (Value.alphaAt Α v P) r Q := by
+      Value.alphaAt Γ Α v (P ++ Q) = Value.alphaAt Γ (Value.alphaAt Γ Α v P) r Q := by
   induction hread with
   | ifThenElse hv hP hr ih =>
       intro Α Q
@@ -594,9 +598,9 @@ theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
 /-- The environment-level descent index: the index `Value.alphaAt` reaches at
     `π.projs` inside the binding `π.pos` names, started from `∅` — the index at
     which `Env.WellFormed.bindingsWf` states a root's well-formedness. -/
-def Env.alphaAt (Ω : Env) (π : Path) : BC.LftSet :=
+noncomputable def Env.alphaAt (Ω : Env) (Γ : LftCtx) (π : Path) : BC.LftSet :=
   match Ω.lookup π.pos with
-  | some v => Value.alphaAt ∅ v π.projs
+  | some v => Value.alphaAt Γ ∅ v π.projs
   | none => ∅
 
 /-- The deterministic companion of `Env.wellFormed_read_of_bindings`. -/
@@ -604,7 +608,7 @@ theorem Env.wellFormed_read_at {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.WellFormed D Δ Γ (Ω.alphaAt π) true := by
+    v.WellFormed D Δ Γ (Ω.alphaAt Γ π) true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -613,9 +617,9 @@ theorem Env.wellFormed_read_at {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 /-- `Env.alphaAt` composes with a further descent, exactly as `Value.alphaAt`
     does. -/
-theorem Env.alphaAt_append {Ω : Env} {π : Path} {v : Value} {Q : PathElems}
+theorem Env.alphaAt_append {Γ : LftCtx} {Ω : Env} {π : Path} {v : Value} {Q : PathElems}
     (hread : EnvRead Ω π v) :
-    Ω.alphaAt (π ++ Q) = Value.alphaAt (Ω.alphaAt π) v Q := by
+    Ω.alphaAt Γ (π ++ Q) = Value.alphaAt Γ (Ω.alphaAt Γ π) v Q := by
   cases hread with
   | base hlook hroot =>
       have hpos : (π ++ Q).pos = π.pos := rfl
@@ -967,6 +971,36 @@ theorem Forgettable.retarget_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     Forgettable D Δ Γ Α' inside v :=
   h.change_alpha (fun β hβ => Or.inr (hΑ β hβ))
 
+/-- Retargeting `Α` retargets its filter below `μ`. -/
+theorem BC.LftSet.filterLe_retarget {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : BC.LftSet}
+    (h : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
+      BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ μ Α', BC.LftLe Γ β γ := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  rcases h γ hγ with hdead | ⟨δ, hδ, hγδ⟩
+  · exact Or.inl (hdead.leDead hβγ)
+  · exact Or.inr ⟨β, BC.LftSet.mem_filterLe.mpr ⟨hv, hle, δ, hδ, .trans hβγ hγδ⟩,
+      BC.LftLe.refl rfl⟩
+
+/-- Weakening the context retargets the filter. -/
+theorem BC.LftSet.filterLe_ctxLe_retarget {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
+    {μ : Option Lifetime} {Α : BC.LftSet} :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
+      BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
+  intro β hβ
+  rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hmem | hdead
+  · exact Or.inr ⟨β, hmem, BC.LftLe.refl rfl⟩
+  · exact Or.inl hdead
+
+/-- The filter below `μ` retargets to the set it filters. -/
+theorem BC.LftSet.filterLe_retarget_self {Γ : LftCtx} {μ : Option Lifetime}
+    {Α : BC.LftSet} :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ := by
+  intro β hβ
+  obtain ⟨-, -, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
+  exact Or.inr ⟨γ, hγ, hβγ⟩
+
 /-- **Retargeting the enclosing shared-loan set** for LLBCα well-formedness: the
     counterpart of `BC.Subtype.change_alpha` and `BC.Subtype.relax_alpha` taken
     together, and the primitive from which weakening in `Α`, lifting from `∅`
@@ -1031,12 +1065,20 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         | mutLoan _ _ _ _ _ _ =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ',
               hwf.2.2.2.1, hwf.2.2.2.2⟩
-        | mutBorrow _ _ _ _ w => exact hwf
+        | mutBorrow _ _ _ _ w =>
+            exact ⟨hwf.1, hwf.2.1,
+              ih hwf.2.2.1 (BC.LftSet.filterLe_retarget hΑ) (by simp at hsize; omega),
+              hwf.2.2.2⟩
         | resLoan =>
             obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
-            exact ⟨ha, hb, hab, hc, hcp, hpf, hs.retarget_alpha hΑ',
+            exact ⟨ha, hb, hab,
+              ih hc (BC.LftSet.filterLe_retarget hΑ) (by simp at hsize; omega),
+              hcp, hpf, hs.retarget_alpha hΑ',
               hh, hvis, hp, hf, hts⟩
-        | resBorrow => exact hwf
+        | resBorrow =>
+            obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
+            exact ⟨ha, hb, hab, hres,
+              hs.retarget_alpha (BC.LftSet.filterLe_retarget hΑ), hc, hp, hf, hts⟩
         | activatedResLoan =>
             exact ⟨hwf.1, hwf.2.1,
               ih hwf.2.2.1 hΑ (by simp at hsize; omega), hwf.2.2.2.retarget_alpha hΑ'⟩
@@ -1045,7 +1087,9 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
               hwf.2.2.retarget_alpha hΑ'⟩
         | cyclicResLoan =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ', hwf.2.2.2⟩
-        | cyclicResBorrow => exact hwf
+        | cyclicResBorrow =>
+            exact ⟨hwf.1, hwf.2.1,
+              hwf.2.2.1.retarget_alpha (BC.LftSet.filterLe_retarget hΑ), hwf.2.2.2⟩
         | deadMutBorrow _ _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -1097,7 +1141,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   · rcases hΑ β hβ with hdead | ⟨γ, hγ, hle⟩
                     · exact Or.inl hdead
                     · exact Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hle⟩
-        | shrBorrow _ _ _ _ _ _ => exact hwf
+        | shrBorrow _ _ _ _ _ => exact hwf
         | deadShrBorrow _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -1494,9 +1538,10 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.2.1,
               fun τ hmem =>
                 BCValueAllFrozenDeep.mono hΓΓ' (h.2.2.2.2 τ hmem)⟩
-        | fakeMutLoan _ v
-        | shrLoan _ _ v =>
+        | fakeMutLoan _ v =>
             exact ⟨hopt h.1, ih h.2 (by simp_all; omega)⟩
+        | shrLoan _ _ v =>
+            exact ⟨h.1.imp id hopt, ih h.2 (by simp_all; omega)⟩
         | resLoan =>
             obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
             exact ⟨hΓΓ' ha₀, hopt ha, hΓΓ' hb₀, hopt hb,
@@ -1527,7 +1572,7 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
             exact ⟨hΓΓ' hb₀, hopt hb,
               BCValueAllFrozenDeep.mono hΓΓ' hf, BCValueAllFrozenDeep.mono hΓΓ' hp,
               fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
-        | shrBorrow _ _ _ _ _ _ =>
+        | shrBorrow _ _ _ _ _ =>
             exact ⟨hΓΓ' h.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
               hopt h.2.2.1,
@@ -1645,17 +1690,21 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hwf.2.2.2.1, hwf.2.2.2.2⟩
         | mutBorrow _ _ _ _ v =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1,
-              ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
+              (ih hDeadBack hwf.2.2.1 (by simp_all; omega)).change_alpha
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hwf.2.2.2⟩
         | resLoan =>
             obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
-              ih hDeadBack hc (by simp at hsize; omega), hcp, hpf, hs.mono hΓΓ',
+              (ih hDeadBack hc (by simp at hsize; omega)).change_alpha
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono hΓΓ',
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
                 (hh hv).2.2.mono hΓΓ'⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
-              fun hr => hΓΓ'.lftDead (hres hr), hs.mono hΓΓ', hc, hp, hf, hts⟩
+              fun hr => hΓΓ'.lftDead (hres hr),
+              (hs.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hc, hp, hf, hts⟩
         | activatedResLoan =>
             exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
               ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.mono hΓΓ'⟩
@@ -1668,7 +1717,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
               hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ', hwf.2.2.2⟩
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1,
+              (hwf.2.2.1.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hwf.2.2.2⟩
         | deadMutBorrow _ _ _ vopt =>
             cases vopt with
             | none =>
@@ -1720,7 +1771,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                 · exact Or.inl ⟨hAD, BC.LftDead.leDead hdγ (hΓΓ'.lftLe hle)⟩
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
-        | shrBorrow _ _ _ _ _ _ =>
+        | shrBorrow _ _ _ _ _ =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ',
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ vopt =>
@@ -2311,7 +2362,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             | true =>
                 simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff]
                 exact hinner
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
             exact hwf.2.2.2
         | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
@@ -2543,7 +2594,7 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .fakeMutLoan _ v => v.BCWellFormed D Δ
   | .shrLoan _ _ _ v => v.BCWellFormed D Δ
-  | .shrBorrow _ _ _ τ₀ _ τ =>
+  | .shrBorrow _ _ τ₀ _ τ =>
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow _ τ none => BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow _ τ (some v) =>
@@ -2681,7 +2732,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             simp only [Value.BCWellFormed]
             exact ih hwf.2 (by
               simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.BCWellFormed]
             exact ⟨hwf.2.2.1, hwf.2.2.2⟩
         | resLoan =>
@@ -2855,7 +2906,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | true =>
                 simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff]
                 exact hinner
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
             exact hwf.2
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
@@ -3037,8 +3088,8 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
           | false => simpa only [Value.toBC] using hf
           | true =>
               simp only [Value.toBC, BCValueAllFrozenDeep]
-              exact ⟨hfrozen.1, hf⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+              exact ⟨hfrozen.1.resolve_left Bool.noConfusion, hf⟩
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
       | deadShrBorrow α τ inner =>

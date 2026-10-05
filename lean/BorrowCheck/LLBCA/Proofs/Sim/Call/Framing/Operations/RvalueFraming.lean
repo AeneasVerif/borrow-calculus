@@ -186,7 +186,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
-      Ω'.outFrames = Ω.outFrames ∧
+      FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hw : Env.WellFormed D Δ Γ Ω :=
@@ -199,17 +199,19 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hc hvars he
-      exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | op hrv ho =>
       subst hrv
-      exact rvOp_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        rvOp_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
-      exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv
       subst hτ
@@ -236,15 +238,21 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | boolNeg hrv ho hτ =>
       subst hrv
       subst hτ
-      exact rvBoolNeg_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        rvBoolNeg_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | u32Add hrv ho₁ ho₂ hτ =>
       subst hrv
       subst hτ
-      exact rvU32Add_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        rvU32Add_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | new hrv ho hτ =>
       subst hrv
       subst hτ
-      exact rvNew_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        rvNew_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
+      exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
 
 theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
@@ -256,7 +264,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ Ω'.outFrames = Ω.outFrames ∧
+      Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using

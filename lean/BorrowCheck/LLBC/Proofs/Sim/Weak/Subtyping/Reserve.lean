@@ -123,7 +123,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w α β tp tp' tc tc' ov hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
   case shrBorrow =>
-    intro Α Λ v w ℓ P α₀ τ₀ α β τ τ' hv hw hα hc
+    intro Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc
     exact .shrBorrow hv hw hα hc
   case deadShrBorrow =>
     intro Α Λ v w α β τ τ' ov hv hw hα hc

@@ -29,7 +29,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       subst_vars
       cases hk
-  | derefShrBorrow hs hloan hp hcap h ih =>
+  | derefShrBorrow hs hloan hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he, hl⟩
       · cases he

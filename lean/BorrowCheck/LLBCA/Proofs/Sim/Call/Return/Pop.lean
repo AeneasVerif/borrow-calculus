@@ -170,10 +170,9 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hw.loanUnique (back hr) (back hr') hi hi'
   · intro π π' ℓ v v' hr hr' hi hi'
     exact hw.borrowUnique (back hr) (back hr') hi hi'
-  · intro π ℓ P α₀ τ₀ α τ hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hr', hle, hp, hsub⟩ := hw.sbToSl (back hr)
-    refine ⟨π_l, π', vis, β, v_l, v', forward hr', hle, ?_, hsub⟩
-    exact hp.mapEnv id (fun _ _ => rfl) forward forward forward
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hw.sbToSl (back hr)
+    exact ⟨π_l, vis, β, v_l, forward hr', hle, hsub⟩
   · intro p hp
     obtain ⟨q, hq, he⟩ := values hp
     rw [he]

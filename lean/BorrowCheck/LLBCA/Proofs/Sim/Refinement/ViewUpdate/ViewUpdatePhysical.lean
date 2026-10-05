@@ -177,7 +177,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [← hget] at hread
         exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
-  · intro Q ℓ P α₀ τ₀ α τ hread
+  · intro Q ℓ α₀ τ₀ α τ hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
         injection hv

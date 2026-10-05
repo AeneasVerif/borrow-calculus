@@ -48,7 +48,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
-    | shrBorrow id P β₀ σ β τ | deadShrBorrow β τ v
+    | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
     | adt T n cons bs ts vs | bot v τ => cases hbid
   have hloanMem : ℓ ∈ loan.zeroLoans :=
     (Read.base (v := loan) rfl rfl).mem_zeroLoans rfl hlid
@@ -83,9 +83,9 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro a hz
         simpa only [Value.ZeroBound, Value.zeroLoans] using hz
       · simpa only [Value.BorrowBound] using hb.read hr
-  | resBorrowActivate hl hr hd hdisj hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
+  | resBorrowActivate hl hr hd hdisj _ _ hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
       subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
-      rename_i Ω₁
+      rename_i Ω₁ _ _ _ _
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hloanBound := hb.read hl
       have henv₁ : Env.BorrowBound R Ω₁ := by
@@ -123,7 +123,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
         · exact hz a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hmem
       · simp only [apply_ite (Value.BorrowBound R), Value.BorrowBound, ite_self]
         exact ⟨hz _ hloanBound.1, hbound hloanBound.2⟩
-  | cyclicResBorrow hl hr hdisj hseq hw_l hw_b =>
+  | cyclicResBorrow hl hr hdisj _ _ hseq hw_l hw_b =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hloanBound := hb.read hl
       have henv₁ : Env.BorrowBound R _ :=
@@ -488,7 +488,7 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
   | derefMutBorrow hv hp hk hi ih | derefMutBorrowDerefCapa hv hp hk hl hi ih =>
       subst hv
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
-  | derefShrBorrow hv hl hp hk hi ih =>
+  | derefShrBorrow hv hl hk hi ih =>
       exact ih (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
   | enterDeadMutBorrow hv hk hi ih =>
       subst hv

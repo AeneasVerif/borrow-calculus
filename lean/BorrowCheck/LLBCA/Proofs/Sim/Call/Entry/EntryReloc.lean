@@ -110,11 +110,10 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π₀, hr₀, rfl⟩ := hback (borrow_nonempty hid) hr
     obtain ⟨π₁, hr₁, rfl⟩ := hback (borrow_nonempty hid') hr'
     exact congrArg (rootPath ρ) (h.borrowUnique hr₀ hr₁ hid hid')
-  · intro π ℓ P α₀ τ₀ α τ hr
+  · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_l, π_r, vis, β, v_l, v_r, hloan, hle, hpe, hsub⟩ := h.sbToSl hr₀
-    refine ⟨rootPath ρ π_l, rootPath ρ π_r, vis, β, v_l, v_r, hfwd hloan, hle, ?_, hsub⟩
-    exact hpe.mapEnv (rootPath ρ) (fun _ _ => rfl) hfwd hfwd hfwd
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hr₀
+    exact ⟨rootPath ρ π_l, vis, β, v_l, hfwd hloan, hle, hsub⟩
   · intro π π' s vis vis' lit lit' hr hr'
     obtain ⟨π₀, hr₀⟩ := hsymbol hr
     obtain ⟨π₁, hr₁⟩ := hsymbol hr'

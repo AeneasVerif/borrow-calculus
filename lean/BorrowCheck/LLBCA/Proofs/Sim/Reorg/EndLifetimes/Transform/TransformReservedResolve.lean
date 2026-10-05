@@ -1263,7 +1263,7 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
-    (hsequence : subtypedValSequence D Δ Γ ∅ Ω.loanSet current views out)
+    {Αs : BC.LftSet} (hsequence : subtypedValSequence D Δ Γ Αs Ω.loanSet current views out)
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
     ∀ {π π' k v w}, EnvRead Ω₂ π v → EnvRead Ω₂ π' w →
       v.loanId = some k → w.loanId = some k → π' = π := by

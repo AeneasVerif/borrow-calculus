@@ -54,12 +54,6 @@ environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
 (`Path.Disjoint`) means the loan and borrow occupy distinct, non-nested
 locations. -/
 
-/-- Interpret a place projection as a path projection, so a shared borrow's stored projection
-    can be followed into the shared loan's value via `Read`. -/
-def projToPathElem : BC.Proj → PathElem
-  | .deref => .deref
-  | .field i => .field i
-
 structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (allowDead : Bool := false) : Prop where
   /-- Every type declaration of the declaration context is well formed. -/
@@ -167,20 +161,15 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   borrowUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω π v → EnvRead Ω π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π
-  /-- Every shared borrow has a corresponding shared loan; following the borrow's place
-      projections into the loan value yields a value that shared-subtypes the borrow's type.
-      The borrow may be nested inside its matching loan. Place evaluation is used here because
-      it is insensitive to explicit retargeting wrappers such as shared loans and virtual
-      bottoms. -/
-  sbToSl : ∀ {π_b : Path} {ℓ : LoanId} {P : Projs}
+  /-- Every shared borrow has a corresponding shared loan, whose value shared-subtypes the
+      borrow's initial type. The borrow may be nested inside its matching loan. -/
+  sbToSl : ∀ {π_b : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) →
-      ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (v_l v' : Value),
+      EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) →
+      ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
         EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-          v_l P (.deref α₀) v' π' ∧
-        SharedSubtypeVT D Δ Γ v' τ₀
+        SharedSubtypeVT D Δ Γ v_l τ₀
   /-- Physical symbolic tags agree on their concrete value, regardless of flags. -/
   symbolicAgreement : ∀ {π π' : Path} {s : SymbolId} {vis vis' : Bool}
       {v_lit v'_lit : Literal},
@@ -832,11 +821,11 @@ theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
-    ∀ {π_b : Path} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+    ∀ {π_b : Path} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      ¬ EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) := by
-  intro π_b P α₀ τ₀ α τ hb
-  obtain ⟨π_l', π', vis', β, v_l, v', hloan, hle, hplace, htype⟩ := hinv.sbToSl hb
+      ¬ EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ) := by
+  intro π_b α₀ τ₀ α τ hb
+  obtain ⟨π_l', vis', β, v_l, hloan, hle, htype⟩ := hinv.sbToSl hb
   have hpos : π_l' = π_l := hinv.loanUnique hl hloan rfl rfl
   subst π_l'
   have heq := EnvRead.det hloan hl

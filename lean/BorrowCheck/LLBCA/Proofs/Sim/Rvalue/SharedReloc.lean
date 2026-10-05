@@ -258,7 +258,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hncW)
-            ⟨∅, hwfW.2.2.1⟩ halW.2.2.2
+            ⟨_, hwfW.2.2.1⟩ halW.2.2.2
             (hlocalW.child (e := .deref) trivial rfl) htoCurrent
         refine ⟨out, Pi_h ++ (PathElem.deref :: Pi_l), ?_,
           htoOut,
@@ -355,7 +355,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih rfl current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
           (hrdW.append (Read.resLoan rfl rfl (.base rfl rfl)))
-          (by simpa using hncW) ⟨∅, hwfW.2.2.2.1⟩ halW.2.2.2.2.1
+          (by simpa using hncW) ⟨_, hwfW.2.2.2.1⟩ halW.2.2.2.2.1
           (hlocalW.child (e := .loan) trivial rfl) hcurrent
       refine ⟨out, Pi_h ++ (PathElem.loan :: Pi_l), ?_, htoOut,
         hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
@@ -739,7 +739,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
             apply hvalid
             simp only [Value.loanSet, Value.loans, List.toFinset_cons, Finset.mem_insert]
             exact Or.inr (by simpa only [Value.loanSet] using hj)
-          have hinnerSub := ih (Α := ∅) hreadInner hsub hvalidInner hfresh hfreshValue
+          have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
@@ -811,7 +811,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_mutBorrow]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih (Α := ∅) hreadInner hsub hvalidInner hfresh
+            ih hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)
               (hsupport.tail rfl)
@@ -1284,11 +1284,11 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
-    {k : LoanId} {P : Projs} {α₀ : Lifetime}
+    {k : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hwrite :
       Write source Pi new
-        (.shrBorrow k P α₀ τ₀ α τ))
+        (.shrBorrow k α₀ τ₀ α τ))
     (hPi : Pi ≠ []) :
     False := by
   cases hwrite with
@@ -1337,7 +1337,7 @@ private theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     (hsource : root.SharedBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.SharedBorrowLinked D Δ Γ Ω) :
     out.SharedBorrowLinked D Δ Γ Ω := by
-  intro Q k P α₀ τ₀ α' τ hread
+  intro Q k α₀ τ₀ α' τ hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
     ⟨suffix, hQ, hreadNew⟩ |

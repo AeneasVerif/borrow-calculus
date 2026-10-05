@@ -2,6 +2,11 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.PlaceNoVar
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.OperandFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrap
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 
 @[expose] public section
 
@@ -76,16 +81,40 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
   | boolNeg he | u32Add he | new he => cases he
 
+theorem envRead_enterSharedLoan {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {v : Value} (h : EnvRead Ω π (.shrLoan vis ℓ α v)) :
+    EnvRead Ω (π ++ [PathElem.loan]) v := by
+  obtain ⟨i, Q⟩ := π
+  exact h.append (.shrLoan rfl rfl (.base rfl rfl))
+
+/-- Framing of the hidden-loan wrap performed by `Rv-SharedBorrow-Borrow` and
+`Rv-SharedBorrow-Loan`. Caller frames are only transported (`FrameTransport`):
+they may gain the hidden wrapper. -/
+theorem hiddenWrap_framed {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
+    {ℓ : LoanId} {β : Lifetime} {τ : BC.Value}
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan false ℓ (some β) v) Ω') :
+    FrameTransport Ω.outFrames Ω'.outFrames ∧
+      (∀ b ∈ (Env.consAnon (.shrBorrow ℓ β τ (some β) τ) Ω').bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  refine ⟨(hiddenWrap_frameTransport hr hw).outFrames, ?_⟩
+  exact consAnon_var_frozen
+    (empty_payloads_var_frozen (by simp [varPayloads]))
+    (write_var_frozen hvars hr hw
+      (read_payloads_var_frozen hvars hr (by simp [varPayloads]))
+      (fun h => ⟨Or.inl rfl, h⟩))
+
 /-- All actual shared-borrow rules retain original opaque provenance. Fresh
-creation writes the accessed payload itself; reuse only produces a leaf.
-No claim that the new loan's lifetime is originally frozen is needed. -/
+creation writes the accessed payload itself; reuse wraps the reached value in a
+hidden loan, so caller frames are only transported (`FrameTransport`). -/
 theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Ω') :
-    Ω'.outFrames = Ω.outFrames ∧
+    FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   cases h with
@@ -93,19 +122,20 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst out
       have hr := place_noShrDeref_envRead hc hp
       have hn := place_no_var hw hc hp (by simp) (by simp)
-      refine ⟨write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite, ?_⟩
+      refine ⟨.of_outFrames_eq (write_outFrames_current (noShrDeref_place_current hw hc hp)
+        hwrite), ?_⟩
       exact consAnon_var_frozen
         (empty_payloads_var_frozen (by simp [varPayloads]))
         (write_var_frozen_no_var hvars hwrite hn
           (read_payloads_var_frozen hvars hr (by simp [varPayloads])))
-  | shrBorrowBorrow he hp hr hl hge hplace hsub hav hv =>
+  | shrBorrowBorrow he hp hl hβ hge hpe hss hal hf hwrite hv =>
       subst out
-      exact ⟨rfl, consAnon_var_frozen
-        (empty_payloads_var_frozen (by simp [varPayloads])) hvars⟩
-  | shrBorrowLoan he hp hl hge hplace hsub hav hv =>
+      exact hiddenWrap_framed hvars (hpe.read_at_output (envRead_enterSharedLoan hl)) hwrite
+  | shrBorrowLoan he hp hβ hge hpe hss hal hf hwrite hv =>
       subst out
-      exact ⟨rfl, consAnon_var_frozen
-        (empty_payloads_var_frozen (by simp [varPayloads])) hvars⟩
+      exact hiddenWrap_framed hvars
+        (hpe.read_at_output
+          (envRead_enterSharedLoan (place_noShrDeref_envRead hc hp))) hwrite
   | op he => cases he
   | resBorrow he => cases he
   | mutBorrow he => cases he

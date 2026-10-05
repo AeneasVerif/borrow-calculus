@@ -43,7 +43,7 @@ $
     & #vrl($ell$, $v$, $tau$) && "reserved loan (with future layout)" \
     & #vcrl($ell$, $tau$, $v_c$) && "cyclic reserved loan (with future layout)" \
     & #vsl($ell$, $v$) && "shared loan" \
-    & #vsb($ell$, $P$, $tau$) && "shared borrow (with layout of the borrowed value)" \
+    & #vsb($ell$, $tau$) && "shared borrow (with layout of the borrowed value)" \
     & #vbox($id_"box"$, $v$) && "box" \
     & #vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT" \
     & #vbot($tau$) && "bottom (with layout)" \
@@ -114,7 +114,7 @@ $
   #layout($#vrl($ell$, $v$, $tau$)$) &:= tau \
   #layout($#vcrl($ell$, $tau$, $v_c$)$) &:= tau \
   #layout($#vsl($ell$, $v$)$) &:= #layout($v$) \
-  #layout($#vsb($ell$, $P$, $tau$)$) &:= #tshrb($#lerased$, $tau$) \
+  #layout($#vsb($ell$, $tau$)$) &:= #tshrb($#lerased$, $tau$) \
   #layout($#vbox($id_"box"$, $v$)$) &:= #tbox($(#layout($v$))$) \
   #layout($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
     &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
@@ -211,8 +211,8 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-SharedBorrow],
       $#jcompat($cal(D)$, $#inst($tau$)$, $tau'$)$,
-      $#toLLBC($#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
-        $#vsb($ell$, $P$, $tau'$)$)$,
+      $#toLLBC($#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
+        $#vsb($ell$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-DeadSharedBorrow-None],
@@ -473,8 +473,8 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
 
 = Place evaluation
 
-$k in {#kmut, #kimmut, #knoshrderef}$.
-Only #kimmut may dereference an SB. CML redirects to the payload of its
+$k in {#kmut, #kimmut, #knoshrderef, #kderefllbc}$ (#kderefllbc is used by reborrows).
+Only #kimmut and #kderefllbc may dereference an SB. CML redirects to the payload of its
 matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
 RL permits traversal with any capability; RB must be activated to be
 dereferenced. CRB redirects to its matching CRL's payload.
@@ -510,11 +510,12 @@ A CRL can not be traversed (it is essentially a mutable loan).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      $#jread($Omega$, $pi_l$, $#vsl($ell$, $v_l$)$)$,
+      $k in {#kimmut, #kderefllbc}
+        quad #jread($Omega$, $pi_l$, $#vsl($ell$, $v_l$)$)$,
       $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$,
-        $P_b pconcat P$, $#kimmut$, $w$, $pi'$)$,
-      $#jvplace($Omega$, $pi$, $(#vsb($ell$, $P_b$, $tau$))$, $* :: P$,
-        $#kimmut$, $w$, $pi'$)$,
+        $P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $(#vsb($ell$, $tau$))$, $* :: P$,
+        $k$, $w$, $pi'$)$,
     ) $),
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
@@ -569,8 +570,8 @@ We also define $#pnosharedborrow($Omega$, $ell$)$, which states
 that there exists no shared borrows for $ell$ in $Omega$:
 $
   #pnosharedborrow($Omega$, $ell$) :=
-    forall pi thin P thin tau, thin
-      not (#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$))
+    forall pi thin tau, thin
+      not (#jread($Omega$, $pi$, $#vsb($ell$, $tau$)$))
 $
 
 == Overwritable values <sec-llbc-overwritable>
@@ -594,7 +595,7 @@ outer shared loans that have corresponding borrows.
   [$#poverwritable($Omega$, $#vbox($id_"box"$, $v$)$)$], [$::=$],
     [$#kw("true")$],
   [$#poverwritable($Omega$, $#vmb($ell$, $v$)$)$], [$::=$], [$#kw("true")$],
-  [$#poverwritable($Omega$, $#vsb($ell$, $P$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vsb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vcmb($ell$, $tau$, $v$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
   [$#poverwritable($Omega$, $#vcml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
@@ -709,7 +710,7 @@ Freshness is checked against $Lambda$ and the source value.
     $ #nrule(
       name: [Copy-SharedBorrow],
       $#jcompat($cal(D)$, $tau$, $tau'$)$,
-      $#jvcopy($#vsb($ell$, $P$, $tau$)$, $#vsb($ell$, $P$, $tau'$)$)$,
+      $#jvcopy($#vsb($ell$, $tau$)$, $#vsb($ell$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
@@ -764,7 +765,7 @@ RB and CRB are moveable like MB, while RL and CRL are not moveable, like ML.
     $ #nrule(
       name: [Moveable-SharedBorrow],
       $$,
-      $#jvmove($Omega$, $#vsb($ell$, $P$, $tau$)$)$,
+      $#jvmove($Omega$, $#vsb($ell$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-Box],
@@ -893,26 +894,30 @@ Operands are also rvalues.
       $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#vsl($ell$, $v$)$, $Omega'$)$,
       $#jveval($Omega$, $#ebrw($p$)$,
-        $#vsb($ell$, $#pempty$, $tau$)$, $Omega'$)$,
+        $#vsb($ell$, $tau$)$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
-      $#jplace($Omega$, $p$, $#kimmut$, $#vsb($ell$, $P_b$, $tau_b$)$, $pi_b$)
+      $#jplace($Omega$, $p$, $#kimmut$, $#vsb($ell$, $tau_b$)$, $pi_b$)
         quad #jread($Omega$, $pi_l$, $#vsl($ell$, $v_l$)$)$,
       $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$,
-        $P_b pconcat P$, $#kimmut$, $v$, $pi$)$,
-      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
+        $P$, $#kderefllbc$, $v$, $pi$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)
+        quad ell' in.not Omega$,
+      $#jwrite($Omega$, $pi$, $#vsl($ell'$, $v$)$, $Omega'$)$,
       $#jveval($Omega$, $#ebrw($(p pconcat (* :: P))$)$,
-        $#vsb($ell$, $(P_b pconcat P)$, $tau$)$,
-        $Omega$)$,
+        $#vsb($ell'$, $tau$)$,
+        $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
       $#jplace($Omega$, $p$, $#knoshrderef$, $#vsl($ell$, $v_l$)$, $pi_l$)$,
-      $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$, $P$, $#kimmut$, $v$, $pi$)$,
-      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
+      $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$, $P$, $#kderefllbc$, $v$, $pi$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)
+        quad ell' in.not Omega$,
+      $#jwrite($Omega$, $pi$, $#vsl($ell'$, $v$)$, $Omega'$)$,
       $#jveval($Omega$, $#ebrw($(p pconcat P)$)$,
-        $#vsb($ell$, $P$, $tau$)$, $Omega$)$,
+        $#vsb($ell'$, $tau$)$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -961,7 +966,7 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
     ) $,
     $ #nrule(
       name: [Reorg-SharedBorrow],
-      $#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$)$,
+      $#jread($Omega$, $pi$, $#vsb($ell$, $tau$)$)$,
       $#jwrite($Omega$, $pi$, $#vbot($#tshrb($#lerased$, $tau$)$)$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
     ) $,

@@ -136,7 +136,7 @@ theorem PlaceEval.preparationChild
       obtain ⟨rfl, rfl⟩ := he
       exact hp
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
-  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
+  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
   | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
@@ -275,7 +275,7 @@ theorem PlaceEval.sharedPreparationChild
       obtain ⟨rfl, rfl⟩ := he
       exact hp
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
-  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
+  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
   | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
       subst v
@@ -338,7 +338,7 @@ theorem PlaceEval.mutBorrow_step
   | derefMutBorrow hv hQ hk hp => cases hv; cases hQ; exact hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp => cases hk
   | base hQ hout => cases hQ
-  | derefBox hv hQ hp | derefShrBorrow hv hl hQ hk hp
+  | derefBox hv hQ hp | derefShrBorrow hv hl hk hp
   | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
@@ -356,7 +356,7 @@ theorem PlaceEval.not_cyclicMutBorrow_adt
   | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | base hQ hout => cases hout
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
-  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
+  | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
@@ -624,7 +624,7 @@ theorem PlaceEval.adt_suffix
           cases hP
           exact ih hrec
       | derefMutBorrow hv hP hk hrec | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec
@@ -641,26 +641,23 @@ theorem PlaceEval.adt_suffix
           cases hP
           exact ih hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec => cases hk
-      | derefBox hv hP hrec | derefShrBorrow hv hl hP hk hrec
+      | derefBox hv hP hrec | derefShrBorrow hv hl hk hrec
       | enterDeadMutBorrow hv hk hrec | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
-  | derefShrBorrow hv hloan hP hk hp ih =>
+  | derefShrBorrow hv hloan hk hp ih =>
       subst_vars
       cases hfull with
       | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
       | base hP hout => cases hP
-      | derefShrBorrow hv hloan' hP hk hrec =>
+      | derefShrBorrow hv hloan' hk hrec =>
           cases hv
-          subst_vars
           have hpath := hwf.loanUnique hloan hloan' rfl rfl
           cases hpath
           cases hloan.det hloan'
-          change PlaceEval Γ Ω _ _ (_ ++ (_ ++ Q)) .immut _ _ at hrec
-          rw [← List.append_assoc] at hrec
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
@@ -682,7 +679,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadShrBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadShrBorrow hv hk hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -700,7 +697,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -718,7 +715,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -736,7 +733,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterSharedLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -754,7 +751,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | cyclicMutLoan hv hb hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -775,7 +772,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
@@ -793,7 +790,7 @@ theorem PlaceEval.adt_suffix
           exact ih hrec
       | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
       | derefMutBorrowDerefCapa hv hP hk hle hrec
-      | derefShrBorrow hv hl hP hk hrec | enterDeadMutBorrow hv hk hrec
+      | derefShrBorrow hv hl hk hrec | enterDeadMutBorrow hv hk hrec
       | enterDeadShrBorrow hv hk hrec | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | cyclicMutLoan hv hb hrec | fieldTuple hv hi hP hrec

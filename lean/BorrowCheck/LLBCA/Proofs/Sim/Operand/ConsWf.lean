@@ -143,11 +143,11 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σt', hcorr', .derefMutBorrowDerefCapa hv hP hk hle hpe⟩
-  | derefShrBorrow hv hread hPk hk _ ih =>
+  | derefShrBorrow hv hread hk _ ih =>
       obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_cons hread
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
       exact ⟨σt', hcorr',
-        .derefShrBorrow hv hread_l hPk hk hpe⟩
+        .derefShrBorrow hv hread_l hk hpe⟩
   | enterDeadMutBorrow hv hk _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterDeadMutBorrow hv hk hpe⟩
@@ -361,15 +361,13 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     have heq := hwf.borrowUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
-  · intro π_b ℓ P α₀ τ₀ α τ hread
+  · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hpe, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl hread_s
-    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
-    obtain ⟨π'', hcorr', hpe'⟩ :=
-      hpe.stack_to_cons (hcorr_l.append .loan)
-    exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hpe', hsub⟩
+    obtain ⟨π_l', -, hEl'⟩ := envRead_stack_to_cons hEl
+    exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

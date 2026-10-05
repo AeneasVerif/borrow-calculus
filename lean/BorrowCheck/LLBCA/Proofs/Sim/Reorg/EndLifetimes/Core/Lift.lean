@@ -134,10 +134,10 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
   | shrLoan vis ℓ α v =>
       obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf
       exact ⟨.shrLoan vis ℓ α v', .shrLoan rfl rfl hv⟩
-  | shrBorrow ℓ P α₀ t₀ α t =>
+  | shrBorrow ℓ α₀ t₀ α t =>
       obtain ⟨t₀', h₀⟩ := BC.Value.existsEndLifetimes Ξ t₀
       obtain ⟨t', ht⟩ := BC.Value.existsEndLifetimes Ξ t
-      exact ⟨.shrBorrow ℓ P α₀ t₀' α t', .shrBorrow rfl rfl h₀ ht⟩
+      exact ⟨.shrBorrow ℓ α₀ t₀' α t', .shrBorrow rfl rfl h₀ ht⟩
   | deadShrBorrow α t ov =>
       obtain ⟨t', ht⟩ := BC.Value.existsEndLifetimes Ξ t
       cases ov with
@@ -869,7 +869,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
               ih (sizeOf current) hsz (v := current) rfl τ' hwf hnone.2 hend
             exact ⟨.shrLoan false ℓ α w, .shrLoan rfl rfl hw,
               by simp [Value.toBC, hweq]⟩
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend
         obtain ⟨σ', hout, hinner⟩ :=
@@ -878,7 +878,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
         subst hout
         obtain ⟨τ'₀, h₀⟩ :=
           BC.Value.existsEndLifetimes Ξ τ₀
-        exact ⟨.shrBorrow ℓ P α₀ τ'₀ α σ',
+        exact ⟨.shrBorrow ℓ α₀ τ'₀ α σ',
           .shrBorrow rfl rfl h₀ hinner,
           by simp [Value.toBC]⟩
     | deadShrBorrow α τ inner =>

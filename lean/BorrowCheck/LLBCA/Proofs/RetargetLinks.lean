@@ -426,7 +426,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hwfS
     subst source
     subst target
@@ -1279,7 +1279,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hwfS
     subst source
     subst target
@@ -2172,7 +2172,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared hwfS
     subst source
     subst target
@@ -2969,7 +2969,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -3800,7 +3800,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ'
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
     subst source
     subst target
@@ -5218,7 +5218,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
             | field => simp_all [Value.childAt])
           rfl rfl trivial trivial
   case shrBorrow =>
-    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ' hsource htarget hle hshared
+    intro Α Λ source target ℓ α₀ τ₀ α β τ τ' hsource htarget hle hshared
     subst source
     subst target
     exact Value.CyclicLinks.leaf

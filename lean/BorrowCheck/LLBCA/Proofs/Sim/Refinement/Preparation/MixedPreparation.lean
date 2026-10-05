@@ -232,16 +232,16 @@ theorem MatchPreparation.place_adt
     current type are literally unchanged. -/
 theorem MatchPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) :
-    ∃ η, EnvRead Ω' π (.shrBorrow ℓ P α₀ η α τ) ∧
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    ∃ η, EnvRead Ω' π (.shrBorrow ℓ α₀ η α τ) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ η α τ)) ∧
+        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ η α τ)) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ₀ := by
   induction h generalizing τ₀ with
   | initial h => exact h.shared_spine hr hs
@@ -263,13 +263,13 @@ theorem MatchPreparation.shared_spine
     original BC image, not merely compatible types or constructor indices. -/
 theorem MatchPreparation.write_current_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π new out) :
     ∃ out', EnvWrite Ω' π new out' ∧ out'.toBC = out.toBC := by
   induction h generalizing τ₀ out with
@@ -298,25 +298,25 @@ theorem MatchPreparation.write_current_image
     exact ORIGINAL chosen BC environment are conclusions. -/
 theorem MatchPreparation.finish_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by

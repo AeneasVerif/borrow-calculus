@@ -58,10 +58,10 @@ private theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
   simp at hmem
 
 private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hv : v.loans = [])
-    (h : Read v projs (.shrBorrow ℓ P α₀ τ₀ α τ)) : False := by
+    (h : Read v projs (.shrBorrow ℓ α₀ τ₀ α τ)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at hmem
   simp at hmem
@@ -244,22 +244,14 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
         (Value.loans_ne_nil_of_mutBorrowId hid') hr'
     cases hwf.borrowUnique hj hj' hid hid'
     rfl
-  · rintro ⟨ib, ppb⟩ ℓ P α₀ τ₀ α τ hread
+  · rintro ⟨ib, ppb⟩ ℓ α₀ τ₀ α τ hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl hread'
     obtain ⟨il, ppl⟩ := π_l
-    exact ⟨⟨il + 1, ppl⟩, shiftPath π', vis, β, v_l, v',
-      (consAnon_envRead_succ (v := v0)).mpr hEl,
-      hle,
-      by
-        change PlaceEval Γ (Env.consAnon v0 Ω)
-          ⟨il + 1, ppl ++ [PathElem.loan]⟩
-          v_l P (.deref α₀) v' (shiftPath π')
-        simpa only [shiftPath, Path.append_pos, Path.append_projs] using
-          hplace.consAnon (v₀ := v0),
-      hsub⟩
+    exact ⟨⟨il + 1, ppl⟩, vis, β, v_l,
+      (consAnon_envRead_succ (v := v0)).mpr hEl, hle, hsub⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -406,15 +398,13 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       ((consAnon_envRead_succ (v := v0)).mpr hr)
       ((consAnon_envRead_succ (v := v0)).mpr hr') hid hid'
     exact shiftPath_injective heq
-  · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+  · intro π_b ℓ α₀ τ₀ α τ hread
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨j, rfl, hEl'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-    exact ⟨⟨j, ppl⟩, tailPath π', vis, β, v_l, v', hEl',
-      hle,
-      hplace.tail_consAnon_loanFree hlf, hsub⟩
+    exact ⟨⟨j, ppl⟩, vis, β, v_l, hEl', hle, hsub⟩
   · intro p hp
     exact hwf.allLive p (by
       simp only [Env.bindings_consAnon, List.mem_cons]
@@ -617,16 +607,12 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       boxShift_read_input hr' (by rintro x rfl; simp [Value.mutBorrowId] at hid')
     rw [hπ₁, hπ₂]
     exact congrArg boxShift (hwf.borrowUnique hr₁ hr₂ hid hid')
-  · intro π_b ℓ P α₀ τ₀ α τ hread
+  · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl hread'
-    exact ⟨boxShift π_l, boxShift π', vis, β, v_l, v',
-      boxShift_read_output hEl,
-      hle,
-      by simpa only [boxShift_append] using hplace.boxShift,
-      hsub⟩
+    exact ⟨boxShift π_l, vis, β, v_l, boxShift_read_output hEl, hle, hsub⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -675,14 +661,14 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.deref]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.derefMutBorrowDerefCapa hv hP hk hle hpe⟩
-  | derefShrBorrow hv hread hPk hk _ ih =>
+  | derefShrBorrow hv hread hk _ ih =>
       intro ρ hρ
       obtain ⟨ρ_l, hρ_l, hread'⟩ :=
         boxShift_read_input hread (by intro w hw; simp at hw)
       subst hρ_l
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ_l ++ [PathElem.loan]) (by rw [boxShift_append])
-      exact ⟨ρ', hρ', PlaceEval.derefShrBorrow hv hread' hPk hk hpe⟩
+      exact ⟨ρ', hρ', PlaceEval.derefShrBorrow hv hread' hk hpe⟩
   | cyclicMutLoan hv hread _ ih =>
       intro ρ hρ
       obtain ⟨ρ_b, hρ_b, hread'⟩ :=
@@ -843,16 +829,12 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     exact boxShift_injective
       (hwf.borrowUnique (boxShift_read_output hr)
         (boxShift_read_output hr') hid hid')
-  · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+  · intro π_b ℓ α₀ τ₀ α τ hread
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl (boxShift_read_output hread)
-    obtain ⟨π_l', hπl, hEl'⟩ :=
+    obtain ⟨π_l', -, hEl'⟩ :=
       boxShift_read_input hEl (by intro w hw; simp at hw)
-    subst hπl
-    obtain ⟨π'', -, hplace'⟩ :=
-      placeEval_unboxShift hplace (π_l' ++ [PathElem.loan])
-        (by rw [boxShift_append])
-    exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hplace', hsub⟩
+    exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
@@ -1067,15 +1049,12 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
         (by rintro name inner rfl; simp [Value.mutBorrowId] at hid')
     rw [hπ₁, hπ₂]
     exact congrArg varShift (hwf.borrowUnique hr₁ hr₂ hid hid')
-  · intro π_b ℓ P α₀ τ₀ α τ hread
+  · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl hread'
-    exact ⟨varShift π_l, varShift π', vis, β, v_l, v',
-      varShift_read_output hEl, hle,
-      by simpa only [varShift_append] using hplace.varShift,
-      hsub⟩
+    exact ⟨varShift π_l, vis, β, v_l, varShift_read_output hEl, hle, hsub⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp

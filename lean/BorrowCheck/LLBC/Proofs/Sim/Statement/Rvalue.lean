@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Env
+public import BorrowCheck.LLBC.Proofs.Lemmas.StatePreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Values
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
@@ -31,13 +32,14 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
     (hp : PlaceEval Γ Ω_r (π ++ [PathElem.loan]) v_l P (.deref β) v_a π')
     (hs : SharedSubtypeVT D Δ Γ v_a τ_c) :
-    ∃ π'_l w_a, LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .immut w_a π'_l ∧
+    ∃ π'_l w_a, Ω_r.pathToLLBC π' = some π'_l ∧ ToLLBC D Δ v_a w_a ∧
+      LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .deref w_a π'_l ∧
       w_a.Compatible D (τ_c.subst Δ.layoutSubst) := by
   obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := [.loan]) hl hπ
     (.shrLoan rfl rfl (.base rfl rfl)) (.shrLoan rfl rfl (.base rfl rfl))
     (by simp [Value.pathToLLBC])
   obtain ⟨π'_l, w_a, hπ', he, hp_l, hr_l⟩ := hp.toLLBC hEnv hr₀ hl₀ hπ₀ hrel
-  refine ⟨π'_l, w_a, ?_, shared_compatible hinv (hp.read_at_output hr₀) hs he⟩
+  refine ⟨π'_l, w_a, hπ', he, ?_, shared_compatible hinv (hp.read_at_output hr₀) hs he⟩
   simpa only [Capa.toLLBC] using hp_l
 
 /-- Every source rvalue transfers from an arbitrary related initial target. -/
@@ -97,39 +99,67 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
       have heπ := Option.some.inj (hπ'.symm.trans hπ)
       subst π'_l
-      refine ⟨.shrBorrow ℓ [] (τ_c.subst Δ.layoutSubst), Ω'_l,
+      refine ⟨.shrBorrow ℓ (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowFresh (p := p) (π := π_l) ?_ ?_ (fresh_toLLBC hEnv hfresh) hcompat hw_l rfl,
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hv =>
-      rename_i p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P vis_l α₀ β α α_l
+  | shrBorrowBorrow hrv hp hr hβ hle hpe hs hvalid hfresh hw hv =>
+      rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
-      obtain ⟨π_b_l, w_b, hπ_b, hp_l, hrel_b⟩ := hp.toLLBC hEnv
-      rw [ToLLBC.cases_iff] at hrel_b
-      obtain ⟨τ_b_l, rfl, hAnn⟩ := hrel_b
-      obtain ⟨π_l_l, w, hπ_l, hr_l, hrel_l⟩ := hr.toLLBC hEnv
-      rw [ToLLBC.cases_iff] at hrel_l
-      obtain ⟨w_l, rfl, hrel⟩ := hrel_l
-      obtain ⟨π'_l, w_a, hproj_l, hcompat⟩ :=
-        shared_project hinv hEnv hr hr_l hπ_l hrel hproj hs
-      refine ⟨.shrBorrow ℓ (P_b ++ P) (τ_c.subst Δ.layoutSubst), Ω_l,
-        .shrBorrowBorrow (p := p) (π_b := π_b_l) (π_l := π_l_l) (π := π'_l) (τ_b := τ_b_l)
-          ?_ ?_ hr_l hproj_l hcompat rfl rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
+      obtain ⟨π_bl, w_b, hπb, hp_l, hrelb⟩ := hp.toLLBC hEnv
+      obtain ⟨τ', hwb⟩ : ∃ τ', w_b = .shrBorrow ℓ τ' := by
+        cases hrelb with
+        | shrBorrow hv' hc hw' =>
+            cases hv'
+            exact ⟨_, hw'⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwb
+      obtain ⟨π_ll, w_l0, hπl, hrl, hrell⟩ := hr.toLLBC hEnv
+      obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
+        cases hrell with
+        | shrLoan hv' h hw' =>
+            cases hv'
+            exact ⟨_, hw', h⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwl
+      obtain ⟨π'_l, w_a, hπ', hrela, hpe_l, hcompat⟩ :=
+        shared_project hinv hEnv hr hrl hπl hrelv hpe hs
+      obtain ⟨π''_l, Ω'_l, hπ'', hw_l, hfinal⟩ := hw.toLLBC hEnv (.shrLoan rfl hrela rfl)
+      have heπ := Option.some.inj (hπ''.symm.trans hπ')
+      subst π''_l
+      refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
+        .shrBorrowBorrow (p := p) (P := P) (τ_b := τ') (π_b := π_bl) ?_ ?_ hrl hpe_l hcompat
+          (fresh_toLLBC hEnv hfresh) hw_l rfl,
+        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hv =>
-      rename_i p v_l v_a τ_c π π' α β ℓ P
+  | shrBorrowLoan hrv hp hβ hle hpe hs hvalid hfresh hw hv =>
+      rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
-      obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel_l⟩ := OperandSimulation.place_related hp hEnv
-      rw [ToLLBC.cases_iff] at hrel_l
-      obtain ⟨w_l, rfl, hrel⟩ := hrel_l
-      obtain ⟨π'_l, w_a, hproj_l, hcompat⟩ :=
-        shared_project hinv hEnv hp.read_at_output hr_l hπ hrel hproj hs
-      refine ⟨.shrBorrow ℓ P (τ_c.subst Δ.layoutSubst), Ω_l,
-        .shrBorrowLoan (p := p) (π_l := π_l) (π := π'_l) ?_ ?_ hproj_l hcompat rfl rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
+      obtain ⟨π_ll, w_l0, hπl, hp_l, hrell⟩ := hp.toLLBC hEnv
+      obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
+        cases hrell with
+        | shrLoan hv' h hw' =>
+            cases hv'
+            exact ⟨_, hw', h⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwl
+      have hr := hp.read_at_output
+      obtain ⟨π_l2, w_l2, hπl2, hrl, hrell2⟩ := hr.toLLBC hEnv
+      have heπl := Option.some.inj (hπl2.symm.trans hπl)
+      subst π_l2
+      obtain ⟨π'_l, w_a, hπ', hrela, hpe_l, hcompat⟩ :=
+        shared_project hinv hEnv hr (w_l := w_l)
+          (LLBC.Place.read_at_output hp_l)
+          hπl hrelv hpe hs
+      obtain ⟨π''_l, Ω'_l, hπ'', hw_l, hfinal⟩ := hw.toLLBC hEnv (.shrLoan rfl hrela rfl)
+      have heπ := Option.some.inj (hπ''.symm.trans hπ')
+      subst π''_l
+      refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
+        .shrBorrowLoan (p := p) (P := P) (ℓ := ℓ) (π_l := π_ll) ?_ ?_ hpe_l hcompat
+          (fresh_toLLBC hEnv hfresh) hw_l rfl,
+        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | boolNeg hrv hop hguard hv =>
@@ -159,27 +189,6 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
       exact ⟨.box id_box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l hfresh rfl,
         .box rfl hrel rfl, hfinal⟩
-
-private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
-    {v_l v_a : Value} {w_l : LLBC.Value} {vis : Bool} {ℓ : LoanId}
-    {α : Option Lifetime} {β : Lifetime} {P : Projs} {τ_c : BC.Value}
-    (hc : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (hr : EnvRead Ω_r π (.shrLoan vis ℓ α v_l))
-    (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))
-    (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
-    (hp : PlaceEval Γ Ω_r (π ++ [PathElem.loan]) v_l P (.deref β) v_a π')
-    (hs : SharedSubtypeVT D Δ Γ v_a τ_c) :
-    ∃ π'_l w_a, LLBC.PlaceEval Ω_l (π_l ++ [LLBC.PathElem.loan]) w_l P .immut w_a π'_l ∧
-      w_a.Compatible D (τ_c.subst Δ.layoutSubst) := by
-  obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := [.loan]) hl hπ
-    (.shrLoan rfl rfl (.base rfl rfl)) (.shrLoan rfl rfl (.base rfl rfl))
-    (by simp [Value.pathToLLBC])
-  obtain ⟨π'_l, w_a, hπ', he, hp_l, hr_l⟩ := hp.toLLBC hEnv hr₀ hl₀ hπ₀ hrel
-  refine ⟨π'_l, w_a, ?_,
-    hs.compatible_from_weak hc.1.declsWf hc.1.tyVarsWf
-      (hc.1.read (hp.read_at_output hr₀)) he⟩
-  simpa only [Capa.toLLBC] using hp_l
 
 theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
@@ -223,39 +232,67 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
       have heπ := Option.some.inj (hπ'.symm.trans hπ)
       subst π'_l
-      refine ⟨.shrBorrow ℓ [] (τ_c.subst Δ.layoutSubst), Ω'_l,
+      refine ⟨.shrBorrow ℓ (τ_c.subst Δ.layoutSubst), Ω'_l,
         .shrBorrowFresh (p := p) (π := π_l) ?_ ?_ (fresh_toLLBC hEnv hfresh) hcompat hw_l rfl,
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hp hr hβ hα hproj hs hvalid hv =>
-      rename_i p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P vis_l α₀ β α α_l
+  | shrBorrowBorrow hrv hp hr hβ hle hpe hs hvalid hfresh hw hv =>
+      rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
-      obtain ⟨π_b_l, w_b, hπ_b, hp_l, hrel_b⟩ := hp.toLLBC hEnv
-      rw [ToLLBC.cases_iff] at hrel_b
-      obtain ⟨τ_b_l, rfl, hAnn⟩ := hrel_b
-      obtain ⟨π_l_l, w, hπ_l, hr_l, hrel_l⟩ := hr.toLLBC hEnv
-      rw [ToLLBC.cases_iff] at hrel_l
-      obtain ⟨w_l, rfl, hrel⟩ := hrel_l
-      obtain ⟨π'_l, w_a, hproj_l, hcompat⟩ :=
-        shared_project_context hctx hEnv hr hr_l hπ_l hrel hproj hs
-      refine ⟨.shrBorrow ℓ (P_b ++ P) (τ_c.subst Δ.layoutSubst), Ω_l,
-        .shrBorrowBorrow (p := p) (π_b := π_b_l) (π_l := π_l_l) (π := π'_l) (τ_b := τ_b_l)
-          ?_ ?_ hr_l hproj_l hcompat rfl rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
+      obtain ⟨π_bl, w_b, hπb, hp_l, hrelb⟩ := hp.toLLBC hEnv
+      obtain ⟨τ', hwb⟩ : ∃ τ', w_b = .shrBorrow ℓ τ' := by
+        cases hrelb with
+        | shrBorrow hv' hc hw' =>
+            cases hv'
+            exact ⟨_, hw'⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwb
+      obtain ⟨π_ll, w_l0, hπl, hrl, hrell⟩ := hr.toLLBC hEnv
+      obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
+        cases hrell with
+        | shrLoan hv' h hw' =>
+            cases hv'
+            exact ⟨_, hw', h⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwl
+      obtain ⟨π'_l, w_a, hπ', hrela, hpe_l, hcompat⟩ :=
+        shared_project hctx hEnv hr hrl hπl hrelv hpe hs
+      obtain ⟨π''_l, Ω'_l, hπ'', hw_l, hfinal⟩ := hw.toLLBC hEnv (.shrLoan rfl hrela rfl)
+      have heπ := Option.some.inj (hπ''.symm.trans hπ')
+      subst π''_l
+      refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
+        .shrBorrowBorrow (p := p) (P := P) (τ_b := τ') (π_b := π_bl) ?_ ?_ hrl hpe_l hcompat
+          (fresh_toLLBC hEnv hfresh) hw_l rfl,
+        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hp hβ hα hproj hs hvalid hv =>
-      rename_i p v_l v_a τ_c π π' α β ℓ P
+  | shrBorrowLoan hrv hp hβ hle hpe hs hvalid hfresh hw hv =>
+      rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
-      obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel_l⟩ := OperandSimulation.place_related hp hEnv
-      rw [ToLLBC.cases_iff] at hrel_l
-      obtain ⟨w_l, rfl, hrel⟩ := hrel_l
-      obtain ⟨π'_l, w_a, hproj_l, hcompat⟩ :=
-        shared_project_context hctx hEnv hp.read_at_output hr_l hπ hrel hproj hs
-      refine ⟨.shrBorrow ℓ P (τ_c.subst Δ.layoutSubst), Ω_l,
-        .shrBorrowLoan (p := p) (π_l := π_l) (π := π'_l) ?_ ?_ hproj_l hcompat rfl rfl,
-        .shrBorrow rfl (.refl rfl) rfl, hEnv⟩
+      obtain ⟨π_ll, w_l0, hπl, hp_l, hrell⟩ := hp.toLLBC hEnv
+      obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
+        cases hrell with
+        | shrLoan hv' h hw' =>
+            cases hv'
+            exact ⟨_, hw', h⟩
+        | _ => simp_all only [reduceCtorEq]
+      subst hwl
+      have hr := hp.read_at_output
+      obtain ⟨π_l2, w_l2, hπl2, hrl, hrell2⟩ := hr.toLLBC hEnv
+      have heπl := Option.some.inj (hπl2.symm.trans hπl)
+      subst π_l2
+      obtain ⟨π'_l, w_a, hπ', hrela, hpe_l, hcompat⟩ :=
+        shared_project hctx hEnv hr (w_l := w_l)
+          (LLBC.Place.read_at_output hp_l)
+          hπl hrelv hpe hs
+      obtain ⟨π''_l, Ω'_l, hπ'', hw_l, hfinal⟩ := hw.toLLBC hEnv (.shrLoan rfl hrela rfl)
+      have heπ := Option.some.inj (hπ''.symm.trans hπ')
+      subst π''_l
+      refine ⟨.shrBorrow ℓ' (τ_c.subst Δ.layoutSubst), Ω'_l,
+        .shrBorrowLoan (p := p) (P := P) (ℓ := ℓ) (π_l := π_ll) ?_ ?_ hpe_l hcompat
+          (fresh_toLLBC hEnv hfresh) hw_l rfl,
+        .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
   | boolNeg hrv hop hguard hv =>

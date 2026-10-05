@@ -206,7 +206,7 @@ theorem Value.no_opaque_observation
           simp only [Value.toBC] at hs
           exact (hs.observation_source ho hl).1.not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
-  | shrBorrow ℓ P α₀ τ₀ α τ | cyclicMutLoan vis ℓ α τ_f τs
+  | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ α τ_f τs
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with

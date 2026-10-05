@@ -204,7 +204,7 @@ theorem PlaceEval.noShrDeref_writeRead
   | derefMutBorrowDerefCapa hv hP he ha hi ih =>
       subst hk
       cases he
-  | derefShrBorrow hv hr hP ha hi ih =>
+  | derefShrBorrow hv hr ha hi ih =>
       subst hk
       rcases ha with he | ⟨β, he, hl⟩
       · cases he

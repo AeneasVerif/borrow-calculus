@@ -95,11 +95,10 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .derefMutBorrowDerefCapa rfl hP hk hle hpe',
         hview⟩
   | @derefShrBorrow π π_out π_inner v v_l out
-      ℓ P_b α₀ τ₀ α β τ vis_b P' P_k capa
-      hv hloan hPk hallow hinner ih =>
+      ℓ α₀ τ₀ α β τ vis_b P' capa
+      hv hloan hallow hinner ih =>
       subst hv
-      obtain ⟨π_l, π_a, vis_l, β₀, v_l₀, v_a,
-          hloan₀, hα₀β₀, hpe₀, hshared⟩ :=
+      obtain ⟨π_l, vis_l, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
         hwf.sbToSl hroot
       have hloan₀' : EnvRead Ω π_l
           (.shrLoan vis_l ℓ β₀ v_l₀) := hloan₀
@@ -127,7 +126,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       obtain ⟨out', π', hout, hview₁⟩ :=
         hloanPlace hmid hcap
       exact ⟨out', π',
-        .derefShrBorrow rfl hloan' rfl hallow hout,
+        .derefShrBorrow rfl hloan' hallow hout,
         fun hwfOut => by
           obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
@@ -237,25 +236,20 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
+    ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
       EnvRead Ω' π_b'
-        (.shrBorrow ℓ P α₀ τ₀ α' τ') →
-      ∃ (π_l' π_a' : Path) (vis' : Bool) (β' : Option Lifetime)
-        (v_l' v_a' : Value),
+        (.shrBorrow ℓ α₀ τ₀ α' τ') →
+      ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime)
+        (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        PlaceEval (Γ.killSet Alpha) Ω'
-          (π_l' ++ [PathElem.loan])
-          v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_a' τ₀ := by
-  intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
-  obtain ⟨π_b, α, τ, hborrow, hposBorrow,
-      hbranchesBorrow, hα'α, hττ'⟩ :=
+        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_l' τ₀ := by
+  intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
+  obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
-  obtain ⟨π_l, π_a, vis_l, β, v_l, v_a,
-      hloan, hα₀β, hpe, hshared⟩ :=
+  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, hshared⟩ :=
     hwf.sbToSl hborrow
   have hα₀Live :
       BC.LftLive (Γ.killSet Alpha) α₀ :=
@@ -263,25 +257,10 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', vis_l', γ, v_l', hloan', hposLoan,
-      hbranchesLoan, hβγ, hloanView, hloanPlace⟩ :=
+  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
-  have hrootLoan := hloan.append
-    (Read.shrLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-    hpe.retargetEndEnv hwf hnosb h
-      hrootLoan (Or.inr ⟨α₀, rfl⟩)
-      (π_l' ++ [PathElem.loan])
-  obtain ⟨v_a', π_a', hpe', hview₁⟩ :=
-    hloanPlace hmid (Or.inr ⟨α₀, rfl⟩)
-  obtain ⟨ρ_a, hread_a⟩ :=
-    hpe.outputEnvRead hrootLoan
-  obtain ⟨Α_a, hwf_a⟩ := hwf.wellFormed_read hread_a
-  obtain ⟨⟨Α_m, hwf_mid⟩, hshared₀⟩ := hview₀ hwf_a
-  obtain ⟨hwf_a', hshared₁⟩ := hview₁ hwf_mid
-  exact ⟨π_l', π_a', vis_l', γ, v_l', v_a',
-    hloan', .trans hα₀β hβγ,
-    hpe', hshared₁ (hshared₀ hshared)⟩
+  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ,
+    hloanView hshared⟩
 
 /-- A root end-transform preserves well-formedness when its physical symbolic
     reads and conditional headers originate in the source environment.
@@ -366,7 +345,7 @@ theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
       changed binder source target)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω'.NoHardShrBorrow Γ' := by
-  intro π ℓ P α₀ τ₀ α τ hread
+  intro π ℓ α₀ τ₀ α τ hread
   obtain ⟨π₀, β, σ, hsource, hpos,
       hbranches, hle, hsub⟩ :=
     h.sharedBorrowOrigin hread

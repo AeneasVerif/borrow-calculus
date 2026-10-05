@@ -35,7 +35,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | fieldTuple hv hg hcons hp ih | fieldAdt hv hg hcons hp ih =>
       rw [hP] at hcons
       cases hcons
-  | derefShrBorrow hv hl hconcat hc hp ih => cases hP
+  | derefShrBorrow hv hl hc hp ih => cases hP
   | cyclicResBorrow hv hcons hc hl hp ih =>
       rw [hP] at hcons
       cases hcons
@@ -187,12 +187,12 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he | enterReservedLoan he | cyclicResBorrow he => cases he
-  | derefShrBorrow hv hl hP hk hp ih =>
-      subst hv; subst hP
+  | derefShrBorrow hv hl hk hp ih =>
+      subst hv
       cases h₂ with
       | ifThenElse he => cases he
       | base he hv => cases he
-      | derefShrBorrow he hl' hQ hk hq =>
+      | derefShrBorrow he hl' hk' hq =>
           cases he
           have hpath := hs.loanUnique hl hl' rfl rfl
           subst_vars

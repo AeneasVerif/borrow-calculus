@@ -172,21 +172,18 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have he := hb.det hb'
     cases he
     exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', ht', hf'⟩
-  · intro π ℓ P α₀ τ₀ α τ hb
+  · intro π ℓ α₀ τ₀ α τ hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
-    obtain ⟨π_l, π', vis, β, c, out, hl, hle, hp, ht⟩ := hwf.sbToSl hb₀
+    obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨d, rfl, hd⟩ := hloan.invert
-    obtain ⟨out', hp', hout⟩ := hΩ.placeEval hd hp
-    obtain ⟨ρ₀, hread₀⟩ :=
-      hp.outputEnvRead (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
-    obtain ⟨ρ₁, hread₁⟩ :=
-      hp'.outputEnvRead (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-    have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf hread₀
-    have hwout₁ := Env.wellFormed_read_at hbindings hread₁
-    exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
-      hout.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
+    have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf
+      (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
+    have hwout₁ := Env.wellFormed_read_at hbindings
+      (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
+    exact ⟨π_l, vis, β, d, hl', hle,
+      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed

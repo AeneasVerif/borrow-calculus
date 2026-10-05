@@ -368,7 +368,7 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
     simp only [Value.expand, Value.Frozen] at h ⊢
     exact ⟨h.1, ih h.2⟩
   case shrBorrow =>
-    intro ℓ P α₀ τ₀ α τ h
+    intro ℓ α₀ τ₀ α τ h
     simp only [Value.expand, Value.Frozen] at h ⊢
     exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ₀ h.2.1, h.2.2.1,
       BCValueAllFrozenDeep.expand s b τ h.2.2.2⟩
@@ -518,7 +518,7 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, ih h.2⟩
   case shrBorrow =>
-    intro ℓ P α₀ τ₀ α τ h
+    intro ℓ α₀ τ₀ α τ h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, hτ τ₀ h.2.1, h.2.2.1, hτ τ h.2.2.2⟩
   case deadShrBorrow =>
@@ -712,7 +712,7 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
       | loan => simp only [Value.expand, Value.childAt, Option.map_some]
       | var | deref | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]

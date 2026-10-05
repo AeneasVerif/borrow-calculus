@@ -111,7 +111,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | bot => rfl
       | cycle => rfl
       | field i | ifThenElse => rfl
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       by_cases! hmem : ¬ BC.LftLive Γ α₀
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]

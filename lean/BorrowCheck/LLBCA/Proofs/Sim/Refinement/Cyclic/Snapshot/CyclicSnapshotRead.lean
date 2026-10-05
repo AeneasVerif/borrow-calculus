@@ -262,11 +262,11 @@ theorem EnvRead.cyclicSnapshot_cmb
 /-- Retained currents become their initial types without changing either
     lifetime. In particular, an empty current lifetime remains empty. -/
 theorem EnvRead.cyclicSnapshot_retained_sharedBorrow
-    {Ω : Env} {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {Ω : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
-    (h : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (h : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :
-    EnvRead (Ω.cyclicSnapshot bases) π (.shrBorrow ℓ P α₀ τ₀ α τ₀) := by
+    EnvRead (Ω.cyclicSnapshot bases) π (.shrBorrow ℓ α₀ τ₀ α τ₀) := by
   simpa only [Value.cyclicSnapshot, ↓reduceIte] using h.cyclicSnapshot_retained hh bases
 
 theorem EnvRead.cyclicSnapshot_retained_adt

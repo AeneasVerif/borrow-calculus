@@ -12,8 +12,8 @@ namespace BorrowCheck.LLBC
 inductive Copy (D : BC.DeclCtx) : Value → Value → Prop where
   | lit : ∀ {v w : Value} {lv : Literal},
       v = .lit lv → w = .lit lv → Copy D v w
-  | shrBorrow : ∀ {v w : Value} {ℓ : LoanId} {P : Projs} {τ τ' : BC.Value},
-      v = .shrBorrow ℓ P τ → w = .shrBorrow ℓ P τ' →
+  | shrBorrow : ∀ {v w : Value} {ℓ : LoanId} {τ τ' : BC.Value},
+      v = .shrBorrow ℓ τ → w = .shrBorrow ℓ τ' →
       BC.Compat D τ τ' → Copy D v w
   | tuple : ∀ {v w : Value} {vs ws : List Value},
       v = .tuple vs → w = .tuple ws →
@@ -41,8 +41,8 @@ inductive Moveable : Env → Value → Prop where
       v = .resBorrow ℓ τ → Moveable Ω v
   | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
       v = .cyclicResBorrow ℓ τ → Moveable Ω v
-  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
-      v = .shrBorrow ℓ P τ → Moveable Ω v
+  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .shrBorrow ℓ τ → Moveable Ω v
   | box : ∀ {Ω : Env} {v v₀ : Value} {id_box : BoxId},
       v = .box id_box v₀ → Moveable Ω v
   | bot : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
@@ -139,7 +139,7 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       Place Ω p .noShrDeref v_c π → Ω.FreshLoan ℓ →
       v_c.Compatible D τ →
       EnvWrite Ω π (.shrLoan ℓ v_c) Ω' →
-      v = .shrBorrow ℓ [] τ →
+      v = .shrBorrow ℓ τ →
       EvalRv D Ω rv v Ω'
   | resBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
       {v v_c : Value} {π : Path} {ℓ : LoanId} {τ : BC.Value},
@@ -150,22 +150,24 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       v = .resBorrow ℓ τ →
       EvalRv D Ω rv v Ω'
   | shrBorrowBorrow : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_l v_c : Value} {π_b π_l π : Path} {ℓ : LoanId}
-      {P_b P : Projs} {τ_b τ : BC.Value},
+      {v v_l v_c : Value} {π_b π_l π : Path} {ℓ ℓ' : LoanId}
+      {P : Projs} {τ_b τ : BC.Value},
       rv = .shrBorrow (p ++ BC.Proj.deref :: P) →
-      Place Ω p .immut (.shrBorrow ℓ P_b τ_b) π_b →
+      Place Ω p .immut (.shrBorrow ℓ τ_b) π_b →
       EnvRead Ω π_l (.shrLoan ℓ v_l) →
-      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ P) .immut v_c π →
-      v_c.Compatible D τ →
-      v = .shrBorrow ℓ (P_b ++ P) τ → Ω' = Ω →
+      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l P .deref v_c π →
+      v_c.Compatible D τ → Ω.FreshLoan ℓ' →
+      EnvWrite Ω π (.shrLoan ℓ' v_c) Ω' →
+      v = .shrBorrow ℓ' τ →
       EvalRv D Ω rv v Ω'
   | shrBorrowLoan : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {p : BC.Place}
-      {v v_l v_c : Value} {π_l π : Path} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
+      {v v_l v_c : Value} {π_l π : Path} {ℓ ℓ' : LoanId} {P : Projs} {τ : BC.Value},
       rv = .shrBorrow (p ++ P) →
       Place Ω p .noShrDeref (.shrLoan ℓ v_l) π_l →
-      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l P .immut v_c π →
-      v_c.Compatible D τ →
-      v = .shrBorrow ℓ P τ → Ω' = Ω →
+      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l P .deref v_c π →
+      v_c.Compatible D τ → Ω.FreshLoan ℓ' →
+      EnvWrite Ω π (.shrLoan ℓ' v_c) Ω' →
+      v = .shrBorrow ℓ' τ →
       EvalRv D Ω rv v Ω'
   | boolNeg : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand}
       {v : Value} {b : Bool},

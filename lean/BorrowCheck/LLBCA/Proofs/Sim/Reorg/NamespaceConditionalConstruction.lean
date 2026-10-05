@@ -642,27 +642,11 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have he := hwf.borrowUnique hr₀ hr₁ hi₀ hi₁
     subst π₁
     exact (hrel₀.functional hrel₁).symm
-  · intro π ℓ P α₀ τ₀ α τ hr
+  · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hr', hle, hp, hsub⟩ := hwf.sbToSl hr₀
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ := hwf.sbToSl hr₀
     obtain ⟨ρ_l, _, hr_l⟩ := forward rfl hr'
-    have hloan : ∀ {π vis ℓ α v}, EnvRead Ω π (.shrLoan vis ℓ α v) →
-        ∃ ρ, EnvRead Ω' ρ (.shrLoan vis ℓ α v) := by
-      intro π vis ℓ α v hr
-      obtain ⟨ρ, _, hr'⟩ := forward rfl hr
-      exact ⟨ρ, hr'⟩
-    have hcyclic : ∀ {π ℓ β p c v}, EnvRead Ω π (.cyclicMutBorrow ℓ β p c v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicMutBorrow ℓ β p c v) := by
-      intro π ℓ β p c v hr
-      obtain ⟨ρ, _, hr'⟩ := forward rfl hr
-      exact ⟨ρ, hr'⟩
-    have hreserved : ∀ {π vis ℓ β₀ β f ts v}, EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicResLoan vis ℓ β₀ β f ts v) := by
-      intro π vis ℓ β₀ β f ts v hr
-      obtain ⟨ρ, _, hr'⟩ := forward rfl hr
-      exact ⟨ρ, hr'⟩
-    obtain ⟨ρ, hp'⟩ := hp.mapEnvExists hloan hcyclic hreserved (ρ_l ++ [PathElem.loan])
-    exact ⟨ρ_l, ρ, vis, β, v_l, v', hr_l, hle, hp', hsub⟩
+    exact ⟨ρ_l, vis, β, v_l, hr_l, hle, hsub⟩
   · intro π π' t lit lit' vis vis' hr hr'
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π₁, _, hr₁⟩ := back rfl (by simp) hr'

@@ -135,7 +135,7 @@ theorem CyclicRepr.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ α τ_f τs | cyclicMutBorrow ℓ α τ_p τ_c v
-      | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ P α₀ τ₀ α τ
+      | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
@@ -425,15 +425,15 @@ theorem CyclicPreparation.of_root
 
 theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : CyclicPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) :
-    EnvRead Ω' π (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    EnvRead Ω' π (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) := by
+        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ)) := by
   cases hr with
   | @base root hlook hr =>
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook

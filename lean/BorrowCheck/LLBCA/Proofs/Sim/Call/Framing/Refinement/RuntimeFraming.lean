@@ -99,7 +99,7 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, optional_fixed h.1,
         runtimeValue_substLifetimes_fixed v h.2]
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_singleton,
         or_imp, forall_and, forall_eq] at h
       simp only [Value.substLifetimes, h.1.1.1, substLifetimes_fixed τ₀ h.1.1.2,

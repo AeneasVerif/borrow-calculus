@@ -123,10 +123,10 @@ theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
     (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.SharedBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ P α₀ τ₀ α τ hr
-  obtain ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩ :=
+  intro Q ℓ α₀ τ₀ α τ hr
+  obtain ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩ :=
     h.sbToSl (hread.append hr)
-  exact ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩
+  exact ⟨π_l, vis, β, v_l, hloan, hle, hshared⟩
 
 end BorrowCheck.LLBCA
 

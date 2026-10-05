@@ -375,7 +375,7 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self] at ha
         apply hb.returnObservations
         simpa only [Value.returnObservations] using hseq.subtypeSteps.returnObservations ha
-  | resBorrowActivate hl hb hd hdisj hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
+  | resBorrowActivate hl hb hd hdisj _ _ hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
       subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
       refine hw_b.returnObservation_origin (hw_l.returnOrigins_of_subset hl ?_) ?_
       · simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
@@ -391,7 +391,7 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply hw_c.returnObservations
       simp only [apply_ite Value.returnObservations, Value.returnObservations, ite_self]
       exact List.nil_subset _
-  | cyclicResBorrow hl hb hdisj hseq hw_l hw_b =>
+  | cyclicResBorrow hl hb hdisj _ _ hseq hw_l hw_b =>
       refine hw_b.returnObservation_origin (hw_l.returnOrigins_of_subset hl ?_) ?_
       · simp only [Value.returnObservations]
         exact List.nil_subset _

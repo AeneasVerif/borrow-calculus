@@ -86,6 +86,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 include hwf hloan hborrow hcut hwrite hwCut hbindings hlocalCut hlocalRoot in
 private theorem cyclicActivation_sharedLoan_target
     {π : Path} {visible : Bool} {k : LoanId} {a : Option Lifetime} {inner : Value}
+    (hdead : BC.LftDead Γ (some α₀))
     (hr : EnvRead Ω π (.shrLoan visible k a inner)) :
     ∃ π' inner', EnvRead Ω' π' (.shrLoan visible k a inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
@@ -94,7 +95,9 @@ private theorem cyclicActivation_sharedLoan_target
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
     have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
-    have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
+    have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
+      (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1.to_empty_alpha
+        (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
     obtain ⟨inner', ht, hrel⟩ := hcut.sharedLoanTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
     exact ⟨π_l ++ (activationCurrentPrefix res vis β_l ++ Q), inner',
@@ -103,53 +106,12 @@ private theorem cyclicActivation_sharedLoan_target
       hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
     exact ⟨π, inner', ht, hrel⟩
 
-include hwf hloan hborrow hcut hwrite hwCut hbindings hlocalCut hlocalRoot in
-private theorem cyclicActivation_cmb_target
-    {π : Path} {k : LoanId} {a : Option Lifetime} {promise stored : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k a promise stored inner)) :
-    ∃ π' inner', EnvRead Ω' π' (.cyclicMutBorrow k a promise stored inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he)
-    have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
-    have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
-    obtain ⟨inner', ht, hrel⟩ := hcut.cmbTarget_shared hwf.declsWf hwCurrent hwCut
-      hborrow hlocalCut hi hn
-    exact ⟨π_l ++ (activationCurrentPrefix res vis β_l ++ Q), inner',
-      hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
-  · obtain ⟨inner', ht, hrel⟩ := hwrite.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
-      hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
-    exact ⟨π, inner', ht, hrel⟩
-
-include hwf hloan hborrow hcut hwrite hwCut hbindings hlocalCut hlocalRoot in
-private theorem cyclicActivation_crl_target
-    {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
-    {future : BC.Value} {suffix : List BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan visible k a₀ a future suffix inner)) :
-    ∃ π' inner', EnvRead Ω' π' (.cyclicResLoan visible k a₀ a future suffix inner') ∧
-      Value.SharedTransform D Δ Γ inner inner' := by
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-      (by intro he; cases he)
-    have hn := hborrow.activationRb_not_prefix hi (by intro he; cases he)
-    have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
-    obtain ⟨inner', ht, hrel⟩ := hcut.crlTarget_shared hwf.declsWf hwCurrent hwCut
-      hborrow hlocalCut hi hn
-    exact ⟨π_l ++ (activationCurrentPrefix res vis β_l ++ Q), inner',
-      hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
-  · obtain ⟨inner', ht, hrel⟩ := hwrite.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf
-      hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
-    exact ⟨π, inner', ht, hrel⟩
-
 include hloan hcut hwrite in
 private theorem cyclicActivation_sharedBorrow_origin
-    {π : Path} {k : LoanId} {Q : Projs} {a₀ : Lifetime}
+    {π : Path} {k : LoanId} {a₀ : Lifetime}
     {initial t : BC.Value} {b : Option Lifetime}
-    (hr : EnvRead Ω' π (.shrBorrow k Q a₀ initial b t)) :
-    ∃ π₀, EnvRead Ω π₀ (.shrBorrow k Q a₀ initial b t) := by
+    (hr : EnvRead Ω' π (.shrBorrow k a₀ initial b t)) :
+    ∃ π₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial b t) := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨R, hπ, hs⟩ | ⟨R, hπ, hn, old, hs, hw⟩
   · exact ⟨π, hs⟩
   · obtain ⟨S, hi⟩ := hs.activationCyclic_inner
@@ -157,7 +119,7 @@ private theorem cyclicActivation_sharedBorrow_origin
     rcases hcut.read_cases hi with ⟨hd, ho⟩ | ⟨T, hS, ho⟩ | ⟨T, hP, hn, old, ho, hw⟩
     · exact ⟨π_l ++ (.loan :: S), hloan.append (.resLoan rfl rfl ho)⟩
     · have hinner : ∃ U, Read (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) U
-          (.shrBorrow k Q a₀ initial b t) := by
+          (.shrBorrow k a₀ initial b t) := by
         cases res_b with
         | false => exact ⟨T, ho⟩
         | true =>
@@ -187,7 +149,8 @@ theorem Env.activateCyclic_wellFormed
     (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan
-  have hwCurrent := hwLoan.2.2.2.1
+  have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
+    hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hwBorrow := hwCurrent.read_at hborrow
   have hlocalCut : Value.SharedTransform D Δ Γ
       (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b)
@@ -196,7 +159,10 @@ theorem Env.activateCyclic_wellFormed
           (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
       else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) := by
     apply Value.SharedTransform.activate_resBorrow hD hwBorrow
-    · obtain ⟨hα, hβ, hαβ, hres, hseq, hc, hwp, hwf, hwts⟩ := hwBorrow
+    · obtain ⟨hα, hβ, hαβ, hres, hseqRB, hc, hwp, hwf, hwts⟩ := hwBorrow
+      have hseq : subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀)
+          (Value.alphaAt Γ ∅ current P))
+          p_b ts_b := hseqRB
       cases res_b with
       | false => exact ⟨hβ, hc.symm, hseq, hwf, hwp, hwts⟩
       | true =>
@@ -297,21 +263,13 @@ theorem Env.activateCyclic_wellFormed
   apply Env.sbToSl_of_live_targets
   · intro π visible k a inner hr hu
     obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_sharedLoan_target hwf hloan hborrow hcut hwrite
-      hwCut hbindings hlocalCut hlocalRoot hr
+      hwCut hbindings hlocalCut hlocalRoot hdead hr
     exact ⟨π', visible, a, inner', ht, .refl rfl, hrel⟩
-  · intro π k a p t inner hr
-    obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_cmb_target hwf hloan hborrow hcut hwrite
-      hwCut hbindings hlocalCut hlocalRoot hr
-    exact ⟨π', a, p, t, inner', ht, hrel⟩
-  · intro π visible k b₀ b f ts inner hr hlive
-    obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_crl_target hwf hloan hborrow hcut hwrite
-      hwCut hbindings hlocalCut hlocalRoot hr
-    exact ⟨π', visible, b, ts, inner', ht, hrel⟩
-  · intro π k Q a₀ initial b t hr
+  · intro π k a₀ initial b t hr
     obtain ⟨π₀, hs⟩ := cyclicActivation_sharedBorrow_origin hloan hcut hwrite hr
     exact ⟨π₀, b, t, hs⟩
   · exact hwf
-  · intro π π' k Q a₀ initial a a' t t' hs ht
+  · intro π π' k a₀ initial a a' t t' hs ht
     exact hnosb hs
 
 end Nested

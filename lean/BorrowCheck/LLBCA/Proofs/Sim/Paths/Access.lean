@@ -184,7 +184,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               obtain ⟨pos, projs⟩ := pre
               exact hread.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hnc)
-            hwf.2.2.1 hal.2.2.2
+            (by simpa using hwf.2.2.1) hal.2.2.2
             (hlocal.read_without_cycle (.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)) hto_cur
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup,
           .derefMutBorrow rfl rfl hrd⟩
@@ -266,7 +266,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         cases ht
         obtain ⟨v', hpe, hto', hup, hrd⟩ := ih hk current (pre ++ [PathElem.loan])
           (hread.append (.resLoan rfl rfl (.base rfl rfl)))
-          (by simpa using hnc) hwf.2.2.2.1 hal.2.2.2.2.1
+          (by simpa using hnc) (by simpa using hwf.2.2.2.1) hal.2.2.2.2.1
           (hlocal.read_without_cycle (.resLoan rfl rfl (.base rfl rfl)) (by simp)) rfl
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup, .resLoan rfl rfl hrd⟩
         simpa [List.append_assoc] using

@@ -207,7 +207,7 @@ theorem Value.SharedTransform.var {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -253,7 +253,7 @@ theorem Value.SharedTransform.box {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -393,7 +393,7 @@ theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -531,7 +531,7 @@ theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
     | enterSharedLoan hsource hk hinner => cases hsource
@@ -654,7 +654,7 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -789,7 +789,7 @@ theorem Value.SharedTransform.deadShrBorrow {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterSharedLoan hsource hk hinner => cases hsource
@@ -918,7 +918,7 @@ theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1043,7 +1043,7 @@ theorem Value.SharedTransform.bot {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1188,7 +1188,7 @@ theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
           .derefMutBorrowDerefCapa rfl rfl rfl hle hinner',
           hpres⟩
     | derefBox hsource hP hinner => cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1329,7 +1329,7 @@ theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1529,7 +1529,7 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
   | derefMutBorrow hsource hP hallow hinner => cases hsource
   | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
       cases hsource
-  | derefShrBorrow hsource hloan hPk hallow hinner =>
+  | derefShrBorrow hsource hloan hallow hinner =>
       cases hsource
   | enterDeadMutBorrow hsource hallow hinner => cases hsource
   | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1745,7 +1745,7 @@ private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
   | derefMutBorrow hsource hP hallow hinner => cases hsource
   | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
       cases hsource
-  | derefShrBorrow hsource hloan hPk hallow hinner =>
+  | derefShrBorrow hsource hloan hallow hinner =>
       cases hsource
   | enterDeadMutBorrow hsource hallow hinner => cases hsource
   | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -1908,7 +1908,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -2089,7 +2089,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource

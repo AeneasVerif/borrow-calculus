@@ -210,6 +210,89 @@ theorem LftLe.eq_of_no_outgoing {Γ : LftCtx} {α : Lifetime}
       cases ha
       exact (hdead.not_live hlive).elim
 
+/-! ### `filter_{Γ,μ}(Α)` -/
+
+theorem LftSet.mem_filterLe {Γ : LftCtx} {μ β : Option Lifetime} {Α : LftSet} :
+    β ∈ LftSet.filterLe Γ μ Α ↔
+      LftLiveNonempty Γ β ∧ LftLe Γ β μ ∧ ∃ γ ∈ Α, LftLe Γ β γ := by
+  unfold LftSet.filterLe
+  cases β with
+  | none =>
+      cases μ with
+      | none => simp [LftLiveNonempty]
+      | some μ => simp [LftLiveNonempty]
+  | some β =>
+      cases μ with
+      | none =>
+          simp only [Finset.notMem_empty, false_iff, not_and]
+          intro hlive hle
+          exact (LftLe.not_le_none hlive hle).elim
+      | some μ =>
+          simp only [Finset.mem_image, Finset.mem_filter, Option.some.injEq,
+            exists_eq_right, LftLiveNonempty, LftLive]
+          constructor
+          · rintro ⟨hl, hle, δ, hδ, hβδ⟩
+            exact ⟨hl, hle, some δ, hδ, hβδ⟩
+          · rintro ⟨hl, hle, γ, hγ, hβγ⟩
+            obtain ⟨δ, rfl, _⟩ := hβγ.live_right β rfl hl
+            exact ⟨hl, hle, δ, hγ, hβγ⟩
+
+@[simp] theorem LftSet.filterLe_empty {Γ : LftCtx} {μ : Option Lifetime} :
+    LftSet.filterLe Γ μ ∅ = ∅ := by
+  ext β
+  simp [LftSet.mem_filterLe]
+
+/-- Every member of the filter is below `μ`. -/
+theorem LftSet.le_of_mem_filterLe {Γ : LftCtx} {μ β : Option Lifetime} {Α : LftSet}
+    (h : β ∈ LftSet.filterLe Γ μ Α) : LftLe Γ β μ :=
+  (LftSet.mem_filterLe.mp h).2.1
+
+/-- Below a dead lifetime, every member of the filter is dead. -/
+theorem LftSet.dead_of_mem_filterLe {Γ : LftCtx} {μ β : Option Lifetime} {Α : LftSet}
+    (hd : LftDead Γ μ) (h : β ∈ LftSet.filterLe Γ μ Α) : LftDead Γ β :=
+  hd.leDead (LftSet.le_of_mem_filterLe h)
+
+/-- The filter is monotone in `Α`. -/
+theorem LftSet.filterLe_mono {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : LftSet}
+    (h : Α ⊆ Α') : LftSet.filterLe Γ μ Α ⊆ LftSet.filterLe Γ μ Α' := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
+  exact LftSet.mem_filterLe.mpr ⟨hv, hle, γ, h hγ, hβγ⟩
+
+/-- Retargeting `Α` (every member kept or dead) retargets the filter. -/
+theorem LftSet.filterLe_change {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : LftSet}
+    (h : ∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ β) :
+    ∀ β ∈ LftSet.filterLe Γ μ Α, β ∈ LftSet.filterLe Γ μ Α' ∨ LftDead Γ β := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
+  rcases h γ hγ with hmem | hdead
+  · exact Or.inl (LftSet.mem_filterLe.mpr ⟨hv, hle, γ, hmem, hβγ⟩)
+  · exact Or.inr (hdead.leDead hβγ)
+
+/-- Relaxing `Α` upwards relaxes the filter: the members are kept. -/
+theorem LftSet.filterLe_relax {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : LftSet}
+    (h : ∀ β ∈ Α, ∃ β' ∈ Α', LftLe Γ β β') :
+    ∀ β ∈ LftSet.filterLe Γ μ Α, ∃ β' ∈ LftSet.filterLe Γ μ Α', LftLe Γ β β' := by
+  intro β hβ
+  obtain ⟨hv, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
+  obtain ⟨γ', hγ', hγγ'⟩ := h γ hγ
+  exact ⟨β, LftSet.mem_filterLe.mpr ⟨hv, hle, γ', hγ', .trans hβγ hγγ'⟩, .refl rfl⟩
+
+/-- A lifetime map preserving outlives maps the filter into the filter of the
+    image, up to lifetimes that are not valid in the target context. -/
+theorem LftSet.filterLe_image {Γ Γ' : LftCtx} {f : Option Lifetime → Option Lifetime}
+    (hf : ∀ {α β : Option Lifetime}, LftLe Γ α β → LftLe Γ' (f α) (f β))
+    {μ : Option Lifetime} {Α : LftSet} :
+    ∀ β ∈ (LftSet.filterLe Γ μ Α).image f,
+      β ∈ LftSet.filterLe Γ' (f μ) (Α.image f) ∨ LftDead Γ' β := by
+  intro β hβ
+  obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hβ
+  obtain ⟨_, hle, δ, hδ, hγδ⟩ := LftSet.mem_filterLe.mp hγ
+  by_cases hv : LftLiveNonempty Γ' (f γ)
+  · exact Or.inl (LftSet.mem_filterLe.mpr ⟨hv, hf hle, f δ,
+      Finset.mem_image_of_mem _ hδ, hf hγδ⟩)
+  · exact Or.inr (LftDead.iff_not_liveNonempty.mpr hv)
+
 end BorrowCheck.BC
 
 end

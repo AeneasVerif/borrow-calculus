@@ -480,12 +480,12 @@ theorem Env.dissolve_shrBorrowOrigin
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
-    {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₂ π
-      (.shrBorrow ℓ P γ₀ τ₀ γ τ)) :
+      (.shrBorrow ℓ γ₀ τ₀ γ τ)) :
     ∃ π₀ δ σ,
-      EnvRead Ω π₀ (.shrBorrow ℓ P γ₀ τ₀ δ σ) ∧
+      EnvRead Ω π₀ (.shrBorrow ℓ γ₀ τ₀ δ σ) ∧
       BC.LftLe Γ γ δ ∧
       BC.SharedSubtype D Δ.toBC Γ σ τ ∧
       Env.Dissolved π_b π_l π₀ π := by
@@ -1945,7 +1945,7 @@ theorem Env.dissolve_noHardShrBorrow
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω₂.NoHardShrBorrow Γ' := by
-  intro π ℓ P γ₀ σ₀ γ σ hread
+  intro π ℓ γ₀ σ₀ γ σ hread
   obtain ⟨π₀, δ, θ, hsource, _, _, _⟩ :=
     Env.dissolve_shrBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread
   exact hnosb hsource

@@ -705,7 +705,7 @@ theorem PlaceEval.constructor_observation_forward
   | cyclicResBorrow hv hQ hk hl hp ih =>
       cases hP
       cases hQ
-  | derefShrBorrow hv hl hQ hk hp ih => cases hP
+  | derefShrBorrow hv hl hk hp ih => cases hP
   | enterDeadMutBorrow hv hk hp ih =>
       cases hv
       exact ih hP (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl)))

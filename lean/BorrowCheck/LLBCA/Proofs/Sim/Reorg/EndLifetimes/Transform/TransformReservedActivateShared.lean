@@ -339,10 +339,10 @@ private theorem activation_crl_target
 
 include hloan hlinks hwLoan hwBorrow in
 private theorem activation_sharedBorrow_origin
-    {π : Path} {k : LoanId} {Q : Projs} {a₀ : Lifetime}
+    {π : Path} {k : LoanId} {a₀ : Lifetime}
     {initial t : BC.Value} {b : Option Lifetime}
-    (hr : EnvRead Ω₂ π (.shrBorrow k Q a₀ initial b t)) :
-    ∃ π₀ a t₀, EnvRead Ω π₀ (.shrBorrow k Q a₀ initial a t₀) := by
+    (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial b t)) :
+    ∃ π₀ a t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial a t₀) := by
   rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨P, hπ, hs⟩ |
     ⟨P, hπ, hn, old, hs, hw⟩
   · rcases hwLoan.read_cases hs with ⟨hd, ho⟩ | ⟨P, hπ, ho⟩ |
@@ -360,7 +360,7 @@ private theorem activation_sharedBorrow_origin
       | bot hv | fieldTuple hv | fieldAdt hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · have hinner : ∃ R, Read (.mutBorrow ℓ β₀ β_b f_b returned) R
-        (.shrBorrow k Q a₀ initial b t) := by
+        (.shrBorrow k a₀ initial b t) := by
       cases res_b with
       | false => exact ⟨P, hs⟩
       | true =>
@@ -381,21 +381,16 @@ private theorem activation_sharedBorrow_origin
 
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
-    ∀ {π_b' k Q a₀ initial b t},
-      EnvRead Ω₂ π_b' (.shrBorrow k Q a₀ initial b t) →
-      ∃ π_l' π' visible β loan value,
+    ∀ {π_b' k a₀ initial b t},
+      EnvRead Ω₂ π_b' (.shrBorrow k a₀ initial b t) →
+      ∃ π_l' visible β loan,
         EnvRead Ω₂ π_l' (.shrLoan visible k β loan) ∧ BC.LftLe Γ (some a₀) β ∧
-        PlaceEval Γ Ω₂ (π_l' ++ [PathElem.loan]) loan Q (.deref a₀) value π' ∧
-        SharedSubtypeVT D Δ Γ value initial := by
+        SharedSubtypeVT D Δ Γ loan initial := by
   apply Env.sbToSl_of_live_targets
     (activation_sharedLoan_target hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
       hbindings₁ hbindings₂ hlocalLoan hlocalBorrow)
-    (activation_cmb_target hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
-      hbindings₁ hbindings₂ hlocalLoan hlocalBorrow)
-    (fun hr _ => activation_crl_target hwf hloan hborrow hdisj hlinks hwLoan hwBorrow
-      hbindings₁ hbindings₂ hlocalLoan hlocalBorrow hr)
     (activation_sharedBorrow_origin hloan hlinks hwLoan hwBorrow) hwf
-  intro π π' k Q a₀ initial a a' t t' hs ht
+  intro π π' k a₀ initial a a' t t' hs ht
   exact hnosb hs
 
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ in
@@ -403,8 +398,10 @@ theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
-    (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p_b :: ts_b) returned)
-    (hwReturned : returned.WellFormed D Δ Γ ∅ true)
+    (hseq : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
+      Ω.loanSet current (p_b :: ts_b) returned)
+    (hwReturned : returned.WellFormed D Δ Γ
+      (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b)) true)
     (hto : returned.toBC = latestFuture p_b ts_b)
     (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω₂ true := by
   have hD := hwf.declsWf
@@ -435,10 +432,11 @@ theorem Env.activateReserved_wellFormed
   have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ returned t := by
     intro t hm
-    have ht := BC.Subtype.trans hcurrent (hwB.2.2.2.2.1.mem_subtype hm)
+    have ht := BC.Subtype.trans (BC.Subtype.of_empty_alpha hcurrent)
+      (hwB.2.2.2.2.1.mem_subtype hm)
     have hv := SharedSubtypeVT.trans hD hwCurrent (hwCurrent.shared_toBC hD)
       (ht.toShared hD hwCurrent.toBC)
-    exact hseq.subtypeSteps.sharedSubtype hD ⟨∅, hwCurrent⟩ hv
+    exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' b t f'}, BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →
       t ∈ p_b :: ts_b → BC.Compat D f_b f' →
       SharedSubtypeVT D Δ Γ' (.mutBorrow ℓ β₀ β_b f_b returned) (.mutBorrow b f' t) := by

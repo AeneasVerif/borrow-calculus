@@ -17,6 +17,18 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Forgettable D Δ Γ Α inside w :=
   transportForgettableBackward hD hw₁ he (hf.toBC hw₀)
 
+/-- `forget_image` at `inside = true`, where the index is inert, so the two
+    values may be well formed at arbitrary indices. -/
+private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
+    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
+    (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁)
+    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
+    Forgettable D Δ Γ Α true w :=
+  (transportForgettableBackward hD hw₁ he
+    (((hf.change_alpha (Α' := Α₀) (fun _ _ => Or.inl rfl)).toBC hw₀).change_alpha
+      (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
+
 mutual
 /-- Remove only strict-mode hidden empty shared wrappers. Bodies whose model
     WF is intrinsically permissive, and fixed CRL bodies, remain untouched. -/
@@ -246,9 +258,9 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hhidden : res = false → BC.LftDead Γ α ∧
               HasType D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
-            obtain ⟨hd, ht, hf⟩ := hw.2.2.2.2.2.2.2.1 hv
+            obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
-              forget_image hD hw.2.2.2.1 hc c.strictView_toBC hf⟩
+              forget_image_inside hD hw.2.2.2.1 hc c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1

@@ -72,7 +72,8 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       hhardNoShr, hnoHard⟩ :=
     hreorgInvBatch.runHard_checked hbatchNoShr
   have hpayloadHard : ∀ {π name payload}, EnvRead Ω_h π (.var name payload) → payload.ClosedCycles :=
-    (hhardSteps.var_payload_property hpayloadBatch hpayloadBatch).1
+    (hhardSteps.var_payload_property hpayloadBatch hpayloadBatch
+      Value.ClosedCycles.hiddenShrLoanEnd).1
   obtain ⟨Ω_e, hsimpleSteps, -,
       hnoHardEnd, -⟩ :=
     Env.simpleEndRun hreorgInvHard.allValid hnoHard
@@ -80,7 +81,8 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   have hpayloadEnd : ∀ {π name payload}, EnvRead Ω_e π (.var name payload) → payload.ClosedCycles :=
-    ((hsimpleSteps.checked hreorgInvHard hhardNoShr).var_payload_property hpayloadHard hpayloadHard).1
+    ((hsimpleSteps.checked hreorgInvHard hhardNoShr).var_payload_property hpayloadHard hpayloadHard
+      Value.ClosedCycles.hiddenShrLoanEnd).1
   /- **Phase 3a** — dissolve every broken cycle. -/
   obtain ⟨Ω_c, hdissolve, hreorgInvCyc,
       hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=

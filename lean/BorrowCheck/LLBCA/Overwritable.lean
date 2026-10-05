@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 @[typst "llbcNoSharedBorrow" [true, true] false]
 def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
-  ∀ π P α₀ τ₀ α τ, ¬ EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ)
+  ∀ π α₀ τ₀ α τ, ¬ EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)
 
 /-- Structural overwritability follows retained values but stops at concrete
     borrow and box boundaries. It does not inspect lifetimes or stored type views. -/
@@ -30,9 +30,9 @@ inductive Overwritable : Env → Value → Prop where
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p v₀ → Overwritable Ω v
-  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ → Overwritable Ω v
+      v = .shrBorrow ℓ α₀ τ₀ α τ → Overwritable Ω v
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId}
       {α : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ α τ_p τ_c v₀ → Overwritable Ω v

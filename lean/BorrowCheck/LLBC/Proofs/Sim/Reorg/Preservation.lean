@@ -33,7 +33,7 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
       p.WellFormed D δ ∧ c.WellFormed D δ ∧ f.WellFormed D δ ∧ v.AnnotationsWf D δ
   | .cyclicResLoan _ _ _ _ f ts v =>
       f.WellFormed D δ ∧ (∀ t ∈ ts, t.WellFormed D δ) ∧ v.AnnotationsWf D δ
-  | .shrBorrow _ _ _ τ₀ _ τ => τ₀.WellFormed D δ ∧ τ.WellFormed D δ
+  | .shrBorrow _ _ τ₀ _ τ => τ₀.WellFormed D δ ∧ τ.WellFormed D δ
   | .deadShrBorrow _ τ ov | .bot ov τ =>
       τ.WellFormed D δ ∧ ∀ v, ov = some v → v.AnnotationsWf D δ
   | .adt _ _ _ _ ts vs =>
@@ -114,7 +114,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | shrLoan vis ℓ α v =>
       simp only [Value.AnnotationsWf]
       exact h.2.annotationsWf
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.AnnotationsWf]
       exact ⟨h.2.2.1, h.2.2.2⟩
   | deadShrBorrow α τ ov =>
@@ -213,7 +213,7 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.WeakWellFormed] at h
       simp only [Value.AnnotationsWf]
       exact Value.WeakWellFormed.annotationsWf h
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.AnnotationsWf]
       exact h.2
   | deadShrBorrow α τ ov =>
@@ -658,7 +658,7 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hl : w.layout D = w'.layout D)
     (hbc : ∀ {P u}, Read v' P u → u.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
-    (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
+    (hcopy : ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
       v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f) : MemoryFacts D Δ v' := by
@@ -678,7 +678,7 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D) (hw : v'.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
-    (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
+    (hcopy : ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
     (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
@@ -712,7 +712,7 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D) (hw : v'.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
-    (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
+    (hcopy : ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
     (hweak : v.WeakWellFormed D Δ := by assumption)
@@ -732,7 +732,7 @@ theorem Value.MemoryWf.deadMutBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     · simpa only [Value.toBC] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
-    · intro ℓ P α₀ τ₀ α τ he
+    · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
       exact ⟨hparts.2.1, hparts.2.2, fun v he => by cases he⟩
@@ -749,7 +749,7 @@ theorem Value.MemoryWf.deadShrBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     · simpa only [Value.toBC, BC.Value.WellFormed] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
-    · intro ℓ P α₀ τ₀ α τ he
+    · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
       exact ⟨hw, fun v he => by cases he⟩
@@ -768,7 +768,7 @@ theorem Value.MemoryWf.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     · simpa only [Value.toBC] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
-    · intro ℓ P α₀ τ₀ α τ he
+    · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
       exact ⟨hparts.2.1, hparts.2.2, hv.root.annotations⟩
@@ -787,7 +787,7 @@ theorem Value.MemoryWf.fakeMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     · simpa only [Value.toBC, BC.Value.WellFormed] using hv.root.layout.bcWf
     · simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
       exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
-    · intro ℓ P α₀ τ₀ α τ he
+    · intro ℓ α₀ τ₀ α τ he
       cases he
     · simpa only [Value.AnnotationsWf] using hv.root.annotations
     · intro T tag cons αs ts vs he

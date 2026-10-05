@@ -92,9 +92,8 @@ theorem Value.LayoutEquivalent.subtype {D : DeclCtx} {v w : Value}
       intro Δ Γ Α hw hw'
       simp only [Value.WellFormed] at hw hw'
       have hp' := ihp Δ Γ ∅ hw.2.1 hw'.2.1
-      have hc' := ihc Δ Γ ∅ hw.2.2 hw'.2.2
-      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2 hc'.1,
-        .mutBorrow rfl rfl (.refl rfl) hp'.1 hc'.2⟩
+      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2 (ihc Δ Γ _ hw.2.2 hw'.2.2).1,
+        .mutBorrow rfl rfl (.refl rfl) hp'.1 (ihc Δ Γ _ hw.2.2 hw'.2.2).2⟩
   | shrBorrow he₀ he₁ hv ih =>
       subst he₀; subst he₁
       intro Δ Γ Α hw hw'
@@ -118,23 +117,21 @@ theorem Value.LayoutEquivalent.subtype {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hw hw'
       simp only [Value.WellFormed] at hw hw'
-      have hp' := ihp Δ Γ ∅ hw.2.1 hw'.2.1
       have hf' := ihf Δ Γ ∅ hw.2.2 hw'.2.2
       exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          hp'.1 hf'.2,
+          (ihp Δ Γ _ hw.2.1 hw'.2.1).1 hf'.2,
         .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          hp'.2 hf'.1⟩
+          (ihp Δ Γ _ hw.2.1 hw'.2.1).2 hf'.1⟩
   | resLoan he₀ he₁ hp hc hf ihp ihc ihf =>
       subst he₀; subst he₁
       intro Δ Γ Α hw hw'
       simp only [Value.WellFormed] at hw hw'
       have hp' := ihp Δ Γ ∅ hw.2.2.1 hw'.2.2.1
-      have hc' := ihc Δ Γ ∅ hw.2.2.2.1 hw'.2.2.2.1
       have hf' := ihf Δ Γ Α hw.2.2.2.2 hw'.2.2.2.2
       exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.2 hc'.1 hf'.1,
+          hp'.2 (ihc Δ Γ _ hw.2.2.2.1 hw'.2.2.2.1).1 hf'.1,
         .resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.1 hc'.2 hf'.2⟩
+          hp'.1 (ihc Δ Γ _ hw.2.2.2.1 hw'.2.2.2.1).2 hf'.2⟩
   | box he₀ he₁ hv ih =>
       subst he₀; subst he₁
       intro Δ Γ Α hw hw'

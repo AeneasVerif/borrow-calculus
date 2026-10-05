@@ -256,13 +256,13 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrowDerefCapa rfl rfl rfl hle he, ho⟩
-  | derefShrBorrow hv hl hp hk hr ih =>
+  | derefShrBorrow hv hl hk hr ih =>
       subst_vars
       obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
       obtain ⟨c, rfl, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .derefShrBorrow rfl hl' rfl hk he, ho⟩
+      exact ⟨out', .derefShrBorrow rfl hl' hk he, ho⟩
   | enterDeadMutBorrow hv hk hr ih =>
       subst_vars
       obtain ⟨opt, rfl, hc⟩ := hrel.invert

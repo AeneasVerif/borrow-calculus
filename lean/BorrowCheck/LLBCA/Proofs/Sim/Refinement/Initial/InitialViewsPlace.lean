@@ -26,8 +26,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ d, w = .fakeMutLoan α d ∧ InitialViews D Δ Γ c d
     | .shrLoan vis ℓ α c =>
         ∃ d, w = .shrLoan vis ℓ α d ∧ InitialViews D Δ Γ c d
-    | .shrBorrow ℓ P α₀ τ₀ α τ =>
-        ∃ σ₀, w = .shrBorrow ℓ P α₀ σ₀ α τ ∧
+    | .shrBorrow ℓ α₀ τ₀ α τ =>
+        ∃ σ₀, w = .shrBorrow ℓ α₀ σ₀ α τ ∧
           BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
     | .deadShrBorrow α τ (some c) =>
         ∃ d, w = .deadShrBorrow α τ (some d) ∧ InitialViews D Δ Γ c d
@@ -70,7 +70,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨_, rfl, InitialViews.refl _⟩
       | tuple cs | adt T n cons αs τs cs =>
           exact ⟨_, rfl, InitialViewsList.refl _⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
       | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
           cases c with
           | none => rfl
@@ -91,8 +91,8 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         ∃ c, v = .virtualMutLoan a₀ α c f ts ∧ InitialViews D Δ Γ c d
     | .fakeMutLoan α d => ∃ c, v = .fakeMutLoan α c ∧ InitialViews D Δ Γ c d
     | .shrLoan vis ℓ α d => ∃ c, v = .shrLoan vis ℓ α c ∧ InitialViews D Δ Γ c d
-    | .shrBorrow ℓ P a₀ p α t =>
-        ∃ p₀, v = .shrBorrow ℓ P a₀ p₀ α t ∧ BC.SharedSubtype D Δ.toBC Γ p p₀
+    | .shrBorrow ℓ a₀ p α t =>
+        ∃ p₀, v = .shrBorrow ℓ a₀ p₀ α t ∧ BC.SharedSubtype D Δ.toBC Γ p p₀
     | .deadShrBorrow α t (some d) =>
         ∃ c, v = .deadShrBorrow α t (some c) ∧ InitialViews D Δ Γ c d
     | .adt T n cons αs ts ds =>
@@ -129,7 +129,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | ifThenElse s b c τ =>
           exact ⟨_, rfl, InitialViews.refl c⟩
       | tuple cs | adt T n cons αs ts cs => exact ⟨_, rfl, InitialViewsList.refl cs⟩
-      | shrBorrow ℓ P a₀ p α t => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ a₀ p α t => exact ⟨_, rfl, .refl rfl⟩
       | deadMutBorrow α p t c | deadShrBorrow α t c | bot c t =>
           cases c with
           | none => rfl
@@ -205,13 +205,13 @@ theorem Env.InitialViews.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrowDerefCapa rfl rfl rfl hle he, ho⟩
-  | derefShrBorrow hv hl hp hk hr ih =>
+  | derefShrBorrow hv hl hk hr ih =>
       subst_vars
       obtain ⟨σ₀, rfl, hs⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
       obtain ⟨c, rfl, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .derefShrBorrow rfl hl' rfl hk he, ho⟩
+      exact ⟨out', .derefShrBorrow rfl hl' hk he, ho⟩
   | enterDeadMutBorrow hv hk hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert

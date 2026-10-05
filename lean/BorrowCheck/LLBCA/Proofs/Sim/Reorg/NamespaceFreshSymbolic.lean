@@ -205,14 +205,10 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hn : v ≠ .lit (some (t, true)) lv := by intro he; subst v; cases hi
     have hn' : v' ≠ .lit (some (t, true)) lv := by intro he; subst v'; cases hi'
     exact hwf.borrowUnique (back hn hr) (back hn' hr') hi hi'
-  · intro π ℓ P α₀ τ₀ α τ hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hr', hle, hp, hsub⟩ :=
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ :=
       hwf.sbToSl (back (by simp) hr)
-    refine ⟨π_l, π', vis, β, v_l, v', forward (by simp) hr', hle, ?_, hsub⟩
-    exact hp.mapEnv id (fun _ _ => rfl)
-      (fun h => forward (by simp) h)
-      (fun h => forward (by simp) h)
-      (fun h => forward (by simp) h)
+    exact ⟨π_l, vis, β, v_l, forward (by simp) hr', hle, hsub⟩
   · intro π π' s lit lit' vis vis' hr hr'
     rcases head_symbol_origin hr with ⟨rfl, rfl⟩ | ho
     · rcases head_symbol_origin hr' with ⟨he, he'⟩ | ho'
@@ -647,14 +643,10 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨v₀, hr₀, hi₀⟩ := backBorrow hr hi
     obtain ⟨v₁, hr₁, hi₁⟩ := backBorrow hr' hi'
     exact hwf.borrowUnique hr₀ hr₁ hi₀ hi₁
-  · intro π ℓ P α₀ τ₀ α τ hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hr', hle, hp, hsub⟩ :=
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π_l, vis, β, v_l, hr', hle, hsub⟩ :=
       hwf.sbToSl (back (by simp) (by simp) hr)
-    refine ⟨π_l, π', vis, β, v_l, v', forward (by simp) (by simp) hr', hle, ?_, hsub⟩
-    exact hp.mapEnv id (fun _ _ => rfl)
-      (fun h => forward (by simp) (by simp) h)
-      (fun h => forward (by simp) (by simp) h)
-      (fun h => forward (by simp) (by simp) h)
+    exact ⟨π_l, vis, β, v_l, forward (by simp) (by simp) hr', hle, hsub⟩
   · intro π π' s lit lit' vis vis' hr hr'
     rcases symbolOrigin hr with ⟨rfl, rfl⟩ | ho
     · rcases symbolOrigin hr' with ⟨he, he'⟩ | ho'
@@ -1235,7 +1227,7 @@ private theorem namespaceRegression_invariant :
       · cases hi
       · cases hi
       · cases hi
-    · intro π ℓ P a₀ τ₀ a τ hr
+    · intro π ℓ a₀ τ₀ a τ hr
       simpa [Value.loans] using noLoans hr
     · intro π π' s lv lv' vis vis' hr hr'
       rw [noSymbolicConflict hr, noSymbolicConflict hr']
@@ -1254,7 +1246,8 @@ private theorem namespaceRegression_invariant :
     subst v
     exact .lit rfl
   · simp [Env.OuterFramesFrozen, namespaceRegressionEnv, Env.outFrames,
-      Env.bindings, Value.FrozenLifetimes, Value.AllValidLifetimes]
+      Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
+      Value.AllValidLifetimes]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl

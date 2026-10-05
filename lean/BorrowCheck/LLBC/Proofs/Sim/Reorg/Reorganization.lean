@@ -59,7 +59,7 @@ theorem target_read_correct {v u : LLBC.Value} {P : LLBC.PathElems}
           | loan => simp [targetRead] at h
           | deref => simp [targetRead] at h
           | field i => simp [targetRead] at h
-      | shrBorrow ℓ Q τ => simp [targetRead] at h
+      | shrBorrow ℓ τ => simp [targetRead] at h
       | tuple vs =>
           cases e with
           | deref => simp [targetRead] at h
@@ -359,7 +359,7 @@ private theorem cml_from_ml_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
   · simpa only [Value.AnnotationsWf] using hm.root.annotations
   · intro T tag cons αs ts vs he
     cases he
-  · intro k P α₀ τ₀ α τ he
+  · intro k α₀ τ₀ α τ he
     cases he
   · intro e u he
     simp [Value.childAt] at he
@@ -388,7 +388,7 @@ private theorem cml_drop_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
   · simpa only [Value.AnnotationsWf] using hm.root.annotations
   · intro T tag cons αs ts vs he
     cases he
-  · intro k P α₀ τ₀ α τ he
+  · intro k α₀ τ₀ α τ he
     cases he
   · intro e u he
     simp [Value.childAt] at he
@@ -558,7 +558,8 @@ private theorem reserved_disjoint_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hπl : Ω.pathToLLBC π_l = some π_l_l) (hπb : Ω.pathToLLBC π_b = some π_b_l)
     (hmc : current.MemoryWf D Δ) (hwc : current.WeakWellFormed D Δ)
     (hrc : ToLLBC D Δ current wc)
-    (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts) returned)
+    {Αs : BC.LftSet}
+    (hseq : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p :: ts) returned)
     (hwl : EnvWrite Ω π_l newLoan Ω₁) (hwb : EnvWrite Ω₁ π_b newBorrow Ω')
     (hrl : ToLLBC D Δ newLoan (.mutLoan ℓ τ_l))
     (hrb : ∀ {wr}, ToLLBC D Δ returned wr → ToLLBC D Δ newBorrow (.mutBorrow ℓ wr))
@@ -648,9 +649,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw ?_, htargetMemory⟩
       intro w he
       exact .activatedResLoan rfl (ToLLBC.cases_iff.mp he)
-  | resBorrowActivate hl hb hd hdisj hseq hbareEq hbEq hβEq hVisEq hlEq hfutureEq hwEq hwl hwb =>
-      rename_i π_l π_b res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
-        current returned bare vb loan viewed wrapped Ω₁
+  | resBorrowActivate hl hb hd hdisj hsrc houter hseq hbareEq hbEq hβEq hVisEq hlEq hfutureEq
+      hwEq hwl hwb =>
+      rename_i π_l π_b π_src res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l
+        ts_b current returned bare vb loan viewed wrapped v_src Ω₁ P_src Α_b
       subst hbareEq; subst hbEq; subst hβEq; subst hVisEq; subst hlEq; subst hfutureEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
@@ -674,8 +676,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | true => exact .activatedResBorrow rfl (.mutBorrow rfl h rfl)) hown
         (fun hwl hwb => .resBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
-  | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
-      rename_i π_l π_b vis ℓ β₀ β β_b f b p ts ps current returned Ω₁
+  | cyclicResBorrow hl hb hdisj hsrc houter hseq hwl hwb =>
+      rename_i π_l π_b π_src vis ℓ β₀ β β_b f b p ts ps current returned v_src Ω₁ P_src Α_b
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
@@ -810,11 +812,11 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨τ_w, rfl, hAnn⟩ := hv
       exact .shrBorrow rfl hAnn rfl
   | shrBorrowKill hr hd hw =>
-      rename_i π ℓ P α₀ τ₀ α τ
+      rename_i π ℓ α₀ τ₀ α τ
       have hmem := hm.read hr
       have ha := hmem.root.annotations
       simp only [Value.AnnotationsWf] at ha
-      have hshape : (Value.shrBorrow ℓ P α₀ τ₀ α τ).toBC.shape =
+      have hshape : (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.shape =
           (Value.deadShrBorrow none τ none).toBC.shape := by simp [Value.toBC, BC.Value.shape]
       apply value_write_transfer hm hEnv hr hw hshape
       intro w hv

@@ -161,7 +161,7 @@ theorem Forgettable.overwritable_of_wellFormed
             have hreadEmpty : EnvRead Ω π (.shrLoan vis ℓ none v_inner) := by
               simpa only [hβ] using hr
             have hno : Ω.NoSharedBorrowFor ℓ := by
-              intro π_b P α₀ τ₀ α τ hb
+              intro π_b α₀ τ₀ α τ hb
               exact hEnv.no_sharedBorrow_for_emptyLoan hreadEmpty hb
             have hwi : v_inner.WellFormed D Δ Γ ∅ true := by
               refine hwf.2.to_empty_alpha (fun γ hγ => ?_)

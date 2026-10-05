@@ -1628,13 +1628,13 @@ private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed)
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : Path} {ℓ : LoanId} {P : Projs}
+    {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
     (hread : EnvRead Ω' π
-      (.shrBorrow ℓ P α₀ τ₀ β τ')) :
+      (.shrBorrow ℓ α₀ τ₀ β τ')) :
     ∃ (π₀ : Path) (α : Option Lifetime) (τ : BC.Value),
-      EnvRead Ω π₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
+      EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
@@ -1895,11 +1895,10 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         .derefMutBorrowDerefCapa rfl hP hk hle hpe',
         hsteps⟩
   | @derefShrBorrow π π_out π_inner v v_l out
-      ℓ P_b α₀ τ₀ α β τ visL P' P_k capa
-      hv hloan hPk hallow hinner ih =>
+      ℓ α₀ τ₀ α β τ visL P' capa
+      hv hloan hallow hinner ih =>
       subst hv
-      obtain ⟨π_l₀, π_a₀, vis₀, β₀, v_l₀, v_a₀,
-          hloan₀, hα₀β₀, hprefix₀, hrel₀⟩ :=
+      obtain ⟨π_l₀, vis₀, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
         hwf.sbToSl hroot
       have hloan₀' : EnvRead Ω π_l₀
           (.shrLoan vis₀ ℓ β₀ v_l₀) := by
@@ -1931,7 +1930,7 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         hloanSteps.placeEval_sameEnv hmid hcap
           (π_l' ++ [PathElem.loan])
       exact ⟨out', π',
-        .derefShrBorrow rfl hloan' hPk hallow hout,
+        .derefShrBorrow rfl hloan' hallow hout,
         .trans hsteps₀ hsteps₁⟩
   | enterDeadMutBorrow hv hallow hinner ih =>
       subst hv
@@ -2042,19 +2041,17 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings) :
-    ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
+    ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
       EnvRead Ω' π_b'
-        (.shrBorrow ℓ P α₀ τ₀ α' τ') →
-      ∃ (π_l' π_a' : Path) (vis' : Bool) (β' : Option Lifetime)
-        (v_l' v_a' : Value),
+        (.shrBorrow ℓ α₀ τ₀ α' τ') →
+      ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime)
+        (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe Γ (some α₀) β' ∧
-        PlaceEval Γ Ω' (π_l' ++ [PathElem.loan])
-          v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT D Δ Γ v_a' τ₀ := by
-  intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
+        SharedSubtypeVT D Δ Γ v_l' τ₀ := by
+  intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
@@ -2063,8 +2060,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranchesBorrow, hα'α, hττ'⟩ :=
     BindingRetargets.envRead_sharedBorrow_origin hD (fun p hp => (hwf.bindingsWf p hp).to_allowDead)
       hpointwise hborrow'
-  obtain ⟨π_l, π_a, visL, β, v_l, v_a,
-      hloan, hα₀β, hpe, hshared⟩ :=
+  obtain ⟨π_l, visL, β, v_l, hloan, hα₀β, hshared⟩ :=
     hwf.sbToSl hborrow
   have hallBorrow := hwf.allLive_of_envRead hborrow
   have husable : UsableSharedLifetime Γ β :=
@@ -2075,28 +2071,12 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
       hloan husable
   have hrootLoan := hloan.append
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
-    hpe.retargetEnv hwf hbindings
-      hrootLoan (Or.inr ⟨α₀, rfl⟩)
-      (π_l' ++ [PathElem.loan])
-  obtain ⟨v_a', π_a', hpe', hsteps₁⟩ :=
-    hloanSteps.placeEval_sameEnv hmid
-      (Or.inr ⟨α₀, rfl⟩)
-      (π_l' ++ [PathElem.loan])
-  have hsteps : SubtypeSteps D Δ Γ v_a v_a' :=
-    .trans hsteps₀ hsteps₁
-  obtain ⟨ρ_a, hread_a⟩ :=
-    hpe.outputEnvRead hrootLoan
-  have hwf_a := hwf.wellTyped_of_envRead hread_a
+  have hwf_l := hwf.wellTyped_of_envRead hrootLoan
   /- Inherited blocker: unconditional shared-view preservation is admitted
-  because Symbolic-Elim may erase the required view. This dependency remains
-  in the full WF/simulation wrappers; physical symbol-agreement transport
-  below does not discharge it. -/
-  have hshared' : SharedSubtypeVT D Δ Γ v_a' τ₀ :=
-    hsteps.sharedSubtype hwf.declsWf hwf_a hshared
-  exact ⟨π_l', π_a', visL', γ, v_l', v_a',
-    hloan', .trans hα₀β hβγ,
-    hpe', hshared'⟩
+  because Symbolic-Elim may erase the required view. -/
+  have hshared' : SharedSubtypeVT D Δ Γ v_l' τ₀ :=
+    hloanSteps.sharedSubtype hwf.declsWf hwf_l hshared
+  exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, hshared'⟩
 
 private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}

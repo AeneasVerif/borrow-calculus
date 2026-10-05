@@ -37,7 +37,7 @@ def Value.toBC : Value → BC.Value
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan true _ α v => .shrLoan α v.toBC
   | .shrLoan false _ _ v => v.toBC
-  | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
+  | .shrBorrow _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .resBorrow true _ _ α τ_p τs _ β τ_f =>
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f

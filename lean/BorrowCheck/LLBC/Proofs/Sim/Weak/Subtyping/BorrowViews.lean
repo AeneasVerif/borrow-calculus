@@ -175,7 +175,7 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       exact ⟨.field i :: P, α₀, α, τ, w,
         .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr, ht⟩
   | lit tag l | mutLoan vis k α₀ α tf ts | cyclicMutLoan vis k α tf ts
-  | shrBorrow k P α₀ τ₀ α τ | resBorrow | cyclicResBorrow => simp [mutBorrowViews] at h
+  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow => simp [mutBorrowViews] at h
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -268,7 +268,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     | none => simp only [Value.mutBorrowViews]
     | some u => simp only [Value.mutBorrowViews]
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' hα hc
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadShrBorrow =>

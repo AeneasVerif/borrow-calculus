@@ -64,16 +64,16 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       simulation proof. -/
   | derefShrBorrow : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {P Q : Projs}
-      {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {α : Option Lifetime}
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       {τ₀ τ τ_n τ' τ'₀ τ_p : BC.Value} {Pi : BC.PathElems},
-      v = .shrBorrow ℓ P_b α₀ τ₀ α τ →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
       P = BC.Proj.deref :: Q →
       α ≠ none →
       BC.Access Γ τ Q .immut τ_p Pi →
       BC.Write τ Pi τ_n τ' →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ' →
-      v' = .shrBorrow ℓ P_b α₀ τ'₀ α τ' →
+      v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
       UpdateView D Δ Γ Α Λ v P τ_n v'
   /-- UpdateView-Deref-Box -/
   | derefBox : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}

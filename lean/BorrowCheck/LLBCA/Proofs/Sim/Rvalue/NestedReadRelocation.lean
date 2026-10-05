@@ -526,10 +526,10 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
   | derefMutBorrowDerefCapa hv hP hk hl hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
       exact ⟨ρ, .derefMutBorrowDerefCapa hv hP hk hl hr⟩
-  | derefShrBorrow hv hlookup hP hk hi ih =>
+  | derefShrBorrow hv hlookup hk hi ih =>
       obtain ⟨ρ_l, hl⟩ := hloan hlookup
       obtain ⟨ρ, hr⟩ := ih (ρ_l ++ [PathElem.loan])
-      exact ⟨ρ, .derefShrBorrow hv hl hP hk hr⟩
+      exact ⟨ρ, .derefShrBorrow hv hl hk hr⟩
   | enterDeadMutBorrow hv hk hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.bot])
       exact ⟨ρ, .enterDeadMutBorrow hv hk hr⟩

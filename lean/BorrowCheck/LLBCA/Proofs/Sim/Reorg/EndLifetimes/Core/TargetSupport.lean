@@ -32,7 +32,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .shrLoan _ _ α v =>
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
-  | .shrBorrow _ _ α₀ _ α _ => α₀ :: (if hard then [] else α.toList)
+  | .shrBorrow _ α₀ _ α _ => α₀ :: (if hard then [] else α.toList)
   | .deadShrBorrow α _ none => if hard then [] else α.toList
   | .deadShrBorrow α _ (some v) =>
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
@@ -78,7 +78,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ v.NoHardPendingIn Γ
   | .fakeMutLoan _ v => v.NoHardPendingIn Γ
   | .shrLoan _ _ _ v => v.NoHardPendingIn Γ
-  | .shrBorrow _ _ α₀ _ _ _ => BC.LftLive Γ α₀
+  | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
@@ -194,7 +194,7 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
             ih (sizeOf w) (by
               simp only [Value.shrLoan.sizeOf_spec] at hsize
               omega) w rfl
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp [Value.hardCount, Value.endingLifetimes]
       | deadShrBorrow α τ inner =>
           cases inner with
@@ -368,7 +368,7 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
             omega) w rfl
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
             hw.1, hw.2, or_imp, forall_and, optional_eq_all_live]
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
             optional_eq_all_live]
       | deadShrBorrow α τ inner =>
@@ -469,7 +469,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
           (if ¬ BC.LftLive Γ α then 1 else 0) + w.hardCountIn Γ
       | .fakeMutLoan _ w => w.hardCountIn Γ
       | .shrLoan _ _ _ w => w.hardCountIn Γ
-      | .shrBorrow _ _ α₀ _ _ _ => if ¬ BC.LftLive Γ α₀ then 1 else 0
+      | .shrBorrow _ α₀ _ _ _ => if ¬ BC.LftLive Γ α₀ then 1 else 0
       | .deadShrBorrow _ _ none => 0
       | .deadShrBorrow _ _ (some w) => w.hardCountIn Γ
       | .resLoan _ _ α₀ _ _ w _ β₀ _ _ _ =>
@@ -591,7 +591,7 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_shrBorrow :
-    (Value.shrBorrow ℓ P α₀ τ₀ α τ).hardCountIn Γ =
+    (Value.shrBorrow ℓ α₀ τ₀ α τ).hardCountIn Γ =
       if ¬ BC.LftLive Γ α₀ then 1 else 0 :=
   Value.hardCountIn_eq Γ _
 

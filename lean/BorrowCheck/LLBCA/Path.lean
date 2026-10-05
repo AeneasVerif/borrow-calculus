@@ -375,16 +375,15 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
-      continues from its value with the borrow's stored projections prepended. -/
+      continues from its value. -/
   | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value}
-      {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α β : Option Lifetime} {τ : BC.Value} {vis : Bool}
-      {P' P_k : Projs} {k : Capa},
-      v = .shrBorrow ℓ P_b α₀ τ₀ α τ →
+      {P' : Projs} {k : Capa},
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
       EnvRead Ω π' (.shrLoan vis ℓ β vl) →
-      P_k = P_b ++ P' →
       (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P_k k v' π'' →
+      PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P' k v' π'' →
       PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
   | enterDeadMutBorrow : ∀ {π π' : Path} {v v₀ v' : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -498,14 +497,15 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
       PlaceEval Γ Ω ⟨i, []⟩ v place.elems k v' π →
       Place Γ Ω place k v' π
 
-/-- **Outer shared loans**, `Ω, Α, π ⊢ v[P] ⇓ Α', π'`.
+/-- **Outer shared loans**, `Γ, Ω, Α, π ⊢ v[P] ⇓ Α', π'`.
 
     Walks from `v` at path `π` along the place projections `P`, accumulating the
     lifetimes of the *visible* shared loans it enters, and returns both that set
-    and the path it reached. It is the fragment of place evaluation that never
-    dereferences a borrow, so there is no rule for a mutable or a shared borrow:
-    entering either resets the accumulated set, so one simply starts a fresh walk
-    from the borrowed value instead.
+    and the path it reached. Dereferencing a mutable borrow, or entering a
+    reserved loan, filters the accumulated set with the initial lifetime, as in
+    `Subtype-MutableBorrow` and `Subtype-ReservedLoan`. There is no rule for a
+    shared borrow: entering one would reset the accumulated set,
+    so one simply starts a fresh walk from the borrowed value instead.
 
     A cyclic mutable loan is a *dead* mutable loan, so the value reached through
     it is morally inlined in the loan and `Α` is threaded rather than reset. The
@@ -514,85 +514,100 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     `Subtype-SharedBorrow-Dead-Right` state their forgettability premise and
     their conclusion at the same `Α`. -/
 @[rules "LLBC\u03b1 rules for the shared loans enclosing a value", "OuterLoans",
-  typst "jouterloans" [true, true, true, false, true, true, true]]
-inductive OuterSharedLoans (Ω : Env) :
+  typst "jouterloans" [true, true, true, true, false, true, true, true]]
+inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
     BC.LftSet → Path → Value → Projs → BC.LftSet → Path → Prop where
   | base : ∀ {Α : BC.LftSet} {π : Path} {v : Value} {P : Projs},
       P = [] →
-      OuterSharedLoans Ω Α π v P Α π
+      OuterSharedLoans Γ Ω Α π v P Α π
   | ifThenElse : ∀ {Α Α' : BC.LftSet} {π π' : Path} {source v : Value}
       {s : SymbolId} {b : Bool} {τ : BC.Value} {P : Projs},
       source = .ifThenElse s b v τ →
-      OuterSharedLoans Ω Α (π ++ [PathElem.ifThenElse]) v P Α' π' →
-      OuterSharedLoans Ω Α π source P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.ifThenElse]) v P Α' π' →
+      OuterSharedLoans Γ Ω Α π source P Α' π'
   | derefBox : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value} {P Q : Projs},
       v = .box v₀ →
       P = Proj.deref :: Q →
-      OuterSharedLoans Ω Α (π ++ [PathElem.deref]) v₀ Q Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.deref]) v₀ Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  | derefMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_c : Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
+      {P Q : Projs},
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      P = Proj.deref :: Q →
+      OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
+        (π ++ [PathElem.deref]) v_c Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterSharedLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {P : Projs},
       v = .shrLoan vis ℓ α v₀ →
-      OuterSharedLoans Ω (if vis then insert α Α else Α)
+      OuterSharedLoans Γ Ω (if vis then insert α Α else Α)
         (π ++ [PathElem.loan]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterVirtualMutLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value} {P : Projs},
       v = .virtualMutLoan α₀ α v₀ τ_f τ_seq →
-      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterFakeMutLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α : Option Lifetime} {P : Projs},
       v = .fakeMutLoan α v₀ →
-      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | cyclicMutLoan : ∀ {Α Α' : BC.LftSet} {π π_b π' : Path} {v v_c : Value}
       {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
       {τ_p τ_bc τ_f : BC.Value} {τ_seq : List BC.Value} {P : Projs},
       v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c) →
-      OuterSharedLoans Ω Α (π_b ++ [PathElem.cycle]) v_c P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π_b ++ [PathElem.cycle]) v_c P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterDeadMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {P : Projs},
       v = .deadMutBorrow α τ_p τ_c (some v₀) →
-      OuterSharedLoans Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterDeadShrBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α : Option Lifetime} {τ : BC.Value} {P : Projs},
       v = .deadShrBorrow α τ (some v₀) →
-      OuterSharedLoans Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterVirtualBottom : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {τ : BC.Value} {P : Projs},
       v = .bot (some v₀) τ →
-      OuterSharedLoans Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterActivatedResBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value} {P : Projs},
       v = .activatedResBorrow α τ_p β τ_f v_b →
-      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v_b P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v_b P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  | enterResLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_c : Value}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value} {P : Projs},
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
+        (π ++ [PathElem.loan]) v_c P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterActivatedResLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v_l P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.loan]) v_l P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldTuple : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_i : Value}
       {vs : List Value} {i : Nat} {P Q : Projs},
       v = .tuple vs →
       vs[i]? = some v_i →
       P = Proj.field i :: Q →
-      OuterSharedLoans Ω Α (π ++ [PathElem.field i]) v_i Q Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.field i]) v_i Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
   | fieldAdt : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v υ_f : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
       {τs : List BC.Value} {υs : List Value} {f : Nat} {P Q : Projs},
       v = .adt T n cons αs? τs υs →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
-      OuterSharedLoans Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
 
 /-! ### Path prefixes and disjointness
 
@@ -668,6 +683,7 @@ attribute [docRule "IfThenElse"] Write.ifThenElse
 attribute [docRule "Base"] OuterSharedLoans.base
 attribute [docRule "IfThenElse"] OuterSharedLoans.ifThenElse
 attribute [docRule "Deref-Box"] OuterSharedLoans.derefBox
+attribute [docRule "Deref-MutableBorrow"] OuterSharedLoans.derefMutBorrow
 attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] OuterSharedLoans.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] OuterSharedLoans.enterFakeMutLoan
@@ -676,6 +692,7 @@ attribute [docRule "Enter-DeadMutableBorrow"] OuterSharedLoans.enterDeadMutBorro
 attribute [docRule "Enter-DeadSharedBorrow"] OuterSharedLoans.enterDeadShrBorrow
 attribute [docRule "Enter-VirtualBottom"] OuterSharedLoans.enterVirtualBottom
 attribute [docRule "Enter-ActivatedReservedBorrow"] OuterSharedLoans.enterActivatedResBorrow
+attribute [docRule "Enter-ReservedLoan"] OuterSharedLoans.enterResLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] OuterSharedLoans.enterActivatedResLoan
 attribute [docRule "Field-Tuple"] OuterSharedLoans.fieldTuple
 attribute [docRule "Field-Adt"] OuterSharedLoans.fieldAdt

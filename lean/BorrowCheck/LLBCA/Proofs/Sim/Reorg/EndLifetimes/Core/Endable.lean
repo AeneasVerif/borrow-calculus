@@ -256,7 +256,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             change (vis = false → _) ∧
               v.WellFormed D Δ Γwf (if vis then insert α Α else Α)
                 allowDead at hwf
-            change BC.LftFrozenOpt Γ α ∧ v.Frozen Γ at hfrozen
+            change (vis = false ∨ BC.LftFrozenOpt Γ α) ∧ v.Frozen Γ at hfrozen
             apply ih ?_ hwf.2 hfrozen.2
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.shrLoan vis ℓ α v) := by
@@ -403,7 +403,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           exact ih (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
             omega) hwf.2 hinner rfl
-      | shrBorrow ℓ P α₀ τ₀ α τ => simp only [Value.Endable]
+      | shrBorrow ℓ α₀ τ₀ α τ => simp only [Value.Endable]
       | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           simp only [Value.Endable]
           cases res with
@@ -572,7 +572,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             | true =>
                 simp only [Value.toBC, BC.Value.Endable]
                 exact ih hsz hwf.2 hend
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             simp [Value.toBC, BC.Value.Endable]
         | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.Endable] at hend

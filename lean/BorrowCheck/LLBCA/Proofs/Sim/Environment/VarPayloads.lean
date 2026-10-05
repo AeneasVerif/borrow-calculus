@@ -26,7 +26,7 @@ def varPayloads : Value → List Value
   | .virtualMutLoan _ _ v _ _ => varPayloads v
   | .fakeMutLoan _ v => varPayloads v
   | .shrLoan _ _ _ v => varPayloads v
-  | .shrBorrow _ _ _ _ _ _ => []
+  | .shrBorrow _ _ _ _ _ => []
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => varPayloads v
   | .box v => varPayloads v
@@ -260,7 +260,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .loan :: P, .shrLoan rfl rfl hr⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ => simp only [varPayloads, List.not_mem_nil] at h
+  | shrBorrow ℓ α₀ τ₀ α τ => simp only [varPayloads, List.not_mem_nil] at h
   | deadShrBorrow α τ v =>
       cases v with
       | none => simp only [varPayloads, List.not_mem_nil] at h

@@ -143,7 +143,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC]
               exact ⟨hal.1, hv⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC]
           exact ⟨hal.2.2.1, hal.2.2.2⟩
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>

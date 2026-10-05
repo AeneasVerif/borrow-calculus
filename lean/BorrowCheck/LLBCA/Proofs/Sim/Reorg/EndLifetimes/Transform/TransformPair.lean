@@ -49,7 +49,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
       CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
     have hback :
-        BC.Subtype D Δ.toBC Γ' Α
+        BC.Subtype D Δ.toBC Γ' ∅
           (Value.tuple (vs.set i target)).toBC
           (Value.tuple vs).toBC := by
       simp only [Value.toBC]
@@ -257,7 +257,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -405,7 +405,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
       · exact Or.inl ⟨.field j :: R, visR, α, inner,
           .fieldTuple rfl hsourceComponent rfl hinner, rfl⟩
   · constructor
-    intro Q ℓ P α₀ τ₀ α τ hread
+    intro Q ℓ α₀ τ₀ α τ hread
     rcases hread.tuple_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩
@@ -585,7 +585,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
     {Γ' : BC.LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ') :
-    BC.Subtype D Δ.toBC Γ' Α
+    BC.Subtype D Δ.toBC Γ' ∅
       (Value.adt T n? cons αs τs (vs.set i target)).toBC
       (Value.adt T n? cons αs τs vs).toBC := by
   have hi : i < vs.length :=
@@ -636,7 +636,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
     have hback :
-        BC.Subtype D Δ.toBC Γ' Α
+        BC.Subtype D Δ.toBC Γ' ∅
           (Value.adt T n? cons αs τs (vs.set i target)).toBC
           (Value.adt T n? cons αs τs vs).toBC :=
       Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
@@ -833,7 +833,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -981,7 +981,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
       · exact Or.inl ⟨.field j :: R, visR, α, inner,
           .fieldAdt rfl hsourceComponent rfl hinner, rfl⟩
   · constructor
-    intro Q ℓ P α₀ τ₀ α τ hread
+    intro Q ℓ α₀ τ₀ α τ hread
     rcases hread.adt_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩

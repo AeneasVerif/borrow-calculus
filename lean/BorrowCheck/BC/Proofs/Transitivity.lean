@@ -183,10 +183,11 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 subst_vars
                 exact .mutBorrow rfl
                   (.transRule
-                    (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
+                    (.transRule
+                      (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
                       (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hα))))
                     ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-                  (ihc hw.2.2.2.1 hΓ hempty hfg)
+                  (ihc hw.2.2.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
             | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resBorrow =>
@@ -205,10 +206,12 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               subst_vars
               exact .mutBorrow rfl
                 (.transRule
-                  (.transRule ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' β))
+                  (.transRule
+                    (((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' β)).kill_filterLe
+                      hΓ.lftLe)
                     (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hβ))))
                   ((hf.mono hΓ).mono (Ctx.Le.kill_self Γ' β)))
-                (ihp hw.2.1 hΓ hempty hfg)
+                (ihp hw.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resLoanActivate =>
@@ -256,10 +259,10 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .mutBorrow rfl
             (.transRule
-              (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
+              (.transRule (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-            (ihc hwc hΓ hempty hcurrent)
+            (ihc hwc hΓ (fun _ _ => Or.inl rfl) hcurrent)
       | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
       intro _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ hb

@@ -54,7 +54,7 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
       | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
-      | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
+      | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
       | ifThenElse s b v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
@@ -261,15 +261,15 @@ theorem InitialPreparation.place_adt
     current type, pointer, and binding position stay fixed. -/
 theorem InitialPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : InitialPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) :
-    ∃ η, EnvRead Ω' π (.shrBorrow ℓ P α₀ η α τ) ∧
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    ∃ η, EnvRead Ω' π (.shrBorrow ℓ α₀ η α τ) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ η α τ)) ∧
+        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ η α τ)) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ₀ := by
   cases hr with
   | @base root hlook hr =>
@@ -286,25 +286,25 @@ theorem InitialPreparation.shared_spine
     the chosen BC environment remain fixed throughout the construction. -/
 theorem InitialPreparation.finish_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : InitialPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
@@ -314,7 +314,7 @@ theorem InitialPreparation.finish_constructor
   cases heq
   obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
-    h.views.write (InitialViews.refl (.shrBorrow ℓ P α₀ η α τ')) hwselected
+    h.views.write (InitialViews.refl (.shrBorrow ℓ α₀ η α τ')) hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
@@ -325,47 +325,6 @@ theorem InitialPreparation.finish_constructor
       hwselected.curFrame_bindings_length.symm
   exact ⟨Ω_l, h.refinement.trans href, hinv_l,
     (houtputs.toBC_eq hframe).trans hbc⟩
-
-/-- The folded-ADT base of inside-out preparation works at any actual shared
-    borrow, including anonymous/outer bindings and opaque/retained contexts.
-    The chosen constructor is fixed by the supplied concrete evaluation. -/
-theorem EnvRead.prepare_constructor_initial
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {π_b pre π : Path} {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime}
-    {α : Option Lifetime} {σ : BC.Value} {T : String} {T_d : BC.TypeDecl}
-    {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
-    {αs_a : Option (List (Option Lifetime))}
-    {τs τs_a : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hread : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ))
-    (hselected : PlaceEval Γ Ω pre (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ)
-      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
-    ∃ Ω', InitialPreparation D Δ Γ Ω Ω' ∧
-      EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-        (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) ∧
-      Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
-  have hrefl : BC.SharedSubtype D Δ.toBC Γ (.adt T αs τs) (.adt T αs τs) := .refl rfl
-  obtain ⟨hbelow, hcommon, hlive⟩ :=
-    hrefl.constructor_common_refinement_of_subtype hwf.declsWf hT hc hlocal.2.2.1
-  have hfrozen := BCValueAllFrozenDeep.constructor
-    (Γ := Γ) hwf.declsWf hT hc hlocal.2.2.1
-  have hlink : (Value.shrBorrow ℓ P_b α₀
-      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω :=
-    hwf.shared_borrow_constructor_link hinv.borrowDepAcyclic hT hread hselected
-  obtain ⟨Ω', hwrite⟩ := hread.write_exists
-    (new := .shrBorrow ℓ P_b α₀ (.cons T c τs (T_d.fieldTypes c αs τs)) α σ)
-  have href := hwrite.initialRefine hinv hread hbelow hlive hfrozen hlink
-  have hprep : InitialPreparation D Δ Γ Ω Ω' :=
-    ⟨href, hwrite.initialViews_at hread hbelow, hwrite.curFrame_bindings_length⟩
-  have hread' : EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) := by
-    simpa only [List.append_nil] using
-      hwrite.read_append.mpr (Read.base rfl rfl)
-  exact ⟨Ω', hprep, hread', href.preserves hinv⟩
 
 end BorrowCheck.LLBCA
 

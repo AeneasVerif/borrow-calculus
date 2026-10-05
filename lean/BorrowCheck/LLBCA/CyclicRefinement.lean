@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 mutual
 /-- Compatible annotation changes preserve runtime structure and pointers.
-    Future lists may change length and either ADT constructor flag is allowed. -/
+    Future lists may change length and either ADT constructor flag is allowed.
+    The visibility of shared loans may change freely. -/
 @[rules "Compatible annotation changes", "EqModComp",
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
@@ -71,15 +72,15 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
   | fakeMutLoan : ∀ {v v' w w' : Value} {α : Option Lifetime},
       v = .fakeMutLoan α w → EqModComp D w w' →
       v' = .fakeMutLoan α w' → EqModComp D v v'
-  | shrLoan : ∀ {v v' w w' : Value} {vis : Bool} {ℓ : LoanId}
+  | shrLoan : ∀ {v v' w w' : Value} {vis vis' : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α w → EqModComp D w w' →
-      v' = .shrLoan vis ℓ α w' → EqModComp D v v'
-  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {P : Projs}
+      v' = .shrLoan vis' ℓ α w' → EqModComp D v v'
+  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
       BC.Compat D τ₀ τ'₀ → BC.Compat D τ τ' →
-      v' = .shrBorrow ℓ P α₀ τ'₀ α τ' →
+      v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
       EqModComp D v v'
   | deadShrBorrow : ∀ {v v' : Value} {w w' : Option Value}
       {α : Option Lifetime} {τ τ' : BC.Value},

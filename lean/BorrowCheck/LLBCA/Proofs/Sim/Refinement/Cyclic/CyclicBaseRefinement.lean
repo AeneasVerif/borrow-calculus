@@ -120,7 +120,7 @@ theorem EnvWrite.refine_cyclicBase
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have hsb : (Value.cyclicResBorrow ℓ b₀ β future new suffix).SharedBorrowLinked D Δ Γ Ω := by
-    intro Q k P a₀ initial α current hread
+    intro Q k a₀ initial α current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have himages := hw.refine_cyclicBase_images hclosed hr
@@ -155,7 +155,7 @@ theorem EnvWrite.refine_cyclicBase
             rw [Env.outFrames_bindings]
             rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
           have hfr := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-          exact hfr.write hwrite (hall _ (hfr.read hread))
+          exact hfr.write hwrite.eraseHidden (hall _ (hfr.read hread.eraseHidden))
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -165,7 +165,7 @@ theorem EnvWrite.refine_cyclicBase
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
-        exact hvalid.write hwrite (hall Ξ (hvalid.read hread))
+        exact hvalid.write hwrite.eraseHidden (hall Ξ (hvalid.read hread.eraseHidden))
       · intro Ξ hvars Q name w hvar
         rcases hwrite.read_cases hvar with hdisj | hinside | habove
         · exact hvars hdisj.2
@@ -263,7 +263,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have hsb : (Value.cyclicResBorrow ℓ b₀ β future current.toBC suffix).SharedBorrowLinked D Δ Γ Ω := by
-    intro Q k P a₀ initial α child hread
+    intro Q k a₀ initial α child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
     cases he
   have himages := hw.refine_cyclicBase_images hclosed hr
@@ -294,6 +294,14 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         have hnewLive := toBC_allLive (hcurrentW.weak hwf.declsWf) hc rfl
         exact hvalid.write hwrite
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hnewLive, hleaf.2.2.2.2⟩
+      have hallE (Ξ : BC.LftCtx) (hfr : root.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) :
+          target.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
+        have hleaf := hfr.read hread.eraseHidden
+        have hc := (hfr.read hloanRead.eraseHidden).2.2.1
+        have hnewLive := toBC_allLive (hcurrentW.weak hwf.declsWf).eraseHidden hc
+          (Value.toBC_eraseHidden current)
+        exact hfr.write hwrite.eraseHidden
+          ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hnewLive, hleaf.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs
       have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
@@ -311,7 +319,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
             rw [Env.outFrames_bindings]
             rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-          exact hall _ (hinv.core.outerFrozen _ (List.mem_of_getElem? houtget))
+          exact hallE _ (hinv.core.outerFrozen _ (List.mem_of_getElem? houtget))
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -329,7 +337,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       · subst j
         simp only [List.getElem_set_self]
         rw [(List.getElem?_eq_some_iff.mp hget).2] at hv
-        exact hall Ξ hv
+        exact hallE Ξ hv
       · simpa [List.getElem_set, Ne.symm he] using hv
 
 end BorrowCheck.LLBCA

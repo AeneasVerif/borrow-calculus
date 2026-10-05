@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 
@@ -162,8 +163,8 @@ theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
           subst hroot
           subst hΩ
           refine h.update hlook (fun hfrozenRoot => ?_)
-          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue
-            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue))
+          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue.eraseHidden
+            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue.eraseHidden))
 
 /-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
@@ -181,10 +182,10 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   | derefMutBorrow hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed] at hwf
-      exact (ih hwf.2.2.1).of_empty_alpha
+      exact (ih hwf.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
   | resLoan hv _ _ ih =>
       subst hv
-      exact (ih hwf.2.2.2.1).of_empty_alpha
+      exact (ih hwf.2.2.2.1).change_alpha BC.LftSet.filterLe_retarget_self
   | fakeMutLoan hv _ _ ih =>
       subst hv
       exact ih hwf
@@ -1267,13 +1268,13 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
       exact ⟨ρ', hrel',
         .derefMutBorrowDerefCapa hu hP hk hle hpe⟩
-  | derefShrBorrow hu hloan hPk hallow _ ih =>
+  | derefShrBorrow hu hloan hallow _ ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         reloc_out_simple hlook hreadV hwrite
           ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel_l.append .loan)
       exact ⟨ρ', hrel',
-        .derefShrBorrow hu hloan' hPk hallow hpe⟩
+        .derefShrBorrow hu hloan' hallow hpe⟩
   | enterDeadMutBorrow hu hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', .enterDeadMutBorrow hu hallow hpe⟩
@@ -1832,24 +1833,18 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             exact (reloc_read_inj hlook hwrite hrel₀ hrel₁
               hread₀ hread₁ (mutBorrowId_notBot hid₀)
               (mutBorrowId_notBot hid₁)).symm
-          · intro π_b ℓ P α₀ τ₀ α τ hborrow
+          · intro π_b ℓ α₀ τ₀ α τ hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
                 ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
-            obtain ⟨source_l, sourceOut, vis, β, v_l, value,
-                hloanSource, hle, hpe, hsub⟩ :=
+            obtain ⟨source_l, vis, β, v_l, hloanSource, hle, hsub⟩ :=
               hwf.sbToSl hborrowSource
-            obtain ⟨π_l, hrel_l, hloan⟩ :=
+            obtain ⟨π_l, -, hloan⟩ :=
               reloc_out_simple hlook hreadV
                 (EnvWrite.base hlook hwrite rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
-            obtain ⟨π', hrelOut, hpe'⟩ :=
-              hpe.reloc_out hlook hreadV
-                (EnvWrite.base hlook hwrite rfl)
-                (hrel_l.append .loan)
-            exact ⟨π_l, π', vis, β, v_l, value, hloan,
-              hle, hpe', hsub⟩
+            exact ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩
           · intro entry hmem
             simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem

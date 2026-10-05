@@ -213,11 +213,11 @@ theorem Write.mutLoan_not_ancestor
 
 theorem Write.shrBorrow_not_ancestor
     {source new : Value} {S : PathElems}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hS : S ≠ [])
     (hwrite : Write source S new
-      (.shrBorrow ℓ P α₀ τ₀ α τ)) :
+      (.shrBorrow ℓ α₀ τ₀ α τ)) :
     False := by
   cases hwrite with
   | ifThenElse hv hp ho hi => cases ho
@@ -361,11 +361,11 @@ theorem EnvWrite.returnBorrow_shrBorrowOrigin
     {τ_p τ_c : BC.Value}
     (hwrite : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₁ π
-      (.shrBorrow ℓ P α₀ τ₀ α τ)) :
-    EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) := by
+      (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) := by
   rcases hwrite.read_cases hread with
     ⟨hdisj, hsource⟩ |
     ⟨S, hπ, hnew⟩ |
@@ -1693,12 +1693,12 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
+    {ℓ : LoanId} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₂ π
-      (.shrBorrow ℓ P γ₀ τ₀ γ τ)) :
+      (.shrBorrow ℓ γ₀ τ₀ γ τ)) :
     ∃ π₀ δ σ,
-      EnvRead Ω π₀ (.shrBorrow ℓ P γ₀ τ₀ δ σ) ∧
+      EnvRead Ω π₀ (.shrBorrow ℓ γ₀ τ₀ δ σ) ∧
       BC.LftLe Γ γ δ ∧
       BC.SharedSubtype D Δ.toBC Γ σ τ ∧
       Env.GivenBack π_b π_l π₀ π := by

@@ -613,7 +613,7 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro T tag cons αs ts vs he
     subst v'
     exact OperandPreservation.Declared.of_weak hw' (.base rfl rfl)
-  · intro ℓ P α₀ τ₀ α τ he
+  · intro ℓ α₀ τ₀ α τ he
     subst v'
     exact ⟨hw'.2.1, hw'.1⟩
   · intros; rename_i he
@@ -825,7 +825,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl hw hann
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u he
       simp [Value.childAt] at he
@@ -853,21 +853,21 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl hw hann
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u he
       simp [Value.childAt] at he
   case shrBorrow =>
-    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' hα hshared hm w hr hweak
+    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hshared hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.shrBorrow ℓ P α₀ τ₀ α τ)
-        (.shrBorrow ℓ P α₀ τ₀ β τ') := .shrBorrow rfl rfl hα hshared
+    have hparent : Subtype D Δ Γ Α Λ (.shrBorrow ℓ α₀ τ₀ α τ)
+        (.shrBorrow ℓ α₀ τ₀ β τ') := .shrBorrow rfl rfl hα hshared
     have ha := hm.root.annotations
     simp only [Value.AnnotationsWf] at ha
     have hc := hshared.toCompat hD ha.2
     have hτ' := (BC.Compat.wellFormed_iff hD hc).mp ha.2
     have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD ha.2.arityOk hc
-    have hr' : ToLLBC D Δ (.shrBorrow ℓ P α₀ τ₀ β τ') w := by
+    have hr' : ToLLBC D Δ (.shrBorrow ℓ α₀ τ₀ β τ') w := by
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
       exact .shrBorrow rfl (hσ.symm.trans hAnn) rfl
@@ -877,7 +877,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using And.intro ha.1 hτ'
     · intro T tag cons αs ts vs he
       cases he
-    · intro k Q γ₀ υ₀ γ υ he
+    · intro k γ₀ υ₀ γ υ he
       cases he
       exact ⟨ha.1, (hm.root.layout.copyView rfl).2.trans hc⟩
     · intro e u he
@@ -898,7 +898,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -920,7 +920,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -938,7 +938,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -969,7 +969,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1002,7 +1002,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa only [Value.AnnotationsWf] using hm'.root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1048,7 +1048,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hpwf, hm'.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1060,7 +1060,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ α τ_p τ_c vi)
         (.cyclicMutBorrow ℓ β τ'_p τ'_c vi) := .cyclicMutBorrow rfl rfl hα hp hc
     have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
-      .mutBorrow rfl rfl hα hp hc
+      .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
     have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
       simpa only [Value.toBC] using hm.root.layout.bcWf
     have hw₁ := (hb.wellFormed_compat hD).1.mp hw₀
@@ -1079,7 +1079,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hparts.2.1, hparts.2.2, ha.2.2⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi := by unfold Value.childAt at hg; grind
@@ -1091,7 +1091,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p τ_c ov)
         (.deadMutBorrow β τ'_p τ'_c ov) := .deadMutBorrow rfl rfl hα hp hc
     have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
-      .mutBorrow rfl rfl hα hp hc
+      .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
     have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
       simpa only [Value.toBC] using hm.root.layout.bcWf
     have hw₁ := (hb.wellFormed_compat hD).1.mp hw₀
@@ -1115,7 +1115,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hparts.2.1, hparts.2.2, ha.2.2⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       cases ov with
@@ -1154,7 +1154,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hw', ha.2⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       cases ov with
@@ -1182,7 +1182,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hw', fun u he => by cases he⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       simp [Value.childAt] at hg
@@ -1200,7 +1200,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1226,7 +1226,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1247,7 +1247,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hparts.2.1, hparts.2.2, fun u he => Option.some.inj he ▸ hm.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = v := by unfold Value.childAt at hg; grind
@@ -1268,7 +1268,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hτ, fun u he => Option.some.inj he ▸ hm.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = v := by unfold Value.childAt at hg; grind
@@ -1297,7 +1297,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hm'.root.annotations, ha.2.1, hts⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1321,7 +1321,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hm'.root.annotations, hbaseWf, hts⟩
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have he : u = vi' := by unfold Value.childAt at hg; grind
@@ -1358,7 +1358,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact fun u hu => (hmems' u hu).root.annotations
     · intro T tag cons αs ts vs he
       cases he
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
@@ -1441,7 +1441,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro T' tag' cons'' αs'' ts'' vs'' he
       cases he
       exact hctor₁
-    · intro k P α₀ τ₀ α τ he
+    · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind

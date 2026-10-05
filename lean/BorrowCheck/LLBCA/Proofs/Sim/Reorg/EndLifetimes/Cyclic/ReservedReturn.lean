@@ -101,9 +101,9 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
       Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
       subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p ∧
-      subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet v_p (f_l :: ts_l) v_f ∧
+      subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet v_p (f_l :: ts_l) v_f ∧
       v_p.toBC = latestFuture p ts_b ∧ v_f.toBC = latestFuture f_l ts_l ∧
-      v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true ∧
+      v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true ∧
       v_f.AllValidLifetimes Γ ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet cut v_p ∧
       SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_p v_f ∧
@@ -120,7 +120,9 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     hlLoan.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.1 hlBorrow.2.2.2.2⟩
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
-    ⟨BC.Subtype.trans hcut.subtype hcurrent, hwBorrow.2.2.1⟩
+    ⟨BC.Subtype.trans hcut.subtype hcurrent,
+      hwBorrow.2.2.1.retarget_alpha
+        (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -130,10 +132,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
-  have htypeF : BC.Subtype D Δ.toBC (Γ.killSet Alpha) (Ω.alphaAt π_l) v_p.toBC f_l := by
+  have htypeF : BC.Subtype D Δ.toBC (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC f_l := by
     rw [htp']
     exact (BC.Subtype.trans hreturn hfuture).mono_alpha (Finset.empty_subset _)
-  have hseqF : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) v_p.toBC (f_l :: ts_l) :=
+  have hseqF : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
     ⟨htypeF, hwLoan.2.2.1⟩
   have hlF : ∀ t ∈ f_l :: ts_l, t.AllValidLifetimes Γ := by
     intro t ht
@@ -188,7 +190,7 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
     (hwrite : Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut)
     (hseqP : subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p)
-    (hseqF : subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
+    (hseqF : subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       Ω.loanSet v_p (f_l :: ts_l) v_f)
     (hto : v_f.toBC = latestFuture f_l ts_l)
     (hmass : v_f.hardCountIn (Γ.killSet Alpha) < current.hardCountIn (Γ.killSet Alpha)) :
@@ -204,7 +206,7 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π_l) π_l := by
+        OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src (Ω.alphaAt (Γ.killSet Alpha) π_l) π_l := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
         hinv.wellFormed.bindingsWf hloan with hwalk | hf
     · exact hwalk
@@ -233,10 +235,10 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
 
 private theorem Write.cyclicResBorrowCut_shrBorrow_origin
     {current cut : Value} {P Q : PathElems} {f p : BC.Value}
-    {k : LoanId} {projs : Projs} {a₀ : Lifetime} {initial t : BC.Value} {α : Option Lifetime}
+    {k : LoanId} {a₀ : Lifetime} {initial t : BC.Value} {α : Option Lifetime}
     (hw : Write current P (.deadMutBorrow none f p none) cut)
-    (hr : Read cut Q (.shrBorrow k projs a₀ initial α t)) :
-    ∃ Q', Read current Q' (.shrBorrow k projs a₀ initial α t) := by
+    (hr : Read cut Q (.shrBorrow k a₀ initial α t)) :
+    ∃ Q', Read current Q' (.shrBorrow k a₀ initial α t) := by
   rcases hw.read_cases hr with ⟨hdisj, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
   · exact ⟨Q, hs⟩
   · cases hs with
@@ -257,13 +259,13 @@ theorem Env.cyclicResBorrow_return_sharedBorrow_origin {D : BC.DeclCtx} {Δ : Ty
     (hlinksP : SequenceLinks D Δ Γ Ω.loanSet cut v_p)
     (hlinksF : SequenceLinks D Δ Γ Ω.loanSet v_p v_f)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
-    ∀ {π k projs a₀ initial α t},
-      EnvRead Ω' π (.shrBorrow k projs a₀ initial α t) →
-      ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k projs a₀ initial β t₀) := by
-  intro π k projs a₀ initial α t hr
+    ∀ {π k a₀ initial α t},
+      EnvRead Ω' π (.shrBorrow k a₀ initial α t) →
+      ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial β t₀) := by
+  intro π k a₀ initial α t hr
   rcases hwrite.read_cases hr with ⟨hdisj, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨π, α, t, hs⟩
-  · obtain ⟨Q', hr⟩ : ∃ Q', Read v_f Q' (.shrBorrow k projs a₀ initial α t) := by
+  · obtain ⟨Q', hr⟩ : ∃ Q', Read v_f Q' (.shrBorrow k a₀ initial α t) := by
       cases vis with
       | false => exact ⟨Q, hs⟩
       | true =>
@@ -290,7 +292,7 @@ theorem Env.cyclicResBorrow_return_noHardShrBorrow {D : BC.DeclCtx} {Δ : TyVarC
     (hlinksF : SequenceLinks D Δ Γ Ω.loanSet v_p v_f)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω')
     (hnosb : Ω.NoHardShrBorrow Γ) : Ω'.NoHardShrBorrow Γ := by
-  intro π k projs a₀ initial α t hr
+  intro π k a₀ initial α t hr
   obtain ⟨π₀, β, t₀, hs⟩ :=
     Env.cyclicResBorrow_return_sharedBorrow_origin hloan hcut hlinksP hlinksF hwrite hr
   exact hnosb hs
@@ -324,7 +326,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
     (hβ : β'_l = (if BC.LftDead (Γ.killSet Alpha) (some β_l) then none else some β_l))
     (hto : v_f.toBC = latestFuture f_l ts_l)
-    (hwf : v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
+    (hwf : v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω' := by
   classical
@@ -335,12 +337,12 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)).elim
   have hnewWf :
       (if vis then Value.fakeMutLoan β'_l v_f else v_f).WellFormed
-        D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true := by
+        D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true := by
     cases vis with
     | false => exact hwf
     | true => exact hwf
   have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt π_l) Α' inside
+      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current) →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current) →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside
@@ -350,7 +352,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     have hvalue : Forgettable D Δ (Γ.killSet Alpha) Α' inside v_f := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        have h₀ : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true v_f :=
+        have h₀ : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true v_f :=
           transportForgettableBackward hD hwf hto hinner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => .inl rfl)
       · exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim

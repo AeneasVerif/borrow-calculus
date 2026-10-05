@@ -98,7 +98,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
-  | shrBorrow id P α₀ τ₀ α τ
+  | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
   | bot v τ => cases hid

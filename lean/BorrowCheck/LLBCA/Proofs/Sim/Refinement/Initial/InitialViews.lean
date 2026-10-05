@@ -27,8 +27,8 @@ def InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
       α = β ∧ InitialViews D Δ Γ v w
   | .shrLoan vis ℓ α v, .shrLoan vis' k β w =>
       (vis, ℓ, α) = (vis', k, β) ∧ InitialViews D Δ Γ v w
-  | .shrBorrow ℓ P α₀ τ₀ α τ, .shrBorrow k Q β₀ σ₀ β σ =>
-      (ℓ, P, α₀, α, τ) = (k, Q, β₀, β, σ) ∧
+  | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow k β₀ σ₀ β σ =>
+      (ℓ, α₀, α, τ) = (k, β₀, β, σ) ∧
         BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
   | .deadShrBorrow α τ (some v), .deadShrBorrow β σ (some w) =>
       (α, τ) = (β, σ) ∧ InitialViews D Δ Γ v w
@@ -78,7 +78,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, InitialViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, InitialViews.refl v⟩
   | shrLoan vis ℓ α v => exact ⟨rfl, InitialViews.refl v⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
+  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
   | adt T n cons αs τs vs => exact ⟨rfl, InitialViewsList.refl vs⟩
   | deadMutBorrow α τ_p τ_c v =>
       cases v with
@@ -121,13 +121,13 @@ theorem InitialViewsList.set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     including below opaque and retained-value nodes. -/
 theorem InitialViews.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
-    (hread : Read source Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hwrite : Write source Pi (.shrBorrow ℓ P α₀ τ'₀ α τ) target) :
+    (hwrite : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target) :
     InitialViews D Δ Γ source target := by
-  generalize hnew : Value.shrBorrow ℓ P α₀ τ'₀ α τ = new at hwrite
+  generalize hnew : Value.shrBorrow ℓ α₀ τ'₀ α τ = new at hwrite
   induction hwrite with
   | base hPi hout =>
       subst_vars
@@ -1081,17 +1081,17 @@ theorem InitialViews.symbolic_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 theorem InitialViews.conditional_write_regression (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Γ : BC.LftCtx) :
     let source := Value.ifThenElse ⟨4⟩ false
-      (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
+      (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
       (.shrBorrow (some ⟨"a"⟩) (.lit .bool))
     let target := Value.ifThenElse ⟨4⟩ false
-      (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.lit (.val (.bool true))) (some ⟨"a"⟩) (.lit .bool))
+      (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit (.val (.bool true))) (some ⟨"a"⟩) (.lit .bool))
       (.shrBorrow (some ⟨"a"⟩) (.lit .bool))
     InitialViews D Δ Γ source target ∧ source ≠ target ∧ target.toBC = source.toBC := by
   dsimp only
   have hread : Read (.ifThenElse ⟨4⟩ false
-      (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
+      (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
       (.shrBorrow (some ⟨"a"⟩) (.lit .bool))) [.ifThenElse]
-      (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool)) :=
+      (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool)) :=
     .ifThenElse rfl rfl (.base rfl rfl)
   have hsub : BC.SharedSubtype D Δ.toBC Γ (.lit (.val (.bool true))) (.lit .bool) :=
     .literalValue rfl rfl

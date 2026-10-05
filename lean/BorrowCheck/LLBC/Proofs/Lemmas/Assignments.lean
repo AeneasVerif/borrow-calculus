@@ -10,7 +10,7 @@ def Value.NoCyclicBorrow : Value → Prop
   | .cyclicMutBorrow .. | .cyclicResBorrow .. => False
   | .box _ v | .mutBorrow _ v | .shrLoan _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoCyclicBorrow
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.NoCyclicBorrow
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .resBorrow .. => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ | .resBorrow .. => True
 
 def Env.NoCyclicBorrow (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.NoCyclicBorrow

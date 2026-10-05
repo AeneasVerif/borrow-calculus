@@ -144,19 +144,16 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
     exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', hc.hasType ht, hf⟩
-  · intro π ℓ P α₀ τ₀ α τ hb
+  · intro π ℓ α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
-        obtain ⟨π_l, π', vis, β, c, out, hl, hle, hp, ht⟩ := hsb (b, _) hmem hr
+        obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hsb (b, _) hmem hr
         obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
         obtain ⟨d, rfl, hd⟩ := hloan.invert
-        obtain ⟨out', hp', hout⟩ := hΩ.placeEval hd hp
-        obtain ⟨ρ, hread⟩ :=
-          hp'.outputEnvRead (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-        have hwout := Env.wellFormed_read_at hbindings hread
-        exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
-          hout.sharedSubtype hwf.declsWf hwout ht⟩
+        have hwout := Env.wellFormed_read_at hbindings
+          (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
+        exact ⟨π_l, vis, β, d, hl', hle, hd.sharedSubtype hwf.declsWf hwout ht⟩
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

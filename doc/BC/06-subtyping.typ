@@ -376,7 +376,8 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad cal(D), Delta, Gamma, emptyset tack.r tau_"p" >= tau'_"p" quad cal(D), Delta, Gamma, emptyset tack.r tau_"c" <= tau'_"c"$,
+      $Gamma tack.r alpha^? >= beta^? quad cal(D), Delta, Gamma, emptyset tack.r tau_"p" >= tau'_"p"$,
+      $cal(D), Delta, Gamma, #plftfilter($Gamma$, $alpha^?$, $Alpha$) tack.r tau_"c" <= tau'_"c"$,
       $cal(D), Delta, Gamma, Alpha tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
     ) $),
     $ #nrule(
@@ -393,7 +394,8 @@ p1 = &**p0;
     $ #nrule(
       name: [Subtype-ReservedBorrow],
       $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
-      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau'_p$)
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$,
+          $tau_p$, $tau'_p$)
         quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
@@ -420,7 +422,8 @@ p1 = &**p0;
       name: [Subtype-ReservedLoan],
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau'_c$)$,
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$,
+          $tau_c$, $tau'_c$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_f$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
@@ -605,6 +608,17 @@ p1 = &**p0;
 ),
   caption: [Subtyping rules (definition)],
 )
+
+Subtype-MutableBorrow, Subtype-ReservedBorrow and Subtype-ReservedLoan use the
+following to update the set of enclosing shared loan lifetimes:
+$
+  #plftfilter($Gamma$, $alpha$, $Alpha$) &::=
+    {gamma | gamma in Gamma.#kw("live") and Gamma tack.r gamma <= alpha
+      and exists beta in Alpha, Gamma tack.r gamma <= beta} \
+  #plftfilter($Gamma$, $emptyset$, $Alpha$) &::= emptyset
+$
+where $alpha$, $beta$ and $gamma$ are non-empty lifetimes (the result is lifted
+to a set of optional lifetimes).
 
 #info[
 Subtyping implies shared subtyping: if

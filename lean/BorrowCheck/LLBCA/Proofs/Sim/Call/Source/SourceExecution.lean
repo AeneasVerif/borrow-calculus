@@ -185,9 +185,7 @@ private theorem source_statement_step
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame Γ₀ E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
-        refine ⟨?_, hv'⟩
-        rw [hout]
-        exact FrameTransport.refl _
+        exact ⟨hout, hv'⟩
       exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols

@@ -2662,7 +2662,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     exact ih hwf.2 (by
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
                       omega))
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             exact .shrBorrow rfl (by simp only [Value.toBC]) hwf.1 hwf.2.1
         | deadShrBorrow α τ v_inner =>
             exact .deadShrBorrow rfl (by simp only [Value.toBC])

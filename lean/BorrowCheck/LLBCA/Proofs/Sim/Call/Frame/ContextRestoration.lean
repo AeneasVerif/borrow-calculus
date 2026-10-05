@@ -17,6 +17,16 @@ private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simp; omega))⟩
 
+/-- Weakening the context only drops members of a lifetime filter that became dead. -/
+private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
+    {μ : Option Lifetime} {Α : BC.LftSet} :
+    ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
+      BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
+  intro β hβ
+  rcases BC.LftSet.filterLe_ctxLe hΓ β hβ with hm | hd
+  · exact Or.inr ⟨β, hm, BC.LftLe.refl rfl⟩
+  · exact Or.inl hd
+
 /-- Context transport needs no global frozen-set inclusion when each opaque
 payload retains its own frozen evidence at the target context. -/
 theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
@@ -32,20 +42,23 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
-        value_wf_restore hΓ hdead (fun hr => hvars (.resLoan rfl rfl hr)) hc,
+        (value_wf_restore hΓ hdead (fun hr => hvars (.resLoan rfl rfl hr)) hc).change_alpha
+          (filterLe_ctx_restore hΓ),
         hcp, hpf, hseq.mono hΓ, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
       exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono hΓ⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
-        fun hr => hΓ.lftDead (h.2.2.2.1 hr), h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
+        fun hr => hΓ.lftDead (h.2.2.2.1 hr),
+        (h.2.2.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2.2⟩
   | cyclicResLoan vis ℓ b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ b₀ β f p ts =>
-      exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
+      exact ⟨hΓ.lftLe h.1, h.2.1,
+        (h.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2⟩
   | activatedResLoan α p c β f current =>
       exact ⟨hΓ.lftDead h.1, h.2.1,
         value_wf_restore hΓ hdead (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
@@ -71,8 +84,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | mutBorrow ℓ α₀ α τ_p v =>
       exact ⟨hΓ.lftLe h.1, h.2.1,
-        value_wf_restore hΓ hdead (fun hr => hvars (.derefMutBorrow rfl rfl hr))
-          h.2.2.1, h.2.2.2⟩
+        (value_wf_restore hΓ hdead (fun hr => hvars (.derefMutBorrow rfl rfl hr))
+          h.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2⟩
   | deadMutBorrow α τ_p τ_c v =>
       cases v with
       | none => exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2⟩
@@ -100,7 +113,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       rcases h.1 hv with hd | ⟨γ, hγ, hl, hn⟩
       · exact Or.inl ⟨hd.1, hΓ.lftDead hd.2⟩
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨hΓ.lftLe h.1, h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
   | deadShrBorrow α τ v =>
       cases v with
@@ -197,9 +210,9 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ β τ_p τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
     exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
-  · intro π ℓ P α₀ τ₀ α τ hr
-    obtain ⟨π_l, π', vis, β, v_l, v', hr', hl, hp, hs⟩ := h.sbToSl hr
-    exact ⟨π_l, π', vis, β, v_l, v', hr', hΓ.lftLe hl, hp.mono hΓ, hs.mono hΓ⟩
+  · intro π ℓ α₀ τ₀ α τ hr
+    obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
+    exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl, hs.mono hΓ⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be

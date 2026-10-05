@@ -117,7 +117,7 @@ theorem Value.cyclicSnapshot_frozen
         hf.2.2.2⟩
   | fakeMutLoan α c | shrLoan vis ℓ α c =>
       exact ⟨hf.1, c.cyclicSnapshot_frozen bases hidden hf.2⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hf
       | true => exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.1⟩
@@ -190,10 +190,26 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       have hrel := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
       have hdec := hrel.toBC_subtype
         (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.2.1 hw.2.2.2.1
-      exact .resLoan rfl
-        ((hdec.mono (BC.Ctx.Le.kill_self Γ α)).trans hs)
+      have hsnap :
+          BC.Subtype D Δ.toBC (Γ.kill α) ∅ (c.cyclicSnapshot bases hidden).toBC p := by
+        /- TODO(sb-change): rule change A puts the reserved loan's current value at
+           `filterLe Γ (some α₀) Α`, so `CyclicRepr.toBC_subtype` gives the snapshot
+           decrease `hdec` only at that index, while Forgettable-ReservedLoan needs the
+           snapshot image below `p` at `∅` (in `Γ.kill α`); killing α does not kill α₀.
+           COUNTER-EXAMPLE: Γ with frozen (hence live) α, α₀, α₁, b, δ, γ; `α ≤ α₀`,
+           `δ ≤ α₀`, `δ ≤ γ`, `δ ≤ b`, `α₁ ≤ b`, and none of α₁, b, δ is `≤ α` (so all stay
+           live in `Γ.kill α`); Α = {γ}. Content c = `RB true ℓ' α₁ α₁ (SL δ u32) [u32] b
+           (some b) u32` (R1: its sequence step `SL δ u32 ≤ u32` is subsumed by
+           δ ∈ filterLe Γ b (filterLe Γ α₀ {γ}), so c is well formed at the reserved-loan
+           index), and `p = RB α₁ u32 b u32 = c.toBC`. The snapshot (`hidden = true`)
+           replaces the sequence by `[SL δ u32]`, so its image is `RB α₁ (SL δ u32) b u32`,
+           and `RB α₁ (SL δ u32) b u32 ≤ p` (α₁ live, so only Subtype-ReservedBorrow
+           applies) needs `SL δ u32 ≤ u32` at `filterLe _ b ∅ = ∅`, where the live δ is
+           neither subsumed nor dead. Needs the snapshot refactor (tracked index). -/
+        sorry
+      exact .resLoan rfl hsnap
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
-          hbc hfr.2.2.2.2.1 hf) hfuture
+            hbc hfr.2.2.2.2.1 hf) hfuture
   | @resBorrow Α_f inside res_b v ℓ a₀ α b₀ β p f ts he hf =>
       subst v
       cases hidden with
@@ -206,7 +222,32 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           have hsub : BC.Subtype D Δ.toBC Γ Α_f
               (.mutBorrow β f p) (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts))
+              /- TODO(sb-change): the hidden RB's snapshot `MB β f p` must be forgettable
+                 wherever `MB β f (latestFuture p ts)` is; Subtype-MutableBorrow needs
+                 `p ≤ latestFuture p ts` at `filterLe Γ β Α_f`, but `Value.WellFormed`
+                 (R1) only gives the sequence at `filterLe Γ (some b₀) Α` (b₀ the borrow
+                 lifetime bound, `β ≤ b₀`, Α the typing index): the *larger* filter, and
+                 Α_f is unrelated to Α. R1 does not help: Forgettable goes through
+                 `MB β`, which filters by the current β.
+                 COUNTER-EXAMPLE: frozen `a₀, α, b₀, β, γ, δ` with `a₀ ≤ α`, `a₀ ≤ b₀`,
+                 `β ≤ b₀`, `δ ≤ b₀`, `δ ≤ γ`, `δ ≰ β`; Α = {γ}, Α_f = ∅,
+                 v = `RB true ℓ a₀ α (SL δ u32) [u32] b₀ (some β) u32` (hidden): the step
+                 `SL δ u32 ≤ u32` holds at `filterLe Γ b₀ {γ} ∋ δ`, `MB β u32 u32` is
+                 forgettable, but the snapshot `MB β u32 (SL δ u32)` needs `SL δ u32 ≤ u32`
+                 in `Γ.kill β` at `∅`, false since δ is not killed.
+                 CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
+                 `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
+                 `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
+                 loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
+                 carrying the index in `CyclicRepr` does not help either (the failing step is the
+                 BC replay of the exposed field typing at the BC filter). Plausibly reachable.
+                 ROUND 9: this obstruction is about BC *type* sequences (the CRB/RB
+                 view sequence `p ≤ latestFuture p ts` and its replicated suffix, checked at
+                 the smaller β-filter), not about a shared-loan value: there is no loan for the
+                 snapshot to hide, so neither hiding nor the EqModComp / Subtype-Cyclic* rule
+                 changes would close it; it belongs with the reservation-vs-borrow-lifetime /
+                 filter-index gap. -/
+              sorry
           have hwbc : (BC.Value.mutBorrow β f p).WellFormed D Δ.toBC := by
             simp only [BC.Value.WellFormed]
             have hc := hw.2.2.2.2.2.1
@@ -229,7 +270,29 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           have hsub : BC.Subtype D Δ.toBC Γ Α_f
               (.mutBorrow β f p) (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (hv.2.2.1.mem_subtype (latestFuture_mem p ts))
+              /- TODO(sb-change): as for the hidden RB above: Subtype-MutableBorrow needs
+                 `p ≤ latestFuture p ts` at `filterLe Γ β Α_f`, while `Value.WellFormed`
+                 (rule change 6) only gives the CRB sequence at `filterLe Γ (some β₀) Α`;
+                 `β ≤ β₀` makes `filterLe Γ β _` the *smaller* filter and Α_f is unrelated
+                 to Α.
+                 COUNTER-EXAMPLE: frozen `β₀, β, γ, δ` with `β ≤ β₀`, `δ ≤ β₀`, `δ ≤ γ`,
+                 `δ ≰ β`; Α = {γ}, Α_f = ∅, v = `CRB ℓ β₀ (some β) u32 (SL δ u32) [u32]`
+                 (hidden): the step holds at `{δ}`, `MB β u32 u32` is forgettable, but the
+                 snapshot `MB β u32 (SL δ u32)` needs `SL δ u32 ≤ u32` in `Γ.kill β` at
+                 `∅`, false since δ is not killed.
+                 CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
+                 `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
+                 `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
+                 loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
+                 carrying the index in `CyclicRepr` does not help either (the failing step is the
+                 BC replay of the exposed field typing at the BC filter). Plausibly reachable.
+                 ROUND 9: this obstruction is about BC *type* sequences (the CRB/RB
+                 view sequence `p ≤ latestFuture p ts` and its replicated suffix, checked at
+                 the smaller β-filter), not about a shared-loan value: there is no loan for the
+                 snapshot to hide, so neither hiding nor the EqModComp / Subtype-Cyclic* rule
+                 changes would close it; it belongs with the reservation-vs-borrow-lifetime /
+                 filter-index gap. -/
+              sorry
           have hwbc : (BC.Value.mutBorrow β f p).WellFormed D Δ.toBC := by
             simpa only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq] using hw.toBC
           simpa only [↓reduceIte, latestFuture_repeat_eq] using
@@ -264,7 +327,8 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       have hwbc := hw.toBC
       simp only [Value.toBC] at hwbc
       exact BC.Forgettable.of_subtype hD hwbc
-        (.resBorrow rfl rfl (.refl rfl) (.refl rfl) hrep.2.1 (.refl rfl)) htype
+        (.resBorrow rfl rfl (.refl rfl) (.refl rfl) (BC.Subtype.of_empty_alpha hrep.2.1)
+          (.refl rfl)) htype
   | var heq hx =>
       subst v
       exact .var (by rw [Value.cyclicSnapshot]) hx
@@ -293,7 +357,35 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       have hdec := hrel.toBC_subtype
         (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.1 hw.2.2.1
       exact .mutBorrow rfl
-        ((hdec.mono (BC.Ctx.Le.kill_self Γ β)).trans hs)
+        /- TODO(sb-change): `CyclicRepr.toBC_subtype` yields the snapshot decrease at the
+           content's index `filterLe Γ (some β₀) Α`, while `Forgettable-MutableBorrow` asks
+           `snapshot ≤ τ_p` at `∅` in `Γ.kill β` (β ≤ β₀, so the filter is not killed); the
+           snapshot's ADT exposure replays field typing stored at the filter. (The analogous
+           reserved-loan case re-opened with rule change A; see above.)
+           COUNTER-EXAMPLE: the borrow `MB ℓ β₀ β T c` with frozen `β, β₀, γ, γ'`,
+           `β ≤ β₀`, `γ ≤ β₀`, `γ ≤ γ'`, `γ ≰ β`, Α = {γ'}, hidden = true, and c the abstract
+           (`cons = false`) value of `struct T { x : u32 }` whose field is
+           `SL true ℓ₂ γ 0u32` (field step `SL γ u32 ≤ u32` subsumed by γ ∈ filter), τ_p = T,
+           `c.toBC = T ≤ T`: the exposed snapshot `T { x : SL γ u32 } ≤ T` at `∅` in
+           `Γ.kill β` needs `SL γ u32 ≤ u32` at `∅` with γ not dead, which is underivable.
+           CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
+           `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
+           `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
+           loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
+           carrying the index in `CyclicRepr` does not help either (the failing step is the
+           BC replay of the exposed field typing at the BC filter). Plausibly reachable.
+           ROUND 8: the owner-approved fix is for LLBCα to *hide* such a shared loan
+           (Subtype-SharedLoan to `vis' = false`, justified by the larger filter; hidden loans
+           are now `Frozen`-exempt), so that the snapshot's BC view matches BC's.
+           ROUND 10: rule change 1 (EqModComp-SharedLoan may change `vis`) removes the ROUND 9
+           obstruction, and hiding fixes the counter-example (a hidden `SL γ` lowers to its content,
+           and `snapshot ≤ original` still holds by Subtype-SharedLoan-Right). What is still missing
+           is proof-level: `Value.cyclicSnapshot` has no `Γ` and no index, so it cannot decide which
+           visible loans are justified (`∃ γ' ∈ Α, γ ≤ γ'`, γ' live) for the hidden-loan clause. It
+           needs an `alphaAt`-style tracked index threaded through the snapshot (~860 uses in 20
+           files), a `vis' ≠ vis` case in `CyclicRepr` and all its lemmas, and a lemma that typing
+           at Α against a loan-free field type justifies every visible loan it eliminates. -/
+        sorry
         (Value.cyclicSnapshot_frozen_forgettable hidden hD
           hv.2.2.1 hw.2.2.1 hbc hfr.2.2.2 hf)
   | deadMutBorrow heq hf =>
@@ -430,7 +522,7 @@ private theorem snapshot_shape_of_wellFormed
       cases vis with
       | false | true => simp only [Value.cyclicSnapshot, Value.toBC]
   | virtualMutLoan => simp only [Value.cyclicSnapshot, Value.toBC]
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => simp only [Value.cyclicSnapshot, Bool.false_eq_true, if_false, Value.toBC]
       | true =>
@@ -537,14 +629,30 @@ theorem Value.cyclicSnapshot_wellFormed
         hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_, hv.2.2.2.2.2.2.2.2⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
-      exact ⟨hd, hr.hasType_lower (.refl _) ho hv.2.2.2.1 hc ht,
-        hr.forgettable_lower hD ho hv.2.2.2.1 hc hf⟩
+      refine ⟨hd, ?_,
+        (hr.forgettable_lower hD ho hv.2.2.2.1 hc
+          (hf.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)⟩
+      /- TODO(sb-change): rule change A puts the reserved loan's current value at
+         `filterLe Γ (some α₀) Α`, but the reserved-loan hidden clause types the
+         snapshot at `∅`; `CyclicRepr.hasType_lower` needs the recursion at the typing
+         index. COUNTER-EXAMPLE: Γ with dead α (the clause is for `res = false`) and live
+         α₀, α₁, b, δ, γ; `α ≤ α₀`, `δ ≤ α₀`, `δ ≤ γ`, `δ ≤ b`, `α₁ ≤ b`; Α = {γ}. The
+         reserved loan is `RL false ℓ α₀ (some α) p c vis b₀ β f []` with content
+         c = `RB true ℓ' α₁ α₁ (SL δ u32) [u32] b (some b) u32` (R1: its sequence step
+         `SL δ u32 ≤ u32` is subsumed by δ ∈ filterLe Γ b (filterLe Γ α₀ {γ}), so c is well
+         formed at the reserved-loan index) and `p = RB α₁ u32 b u32 = c.toBC` (the clause's
+         `c ≤ p` at `∅` holds by reflexivity). The snapshot (`hidden = true`) replaces the
+         sequence by `[SL δ u32]`, so its image is `RB α₁ (SL δ u32) b u32`, and
+         `RB α₁ (SL δ u32) b u32 ≤ p` (α₁ live, so only Subtype-ReservedBorrow applies)
+         needs `SL δ u32 ≤ u32` at `filterLe _ b ∅ = ∅`, where the live δ is neither
+         subsumed nor dead. Needs the snapshot refactor (tracked index). -/
+      sorry
   | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hv
       | true =>
           have hp := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.2.2.1
-          refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1, subtypeSequence.repeat ∅ p ts.length,
+          refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1, subtypeSequence.repeat _ p ts.length,
             ?_, hv.2.2.2.2.2.2.1, hv.2.2.2.2.2.2.2.1, ?_⟩
           · simpa only [↓reduceIte, latestFuture_repeat_eq] using hp.trans hv.2.2.2.2.2.1
           · intro τ hτ
@@ -555,7 +663,7 @@ theorem Value.cyclicSnapshot_wellFormed
       | false => exact hv
       | true =>
           have hp := (hv.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.1
-          refine ⟨hv.1, ?_, subtypeSequence.repeat ∅ p ts.length,
+          refine ⟨hv.1, ?_, subtypeSequence.repeat _ p ts.length,
             hv.2.2.2.1, hv.2.2.2.2.1, ?_⟩
           · simpa only [↓reduceIte, latestFuture_repeat_eq] using hv.2.1.trans hp.symm
           · intro τ hτ
@@ -625,7 +733,7 @@ theorem Value.cyclicSnapshot_wellFormed
         c.cyclicSnapshot_frozen bases hidden hf, hwτ, ?_⟩
       intro hi
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD hc hc' hbc hf (hforget hi)
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hv
       | true => exact ⟨hv.1, .refl rfl, hv.2.2.1, hv.2.2.1⟩

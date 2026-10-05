@@ -519,9 +519,9 @@ private theorem Forgettable.substDecl_endable_equiv
       refine ⟨.resLoan (α.bind (T_d.lftArg αs)) (τ_p.substDecl T_d αs τs)
         τ'_c (β.bind (T_d.lftArg αs)) τ'_f, ?_, ?_, ?_⟩
       · exact ⟨.resLoan (by simp only [Value.substDecl]) rfl
-            (.refl rfl) (.refl rfl) (.refl rfl) hc.1 hf.1,
+            (.refl rfl) (.refl rfl) (.refl rfl) hc.1.of_empty_alpha hf.1,
           .resLoan rfl (by simp only [Value.substDecl])
-            (.refl rfl) (.refl rfl) (.refl rfl) hc.2 hf.2⟩
+            (.refl rfl) (.refl rfl) (.refl rfl) hc.2.of_empty_alpha hf.2⟩
       · exact ⟨hec, hef, fun hd => (hnot hd).elim⟩
       · have hbase := Value.substDecl_allLive (T_d := T_d) hαs hτs
           (.resLoan α τ_p τ_c β τ_f)
@@ -541,9 +541,9 @@ private theorem Forgettable.substDecl_endable_equiv
       refine ⟨.resBorrow (α.bind (T_d.lftArg αs)) τ'_p
         (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs), ?_, ?_, ?_⟩
       · exact ⟨.resBorrow (by simp only [Value.substDecl]) rfl
-            (.refl rfl) (.refl rfl) hp.1 (.refl rfl),
+            (.refl rfl) (.refl rfl) hp.1.of_empty_alpha (.refl rfl),
           .resBorrow rfl (by simp only [Value.substDecl])
-            (.refl rfl) (.refl rfl) hp.2 (.refl rfl)⟩
+            (.refl rfl) (.refl rfl) hp.2.of_empty_alpha (.refl rfl)⟩
       · exact ⟨hep, fun hd => (hnot hd).elim⟩
       · have hbase := Value.substDecl_allLive (T_d := T_d) hαs hτs
           (.resBorrow α τ_p β τ_f)
@@ -635,9 +635,9 @@ private theorem Forgettable.substDecl_endable_equiv
       refine ⟨.mutBorrow (β.bind (T_d.lftArg αs)) (p.substDecl T_d αs τs) c',
         ?_, ?_, ?_⟩
       · exact ⟨.mutBorrow (by simp only [Value.substDecl]) rfl
-            (.refl rfl) (.refl rfl) heq.1,
+            (.refl rfl) (.refl rfl) heq.1.of_empty_alpha,
           .mutBorrow rfl (by simp only [Value.substDecl])
-            (.refl rfl) (.refl rfl) heq.2⟩
+            (.refl rfl) (.refl rfl) heq.2.of_empty_alpha⟩
       · exact ⟨fun hd => (hnot hd).elim, hend⟩
       · have hbase := Value.substDecl_allLive (T_d := T_d) hαs hτs (.mutBorrow β p c)
         simp only [Value.substDecl, Value.AllValidLifetimes] at hbase ⊢

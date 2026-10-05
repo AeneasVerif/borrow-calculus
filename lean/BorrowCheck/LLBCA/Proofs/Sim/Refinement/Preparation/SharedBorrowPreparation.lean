@@ -27,7 +27,7 @@ theorem PlaceEval.read_endpoint
       exact ih (hr.append (Read.derefBox hv rfl (.base rfl rfl)))
   | derefMutBorrow hv hP hk hp ih | derefMutBorrowDerefCapa hv hP hk hle hp ih =>
       exact ih (hr.append (Read.derefMutBorrow hv rfl (.base rfl rfl)))
-  | derefShrBorrow hv hl hP hk hp ih =>
+  | derefShrBorrow hv hl hk hp ih =>
       exact ih (hl.append (Read.shrLoan rfl rfl (.base rfl rfl)))
   | enterDeadMutBorrow hv hk hp ih =>
       exact ih (hr.append (Read.deadMutBorrow hv rfl (.base rfl rfl)))
@@ -48,46 +48,39 @@ theorem PlaceEval.read_endpoint
   | fieldAdt hv hi hP hp ih =>
       exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
 
-/-- Continue the ORIGINAL ADT evaluation after the particular prefix supplied
-    by the source invariant. The prefix need not stop at a runtime head. -/
+/-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
+    source invariant. -/
 theorem PlaceEval.shared_link_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    {pre π : Path} {ℓ : LoanId} {P Q : Projs} {α₀ : Lifetime}
+    {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
-    (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
-    (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)
+    (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
+    (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ α₀ initial α current)
       (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
-    ∃ π_l π_p vis β loan child,
+    ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P (.deref α₀) child π_p ∧
-      EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ child initial ∧
-      PlaceEval Γ Ω π_p child Q .immut (.adt T c cons αs τs values) π := by
-  obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hs⟩ := hwf.sbToSl hr
-  have hchild := hpref.read_endpoint (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-  have hfull :
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan (P ++ Q) .immut
+      SharedSubtypeVT D Δ Γ loan initial ∧
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
         (.adt T c cons αs τs values) π := by
-    cases hp with
-    | ifThenElse hv => cases hv
-    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-    | derefShrBorrow hv hl hP hk hp =>
-        cases hv
-        cases hP
-        cases hwf.slUnique hloan hl
-        cases hloan.det hl
-        exact hp
-    | base hQ hout => cases hQ
-    | derefBox hv hP hp | derefMutBorrow hv hP hk hp
-    | derefMutBorrowDerefCapa hv hP hk hle hp
-    | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
-    | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
-    | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-    | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
-  exact ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hchild, hs,
-    hpref.adt_suffix hwf hfull⟩
+  obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
+  cases hp with
+  | ifThenElse hv => cases hv
+  | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+  | derefShrBorrow hv hl hk hp =>
+      cases hv
+      cases hwf.slUnique hloan hl
+      cases hloan.det hl
+      exact ⟨π_l, vis, β, loan, hloan, hle, hs, hp⟩
+  | base hQ hout => cases hQ
+  | derefBox hv hP hp | derefMutBorrow hv hP hk hp
+  | derefMutBorrowDerefCapa hv hP hk hle hp
+  | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
+  | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
+  | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
+  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
 
 theorem MatchPreparation.read_placeEval
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -113,12 +106,12 @@ theorem MatchPreparation.read_placeEval
     the separate accessible-spine argument. -/
 theorem MatchPreparation.read_sharedBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ initial α current)) :
-    ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ P α₀ initial' α current') ∧
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
+    ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
       BC.SharedSubtype D Δ.toBC Γ current' current := by
   induction h generalizing initial current with

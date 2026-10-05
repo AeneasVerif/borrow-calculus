@@ -29,7 +29,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
   | .shrLoan _ _ α v => BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
-  | .shrBorrow _ _ α₀ _ α _ =>
+  | .shrBorrow _ α₀ _ α _ =>
       LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α
   | .deadShrBorrow α _ none => BC.LftLiveOpt Γ α
   | .deadShrBorrow α _ (some v) =>
@@ -133,11 +133,11 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       v' = .shrLoan vis ℓ α v'₀ →
       EndLifetimes D Γ v₀ v'₀ →
       EndLifetimes D Γ v v'
-  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ₀ τ'₀ τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
-      v' = .shrBorrow ℓ P α₀ τ'₀ α τ' →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
+      v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
       τ₀.EndLifetimes D Γ τ'₀ →
       τ.EndLifetimes D Γ τ' →
       EndLifetimes D Γ v v'
@@ -360,8 +360,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .fakeMutLoan (α.map σ) (v.substLifetimes σ)
   | .shrLoan vis ℓ α v =>
       .shrLoan vis ℓ (α.map σ) (v.substLifetimes σ)
-  | .shrBorrow ℓ P α₀ τ₀ α τ =>
-      .shrBorrow ℓ P (σ α₀) (τ₀.substLifetimes σ)
+  | .shrBorrow ℓ α₀ τ₀ α τ =>
+      .shrBorrow ℓ (σ α₀) (τ₀.substLifetimes σ)
         (α.map σ) (τ.substLifetimes σ)
   | .deadShrBorrow α τ none =>
       .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
@@ -546,18 +546,18 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π (.deadShrBorrow α τ v_inner) →
       EnvWrite Ω π (.deadShrBorrow none τ v_inner) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       LftDead Γ α →
       LftLive Γ α₀ →
-      EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
+      EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ none τ) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | shrBorrowKill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrowKill : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -588,7 +588,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
       EnvWrite Ω π_b (.deadMutBorrow none τ_p v_c.toBC none) Ω₁ →
       EnvRead Ω π_src v_src →
-      OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
       /- A hidden loan is absent from the BC view and a fake mutable loan is not,
          so giving one back would introduce a mutable loan into that view. In
@@ -605,7 +605,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ((LftLive Γ α ∧ α' = some α) ∨
         (LftDead Γ (some α) ∧ α' = none)) →
       EnvRead Ω π_src v_src →
-      OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v (τ_f :: τs) v_f →
       EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -662,7 +662,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          does not move at all. -/
       EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
       EnvRead Ω π_src v_src →
-      OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -673,14 +673,18 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ β → LftLive Γ β₀ →
       EnvWrite Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ none τ_f) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | resBorrowActivate : ∀ {π_l π_b : Path} {res_l res_b vis vis' : Bool} {ℓ : LoanId}
+  | resBorrowActivate : ∀ {π_l π_b π_src : Path} {res_l res_b vis vis' : Bool} {ℓ : LoanId}
       {α₀ α_b β₀ β'_l : Lifetime} {α_l β_b β_l : Option Lifetime}
       {τ_p_l τ_f_l τ_p_b τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
-      {v_c v_p v_b v'_b v_l v'_l v''_l : Value} {Ω₁ : Env},
+      {v_c v_p v_b v'_b v_l v'_l v''_l v_src : Value} {Ω₁ : Env}
+      {P_src : Projs} {Α_b : BC.LftSet},
       EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
       LftDead Γ (some α₀) → Path.Disjoint π_l π_b →
-      subtypedValSequence D Δ Γ ∅ Ω.loanSet v_c (τ_p_b :: τ_s_b) v_p →
+      EnvRead Ω π_src v_src →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
+      subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+        v_c (τ_p_b :: τ_s_b) v_p →
       v_b = .mutBorrow ℓ β₀ β_b τ_f_b v_p →
       v'_b = (if res_b then
         .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b v_b
@@ -716,13 +720,17 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
           (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
       EnvWrite Ω π_l v''_l Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | cyclicResBorrow : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+  | cyclicResBorrow : ∀ {π_l π_b π_src : Path} {vis : Bool} {ℓ : LoanId}
       {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b τ_p : BC.Value}
-      {τs τs' : List BC.Value} {v_c v_p : Value} {Ω₁ : Env},
+      {τs τs' : List BC.Value} {v_c v_p v_src : Value} {Ω₁ : Env}
+      {P_src : Projs} {Α_b : BC.LftSet},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β τ_f τs v_c) →
       EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_b τ_p τs') →
       Path.Disjoint π_l π_b →
-      subtypedValSequence D Δ Γ ∅ Ω.loanSet v_c (τ_p :: τs') v_p →
+      EnvRead Ω π_src v_src →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
+      subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+        v_c (τ_p :: τs') v_p →
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β τ_f τs) Ω₁ →
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b v_p) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -736,7 +744,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Write v_c Pi_b (.deadMutBorrow none τ_b (latestFuture τ_p τs') none) v'_c →
       subtypedValSequence D Δ Γ ∅ Ω.loanSet v'_c (τ_p :: τs') v_p →
       EnvRead Ω π_src v_src →
-      OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_p (τ_f :: τs) v_f →
       β'_l = (if LftDead Γ (some β_l) then none else some β_l) →
       v'_f = (if vis then .fakeMutLoan β'_l v_f else v_f) →

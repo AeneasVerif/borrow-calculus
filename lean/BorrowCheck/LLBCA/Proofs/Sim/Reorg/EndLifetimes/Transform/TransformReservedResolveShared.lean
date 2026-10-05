@@ -392,16 +392,17 @@ private theorem resolve_read_toBC {π : Path} {v : Value} (hr : EnvRead Ω π v)
   · rw [Value.resolveReservedAt_id hn]
   · exact he
 
-variable (hcurrent : HasType D Δ Γ ∅ current p)
-  (hsequence : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) returned)
+variable {Αs : BC.LftSet} (hcurrent : HasType D Δ Γ ∅ current p)
+  (hsequence : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p :: ts_b) returned)
 
 include hwf hl hb hcurrent hsequence in
 private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     SharedSubtypeVT D Δ Γ returned τ := by
   have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
   have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb
-  have hs : BC.Subtype D Δ.toBC Γ ∅ current.toBC τ :=
-    .transRule hcurrent (hwBorrow.2.2.1.mem_subtype hτ)
+  have hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
+      current.toBC τ :=
+    .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toShared hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
@@ -680,9 +681,9 @@ private theorem resolve_crl_target
 
 include hl hwl hwb hlinks in
 private theorem resolve_sharedBorrow_origin
-    {π : Path} {k : LoanId} {P : Projs} {a₀ : Lifetime} {initial : BC.Value}
-    {α : Option Lifetime} {t : BC.Value} (hr : EnvRead Ω₂ π (.shrBorrow k P a₀ initial α t)) :
-    ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k P a₀ initial β t₀) := by
+    {π : Path} {k : LoanId} {a₀ : Lifetime} {initial : BC.Value}
+    {α : Option Lifetime} {t : BC.Value} (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial α t)) :
+    ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial β t₀) := by
   rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hmid, hw⟩
   · rcases hwl.read_cases hmid with ⟨_, hs⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hs, hw⟩
     · exact ⟨π, α, t, hs⟩
@@ -704,7 +705,7 @@ private theorem resolve_sharedBorrow_origin
 include hl hwl hwb hlinks in
 theorem Env.resolveReserved_noHardShrBorrow (hnosb : Ω.NoHardShrBorrow Γ) :
     Ω₂.NoHardShrBorrow Γ := by
-  intro π k P a₀ initial α t hr
+  intro π k a₀ initial α t hr
   obtain ⟨π₀, β, t₀, hs⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
   exact hnosb hs
 
@@ -772,10 +773,10 @@ private theorem resolve_replay
         (hroot.append (.derefMutBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.deref]) hcapa
       exact ⟨out, π, .derefMutBorrowDerefCapa rfl hP rfl hle hp, hrest⟩
   | @derefShrBorrow pre0 path0 path1 source inner result
-      k projections a₀ initial a b currentType vis0 tail allProjs cap
-      hv hloan hP hallow hi ih =>
+      k a₀ initial a b currentType vis0 tail cap
+      hv hloan hallow hi ih =>
       subst hv
-      obtain ⟨πl, πa, vis1, b1, old, value, hloan₀, hle, hplace₀, hview₀⟩ := hwf.sbToSl hroot
+      obtain ⟨πl, vis1, b1, old, hloan₀, hle, -⟩ := hwf.sbToSl hroot
       have hpath : path0 = πl := hwf.slUnique hloan₀ hloan
       subst path0
       have he := hloan₀.det hloan
@@ -793,7 +794,7 @@ private theorem resolve_replay
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hloan₀.append (.shrLoan rfl rfl (.base rfl rfl))) hs (πl' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .derefShrBorrow rfl hloan' hP hallow hp, hrest⟩
+      exact ⟨out, π, .derefShrBorrow rfl hloan' hallow hp, hrest⟩
   | enterDeadMutBorrow hv hallow hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
@@ -913,23 +914,23 @@ include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 theorem Env.resolveReserved_sbToSl
     (hbindings : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
     (hnosb : Ω.NoHardShrBorrow Γ) :
-    ∀ {π_b k P a₀ initial β currentType},
-      EnvRead Ω₂ π_b (.shrBorrow k P a₀ initial β currentType) →
-      ∃ π_l π' vis α value result,
+    ∀ {π_b k a₀ initial β currentType},
+      EnvRead Ω₂ π_b (.shrBorrow k a₀ initial β currentType) →
+      ∃ π_l vis α value,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
-        PlaceEval Γ Ω₂ (π_l ++ [PathElem.loan]) value P (.deref a₀) result π' ∧
-        SharedSubtypeVT D Δ Γ result initial := by
-  intro πb k P a₀ initial β currentType hr
+        SharedSubtypeVT D Δ Γ value initial := by
+  intro πb k a₀ initial β currentType hr
   obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  obtain ⟨πl₀, πa₀, vis₀, a₁, value₀, result₀, hloan, hle, hplace, hview⟩ := hwf.sbToSl hsource
+  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl hsource
   have halive := hnosb hsource
   obtain ⟨πl, vis', a', value', hloan', hle', hrel⟩ :=
     resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan ⟨a₀, halive, hle⟩
-  obtain ⟨result', π', hplace', hresultWf, hviews⟩ :=
-    resolve_replay hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence hbindings
-      hplace (hloan.append (.shrLoan rfl rfl (.base rfl rfl))) halive hrel
-      (πl ++ [PathElem.loan])
-  exact ⟨πl, π', vis', a', value', result', hloan', .trans hle hle', hplace', hviews hview⟩
+  have hroot := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
+  refine ⟨πl, vis', a', value', hloan', .trans hle hle', ?_⟩
+  exact hrel.sharedSubtype hwf.declsWf
+    (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
+    (resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
+      hview (BC.Ctx.Le.refl Γ) hroot)
 
 end
 

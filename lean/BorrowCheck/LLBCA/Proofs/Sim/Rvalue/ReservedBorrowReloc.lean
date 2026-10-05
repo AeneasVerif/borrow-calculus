@@ -300,15 +300,11 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       · have he := rawBorrowUnique hq hq' hid hid'
         subst q'
         exact hp'.trans hp.symm
-  · intro π k Q a₀ t₀ a t hr
+  · intro π k a₀ t₀ a t hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-    obtain ⟨q_l, q_a, vis, b, v_l, v_a, hl, hle, he, hs⟩ := hwf.sbToSl hq
+    obtain ⟨q_l, vis, b, v_l, hl, hle, hs⟩ := hwf.sbToSl hq
     obtain ⟨ρ_l, hρ_l⟩ := stableForward hl rfl
-    obtain ⟨ρ_a, hρ_a⟩ := he.mapEnvExists
-      (fun hread => stableForward hread rfl)
-      (fun hread => stableForward hread rfl)
-      (fun hread => stableForward hread rfl) (ρ_l ++ [PathElem.loan])
-    exact ⟨ρ_l, ρ_a, vis, b, v_l, v_a, hρ_l, hle, hρ_a, hs⟩
+    exact ⟨ρ_l, vis, b, v_l, hρ_l, hle, hs⟩
   · intro entry hmem
     simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem

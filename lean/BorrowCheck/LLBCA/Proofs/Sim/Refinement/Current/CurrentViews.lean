@@ -21,8 +21,8 @@ def CurrentViews (D : BC.DeclCtx) (Γ_s : BC.LftCtx) : Value → Value → Prop
       α = β ∧ ((BC.LftDead Γ_s α ∧ CurrentViews D Γ_s v w) ∨ v = w)
   | .shrLoan vis ℓ α v, .shrLoan vis' k β w =>
       (vis, ℓ, α) = (vis', k, β) ∧ CurrentViews D Γ_s v w
-  | .shrBorrow ℓ P α₀ τ₀ α τ, .shrBorrow k Q β₀ σ₀ β σ =>
-      (ℓ, P, α₀, τ₀, α) = (k, Q, β₀, σ₀, β) ∧ BC.Compat D σ τ
+  | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow k β₀ σ₀ β σ =>
+      (ℓ, α₀, τ₀, α) = (k, β₀, σ₀, β) ∧ BC.Compat D σ τ
   | .adt T n true αs τs vs, .adt T' n' true βs σs ws =>
       (T, n, αs, τs) = (T', n', βs, σs) ∧ CurrentViewsList D Γ_s vs ws
   | v, w => v = w
@@ -44,7 +44,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | mutBorrow ℓ α₀ α τ v | shrLoan vis ℓ α v =>
       exact ⟨rfl, CurrentViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, Or.inr rfl⟩
-  | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
+  | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
   | adt T n cons αs τs vs =>
       cases cons with
       | false => rfl
@@ -125,13 +125,13 @@ theorem CurrentViewsList.set {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | succ i => exact ⟨CurrentViews.refl v, ih (by simpa using hget)⟩
 
 theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {source target : Value} {Pi : PathElems} {ℓ : LoanId} {P : Projs}
+    {source target : Value} {Pi : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
-    (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hc : BC.Compat D τ' τ)
-    (hwrite : Write source Pi (.shrBorrow ℓ P α₀ τ₀ α τ') target) :
+    (hwrite : Write source Pi (.shrBorrow ℓ α₀ τ₀ α τ') target) :
     CurrentViews D Γ source target := by
-  generalize hnew : Value.shrBorrow ℓ P α₀ τ₀ α τ' = new at hwrite
+  generalize hnew : Value.shrBorrow ℓ α₀ τ₀ α τ' = new at hwrite
   induction hwrite with
   | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
   | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
@@ -297,8 +297,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
         ∃ d, w = .fakeMutLoan α d ∧ CurrentViews D Γ_s c d
     | .shrLoan vis ℓ α c =>
         ∃ d, w = .shrLoan vis ℓ α d ∧ CurrentViews D Γ_s c d
-    | .shrBorrow ℓ P α₀ τ₀ α τ =>
-        ∃ σ, w = .shrBorrow ℓ P α₀ τ₀ α σ ∧ BC.Compat D σ τ
+    | .shrBorrow ℓ α₀ τ₀ α τ =>
+        ∃ σ, w = .shrBorrow ℓ α₀ τ₀ α σ ∧ BC.Compat D σ τ
     | .adt T n true αs τs cs =>
         ∃ ds, w = .adt T n true αs τs ds ∧ CurrentViewsList D Γ_s cs ds
     | _ => w = v := by
@@ -323,7 +323,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | tuple vs => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | box v | mutBorrow ℓ α₀ α τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
       | adt T n cons αs τs vs =>
           cases cons with
           | false => rfl
