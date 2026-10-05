@@ -161,6 +161,10 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => forward (by simp) hr) (fun hr => forward (by simp) hr)
       (fun hr => forward (by simp) hr) (fun hr => ⟨_, rfl, back (by simp) hr⟩)
       (fun hr => ⟨_, rfl, back (by simp) hr⟩)
+    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnv id (fun _ _ => rfl)
+      (fun hr => back (by simp) hr) (fun hr => back (by simp) hr)
+      (fun hr => back (by simp) hr) (fun hr => back (by simp) hr)
+      (fun hr => back (by simp) hr)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -606,6 +610,10 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => forward (by simp) (by simp) hr)
       (fun hr => ⟨_, rfl, back (by simp) (by simp) hr⟩)
       (fun hr => ⟨_, rfl, back (by simp) (by simp) hr⟩)
+    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnv id (fun _ _ => rfl)
+      (fun hr => back (by simp) (by simp) hr) (fun hr => back (by simp) (by simp) hr)
+      (fun hr => back (by simp) (by simp) hr) (fun hr => back (by simp) (by simp) hr)
+      (fun hr => back (by simp) (by simp) hr)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1201,6 +1209,8 @@ private theorem namespaceRegression_invariant :
       crlToCrb := ?_
       crbToCrl := ?_
       cyclicSetJustified := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
+        fun hr => by simpa [Value.loans] using noLoans hr⟩
+      cyclicSetComplete := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
         fun hr => by simpa [Value.loans] using noLoans hr⟩
       loanUnique := ?_
       borrowUnique := ?_

@@ -302,6 +302,13 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     -- A strengthened retargeting lemma (transformed start value, end path
     -- related by `pos`/`branches`) is missing. No rule or invariant change.
     cyclicSetJustified := sorry
+    -- TODO(proof): transport `Env.CyclicSetComplete` back along the root
+    -- end-transform. Needs the converse of `PlaceEval.retargetEndEnv`: a walk
+    -- of the transformed environment from inside a visible shared loan comes
+    -- back to a walk of the source from the matching source loan (the
+    -- end-transform may hide loans and kill borrows), ending at the source
+    -- anchor. No rule or invariant change.
+    cyclicSetComplete := sorry
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
     sbToSl := h.sbToSl hwf hnosb

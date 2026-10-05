@@ -109,6 +109,36 @@ theorem Env.CyclicRepr.cyclicSetJustified
     obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
     exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
 
+/-- Cyclic representation preserves the completeness of the cyclic sets:
+    anchors, shared loans and place evaluations come back to the source. -/
+theorem Env.CyclicRepr.cyclicSetComplete
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (h : Env.CyclicSetComplete Γ Ω) :
+    Env.CyclicSetComplete Γ Ω' := by
+  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
+      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
+      EnvRead Ω' π' (.shrLoan true ℓ' (some g') v') →
+      PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
+      ∃ (v'' : Value) (w' : Value),
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v'') ∧
+        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
+    intro π' ℓ' g' v' P g w π_a hl hp
+    obtain ⟨loan, hl', hloan⟩ := hΩ.read_back hl
+    obtain ⟨d, rfl, hd⟩ := hloan.invert_back
+    obtain ⟨w', hp'⟩ := hΩ.placeEval_back hd hp
+    exact ⟨d, w', hl', hp'⟩
+  constructor
+  · intro π vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨σ_f, σs, rfl, -, -⟩ := hrel.invert_back
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact h.1 hr₀ hl' hlive hle hp'
+  · intro π ℓ Α_c β₀ β τ_f τ_p τs π' ℓ' g g' v' P w hr hl hlive hle hp
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨p₀, ts₀, rfl, -, -, -⟩ := hrel.invert_back
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact h.2 hr₀ hl' hlive hle hp'
+
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
@@ -130,6 +160,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     crlToCrb := pairs_reserved_envRead hpairs
     crbToCrl := ?_
     cyclicSetJustified := hΩ.cyclicSetJustified hwf.cyclicSetJustified'
+    cyclicSetComplete := hΩ.cyclicSetComplete hwf.cyclicSetComplete'
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by

@@ -1827,6 +1827,16 @@ theorem Env.cyclicPairCreated
          pair-creating write (the walk may cross `π_b`, whose mutable borrow
          becomes a cyclic mutable borrow, and the loan below it a cyclic loan). -/
       sorry
+    cyclicSetComplete := by
+      /- TODO(proof): for the cycles of `Ω` (`Env.cyclicPair_*Origin`), the
+         converse walk transport across the pair-creating write (a walk of
+         `Ω₁` from inside a visible shared loan back to one of `Ω`). For the
+         created pair, `Α_c` must cover every visible shared loan reaching the
+         new cyclic mutable loan in `Ω₁`; with the `Α_c = ∅` the callers pass
+         this needs that no visible shared loan inside the retained value
+         reaches the loan at a live `deref g` (see the report: the callers
+         should choose `Α_c` as the set of such `g`). -/
+      sorry
   }, hnosb₁⟩
 
 theorem EnvWrite.cyclicBorrow_target_geometry

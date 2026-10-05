@@ -518,6 +518,11 @@ theorem Env.activateReserved_wellFormed
        pair, and a walk-rerouting lemma for these writes is missing. No rule or
        invariant change is needed. -/
     cyclicSetJustified := sorry
+    /- TODO(proof): pull `PlaceEval … (.deref g)` walks of the activated
+       environment back across the two activation writes (the activated pair is
+       entered by different rules than the reserved one); same missing
+       walk-rerouting lemma as for `cyclicSetJustified`. -/
+    cyclicSetComplete := sorry
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf

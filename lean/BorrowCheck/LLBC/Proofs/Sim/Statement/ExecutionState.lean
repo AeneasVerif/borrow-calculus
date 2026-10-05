@@ -160,13 +160,13 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
               intro γ hγ
               exact hfixed γ (fun he => hnot (he ▸ hγ))
             exact ⟨hstate.1.renameLifetimes σ
-              (LftSubstCompat.of_collapse hmap heq hfixed) hfixes,
+              (LftSubstCompat.of_collapse hmap heq hfixed) hfixes hstate.2,
               Env.ClosedCycles.renameLifetimes σ hstate.2⟩
         | substLifetimes hinj hfixes hΓ hΩ =>
             rename_i σ
             subst hΓ; subst hΩ
             exact ⟨hstate.1.renameLifetimes σ
-              (LftSubstCompat.of_injective hinj) hfixes,
+              (LftSubstCompat.of_injective hinj) hfixes hstate.2,
               Env.ClosedCycles.renameLifetimes σ hstate.2⟩
         | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
             rename_i Alpha Ωe
@@ -183,7 +183,7 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
-    ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv hs.1
+    ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv hs
   exact ⟨Ω'_l, hr, he, h.executionState_preservation hs⟩
 
 theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}

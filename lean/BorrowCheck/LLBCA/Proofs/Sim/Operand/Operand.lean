@@ -285,13 +285,14 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
   obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
     access_toBC_mut_held_supported hwf hclosed.tail_consAnonList hacc₀
   have hpl := place_mut_lift (held := held) hpl_base
-  have hwf_v : v.WellFormed D Δ Γ ∅ true := place_wellFormed hwf.bindingsWf hpl
+  have hwf_v : v.WellFormed D Δ Γ ∅ true := place_wellFormed hwf.bindingsWf hclosed hpl
   have htoν : v.toBCWithSymbols ν = τ := by
     simpa only [Value.toBCWithSymbols, hto] using hback
   have hcompat : BC.Compat D v.toBC τ := by
     simpa only [← htoν, Value.toBCWithSymbols] using hwf_v.toBC.compat_substSymbols ν
   have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
-    toBC_moveable hwf hwf.tyVarsWf.move (place_envRead hpl) hwf_v hal hto
+    toBC_moveable hwf hwf.tyVarsWf.move hclosed (place_outsideCycleContent hclosed hpl)
+      (place_envRead hpl) hwf_v hal hto
       ((τ.isMoveable_substSymbols ρ).mpr hmv)
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
@@ -431,6 +432,29 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       (fun hr => consAnon_envRead_succ.mpr hr)
       (fun hr => consAnon_envRead_succ.mpr hr)
       (fun hr => consAnon_envRead_succ.mpr hr)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
+    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
+      (fun ρ π => shiftPath ρ = π) hwf.loanUnique hwf.borrowUnique
+      (fun e h => by subst h; exact shiftPath_append _ e)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
       (fun hr => by
         rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
         · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
@@ -1441,6 +1465,24 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
     cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv shift append up up up
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
+    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
+      (fun ρ π => shift ρ = π) hwf.loanUnique hwf.borrowUnique
+      (fun e h => by subst h; exact append _ e)
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
       (fun hr => by
         obtain ⟨ρ, he, hs⟩ := back (by simp) hr
         exact ⟨ρ, he.symm, hs⟩)

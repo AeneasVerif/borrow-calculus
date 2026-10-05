@@ -186,6 +186,29 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
           EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
           LftLe Γ (some g) (some g') ∧ LftLive Γ g' ∧
           PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_b)
+  /-- Conversely, the set `Α_c` of a cycle covers every visible shared loan from
+      inside which the cycle is reachable (same anchors as `cyclicSetJustified`).
+
+      If the anchor is reachable from inside a visible shared loan
+      `.shrLoan true ℓ' (some g') v'` with capability `deref g`, where `g` is live
+      and `g ≤ g'`, then some member `some g'' ∈ Α_c` satisfies `g ≤ g''`. -/
+  cyclicSetComplete :
+    (∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+        {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+        {π' : Path} {ℓ' : LoanId} {g g' : Lifetime} {v' : Value} {P : Projs} {w : Value},
+        EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
+        LftLive Γ g → LftLe Γ (some g) (some g') →
+        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_l →
+        ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ LftLe Γ (some g) (some g'')) ∧
+    (∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+        {β_b : Option Lifetime} {τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+        {π' : Path} {ℓ' : LoanId} {g g' : Lifetime} {v' : Value} {P : Projs} {w : Value},
+        EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b) →
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
+        LftLive Γ g → LftLe Γ (some g) (some g') →
+        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_b →
+        ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ LftLe Γ (some g) (some g''))
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -254,6 +277,7 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   crlToCrb := h.crlToCrb
   crbToCrl := h.crbToCrl
   cyclicSetJustified := h.cyclicSetJustified
+  cyclicSetComplete := h.cyclicSetComplete
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   sbToSl := h.sbToSl

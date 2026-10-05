@@ -2679,6 +2679,13 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     (`PlaceEval.retargetEnv` only yields an unidentified endpoint). Neither is
     a rule gap, but the infrastructure is not yet available. -/
     cyclicSetJustified := sorry
+    /- TODO(proof): transporting `cyclicSetComplete` back across a retargeting
+    needs the converse of `PlaceEval.retargetEnv`: a place evaluation of `Ω'`
+    from inside a visible shared loan comes back to one of `Ω` from the
+    matching (still visible) source loan, with endpoint the source anchor
+    (`hr.cyclicResBorrow_origin`/`cyclicMutLoan` origins give the anchor; the
+    walk transport is the missing piece). -/
+    cyclicSetComplete := sorry
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

@@ -262,6 +262,11 @@ theorem Env.activateCyclic_wellFormed
        walks may traverse the rewritten loan, and a walk-rerouting lemma for
        this write is missing. No rule or invariant change is needed. -/
     cyclicSetJustified := sorry
+    /- TODO(proof): pull `PlaceEval … (.deref g)` walks of the activated
+       environment back across the cyclic activation write (reserved loan →
+       cyclic pair); same missing walk-rerouting lemma as for
+       `cyclicSetJustified`. -/
+    cyclicSetComplete := sorry
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }

@@ -935,6 +935,12 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       -- missing lemma blocks `wf_reservedBorrow_relocate`. No rule or
       -- invariant change is involved.
       cyclicSetJustified := sorry
+      -- TODO(proof): the converse for `cyclicSetComplete`: a walk of the
+      -- wrapped environment comes back to one of `Ω` by dropping the
+      -- `enterSharedLoan` step through the inserted hidden `SL` (paths related
+      -- by `Env.NestedPath`), ending at the origin anchor
+      -- (`Env.hwrap_leaf_origin`). Only this proof lemma is missing.
+      cyclicSetComplete := sorry
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

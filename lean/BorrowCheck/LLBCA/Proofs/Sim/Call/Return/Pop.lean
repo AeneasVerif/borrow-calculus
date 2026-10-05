@@ -139,6 +139,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
       hw.conditionalAgreement (back h₀) (back h₁)
     cyclicSetJustified :=
       hw.toWellFormed.cyclicSetJustified'.of_reads forward back
+    cyclicSetComplete := hw.toWellFormed.cyclicSetComplete'.of_reads back
     allLive := ?_ }
   · intro p hp
     obtain ⟨q, hq, he⟩ := values hp

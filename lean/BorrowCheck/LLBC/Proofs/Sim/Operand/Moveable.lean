@@ -887,31 +887,6 @@ private theorem read_cmb_after_cut {Ω Ω' : Env} {π π_b : Path}
     | fieldTuple he => cases he
     | fieldAdt he => cases he
 
-/- TODO(sb-change): the move-shape machinery of this file (`safe_of_wf`,
-   `forgotten_shape`, `Mutable.of_wf`, and `Forgettable.structMoveable` behind
-   them) is stated at the enclosing set `∅`: a dead borrow's retained value is
-   forgettable at the ambient set, and only at `∅` does forgettability force
-   every visible shared loan inside it to be dead (hence `none`). The content
-   of a cyclic mutable borrow / cyclic reserved loan is now well formed only at
-   its stored set `Α_c`, so the retained values inside it are forgettable at
-   `Α_c`, which no longer forces their shared loans to be dead.
-   COUNTER-EXAMPLE: content
-   `deadMutBorrow β τ_p τ_c (some (shrLoan true ℓ' (some γ) v))` with `γ ∈ Α_c`
-   live and `γ ≤ γ` is well formed at `Α_c` (the visible loan is forgettable
-   because `γ ≤ γ ∈ Α_c`) but not at `∅`, and it is not `wrapperSafe`
-   (`moveShape` of a shared loan demands lifetime `none`). Closing this needs
-   either a proof that such content cannot occur below a moveable cyclic loan
-   (via `Env.CyclicSetJustified`, which ties each live `γ ∈ Α_c` to a visible
-   shared loan reaching the cycle), or the cyclic-borrow content to remain well
-   formed at `∅` in `Value.WellFormed` (a rule change). This is the only
-   statement the file assumes; it is used for the content of cyclic mutable
-   borrows and cyclic reserved loans. -/
-private theorem cyclicContent_wf_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α_c : BC.LftSet} {v : Value} (_hw : v.WellFormed D Δ Γ Α_c true) :
-    v.WellFormed D Δ Γ ∅ true := by
-  -- TODO(sb-change): see the docstring (CMB/CRL content is well formed at `Α_c`, not `∅`).
-  sorry
-
 /-- A derived, cut-stable weakening: no local typing or full cyclic linkage is
     asserted after deleting a loan. -/
 private structure CutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
@@ -925,24 +900,6 @@ private structure CutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     ∀ {π_b α₀ τ₀ α τ}, ¬ EnvRead Ω π_b (.shrBorrow ℓ α₀ τ₀ α τ)
   unique : ∀ {π π' ℓ v v'}, EnvRead Ω π v → EnvRead Ω π' v' →
     v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
-
-private theorem initial_cutFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω) : CutFacts D Δ Γ Ω := by
-  refine ⟨?_, ?_, ?_, h.loanUnique⟩
-  · intro π ℓ A β τ_p τ_c v hr
-    obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-    exact safe_of_wf h.declsWf (cyclicContent_wf_empty hw.2.2.2.1.to_allowDead)
-      (h.allLive.read hr).2.2.2.2
-  · intro π vis ℓ A τ_f ts hr hf
-    obtain ⟨π_b, β, τ_p, τ_c, v, hb, ht⟩ := h.cmlToCmb hr
-    obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hb
-    have hwv := cyclicContent_wf_empty hw.2.2.2.1.to_allowDead
-    have hfb := BC.Subtype.forgettable_left h.declsWf hwv.toBC ht hf
-    have hfv := Forgettable.of_toBC h.declsWf hwv rfl hfb
-    exact ⟨π_b, β, τ_p, τ_c, v, hb,
-      forgotten_shape h.declsWf hwv (h.allLive.read hb).2.2.2.2 hfv⟩
-  · intro π vis ℓ v hl π_b α₀ τ₀ α τ hb
-    exact h.no_sharedBorrow_for_emptyLoan hl hb
 
 private theorem CutFacts.after_cut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {τ : BC.Value} {ts : List BC.Value}
@@ -1588,33 +1545,6 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
   intro Γ Ω_l π π_l w hf hEnv hr hl hπ he
   exact fun _ => moveable_transfer_core hm hf hEnv hr hl hπ he
 
-/-- Legacy moveability transfer under full well-formedness and lifetime validity. -/
-theorem Moveable.toLLBC_mutable_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
-    (hm : Moveable D Δ Ω v) (hinv : Env.WellFormedAndLive D Δ Γ Ω)
-    (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut v π) :
-    ∃ π_l w, Ω.pathToLLBC π = some π_l ∧ LLBC.Place Ω_l p .mut w π_l ∧
-      ToLLBC D Δ v w ∧ LLBC.Moveable Ω_l w := by
-  obtain ⟨hw, hal⟩ := hinv.mutable_place_wf hp
-  have hs := safe_of_wf hinv.declsWf hw hal
-  have hf := initial_cutFacts hinv
-  have hr := place_envRead hp
-  cases hp with
-  | @base i root hfind hlook hpe =>
-      have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
-      obtain ⟨w₀, hl, hrel₀⟩ := hEnv.lookup hlook
-      rw [Env.toLLBCPos_of_findVarPos hfind] at hl
-      have hroot_l : LLBC.EnvRead Ω_l ⟨i, []⟩ w₀ := .base hl (.base rfl rfl)
-      have hπ₀ : Ω.pathToLLBC ⟨i, []⟩ = some (⟨i, []⟩ : LLBC.Path) := by
-        simp [Env.pathToLLBC, hlook, Value.pathToLLBC, Env.toLLBCPos_of_findVarPos hfind]
-      obtain ⟨π_l, w, hπ, hrel, hpe_l, hread_l⟩ := hpe.toLLBC hEnv hroot hroot_l hπ₀ hrel₀
-      have hp_l : LLBC.Place Ω_l p .mut w π_l := by
-        refine .base ?_ hl ?_
-        · simpa only [hEnv.findVarPos] using hfind
-        · simpa only [Capa.toLLBC] using hpe_l
-      exact ⟨π_l, w, hπ, hp_l, hrel,
-        moveable_transfer hm hf hEnv hr hread_l hπ hrel hs⟩
-
 end BorrowCheck.LLBCA
 
 end
@@ -1626,10 +1556,6 @@ namespace BorrowCheck.LLBCA.OperandSafety
 def MoveShape := moveShape
 def WrapperSafe := wrapperSafe
 def Facts := CutFacts
-
-theorem facts_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : Facts D Δ Γ Ω :=
-  initial_cutFacts h
 
 theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
@@ -1947,25 +1873,6 @@ structure MutableEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
     EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) → Mutable D Δ Γ v
   crl : ∀ {π vis ℓ Α_c β₀ β τ_f τs v},
     EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) → Mutable D Δ Γ v
-
-theorem MutableEnv.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : MutableEnv D Δ Γ Ω := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro i v hl
-    simp only [Env.lookup] at hl
-    obtain ⟨⟨b, u⟩, hg, he⟩ := Option.map_eq_some_iff.mp hl
-    dsimp at he
-    subst u
-    have hm := List.mem_of_getElem? hg
-    exact Mutable.of_wf h.declsWf (h.bindingsWf (b, v) hm).to_allowDead (h.allLive (b, v) hm)
-  · intro π ℓ A β τ_p τ_c v hr
-    obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-    exact Mutable.of_wf h.declsWf (cyclicContent_wf_empty hw.2.2.2.1.to_allowDead)
-      (h.allLive.read hr).2.2.2.2
-  · intro π vis ℓ A β₀ β tf ts v hr
-    obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-    exact Mutable.of_wf h.declsWf (cyclicContent_wf_empty hw.2.2.2.1.to_allowDead)
-      (h.allLive.read hr).2.2.2.1
 
 theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}

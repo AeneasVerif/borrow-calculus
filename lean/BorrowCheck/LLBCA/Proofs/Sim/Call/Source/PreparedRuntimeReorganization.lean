@@ -323,6 +323,7 @@ theorem callee_runtime_direct
           | empty => exact .empty
           | mem hn => exact .mem hn
         exact hi.mono hctx (fun _ h => h) hdead (fun _ h => h)
+          (fun hc => hc.weaken hctx (fun _ h => h))
           (fun ht => BC.Value.AllFrozen.mono (Γ := Γ_l) (fun _ h => h)
             (hi.core.wellFormedAndLive.tyVarsWf.frozen ht))
           (fun hc => by

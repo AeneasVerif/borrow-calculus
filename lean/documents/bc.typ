@@ -3167,6 +3167,18 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#avcmb($ell$, $Α_(c)$, $beta^?$, $tau_(p)$, $tau_("bc")$, $v_(c)$)$)$, $#jouterloans($Gamma$, $Omega$, $Α_(c)$, $π_(b) plus.double [#pcycle]$, $v_(c)$, $P$, $Α'$, $π'$)$),
       $#jouterloans($Gamma$, $Omega$, $Α$, $π$, $(#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_("seq")$))$, $P$, $Α'$, $π'$)$,
     ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [OuterLoans-CyclicReservedBorrow],
+      $#jenvread($Omega$, $π_(l)$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$) quad #jouterloans($Gamma$, $Omega$, $Α_(c)$, $π_(l) plus.double [#ploan]$, $v_(c)$, $Q$, $Α'$, $π'$)$,
+      $#jouterloans($Gamma$, $Omega$, $Α$, $π$, $(#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta_(b)^?$, $tau_(b)$, $tau_(p)$, $tau s'$))$, $#pderef :: Q$, $Α'$, $π'$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [OuterLoans-Enter-DeadMutableBorrow],
       $#jouterloans($Gamma$, $Omega$, $Α$, $π plus.double [#pbot]$, $v_(0)$, $P$, $Α'$, $π'$)$,
@@ -4388,13 +4400,13 @@
   #align(center, $ #nrule(
       name: [EqModComp-CyclicMutableLoan],
       $#jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau'_(s), #jcompat($D$, $tau'_(f)$, $tau$)$,
-      $#prawcyclicrepr($D$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_(s)$)$, $#avcml($"vis"$, $ell$, $Α'_(c)$, $alpha^?$, $tau'_(f)$, $tau'_(s)$)$)$,
+      $#prawcyclicrepr($D$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_(s)$)$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau'_(f)$, $tau'_(s)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [EqModComp-CyclicMutableBorrow],
       $#jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #prawcyclicrepr($D$, $v_(c)$, $v'_(c)$)$,
-      $#prawcyclicrepr($D$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p)$, $tau_(c)$, $v_(c)$)$, $#avcmb($ell$, $Α'_(c)$, $alpha^?$, $tau'_(p)$, $tau'_(c)$, $v'_(c)$)$)$,
+      $#prawcyclicrepr($D$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p)$, $tau_(c)$, $v_(c)$)$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau'_(p)$, $tau'_(c)$, $v'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
@@ -4451,7 +4463,7 @@
   #align(center, $ #nrule(
       name: [EqModComp-CyclicReservedBorrow],
       $#jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau s', #jcompat($D$, $tau'_(p)$, $tau$)$,
-      $#prawcyclicrepr($D$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#avcrb($ell$, $Α'_(c)$, $beta_(0)$, $beta^?$, $tau'_(f)$, $tau'_(p)$, $tau s'$)$)$,
+      $#prawcyclicrepr($D$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau'_(f)$, $tau'_(p)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
@@ -4469,7 +4481,7 @@
   #align(center, $ #nrule(
       name: [EqModComp-CyclicReservedLoan],
       $#jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau s', #jcompat($D$, $tau'_(f)$, $tau$) quad #prawcyclicrepr($D$, $v_(c)$, $v'_(c)$)$,
-      $#prawcyclicrepr($D$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $#avcrl($"vis"$, $ell$, $Α'_(c)$, $beta_(0)$, $beta$, $tau'_(f)$, $tau s'$, $v'_(c)$)$)$,
+      $#prawcyclicrepr($D$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau'_(f)$, $tau s'$, $v'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(

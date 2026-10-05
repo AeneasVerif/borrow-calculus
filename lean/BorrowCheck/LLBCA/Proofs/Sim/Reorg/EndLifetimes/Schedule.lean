@@ -2751,6 +2751,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                rewritten loan, and a walk-rerouting lemma for this write is
                missing. No rule or invariant change is needed. -/
             cyclicSetJustified := sorry
+            /- TODO(proof): transport `cyclicSetComplete` across the same write;
+               a walk reaching an anchor may traverse the rewritten loan, so this
+               needs the same walk-rerouting lemma. No rule or invariant change. -/
+            cyclicSetComplete := sorry
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed

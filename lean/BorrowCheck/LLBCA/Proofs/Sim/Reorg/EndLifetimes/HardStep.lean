@@ -143,20 +143,30 @@ theorem path_append_cons (π : Path) (e : PathElem) (Pi : PathElems) :
       show (⟨pos, (projs ++ [e]) ++ Pi⟩ : Path) = ⟨pos, projs ++ (e :: Pi)⟩
       rw [List.append_assoc, List.cons_append, List.nil_append]
 
-/-- Every cyclic mutable borrow has its partner loan somewhere in `Ω` — the
-    part of `Env.WellFormed.cmbToCml` that `OuterSharedLoans.cyclicMutLoan`
-    needs to enter a cyclic borrow's content at its stored set. -/
+/-- Every cyclic mutable borrow has its partner loan, and every cyclic reserved
+    loan its partner borrow, somewhere in `Ω` — the parts of
+    `Env.WellFormed.cmbToCml` and `Env.WellFormed.crlToCrb` that
+    `OuterSharedLoans.cyclicMutLoan` and `OuterSharedLoans.cyclicResBorrow` need
+    to enter a cycle's content at its stored set. -/
 def Env.CmbHasCml (Ω : Env) : Prop :=
-  ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+  (∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value},
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) →
-    ∃ π_l vis α τ_f τs, EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
+    ∃ π_l vis α τ_f τs, EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) ∧
+  (∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β₀ β_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c) →
+    ∃ π_b β_b τ_b τ_p τs', EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs'))
 
 theorem Env.WellFormed.cmbHasCml {Δ : TyVarCtx} {Γ : BC.LftCtx} {allowDead : Bool}
     {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead) : Ω.CmbHasCml := by
-  intro π_b ℓ Α_c β τ_p τ_c v_c hb
-  obtain ⟨π_l, vis, α, τ_f, τs, hl, _⟩ := hwf.cmbToCml hb
-  exact ⟨π_l, vis, α, τ_f, τs, hl⟩
+  refine ⟨?_, ?_⟩
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hb
+    obtain ⟨π_l, vis, α, τ_f, τs, hl, _⟩ := hwf.cmbToCml hb
+    exact ⟨π_l, vis, α, τ_f, τs, hl⟩
+  · intro π_l vis ℓ Α_c β₀ β_l τ_f τs v_c hl
+    obtain ⟨π_b, β_b, τ_b, τ_p, τs', hb, _⟩ := hwf.crlToCrb hl
+    exact ⟨π_b, β_b, τ_b, τ_p, τs', hb⟩
 
 /-- The value-level step of `Env.outerSharedLoans_alphaAt`: a read is either
     mirrored by an `OuterSharedLoans` walk from the current position, or by one
@@ -214,22 +224,11 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hbase.append (Read.cons_iff.mpr ⟨_, rfl, Read.base rfl rfl⟩)
       rcases ih hchild hwf.2.2.2.1 with
         ⟨P_src, hwalk⟩ | ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfroz
-      · /- TODO(sb-change): the retained content of a cyclic reserved loan is
-           checked at its stored set `Α_c` (`Value.WellFormed`, mirrored by
-           `Value.alphaAt`), but `OuterSharedLoans` has no case entering that
-           content at `Α_c` (only `cyclicMutLoan` continues at a stored set).
-           A walk restarted inside the content starts at `∅`, so the index
-           `Value.alphaAt Γ Α_c v_c Pi` is not realized by any walk once
-           `Α_c` holds a live lifetime that the content needs.
-           COUNTER-EXAMPLE: a cyclic reserved loan with `Α_c = {γ}`, `γ` live,
-           whose content is `mutLoan ℓ' …` under a hidden `shrLoan γ' _`
-           with `γ' ≤ γ` (well formed at `Α_c` only). The only walks reaching
-           the `mutLoan` start inside the content at `∅`, so no
-           `OuterSharedLoans Γ Ω ∅ _ _ _ {γ} _` exists, and the
-           give-back of `ℓ'` cannot be performed at the index the content is
-           checked at. Proposed fix: an `OuterLoans-CyclicReservedLoan` case
-           entering the content of a cyclic reserved loan at its stored set. -/
-        sorry
+      · obtain ⟨π_b, _, _, _, _, hcrb⟩ := hcmb.2 hbase
+        refine Or.inr (Or.inl ⟨π_b, _, BC.Proj.deref :: P_src, hcrb, ?_⟩)
+        simp only [Value.alphaAt]
+        rw [← path_append_cons]
+        exact .cyclicResBorrow rfl rfl hbase hwalk
       · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         simpa only [Value.alphaAt, path_append_cons] using hwalk
       · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
@@ -348,7 +347,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hbase.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
       rcases ih hchild hwf.2.2.2.1 with
         ⟨P_src, hwalk⟩ | hrestart | hfroz
-      · obtain ⟨π_l, _, _, _, _, hloan⟩ := hcmb hbase
+      · obtain ⟨π_l, _, _, _, _, hloan⟩ := hcmb.1 hbase
         refine Or.inr (Or.inl ⟨π_l, _, P_src, hloan, ?_⟩)
         rw [← path_append_cons]
         exact .cyclicMutLoan rfl hbase hwalk

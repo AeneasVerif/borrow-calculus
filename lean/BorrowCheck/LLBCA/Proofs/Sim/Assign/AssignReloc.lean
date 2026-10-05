@@ -232,6 +232,17 @@ private theorem cyclicSetJustified_swap_heads {Γ : LftCtx} {a b : Value} {Ω : 
     exact ⟨t, hc.symm.eq_headSwapPath.symm, ht⟩
   exact h.mapEnv headSwapPath headSwapPath_append fwd fwd fwd back back
 
+private theorem cyclicSetComplete_swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
+    (h : Env.CyclicSetComplete Γ (Env.consAnon a (Env.consAnon b Ω))) :
+    Env.CyclicSetComplete Γ (Env.consAnon b (Env.consAnon a Ω)) := by
+  have back : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon b (Env.consAnon a Ω)) π r →
+      EnvRead (Env.consAnon a (Env.consAnon b Ω)) (headSwapPath π) r := by
+    intro π r hr
+    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
+    rw [← hc.eq_headSwapPath]
+    exact ht
+  exact h.mapEnv headSwapPath headSwapPath_append back back back back back
+
 theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
@@ -256,6 +267,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
     cyclicSetJustified := cyclicSetJustified_swap_heads hwf.cyclicSetJustified'
+    cyclicSetComplete := cyclicSetComplete_swap_heads hwf.cyclicSetComplete'
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -442,6 +454,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     crbToCrl := hreserved.crbToCrl
     cyclicSetJustified := hwf.cyclicSetJustified'.of_reads
       (fun hr => hr.consAnon_to_pushAnon) (fun hr => hr.pushAnon_to_consAnon)
+    cyclicSetComplete := hwf.cyclicSetComplete'.of_reads (fun hr => hr.pushAnon_to_consAnon)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1371,6 +1384,19 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ, hρ, hl⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl'
       exact ⟨ρ, vis, bl, fl, tsl, c, hl, ht, hf⟩
     cyclicSetJustified := ?_
+    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
+      (fun ρ π => Relocated i Pi π ρ) hwf.loanUnique hwf.borrowUnique
+      (fun e h => h.append e)
+      (fun hr => reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+      (fun hr => reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+      (fun hr => reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+      (fun hr => reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+      (fun hr => reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

@@ -584,6 +584,10 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     crlToCrb := ?_
     crbToCrl := ?_
     cyclicSetJustified := ?_
+    /- TODO(proof): pull `PlaceEval … (.deref g)` walks of `Ω'` back to `Ω`,
+       dropping the transparent `PlaceEval.ifThenElse` step inserted at `cut`
+       (the reverse of the transport missing for `cyclicSetJustified` below). -/
+    cyclicSetComplete := sorry
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

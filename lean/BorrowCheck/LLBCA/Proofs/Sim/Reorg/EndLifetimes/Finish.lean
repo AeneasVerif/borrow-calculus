@@ -3955,6 +3955,10 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
        `Γ.endLifetimes Alpha`); members of the new set are live members of the
        old one, so only the walk transport is missing. -/
     cyclicSetJustified := sorry
+    /- TODO(proof): same walk transport across `EndLifetimes` as for
+       `cyclicSetJustified` above, in the reverse direction (walks of `Ω'` to
+       walks of `Ω`); stored sets are unchanged up to dead members. -/
+    cyclicSetComplete := sorry
   }
   · intro π_l vis ℓ α₀ α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ :=

@@ -508,8 +508,9 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     shared borrow: entering one would reset the accumulated set,
     so one simply starts a fresh walk from the borrowed value instead.
 
-    Jumping through a cyclic mutable loan continues with the set `Α_c` stored in
-    the cyclic pair, under which the cycle's content is checked. The retained
+    Jumping through a cyclic mutable loan, or dereferencing a cyclic reserved
+    borrow, continues with the set `Α_c` stored in the cyclic pair, under which
+    the cycle's content is checked. The retained
     value of a dead borrow is entered and `Α` is threaded:
     `Subtype-MutableBorrow-Dead-Right` and
     `Subtype-SharedBorrow-Dead-Right` state their forgettability premise and
@@ -561,6 +562,14 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_bc v_c) →
       OuterSharedLoans Γ Ω Α_c (π_b ++ [PathElem.cycle]) v_c P Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
+  | cyclicResBorrow : ∀ {Α Α' Α_c : BC.LftSet} {π π_l π' : Path} {v v_c : Value}
+      {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {β_b : Option Lifetime}
+      {τ_f τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs},
+      v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs' →
+      P = Proj.deref :: Q →
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) →
+      OuterSharedLoans Γ Ω Α_c (π_l ++ [PathElem.loan]) v_c Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterDeadMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {P : Projs},
@@ -689,6 +698,7 @@ attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] OuterSharedLoans.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] OuterSharedLoans.enterFakeMutLoan
 attribute [docRule "CyclicMutableLoan"] OuterSharedLoans.cyclicMutLoan
+attribute [docRule "CyclicReservedBorrow"] OuterSharedLoans.cyclicResBorrow
 attribute [docRule "Enter-DeadMutableBorrow"] OuterSharedLoans.enterDeadMutBorrow
 attribute [docRule "Enter-DeadSharedBorrow"] OuterSharedLoans.enterDeadShrBorrow
 attribute [docRule "Enter-VirtualBottom"] OuterSharedLoans.enterVirtualBottom

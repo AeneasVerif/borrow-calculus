@@ -454,6 +454,11 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     -- under `π_l`; a walk-rerouting lemma for the dissolve writes is missing.
     -- No rule or invariant change.
     cyclicSetJustified := sorry
+    -- TODO(proof): transport `Env.CyclicSetComplete` across the dissolve writes;
+    -- same missing walk-rerouting lemma as for `cyclicSetJustified` above (a walk
+    -- reaching another anchor may now pass through the dissolved content).
+    -- No rule or invariant change.
+    cyclicSetComplete := sorry
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.dissolve_noHardShrBorrow (Γ' := Γ.killSet Alpha)

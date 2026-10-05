@@ -68,27 +68,38 @@ def Value.cyclicSet? : Value → Option BC.LftSet
   | .cyclicResLoan _ _ Α_c _ _ _ _ _ | .cyclicResBorrow _ Α_c _ _ _ _ _ => some Α_c
   | _ => none
 
-/-- Compatible annotation changes keep the stored set of a cyclic value.
+/-- Compatible annotation changes keep the stored set of a cyclic value
+    (`EqModComp`'s cyclic rules keep `Α_c` on both sides).
 
     This is what the weak simulation invariant needs: `Env.ClosedCycles` and
     `Env.WeakWellFormed` pair a cyclic loan with its cyclic borrow *at the same
     stored set*, so a refinement must not move the two sets apart. -/
 theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) : v.cyclicSet? = w.cyclicSet? := by
-  /- TODO(sb-change): `EqModComp-CyclicMutableLoan`/`-CyclicMutableBorrow`/
-     `-CyclicReservedLoan`/`-CyclicReservedBorrow` (LLBCA/CyclicRefinement.lean)
-     let each side of a cyclic pair replace its stored set `Α_c` independently,
-     while `Env.ClosedCycles` (LLBCA/Reorganization.lean) and the weak invariant
-     `Env.WeakWellFormed.cmlToCmb`/`cmbToCml`/`crlCrbCompat` require the loan and
-     the borrow of a pair to store the *same* set. `RawRefine.eqModComp` is used
-     unchecked by `Eval-Match`, so `RawRefine.simInv_preservation` needs this.
-     COUNTER-EXAMPLE: `x ↦ CMB ℓ ∅ β τ_p τ_c (CML false ℓ ∅ none τ_f [])` is
-     closed; refining only the inner loan with `EqModComp-CyclicMutableLoan` to
-     `CML false ℓ {some γ} none τ_f []` is a valid `EnvEqModComp` step, after
-     which the only borrow `ℓ` stores `∅ ≠ {some γ}`, so `Env.ClosedCycles`
-     fails. Fix: either make the four `EqModComp` cyclic rules keep `Α_c`, or
-     let the pairing invariants relate the two sets less strictly. -/
-  sorry
+  cases h with
+  | lit hv hw => subst hv; subst hw; rfl
+  | var hv _ hw => subst hv; subst hw; rfl
+  | tuple hv _ hw => subst hv; subst hw; rfl
+  | box hv _ hw => subst hv; subst hw; rfl
+  | mutLoan hv _ _ hw => subst hv; subst hw; rfl
+  | mutBorrow hv _ _ hw => subst hv; subst hw; rfl
+  | deadMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
+  | cyclicMutLoan hv _ _ hw => subst hv; subst hw; rfl
+  | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
+  | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
+  | fakeMutLoan hv _ hw => subst hv; subst hw; rfl
+  | shrLoan hv _ hw => subst hv; subst hw; rfl
+  | shrBorrow hv _ _ hw => subst hv; subst hw; rfl
+  | deadShrBorrow hv _ _ hw => subst hv; subst hw; rfl
+  | resBorrow hv hw => subst hv; subst hw; rfl
+  | activatedResBorrow hv hw => subst hv; subst hw; rfl
+  | cyclicResBorrow hv hw => subst hv; subst hw; rfl
+  | resLoan hv hw => subst hv; subst hw; rfl
+  | activatedResLoan hv hw => subst hv; subst hw; rfl
+  | cyclicResLoan hv hw => subst hv; subst hw; rfl
+  | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | bot hv _ _ hw => subst hv; subst hw; rfl
+  | ifThenElse hv hw => subst hv; subst hw; rfl
 
 theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)

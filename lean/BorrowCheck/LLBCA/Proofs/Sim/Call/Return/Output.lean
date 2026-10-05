@@ -208,8 +208,9 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hpl : Place Γ Ω ⟨x, []⟩ .mut out ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have hr : EnvRead Ω ⟨i, []⟩ out := .base hlook (.base rfl rfl)
-  have hmoveable := toBC_moveable hw hw.tyVarsWf.move hr
-    (place_wellFormed hw.bindingsWf hpl) (hw.allLive_of_envRead hr) hto hmv
+  have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
+    (place_outsideCycleContent hclosed hpl) hr
+    (place_wellFormed hw.bindingsWf hclosed hpl) (hw.allLive_of_envRead hr) hto hmv
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl

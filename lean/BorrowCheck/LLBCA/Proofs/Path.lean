@@ -2940,6 +2940,65 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       exact .fieldTuple hv hlookup hP ih
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP ih
+
+/-- `PlaceEval.mono` needing only the order facts from the capability's
+    lifetime, the only ones a place evaluation inspects. -/
+theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {k : Capa}
+    (hΓΓ' : ∀ {γ : Lifetime} {α : Option Lifetime}, k = .deref γ →
+      BC.LftLe Γ (some γ) α → BC.LftLe Γ' (some γ) α)
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ' Ω π v P k v' π' := by
+  induction h with
+  | ifThenElse hv _ ih => exact .ifThenElse hv (ih hΓΓ')
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP _ ih => exact .derefBox hv hP (ih hΓΓ')
+  | derefMutBorrow hv hP hallow _ ih =>
+      refine .derefMutBorrow hv hP ?_ (ih hΓΓ')
+      rcases hallow with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      exact .derefMutBorrowDerefCapa hv hP hk (hΓΓ' hk hle) (ih hΓΓ')
+  | derefShrBorrow hv hread hallow _ ih =>
+      refine .derefShrBorrow hv hread ?_ (ih hΓΓ')
+      rcases hallow with h | ⟨β, h, hle⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨β, h, hΓΓ' h hle⟩
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv hallow (ih hΓΓ')
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv hallow (ih hΓΓ')
+  | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk (ih hΓΓ')
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv hallow (ih hΓΓ')
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hΓΓ')
+  | enterReservedLoan hv hk _ ih =>
+      refine .enterReservedLoan hv ?_ (ih hΓΓ')
+      rcases hk with h | h | h | ⟨γ, hk, hle⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, hΓΓ' hk hle⟩))
+  | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hΓΓ')
+  | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hΓΓ')
+  | cyclicResBorrow hv hP hallow hr _ ih =>
+      refine .cyclicResBorrow hv hP ?_ hr (ih hΓΓ')
+      rcases hallow with h | h | h | ⟨γ, hk, hle⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, hΓΓ' hk hle⟩))
+  | cyclicMutLoan hv hread _ ih =>
+      exact .cyclicMutLoan hv hread (ih hΓΓ')
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hΓΓ')
+  | fieldTuple hv hlookup hP _ ih =>
+      exact .fieldTuple hv hlookup hP (ih hΓΓ')
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup hP (ih hΓΓ')
+
 private theorem PlaceEval.deref_mono_aux
     {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {α β : Lifetime}

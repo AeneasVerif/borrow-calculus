@@ -202,6 +202,11 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
          way to obtain liveness of `g` in `Γ` from liveness in `Γ'` (only the
          converse, `hlive`, is available here). -/
       cyclicSetJustified := sorry
+      /- TODO(proof): `cyclicSetComplete` across `Γ → Γ'` needs, for a lifetime
+         `g` live in `Γ'`, to pull `deref g` walks and `g ≤ g'` facts of `Γ'`
+         back to `Γ` (`Env.CyclicSetComplete.ctxLe`'s `hinv`); only the
+         forward order `hΓ` is available here. -/
+      cyclicSetComplete := sorry
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p, v, hr', hrel⟩ := h.mlToMb hr

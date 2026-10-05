@@ -48,19 +48,19 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModCompOpt D w w' →
       v' = .deadMutBorrow α τ'_p τ'_c w' →
       EqModComp D v v'
-  | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+  | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s →
       BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τ'_s, BC.Compat D τ'_f τ) →
-      v' = .cyclicMutLoan vis ℓ Α'_c α τ'_f τ'_s →
+      v' = .cyclicMutLoan vis ℓ Α_c α τ'_f τ'_s →
       EqModComp D v v'
-  | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+  | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
       EqModComp D v_c v'_c →
-      v' = .cyclicMutBorrow ℓ Α'_c α τ'_p τ'_c v'_c →
+      v' = .cyclicMutBorrow ℓ Α_c α τ'_p τ'_c v'_c →
       EqModComp D v v'
   | virtualMutLoan : ∀ {v v' w w' : Value} {α₀ α : Lifetime}
       {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
@@ -101,10 +101,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .activatedResBorrow α τ'_p β τ'_f v'_b →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       EqModComp D v_b v'_b → EqModComp D v v'
-  | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ : Lifetime}
+  | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β : Option Lifetime} {τ_f τ'_f τ_p τ'_p : BC.Value} {τs τs' : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
-      v' = .cyclicResBorrow ℓ Α'_c β₀ β τ'_f τ'_p τs' →
+      v' = .cyclicResBorrow ℓ Α_c β₀ β τ'_f τ'_p τs' →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'
@@ -122,10 +122,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_l →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c → BC.Compat D τ_f τ'_f →
       EqModComp D v_l v'_l → EqModComp D v v'
-  | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+  | cyclicResLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
-      v' = .cyclicResLoan vis ℓ Α'_c β₀ β τ'_f τs' v'_c →
+      v' = .cyclicResLoan vis ℓ Α_c β₀ β τ'_f τs' v'_c →
       BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'

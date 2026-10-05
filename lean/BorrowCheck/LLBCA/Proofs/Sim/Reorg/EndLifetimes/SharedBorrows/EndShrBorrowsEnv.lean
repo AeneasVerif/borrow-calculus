@@ -1095,6 +1095,11 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     -- `Env.endHardShrBorrows` (every read is mapped pointwise, cyclic sets are kept;
     -- a walk-transport lemma for this map is missing). No rule or invariant change.
     cyclicSetJustified := sorry
+    -- TODO(proof): the converse transport for `cyclicSetComplete` — a walk of
+    -- `Ω.endHardShrBorrows` (where ended shared borrows are entered as dead
+    -- borrows) back to a walk of `Ω` ending at the same anchor; the
+    -- walk-transport lemma for this map is missing. No rule or invariant change.
+    cyclicSetComplete := sorry
   }
   /- Ending the hard shared borrows maps the bindings pointwise, so it neither
      moves the frame boundary nor moves a cyclic loan or borrow to another

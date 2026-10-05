@@ -56,6 +56,18 @@ theorem tupleStackCorr_inj {n : Nat} {σt σt' σs : Path}
       omega
     · simp_all
 
+theorem tupleStackCorr_func {n : Nat} {σt σs σs' : Path}
+    (h : TupleStackCorr n σt σs)
+    (h' : TupleStackCorr n σt σs') :
+    σs = σs' := by
+  rcases h with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+  · rcases h' with ⟨i', Q', hi', he, hs⟩ | ⟨k', Q', he, hs⟩
+    · simp_all
+    · simp_all
+  · rcases h' with ⟨i', Q', hi', he, hs⟩ | ⟨k', Q', he, hs⟩
+    · simp_all
+    · simp_all
+
 theorem TupleStackCorr.append {n : Nat} {σt σs : Path}
     (h : TupleStackCorr n σt σs) (e : PathElem) :
     TupleStackCorr n (σt ++ [e]) (σs ++ [e]) := by
@@ -334,6 +346,15 @@ private theorem cyclicSetJustified_tuple_of_stack {Γ : LftCtx} {vs : List Value
     cases tupleStackCorr_inj hcorr_t hcorr
     exact ⟨σl, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
 
+private theorem cyclicSetComplete_tuple_of_stack {Γ : LftCtx} {vs : List Value}
+    {Ω : Env} (h : Env.CyclicSetComplete Γ (Env.consAnonList vs.reverse Ω)) :
+    Env.CyclicSetComplete Γ (Env.consAnon (.tuple vs) Ω) :=
+  h.mapEnvRel (fun σs σt => TupleStackCorr vs.length σt σs)
+    (fun h₀ h₁ => tupleStackCorr_func h₀ h₁) (fun e h => h.append e)
+    (fun hr => envRead_tuple_to_stack' hr (by simp)) (fun hr => envRead_tuple_to_stack' hr (by simp))
+    (fun hr => envRead_tuple_to_stack' hr (by simp)) (fun hr => envRead_tuple_to_stack' hr (by simp))
+    (fun hr => envRead_tuple_to_stack' hr (by simp))
+
 theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
@@ -387,6 +408,8 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       allLive := ?_
       cyclicSetJustified := cyclicSetJustified_tuple_of_stack
         hwf.toWellFormed.cyclicSetJustified'
+      cyclicSetComplete := cyclicSetComplete_tuple_of_stack
+        hwf.toWellFormed.cyclicSetComplete'
       symbolicAgreement := fun hr hr' => by
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)

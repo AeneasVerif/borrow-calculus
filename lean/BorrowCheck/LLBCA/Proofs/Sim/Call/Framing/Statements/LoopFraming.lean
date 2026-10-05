@@ -46,6 +46,8 @@ theorem loop_entry_realization
     | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
     apply hi.mono hc hle.2.1 hd hle.1
+    · intro hcomp
+      exact hcomp.weaken hc (fun g hg => by simpa only [BC.LftLive, hlive] using hg)
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)

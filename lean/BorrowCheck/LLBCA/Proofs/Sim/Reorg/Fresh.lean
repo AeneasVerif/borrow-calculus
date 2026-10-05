@@ -2611,6 +2611,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       crlToCrb := ?_
       crbToCrl := ?_
       cyclicSetJustified := ?_
+      cyclicSetComplete := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -2719,6 +2720,31 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       have hne : (some g : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfresh hgΓ
       exact ⟨π', ℓ', g', v', P, w, hl, BC.LftLe.addLive_of_ne hfresh hne hle,
         BC.LftLive.addLive hlive', hp.addLive hfresh (by simpa [Capa.NoLifetime] using hne)⟩
+  · have hrev := BC.Ctx.Le.addLive_rev (Γ := Γ) α
+    have hgΓ : ∀ {π' : Path} {ℓ' : LoanId} {g g' : Lifetime} {v' : Value},
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') → BC.LftLive (Γ.addLive α) g →
+        BC.LftLe (Γ.addLive α) (some g) (some g') → BC.LftLive Γ g := by
+      intro π' ℓ' g g' v' hl hlive hle
+      rcases Finset.mem_insert.mp hlive with rfl | hg
+      · have heq := BC.LftLe.eq_of_no_outgoing (Γ := Γ.addLive g)
+          (Finset.mem_insert_self g Γ.live) (fun c hc => (hfresh.2.2 c hc).1) hle rfl
+        injection heq with heq
+        subst heq
+        exact (hfresh.1 (h.allLive_read hl).1).elim
+      · exact hg
+    constructor
+    · intro π_l vis ℓ Α_c α_l τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
+      have hg := hgΓ hl hlive hle
+      obtain ⟨g'', hm, hle''⟩ :=
+        h.cyclicSetComplete'.1 hr hl hg (hrev.lftLe hle) (hp.mono hrev)
+      exact ⟨g'', hm,
+        BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hg) hle''⟩
+    · intro π_b ℓ Α_c b₀ β f p ts π' ℓ' g g' v' P w hr hl hlive hle hp
+      have hg := hgΓ hl hlive hle
+      obtain ⟨g'', hm, hle''⟩ :=
+        h.cyclicSetComplete'.2 hr hl hg (hrev.lftLe hle) (hp.mono hrev)
+      exact ⟨g'', hm,
+        BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hg) hle''⟩
   · intro π_b ℓ α₀ τ₀ β τ hborrow
     obtain ⟨π_l, vis, γ, v_l, hloan, hle, hsub⟩ := h.sbToSl hborrow
     have halb := h.allLive_read hborrow

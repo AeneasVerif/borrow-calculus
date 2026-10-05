@@ -1495,10 +1495,6 @@ structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
   runtime : OperandSafety.Facts D Δ Γ Ω
   mutable : OperandSafety.MutableEnv D Δ Γ Ω
 
-theorem Context.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : Context D Δ Γ Ω :=
-  ⟨h.declsWf, EnvLayout.of_wf h, OperandSafety.facts_of_wf h, OperandSafety.MutableEnv.of_wf h⟩
-
 theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit none lv) Ω) := by
   have hcopy := OperandSafety.copied_lit lv

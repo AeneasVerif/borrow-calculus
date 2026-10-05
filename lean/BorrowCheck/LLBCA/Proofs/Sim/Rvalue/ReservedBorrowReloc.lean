@@ -194,6 +194,11 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     -- as `PlaceEval.mutBorrowReloc_out` does for mutable-borrow creation.
     -- No rule or invariant change is involved; only this proof lemma is missing.
     cyclicSetJustified := sorry
+    -- TODO(proof): the converse for `cyclicSetComplete`: a walk of `Ω'` from
+    -- inside a visible shared loan comes back to one of `Ω` (dropping the step
+    -- that enters the new reserved loan, `Env.NestedPath` on the paths) ending
+    -- at the source anchor. Only this proof lemma is missing.
+    cyclicSetComplete := sorry
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

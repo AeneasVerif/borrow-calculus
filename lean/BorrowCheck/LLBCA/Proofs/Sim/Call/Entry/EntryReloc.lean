@@ -93,6 +93,24 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨π₀, he, hr₀⟩)
         (fun hr => by
           obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
+          exact ⟨π₀, he, hr₀⟩)
+      cyclicSetComplete := h.toWellFormed.cyclicSetComplete'.mapEnvRelUnique
+        (fun π₀ π => rootPath ρ π₀ = π) h.loanUnique h.borrowUnique
+        (fun e he => by subst he; rfl)
+        (fun hr => by
+          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
+          exact ⟨π₀, he, hr₀⟩)
+        (fun hr => by
+          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
+          exact ⟨π₀, he, hr₀⟩)
+        (fun hr => by
+          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
+          exact ⟨π₀, he, hr₀⟩)
+        (fun hr => by
+          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
+          exact ⟨π₀, he, hr₀⟩)
+        (fun hr => by
+          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
           exact ⟨π₀, he, hr₀⟩) }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr

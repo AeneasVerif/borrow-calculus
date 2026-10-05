@@ -4613,6 +4613,12 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
          `deref (σ g)`), plus reflecting the liveness of `σ g` back to `g`; neither
          exists yet. -/
       cyclicSetJustified := sorry
+      /- TODO(proof): transporting `cyclicSetComplete` along the substitution
+         needs the converse `PlaceEval` transport (a walk of `Ω.substLifetimes σ`
+         at `deref g` comes back to a walk of `Ω` at some `deref g₀` with
+         `σ g₀ = g`), plus reflecting the order `g ≤ g'` of the tight context
+         back to `Γ`; neither exists yet. -/
+      cyclicSetComplete := sorry
       loanUnique := ?_
       borrowUnique := ?_
       symbolicAgreement := fun hr hr' => by
@@ -4749,6 +4755,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
@@ -4782,6 +4789,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨ρ, vis, b, f', ts', c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
       cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓΓ'
+      cyclicSetComplete := hcomplete h.cyclicSetComplete'
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -4883,14 +4891,43 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     obtain ⟨τ, ht, hforget⟩ := h.tyVarsWf.forget hf
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono h.declsWf hle
       (h.tyVarsWf.typesWf ht) (h.tyVarsWf.frozen ht) hforget⟩
+  have hrev : BC.Ctx.Le Γ.freeze Γ :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   exact h.mono hΓ hfr hdead (fun _ ha => ha)
+    (fun hc => hc.ctxLe hΓ (fun _ hle => hrev.lftLe hle))
     (fun ht => allFrozen_freeze (h.tyVarsWf.frozen ht)) hforget
+
+/-- `Env.WellFormed.cyclicSetComplete` across a context weakening that keeps
+    the live lifetimes but may add orderings (`DirectReorg.addConstraint`, the
+    guarded fixed-point context at loop entry). -/
+theorem Env.CyclicSetComplete.weaken {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hback : ∀ g, BC.LftLive Γ' g → BC.LftLive Γ g)
+    (h : Env.CyclicSetComplete Γ Ω) :
+    Env.CyclicSetComplete Γ' Ω := by
+  /- TODO(sb-change): `Env.WellFormed.cyclicSetComplete` is not preserved by
+     adding lifetime orderings (`DirectReorg.addConstraint`, or the loop-entry
+     context `Γ.Le Γ_f`), which keep every stored cyclic set `Α_c`
+     unchanged while a new ordering can enable new `PlaceEval` walks
+     (the side conditions `g ≤ α₀` of `derefMutBorrowDerefCapa` /
+     `enterReservedLoan`) from a visible shared loan into a cycle anchor.
+     Missing: either `addConstraint` also enlarges the stored sets (a rule
+     change), or the completeness field is relativised to orderings that held
+     when the cycle was created (an invariant change).
+     COUNTER-EXAMPLE: `x ↦ CMB ℓ ∅ … (SL true ℓ' β (MB ℓ₁ α (CML ℓ …)))` with
+     `α, β` live and unrelated: completeness holds vacuously (the walk from
+     inside the visible loan at `deref β` is blocked at the mutable borrow,
+     `β ≰ α`). After `addConstraint ⟨β, α⟩` the walk
+     `[loan] ++ deref through MB α` reaches the CML at capability `deref β`, so
+     completeness demands some `g'' ∈ ∅` with `β ≤ g''`. -/
+  sorry
 
 theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
@@ -4899,7 +4936,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
-  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive
+  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive hcomplete
       htyVarsFrozen htyVarsForget,
     Env.AnonDroppable.mono hΓΓ' h.core.anonDroppable,
     Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles,
@@ -5257,7 +5294,7 @@ end
 theorem Env.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ) (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (h : Env.WeakWellFormed D Δ Γ Ω) :
+    (h : Env.WeakWellFormed D Δ Γ Ω) (hclosed : Ω.ClosedCycles) :
     Env.WeakWellFormed D Δ (BC.LftCtx.substLifetimes σ Γ) (Ω.substLifetimes σ) := by
   refine ⟨h.declsWf, h.tyVarsWf.renameLifetimes σ hcompat hfixes,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -5358,19 +5395,13 @@ theorem Env.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
             by_cases hAe : Α_b = Α_l
             · subst hAe
               exact BC.Compat.substLifetimes σ (h.crlCrbCompat hl₀ hb₀)
-            · /- TODO(sb-change): `Env.WeakWellFormed.crlCrbCompat` relates a cyclic
-                 reserved loan and borrow only when they store the *same* set `Α_c`;
-                 a non-injective renaming (`Reorg-CollapseLifetimes`) can identify two
-                 different stored sets, so the source environment says nothing about
-                 the pair that the renamed environment must relate. Proposal: quantify
-                 `crlCrbCompat` over independent sets `Α_l`, `Α_b` (as before the
-                 stored-set change), or add a `crlToCrb`-style existence link.
-                 COUNTER-EXAMPLE: Ω with `CRL ℓ {some a} β₀ β u32 [] c` and
-                 `CRB ℓ {some b} β₀ none bool p []` (no other loans), σ collapsing
-                 `a, b` to `a`: Ω is weakly well formed (no pair stores equal sets), but
-                 the renamed pair stores `{some a}` on both sides and needs
-                 `Compat u32 bool`. -/
-              sorry
+            · exfalso
+              obtain ⟨π_l', _, _, _, _, _, hl₁, _⟩ := hclosed.2 hb₀
+              have hπ := h.loanUnique hl₀ hl₁ rfl rfl
+              subst hπ
+              have hv := EnvRead.det hl₀ hl₁
+              simp only [Value.cyclicResLoan.injEq] at hv
+              exact hAe hv.2.2.1.symm
         | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
             cases ov with
             | none => simp only [Value.substLifetimes, reduceCtorEq] at hvb

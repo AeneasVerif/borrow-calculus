@@ -1691,6 +1691,34 @@ private theorem reloc_cyclicSetJustified {Γ : LftCtx} {Ω : Env}
     exact reloc_cyclicSetJustified_aux hlook hreadV hwrite (by simp) hrel hsrc hr
       (h.2 hsrc hg hlive)
 
+/-- Moving a value out preserves `Env.CyclicSetComplete`: reads and walks of the
+    relocated environment come back to the source one. -/
+private theorem reloc_cyclicSetComplete {Γ : LftCtx} {Ω : Env}
+    {v w0 w' : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    (hlook : Ω.lookup i = some w0)
+    (hreadV : MutRead w0 Pi v)
+    (hwrite : Write w0 Pi (.bot none τ_v) w')
+    (hloanU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' →
+      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
+    (hborrowU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
+    (h : Env.CyclicSetComplete Γ Ω) :
+    Env.CyclicSetComplete Γ (Env.consAnon v (Ω.update i w')) :=
+  h.mapEnvRelUnique (fun source target => Relocated i Pi source target) hloanU hborrowU
+    (fun e hrel => hrel.append e)
+    (fun hr => reloc_in_simple hlook hreadV hwrite
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+    (fun hr => reloc_in_simple hlook hreadV hwrite
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+    (fun hr => reloc_in_simple hlook hreadV hwrite
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+    (fun hr => reloc_in_simple hlook hreadV hwrite
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+    (fun hr => reloc_in_simple hlook hreadV hwrite
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
+
 /-- **Moving a value out of a place and relocating it to a fresh anonymous
     binding preserves environment well-formedness.**
 
@@ -1765,6 +1793,9 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             crbToCrl := ?_
             cyclicSetJustified :=
               reloc_cyclicSetJustified hlook hreadV hwrite hwf.cyclicSetJustified'
+            cyclicSetComplete :=
+              reloc_cyclicSetComplete hlook hreadV hwrite hwf.loanUnique hwf.borrowUnique
+                hwf.cyclicSetComplete'
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

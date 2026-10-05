@@ -545,6 +545,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     -- jump becomes a syntactic descent); a walk-rerouting lemma for the
     -- give-back writes is missing. No rule or invariant change.
     cyclicSetJustified := sorry
+    -- TODO(proof): the converse transport for `cyclicSetComplete` (walks of
+    -- `Ω₂` rerouted back through the dead borrow at `π_b`), with the same
+    -- missing walk-rerouting lemma. No rule or invariant change.
+    cyclicSetComplete := sorry
     borrowUnique := Env.giveBack_borrowUnique
       hinv.wellFormed hborrow hdisj
       hwrite_b hwrite_l hlinks

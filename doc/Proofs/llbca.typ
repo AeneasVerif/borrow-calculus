@@ -736,8 +736,8 @@ at path $pi$ along the place projections $P$, accumulating that set, and returns
 both the set $Alpha'$ and the path $pi'$ it reached.
 We disallow dereferencing shared borrows: entering one would reset the
 accumulated set, so one simply starts a fresh walk from the borrowed value instead.
-Jumping through a cyclic mutable loan continues with the set $Alpha_c$ stored in
-the loan.
+Jumping through a cyclic mutable loan, or dereferencing a cyclic reserved borrow,
+continues with the set $Alpha_c$ stored in the cyclic pair.
 
 #[
   #show figure: set block(breakable: true)
@@ -807,6 +807,17 @@ the loan.
       $#jouterloans($Gamma$, $Omega$, $Alpha$, $pi$,
         $(#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$))$, $P$,
         $Alpha'$, $pi'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [OuterLoans-CyclicReservedBorrow],
+      $#jread($Omega$, $pi_l$,
+      $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
+      $#jouterloans($Gamma$, $Omega$, $Alpha_c$, $pi_l pconcat [ploan]$, $v_c$, $P$,
+      $Alpha'$, $pi'$)$,
+      $#jouterloans($Gamma$, $Omega$, $Alpha$, $pi$,
+      $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$,
+      $* :: P$, $Alpha'$, $pi'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3959,7 +3970,7 @@ modulo the visibility of their shared loans.
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$,
-          $#avcml($#kw("vis")$, $ell$, $Alpha'_c$, $alpha^?$, $tau'_f$, $tau'_s$)$)$,
+          $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau'_f$, $tau'_s$)$)$,
       ) $,
       $ #nrule(
         name: [EqModComp-CyclicMutableBorrow],
@@ -3968,7 +3979,7 @@ modulo the visibility of their shared loans.
         $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
-          $#avcmb($ell$, $Alpha'_c$, $alpha^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
+          $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
       ) $,
       $ #nrule(
         name: [EqModComp-VirtualMutableLoan],
@@ -4037,7 +4048,7 @@ modulo the visibility of their shared loans.
           quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_p$, $tau$)$,
         $#prawcyclicrepr($cal(D)$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
-          $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
+          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
       ) $),
       grid.cell(colspan: 2,
       $ #nrule(
@@ -4067,7 +4078,7 @@ modulo the visibility of their shared loans.
       $ #nrule(
         name: [EqModComp-CyclicReservedLoan],
         $v = #avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
-        $v' = #avcrl($#kw("vis")$, $ell$, $Alpha'_c$, $beta_0$, $beta$, $tau'_f$, $tau'_s$, $v'_c$)$,
+        $v' = #avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau'_f$, $tau'_s$, $v'_c$)$,
         $#jcompat($cal(D)$, $tau_f$, $tau'_f$)
           quad forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
         $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,

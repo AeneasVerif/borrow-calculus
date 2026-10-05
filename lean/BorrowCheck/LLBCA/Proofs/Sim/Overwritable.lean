@@ -230,7 +230,7 @@ theorem Env.SimInvariant.overwritable_held_place
     Overwritable (Env.consAnonList held Ω) v := by
   have hp' := place_mut_lift (held := held) hp
   have hwf := h.core.wellFormedAndLive
-  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf hp'
+  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp'
   exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_box_payload
@@ -239,7 +239,7 @@ theorem Env.SimInvariant.overwritable_box_payload
     (h : Env.SimInvariant D Δ Γ [] Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (hf : Forgettable D Δ Γ ∅ false v) : Overwritable Ω v := by
   have hwf := h.core.wellFormedAndLive
-  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf hp
+  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp
   have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
   have hc : Value.ClosedCycles (.box v) := hp.closedCycles h.closedCycles
   exact hf.overwritable_of_wellFormed hwf hw ha

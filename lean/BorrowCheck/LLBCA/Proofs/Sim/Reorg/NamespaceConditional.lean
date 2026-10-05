@@ -106,6 +106,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       crbToCrl := ?_
       cyclicSetJustified := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
         fun hr => by simpa [Value.loans] using noLoans hr⟩
+      cyclicSetComplete := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
+        fun hr => by simpa [Value.loans] using noLoans hr⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
