@@ -18,7 +18,7 @@ private def Value.returnObservations : Value → List ReturnObservation
   | .ifThenElse s b child _ => .conditional s b :: child.returnObservations
   | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.returnObservations
   | .var _ child | .box child | .mutBorrow _ _ _ _ child
-  | .cyclicMutBorrow _ Α_c _ _ _ child | .virtualMutLoan _ _ child _ _
+  | .cyclicMutBorrow _ _ _ _ _ child | .virtualMutLoan _ _ child _ _
   | .fakeMutLoan _ child | .shrLoan _ _ _ child | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .cyclicResLoan _ _ _ _ _ _ _ child => child.returnObservations

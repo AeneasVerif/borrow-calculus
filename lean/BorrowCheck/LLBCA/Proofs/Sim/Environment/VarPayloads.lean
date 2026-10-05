@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A proof-only list of the concrete values stored inside variable wrappers. -/
 def varPayloads : Value → List Value
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ _ => []

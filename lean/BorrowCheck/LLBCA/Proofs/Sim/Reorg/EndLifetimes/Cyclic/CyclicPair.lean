@@ -629,8 +629,8 @@ private theorem EndWriteData.reservedCurrent_subtype
   exact ⟨c', he, Value.write_subtype_back hread hwrite hd.newSubtype⟩
 
 private theorem Env.cyclicPair_cyclicResLoanTarget
-    (hD : D.WellFormed)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+    (_hD : D.WellFormed)
+    (_hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hri : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwi : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)

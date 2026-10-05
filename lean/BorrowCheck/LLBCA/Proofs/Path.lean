@@ -3238,6 +3238,53 @@ theorem PlaceEval.read_endpoint
   | fieldAdt hv hi hP hp ih =>
       exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
 
+/-- Place evaluations compose: a walk followed by a walk from its endpoint. -/
+theorem PlaceEval.then {Γ : BC.LftCtx} {Ω : Env}
+    {π π' π'' : Path} {v v' out : Value}
+    {P Q : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π')
+    (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
+    PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
+  induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
+  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
+  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
+  | cyclicResBorrow hv hp hc hr hi ih =>
+      exact .cyclicResBorrow hv (by rw [hp]; rfl) hc hr (ih hnext)
+  | base hP hv =>
+      subst hP
+      subst hv
+      simpa using hnext
+  | derefBox hv hP _ ih =>
+      exact .derefBox hv (by rw [hP]; rfl) (ih hnext)
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact .derefMutBorrow hv (by rw [hP]; rfl)
+        hallow (ih hnext)
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      exact .derefMutBorrowDerefCapa hv
+        (by rw [hP]; rfl) hk hle (ih hnext)
+  | derefShrBorrow hv hloan hallow _ ih =>
+      exact .derefShrBorrow hv hloan hallow (ih hnext)
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv hallow (ih hnext)
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv hallow (ih hnext)
+  | enterSharedLoan hv hk _ ih =>
+      exact .enterSharedLoan hv hk (ih hnext)
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv hallow (ih hnext)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hnext)
+  | cyclicMutLoan hv hborrow _ ih =>
+      exact .cyclicMutLoan hv hborrow (ih hnext)
+  | enterVirtualBottom hv _ ih =>
+      exact .enterVirtualBottom hv (ih hnext)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
+
 end BorrowCheck.LLBCA
 
 end

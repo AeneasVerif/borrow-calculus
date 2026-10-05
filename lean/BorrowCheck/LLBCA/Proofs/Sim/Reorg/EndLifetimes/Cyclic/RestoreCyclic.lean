@@ -36,22 +36,27 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     the stored `Α_c`, be written back at the loan's place. -/
 theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (_hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α_l β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c : Value}
     (_hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
-    (_hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs)) :
+    (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs)) :
     ∀ γ ∈ Α_c, BC.LftDead (Γ.killSet Alpha) γ ∨
       ∃ γ' ∈ Ω.alphaAt (Γ.killSet Alpha) π_l, BC.LftLe (Γ.killSet Alpha) γ γ' := by
-  /- TODO(proof): `Env.WellFormed.cyclicSetJustified` gives, for each live
-     `γ ∈ Α_c`, a visible shared loan of lifetime `g' ≥ γ` from which the loan
-     at `π_l` is reached by a `PlaceEval … (.deref γ)` walk. What is missing is
-     the walk lemma relating such a walk to the *syntactic* descent index
-     `Env.alphaAt`: the last jump of the walk (through a shared borrow, or a
-     cyclic loan) lands on a visible shared loan `≥ γ` that is a syntactic
-     ancestor of `π_l`, hence a member of `Ω.alphaAt _ π_l`. -/
-  sorry
+  intro γ hγ
+  cases γ with
+  | none => exact .inl .empty
+  | some g =>
+      by_cases hlive : BC.LftLive (Γ.killSet Alpha) g
+      · right
+        obtain ⟨π', ℓ', g', v', P, w, hl, hle, -, hp⟩ :=
+          hinv.wellFormed.cyclicSetJustified.1 hloan hγ hlive
+        refine PlaceEval.deref_covered hinv.wellFormed hlive hl hle hp rfl
+          ⟨[], .base rfl rfl⟩ ?_
+        rw [Env.alphaAt_append hl]
+        exact ⟨some g', by simp [Value.alphaAt], hle⟩
+      · exact .inl (.mem hlive)
 
 /-- The reserved counterpart of `cyclicMutBorrow_set_alphaAt`: the stored set
     of a cyclic reserved pair is subsumed by the borrow's replay index. -/
@@ -67,12 +72,27 @@ theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
       ∃ γ' ∈ BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀)
           (Ω.alphaAt (Γ.killSet Alpha) π_b),
         BC.LftLe (Γ.killSet Alpha) γ γ' := by
-  /- TODO(proof): as for `cyclicMutBorrow_set_alphaAt`, with the walk of
-     `Env.WellFormed.cyclicSetJustified` reaching the borrow at `π_b`. In
-     addition the replay filter `filterLe (some β₀)` keeps only lifetimes
-     `≤ β₀`, so each live `γ ∈ Α_c` must also be shown `≤ β₀`; if that is not
-     derivable from the invariant, this becomes an `sb-change` (the stored set
-     of a reserved pair would need to be bounded by `β₀`). -/
+  /- TODO(sb-change): the conclusion needs every live `γ ∈ Α_c` to be `≤ β₀`,
+     because `filterLe (some β₀)` keeps only lifetimes `≤ β₀`. No clause of
+     `Env.WellFormed` bounds the stored set of a cyclic reserved pair by its
+     reservation lifetime `β₀`: `cyclicSetJustified`/`cyclicSetComplete` only
+     relate `Α_c` to walks that *end* at the anchor `π_b`, and the
+     `cyclicResBorrow`/`cyclicResLoan` cases of `Value.WellFormed` say nothing
+     about `Α_c` versus `β₀`. The coverage part (`γ ≤ γ'` for some
+     `γ' ∈ Ω.alphaAt _ π_b`) follows from `PlaceEval.deref_covered` exactly as
+     in `cyclicMutBorrow_set_alphaAt`; only the bound by `β₀` is missing. A
+     fix is an invariant conjunct (every live member of the stored set of a
+     cyclic reserved pair is `≤ β₀`), or a rule change choosing `Α_c` among
+     lifetimes `≤ β₀` at `ReorgEnd`/activation.
+     COUNTER-EXAMPLE: `g'`, `β₀` live and incomparable in `Γ`;
+       `x ↦ SL true ℓ' (some g') (CRB ℓ {some g'} β₀ (some β₀) τ τ [])`,
+       `y ↦ CRL true ℓ {some g'} β₀ β₀ τ [] (SL false ℓ'' (some g') 0)`.
+     This is well formed: the index at `x.loan` is `{g'}`, `g' ∈ Α_c` is
+     justified by the empty walk from `x.loan` (= `π_b`) and covers it; the
+     hidden shared loan in the retained content is covered by `g' ∈ Α_c`. Yet
+     `filterLe (some β₀) {g'} = ∅`, so the live `g' ∈ Α_c` is not below any
+     member of the replay index, and the retained content is not well formed
+     at it. -/
   sorry
 
 /-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.

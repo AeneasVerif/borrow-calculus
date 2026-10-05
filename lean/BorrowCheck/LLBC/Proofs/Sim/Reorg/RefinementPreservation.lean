@@ -12,9 +12,9 @@ namespace BorrowCheck.LLBCA
 def Value.CyclicBaseShape : Value → Prop
   | .ifThenElse _ _ v _ => v.CyclicBaseShape
   | .cyclicMutLoan _ _ _ _ τ ts => (latestFuture τ ts).shape = τ.shape
-  | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ v
+  | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => v.CyclicBaseShape
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.CyclicBaseShape
   | .deadMutBorrow _ _ _ ov | .deadShrBorrow _ _ ov | .bot ov _ =>

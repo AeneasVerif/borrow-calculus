@@ -9,10 +9,10 @@ mutual
 
 def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
   | .mutBorrow ℓ _ _ τ v => (ℓ, τ.shape) :: v.mutBorrowViews
-  | .var _ v | .box v | .cyclicMutBorrow _ Α_c _ _ _ v
+  | .var _ v | .box v | .cyclicMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .ifThenElse _ _ v _ =>
       v.mutBorrowViews
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>

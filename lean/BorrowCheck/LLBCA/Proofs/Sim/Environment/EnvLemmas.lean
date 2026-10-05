@@ -718,6 +718,215 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     (fun hr => (consAnon_envRead_succ (v := v₀)).mpr hr)
     (fun hr => (consAnon_envRead_succ (v := v₀)).mpr hr)
 
+/-- **Descent coverage along a `deref γ` walk.** Start inside a visible shared
+    loan of lifetime `g' ≥ γ`, with `γ` live, at a place whose descent index
+    `Ω.alphaAt` holds some lifetime `≥ γ`. Every step of a `deref γ` place
+    evaluation keeps that property: syntactic steps either keep the index,
+    insert a visible loan's lifetime, or filter it by a lifetime `≥ γ` (the side
+    condition of the step); a shared-borrow jump lands in its loan, which is
+    either visible (`≥ γ` by `sbToSl`) or hidden and then subsumed by the index
+    (well-formedness); a cyclic jump resets the index to the stored set, which
+    covers `γ` by `cyclicSetComplete` applied to the walk so far. -/
+theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {γ : Lifetime} (hlive : BC.LftLive Γ γ)
+    {π_s : Path} {ℓ_s : LoanId} {g' : Lifetime} {v_s : Value}
+    (hs : EnvRead Ω π_s (.shrLoan true ℓ_s (some g') v_s))
+    (hle : BC.LftLe Γ (some γ) (some g'))
+    {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k w π') (hk : k = .deref γ)
+    (hpre : ∃ Q, PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
+    (hcov : ∃ x ∈ Ω.alphaAt Γ π, BC.LftLe Γ (some γ) x) :
+    ∃ x ∈ Ω.alphaAt Γ π', BC.LftLe Γ (some γ) x := by
+  have hsl : EnvRead Ω (π_s ++ [PathElem.loan]) v_s :=
+    PlaceEval.read_endpoint (Γ := Γ) (P := []) (k := .immut)
+      (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl)) hs
+  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe Γ (some γ) x → ¬ BC.LftDead Γ x :=
+    fun hx hd => (hd.leDead hx).not_live hlive
+  have hfilter : ∀ {α₀ : Lifetime} {Α : BC.LftSet},
+      BC.LftLe Γ (some γ) (some α₀) → (∃ x ∈ Α, BC.LftLe Γ (some γ) x) →
+      ∃ x ∈ BC.LftSet.filterLe Γ (some α₀) Α, BC.LftLe Γ (some γ) x := by
+    intro α₀ Α hα₀ ⟨x, hx, hγx⟩
+    exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hlive, hα₀, x, hx, hγx⟩,
+      BC.LftLe.refl rfl⟩
+  induction h with
+  | base hP hv =>
+      exact hcov
+  | ifThenElse hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.ifThenElse rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | derefBox hv hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.derefBox rfl rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | derefMutBorrow hv hP hallow _ ih =>
+      subst hk
+      rcases hallow with hm | hm | hm
+      · cases hm
+      · cases hm
+      · cases hm
+  | derefMutBorrowDerefCapa hv hP hk' hle' _ ih =>
+      subst hv hP hk
+      injection hk' with hγ
+      subst hγ
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.derefMutBorrowDerefCapa rfl rfl rfl hle' (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hfilter hle' hcov
+  | derefShrBorrow hv hread hallow _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.derefShrBorrow rfl hread hallow (.base rfl rfl))⟩ ?_
+      obtain ⟨π_l, vis', β', v_l', hl', hα₀β, -⟩ := hwf.sbToSl hr
+      have hγβ : BC.LftLe Γ (some γ) β' := by
+        rcases hallow with hm | ⟨γ', hγ', hle''⟩
+        · cases hm
+        · injection hγ' with hγ'
+          subst hγ'
+          exact BC.LftLe.trans hle'' hα₀β
+      obtain rfl := hwf.loanUnique hread hl' rfl rfl
+      cases vis' with
+      | true =>
+          cases EnvRead.det hl' hread
+          rw [Env.alphaAt_append hl']
+          exact ⟨_, Finset.mem_insert_self _ _, hγβ⟩
+      | false =>
+          cases EnvRead.det hl' hread
+          rw [Env.alphaAt_append hl']
+          have hwfl := Env.wellFormed_read_at hwf.bindingsWf hl'
+          rcases hwfl.1 rfl with ⟨-, hd⟩ | ⟨x, hx, hβx, -⟩
+          · exact (hnotDead hγβ hd).elim
+          · exact ⟨x, hx, BC.LftLe.trans hγβ hβx⟩
+  | enterDeadMutBorrow hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadMutBorrow rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterDeadShrBorrow hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadShrBorrow rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterSharedLoan hv hne _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      obtain ⟨x, hx, hγx⟩ := hcov
+      rename_i vis _ _ _ _ _
+      cases vis with
+      | true => exact ⟨x, Finset.mem_insert_of_mem hx, hγx⟩
+      | false => exact ⟨x, hx, hγx⟩
+  | enterVirtualMutLoan hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterVirtualMutLoan rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterFakeMutLoan hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterFakeMutLoan rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | cyclicMutLoan hv hborrow _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.cyclicMutLoan rfl hborrow (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hborrow]
+      obtain ⟨g'', hg'', hγg''⟩ := hwf.cyclicSetComplete.1 hr hs hlive hle hQ
+      exact ⟨some g'', hg'', hγg''⟩
+  | enterVirtualBottom hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterVirtualBottom rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterActivatedResBorrow hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterActivatedResBorrow rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | cyclicResBorrow hv hP hk' hloan _ ih =>
+      subst hv hP hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.cyclicResBorrow rfl rfl hk' hloan (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hloan]
+      obtain ⟨g'', hg'', hγg''⟩ := hwf.cyclicSetComplete.2 hr hs hlive hle hQ
+      exact ⟨some g'', hg'', hγg''⟩
+  | enterReservedLoan hv hk' _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.enterReservedLoan rfl hk' (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      rcases hk' with hm | hm | hm | ⟨γ', hγ', hle'⟩
+      · cases hm
+      · cases hm
+      · cases hm
+      · injection hγ' with hγ'
+        subst hγ'
+        exact hfilter hle' hcov
+  | enterActivatedResLoan hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterActivatedResLoan rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | fieldTuple hv hlookup hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.fieldTuple rfl hlookup rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      simpa only [Value.alphaAt, hlookup] using hcov
+  | fieldAdt hv hlookup hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.fieldAdt rfl hlookup rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      simpa only [Value.alphaAt, hlookup] using hcov
+
 end BorrowCheck.LLBCA
 
 end

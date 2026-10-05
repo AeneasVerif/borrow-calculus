@@ -116,18 +116,28 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hrBorrow
   have hcurrentWf : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
-    /- TODO(proof): the retained content is well formed at the stored set `Α_c`
-       (`hwLoan.2.2.2.1`), whereas the replay of
+    /- TODO(sb-change): the retained content is well formed at the stored set
+       `Α_c` (`hwLoan.2.2.2.1`), whereas the replay of
        `ReorgEnd-CyclicReservedBorrow-MutableReturn` runs at
        `filterLe (some β₀) Α_c`, which has no live member once `β₀` is dead.
        A hidden shared loan of the content justified only by a live member of
-       `Α_c` must therefore be exposed by the replay; the transport lemmas
-       (`transportSubtypeSequenceBackward`, `Value.cut_cyclicResBorrow`)
-       require the source well formed at the replay index and cannot do so.
-       Either a transport that turns unjustified hidden shared loans visible,
-       or a proof that every live member of `Α_c` is `≤ β₀`, is missing; if
-       neither holds, the replay index of the rule would need to be `Α_c`
-       (an `sb-change`). -/
+       `Α_c` is then well formed at neither index, and no clause of
+       `Env.WellFormed` bounds the live members of `Α_c` by `β₀` (see
+       `cyclicResLoan_set_replay` in `RestoreCyclic.lean`, same gap). The
+       transport lemmas (`transportSubtypeSequenceBackward`,
+       `Value.cut_cyclicResBorrow`) require the source well formed at the
+       replay index. A fix is an invariant conjunct bounding the live members
+       of a reserved cycle's `Α_c` by `β₀` (together with a rule ensuring it),
+       or a rule replaying at `Α_c`.
+       COUNTER-EXAMPLE: `g'` live, `β₀` dead in `Γ.killSet Alpha`;
+         `x ↦ SL true ℓ' (some g') (SB ℓ'' g' τ (some g') τ)`,
+         `y ↦ CRL true ℓ {some g'} β₀ β_l f [] current` with
+         `current = SL false ℓ'' (some g') (CRB ℓ {some g'} β₀ none f p [])`.
+       The walk `x.loan →(deref SB, g' ≤ g') y.loan.loan` justifies `g' ∈ Α_c`
+       (and completeness forces it), the hidden loan `ℓ''` is covered by
+       `g' ∈ Α_c`, and `sbToSl` holds (`g' ≤ g'`). Yet `current` is not well
+       formed at `∅`: its hidden shared loan has the live lifetime `g'` and
+       `∅` has no member. -/
     sorry
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
   have hlCut : cut.AllValidLifetimes Γ :=

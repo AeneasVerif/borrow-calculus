@@ -405,7 +405,7 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .ifThenElse _ _ v _ => v.ownerZeroKeys
-  | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ Α_c _ _ _ v
+  | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ v
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v

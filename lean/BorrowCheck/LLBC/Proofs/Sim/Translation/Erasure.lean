@@ -24,7 +24,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
       | .deadMutBorrow _ _ _ (some v₀) => ToLLBC D Δ v₀ w
       | .cyclicMutLoan _ ℓ _ _ τ_f _ =>
           ∃ τ, w = .cyclicMutLoan ℓ τ ∧ BC.Compat D (τ_f.subst Δ.layoutSubst) τ
-      | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c =>
+      | .cyclicMutBorrow ℓ _ α τ_p τ_c v_c =>
           ∃ τ w_c, w = .cyclicMutBorrow ℓ τ w_c ∧
             BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ ∧
             ToLLBC D Δ v_c w_c

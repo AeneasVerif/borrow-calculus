@@ -20,7 +20,7 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
   | .ifThenElse s b v _ => .conditional s b :: v.namespaceAtoms
   | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.namespaceAtoms
   | .var _ v | .box v | .mutBorrow _ _ _ _ v
-  | .cyclicMutBorrow _ Α_c _ _ _ v | .virtualMutLoan _ _ v _ _
+  | .cyclicMutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
   | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v

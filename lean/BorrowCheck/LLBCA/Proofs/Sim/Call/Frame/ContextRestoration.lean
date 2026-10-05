@@ -165,6 +165,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
+    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   refine
@@ -197,16 +198,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
-      /- TODO(proof): `cyclicSetJustified` across the context change `Γ → Γ'`
-         needs a `PlaceEval` monotonicity lemma for the `deref g` walks and a
-         way to obtain liveness of `g` in `Γ` from liveness in `Γ'` (only the
-         converse, `hlive`, is available here). -/
-      cyclicSetJustified := sorry
-      /- TODO(proof): `cyclicSetComplete` across `Γ → Γ'` needs, for a lifetime
-         `g` live in `Γ'`, to pull `deref g` walks and `g ≤ g'` facts of `Γ'`
-         back to `Γ` (`Env.CyclicSetComplete.ctxLe`'s `hinv`); only the
-         forward order `hΓ` is available here. -/
-      cyclicSetComplete := sorry
+      cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓ
+      cyclicSetComplete := hcomplete h.cyclicSetComplete'
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p, v, hr', hrel⟩ := h.mlToMb hr
@@ -236,9 +229,11 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' Ω)
+    (hcomplete : ∀ {Ω' : Env}, Env.CyclicSetComplete Γ Ω' → Env.CyclicSetComplete Γ' Ω')
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
-  exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars h.core.wellFormedAndLive,
+  exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars hcomplete
+    h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
 
@@ -286,7 +281,13 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
-  exact simInvariant_restore_held hc hd hl hty hvars houter h
+  have hback : ∀ g, BC.LftLive Γ g → BC.LftLive Γ_b g := by
+    intro g hg
+    by_contra hn
+    cases hc.lftDead (BC.LftDead.mem hn) with
+    | mem hnot => exact hnot hg
+  exact simInvariant_restore_held hc hd hl hty hvars houter
+    (fun hcomp => hcomp.weaken hc hback) h
 
 end BorrowCheck.LLBCA.Call
 
