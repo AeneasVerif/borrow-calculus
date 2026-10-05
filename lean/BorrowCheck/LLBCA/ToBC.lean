@@ -30,9 +30,9 @@ def Value.toBC : Value → BC.Value
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
-  | .cyclicMutLoan true _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
-  | .cyclicMutLoan false _ _ τ_f τs => latestFuture τ_f τs
-  | .cyclicMutBorrow _ β τ_p τ_c _ => .mutBorrow β τ_p τ_c
+  | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
+  | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
+  | .cyclicMutBorrow _ _ β τ_p τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan true _ α v => .shrLoan α v.toBC
@@ -44,7 +44,7 @@ def Value.toBC : Value → BC.Value
   | .resBorrow false _ _ _ τ_p τs _ β τ_f =>
       .mutBorrow β τ_f (latestFuture τ_p τs)
   | .activatedResBorrow α τ_p β τ_f _ => .resBorrow α τ_p β τ_f
-  | .cyclicResBorrow _ _ β τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
+  | .cyclicResBorrow _ _ _ β τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
   | .resLoan true _ _ α τ_p v_c _ _ β τ_f τs =>
       .resLoan α τ_p v_c.toBC β (latestFuture τ_f τs)
   | .resLoan false _ _ _ _ _ true _ β τ_f τs =>
@@ -52,8 +52,8 @@ def Value.toBC : Value → BC.Value
   | .resLoan false _ _ _ _ _ false _ _ τ_f τs =>
       latestFuture τ_f τs
   | .activatedResLoan α τ_p τ_c β τ_f _ => .resLoan α τ_p τ_c β τ_f
-  | .cyclicResLoan true _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
-  | .cyclicResLoan false _ _ _ τ_f τs _ => latestFuture τ_f τs
+  | .cyclicResLoan true _ _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
+  | .cyclicResLoan false _ _ _ _ τ_f τs _ => latestFuture τ_f τs
   | .box v => .box v.toBC
   | .adt Τ n true _ τs vs =>
       .cons Τ n τs (vs.map Value.toBC)

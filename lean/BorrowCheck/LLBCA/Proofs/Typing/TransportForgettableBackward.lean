@@ -30,7 +30,7 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
     {v : Value} {τ : BC.Value} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hv : v = .cyclicMutLoan false ℓ α τ_f τs)
+    (hv : v = .cyclicMutLoan false ℓ Α_c α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
@@ -126,14 +126,14 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case symbolic | ifThenElse => contradiction
       | deadMutBorrow α τ_p τ_c inner =>
           exact .deadMutBorrow rfl (by simpa only [Value.toBC] using hforget)
-      | cyclicMutLoan vis ℓ α τ_f τs =>
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false =>
               simp only [Value.toBC] at hforget
               exact forgettableOfHiddenCyclicMutLoan hwf rfl rfl hforget
           | true =>
               exact .cyclicMutLoan rfl (by simpa only [Value.toBC] using hforget)
-      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
           simp only [Value.toBC] at hforget
           cases hforget
           case mutBorrow hsub hinner he =>
@@ -288,7 +288,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
           | box | bot | adt | struct | cons => contradiction
-      | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
           cases vis with
           | false =>
               simp only [Value.toBC] at hforget
@@ -297,7 +297,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC] at hforget
               exact .cyclicResLoan rfl hforget
-      | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
           simp only [Value.toBC] at hforget
           exact .cyclicResBorrow rfl hforget
       | box inner =>

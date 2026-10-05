@@ -550,17 +550,17 @@ theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
 private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (h : Value.SharedTransform D Δ Γ source target)
-    (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+    (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p τ_c : BC.Value)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c target).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ β τ_p τ_c source) τ →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ β τ_p τ_c target) τ := by
+      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source) τ →
+      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (.cyclicMutBorrow ℓ β τ_p τ_c source) σ →
-      CompatType D (.cyclicMutBorrow ℓ β τ_p τ_c target) σ := by
+      CompatType D (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source) σ →
+      CompatType D (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) σ := by
     intro σ hcompat
     simpa only [CompatType, Value.toBC] using hcompat
   cases hview with
@@ -570,12 +570,14 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
-      exact .resLoanDeadRight rfl hd hp hf (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hi)
+      exact .resLoanDeadRight rfl hd hp hf
+        (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf hΓΓ' hi)
   | resBorrowDeadRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hi)
+      exact .resBorrowDeadRight rfl
+        (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -587,11 +589,11 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | bot hτ hcompat => exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
-        (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf
+        (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
-        (h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf hΓΓ' hinner)
+        (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | shrBorrowDeadRight hτ hdead hcompat =>
@@ -624,19 +626,19 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
     (h : Value.SharedTransform D Δ Γ source target)
-    (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+    (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p τ_c : BC.Value)
     (hsourceWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c source).WellFormed D Δ Γ Α true)
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ β τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c target).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
-      (.cyclicMutBorrow ℓ β τ_p τ_c source)
-      (.cyclicMutBorrow ℓ β τ_p τ_c target) := {
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source)
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
   shape := by
     simp [Value.toBC, BC.Value.shape]
-  sharedView := h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf
+  sharedView := h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     -- Place evaluation deliberately has no rule entering a cyclic mutable
@@ -646,9 +648,9 @@ theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.cyclicMutBorrow ℓ β τ_p τ_c target, π,
+        exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p τ_c target, π,
           .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
-            fun hview => h.cyclicMutBorrow_sharedView ℓ β τ_p τ_c htargetWf
+            fun hview => h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefBox hsource hP hinner => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
@@ -2216,14 +2218,14 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
       have hi := hread.after_child rfl
       exact (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hi hlocal).reservedShell
         (.loan res ℓ a₀ α p vis b₀ β f ts) hD hsourceWf htargetWf
-  | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hw ih =>
+  | @cyclicResLoan source new target current out vis ℓ A b₀ β f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source
       subst target
       subst P
       have hi := hread.after_child rfl
       exact (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hi hlocal).reservedShell
-        (.cyclicLoan vis ℓ b₀ β f ts) hD hsourceWf htargetWf
+        (.cyclicLoan vis ℓ A b₀ β f ts) hD hsourceWf htargetWf
   | @activatedResLoan source new target current out α β p c f P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source
@@ -2301,7 +2303,7 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
       exact (ih hsourceWf.2.2.2.2.1 htargetWf.2.2.2.2.1
         hreadInner hlocal).deadMutBorrow α τ_p τ_c
           hsourceWf htargetWf
-  | @cyclicMutBorrow source new target v_c v'_c ℓ β τ_p τ_c
+  | @cyclicMutBorrow source new target v_c v'_c ℓ A β τ_p τ_c
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source
@@ -2312,7 +2314,7 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       exact (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1
-        hreadInner hlocal).cyclicMutBorrow ℓ β τ_p τ_c
+        hreadInner hlocal).cyclicMutBorrow ℓ A β τ_p τ_c
           hsourceWf htargetWf
   | @deadShrBorrow source new target inner out α τ_b
       P Q hsource hP htarget hinner ih =>

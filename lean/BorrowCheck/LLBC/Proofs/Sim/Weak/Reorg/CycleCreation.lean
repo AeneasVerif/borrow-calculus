@@ -13,16 +13,16 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp vc))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: P_l)) (.mutLoan vis ℓ α₀ α_l tf ts))
-    (hinner : Write vc P_l (.cyclicMutLoan vis ℓ β tf ts) vc')
-    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none tp vc'.toBC vc') Ω') :
+    (hinner : Write vc P_l (.cyclicMutLoan vis ℓ Α_c β tf ts) vc')
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc') Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hr := hb.mutBorrow_inner_read hl
   have hbwf := hs.read hb
   have hlwf := hs.read hl
-  have hnLoan : (Value.cyclicMutLoan vis ℓ β tf ts).WeakWellFormed D Δ := by
+  have hnLoan : (Value.cyclicMutLoan vis ℓ Α_c β tf ts).WeakWellFormed D Δ := by
     simpa only [Value.WeakWellFormed] using hlwf
   have hlShape : (Value.mutLoan vis ℓ α₀ α_l tf ts).toBC.shape =
-      (Value.cyclicMutLoan vis ℓ β tf ts).toBC.shape := by
+      (Value.cyclicMutLoan vis ℓ Α_c β tf ts).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
@@ -30,10 +30,10 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
-  have hnBorrow : (Value.cyclicMutBorrow ℓ none tp vc'.toBC vc').WeakWellFormed D Δ :=
+  have hnBorrow : (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').WeakWellFormed D Δ :=
     ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2, hv'.toBC⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp vc).toBC.shape =
-      (Value.cyclicMutBorrow ℓ none tp vc'.toBC vc').toBC.shape := by
+      (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').toBC.shape := by
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
   have hbCompat := BC.Compat.ofShape hbwf.toBC hnBorrow.toBC hbShape
   have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnBorrow hb hbCompat
@@ -47,7 +47,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hnewCompat : CompatType D vc' tf :=
     hvcCompat.symm.trans (hbwf.1.trans hpair.symm)
   have hnewLoan : EnvRead Ω' (π_b ++ (PathElem.cycle :: P_l))
-      (.cyclicMutLoan vis ℓ β tf ts) :=
+      (.cyclicMutLoan vis ℓ Α_c β tf ts) :=
     hw.readback.append (.cyclicMutBorrow rfl rfl hinner.readback)
   refine ⟨hs.declsWf, hs.tyVarsWf, hbindings,
     Env.cyclicPair_loanUnique hs.loanUnique hb hl hinner hw,
@@ -78,7 +78,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         (hs.borrowUnique hb hsBorrow rfl rfl)
     obtain ⟨π', htLoan, hrel'⟩ := Env.cyclicPair_mutLoanTarget hb hr hinner hw hsLoan hne
     exact ⟨π', vis₀, δ₀, δ, sf, ss, htLoan, hc⟩
-  · intro π vis₁ k γ sf ss ht
+  · intro π vis₁ k A γ sf ss ht
     rcases Env.cyclicPair_cyclicMutLoanOrigin hb hinner hw ht with
       ⟨hpath, he⟩ | ⟨π₀, hsLoan, hrel⟩
     · cases he
@@ -95,7 +95,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       have holdCurrent := (hs.read hsBorrow).2.1
       exact ⟨π', δ, sp, sc, current', htBorrow,
         hnewCurrent.trans (holdCurrent.symm.trans hc)⟩
-  · intro π k γ sp sc current ht
+  · intro π k A γ sp sc current ht
     rcases Env.cyclicPair_cyclicMutBorrowOrigin hb hinner hw ht with
       ⟨hpath, he⟩ | ⟨π₀, oldCurrent, hsBorrow, hrel⟩
     · cases he
@@ -117,9 +117,9 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hb'
     exact hs.rlRbCompat hl₀ hb₀
-  · intro π_l π_b' vis' k b₀ b₁ b b' f f' p ts ts' c hl' hb'
+  · intro π_l π_b' vis' k A b₀ b₁ b b' f f' p ts ts' c hl' hb'
     obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
-      (s := .cyclicLoan vis' k b₀ b f ts) hb hinner hw hl'
+      (s := .cyclicLoan vis' k A b₀ b f ts) hb hinner hw hl'
     obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw
       (by simp) (by simp) (by
         intro e

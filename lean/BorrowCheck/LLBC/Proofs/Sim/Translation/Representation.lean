@@ -95,7 +95,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
       exact ⟨τ, he, repr_annotation hD hw.1 hc hτ⟩
-  | @cyclicMutBorrow v v' vc vc' ℓ α tp tp' tc tc' hv hp hc hchild hv' =>
+  | @cyclicMutBorrow v v' vc vc' ℓ A A' α tp tp' tc tc' hv hp hc hchild hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, w, he, hτ, ht⟩ := hr

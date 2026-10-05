@@ -189,7 +189,7 @@ private theorem SharedSubtypeVT.cml_cons_future
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String} {c : Nat}
     {τs' fields : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τs)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
       (.cons T c τs' fields)) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.cons T c τs' fields) := by

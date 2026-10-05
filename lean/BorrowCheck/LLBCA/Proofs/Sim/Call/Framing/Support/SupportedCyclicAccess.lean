@@ -31,8 +31,8 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
+    (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
@@ -57,13 +57,13 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hl hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ β promise current (w.cyclicSnapshot bases₁ true)) :=
+      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := SupportedMatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).preparation.read_cml hr
   have hentry := htable₂ hborrow₂
   have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre
-      (.cyclicMutLoan vis ℓ α (bases₂ ℓ) (List.replicate s.length (bases₂ ℓ))) :=
+      (.cyclicMutLoan vis ℓ Α_c α (bases₂ ℓ) (List.replicate s.length (bases₂ ℓ))) :=
     hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_

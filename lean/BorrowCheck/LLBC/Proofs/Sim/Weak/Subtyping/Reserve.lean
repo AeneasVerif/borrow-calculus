@@ -72,7 +72,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     exact .resBorrow hv hv' hα hβ hpre hseq hf hres
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
+    intro Α Λ v v' ℓ A β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
     exact .cyclicResBorrow hv hv' hβ hpre hf hseq
   case activatedResBorrow =>
     intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
@@ -98,7 +98,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact ht
     · exact hvis
   case cyclicResLoan =>
-    intro Α Λ v v' vc vis vis' ℓ β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
+    intro Α Λ v v' vc vis vis' ℓ A β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
     exact .cyclicResLoan hv hv' hβ hpre hseq hd
   case activatedResLoan =>
     intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih
@@ -117,7 +117,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case cyclicMutBorrow =>
-    intro Α Λ v w ℓ α β tp tc tp' tc' vc hv hw hα hp hc
+    intro Α Λ v w ℓ A α β tp tc tp' tc' vc hv hw hα hp hc
     exact .cyclicMutBorrow hv hw hα hp hc
   case deadMutBorrow =>
     intro Α Λ v w α β tp tp' tc tc' ov hv hw hα hp hc
@@ -132,7 +132,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w vis vis' ℓ α₀ α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .mutLoan hv hw hα hprefix hseq hdead
   case cyclicMutLoan =>
-    intro Α Λ v w vis vis' ℓ α β tf ts ts' hv hw hα hprefix hseq hdead
+    intro Α Λ v w vis vis' ℓ A α β tf ts ts' hv hw hα hprefix hseq hdead
     exact .cyclicMutLoan hv hw hα hprefix hseq hdead
   case virtualMutLoan =>
     intro Α Λ v w vc vc' α₀ α β tf ts ts' hv hw hα hprefix hs hseq hb hf ih ihf

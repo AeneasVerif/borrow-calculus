@@ -18,9 +18,9 @@ theorem ReservedDescriptor.RelR.trans_types {D Δ Γ a b c}
     (h : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a b)
     (h' : ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ b c) :
     ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ a c := by
-  refine ⟨h.1.trans h'.1, .transRule h'.2.1 h.2.1, ?_⟩
-  have hr := h.2.2
-  have hr' := h'.2.2
+  refine ⟨h.1.trans h'.1, .transRule h'.2.1 h.2.1, ?_, h.2.2.2.trans h'.2.2.2⟩
+  have hr := h.2.2.1
+  have hr' := h'.2.2.1
   generalize a.fixedCurrent = av at hr ⊢
   generalize b.fixedCurrent = bv at hr hr'
   generalize c.fixedCurrent = cv at hr' ⊢
@@ -70,11 +70,11 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
         ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
-    (hr : EnvRead target π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s current)) :
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current := by
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
   have hk : d₀.stableKey = (2, ℓ, [β₀], τ_f) := hrel.1
-  obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2
+  obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1
   rw [d₀.eq_of_stableKey hk, hc₀] at hd₀
   obtain ⟨vis₀, β', ts₀, rfl, _⟩ := Value.reservedDescriptor_cyclicResLoan hd₀
   cases hr with
@@ -91,7 +91,7 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
-    (hr : EnvRead target π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s current)) :
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current :=
   hwf.crlCurrentForgettable_of_reservedOrigin hbindings h.origin hr
 
@@ -103,13 +103,13 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
   · intro π res vis ℓ a₀ b₀ β α p f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨res₀, a, c₀, vis₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
     obtain ⟨π_b, res_b, a_b, b_b, p_b, f_b, ts_b, hb, hpb, hfb⟩ := hpairs.rlToRb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := h.target hb rfl
     have hk_b : d_b.stableKey = (1, ℓ, [a₀, b₀], p_b) := hrel_b.1.symm
-    have hn_b := Option.rel_none_left hrel_b.2.2
+    have hn_b := Option.rel_none_left hrel_b.2.2.1
     rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
     obtain ⟨res_b', a_b', ts_b', b_b', rfl⟩ := Value.reservedDescriptor_resBorrow hd_b
     exact ⟨π_b', res_b', a_b', b_b', p_b, d_b.contract, ts_b', hb',
@@ -117,41 +117,45 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
   · intro π res_b ℓ a₀ a b₀ β p f ts hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨res₀, a₀', ts₀, b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd₀
     obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := h.target hl rfl
     have hk_l : d_l.stableKey = (0, ℓ, [a₀, b₀], f_l) := hrel_l.1.symm
-    have hn_l := Option.rel_none_left hrel_l.2.2
+    have hn_l := Option.rel_none_left hrel_l.2.2.1
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
     obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
     exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
       .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
-  · intro π vis ℓ b₀ β f ts current hr
+  · intro π vis ℓ Α_c b₀ β f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (2, ℓ, [b₀], f) := hrel.1
-    obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2
-    rw [d₀.eq_of_stableKey hk, hc₀] at hd₀
+    have hcs : d₀.cycleSet = Α_c := hrel.2.2.2
+    obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1
+    rw [d₀.eq_of_stableKey hk, hc₀, hcs] at hd₀
     obtain ⟨vis₀, β₀, ts₀, rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd₀
     obtain ⟨π_b, b_b, f_b, p, ts_b, hb, ht, hf⟩ := hpairs.crlToCrb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := h.target hb rfl
     have hk_b : d_b.stableKey = (3, ℓ, [b₀], p) := hrel_b.1.symm
-    have hn_b := Option.rel_none_left hrel_b.2.2
-    rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
+    have hcs_b : d_b.cycleSet = Α_c := hrel_b.2.2.2.symm
+    have hn_b := Option.rel_none_left hrel_b.2.2.1
+    rw [d_b.eq_of_stableKey hk_b, hn_b, hcs_b] at hd_b
     obtain ⟨b_b', ts_b', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd_b
     exact ⟨π_b', b_b', d_b.contract, p, ts_b', hb', htype ht, .transRule hrel_b.2.1 hf⟩
-  · intro π ℓ b₀ β f p ts hr
+  · intro π ℓ Α_c b₀ β f p ts hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (3, ℓ, [b₀], p) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
-    rw [d₀.eq_of_stableKey hk, hn] at hd₀
+    have hcs : d₀.cycleSet = Α_c := hrel.2.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
+    rw [d₀.eq_of_stableKey hk, hn, hcs] at hd₀
     obtain ⟨β₀, ts₀, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd₀
     obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := hpairs.crbToCrl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := h.target hl rfl
     have hk_l : d_l.stableKey = (2, ℓ, [b₀], f_l) := hrel_l.1.symm
-    obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2
-    rw [d_l.eq_of_stableKey hk_l, hc'] at hd_l
+    have hcs_l : d_l.cycleSet = Α_c := hrel_l.2.2.2.symm
+    obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2.1
+    rw [d_l.eq_of_stableKey hk_l, hc', hcs_l] at hd_l
     obtain ⟨vis', b_l', ts_l', rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd_l
     exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, .transRule hrel.2.1 hf⟩
 
@@ -173,13 +177,13 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
     have hk : d₀.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨res₀, a, c₀, vis₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
     obtain ⟨π_b, res_b, a_b, b_b, p_b, f_b, ts_b, hb, hpb, hfb⟩ := hpairs.rlToRb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := hforward hb rfl hne
     have hk_b : d_b.stableKey = (1, ℓ, [a₀, b₀], p_b) := hrel_b.1.symm
-    have hn_b := Option.rel_none_left hrel_b.2.2
+    have hn_b := Option.rel_none_left hrel_b.2.2.1
     rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
     obtain ⟨res_b', a_b', ts_b', b_b', rfl⟩ := Value.reservedDescriptor_resBorrow hd_b
     exact ⟨π_b', res_b', a_b', b_b', p_b, d_b.contract, ts_b', hb',
@@ -188,43 +192,47 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
     have hk : d₀.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨res₀, a₀', ts₀, b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd₀
     obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := hforward hl rfl hne
     have hk_l : d_l.stableKey = (0, ℓ, [a₀, b₀], f_l) := hrel_l.1.symm
-    have hn_l := Option.rel_none_left hrel_l.2.2
+    have hn_l := Option.rel_none_left hrel_l.2.2.1
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
     obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
     exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
       .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
-  · intro π vis ℓ b₀ β f ts current hr
+  · intro π vis ℓ Α_c b₀ β f ts current hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
     have hk : d₀.stableKey = (2, ℓ, [b₀], f) := hrel.1
-    obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2
-    rw [d₀.eq_of_stableKey hk, hc₀] at hd₀
+    have hcs : d₀.cycleSet = Α_c := hrel.2.2.2
+    obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1
+    rw [d₀.eq_of_stableKey hk, hc₀, hcs] at hd₀
     obtain ⟨vis₀, β₀, ts₀, rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd₀
     obtain ⟨π_b, b_b, f_b, p, ts_b, hb, ht, hf⟩ := hpairs.crlToCrb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := hforward hb rfl hne
     have hk_b : d_b.stableKey = (3, ℓ, [b₀], p) := hrel_b.1.symm
-    have hn_b := Option.rel_none_left hrel_b.2.2
-    rw [d_b.eq_of_stableKey hk_b, hn_b] at hd_b
+    have hcs_b : d_b.cycleSet = Α_c := hrel_b.2.2.2.symm
+    have hn_b := Option.rel_none_left hrel_b.2.2.1
+    rw [d_b.eq_of_stableKey hk_b, hn_b, hcs_b] at hd_b
     obtain ⟨b_b', ts_b', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd_b
     exact ⟨π_b', b_b', d_b.contract, p, ts_b', hb', htype ht, .transRule hrel_b.2.1 hf⟩
-  · intro π ℓ b₀ β f p ts hr
+  · intro π ℓ Α_c b₀ β f p ts hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
     have hk : d₀.stableKey = (3, ℓ, [b₀], p) := hrel.1
-    have hn := Option.rel_none_right hrel.2.2
-    rw [d₀.eq_of_stableKey hk, hn] at hd₀
+    have hcs : d₀.cycleSet = Α_c := hrel.2.2.2
+    have hn := Option.rel_none_right hrel.2.2.1
+    rw [d₀.eq_of_stableKey hk, hn, hcs] at hd₀
     obtain ⟨β₀, ts₀, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd₀
     obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := hpairs.crbToCrl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := hforward hl rfl hne
     have hk_l : d_l.stableKey = (2, ℓ, [b₀], f_l) := hrel_l.1.symm
-    obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2
-    rw [d_l.eq_of_stableKey hk_l, hc'] at hd_l
+    have hcs_l : d_l.cycleSet = Α_c := hrel_l.2.2.2.symm
+    obtain ⟨c', hc', htype⟩ := Option.rel_some_left hrel_l.2.2.1
+    rw [d_l.eq_of_stableKey hk_l, hc', hcs_l] at hd_l
     obtain ⟨vis', b_l', ts_l', rfl, hcontract⟩ := Value.reservedDescriptor_cyclicResLoan hd_l
     exact ⟨π_l', vis', b_l', f_l, ts_l', c', hl', htype ht, .transRule hrel.2.1 hf⟩
 

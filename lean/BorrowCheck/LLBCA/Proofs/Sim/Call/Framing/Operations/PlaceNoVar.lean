@@ -50,7 +50,7 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v)) :
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) :
     PathElem.var ∉ π.projs := by
   have hv := Env.wellFormed_read_at hw.bindingsWf hr
   have hd : BC.LftDead Γ β := by

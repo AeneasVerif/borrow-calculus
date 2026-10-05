@@ -75,7 +75,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases h
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id α τ_p τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p τ_c current =>
       cases h
       simp [Value.loanSet, Value.loans]
   | lit l
@@ -84,7 +84,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
   | box v
   | deadMutBorrow α τ_p τ_c v
   | mutLoan vis id α₀ α τ_f τs
-  | cyclicMutLoan vis id α τ_f τs
+  | cyclicMutLoan vis id Α_c α τ_f τs
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
@@ -204,14 +204,14 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases he
         | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
         | mutBorrow id α₀ α τ_p current
-        | cyclicMutBorrow id α τ_p τ_c current => cases hid; rfl
+        | cyclicMutBorrow id Α_c α τ_p τ_c current => cases hid; rfl
         | lit l
         | var name v
         | tuple vs
         | box v
         | deadMutBorrow α τ_p τ_c v
         | mutLoan vis id α₀ α τ_f τs
-        | cyclicMutLoan vis id α τ_f τs
+        | cyclicMutLoan vis id Α_c α τ_f τs
         | virtualMutLoan α₀ α v τ_f τs
         | fakeMutLoan α v
         | shrLoan vis id α v

@@ -208,7 +208,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     /- Subtype-CyclicMutableLoan mirrors Subtype-MutableLoan, minus the initial
        lifetime: a cyclic loan has none, so there is no `LftLe` conjunct to
        transport. -/
-    intro Α Λ v v' vis vis' ℓ α β τ_f τs τs'
+    intro Α Λ v v' vis vis' ℓ Α_c α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead Αw hret hwf
     subst v
     subst v'
@@ -219,11 +219,11 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: the
        promise moves contravariantly, the current type covariantly, and the
        retained value is left fixed, so `v_c ≤ τ_c ≤ τ'_c` survives. -/
-    intro Α Λ v v' ℓ α β τ_p τ_c τ'_p τ'_c v_c
+    intro Α Λ v v' ℓ Α_c α β τ_p τ_c τ'_p τ'_c v_c
       hv hv' hα hpromise hcurrent Αw hret hwf
     subst v
     subst v'
-    have hwfInner : v_c.WellFormed D Δ Γ' ∅ true := hwf.2.2.2.1
+    have hwfInner : v_c.WellFormed D Δ Γ' Α_c true := hwf.2.2.2.1
     have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
       (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwf.2.2.2.2.1
     have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
@@ -516,16 +516,16 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hcurrent.symm.trans hstatic.1, hstatic.2.1, hstatic.2.2.1,
       fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
   case cyclicResLoan =>
-    intro Α Λ v v' c vis vis' ℓ β₀ β β' f ts ts' hv hv' hb hpre hs hd Αw hret hwf
+    intro Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd Αw hret hwf
     subst v; subst v'
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
       fun hv => hΓΓ'.lftDead (hd hv), (hs.mono hΓΓ').retarget_alpha hret, hwf.2.2.2.1,
       hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hs.wellFormed hD hwf.2.2.2.2.2.1⟩
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs Αw hret hwf
+    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs Αw hret hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ
-        (.cyclicResBorrow ℓ β₀ β f p ts) (.cyclicResBorrow ℓ β₀ β' f' p ts') :=
+        (.cyclicResBorrow ℓ Α_c β₀ β f p ts) (.cyclicResBorrow ℓ Α_c β₀ β' f' p ts') :=
       .cyclicResBorrow rfl rfl hb hpre hf hs
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     have himage := hstatic.toBC

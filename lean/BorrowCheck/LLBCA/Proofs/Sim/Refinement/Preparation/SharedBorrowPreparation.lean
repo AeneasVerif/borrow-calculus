@@ -7,47 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.PlacePrefixComparison
 
 namespace BorrowCheck.LLBCA
 
-theorem PlaceEval.read_endpoint
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
-    EnvRead Ω π out := by
-  induction hp with
-  | ifThenElse hv hp ih =>
-      exact ih (hr.append (.ifThenElse hv rfl (.base rfl rfl)))
-  | enterReservedLoan hv hk hp ih =>
-      exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
-  | enterActivatedResLoan hv hp ih =>
-      exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))
-  | enterActivatedResBorrow hv hp ih =>
-      exact ih (hr.append (.activatedResBorrow hv rfl (.base rfl rfl)))
-  | cyclicResBorrow hv hP hk hl hp ih =>
-      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-  | base hP hv => cases hv; exact hr
-  | derefBox hv hP hp ih =>
-      exact ih (hr.append (Read.derefBox hv rfl (.base rfl rfl)))
-  | derefMutBorrow hv hP hk hp ih | derefMutBorrowDerefCapa hv hP hk hle hp ih =>
-      exact ih (hr.append (Read.derefMutBorrow hv rfl (.base rfl rfl)))
-  | derefShrBorrow hv hl hk hp ih =>
-      exact ih (hl.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-  | enterDeadMutBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadMutBorrow hv rfl (.base rfl rfl)))
-  | enterDeadShrBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadShrBorrow hv rfl (.base rfl rfl)))
-  | enterSharedLoan hv hk hp ih =>
-      exact ih (hr.append (Read.shrLoan hv rfl (.base rfl rfl)))
-  | enterVirtualMutLoan hv hk hp ih =>
-      exact ih (hr.append (Read.virtualMutLoan hv rfl (.base rfl rfl)))
-  | enterFakeMutLoan hv hp ih =>
-      exact ih (hr.append (Read.fakeMutLoan hv rfl (.base rfl rfl)))
-  | cyclicMutLoan hv hb hp ih =>
-      exact ih (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  | enterVirtualBottom hv hp ih =>
-      exact ih (hr.append (Read.bot hv rfl (.base rfl rfl)))
-  | fieldTuple hv hi hP hp ih =>
-      exact ih (hr.append (Read.fieldTuple hv hi rfl (.base rfl rfl)))
-  | fieldAdt hv hi hP hp ih =>
-      exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
-
 /-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
     source invariant. -/
 theorem PlaceEval.shared_link_suffix

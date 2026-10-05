@@ -44,9 +44,9 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | ifThenElse => cases hbid
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
-    | cyclicMutBorrow id β τ σ v => cases hbid; exact h
+    | cyclicMutBorrow id Α_c β τ σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
-    | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id β τ ts
+    | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
     | adt T n cons bs ts vs | bot v τ => cases hbid
@@ -387,7 +387,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
     exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   case cyclicResLoan =>
-    intro vis ℓ b₀ β f ts c ih
+    intro vis ℓ Α_c b₀ β f ts c ih
     simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
     exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   case lit => intros; simp only [Value.substLifetimes]; exact ⟨trivial, id⟩
@@ -410,7 +410,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     rw [ih.1] at ht
     exact hb.1 t ht
   case cyclicMutBorrow =>
-    intro ℓ α τ_p τ_c v ih
+    intro ℓ Α_c α τ_p τ_c v ih
     simp only [Value.substLifetimes]
     refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
     intro t ht

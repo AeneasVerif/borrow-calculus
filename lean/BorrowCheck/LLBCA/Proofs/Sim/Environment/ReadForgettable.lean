@@ -92,7 +92,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hv
           have hbc := BC.Forgettable.of_subtype hwf.declsWf hlocal.2.2.2.1.toBC hlocal.2.2.1 hc
           exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-            (Forgettable.of_toBC hwf.declsWf hlocal.2.2.2.1 rfl hbc)
+            (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 rfl hbc)
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -186,7 +186,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
     {τ_f τ_p : BC.Value} {τ_s : List BC.Value}
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_f τ_p τ_s)) :
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f τ_p τ_s)) :
     BC.Forgettable D Δ.toBC Γ ∅ true τ_p := by
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))

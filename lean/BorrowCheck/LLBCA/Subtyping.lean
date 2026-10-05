@@ -53,9 +53,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α β : Option Lifetime}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .cyclicMutBorrow ℓ α τ_p τ_c v_c →
+      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c →
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       BC.Compat D τ_p τ'_p →
@@ -122,9 +122,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+      {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
+      v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
       /- Unlike `SharedSubtype-MutableLoan` there is no lower bound on `β`: that
          rule anchors at the loan's *initial* lifetime `α₀`, and a cyclic loan's
          `α₀` is the lifetime of a borrow that has already ended. A dead
@@ -174,8 +174,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v : Value} {τ τ_f τ'_f τ_p τ'_c τ_view : BC.Value}
-      {τs : List BC.Value} {ℓ : LoanId} {β₀ : Lifetime} {β β' : Option Lifetime},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+      {τs : List BC.Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β β' : Option Lifetime},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
       τ = .mutBorrow β' τ'_f τ'_c →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
       BC.Compat D τ_f τ'_f → BC.SharedSubtype D Δ.toBC Γ τ_view τ'_c →
@@ -210,8 +210,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v_c : Value} {τ τ_f τ_view : BC.Value} {τs : List BC.Value}
-      {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {β' : Option Lifetime},
-      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
+      {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {β' : Option Lifetime},
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
       LftLe Γ (some β₀) β' → τ_view ∈ τ_f :: τs →
       BC.SharedSubtype D Δ.toBC Γ (.mutLoan β' τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
@@ -435,10 +435,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-      {v v' : Value} {ℓ : LoanId} {α β : Option Lifetime}
+      {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
-      v = .cyclicMutBorrow ℓ α τ_p τ_c v_c →
-      v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v_c →
+      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c →
+      v' = .cyclicMutBorrow ℓ Α_c β τ'_p τ'_c v_c →
       LftGe Γ α β →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
@@ -475,10 +475,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-      {v v' : Value} {vis vis' : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+      {v v' : Value} {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
-      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
-      v' = .cyclicMutLoan vis' ℓ β τ_f τ'_seq →
+      v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
+      v' = .cyclicMutLoan vis' ℓ Α_c β τ_f τ'_seq →
       LftLe Γ α β →
       List.IsPrefix τ_seq τ'_seq →
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
@@ -551,10 +551,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-      {ℓ : LoanId} {β₀ : Lifetime} {β β' : Option Lifetime}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β β' : Option Lifetime}
       {τ_f τ'_f τ_p : BC.Value} {τs τs' : List BC.Value},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
-      v' = .cyclicResBorrow ℓ β₀ β' τ'_f τ_p τs' →
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
+      v' = .cyclicResBorrow ℓ Α_c β₀ β' τ'_f τ_p τs' →
       LftGe Γ β β' → List.IsPrefix τs τs' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
@@ -602,10 +602,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c : Value}
-      {vis vis' : Bool} {ℓ : LoanId} {β₀ β β' : Lifetime}
+      {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β β' : Lifetime}
       {τ_f : BC.Value} {τs τs' : List BC.Value},
-      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
-      v' = .cyclicResLoan vis' ℓ β₀ β' τ_f τs' v_c →
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
+      v' = .cyclicResLoan vis' ℓ Α_c β₀ β' τ_f τs' v_c →
       LftLe Γ (some β) (some β') →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (vis' = false → LftDead Γ (some β')) →
@@ -832,9 +832,9 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+      {v : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
-      v = .cyclicMutLoan vis ℓ β τ_f τ_seq →
+      v = .cyclicMutLoan vis ℓ Α_c β τ_f τ_seq →
       BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan β (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ Α inside v
@@ -843,8 +843,8 @@ inductive Forgettable :
       lifetime. The obligation uses the stored current type `τ_c`, not a new
       conversion of the retained value. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v v_c : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
       BC.Forgettable D Δ.toBC Γ Α true τ_c →
       Forgettable D Δ Γ Α inside v
@@ -903,9 +903,9 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v : Value}
-      {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f τ_p : BC.Value} {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
       BC.Forgettable D Δ.toBC Γ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
       Forgettable D Δ Γ Α inside v
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -927,9 +927,9 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
-      {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
+      {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value},
-      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
       BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan (some β) (latestFuture τ_f τs)) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Box -/

@@ -62,6 +62,34 @@ theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
               obtain ⟨u, hu, hrel⟩ := hs.read_back hr
               exact ⟨u, .base hl' hu, hrel⟩
 
+/-- The lifetime set stored in a cyclic value, if any. -/
+def Value.cyclicSet? : Value → Option BC.LftSet
+  | .cyclicMutLoan _ _ Α_c _ _ _ | .cyclicMutBorrow _ Α_c _ _ _ _
+  | .cyclicResLoan _ _ Α_c _ _ _ _ _ | .cyclicResBorrow _ Α_c _ _ _ _ _ => some Α_c
+  | _ => none
+
+/-- Compatible annotation changes keep the stored set of a cyclic value.
+
+    This is what the weak simulation invariant needs: `Env.ClosedCycles` and
+    `Env.WeakWellFormed` pair a cyclic loan with its cyclic borrow *at the same
+    stored set*, so a refinement must not move the two sets apart. -/
+theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
+    (h : EqModComp D v w) : v.cyclicSet? = w.cyclicSet? := by
+  /- TODO(sb-change): `EqModComp-CyclicMutableLoan`/`-CyclicMutableBorrow`/
+     `-CyclicReservedLoan`/`-CyclicReservedBorrow` (LLBCA/CyclicRefinement.lean)
+     let each side of a cyclic pair replace its stored set `Α_c` independently,
+     while `Env.ClosedCycles` (LLBCA/Reorganization.lean) and the weak invariant
+     `Env.WeakWellFormed.cmlToCmb`/`cmbToCml`/`crlCrbCompat` require the loan and
+     the borrow of a pair to store the *same* set. `RawRefine.eqModComp` is used
+     unchecked by `Eval-Match`, so `RawRefine.simInv_preservation` needs this.
+     COUNTER-EXAMPLE: `x ↦ CMB ℓ ∅ β τ_p τ_c (CML false ℓ ∅ none τ_f [])` is
+     closed; refining only the inner loan with `EqModComp-CyclicMutableLoan` to
+     `CML false ℓ {some γ} none τ_f []` is a valid `EnvEqModComp` step, after
+     which the only borrow `ℓ` stores `∅ ≠ {some γ}`, so `Env.ClosedCycles`
+     fails. Fix: either make the four `EqModComp` cyclic rules keep `Α_c`, or
+     let the pairing invariants relate the two sets less strictly. -/
+  sorry
+
 theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
@@ -96,20 +124,28 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨vl, hl', hRl⟩ := hl.raw_repr hR
     obtain ⟨tf', ts', rfl, htf, hts⟩ := hRl.invert
     exact ⟨π_l, vis, α₀, α, tf', ts', hl', htf.symm.trans (hc.trans htp)⟩
-  · intro π vis ℓ α tf ts hr
+  · intro π vis ℓ Α_c α tf ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
-    obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
+    have hA₀ := hR₀.cyclicSet?_eq
+    obtain ⟨A₀, tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
+    obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
     obtain ⟨π_b, β, tp, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
-    obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+    have hA₁ := hRb.cyclicSet?_eq
+    obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+    obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     have hcomp := (hchild.weak_compat hs.declsWf (hs.read hb).2.2.1).2
     exact ⟨π_b, β, tp', tc', vc', hb', hcomp.symm.trans (hc.trans htf)⟩
-  · intro π ℓ β tp tc vc hr
+  · intro π ℓ Α_c β tp tc vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
-    obtain ⟨tp₀, tc₀, vc₀, rfl, htp, htc, hchild⟩ := hR₀.invert_back
+    have hA₀ := hR₀.cyclicSet?_eq
+    obtain ⟨A₀, tp₀, tc₀, vc₀, rfl, htp, htc, hchild⟩ := hR₀.invert_back
+    obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨vl, hl', hRl⟩ := hl.raw_repr hR
-    obtain ⟨tf', ts', rfl, htf, hts⟩ := hRl.invert
+    have hA₁ := hRl.cyclicSet?_eq
+    obtain ⟨A₁, tf', ts', rfl, htf, hts⟩ := hRl.invert
+    obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     have hcomp := (hchild.weak_compat hs.declsWf (hs.read h₀).2.2.1).2
     exact ⟨π_l, vis, α, tf', ts', hl', hcomp.symm.trans (hc.trans htf)⟩
 
@@ -120,11 +156,15 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨p₀, c₀, f₀, ts₀, rfl, hp, hf, hchild⟩ := hRl.invert_back
     obtain ⟨p₁, ts₁, f₁, rfl, hp', hf'⟩ := hRb.invert_back
     exact hf.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hf')
-  · intro π_l π_b vis ℓ β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
+  · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
     obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR
-    obtain ⟨f₀, ts₀, c₀, rfl, hf, hchild⟩ := hRl.invert_back
-    obtain ⟨f₁, p₁, ts₁, rfl, hp, hf'⟩ := hRb.invert_back
+    have hAl := hRl.cyclicSet?_eq
+    have hAb := hRb.cyclicSet?_eq
+    obtain ⟨Al, f₀, ts₀, c₀, rfl, hf, hchild⟩ := hRl.invert_back
+    obtain ⟨Ab, f₁, p₁, ts₁, rfl, hp, hf'⟩ := hRb.invert_back
+    obtain rfl : Al = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hAl
+    obtain rfl : Ab = Al := by simpa only [Value.cyclicSet?, Option.some.injEq] using hAb
     exact hf.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hf')
 
 theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
@@ -132,19 +172,27 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.ClosedCycles := by
   constructor
-  · intro π vis ℓ α tf ts hr
+  · intro π vis ℓ Α_c α tf ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
-    obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
+    have hA₀ := hR₀.cyclicSet?_eq
+    obtain ⟨A₀, tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
+    obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
     obtain ⟨π_b, β, tp, tc, vc, hb, hpre⟩ := hs.1 h₀
     obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
-    obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+    have hA₁ := hRb.cyclicSet?_eq
+    obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+    obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
-  · intro π ℓ β₀ β f p ts hr
+  · intro π ℓ Α_c β₀ β f p ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
-    obtain ⟨f₀, p₀, ts₀, rfl, hp, hf⟩ := hR₀.invert_back
+    have hA₀ := hR₀.cyclicSet?_eq
+    obtain ⟨A₀, f₀, p₀, ts₀, rfl, hp, hf⟩ := hR₀.invert_back
+    obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hpre⟩ := hs.2 h₀
     obtain ⟨vl, hl', hRl⟩ := hl.raw_repr hR
-    obtain ⟨f_l', ts_l', c', rfl, hfl, hts, hchild⟩ := hRl.invert
+    have hA₁ := hRl.cyclicSet?_eq
+    obtain ⟨A₁, f_l', ts_l', c', rfl, hfl, hts, hchild⟩ := hRl.invert
+    obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     exact ⟨π_l, vis, β_l, f_l', ts_l', c', hl', hpre⟩
 
 theorem EnvEqModComp.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

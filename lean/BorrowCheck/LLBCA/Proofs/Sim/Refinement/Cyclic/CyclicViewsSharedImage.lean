@@ -56,7 +56,7 @@ theorem CyclicRepr.toBC_shared
           simp only [Value.toBC]
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
             (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
-  | cyclicResBorrow ℓ b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -80,7 +80,7 @@ theorem CyclicRepr.toBC_shared
         exact hh.2.1
       simp only [Value.toBC]
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.toShared hD hwp) (.refl rfl)
-  | cyclicResLoan vis ℓ β₀ β f ts v =>
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       cases vis with
       | false => exact .refl (by simp only [Value.toBC])
@@ -96,7 +96,7 @@ theorem CyclicRepr.toBC_shared
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
-  | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
@@ -124,7 +124,7 @@ theorem CyclicRepr.toBC_shared
       | true =>
           simp only [Value.toBC]
           exact .shrLoan rfl rfl (hr.toBC_shared hD hv.2 hw.2)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨σ, σs, rfl, hb, hs⟩ := h.invert
       have hlatest := latestFuture_shared hb hs
       cases vis with

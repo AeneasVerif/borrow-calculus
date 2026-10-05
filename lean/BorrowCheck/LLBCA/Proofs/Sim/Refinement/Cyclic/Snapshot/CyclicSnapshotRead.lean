@@ -246,17 +246,17 @@ theorem EnvRead.cyclicSnapshot_retained
 theorem EnvRead.cyclicSnapshot_cml
     {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs)) (bases : LoanId → BC.Value) :
+    (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : LoanId → BC.Value) :
     EnvRead (Ω.cyclicSnapshot bases) π
-      (.cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))) := by
+      (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases ℓ))) := by
   simpa only [Value.cyclicSnapshot] using h.cyclicSnapshot bases
 
 theorem EnvRead.cyclicSnapshot_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
-    (h : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v)) (bases : LoanId → BC.Value) :
+    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) (bases : LoanId → BC.Value) :
     EnvRead (Ω.cyclicSnapshot bases) π
-      (.cyclicMutBorrow ℓ β τ_p τ_c (v.cyclicSnapshot bases true)) := by
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (v.cyclicSnapshot bases true)) := by
   simpa only [Value.cyclicSnapshot] using h.cyclicSnapshot bases
 
 /-- Retained currents become their initial types without changing either

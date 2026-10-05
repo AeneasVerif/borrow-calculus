@@ -87,12 +87,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
   | cyclicMutLoan hs ht hf hlen hc =>
       subst_vars
-      exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2 _ (List.getElem_mem hi)))
+      exact .cyclicMutLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2 _ (List.getElem_mem hi)))
   | cyclicMutBorrow hs ht hp hc hv ih =>
       subst_vars
-      exact .cyclicMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+      exact .cyclicMutBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1) (ih h.2.2.2.2)
   | virtualMutLoan hs ht hv hf hlen hc ih =>
       subst_vars
       exact .virtualMutLoan rfl rfl (ih h.2.2.1)
@@ -119,9 +121,10 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2) (ih h.2.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf =>
       subst_vars
-      exact .cyclicResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
-        (bc_ending_refl_of_valid _ h.2.2.1)
+      exact .cyclicResBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (bc_ending_refl_of_valid _ h.2.2.2.1)
   | resLoan hs ht hp hc hf hlen hseq ih =>
       subst_vars
       exact .resLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1) (ih h.2.2.2.2.1)
@@ -134,9 +137,10 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2.2) (ih h.2.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
-      exact .cyclicResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
-        (ih h.2.2.1)
+      exact .cyclicResLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (ih h.2.2.2.1)
   | deadShrBorrowNone hs ht hc =>
       subst_vars
       exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2)

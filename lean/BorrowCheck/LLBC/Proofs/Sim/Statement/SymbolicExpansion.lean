@@ -450,7 +450,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | false => simpa only [Value.toBC] using hcomp
       | true => simpa only [Value.toBC] using
           repr_loan_compat (α := some α) (β := some α) hcomp
-  | cyclicMutLoan vis ℓ α tf ts =>
+  | cyclicMutLoan vis ℓ Α_c α tf ts =>
       obtain ⟨hnew, hcomp⟩ := futures_weak_compat hD hw s b
       simp only [Value.expand]
       refine ⟨hnew, ?_⟩
@@ -484,7 +484,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             hchild.symm.trans (hw.2.1.trans hcomp), hnew,
             (BC.Compat.wellFormed_iff hD hp).mp hw.2.2.2.1,
             (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.2.2⟩, hcomp⟩
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       have hp := (metadata_compat s b tp hw.2.2.2.1).symm
       have hc := (metadata_compat s b tc hw.2.2.2.2).symm
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.2.1
@@ -610,7 +610,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
-  | cyclicResLoan vis ℓ β₀ β tf ts v =>
+  | cyclicResLoan vis ℓ Α_c β₀ β tf ts v =>
       obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.1
       obtain ⟨hfuture, hcomp⟩ := futures_weak_compat hD hw.2 s b
       simp only [Value.expand]
@@ -619,7 +619,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | false => simpa only [Value.toBC] using hcomp
       | true => simpa only [Value.toBC] using
           repr_loan_compat (α := some β) (β := some β) hcomp
-  | cyclicResBorrow ℓ β₀ β tf tp ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β tf tp ts =>
       have hf := (metadata_compat s b tf hw.2.1).symm
       have hp := (metadata_compat s b tp hw.2.2.1).symm
       obtain ⟨hcurrent, hcomp⟩ := futures_weak_compat hD hw.2.2 s b
@@ -868,7 +868,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     WeakHeads.loan v = WeakHeads.loan (v.expand s b) ∧
       WeakHeads.borrow v = WeakHeads.borrow (v.expand s b) := by
   cases v with
-  | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ α τ ts =>
+  | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ Α_c α τ ts =>
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.1).toShape]
       trivial
@@ -876,7 +876,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.2).toShape]
       trivial
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       have hc := (weak_compat hD s b v hw.2.2.1).2.toShape
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow, ← hc]
       trivial
@@ -884,7 +884,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.1).toShape]
       trivial
-  | cyclicResBorrow ℓ β₀ β tf τ ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β tf τ ts =>
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.2.1).toShape]
       trivial
@@ -892,7 +892,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.2.2.2.1).toShape]
       trivial
-  | cyclicResLoan vis ℓ β₀ β τ ts v =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ ts v =>
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.1).toShape]
       trivial
@@ -974,14 +974,14 @@ theorem env_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact he'.symm.trans he
 
 private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {tf : BC.Value} {ts : List BC.Value}
-    (hs : selected s v = false)
-    (he : v.expand s b = .cyclicMutLoan vis ℓ α tf ts) :
-    ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ α tf₀ ts₀ := by
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {tf : BC.Value}
+    {ts : List BC.Value} (hs : selected s v = false)
+    (he : v.expand s b = .cyclicMutLoan vis ℓ Α_c α tf ts) :
+    ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ Α_c α tf₀ ts₀ := by
   cases v with
-  | cyclicMutLoan vis₀ ℓ₀ α₀ tf₀ ts₀ =>
+  | cyclicMutLoan vis₀ ℓ₀ Α₀ α₀ tf₀ ts₀ =>
       simp only [Value.expand, Value.cyclicMutLoan.injEq] at he
-      obtain ⟨rfl, rfl, rfl, htf, hts⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, htf, hts⟩ := he
       exact ⟨tf₀, ts₀, rfl⟩
   | ifThenElse symbol bit child τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
@@ -995,14 +995,14 @@ private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
       simp [Value.expand] at he
 
 private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {tf tp : BC.Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {tf tp : BC.Value}
     {ts : List BC.Value} (hs : selected s v = false)
-    (he : v.expand s b = .cyclicResBorrow ℓ β₀ β tf tp ts) :
-    ∃ tf₀ tp₀ ts₀, v = .cyclicResBorrow ℓ β₀ β tf₀ tp₀ ts₀ := by
+    (he : v.expand s b = .cyclicResBorrow ℓ Α_c β₀ β tf tp ts) :
+    ∃ tf₀ tp₀ ts₀, v = .cyclicResBorrow ℓ Α_c β₀ β tf₀ tp₀ ts₀ := by
   cases v with
-  | cyclicResBorrow ℓ₁ β₁ β' tf₀ tp₀ ts₀ =>
+  | cyclicResBorrow ℓ₁ Α₁ β₁ β' tf₀ tp₀ ts₀ =>
       simp only [Value.expand, Value.cyclicResBorrow.injEq] at he
-      obtain ⟨rfl, rfl, rfl, htf, htp, hts⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, htf, htp, hts⟩ := he
       exact ⟨tf₀, tp₀, ts₀, rfl⟩
   | ifThenElse symbol bit child τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
@@ -1052,7 +1052,7 @@ theorem owner_prefix {Ω : Env} {π ρ : Path} {v : Value} {e : PathElem}
 theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (b : Bool) :
     (Ω.expand s b).ClosedCycles := by
   constructor
-  · intro ρ vis ℓ α tf ts hr
+  · intro ρ vis ℓ A α tf ts hr
     obtain ⟨π, v, hread, hπ, he, hs⟩ := envRead_back s b hr
     obtain ⟨tf₀, ts₀, rfl⟩ := cyclicMutLoan_source hs he.symm
     obtain ⟨π_b, β, tp, tc, child, hb, hprefix⟩ := hclosed.1 hread
@@ -1061,7 +1061,7 @@ theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (
     · simpa only [Value.expand] using envRead_forward s b hb
     · rw [← hπ]
       exact owner_prefix s hb rfl hprefix
-  · intro ρ ℓ β₀ β tf tp ts hr
+  · intro ρ ℓ A β₀ β tf tp ts hr
     obtain ⟨π, v, hread, hπ, he, hs⟩ := envRead_back s b hr
     obtain ⟨tf₀, tp₀, ts₀, rfl⟩ := cyclicResBorrow_source hs he.symm
     obtain ⟨π_l, vis, β_l, tf_l, ts_l, child, hl, hprefix⟩ := hclosed.2 hread

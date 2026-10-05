@@ -129,7 +129,7 @@ private theorem source_constructor_reflection_exact
             (hb.subread hread) hchild hc
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hbound
-  | cyclicMutBorrow ℓ α p c child =>
+  | cyclicMutBorrow ℓ Α_c α p c child =>
       rw [hcv.eq_sharedCore (by simp only [Value.CoreLeaf, Value.coreChild])] at hmax
       simpa only [Value.cyclicSnapshot, Value.toBC, Value.sharedCore] using hmax
   | shrBorrow ℓ a₀ initial α current =>
@@ -149,7 +149,7 @@ private theorem source_constructor_reflection_exact
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hv.2.1).elim
       | true => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
-  | cyclicResLoan vis ℓ b₀ β f ts child =>
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hv.2.1).elim
       | true => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
@@ -219,7 +219,7 @@ private theorem source_constructor_reflection_exact
               obtain ⟨hα, hβ, hf, hcurrent⟩ := hmax.resBorrow_components hv.2.2.2.1
               simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
               exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hcurrent (.refl rfl)
-  | cyclicResBorrow ℓ b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       cases β with
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | some β =>
@@ -232,8 +232,8 @@ private theorem source_constructor_reflection_exact
           cases Option.some.inj he
           simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hcurrent
-  | cyclicMutLoan vis ℓ α f ts =>
-      obtain ⟨hbw, hbase⟩ := hb [] vis ℓ α f ts (.base rfl rfl)
+  | cyclicMutLoan vis ℓ Α_c α f ts =>
+      obtain ⟨hbw, hbase⟩ := hb [] vis ℓ Α_c α f ts (.base rfl rfl)
       have hbs := hbase.toShared hwf.declsWf hbw
       rw [hcv.eq_sharedCore (by simp only [Value.CoreLeaf, Value.coreChild])] at hmax
       cases vis with

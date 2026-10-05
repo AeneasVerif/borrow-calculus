@@ -36,9 +36,9 @@ theorem snapshot_binding_provenance
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τp τc c) → bases ℓ = c.toBC)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
     List.Forall₂ (fun p q : Binder × Value =>
       ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
@@ -81,9 +81,9 @@ theorem cyclic_snapshot_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) :
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τp τc c) → bases ℓ = c.toBC) :
     PreparationSupport Ω (Ω.cyclicSnapshot bases) := by
   refine ⟨fun Γ₀ hvars => (snapshot_binding_provenance hinv htable hvars).2, ?_⟩
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -98,9 +98,9 @@ theorem cyclic_snapshot_root_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {bases : LoanId → BC.Value} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τp τc c) → bases ℓ = c.toBC)
     (hl : Ω.lookup i = some v) :
     PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false)) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by

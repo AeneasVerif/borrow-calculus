@@ -158,7 +158,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case cyclicMutLoan =>
       intros
       subst_vars
-      rename_i inside vis ℓ β τ_f τ_seq hbc Αwf allowDead hwf
+      rename_i inside vis ℓ _ β τ_f τ_seq hbc Αwf allowDead hwf
       cases vis with
       | true =>
           /- `toBC`'s visible-CML case: the BC image is the latest future view
@@ -251,7 +251,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i hbc hi ih Αwf allowDead hwf
       simpa only [Value.toBC] using hbc
   case cyclicResLoan =>
-      intro Α inside v current vis ℓ β₀ β f ts hv hbc Αwf allowDead hwf
+      intro Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf
       subst v
       cases vis with
       | true => simpa only [Value.toBC] using hbc

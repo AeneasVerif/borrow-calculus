@@ -415,12 +415,12 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
               exact ⟨BC.Compat.expand s c hpw hqw hcp, hdead, hht',
                 hforg.expand hD s c hweak hgw, ih (by simp at hsz; omega) hww hgw,
                 hτ hpw, hτ hqw⟩
-      | cyclicMutLoan vis ℓ α f ts =>
+      | cyclicMutLoan vis ℓ Α_c α f ts =>
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hw.1, subtypeSequence.expand hD s c hw.2.2.1 hw.2.2.2 hw.2.1,
             hτ hw.2.2.1, forall_wf_map s c hD hw.2.2.2⟩
-      | cyclicMutBorrow ℓ β p q w =>
+      | cyclicMutBorrow ℓ Α_c β p q w =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hcp, hdead, hht, hww, hpw, hqw⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .cycle) rfl
@@ -484,7 +484,7 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           simp only [BC.Value.expand] at hht' hrb'
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hrb', ih (by simp at hsz; omega) hww hgw, hht'⟩
-      | cyclicResBorrow ℓ β₀ β f p ts =>
+      | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
           simp only [Value.WellFormed] at hw
           obtain ⟨h₁, hcl, hseq, hfw, hpw, htw⟩ := hw
           have hlw := latestFuture_wellFormed hpw htw
@@ -515,7 +515,7 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           simp only [BC.Value.expand] at hht' hrl'
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hdead, hrl', ih (by simp at hsz; omega) hww hgw, hht'⟩
-      | cyclicResLoan vis ℓ β₀ β f ts w =>
+      | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hle, hvis, hseq, hww, hforg, hfw, htw⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl

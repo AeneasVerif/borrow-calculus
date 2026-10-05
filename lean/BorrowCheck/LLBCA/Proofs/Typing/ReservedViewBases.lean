@@ -68,9 +68,9 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
     {ℓ : LoanId} {β₀ γ : Lifetime} {β : Option Lifetime}
     {p f promise current : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ β₀ β f p ts).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).WellFormed D Δ Γ Α allow)
     (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ β₀ β f p ts)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
       (.mutBorrow (some γ) promise current)) :
     BC.SharedSubtype D Δ.toBC Γ p current := by
   cases h with

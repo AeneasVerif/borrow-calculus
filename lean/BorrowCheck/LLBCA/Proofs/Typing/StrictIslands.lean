@@ -16,7 +16,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
-  | .cyclicResLoan _ _ _ _ _ _ v => v.WellFormed D Δ Γ ∅ true
+  | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ => v.StrictIslands D Δ Γ
   | _ => True

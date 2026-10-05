@@ -99,9 +99,9 @@ theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
 
 theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
     {tp tc τ : BC.Value} {P : PathElems} {r : Value}
-    (h : Read (.cyclicMutBorrow ℓ α tp tc (.bot none τ)) P r)
+    (h : Read (.cyclicMutBorrow ℓ Α_c α tp tc (.bot none τ)) P r)
     (hp : r.loanId ≠ none ∨ r.mutBorrowId ≠ none) :
-    r = .cyclicMutBorrow ℓ α tp tc (.bot none τ) := by
+    r = .cyclicMutBorrow ℓ Α_c α tp tc (.bot none τ) := by
   cases P with
   | nil => exact h.det (.base rfl rfl)
   | cons e P =>
@@ -154,8 +154,8 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {tp tc tf : BC.Value} {ts : List BC.Value} {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β tp tc vc))
-    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α tf ts))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β tp tc vc))
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α tf ts))
     (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp tc none) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)

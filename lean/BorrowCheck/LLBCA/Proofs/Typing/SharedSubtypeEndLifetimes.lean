@@ -171,7 +171,7 @@ private theorem Value.EndLifetimes.toBCShape
       exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm ih
   | cyclicMutLoan hsource hout hf hlen hs =>
       subst_vars
-      rename_i vis _ _ _ _ _ _
+      rename_i vis _ _ _ _ _ _ _
       cases vis with
       | false =>
           simp only [Value.toBC]
@@ -220,7 +220,7 @@ private theorem Value.EndLifetimes.toBCShape
       exact congrArg₂ BC.Shape.mutBorrow hf.shape.symm hp.shape.symm
   | cyclicResLoan hsource hout hf hlen hs hc ih =>
       subst_vars
-      rename_i c c' vis ℓ β₀ β f f' ts ts'
+      rename_i c c' vis ℓ Α_c β₀ β f f' ts ts'
       cases vis with
       | false => simpa only [Value.toBC] using latestFuture_shape_end hf hlen hs
       | true => simpa only [Value.toBC, BC.Value.shape] using latestFuture_shape_end hf hlen hs
@@ -440,10 +440,10 @@ private theorem Value.EndLifetimes.mutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutLoan_inv
-    {Ξ : LftCtx} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {Ξ : LftCtx} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
-    (h : Value.EndLifetimes D Ξ (.cyclicMutLoan vis ℓ α τ_f τs) out) :
-    ∃ τ'_f τs', out = .cyclicMutLoan vis ℓ α τ'_f τs' ∧
+    (h : Value.EndLifetimes D Ξ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) out) :
+    ∃ τ'_f τs', out = .cyclicMutLoan vis ℓ (BC.LftSet.validIn Ξ Α_c) α τ'_f τs' ∧
       τ_f.EndLifetimes D Ξ τ'_f ∧
       ∃ hlen : τs.length = τs'.length,
         ∀ i (hi : i < τs.length),
@@ -456,11 +456,11 @@ private theorem Value.EndLifetimes.cyclicMutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutBorrow_inv
-    {Ξ : LftCtx} {ℓ : LoanId} {β : Option Lifetime}
+    {Ξ : LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v out : Value}
-    (h : Value.EndLifetimes D Ξ (.cyclicMutBorrow ℓ β τ_p τ_c v) out) :
+    (h : Value.EndLifetimes D Ξ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) out) :
     ∃ τ'_p τ'_c v',
-      out = .cyclicMutBorrow ℓ β τ'_p τ'_c v' ∧
+      out = .cyclicMutBorrow ℓ (BC.LftSet.validIn Ξ Α_c) β τ'_p τ'_c v' ∧
       τ_p.EndLifetimes D Ξ τ'_p ∧
       τ_c.EndLifetimes D Ξ τ'_c ∧
       v.EndLifetimes D Ξ v' := by
@@ -773,7 +773,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨τ'_p, τ'_c, v'_inner, rfl,
         hendp, hendc, hendInner⟩ := hendv.deadMutBorrowSome_inv
       exact .deadMutBorrowSkip rfl (ih hctx hwfv.2.2.2 hendInner hend hwfτ)
-  | @cyclicMutBorrow Γ₀ v₀ τ₀ ℓ α β τ_p τ_c τ'_p τ'_c v_c
+  | @cyclicMutBorrow Γ₀ v₀ τ₀ ℓ Α_c α β τ_p τ_c τ'_p τ'_c v_c
       hv hτ hα hpromise hcurrent =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -885,7 +885,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
       | cyclicResBorrow hv | box hv | adt hv | cons hv | botNone hv | botSome hv => cases hv
   | cyclicResBorrow hv hτ hb hmem hf hcurrent =>
-      rename_i Γ₀ v₀ τ₀ f fview p cview view ts ℓ β₀ β βview
+      rename_i Γ₀ v₀ τ₀ f fview p cview view ts ℓ Α_c β₀ β βview
       intro v' τ' hendv hend hwfτ
       subst hv; subst hτ
       obtain ⟨f', c', ho, hef', hec'⟩ := hend.mutBorrow_inv
@@ -1030,7 +1030,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         (hctx.lftLeRight hα) hmem'
         (hshared.endLifetimes hD hctx.endCtx
           (BC.Value.WellFormed.mutLoan_iff.mpr hwfview) hsource hend)
-  | @cyclicMutLoan Γ₀ v₀ τ₀ vis ℓ α β τ_f τ_view τ_seq
+  | @cyclicMutLoan Γ₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
       hv hmem hshared =>
       intro v' τ' hendv hend hwfτ
       subst hv

@@ -50,6 +50,12 @@ noncomputable def LftSet.filterLe (Γ : LftCtx) (α : Option Lifetime) (Α : Lft
       (Γ.live.filter (fun γ => LftLe Γ (some γ) (some α) ∧
         ∃ β, some β ∈ Α ∧ LftLe Γ (some γ) (some β))).image some
 
+open Classical in
+/-- The members of `Α` that are valid (empty or live) in `Γ`. -/
+@[typst "plftvalidset" [true, true] false]
+noncomputable def LftSet.validIn (Γ : LftCtx) (Α : LftSet) : LftSet :=
+  Α.filter (LftLiveOpt Γ)
+
 /-- `lifetime_comp(Γ, variance, α?, β?)`: compare two optional lifetimes according
     to the variance declared for the corresponding binder of an ADT.
 

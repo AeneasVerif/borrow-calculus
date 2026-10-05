@@ -164,8 +164,8 @@ theorem Place.enter_output_cyclicMutLoan {Ω : Env} {p : BC.Place}
     {π π_b : Path} {v_c : Value} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p τ_bc : BC.Value}
     {τ_seq : List BC.Value}
-    (h : Place Γ Ω p .immut (.cyclicMutLoan vis ℓ α τ_f τ_seq) π)
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c)) :
+    (h : Place Γ Ω p .immut (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) π)
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_bc v_c)) :
     Place Γ Ω p .immut v_c (π_b ++ [PathElem.cycle]) := by
   cases h with
   | base hfind hlook hpe =>
@@ -311,7 +311,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       injection (htarget.trans hτ)
       subst_vars
       exact absurd hβlive hd.not_live
-  | @cyclicMutLoan _ _ _ vis ℓ α β_v τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Five of the six `BC.SharedSubtype` shapes that can present a cyclic
          mutable loan as `shrBorrow (some β) τ` are impossible; the sixth,
          `SharedSubtype-MutableLoan-Dead-Left`, forces the
@@ -335,14 +335,14 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
            `Env.BorrowDepAcyclic` pay for it: `ℓ` cannot already be in `V`, so
            `|Ω.loanSet| - |V|` strictly decreases. -/
         have hloanId :
-            (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
           rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
         obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
         obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
           hwf.cmlToCmb hread_l
         have hreadC := hborrow.append
-          (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c)
+          (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
             rfl rfl (Read.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC

@@ -501,14 +501,14 @@ globally append-preserving function on every physical path. -/
 theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → ∃ ρ, EnvRead Ω' ρ (.shrLoan vis ℓ α v))
-    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {p c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β p c v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicMutBorrow ℓ β p c v))
-    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β p c v) →
+        ∃ ρ, EnvRead Ω' ρ (.cyclicMutBorrow ℓ Α_c β p c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {f : BC.Value} {ts : List BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicResLoan vis ℓ β₀ β f ts v))
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β f ts v) →
+        ∃ ρ, EnvRead Ω' ρ (.cyclicResLoan vis ℓ Α_c β₀ β f ts v))
     {π π' : Path} {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k out π') (pre : Path) :
     ∃ ρ, PlaceEval Γ Ω' pre v P k out ρ := by

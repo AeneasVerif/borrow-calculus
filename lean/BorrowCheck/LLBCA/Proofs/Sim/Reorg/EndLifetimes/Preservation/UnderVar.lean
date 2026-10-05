@@ -112,8 +112,8 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
     (h : Ω.CyclicResPairsUnderVar)
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf₂ : Env.WellFormed D Δ Γ Ω₂ true)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
@@ -139,26 +139,26 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
         · intro hm
           exact List.mem_append_left _ hvar
     apply h.of_origin_status
-    · intro π visible k b₀ b f ts c hr
+    · intro π visible k A b₀ b f ts c hr
       obtain ⟨ρ, before, d₀, hs, hdesc, hrel, hloc⟩ := origin hr rfl
       have hk : d₀.stableKey = (2, k, [b₀], f) := hrel.1
-      have hcurRel := hrel.2.2
+      have hcurRel := hrel.2.2.1
       cases hc : d₀.fixedCurrent with
       | none => rw [hc] at hcurRel; cases hcurRel
       | some c₀ =>
           rw [d₀.eq_of_stableKey hk, hc] at hdesc
           obtain ⟨vis₀, β', ts₀, rfl, _⟩ := Value.reservedDescriptor_cyclicResLoan hdesc
-          exact ⟨ρ, vis₀, β', f, ts₀, c₀, hs, hloc⟩
-    · intro π k b₀ b f p ts hr
+          exact ⟨ρ, _, vis₀, β', f, ts₀, c₀, hs, hloc⟩
+    · intro π k A b₀ b f p ts hr
       obtain ⟨ρ, before, d₀, hs, hdesc, hrel, hloc⟩ := origin hr rfl
       have hk : d₀.stableKey = (3, k, [b₀], p) := hrel.1
-      have hcurRel := hrel.2.2
+      have hcurRel := hrel.2.2.1
       cases hc : d₀.fixedCurrent with
       | some c₀ => rw [hc] at hcurRel; cases hcurRel
       | none =>
           rw [d₀.eq_of_stableKey hk, hc] at hdesc
           obtain ⟨β', ts₀, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hdesc
-          exact ⟨ρ, β', d₀.contract, p, ts₀, hs, hloc⟩
+          exact ⟨ρ, _, β', d₀.contract, p, ts₀, hs, hloc⟩
   · have hbvar : PathElem.var ∉ π_b.projs := fun hm => hvar ((h hl hb).mpr hm)
     exact h.transfer_two_writes hwf hwf₂ hl hwl
       ((hwl.read_disjoint hd).mpr hb) hwb hvar hbvar

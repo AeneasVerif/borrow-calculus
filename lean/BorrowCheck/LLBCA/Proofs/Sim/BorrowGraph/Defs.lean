@@ -46,14 +46,14 @@ def PathElems.derefCount (Pi : PathElems) : Nat :=
     returns the pointee, which the dependency rules read along. -/
 def Value.toMutOrCyclicBorrow : Value → Option (LoanId × Value)
   | .mutBorrow ℓ _ _ _ v_c => some (ℓ, v_c)
-  | .cyclicMutBorrow ℓ _ _ _ v_c => some (ℓ, v_c)
+  | .cyclicMutBorrow ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | _ => none
 
 /-- The current value for an exclusive-borrow identifier can reside at its
     borrow, or at its pending/cyclic reserved loan. -/
 def Value.toBorrowCurrent : Value → Option (LoanId × Value)
   | .resLoan _ ℓ _ _ _ v_c _ _ _ _ _ => some (ℓ, v_c)
-  | .cyclicResLoan _ ℓ _ _ _ _ v_c => some (ℓ, v_c)
+  | .cyclicResLoan _ ℓ _ _ _ _ _ v_c => some (ℓ, v_c)
   | v => v.toMutOrCyclicBorrow
 
 /-- The identifier of the mutable loan a value is, if it is one. Shared loans
@@ -62,9 +62,9 @@ def Value.toBorrowCurrent : Value → Option (LoanId × Value)
     (`Value.toMutOrCyclicLoan_loanId`). -/
 def Value.toMutOrCyclicLoan : Value → Option LoanId
   | .mutLoan _ ℓ _ _ _ _ => some ℓ
-  | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
+  | .cyclicMutLoan _ ℓ _ _ _ _ => some ℓ
   | .resLoan _ ℓ _ _ _ _ _ _ _ _ _ => some ℓ
-  | .cyclicResLoan _ ℓ _ _ _ _ _ => some ℓ
+  | .cyclicResLoan _ ℓ _ _ _ _ _ _ => some ℓ
   | _ => none
 
 /-! ### The counted borrow-dependency judgement -/

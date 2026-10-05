@@ -14,9 +14,9 @@ def Env.cyclicSnapshots (tables : List (LoanId → BC.Value)) (Ω : Env) : Env :
   tables.foldl (fun Ω bases => Ω.cyclicSnapshot bases) Ω
 
 def Env.SnapshotTable (Ω : Env) (bases : LoanId → BC.Value) : Prop :=
-  ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+  ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {c : Value},
-    EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC
+    EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC
 
 /-- Explicit finite snapshot data. Each table refers to its own source;
     full invariants and operational steps are proved from these equations. -/
@@ -79,8 +79,8 @@ theorem Value.cyclicSnapshots_fakeMutLoan
 theorem Value.cyclicSnapshots_cmb
     (tables : List (LoanId → BC.Value)) (hidden : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
-    (Value.cyclicMutBorrow ℓ α τ_p τ_c v).cyclicSnapshots tables hidden =
-      .cyclicMutBorrow ℓ α τ_p τ_c (v.cyclicSnapshots tables true) := by
+    (Value.cyclicMutBorrow ℓ Α_c α τ_p τ_c v).cyclicSnapshots tables hidden =
+      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -168,8 +168,8 @@ theorem Value.cyclicSnapshots_activatedResBorrow
 theorem Value.cyclicSnapshots_cml
     (tables : List (LoanId → BC.Value)) (hidden vis : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
-    ∃ σ σs, (Value.cyclicMutLoan vis ℓ α τ_f τs).cyclicSnapshots tables hidden =
-      .cyclicMutLoan vis ℓ α σ σs := by
+    ∃ σ σs, (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshots tables hidden =
+      .cyclicMutLoan vis ℓ Α_c α σ σs := by
   induction tables generalizing τ_f τs with
   | nil => exact ⟨τ_f, τs, rfl⟩
   | cons bases tables ih =>
@@ -200,10 +200,10 @@ theorem EnvRead.cyclicSnapshots
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
-    (h : EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v))
+    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v))
     (tables : List (LoanId → BC.Value)) :
     EnvRead (Ω.cyclicSnapshots tables) π
-      (.cyclicMutBorrow ℓ α τ_p τ_c (v.cyclicSnapshots tables true)) := by
+      (.cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih => exact ih (h.cyclicSnapshot_cmb bases)

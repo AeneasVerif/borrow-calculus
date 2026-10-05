@@ -15,8 +15,8 @@ private theorem pointer_loans_nonempty {v : Value}
     | none => exact (h hi).elim
     | some ℓ =>
         rcases Value.loanId_eq_some_iff.mp hi with
-          ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-          | ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
+          ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, A, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+          | ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, A, β₀, β, f, ts, vc, rfl⟩
         · simp [Value.loans]
         · simp [Value.loans]
         · simp [Value.loans]
@@ -26,8 +26,8 @@ private theorem pointer_loans_nonempty {v : Value}
     | none => exact (h hi).elim
     | some ℓ =>
         rcases Value.mutBorrowId_eq_some_iff.mp hi with
-          ⟨α₀, α, τ, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
-          | ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+          ⟨α₀, α, τ, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩
+          | ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨A, β₀, β, f, p, ts, rfl⟩
         · simp [Value.loans]
         · simp [Value.loans]
         · simp [Value.loans]

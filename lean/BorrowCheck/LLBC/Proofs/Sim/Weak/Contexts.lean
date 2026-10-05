@@ -61,10 +61,10 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ β₀ β tp vc hr
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := h.mbToMl (hr.same_lookups hback)
     exact ⟨π_l, vis, α₀, α, tf, ts, hl.same_lookups he, hc⟩
-  · intro π vis ℓ α τ ts hr
+  · intro π vis ℓ A α τ ts hr
     obtain ⟨π_b, β, tp, tc, vc, hb, hc⟩ := h.cmlToCmb (hr.same_lookups hback)
     exact ⟨π_b, β, tp, tc, vc, hb.same_lookups he, hc⟩
-  · intro π ℓ β tp tc vc hr
+  · intro π ℓ A β tp tc vc hr
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := h.cmbToCml (hr.same_lookups hback)
     exact ⟨π_l, vis, α, tf, ts, hl.same_lookups he, hc⟩
 

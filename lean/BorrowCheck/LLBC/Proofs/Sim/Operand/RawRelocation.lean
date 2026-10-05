@@ -96,8 +96,8 @@ theorem write_mutBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
 theorem write_cyclicMutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.Value}
     {ℓ : LoanId} {α : Option Lifetime} {p c : BC.Value}
     (hw : Write v Q (.bot none τ) out) (hn : Q ≠ [])
-    (hv : ∃ body, v = .cyclicMutBorrow ℓ α p c body) :
-    ∃ body, out = .cyclicMutBorrow ℓ α p c body := by
+    (hv : ∃ body, v = .cyclicMutBorrow ℓ Α_c α p c body) :
+    ∃ body, out = .cyclicMutBorrow ℓ Α_c α p c body := by
   obtain ⟨body, rfl⟩ := hv
   cases hw with
   | ifThenElse hv => cases hv
@@ -111,8 +111,8 @@ theorem write_cyclicMutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.V
 
 theorem write_cyclicMutBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
     {ℓ : LoanId} {α : Option Lifetime} {p c : BC.Value}
-    (hw : Write v Q (.bot none τ) out) (hv : ∃ body, out = .cyclicMutBorrow ℓ α p c body) :
-    ∃ body, v = .cyclicMutBorrow ℓ α p c body := by
+    (hw : Write v Q (.bot none τ) out) (hv : ∃ body, out = .cyclicMutBorrow ℓ Α_c α p c body) :
+    ∃ body, v = .cyclicMutBorrow ℓ Α_c α p c body := by
   obtain ⟨body, rfl⟩ := hv
   obtain ⟨before, P, he, hi⟩ := OperandSafety.write_cyclicBorrow_origin hw
   exact ⟨before, he⟩
@@ -167,7 +167,7 @@ theorem write_mutLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
 
 theorem write_cyclicMutLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (hw : Write v Q (.bot none τ) out) (hv : out = .cyclicMutLoan vis ℓ α f ts) : False := by
+    (hw : Write v Q (.bot none τ) out) (hv : out = .cyclicMutLoan vis ℓ Α_c α f ts) : False := by
   subst out
   cases hw with
   | ifThenElse hv hp ho => cases ho
@@ -198,8 +198,8 @@ theorem write_resLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
 theorem write_cyclicResLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
     (hw : Write v Q (.bot none τ) out)
-    (hv : ∃ c, out = .cyclicResLoan vis ℓ β₀ β f ts c) :
-    ∃ c, v = .cyclicResLoan vis ℓ β₀ β f ts c := by
+    (hv : ∃ c, out = .cyclicResLoan vis ℓ Α_c β₀ β f ts c) :
+    ∃ c, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts c := by
   obtain ⟨c, rfl⟩ := hv
   cases hw with
   | ifThenElse hv hp ho => cases ho
@@ -229,7 +229,7 @@ theorem write_resBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
 theorem write_cyclicResBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
     (hw : Write v Q (.bot none τ) out)
-    (hv : out = .cyclicResBorrow ℓ β₀ β f p ts) : False := by
+    (hv : out = .cyclicResBorrow ℓ Α_c β₀ β f p ts) : False := by
   subst out
   cases hw with
   | ifThenElse hv hp ho => cases ho
@@ -256,15 +256,15 @@ theorem mutLoan_forward {Ω Ω' : Env} {π ρ : Path} {v : Value} {τ : BC.Value
 theorem cyclicMutLoan_forward {Ω Ω' : Env} {π ρ : Path} {v : Value} {τ : BC.Value}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.bot none τ) Ω')
-    (hu : EnvRead Ω ρ (.cyclicMutLoan vis ℓ α f ts)) :
-    ∃ ρ', EnvRead (Env.consAnon v Ω') ρ' (.cyclicMutLoan vis ℓ α f ts) := by
+    (hu : EnvRead Ω ρ (.cyclicMutLoan vis ℓ Α_c α f ts)) :
+    ∃ ρ', EnvRead (Env.consAnon v Ω') ρ' (.cyclicMutLoan vis ℓ Α_c α f ts) := by
   have hkeep : ∀ {a b Q}, Write a Q (.bot none τ) b → Q ≠ [] →
-      a = .cyclicMutLoan vis ℓ α f ts → b = .cyclicMutLoan vis ℓ α f ts := by
+      a = .cyclicMutLoan vis ℓ Α_c α f ts → b = .cyclicMutLoan vis ℓ Α_c α f ts := by
     intro a b Q hwrite hn he
     subst a
     exact (write_leaf_forward hwrite hn (by intro e; simp [Value.childAt])).elim
   obtain ⟨ρ', u', hu', rfl⟩ :=
-    forward (K := fun u => u = .cyclicMutLoan vis ℓ α f ts) hr hw hu rfl hkeep
+    forward (K := fun u => u = .cyclicMutLoan vis ℓ Α_c α f ts) hr hw hu rfl hkeep
   exact ⟨ρ', hu'⟩
 
 end BorrowCheck.LLBCA.RawRelocation

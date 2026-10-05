@@ -497,7 +497,7 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
     cases hread with
     | base hPi _ => simp at hPi
     | _ => simp only [reduceCtorEq] at *
-  · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
+  · obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, -⟩ := hcyc
     cases hread with
     | base hPi _ => simp at hPi
     | _ => simp only [reduceCtorEq] at *
@@ -718,7 +718,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutLoan_inv hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · cases hread with
@@ -790,7 +790,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with

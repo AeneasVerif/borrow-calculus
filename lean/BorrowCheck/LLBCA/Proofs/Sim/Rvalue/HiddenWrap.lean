@@ -71,14 +71,14 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.deadShrBorrow α τ (some c)) (.bot :: P) r
-  | cyclicMutBorrow : ∀ {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value}
+  | cyclicMutBorrow : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value}
       {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.cyclicMutBorrow ℓ β τ_p τ_c c) (.cycle :: P) r
-  | cyclicResLoan : ∀ {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
+      HiddenWrapPath (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) (.cycle :: P) r
+  | cyclicResLoan : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.cyclicResLoan vis ℓ β₀ β τ_f τs c) (.loan :: P) r
+      HiddenWrapPath (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) (.loan :: P) r
   | activatedResBorrow : ∀ {α β : Option Lifetime} {τ_p τ_f : BC.Value}
       {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
@@ -791,11 +791,12 @@ def HiddenWrapSite (Γ : LftCtx) (Ω : Env) (β : Lifetime) (π : Path) (v : Val
     `rvShrBorrowBorrow_sim`). -/
 inductive HiddenWrapGap (Γ : LftCtx) (Ω : Env) (β : Lifetime) : Prop where
   /-- A cyclic jump (`PlaceProj-CyclicMutableLoan`, `-CyclicReservedBorrow`)
-      from a site: the target resets the well-formedness index to `∅`. -/
+      from a site: the target replaces the well-formedness index by the stored
+      cycle set `Α_c`, which need not justify `β`. -/
   | cyclicJump {π : Path} {v : Value} :
       HiddenWrapSite Γ Ω β π v →
-      ((∃ vis ℓ α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
-        (∃ ℓ β₀ β_b τ_b τ_p τs', v = .cyclicResBorrow ℓ β₀ β_b τ_b τ_p τs')) →
+      ((∃ vis ℓ α τ_f τs, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs) ∨
+        (∃ ℓ β₀ β_b τ_b τ_p τs', v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs')) →
       HiddenWrapGap Γ Ω β
 
 theorem hiddenWrap_notDead {Γ : LftCtx} {β : Lifetime} {γ : Option Lifetime}

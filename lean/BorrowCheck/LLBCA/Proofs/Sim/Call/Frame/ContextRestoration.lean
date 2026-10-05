@@ -52,11 +52,11 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
         (h.2.2.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2.2⟩
-  | cyclicResLoan vis ℓ b₀ β f ts current =>
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
-  | cyclicResBorrow ℓ b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       exact ⟨hΓ.lftLe h.1, h.2.1,
         (h.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2⟩
   | activatedResLoan α p c β f current =>
@@ -93,9 +93,9 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
           exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1.mono hΓ,
             value_wf_restore hΓ hdead (fun hr => hvars (.deadMutBorrow rfl rfl hr))
               h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
-  | cyclicMutBorrow ℓ β τ_p τ_c v =>
+  | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
@@ -187,16 +187,21 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
         exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ, hf.mono hΓ⟩
       crlToCrb := by
-        intro π vis ℓ b₀ β f ts current hr
+        intro π vis ℓ A b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
         exact ⟨π_b, b_b, f_b, p, ts_b, hb, ht.mono hΓ, hf.mono hΓ⟩
       crbToCrl := by
-        intro π ℓ b₀ β f p ts hr
+        intro π ℓ A b₀ β f p ts hr
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ, hf.mono hΓ⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
+      /- TODO(proof): `cyclicSetJustified` across the context change `Γ → Γ'`
+         needs a `PlaceEval` monotonicity lemma for the `deref g` walks and a
+         way to obtain liveness of `g` in `Γ` from liveness in `Γ'` (only the
+         converse, `hlive`, is available here). -/
+      cyclicSetJustified := sorry
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p, v, hr', hrel⟩ := h.mlToMb hr
@@ -204,10 +209,10 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ α₀ α τ_p v hr
     obtain ⟨π', vis, β₀, β, τ_f, τs, hr', hrel⟩ := h.mbToMl hr
     exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.mono hΓ⟩
-  · intro π vis ℓ α τ_f τs hr
+  · intro π vis ℓ A α τ_f τs hr
     obtain ⟨π', β, τ_p, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
     exact ⟨π', β, τ_p, τ_c, v, hr', ht.mono hΓ⟩
-  · intro π ℓ β τ_p τ_c v hr
+  · intro π ℓ A β τ_p τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
     exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
   · intro π ℓ α₀ τ₀ α τ hr

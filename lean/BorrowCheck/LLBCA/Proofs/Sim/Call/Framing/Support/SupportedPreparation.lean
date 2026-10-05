@@ -86,8 +86,8 @@ theorem SupportedMatchPreparation.snapshot
     (hl : Ω.lookup i = some v) :
     ∃ bases : LoanId → BC.Value,
       SupportedMatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) ∧
+      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τp τc c) → bases ℓ = c.toBC) ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot hinv hl
   exact ⟨bases, ⟨hp, cyclic_snapshot_root_support hinv ht hl⟩, ht, hi⟩
@@ -97,8 +97,8 @@ theorem SupportedMatchPreparation.snapshot_all
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : LoanId → BC.Value,
       SupportedMatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) ∧
+      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τp τc c) → bases ℓ = c.toBC) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot_all hinv
   exact ⟨bases, ⟨hp, cyclic_snapshot_support hinv ht⟩, ht, hi⟩

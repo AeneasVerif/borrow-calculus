@@ -41,10 +41,12 @@ theorem CyclicRepr.of_write
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hr.after_child rfl) h⟩
-  | derefMutBorrow hv hp hout hw ih | cyclicMutBorrow hv hp hout hw ih
-  | virtualMutLoan hv hp hout hw ih =>
+  | derefMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+  | cyclicMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | deadMutBorrow hv hp hout hw ih | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
@@ -210,11 +212,11 @@ theorem VisibleViewSpine.write_cyclicPairs
       (hc : ¬ (r.notCycleOwner ∧ r.notCycleTarget)) : Read target Q r :=
     (hw.read_disjoint_value (hs.toWriteRead.shared_disjoint_cycle hr hc)).mpr hr
   constructor
-  · intro Q vis k β f ts hr
+  · intro Q vis k A β f ts hr
     have hr₀ := hback hr (by simp)
     obtain ⟨R, a, p, c, child, hb, ht⟩ := hpairs.1 hr₀
     exact ⟨R, a, p, c, child, hfwd hb (by simp), ht⟩
-  · intro Q vis k b₀ b f ts child hr
+  · intro Q vis k A b₀ b f ts child hr
     have hr₀ := hback hr (by simp)
     obtain ⟨R, a, f', p, ts', hb, ht, hf⟩ := hpairs.2 hr₀
     exact ⟨R, a, f', p, ts', hfwd hb (by simp), ht, hf⟩

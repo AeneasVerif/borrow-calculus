@@ -2552,13 +2552,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .deadMutBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
               (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
-        | cyclicMutBorrow ℓ β τ_p τ_c v =>
+        | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
             /- A cyclic mutable borrow is a dead borrow, so the shared view is
                reflexive on its stored lifetime and its two stored types. -/
             exact .cyclicMutBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
               (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
-        | cyclicMutLoan vis ℓ α τ_f τs =>
+        | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             cases vis with
             | false =>
                 exact .cyclicMutLoan rfl
@@ -2617,7 +2617,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             | true =>
                 exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
                   (.refl rfl) (.refl (by simp only [Value.toBC]))
-        | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+        | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
             cases vis with
             | true =>
                 exact .cyclicResLoan rfl hwf.1 (latestFuture_mem τ_f τs)
@@ -2626,7 +2626,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 exact .cyclicResLoan rfl hwf.1 (latestFuture_mem τ_f τs)
                   (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
                     (hwf.2.1 rfl) (.refl rfl))
-        | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+        | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
             exact .cyclicResBorrow rfl (by simp only [Value.toBC]) hwf.1
               (latestFuture_mem τ_p τs) (.refl rfl) (.refl rfl)
         | activatedResLoan α τ_p τ_c β τ_f v_l =>

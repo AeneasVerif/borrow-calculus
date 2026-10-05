@@ -94,10 +94,10 @@ theorem Value.AllValidLifetimes.of_erase_noLifetimeFor {Γ : BC.LftCtx} :
       exact ⟨h.1, h.2.1, h.2.2.1,
         Value.AllValidLifetimes.of_erase_noLifetimeFor (v := w) h.2.2.2 hn.2⟩
   | .cyclicMutLoan .., h, _ => h
-  | .cyclicMutBorrow _ _ _ _ w, h, hn => by
+  | .cyclicMutBorrow _ _ _ _ _ w, h, hn => by
       simp only [Value.noLifetimeFor] at hn
-      exact ⟨h.1, h.2.1, h.2.2.1,
-        Value.AllValidLifetimes.of_erase_noLifetimeFor (v := w) h.2.2.2 hn.2⟩
+      exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+        Value.AllValidLifetimes.of_erase_noLifetimeFor (v := w) h.2.2.2.2 hn.2⟩
   | .virtualMutLoan _ _ w _ _, h, hn => by
       simp only [Value.noLifetimeFor] at hn
       exact ⟨h.1, h.2.1, Value.AllValidLifetimes.of_erase_noLifetimeFor (v := w) h.2.2.1 hn.2.2,
@@ -128,10 +128,11 @@ theorem Value.AllValidLifetimes.of_erase_noLifetimeFor {Γ : BC.LftCtx} :
       simp only [Value.noLifetimeFor] at hn
       exact ⟨h.1, h.2.1, Value.AllValidLifetimes.of_erase_noLifetimeFor (v := c) h.2.2.1 hn.2.2,
         h.2.2.2⟩
-  | .cyclicResLoan _ _ _ _ _ _ c, h, hn => by
+  | .cyclicResLoan _ _ _ _ _ _ _ c, h, hn => by
       simp only [Value.noLifetimeFor] at hn
-      exact ⟨h.1, h.2.1, Value.AllValidLifetimes.of_erase_noLifetimeFor (v := c) h.2.2.1 hn.2.2,
-        h.2.2.2⟩
+      exact ⟨h.1, h.2.1, h.2.2.1,
+        Value.AllValidLifetimes.of_erase_noLifetimeFor (v := c) h.2.2.2.1 hn.2.2,
+        h.2.2.2.2⟩
   | .box w, h, hn => by
       simp only [Value.noLifetimeFor] at hn
       exact Value.AllValidLifetimes.of_erase_noLifetimeFor (v := w) h hn

@@ -60,7 +60,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
         OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src
           (Ω.alphaAt (Γ.killSet Alpha) π_b) π_b := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
-        hinv.wellFormed.bindingsWf hborrow with hwalk | hf
+        hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hborrow with hwalk | hf
     · exact hwalk
     · exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)).elim
   have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=

@@ -102,7 +102,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hi := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
       exact hi.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β tp tc tf ts P k hv hb hp ih =>
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ A α β tp tc tf ts P k hv hb hp ih =>
       subst hv
       obtain ⟨π_b, β₀, tp₀, tc₀, vc₀, hb₀, hc⟩ := hs.cmlToCmb hr
       have he := hs.borrowUnique hb₀ hb rfl rfl

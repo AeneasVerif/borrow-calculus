@@ -89,13 +89,13 @@ theorem HiddenEq.forall {P : Value → Prop}
 theorem Value.closedCycles_eraseHidden {v : Value} (h : v.ClosedCycles) :
     v.eraseHiddenLoanLifetimes.ClosedCycles := by
   refine ⟨?_, ?_⟩
-  · intro Q vis ℓ α τ_f τs hr
+  · intro Q vis ℓ A α τ_f τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
     have hrv := Value.eq_cyclicMutLoan_of_eraseHidden hreq.symm
     subst hrv
     obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
     exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseHidden, hpre⟩
-  · intro Q ℓ β₀ β τ_f τ_p τs hr
+  · intro Q ℓ A β₀ β τ_f τ_p τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
     have hrv := Value.eq_cyclicResBorrow_of_eraseHidden hreq.symm
     subst hrv
@@ -105,12 +105,12 @@ theorem Value.closedCycles_eraseHidden {v : Value} (h : v.ClosedCycles) :
 theorem Value.closedCycles_of_eraseHidden {v : Value}
     (h : v.eraseHiddenLoanLifetimes.ClosedCycles) : v.ClosedCycles := by
   refine ⟨?_, ?_⟩
-  · intro Q vis ℓ α τ_f τs hr
+  · intro Q vis ℓ A α τ_f τs hr
     obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr.eraseHidden
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hb
     obtain ⟨w, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseHidden hreq.symm
     exact ⟨Q_b, β, τ_p, τ_c, w, hr', hpre⟩
-  · intro Q ℓ β₀ β τ_f τ_p τs hr
+  · intro Q ℓ A β₀ β τ_f τ_p τs hr
     obtain ⟨Q_l, vis, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := h.2 hr.eraseHidden
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hl
     obtain ⟨w, rfl⟩ := Value.eq_cyclicResLoan_of_eraseHidden hreq.symm
@@ -183,8 +183,8 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α β : Option Lifetime} {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v))
-    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hdisj : Path.Disjoint π_b π_l) :
     π_l.pos < Ω.curFrame.bindings.length := by
   by_contra hout
@@ -200,7 +200,7 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact List.mem_of_getElem? hg
       obtain ⟨Q, γ, ρ_p, ρ_c, w, hborrow, hprefix⟩ :=
         (hclosed (b, root) hm).1 hinner
-      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ γ ρ_p ρ_c w) :=
+      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ Α_c γ ρ_p ρ_c w) :=
         .base hlook hborrow
       have heq := hwf.borrowUnique hb hb' rfl rfl
       have hp : π_b.IsPrefix π_l := by
@@ -216,8 +216,8 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {ts_l ts_b : List BC.Value} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b) :
     π_b.pos < Ω.curFrame.bindings.length := by
   by_contra hout
@@ -232,7 +232,7 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
       obtain ⟨Q, visible, β, f, ts, c, hloan, hprefix⟩ := (hclosed (b, root) hm).2 hinner
-      have hl' : EnvRead Ω ⟨π_b.pos, Q⟩ (.cyclicResLoan visible ℓ β₀ β f ts c) := .base hlook hloan
+      have hl' : EnvRead Ω ⟨π_b.pos, Q⟩ (.cyclicResLoan visible ℓ Α_c β₀ β f ts c) := .base hlook hloan
       have heq := hwf.loanUnique hl hl' rfl rfl
       have hp : π_l.IsPrefix π_b := by
         rw [← heq]
@@ -496,12 +496,12 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | activatedResLoan α p c β f v =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (Value.activatedResLoan α p c β f) he
-      | cyclicResLoan vis ℓ β₀ β f ts v =>
-          have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
-          exact congrArg (Value.cyclicResLoan vis ℓ β₀ β f ts) he
-      | cyclicMutBorrow ℓ β τp τc v =>
-          have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
-          exact congrArg (Value.cyclicMutBorrow ℓ β τp τc) he
+      | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.1 rfl
+          exact congrArg (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts) he
+      | cyclicMutBorrow ℓ Α_c β τp τc v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
+          exact congrArg (Value.cyclicMutBorrow ℓ Α_c β τp τc) he
       | virtualMutLoan α₀ α v τf τs =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (fun w => Value.virtualMutLoan α₀ α w τf τs) he

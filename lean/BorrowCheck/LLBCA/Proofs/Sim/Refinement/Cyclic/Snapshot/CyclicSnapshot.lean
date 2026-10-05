@@ -28,8 +28,8 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
   | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p (v.cyclicSnapshot bases hidden)
   | .deadMutBorrow α τ_p τ_c v =>
       .deadMutBorrow α τ_p τ_c (Value.cyclicSnapshotOpt bases hidden v)
-  | .cyclicMutBorrow ℓ α τ_p τ_c v =>
-      .cyclicMutBorrow ℓ α τ_p τ_c (v.cyclicSnapshot bases true)
+  | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v =>
+      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshot bases true)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden) τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden)
@@ -40,8 +40,8 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
   | .adt T n cons αs τs vs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
         (Values.cyclicSnapshot bases hidden vs)
-  | .cyclicMutLoan vis ℓ α _ τs =>
-      .cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))
+  | .cyclicMutLoan vis ℓ Α_c α _ τs =>
+      .cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (c.cyclicSnapshot bases hidden) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f =>
@@ -54,10 +54,10 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
       .activatedResBorrow α
         (if hidden && β.isSome then w.toBC.borrowCurrent.getD p else p)
         β f w
-  | .cyclicResLoan vis ℓ β₀ β f ts c =>
-      .cyclicResLoan vis ℓ β₀ β f ts (c.cyclicSnapshot bases true)
-  | .cyclicResBorrow ℓ β₀ β f p ts =>
-      .cyclicResBorrow ℓ β₀ β f p (if hidden then List.replicate ts.length p else ts)
+  | .cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
+      .cyclicResLoan vis ℓ Α_c β₀ β f ts (c.cyclicSnapshot bases true)
+  | .cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+      .cyclicResBorrow ℓ Α_c β₀ β f p (if hidden then List.replicate ts.length p else ts)
 termination_by v => sizeOf v
 
 def Values.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) :
@@ -77,14 +77,14 @@ end
     No target typing, target invariant, or assumed refinement step occurs here. -/
 structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (bases : LoanId → BC.Value) (v : Value) : Prop where
-  cml : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+  cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
   ready : ∀ {P : PathElems} {α : Option Lifetime} {β : Lifetime}
     {p f : BC.Value} {c : Value},
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ bases v)
-    (fun _ => ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+    (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f) :=
   ⟨Value.SnapshotBounds.cml⟩
 
@@ -94,8 +94,8 @@ theorem Value.SnapshotBounds.subread
     (h : v.SnapshotBounds D Δ Γ bases) (hr : Read v P c) :
     c.SnapshotBounds D Δ Γ bases := by
   constructor
-  · intro Q vis ℓ α τ_f τs hc
-    exact h _ _ _ _ _ _ (hr.append hc)
+  · intro Q vis ℓ Α_c α τ_f τs hc
+    exact h _ _ _ _ _ _ _ (hr.append hc)
   · intro Q α β p f d hc
     exact h.ready (hr.append hc)
 
@@ -203,10 +203,10 @@ theorem Value.cyclicSnapshot_ordinaryBases
     {bases : LoanId → BC.Value} {v : Value}
     (hidden : Bool) (hb : v.SnapshotBounds D Δ Γ bases) :
     CyclicRepr.OrdinaryBases D Δ Γ v (v.cyclicSnapshot bases hidden) := by
-  intro P vis ℓ α τ_f τs hr
+  intro P vis ℓ Α_c α τ_f τs hr
   obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden
   rw [Value.cyclicSnapshot] at hout
-  exact ⟨bases ℓ, hout, (hb _ _ _ _ _ _ hr).2⟩
+  exact ⟨bases ℓ, hout, (hb _ _ _ _ _ _ _ hr).2⟩
 
 /-- Recover representation from source bounds and the constructed local
     target WF. Whole-binding checks and same-target cyclic pairs remain separate. -/
@@ -304,10 +304,10 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
                      lemmas, and a lemma that typing at Α against a loan-free field type justifies
                      every visible loan it eliminates. -/
                   sorry
-  | cyclicResLoan vis ℓ β₀ β f ts c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
-  | cyclicResBorrow ℓ β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
       cases hidden with
       | false =>
           refine ⟨rfl, .refl rfl, .inl rfl, ?_⟩
@@ -342,8 +342,9 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
   | mutBorrow ℓ α₀ α τ c =>
       exact ⟨rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hw.2.2.1
         (hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
-  | cyclicMutBorrow ℓ α τ_p τ_c c =>
-      exact ⟨rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
+      exact ⟨rfl, rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1
+        hw.2.2.2.1
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨rfl, rfl, rfl, rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.1 hw.1
@@ -378,10 +379,10 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
       | some c =>
           exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hw.2.2.1
             (hb.subread (Read.bot rfl rfl (.base rfl rfl)))⟩
-  | cyclicMutLoan vis ℓ α τ_f τs =>
-      obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ α τ_f τs (.base rfl rfl)
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
       have hs := hbase.toShared hD hwBase
-      exact ⟨rfl, rfl, rfl, hs,
+      exact ⟨rfl, rfl, rfl, rfl, hs,
         (cyclic_future_uniform hD hv.2.2.1 hwBase hs hv.2.1).1⟩
   | tuple cs =>
       have hall : ∀ i (hi : i < cs.length),

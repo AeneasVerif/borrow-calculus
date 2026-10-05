@@ -293,6 +293,27 @@ theorem LftSet.filterLe_image {Γ Γ' : LftCtx} {f : Option Lifetime → Option 
       Finset.mem_image_of_mem _ hδ, hf hγδ⟩)
   · exact Or.inr (LftDead.iff_not_liveNonempty.mpr hv)
 
+/-! ### `valid_Γ(Α)` -/
+
+theorem LftSet.mem_validIn {Γ : LftCtx} {Α : LftSet} {β : Option Lifetime} :
+    β ∈ LftSet.validIn Γ Α ↔ β ∈ Α ∧ LftLiveOpt Γ β := by
+  unfold LftSet.validIn
+  exact Finset.mem_filter
+
+theorem LftSet.validIn_subset {Γ : LftCtx} {Α : LftSet} : LftSet.validIn Γ Α ⊆ Α :=
+  fun _ h => (LftSet.mem_validIn.mp h).1
+
+/-- Every member of `valid_Γ(Α)` is valid in `Γ`. -/
+theorem LftSet.liveOpt_of_mem_validIn {Γ : LftCtx} {Α : LftSet} {β : Option Lifetime}
+    (h : β ∈ LftSet.validIn Γ Α) : LftLiveOpt Γ β :=
+  (LftSet.mem_validIn.mp h).2
+
+/-- A set whose members are all valid is its own valid part. -/
+theorem LftSet.validIn_eq_self {Γ : LftCtx} {Α : LftSet}
+    (h : ∀ γ ∈ Α, LftLiveOpt Γ γ) : LftSet.validIn Γ Α = Α := by
+  unfold LftSet.validIn
+  exact Finset.filter_true_of_mem h
+
 end BorrowCheck.BC
 
 end

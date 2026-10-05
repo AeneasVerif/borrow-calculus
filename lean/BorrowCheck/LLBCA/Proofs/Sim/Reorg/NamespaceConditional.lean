@@ -104,6 +104,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      cyclicSetJustified := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
+        fun hr => by simpa [Value.loans] using noLoans hr⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -123,17 +125,17 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       simpa [Value.loans] using noLoans hr
     · intro π ℓ a₀ a p c hr
       simpa [Value.loans] using noLoans hr
-    · intro π vis ℓ a f fs hr
+    · intro π vis ℓ A a f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ b p c v hr
+    · intro π ℓ A b p c v hr
       simpa [Value.loans] using noLoans hr
     · intro π res vis ℓ a₀ b₀ b a p f fs c hr
       simpa [Value.loans] using noLoans hr
     · intro π res ℓ a₀ a b₀ b p f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π vis ℓ b₀ b f fs c hr
+    · intro π vis ℓ A b₀ b f fs c hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ b₀ b f p fs hr
+    · intro π ℓ A b₀ b f p fs hr
       simpa [Value.loans] using noLoans hr
     · intro π π' ℓ v v' hr hr' hi hi'
       rcases conditionalFixture_read hr with rfl | rfl | rfl | rfl

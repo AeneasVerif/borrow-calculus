@@ -143,7 +143,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => simpa only [Value.toBC] using hc'
       | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some α) rfl hc'
   | cyclicMutLoan hv hm hs =>
-      rename_i Γ v τ vis ℓ α β base view ts
+      rename_i Γ v τ vis ℓ A α β base view ts
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
@@ -296,7 +296,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl (compat_view hcp).symm (hcf.trans hbase) htarget
-  | @cyclicResLoan Γ v vc τ base view ts vis ℓ β₀ β β' hv hl hm hs =>
+  | @cyclicResLoan Γ v vc τ base view ts vis ℓ A β₀ β β' hv hl hm hs =>
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.2.1 hw.2.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans

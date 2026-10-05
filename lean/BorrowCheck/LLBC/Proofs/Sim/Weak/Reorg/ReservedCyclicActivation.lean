@@ -11,27 +11,27 @@ theorem Env.activateCyclic_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
-    {current cut : Value}
+    {Α_c : BC.LftSet} {current cut : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hcut : Write current P
       (if res_b then
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) cut)
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) cut)
     (hwrite : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-      else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Ω') :
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hwLoan := hs.read hloan
   have hwBorrow := hwLoan.1.read hborrow
   have hcutImage :
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).toBC =
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b).toBC =
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
     cases res_b with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
@@ -40,8 +40,8 @@ theorem Env.activateCyclic_weak
   have hnewBorrow :
       (if res_b then
         Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).WeakWellFormed D Δ := by
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b).WeakWellFormed D Δ := by
     cases res_b with
     | false => exact ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.1, hwBorrow.2.2.2⟩
     | true =>
@@ -50,12 +50,12 @@ theorem Env.activateCyclic_weak
         · exact .refl (by simp [Value.toBC])
   have hwCut := hcut.weakWellFormed hs.declsWf hs.tyVarsWf hwLoan.1 hnewBorrow hborrow
     (.refl hcutImage.symm)
-  have hnewLoan : (Value.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WeakWellFormed D Δ :=
+  have hnewLoan : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WeakWellFormed D Δ :=
     Value.activationCyclicResLoan_weakWellFormed hwCut hwLoan.2.2.2.2
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-      else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).toBC =
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).toBC =
       (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
     cases res with
     | false =>
@@ -64,8 +64,8 @@ theorem Env.activateCyclic_weak
         | true => simp [Value.toBC]
     | true => simp [Value.toBC, hto]
   have hwRoot : (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-        (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-      else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WeakWellFormed D Δ := by
+        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WeakWellFormed D Δ := by
     cases res with
     | false => exact hnewLoan
     | true =>
@@ -74,7 +74,7 @@ theorem Env.activateCyclic_weak
         · cases vis with
           | true => exact .refl (by simp)
           | false =>
-              change BC.Compat D (Value.activationCyclicResLoan false ℓ β₀ β_l f_l ts_l cut).toBC
+              change BC.Compat D (Value.activationCyclicResLoan false ℓ Α_c β₀ β_l f_l ts_l cut).toBC
                 (.mutLoan β_l (latestFuture f_l ts_l))
               simp only [Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
               exact (BC.Compat.mutLoan rfl (.refl rfl)).symm
@@ -124,7 +124,7 @@ theorem Env.activateCyclic_weak
       have hafter := Value.activationEndpoint_mutLoan he'
       subst after
       exact ⟨ρ_l, vis₀, a₀, a, f, ts, hl', hc⟩
-  · intro π vis₀ k a f ts hr
+  · intro π vis₀ k A a f ts hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
         (by simp [Value.activationEndpoint]) with he | he | ⟨ρ, u, hu, he⟩
     · cases he
@@ -137,7 +137,7 @@ theorem Env.activateCyclic_weak
           (by intro he; cases he) (by intro he; cases he)
       obtain ⟨body', rfl, hc'⟩ := Value.activationEndpoint_cyclicMutBorrow he'
       exact ⟨ρ_b, b, p, c, body', hbr', by simpa only [CompatType, hc'] using hc⟩
-  · intro π k b p c body hr
+  · intro π k A b p c body hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
         (by simp [Value.activationEndpoint]) with he | he | ⟨ρ, u, hu, he⟩
     · cases he

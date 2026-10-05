@@ -183,7 +183,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst w
       obtain ⟨hnew, hcomp⟩ := repr_futures hD hc ht hw
       refine ⟨hnew, ?_⟩
-      rename_i vis ℓ α tf tf' ts ts'
+      rename_i vis ℓ _ _ α tf tf' ts ts'
       cases vis with
       | false => simpa only [Value.toBC] using hcomp
       | true => simpa only [Value.toBC] using repr_loan_compat (α := α) (β := α) hcomp
@@ -275,7 +275,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.1
       obtain ⟨hfuture, hcomp⟩ := repr_futures hD hf hs hw.2
       refine ⟨⟨hcurrent, hfuture⟩, ?_⟩
-      rename_i v_c v'_c vis ℓ β₀ β τ_f τ'_f τs τs'
+      rename_i v_c v'_c vis ℓ _ _ β₀ β τ_f τ'_f τs τs'
       cases vis with
       | false => simpa only [Value.toBC] using hcomp
       | true =>

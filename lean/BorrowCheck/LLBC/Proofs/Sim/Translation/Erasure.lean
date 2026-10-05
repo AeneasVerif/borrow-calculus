@@ -22,9 +22,9 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
       | .deadMutBorrow α τ_p τ_c none =>
           ∃ τ, w = .bot τ ∧ BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ
       | .deadMutBorrow _ _ _ (some v₀) => ToLLBC D Δ v₀ w
-      | .cyclicMutLoan _ ℓ _ τ_f _ =>
+      | .cyclicMutLoan _ ℓ _ _ τ_f _ =>
           ∃ τ, w = .cyclicMutLoan ℓ τ ∧ BC.Compat D (τ_f.subst Δ.layoutSubst) τ
-      | .cyclicMutBorrow ℓ α τ_p τ_c v_c =>
+      | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c =>
           ∃ τ w_c, w = .cyclicMutBorrow ℓ τ w_c ∧
             BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ ∧
             ToLLBC D Δ v_c w_c
@@ -39,12 +39,12 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           ∃ τ, w = .resBorrow ℓ τ ∧ BC.Compat D (τ_p.subst Δ.layoutSubst) τ
       | .activatedResBorrow _ _ _ _ v₀ | .activatedResLoan _ _ _ _ _ v₀ =>
           ToLLBC D Δ v₀ w
-      | .cyclicResBorrow ℓ _ _ _ τ_p _ =>
+      | .cyclicResBorrow ℓ _ _ _ _ τ_p _ =>
           ∃ τ, w = .cyclicResBorrow ℓ τ ∧ BC.Compat D (τ_p.subst Δ.layoutSubst) τ
       | .resLoan _ ℓ _ _ _ v_c _ _ _ τ_f _ =>
           ∃ τ w_c, w = .resLoan ℓ w_c τ ∧ ToLLBC D Δ v_c w_c ∧
             BC.Compat D (τ_f.subst Δ.layoutSubst) τ
-      | .cyclicResLoan _ ℓ _ _ τ_f _ v_c =>
+      | .cyclicResLoan _ ℓ _ _ _ τ_f _ v_c =>
           ∃ τ w_c, w = .cyclicResLoan ℓ τ w_c ∧ ToLLBC D Δ v_c w_c ∧
             BC.Compat D (τ_f.subst Δ.layoutSubst) τ
       | .box v₀ => ∃ id_box w₀, w = .box id_box w₀ ∧ ToLLBC D Δ v₀ w₀
@@ -103,10 +103,10 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
         cases ov with
         | none => rintro ⟨τ, hw, hc⟩; exact .deadMutBorrowNone rfl hc hw
         | some v => intro h; exact .deadMutBorrowSome rfl h
-    | cyclicMutLoan vis ℓ α τ_f τs =>
+    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         rintro ⟨τ, hw, hc⟩
         exact .cyclicMutLoan rfl hc hw
-    | cyclicMutBorrow ℓ α τ_p τ_c v =>
+    | cyclicMutBorrow ℓ Α_c α τ_p τ_c v =>
         rintro ⟨τ, w_c, hw, hc, h⟩
         exact .cyclicMutBorrow rfl hc h hw
     | virtualMutLoan α₀ α v τ τs => intro h; exact .virtualMutLoan rfl h
@@ -121,12 +121,12 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
         rintro ⟨τ, hw, hc⟩; exact .resBorrow rfl hc hw
     | activatedResBorrow α τ_p β τ_f v => intro h; exact .activatedResBorrow rfl h
-    | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+    | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
         rintro ⟨τ, hw, hc⟩; exact .cyclicResBorrow rfl hc hw
     | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
         rintro ⟨τ, w_c, hw, h, hc⟩; exact .resLoan rfl h hc hw
     | activatedResLoan α τ_p τ_c β τ_f v => intro h; exact .activatedResLoan rfl h
-    | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+    | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
         rintro ⟨τ, w_c, hw, h, hc⟩; exact .cyclicResLoan rfl h hc hw
     | adt T n cons αs τs vs =>
         rintro ⟨τs', ws, hw, ht, hs⟩
@@ -593,9 +593,9 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .deadMutBorrowSome rfl h⟩
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨.cyclicMutLoan ℓ (τ_f.subst Δ.layoutSubst), .cyclicMutLoan rfl (.refl rfl) rfl⟩
-  | cyclicMutBorrow ℓ α τ_p τ_c v =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨.cyclicMutBorrow ℓ ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) w,
         .cyclicMutBorrow rfl (.refl rfl) h rfl⟩
@@ -626,7 +626,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
   | activatedResBorrow α τ_p β τ_f v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .activatedResBorrow rfl h⟩
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
       exact ⟨.cyclicResBorrow ℓ (τ_p.subst Δ.layoutSubst),
         .cyclicResBorrow rfl (.refl rfl) rfl⟩
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
@@ -635,7 +635,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
   | activatedResLoan α τ_p τ_c β τ_f v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
       exact ⟨w, .activatedResLoan rfl h⟩
-  | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v_c
       exact ⟨.cyclicResLoan ℓ (τ_f.subst Δ.layoutSubst) w,
         .cyclicResLoan rfl h (.refl rfl) rfl⟩

@@ -184,8 +184,8 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     (loanKind v = 3 ∧
       ℓ ∉ Ω.loanSet) := by
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
-    ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
+    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, A, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+    ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, A, β₀, β, f, ts, vc, rfl⟩
   · obtain ⟨π₀, vis₀, β₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.mutLoan_origin hr
     exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
   · obtain ⟨π₀, vis₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.cyclicLoan_origin hr
@@ -225,35 +225,35 @@ theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx
       have htargetBranches : PathElems.branches π.projs = PathElems.branches π'.projs :=
         hbranches.symm.trans hbranches'
       rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
-        ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
+        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, A, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+        ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, A, β₀, β, f, ts, vc, rfl⟩
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', A', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · exact EnvRead.mutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
         · cases hsame
         · cases hsame
         · cases hsame
         · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', A', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
         · cases hsame
         · cases hsame
         · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', A', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · cases hsame
         · exact hshared hr hr'
         · cases hsame
         · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
-          ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', A', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
+          ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · cases hsame
         · cases hsame
@@ -262,8 +262,8 @@ theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx
             hr hr' rfl rfl (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
         · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
-          ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', A', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
+          ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · cases hsame
         · cases hsame
@@ -276,13 +276,13 @@ theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx
       ⟨π₀', v₀', h₀', hid₀', hkind', hpos', hbranches'⟩ | ⟨hkind', hf'⟩
     · exact (hf (loan_read_loanSet h₀' hid₀')).elim
     · rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
-        ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
+        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, A, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+        ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, A, β₀, β, f, ts, vc, rfl⟩
       · cases hkind
       · cases hkind
       · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', A', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨res', γ₀, γ, p', vc', vis', δ₀, δ, f', ss, rfl⟩ | ⟨vis', A', γ₀, γ, f', ss, vc', rfl⟩
         · cases hkind'
         · cases hkind'
         · exact hshared hr hr'

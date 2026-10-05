@@ -39,14 +39,14 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
     (happend : ∀ (π : Path) (e : PathElem), f (π ++ [e]) = f π ++ [e])
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
-    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
-      EnvRead Ω' (f π) (.cyclicMutBorrow ℓ β τ_p τ_c v))
-    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
+      EnvRead Ω' (f π) (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τs v) →
-      EnvRead Ω' (f π) (.cyclicResLoan vis ℓ β₀ β τ_f τs v))
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
+      EnvRead Ω' (f π) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω' (f π) v P k v' (f π') := by
@@ -107,13 +107,118 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
       apply PlaceEval.fieldAdt hv hg hP
       simpa only [happend] using ih
 
+/-- The `cyclicSetJustified` field of `Env.WellFormed`, as a standalone
+    predicate. -/
+def Env.CyclicSetJustified (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  (∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {g : Lifetime},
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+      some g ∈ Α_c → BC.LftLive Γ g →
+      ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
+        BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_l) ∧
+  (∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+      {β_b : Option Lifetime} {τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+      {g : Lifetime},
+      EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b) →
+      some g ∈ Α_c → BC.LftLive Γ g →
+      ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
+        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
+        BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_b)
+
+theorem Env.WellFormed.cyclicSetJustified' {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead) :
+    Env.CyclicSetJustified Γ Ω :=
+  h.cyclicSetJustified
+
+theorem Env.WellFormedAndLive.cyclicSetJustified' {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    (h : Env.WellFormedAndLive D Δ Γ Ω allowDead) : Env.CyclicSetJustified Γ Ω :=
+  h.cyclicSetJustified
+
+/-- Relocating the environment along a path map that carries the jump targets
+    of place evaluation and reflects the cycle anchors transports
+    `Env.CyclicSetJustified`. -/
+theorem Env.CyclicSetJustified.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
+    (happend : ∀ (π : Path) (e : PathElem), f (π ++ [e]) = f π ++ [e])
+    (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
+      EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {v : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
+      EnvRead Ω' (f π) (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
+      EnvRead Ω' (f π) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
+    (hcml : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+      ∃ π₀, f π₀ = π ∧ EnvRead Ω π₀ (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
+    (hcrb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+      {β : Option Lifetime} {τ_f τ_p : BC.Value} {τs : List BC.Value},
+      EnvRead Ω' π (.cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs) →
+      ∃ π₀, f π₀ = π ∧ EnvRead Ω π₀ (.cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs))
+    (h : Env.CyclicSetJustified Γ Ω) : Env.CyclicSetJustified Γ Ω' := by
+  constructor
+  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+    obtain ⟨π₀, rfl, hr₀⟩ := hcml hr
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr₀ hg hlive
+    refine ⟨f π', ℓ', g', v', P, w, hloan hl, hle, hlive', ?_⟩
+    rw [← happend]
+    exact hp.mapEnv f happend hloan hcyclic hreserved
+  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+    obtain ⟨π₀, rfl, hr₀⟩ := hcrb hr
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr₀ hg hlive
+    refine ⟨f π', ℓ', g', v', P, w, hloan hl, hle, hlive', ?_⟩
+    rw [← happend]
+    exact hp.mapEnv f happend hloan hcyclic hreserved
+
+/-- Environments with the same reads share `Env.CyclicSetJustified`. -/
+theorem Env.CyclicSetJustified.of_reads {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hfwd : ∀ {π : Path} {v : Value}, EnvRead Ω π v → EnvRead Ω' π v)
+    (hback : ∀ {π : Path} {v : Value}, EnvRead Ω' π v → EnvRead Ω π v)
+    (h : Env.CyclicSetJustified Γ Ω) : Env.CyclicSetJustified Γ Ω' :=
+  h.mapEnv id (fun _ _ => rfl) hfwd hfwd hfwd
+    (fun hr => ⟨_, rfl, hback hr⟩) (fun hr => ⟨_, rfl, hback hr⟩)
+
+/-- Weakening the lifetime context preserves `Env.CyclicSetJustified`: a member
+    live in the weaker context was live before, and its anchor stays live since
+    it outlives a live lifetime. -/
+theorem Env.CyclicSetJustified.ctxLe {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (h : Env.CyclicSetJustified Γ Ω) :
+    Env.CyclicSetJustified Γ' Ω := by
+  have hback : ∀ {g : Lifetime}, BC.LftLive Γ' g → BC.LftLive Γ g := by
+    intro g hg
+    by_contra hn
+    cases hΓΓ'.lftDead (BC.LftDead.mem hn) with
+    | mem hnot => exact hnot hg
+  have hfin : ∀ {g g' : Lifetime}, BC.LftLive Γ' g → BC.LftLe Γ (some g) (some g') →
+      BC.LftLe Γ' (some g) (some g') ∧ BC.LftLive Γ' g' := by
+    intro g g' hg hle
+    refine ⟨hΓΓ'.lftLe hle, ?_⟩
+    by_contra hn
+    cases (BC.LftDead.mem hn).leDead (hΓΓ'.lftLe hle) with
+    | mem hnot => exact hnot hg
+  constructor
+  · intro π_l vis ℓ Α_c α τ_f τs g hr hg hlive
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, -, hp⟩ := h.1 hr hg (hback hlive)
+    obtain ⟨hle', hlive'⟩ := hfin hlive hle
+    exact ⟨π', ℓ', g', v', P, w, hl, hle', hlive', hp.mono hΓΓ'⟩
+  · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b g hr hg hlive
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, -, hp⟩ := h.2 hr hg (hback hlive)
+    obtain ⟨hle', hlive'⟩ := hfin hlive hle
+    exact ⟨π', ℓ', g', v', P, w, hl, hle', hlive', hp.mono hΓΓ'⟩
+
 private theorem Env.closedCycles_iff {Ω : Env} :
     Env.ClosedCycles Ω ↔
       ∀ {i : Nat} {v : Value}, Ω.lookup i = some v → v.ClosedCycles := by
   constructor
   · intro h i v hlook
     constructor
-    · intro Q vis ℓ α f ts hr
+    · intro Q vis ℓ Α_c α f ts hr
       obtain ⟨π_b, β, p, c, inner, hb, hpos, hpre⟩ :=
         h.1 (EnvRead.base (π := ⟨i, Q⟩) hlook hr)
       obtain ⟨pos, P⟩ := π_b
@@ -124,7 +229,7 @@ private theorem Env.closedCycles_iff {Ω : Env} :
           have he : _ = v := Option.some.inj (hlook'.symm.trans hlook)
           subst he
           exact ⟨P, β, p, c, inner, hr', hpre⟩
-    · intro Q ℓ β₀ β f p ts hr
+    · intro Q ℓ Α_c β₀ β f p ts hr
       obtain ⟨π_l, vis, β_l, f_l, ts_l, inner, hl, hpos, hpre⟩ :=
         h.2 (EnvRead.base (π := ⟨i, Q⟩) hlook hr)
       obtain ⟨pos, P⟩ := π_l
@@ -137,12 +242,12 @@ private theorem Env.closedCycles_iff {Ω : Env} :
           exact ⟨P, vis, β_l, f_l, ts_l, inner, hr', hpre⟩
   · intro h
     constructor
-    · intro π vis ℓ α f ts hr
+    · intro π vis ℓ Α_c α f ts hr
       cases hr with
       | base hl hi =>
           obtain ⟨P, β, p, c, inner, hb, hpre⟩ := (h hl).1 hi
           exact ⟨⟨π.pos, P⟩, β, p, c, inner, .base hl hb, rfl, hpre⟩
-    · intro π ℓ β₀ β f p ts hr
+    · intro π ℓ Α_c β₀ β f p ts hr
       cases hr with
       | base hl hi =>
           obtain ⟨P, vis, β_l, f_l, ts_l, inner, hlo, hpre⟩ := (h hl).2 hi

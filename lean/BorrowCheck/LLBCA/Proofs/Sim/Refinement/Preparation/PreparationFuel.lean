@@ -12,10 +12,11 @@ namespace BorrowCheck.LLBCA
     starts a fresh finite observation. This is data, not the size of a proof. -/
 def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
   match v with
-  | .cyclicMutLoan _ ℓ _ _ _ =>
+  | .cyclicMutLoan _ ℓ _ _ _ _ =>
       ∃ next : Fin fuel,
-        ∀ {π : Path} {β : Option Lifetime} {promise current : BC.Value} {child : Value},
-          EnvRead Ω π (.cyclicMutBorrow ℓ β promise current child) →
+        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise current : BC.Value}
+          {child : Value},
+          EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
   | .resLoan _ _ _ _ _ child _ _ _ _ _
@@ -96,7 +97,7 @@ theorem PlaceEval.preparationFuel
       refine ⟨fuel + 1, ?_⟩
       rw [Value.PreparationFuel]
       refine ⟨⟨fuel, Nat.lt_succ_self fuel⟩, ?_⟩
-      intro π' β promise current child hborrow'
+      intro π' A β promise current child hborrow'
       have hpath := hwf.borrowUnique hborrow hborrow' rfl rfl
       cases hpath
       cases hborrow.det hborrow'

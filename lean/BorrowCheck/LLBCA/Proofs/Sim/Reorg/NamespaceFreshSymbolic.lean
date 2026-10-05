@@ -157,6 +157,10 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv id (fun _ _ => rfl)
+      (fun hr => forward (by simp) hr) (fun hr => forward (by simp) hr)
+      (fun hr => forward (by simp) hr) (fun hr => ⟨_, rfl, back (by simp) hr⟩)
+      (fun hr => ⟨_, rfl, back (by simp) hr⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -175,10 +179,10 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ α₀ α p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hwf.mbToMl (back (by simp) hr)
     exact ⟨π', vis, β₀, β, f, fs, forward (by simp) hr', hrel⟩
-  · intro π vis ℓ α f fs hr
+  · intro π vis ℓ Α_c α f fs hr
     obtain ⟨π', β, p, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) hr)
     exact ⟨π', β, p, c, v, forward (by simp) hr', hty⟩
-  · intro π ℓ β p c v hr
+  · intro π ℓ Α_c β p c v hr
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hwf.cmbToCml (back (by simp) hr)
     exact ⟨π', vis, α, f, fs, forward (by simp) hr', hty⟩
   · intro π res vis ℓ α₀ β₀ β α p f fs v hr
@@ -189,11 +193,11 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ :=
       hwf.rbToRl (back (by simp) hr)
     exact ⟨π', res', vis, α', β', p', f', fs', v, forward (by simp) hr', hp, hf⟩
-  · intro π vis ℓ β₀ β f fs v hr
+  · intro π vis ℓ Α_c β₀ β f fs v hr
     obtain ⟨π', β', f', p, fs', hr', hty, hf⟩ :=
       hwf.crlToCrb (back (by simp) hr)
     exact ⟨π', β', f', p, fs', forward (by simp) hr', hty, hf⟩
-  · intro π ℓ β₀ β f p fs hr
+  · intro π ℓ Α_c β₀ β f p fs hr
     obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ :=
       hwf.crbToCrl (back (by simp) hr)
     exact ⟨π', vis, β', f', fs', v, forward (by simp) hr', hty, hf⟩
@@ -544,8 +548,8 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hr : EnvRead (Ω.update i out) π r) (hid : r.loanId = some ℓ) :
       ∃ r₀, EnvRead Ω π r₀ ∧ r₀.loanId = some ℓ := by
     rcases Value.loanId_eq_some_iff.mp hid with ⟨vis, a₀, a, f, fs, rfl⟩ |
-      ⟨vis, a, f, fs, rfl⟩ | ⟨vis, a, c, rfl⟩ |
-      ⟨res, a₀, a, p, c, vis, b₀, b, f, fs, rfl⟩ | ⟨vis, b₀, b, f, fs, c, rfl⟩
+      ⟨vis, A, a, f, fs, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+      ⟨res, a₀, a, p, c, vis, b₀, b, f, fs, rfl⟩ | ⟨vis, A, b₀, b, f, fs, c, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
@@ -556,8 +560,8 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hr : EnvRead (Ω.update i out) π r) (hid : r.mutBorrowId = some ℓ) :
       ∃ r₀, EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p, c, rfl⟩ |
-      ⟨b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
-      ⟨b₀, b, f, p, ts, rfl⟩
+      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
+      ⟨A, b₀, b, f, p, ts, rfl⟩
     · obtain ⟨c₀, hr₀⟩ := backMb hr
       exact ⟨_, hr₀, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
@@ -597,6 +601,11 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv id (fun _ _ => rfl)
+      (fun hr => forward (by simp) (by simp) hr) (fun hr => forward (by simp) (by simp) hr)
+      (fun hr => forward (by simp) (by simp) hr)
+      (fun hr => ⟨_, rfl, back (by simp) (by simp) hr⟩)
+      (fun hr => ⟨_, rfl, back (by simp) (by simp) hr⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -612,10 +621,10 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨c₀, hr₀⟩ := backMb hr
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     exact ⟨π', vis, b₀, b, f, fs, forward (by simp) (by simp) hr', hrel⟩
-  · intro π vis ℓ a f fs hr
+  · intro π vis ℓ Α_c a f fs hr
     obtain ⟨π', b, p, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) (by simp) hr)
     exact ⟨π', b, p, c, v, forward (by simp) (by simp) hr', hty⟩
-  · intro π ℓ b p c v hr
+  · intro π ℓ Α_c b p c v hr
     obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCml (back (by simp) (by simp) hr)
     exact ⟨π', vis, a, f, fs, forward (by simp) (by simp) hr', hty⟩
   · intro π res vis ℓ a₀ b₀ b a p f fs c hr
@@ -627,11 +636,11 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hwf.rbToRl (back (by simp) (by simp) hr)
     obtain ⟨c', hr''⟩ := forwardRl hr'
     exact ⟨π', res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
-  · intro π vis ℓ b₀ b f fs c hr
+  · intro π vis ℓ Α_c b₀ b f fs c hr
     obtain ⟨π', b', f', p, fs', hr', hty, hf⟩ :=
       hwf.crlToCrb (back (by simp) (by simp) hr)
     exact ⟨π', b', f', p, fs', forward (by simp) (by simp) hr', hty, hf⟩
-  · intro π ℓ b₀ b f p fs hr
+  · intro π ℓ Α_c b₀ b f p fs hr
     obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ :=
       hwf.crbToCrl (back (by simp) (by simp) hr)
     exact ⟨π', vis, b', f', fs', c, forward (by simp) (by simp) hr', hty, hf⟩
@@ -994,9 +1003,9 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact (hidden_absurd_empty hc hnc hr hwf hal
       (Or.inl ⟨ℓ, a₀, a, f, fs, he, ht.symm⟩)).elim
   case cyclicMutLoanHidden =>
-    intro ℓ a f fs he ht
+    intro ℓ A a f fs he ht
     exact (hidden_absurd_empty hc hnc hr hwf hal
-      (Or.inr (Or.inl ⟨ℓ, a, f, fs, he, ht.symm⟩))).elim
+      (Or.inr (Or.inl ⟨ℓ, A, a, f, fs, he, ht.symm⟩))).elim
   case shrLoanHidden =>
     intro ℓ a inner τ_inner he hinner ht
     subst ht
@@ -1009,9 +1018,9 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
     exact (hres.not_plain hwf hal trivial).elim
   case cyclicResLoanHidden =>
-    intro ℓ b₀ b f fs inner he ht
+    intro ℓ Α_c b₀ b f fs inner he ht
     subst he
-    have hres : (Value.cyclicResLoan false ℓ b₀ b f fs inner).ReservedImage (.lit τ) :=
+    have hres : (Value.cyclicResLoan false ℓ Α_c b₀ b f fs inner).ReservedImage (.lit τ) :=
       ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
     exact (hres.not_plain hwf hal trivial).elim
   case var | tuple | mutLoanVisible | mutBorrow | deadMutBorrow | cyclicMutLoanVisible
@@ -1191,6 +1200,8 @@ private theorem namespaceRegression_invariant :
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      cyclicSetJustified := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
+        fun hr => by simpa [Value.loans] using noLoans hr⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -1203,17 +1214,17 @@ private theorem namespaceRegression_invariant :
       simpa [Value.loans] using noLoans hr
     · intro π ℓ a₀ a p c hr
       simpa [Value.loans] using noLoans hr
-    · intro π vis ℓ a f fs hr
+    · intro π vis ℓ Α_c a f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ b p c v hr
+    · intro π ℓ Α_c b p c v hr
       simpa [Value.loans] using noLoans hr
     · intro π res vis ℓ a₀ b₀ b a p f fs c hr
       simpa [Value.loans] using noLoans hr
     · intro π res ℓ a₀ a b₀ b p f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π vis ℓ b₀ b f fs c hr
+    · intro π vis ℓ Α_c b₀ b f fs c hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ b₀ b f p fs hr
+    · intro π ℓ Α_c b₀ b f p fs hr
       simpa [Value.loans] using noLoans hr
     · intro π π' ℓ v v' hr hr' hi hi'
       rcases namespaceRegression_read hr with rfl | rfl | rfl | rfl

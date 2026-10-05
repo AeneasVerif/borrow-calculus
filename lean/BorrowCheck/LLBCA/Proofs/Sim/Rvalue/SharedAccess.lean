@@ -172,7 +172,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | _ => simp only [reduceCtorEq] at *
-  | @cyclicResBorrow Γ₀ source target f f' p c' view ts ℓ b₀ β β' hv ht hb hm hf hc =>
+  | @cyclicResBorrow Γ₀ source target f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -500,7 +500,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cyclicMutLoan _ _ _ vis ℓ α β τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan _ _ _ vis ℓ Α_c α β τ_f τ_view τ_seq hv hmem hshared =>
       /- A cyclic mutable loan stores no value: the value that belongs here is
          the content `v_c` of the matching cyclic mutable borrow, which
          `PlaceProj-CyclicMutableLoan` reaches. `Env.WellFormed.cmlToCmb` types
@@ -516,7 +516,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread
       obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
       have hreadC := hborrow.append
-        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c)
+        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
@@ -634,7 +634,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
            re-established at the jump target by `Env.ZeroReach.jump`. -/
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hloanId :
-            (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
           rfl
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=

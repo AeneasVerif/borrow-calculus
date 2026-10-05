@@ -535,8 +535,8 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hr : EnvRead Ω' ρ r) (hid : r.loanId = some ℓ) :
       ∃ π r₀, ConditionalEnvPath cut π ρ ∧ EnvRead Ω π r₀ ∧ r₀.loanId = some ℓ := by
     rcases Value.loanId_eq_some_iff.mp hid with ⟨vis, a₀, a, f, fs, rfl⟩ |
-      ⟨vis, a, f, fs, rfl⟩ | ⟨vis, a, c, rfl⟩ |
-      ⟨res, a₀, a, p, c, vis, b₀, b, f, fs, rfl⟩ | ⟨vis, b₀, b, f, fs, c, rfl⟩
+      ⟨vis, A, a, f, fs, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+      ⟨res, a₀, a, p, c, vis, b₀, b, f, fs, rfl⟩ | ⟨vis, A, b₀, b, f, fs, c, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
@@ -546,8 +546,8 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hr : EnvRead Ω' ρ r) (hid : r.mutBorrowId = some ℓ) :
       ∃ π r₀, ConditionalEnvPath cut π ρ ∧ EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p, c, rfl⟩ |
-      ⟨b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
-      ⟨b₀, b, f, p, ts, rfl⟩
+      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
+      ⟨A, b₀, b, f, p, ts, rfl⟩
     · obtain ⟨π, c₀, he, hr⟩ := backMb hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
@@ -583,6 +583,7 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cyclicSetJustified := ?_
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -600,12 +601,12 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b₀, b, f, fs, hr'', hrel⟩
-  · intro π vis ℓ a f fs hr
+  · intro π vis ℓ A a f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', b, p, c, v, hr', hty⟩ := hwf.cmlToCmb hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, b, p, c, v, hr'', hty⟩
-  · intro π ℓ b p c v hr
+  · intro π ℓ A b p c v hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCml hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
@@ -620,16 +621,23 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ := hwf.rbToRl hr₀
     obtain ⟨ρ, c', _, hr''⟩ := forwardRl hr'
     exact ⟨ρ, res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
-  · intro π vis ℓ b₀ b f fs c hr
+  · intro π vis ℓ A b₀ b f fs c hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', b', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrb hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, b', f', p, fs', hr'', hty, hf⟩
-  · intro π ℓ b₀ b f p fs hr
+  · intro π ℓ A b₀ b f p fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b', f', fs', c, hr'', hty, hf⟩
+  · /- TODO(proof): transporting `cyclicSetJustified` across the conditional
+       write needs a `PlaceEval` transport lemma for `ConditionalEnvPath`: every
+       evaluation from a shared loan to a cycle anchor in `Ω` must be replayed in
+       `Ω'`, inserting a transparent `PlaceEval.ifThenElse` step at `cut` and
+       following the rewritten (but same-headed) values on the strict ancestors of
+       `cut`. No rule or invariant change is needed. -/
+    sorry
   · intro π π' ℓ v v' hr hr' hi hi'
     obtain ⟨π₀, v₀, hrel₀, hr₀, hi₀⟩ := backLoan hr hi
     obtain ⟨π₁, v₁, hrel₁, hr₁, hi₁⟩ := backLoan hr' hi'

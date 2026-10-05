@@ -20,7 +20,7 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c)) :
+    (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
     CompatType D v_c τ_f := by
   obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
   obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hr
@@ -119,7 +119,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
             | false => simpa only [Value.toBC] using hw
             | true => simpa only [Value.toBC, BC.Value.WellFormed] using hw
           exact ih hchild ((hc.wellFormed_iff h.declsWf).mpr hlatest)
-  | @cyclicResLoan v w inner vis ℓ β₀ β τ_f τ_s Q P hv hp hi ih =>
+  | @cyclicResLoan v w inner vis ℓ Α_c β₀ β τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       have hs := hlocal.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.1
@@ -241,7 +241,7 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead) (hc : Ω.ClosedCycles) :
     Ω.CyclicResPairsUnderVar := by
-  intro π_l π_b vis ℓ β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
   obtain ⟨ρ_l, visible, β, f, ts, current, hloan, hpre⟩ := hc.2 hb
   have hpath := h.loanUnique hl hloan rfl rfl
   subst ρ_l
@@ -318,7 +318,7 @@ theorem Env.CyclicResPairsUnderVar.of_underVar_reads
       ∃ ρ, EnvRead Ω' ρ v ∧ PathElem.var ∈ ρ.projs)
     (hwf : Env.WellFormed D Δ Γ Ω' allowDead') :
     Ω'.CyclicResPairsUnderVar := by
-  intro π_l π_b vis ℓ β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
   constructor
   · intro hm
     obtain ⟨ρ_l, hls, hvl⟩ := hback hl hm
@@ -761,20 +761,20 @@ theorem Env.CyclicResPairsUnderVar.transfer_two_writes
 theorem Env.CyclicResPairsUnderVar.of_origin_status
     {Ω Ω' : Env}
     (h : Ω.CyclicResPairsUnderVar)
-    (hloan : ∀ {π vis ℓ β₀ β f ts current},
-      EnvRead Ω' π (.cyclicResLoan vis ℓ β₀ β f ts current) →
-      ∃ ρ vis₀ β' f₀ ts₀ c₀,
-        EnvRead Ω ρ (.cyclicResLoan vis₀ ℓ β₀ β' f₀ ts₀ c₀) ∧
+    (hloan : ∀ {π vis ℓ Α_c β₀ β f ts current},
+      EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) →
+      ∃ ρ Α₀ vis₀ β' f₀ ts₀ c₀,
+        EnvRead Ω ρ (.cyclicResLoan vis₀ ℓ Α₀ β₀ β' f₀ ts₀ c₀) ∧
         (PathElem.var ∈ ρ.projs ↔ PathElem.var ∈ π.projs))
-    (hborrow : ∀ {π ℓ β₀ β f p ts},
-      EnvRead Ω' π (.cyclicResBorrow ℓ β₀ β f p ts) →
-      ∃ ρ β' f₀ p₀ ts₀,
-        EnvRead Ω ρ (.cyclicResBorrow ℓ β₀ β' f₀ p₀ ts₀) ∧
+    (hborrow : ∀ {π ℓ Α_c β₀ β f p ts},
+      EnvRead Ω' π (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+      ∃ ρ Α₀ β' f₀ p₀ ts₀,
+        EnvRead Ω ρ (.cyclicResBorrow ℓ Α₀ β₀ β' f₀ p₀ ts₀) ∧
         (PathElem.var ∈ ρ.projs ↔ PathElem.var ∈ π.projs)) :
     Ω'.CyclicResPairsUnderVar := by
-  intro π_l π_b vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current hl hb
-  obtain ⟨ρ_l, vis₀, β', f₀, ts₀, c₀, hls, hs_l⟩ := hloan hl
-  obtain ⟨ρ_b, β'', f₁, p₀, ts₁, hbs, hs_b⟩ := hborrow hb
+  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b f_l f_b p ts_l ts_b current hl hb
+  obtain ⟨ρ_l, _, vis₀, β', f₀, ts₀, c₀, hls, hs_l⟩ := hloan hl
+  obtain ⟨ρ_b, _, β'', f₁, p₀, ts₁, hbs, hs_b⟩ := hborrow hb
   exact hs_l.symm.trans ((h hls hbs).trans hs_b)
 
 theorem EnvRead.frozen_of_var_provenance
@@ -795,8 +795,8 @@ theorem Env.CyclicResPairsUnderVar.current_frozen_of_borrow_underVar
     (h : Ω.CyclicResPairsUnderVar)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hvar : PathElem.var ∈ π_b.projs) :
     current.Frozen Γ₀ := by
   have hf := hl.frozen_of_var_provenance hvars ((h hl hb).mpr hvar)

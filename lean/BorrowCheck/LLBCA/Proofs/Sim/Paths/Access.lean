@@ -45,7 +45,7 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     (hclosed : Env.ClosedCycles Ω) (hnc : PathElem.cycle ∉ π.projs)
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs)) : False := by
+    (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) : False := by
   obtain ⟨π_b, β, τ_p, τ_c, v_c, _, hpos, hprefix⟩ := hclosed.1 hread
   exact hnc (hprefix.subset (by simp))
 
@@ -62,7 +62,7 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) : False := by
   rcases h with hhid | hcyc
   · exact hhid.absurd hwf hal
-  · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
+  · obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, -⟩ := hcyc
     exact hclosed.cyclicMutLoan_absurd hnc hread
 
 /-- The *three* hidden-loan alternatives of the `ToBC` inversions, refuted
@@ -177,7 +177,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             (by
@@ -219,7 +219,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hPi
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · exact (hdead.not_live hal.2.1).elim

@@ -172,7 +172,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hview⟩
-  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ α β
+  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ Α_c α β
       τ_p τ_bc τ_f τ_seq P capa
       hv hborrow hinner ih =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
@@ -293,6 +293,15 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     rbToRl := h.rbToRl hwf
     crlToCrb := h.crlToCrb hwf
     crbToCrl := h.crbToCrl hwf
+    -- TODO(proof): transport `Env.CyclicSetJustified` along the root
+    -- end-transform. Anchors map back to the source with the same `Α_c`
+    -- (`cyclicMutLoanOrigin`, `reservedRecordsRel.cyclicResBorrow_origin`) and
+    -- the live justifying shared loans survive (`sharedLoanTarget`), but
+    -- `PlaceEval.retargetEndEnv` only replays the evaluation from the *source*
+    -- loan content and does not pin its end path to the transformed anchor.
+    -- A strengthened retargeting lemma (transformed start value, end path
+    -- related by `pos`/`branches`) is missing. No rule or invariant change.
+    cyclicSetJustified := sorry
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
     sbToSl := h.sbToSl hwf hnosb

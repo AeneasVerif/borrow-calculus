@@ -172,7 +172,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             rename_i Alpha Ωe
             subst hΓ
             have hstart := hstate.1.killSet hgroup
-            refine ⟨hmetadata.weak_preservation ?_ hno, hmetadata.closedCycles hclosed⟩
+            refine ⟨hmetadata.weak_preservation ?_ hno hclosed, hmetadata.closedCycles hclosed⟩
             exact hcleanup.weak_preservation hstart
   exact preserve h hs
 

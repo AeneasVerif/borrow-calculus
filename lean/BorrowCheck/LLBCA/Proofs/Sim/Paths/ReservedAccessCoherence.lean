@@ -173,7 +173,7 @@ private theorem no_live_reserved_empty_future
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
-  | @cyclicMutLoan Γ v target vis ℓ a β future view suffix he hm hs =>
+  | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
       subst v
       obtain ⟨π_b, b, promise, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
@@ -185,7 +185,7 @@ private theorem no_live_reserved_empty_future
         (.transRule hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
-      have hid : (Value.cyclicMutLoan vis ℓ a future suffix).toMutOrCyclicLoan = some ℓ := rfl
+      have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
       have hmem : ℓ ∈ Ω.loanSet := hr.loanSet_subset
         (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)

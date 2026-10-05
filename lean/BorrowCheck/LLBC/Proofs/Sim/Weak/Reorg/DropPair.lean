@@ -78,7 +78,7 @@ private theorem weak_heads_except
     exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
       BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2
         (hf.trans (hc.toShape.trans hp))⟩
-  · intro π vis ℓ α tf ts hr
+  · intro π vis ℓ A α tf ts hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).1 rfl
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
@@ -89,7 +89,7 @@ private theorem weak_heads_except
     exact ⟨π_b, δ, tp', tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
-  · intro π ℓ β tp tc vc hr
+  · intro π ℓ A β tp tc vc hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀

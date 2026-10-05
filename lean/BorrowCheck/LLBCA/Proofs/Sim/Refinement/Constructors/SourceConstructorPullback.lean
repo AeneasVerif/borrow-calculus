@@ -736,7 +736,7 @@ private theorem source_pullback_constructor
 
 private theorem Value.CoreStructural.exclusions {v : Value} (h : v.CoreStructural) :
     (∀ e c, v.preparationChild ≠ some (e, c)) ∧
-      (∀ vis ℓ α f s, v ≠ .cyclicMutLoan vis ℓ α f s) ∧
+      (∀ vis ℓ A α f s, v ≠ .cyclicMutLoan vis ℓ A α f s) ∧
       (∀ α p c β f child, v ≠ .activatedResLoan α p c β f child) ∧
       (∀ α p β f child, v ≠ .activatedResBorrow α p β f child) ∧
       ¬ ∃ s b c o, v = .ifThenElse s b c o := by
@@ -778,8 +778,8 @@ private theorem source_pullback_mutBorrow
   have hvl := hwf.allLive_of_envRead hr
   obtain ⟨hpc, hcy, hal, hab, hite⟩ := hstruct.exclusions
   rcases hnew.constructor_source hvw hvl hlt trivial hpc hcy hal hab hite with
-    ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, α, promise, current, child, rfl⟩ |
-    ⟨ℓ, β₀, β, future, promise, suffix, rfl⟩
+    ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
+    ⟨ℓ, A, β₀, β, future, promise, suffix, rfl⟩
   · have hread : Read (.mutBorrow ℓ α₀ α promise child) [PathElem.deref] child :=
       .derefMutBorrow rfl rfl (.base rfl rfl)
     obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hlb.1

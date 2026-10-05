@@ -136,12 +136,16 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
           hall.2.2.2.2.1 hnone.2.2.2.2 rfl
-    | activatedResLoan α p c β f w | activatedResBorrow α p β f w
-    | cyclicResLoan vis ℓ β₀ β f ts w =>
+    | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
           hall.2.2.1 hnone.2.2 rfl
+    | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+          hall.2.2.2.1 hnone.2.2 rfl
     | resBorrow | cyclicResBorrow => trivial
     | lit =>
         trivial
@@ -178,14 +182,14 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall.2.2.2 hnone.2 rfl
-    | cyclicMutLoan vis ℓ α τ_f τs =>
+    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         trivial
-    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
-          omega) hall.2.2.2 hnone.2 rfl
+          omega) hall.2.2.2.2 hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)

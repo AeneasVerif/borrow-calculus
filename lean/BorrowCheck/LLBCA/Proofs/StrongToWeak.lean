@@ -46,9 +46,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some v =>
           exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.2.1.toBC,
             h.2.2.2.2.1.weak hD, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
-  | cyclicMutLoan vis ℓ α tf ts =>
+  | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.1, strong_sequence_weak hD h.2.1 h.2.2.1⟩
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.1.toBC,
         h.2.2.2.1.weak hD, h.2.2.2.2.1, h.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v tf ts =>

@@ -67,7 +67,7 @@ private theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α :
 private theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} :
-    (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC.shape
+    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC.shape
       = (latestFuture τ_f τs).shape := by
   cases vis with
   | false => simp only [Value.toBC]
@@ -234,7 +234,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.mutLoan_toBC_shape]
       exact hlatest.trans htarget
   | cyclicMutLoan hv hmem hshared =>
-      rename_i Γ₀ v₀ τ₀ vis ℓ α β τ_f τ_view τ_seq
+      rename_i Γ₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
       intro hwf
       subst_vars
       have hlatest :
@@ -273,7 +273,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.resBorrow_toBC_shape]
       exact (congrArg₂ BC.Shape.mutBorrow hf.toShape hc).trans ht
   | cyclicResLoan hv hb hmem hshared =>
-      rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ β₀ β β'
+      rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ Α_c β₀ β β'
       intro hwf
       subst_vars
       have hs := hwf.2.2.1

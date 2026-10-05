@@ -14,10 +14,10 @@ mutual
 /-- Mutable and cyclic loan identifiers reachable without crossing a pointer
     indirection. Shared loans are transparent but are not dependency targets. -/
 def Value.zeroLoans : Value → List LoanId
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v => ℓ :: v.zeroLoans
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v => ℓ :: v.zeroLoans
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.zeroLoans
   | .mutLoan _ ℓ _ _ _ _ => [ℓ]
-  | .cyclicMutLoan _ ℓ _ _ _ => [ℓ]
+  | .cyclicMutLoan _ ℓ _ _ _ _ => [ℓ]
   | .var _ v => v.zeroLoans
   | .ifThenElse _ _ v _ => v.zeroLoans
   | .tuple vs => Values.zeroLoans vs
@@ -180,7 +180,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | mutLoan vis id α₀ α τ_f τs =>
       cases h
       simp [Value.zeroLoans]
-  | cyclicMutLoan vis id α τ_f τs =>
+  | cyclicMutLoan vis id Α_c α τ_f τs =>
       cases h
       simp [Value.zeroLoans]
   | lit l
@@ -189,7 +189,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | box v
   | mutBorrow id α₀ α τ_p v
   | deadMutBorrow α τ_p τ_c v
-  | cyclicMutBorrow id α τ_p τ_c v
+  | cyclicMutBorrow id Α_c α τ_p τ_c v
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
@@ -264,7 +264,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
               (by simp at hsize; omega) c le_rfl hmem
             exact ⟨.loan :: P, w, .resLoan rfl rfl hr, hid,
               by simpa [PathElem.derefCount] using hz⟩
-      | cyclicResLoan vis id β₀ β f ts c =>
+      | cyclicResLoan vis id Α_c β₀ β f ts c =>
           simp only [Value.zeroLoans, List.mem_cons] at hmem
           rcases hmem with rfl | hmem
           · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
@@ -287,7 +287,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
           simp only [Value.zeroLoans, List.mem_singleton] at hmem
           subst id
           exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
-      | cyclicMutLoan vis id α τ_f τs =>
+      | cyclicMutLoan vis id Α_c α τ_f τs =>
           simp only [Value.zeroLoans, List.mem_singleton] at hmem
           subst id
           exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
@@ -361,7 +361,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
       | lit l
       | box v
       | mutBorrow id α₀ α τ_p v
-      | cyclicMutBorrow id α τ_p τ_c v
+      | cyclicMutBorrow id Α_c α τ_p τ_c v
       | shrBorrow id α₀ τ₀ α τ => simp [Value.zeroLoans] at hmem
   exact aux (sizeOf v) v le_rfl h
 
@@ -405,8 +405,8 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .ifThenElse _ _ v _ => v.ownerZeroKeys
-  | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ v
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+  | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ Α_c _ _ _ v
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v)
@@ -555,7 +555,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           · exact ⟨[], _, c, .base rfl rfl, rfl, rfl⟩
           · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf c) (by simp at hn; omega) h rfl
             exact ⟨.deref :: P, w, d, .derefMutBorrow rfl rfl hr, hc, hz⟩
-      | cyclicMutBorrow id α p c v =>
+      | cyclicMutBorrow id Α_c α p c v =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
           · exact ⟨[], _, v, .base rfl rfl, rfl, rfl⟩
@@ -567,7 +567,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           · exact ⟨[], _, c, .base rfl rfl, rfl, rfl⟩
           · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf c) (by simp at hn; omega) h rfl
             exact ⟨.loan :: P, w, d, .resLoan rfl rfl hr, hc, hz⟩
-      | cyclicResLoan vis id β₀ β f ts c =>
+      | cyclicResLoan vis id Α_c β₀ β f ts c =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
           · exact ⟨[], _, c, .base rfl rfl, rfl, rfl⟩
@@ -698,7 +698,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
           have hcur := (Value.mutBorrow.inj hvalue).2.2.2.2
           rw [hcur] at hsteps
           exact ⟨⟨π.pos, Q₀⟩, _, w_c, .base hlook₀ hread₀, rfl, hsteps.zeroLoans.symm⟩
-      | cyclicMutBorrow id α τ_p τ_c inner =>
+      | cyclicMutBorrow id Α_c α τ_p τ_c inner =>
           simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hid
           rcases hid with ⟨rfl, rfl⟩
           obtain ⟨Q₀, β, σ_p, σ_c, hread₀, htrace⟩ :=
@@ -710,7 +710,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | box v
       | deadMutBorrow α τ_p τ_c v
       | mutLoan vis id α₀ α τ_f τs
-      | cyclicMutLoan vis id α τ_f τs
+      | cyclicMutLoan vis id Α_c α τ_f τs
       | virtualMutLoan α₀ α v τ_f τs
       | fakeMutLoan α v
       | shrLoan vis id α v

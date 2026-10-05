@@ -83,8 +83,8 @@ theorem Env.WellFormed.cml_payload_view
     {π π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_p τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
-    (hl : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs))
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v))
+    (hl : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
     (hm : τ_view ∈ τ_f :: τs) :
     BC.SharedSubtype D Δ.toBC Γ v.toBC τ_view := by
   obtain ⟨Α, hlw⟩ := hΩ.wellFormed_read hl
@@ -282,7 +282,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       refine ⟨tables, ht, ?_⟩
       simp only [Value.cyclicSnapshots_fakeMutLoan, Value.toBC]
       exact .mutLoanDeadLeft rfl rfl hd hobs
-  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ α β τ_p τ_c τ_f τs P k
+  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hh hT hs
       subst source

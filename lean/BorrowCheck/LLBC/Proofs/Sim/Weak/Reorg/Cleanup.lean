@@ -15,8 +15,8 @@ private theorem Env.resolveReserved_identity_weak
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hto : current.toBC = latestFuture p ts_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -32,14 +32,14 @@ private theorem Env.resolveReserved_identity_weak
     exact hlatest.2.symm.trans hbw.1.symm
   have hnLoan : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ := hlwf.2
   have hcLoan : BC.Compat D
-      (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC
       (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
     | true => exact .refl (by simp only [Value.toBC])
   have hnBorrow : (Value.mutBorrow ℓ β₀ β_b f_b current).WeakWellFormed D Δ :=
     ⟨hcurrent, hlwf.1, hbw.2.1⟩
-  have hcBorrow : BC.Compat D (Value.cyclicResBorrow ℓ β₀ β_b f_b p ts_b).toBC
+  have hcBorrow : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b).toBC
       (Value.mutBorrow ℓ β₀ β_b f_b current).toBC :=
     .refl (by simp only [Value.toBC, hto])
   have hb₁ := (hwl.read_disjoint hdisj).mpr hb
@@ -72,7 +72,7 @@ private theorem Env.resolveReserved_identity_weak
         Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hl'
       exact ⟨ρ', visible', a₀, a', future, suffix', hl'',
         hc.trans (hp.toCompat hs.declsWf (hr.weak_value hbindings₂).2.2).symm⟩
-  · intro π visible k a future suffix hr
+  · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
     obtain ⟨ρ, b, p', c, body, hbr, hc⟩ := hs.cmlToCmb ho
@@ -80,7 +80,7 @@ private theorem Env.resolveReserved_identity_weak
       Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hbr
     exact ⟨ρ', b', p'', c', body', hbr',
       (ht.toCompat hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
-  · intro π k b p' c body hr
+  · intro π k A b p' c body hr
     obtain ⟨π₀, b₀, p₀, c₀, body₀, ho, ht⟩ :=
       Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
     obtain ⟨ρ, visible, a, future, suffix, hl', hc⟩ := hs.cmbToCml ho
@@ -95,8 +95,8 @@ private theorem Env.resolveReserved_identity_weak
     obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
       Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
         hl hb hdisj hwl hwb hto hlinks hb' rfl
-    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1
-    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂
     have hwb' := hb'.weak_value hbindings₂
     exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.2.2.2.1 hwb'.1 hwb'.2.2.1
@@ -107,8 +107,8 @@ private theorem Env.resolveReserved_identity_weak
     obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
       Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
         hl hb hdisj hwl hwb hto hlinks hb' rfl
-    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1
-    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂
     have hwb' := hb'.weak_value hbindings₂
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
@@ -195,12 +195,12 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
       · exact ⟨rfl, rfl⟩
   | cyclicResBorrow hl hb hdisj hsrc houter hseq hwl hwb =>
-      rename_i π_l π_b π_src vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current returned v_src Ω₁
+      rename_i π_l π_b π_src vis ℓ Α_c β₀ β_l β_b f_l f_b p ts_l ts_b current returned v_src Ω₁
         P_src Α_b
       obtain ⟨Ωprep, hparent⟩ := hl.write_exists
-        (new := .cyclicResLoan vis ℓ β₀ β_l f_l ts_l returned)
-      have hinner : Write (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current) [.loan] returned
-          (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l returned) :=
+        (new := .cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l returned)
+      have hinner : Write (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) [.loan] returned
+          (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l returned) :=
         .cyclicResLoan rfl rfl rfl (.base rfl rfl)
       have hread := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
       have hwrite := EnvWrite.append hl hinner hparent

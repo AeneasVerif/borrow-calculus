@@ -50,15 +50,15 @@ private theorem Env.cyclicMutBorrow_push
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hchild : ∀ e : PathElem, old.childAt e = new.childAt e)
-    (hcmb : ∀ {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hcmb : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value}
       {v : Value},
-      old = .cyclicMutBorrow ℓ β τ_p τ_c v →
+      old = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v →
       ∃ (β' : Option Lifetime) (τ'_p τ'_c : BC.Value) (v' : Value),
-        new = .cyclicMutBorrow ℓ β' τ'_p τ'_c v')
+        new = .cyclicMutBorrow ℓ Α_c β' τ'_p τ'_c v')
     {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c)) :
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c)) :
     ∃ (β' : Option Lifetime) (τ'_p τ'_c : BC.Value) (v'_c : Value),
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ β' τ'_p τ'_c v'_c) := by
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β' τ'_p τ'_c v'_c) := by
   obtain ⟨pos, P⟩ := π
   obtain ⟨pos_b, P_b⟩ := π_b
   by_cases hpos : pos = pos_b
@@ -86,7 +86,7 @@ private theorem Env.cyclicMutBorrow_push
           rintro rfl
           exact hnot (by simp)
         obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := EnvWrite.split hwrite
-        obtain rfl : v₁ = Value.cyclicMutBorrow ℓ β τ_p τ_c v_c :=
+        obtain rfl : v₁ = Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c :=
           EnvRead.det hr₁ hborrow
         obtain ⟨R, v'_c, hSeq, hv₁', hwriteInner⟩ :=
           Write.cyclicMutBorrow_target hSne hw₁
@@ -104,8 +104,8 @@ private theorem Write.cyclicResLoan_target
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value}
     {ts : List BC.Value} {c new target : Value} {P : PathElems}
     (hn : P ≠ [])
-    (hw : Write (.cyclicResLoan vis ℓ β₀ β f ts c) P new target) :
-    ∃ c', target = .cyclicResLoan vis ℓ β₀ β f ts c' := by
+    (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β f ts c) P new target) :
+    ∃ c', target = .cyclicResLoan vis ℓ Α_c β₀ β f ts c' := by
   cases hw with
   | base hp ht => exact (hn hp).elim
   | cyclicResLoan hv hp ht hi =>
@@ -120,12 +120,12 @@ private theorem Env.cyclicResLoan_push
     {Ω Ω' : Env} {π π_l : Path} {old new : Value}
     (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
     (hchild : ∀ e : PathElem, old.childAt e = new.childAt e)
-    (hcrl : ∀ {vis ℓ β₀ β f ts c}, old = .cyclicResLoan vis ℓ β₀ β f ts c →
-      ∃ vis' β' f' ts' c', new = .cyclicResLoan vis' ℓ β₀ β' f' ts' c')
+    (hcrl : ∀ {vis ℓ Α_c β₀ β f ts c}, old = .cyclicResLoan vis ℓ Α_c β₀ β f ts c →
+      ∃ vis' β' f' ts' c', new = .cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' c')
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value}
     {ts : List BC.Value} {c : Value}
-    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β f ts c)) :
-    ∃ vis' β' f' ts' c', EnvRead Ω' π_l (.cyclicResLoan vis' ℓ β₀ β' f' ts' c') := by
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts c)) :
+    ∃ vis' β' f' ts' c', EnvRead Ω' π_l (.cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' c') := by
   obtain ⟨pos, P⟩ := π
   obtain ⟨pos_l, P_l⟩ := π_l
   by_cases hpos : pos = pos_l
@@ -151,7 +151,7 @@ private theorem Env.cyclicResLoan_push
           rintro rfl
           exact hnot (by simp)
         obtain ⟨w, w', hr, hw, hw₀⟩ := EnvWrite.split hwrite
-        obtain rfl : w = .cyclicResLoan vis ℓ β₀ β f ts c := hr.det hloan
+        obtain rfl : w = .cyclicResLoan vis ℓ Α_c β₀ β f ts c := hr.det hloan
         obtain ⟨c', he⟩ := hw.cyclicResLoan_target hn
         refine ⟨vis, β, f, ts, c', ?_⟩
         rw [← he]
@@ -164,7 +164,7 @@ private theorem Env.cyclicResLoan_push
 private theorem Write.cyclicResBorrow_not_ancestor
     {source new : Value} {P : PathElems} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
-    (hn : P ≠ []) (hw : Write source P new (.cyclicResBorrow ℓ β₀ β f p ts)) :
+    (hn : P ≠ []) (hw : Write source P new (.cyclicResBorrow ℓ Α_c β₀ β f p ts)) :
     False := by
   cases hw with
   | base hp ht => exact hn hp
@@ -181,30 +181,30 @@ private theorem Env.closedCycles_header_write
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hchild : ∀ e : PathElem, old.childAt e = new.childAt e)
-    (hcml : ∀ {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-      new = .cyclicMutLoan vis ℓ α τ_f τs →
+      new = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       ∃ (vis' : Bool) (α' : Option Lifetime) (τ'_f : BC.Value)
         (τ's : List BC.Value),
-        old = .cyclicMutLoan vis' ℓ α' τ'_f τ's)
-    (hcmb : ∀ {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value}
+        old = .cyclicMutLoan vis' ℓ Α_c α' τ'_f τ's)
+    (hcmb : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value}
       {v : Value},
-      old = .cyclicMutBorrow ℓ β τ_p τ_c v →
+      old = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v →
       ∃ (β' : Option Lifetime) (τ'_p τ'_c : BC.Value) (v' : Value),
-        new = .cyclicMutBorrow ℓ β' τ'_p τ'_c v')
-    (hcrb : ∀ {ℓ β₀ β f p ts}, new = .cyclicResBorrow ℓ β₀ β f p ts →
-      ∃ β' f' p' ts', old = .cyclicResBorrow ℓ β₀ β' f' p' ts')
-    (hcrl : ∀ {vis ℓ β₀ β f ts c}, old = .cyclicResLoan vis ℓ β₀ β f ts c →
-      ∃ vis' β' f' ts' c', new = .cyclicResLoan vis' ℓ β₀ β' f' ts' c')
+        new = .cyclicMutBorrow ℓ Α_c β' τ'_p τ'_c v')
+    (hcrb : ∀ {ℓ Α_c β₀ β f p ts}, new = .cyclicResBorrow ℓ Α_c β₀ β f p ts →
+      ∃ β' f' p' ts', old = .cyclicResBorrow ℓ Α_c β₀ β' f' p' ts')
+    (hcrl : ∀ {vis ℓ Α_c β₀ β f ts c}, old = .cyclicResLoan vis ℓ Α_c β₀ β f ts c →
+      ∃ vis' β' f' ts' c', new = .cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' c')
     (hclosed : Ω.ClosedCycles) :
     Ω'.ClosedCycles := by
   constructor
   case left =>
-    intro π_l vis ℓ α τ_f τs hloan'
+    intro π_l vis ℓ Α_c α τ_f τs hloan'
     have hback :
       ∃ (vis' : Bool) (α' : Option Lifetime) (τ'_f : BC.Value)
         (τ's : List BC.Value),
-        EnvRead Ω π_l (.cyclicMutLoan vis' ℓ α' τ'_f τ's) := by
+        EnvRead Ω π_l (.cyclicMutLoan vis' ℓ Α_c α' τ'_f τ's) := by
       rcases hwrite.read_cases hloan' with
         ⟨_, hsource⟩ | ⟨S, hπ, hnew⟩ | ⟨S, _, hSne, w, _, hwriteAnc⟩
       · exact ⟨vis, α, τ_f, τs, hsource⟩
@@ -230,8 +230,8 @@ private theorem Env.closedCycles_header_write
       Env.cyclicMutBorrow_push hread hwrite hchild hcmb hborrow
     exact ⟨π_b, β', τ'_p, τ'_c, v'_c, hborrow', hprefix⟩
   case right =>
-    intro π_b ℓ β₀ β f p ts hborrow'
-    have hback : ∃ β' f' p' ts', EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β' f' p' ts') := by
+    intro π_b ℓ Α_c β₀ β f p ts hborrow'
+    have hback : ∃ β' f' p' ts', EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β' f' p' ts') := by
       rcases hwrite.read_cases hborrow' with
         ⟨_, hr⟩ | ⟨S, he, hi⟩ | ⟨S, _, hn, w, _, hw⟩
       · exact ⟨β, f, p, ts, hr⟩
@@ -262,7 +262,7 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases inner with
         | none =>
@@ -281,14 +281,14 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
             | var => rfl
             | cycle => rfl
             | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ inner
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases inner with
         | none =>
@@ -307,13 +307,13 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
             | var => rfl
             | cycle => rfl
             | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -322,13 +322,13 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | shrLoan hread hmem hdead hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -337,13 +337,13 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -352,14 +352,14 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | cyclicMutBorrowKeep hread hmem hwrite =>
       rename_i π ℓ β τ_p τ_c v
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -368,14 +368,14 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         cases h
         exact ⟨none, τ_p, τ_c, v, rfl⟩
   | fakeMutLoan hread hmem hdead hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -384,14 +384,14 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
   | cyclicMutLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α τ_f τs
+      rename_i π vis ℓ Α_c α τ_f τs
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref => rfl
@@ -400,28 +400,28 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
         | var => rfl
         | cycle => rfl
         | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         cases h
         exact ⟨vis, α, τ_f, τs, rfl⟩
-      · intro _ _ _ _ _ h
+      · intro _ _ _ _ _ _ h
         simp at h
 
   | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw
   | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
       refine Env.closedCycles_header_write hr hw ?_
-        (by intro _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ h; cases h)
-        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ h; cases h)
+        (by intro _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       intro e
       cases e with
       | deref | loan | bot | var | cycle | field i | ifThenElse => rfl
   | cyclicResBorrowKeep hr hd hl hw =>
       refine Env.closedCycles_header_write hr hw ?_
-        (by intro _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ h; cases h)
-        ?_ (by intro _ _ _ _ _ _ _ h; cases h) hclosed
+        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ h; cases h)
+        ?_ (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
       · intro e
         cases e with
         | deref | loan | bot | var | cycle | field i | ifThenElse => rfl
-      · intro _ _ _ _ _ _ h
+      · intro _ _ _ _ _ _ _ h
         cases h
         exact ⟨_, _, _, _, rfl⟩
 

@@ -77,9 +77,9 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : LoanId → BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC)
     (n : Nat) :
     Refine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshotPrefix bases n) := by
@@ -114,9 +114,9 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {bases : LoanId → BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC)
     (n : Nat) :
     Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshotPrefix bases n) := by
@@ -179,9 +179,9 @@ theorem Env.SimInvariant.cyclicSnapshot_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : LoanId → BC.Value,
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
         {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
       Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧

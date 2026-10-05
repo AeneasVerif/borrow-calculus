@@ -253,7 +253,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv htoW with
         ⟨k, α₀, current, rfl, htoCurrent⟩ |
-        ⟨inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨inner, rfl⟩ | ⟨ℓ, A, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -306,7 +306,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutLoan_inv htoW with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, A, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, htoInner⟩ | hhidden
       · exact (hdead.not_live halW.2.1).elim

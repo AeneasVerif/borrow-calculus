@@ -36,11 +36,11 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
       Value.AllValidLifetimes Γ v ∧
       τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
-  | .cyclicMutLoan _ _ α τ_f τs =>
-      BC.LftLiveOpt Γ α ∧
+  | .cyclicMutLoan _ _ Α_c α τ_f τs =>
+      BC.LftLiveOpt Γ α ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧
       τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
-  | .cyclicMutBorrow _ β τ_p τ_c v_cur =>
-      BC.LftLiveOpt Γ β ∧ τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧
+  | .cyclicMutBorrow _ Α_c β τ_p τ_c v_cur =>
+      BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧ τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧
       Value.AllValidLifetimes Γ v_cur
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
@@ -59,8 +59,8 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .activatedResBorrow α τ_p β τ_f v_b =>
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_b.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
-  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
-      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ τ_f.AllValidLifetimes Γ ∧
+  | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
+      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧ τ_f.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
@@ -70,8 +70,8 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_l.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
-  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
-      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v_c.AllValidLifetimes Γ ∧
+  | .cyclicResLoan _ _ Α_c β₀ β τ_f τs v_c =>
+      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧ v_c.AllValidLifetimes Γ ∧
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimes Γ v
   | .adt _ _ _ none _ vs => Values.AllValidLifetimes Γ vs
@@ -101,8 +101,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p v.eraseHiddenLoanLifetimes
   | .deadMutBorrow α τ_p τ_c (some v) =>
       .deadMutBorrow α τ_p τ_c (some v.eraseHiddenLoanLifetimes)
-  | .cyclicMutBorrow ℓ β τ_p τ_c v =>
-      .cyclicMutBorrow ℓ β τ_p τ_c v.eraseHiddenLoanLifetimes
+  | .cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+      .cyclicMutBorrow ℓ Α_c β τ_p τ_c v.eraseHiddenLoanLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α v.eraseHiddenLoanLifetimes τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α v.eraseHiddenLoanLifetimes
@@ -115,8 +115,8 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
       .resLoan res ℓ α₀ α τ_p v_c.eraseHiddenLoanLifetimes vis β₀ β τ_f τs
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       .activatedResLoan α τ_p τ_c β τ_f v_l.eraseHiddenLoanLifetimes
-  | .cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
-      .cyclicResLoan vis ℓ β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
   | .box v => .box v.eraseHiddenLoanLifetimes
   | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ

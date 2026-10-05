@@ -199,14 +199,14 @@ theorem Value.no_opaque_observation
               | some a => exact hh.not_live hl.1
           | box | tuple | adt | cons => exact hh
           | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
-  | cyclicResLoan vis ℓ b₀ β f ts current =>
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1
       | true =>
           simp only [Value.toBC] at hs
           exact (hs.observation_source ho hl).1.not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
-  | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ α τ_f τs
+  | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ Α_c α τ_f τs
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with
@@ -217,7 +217,7 @@ theorem Value.no_opaque_observation
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl).1.not_live hv.2.1
-  | cyclicMutBorrow ℓ α p c inner =>
+  | cyclicMutBorrow ℓ Α_c α p c inner =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) hw.2.1
   | deadMutBorrow α p c inner =>

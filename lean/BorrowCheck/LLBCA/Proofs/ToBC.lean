@@ -51,13 +51,13 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (virtualMutLoan : ∀ {α₀ α inner τ_f τs},
       v = .virtualMutLoan α₀ α inner τ_f τs →
       τ = .mutLoan (some α) (latestFuture τ_f τs) → P)
-    (cyclicMutLoanVisible : ∀ {ℓ α τ_f τs},
-      v = .cyclicMutLoan true ℓ α τ_f τs →
+    (cyclicMutLoanVisible : ∀ {ℓ Α_c α τ_f τs},
+      v = .cyclicMutLoan true ℓ Α_c α τ_f τs →
       τ = .mutLoan α (latestFuture τ_f τs) → P)
-    (cyclicMutLoanHidden : ∀ {ℓ α τ_f τs},
-      v = .cyclicMutLoan false ℓ α τ_f τs → τ = latestFuture τ_f τs → P)
-    (cyclicMutBorrow : ∀ {ℓ α τ_p τ_c inner},
-      v = .cyclicMutBorrow ℓ α τ_p τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
+    (cyclicMutLoanHidden : ∀ {ℓ Α_c α τ_f τs},
+      v = .cyclicMutLoan false ℓ Α_c α τ_f τs → τ = latestFuture τ_f τs → P)
+    (cyclicMutBorrow : ∀ {ℓ Α_c α τ_p τ_c inner},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
     (fakeMutLoan : ∀ {α inner τ_inner},
       v = .fakeMutLoan α inner → inner.toBC = τ_inner → τ = .mutLoan α τ_inner → P)
     (shrLoanVisible : ∀ {ℓ α inner τ_inner},
@@ -89,14 +89,14 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (activatedResBorrow : ∀ {α τ_p β τ_f inner},
       v = .activatedResBorrow α τ_p β τ_f inner →
       τ = .resBorrow α τ_p β τ_f → P)
-    (cyclicResLoanVisible : ∀ {ℓ β₀ β τ_f τs inner},
-      v = .cyclicResLoan true ℓ β₀ β τ_f τs inner →
+    (cyclicResLoanVisible : ∀ {ℓ Α_c β₀ β τ_f τs inner},
+      v = .cyclicResLoan true ℓ Α_c β₀ β τ_f τs inner →
       τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
-    (cyclicResLoanHidden : ∀ {ℓ β₀ β τ_f τs inner},
-      v = .cyclicResLoan false ℓ β₀ β τ_f τs inner →
+    (cyclicResLoanHidden : ∀ {ℓ Α_c β₀ β τ_f τs inner},
+      v = .cyclicResLoan false ℓ Α_c β₀ β τ_f τs inner →
       τ = latestFuture τ_f τs → P)
-    (cyclicResBorrow : ∀ {ℓ β₀ β τ_f τ_p τs},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+    (cyclicResBorrow : ∀ {ℓ Α_c β₀ β τ_f τ_p τs},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
       τ = .mutBorrow β τ_f (latestFuture τ_p τs) → P)
     (box : ∀ {inner τ_inner},
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
@@ -132,11 +132,11 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact mutBorrow rfl rfl (by simpa only [Value.toBC] using h.symm)
   | deadMutBorrow α τ_p τ_c inner =>
       exact deadMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
       | false => exact cyclicMutLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact cyclicMutLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
       exact cyclicMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | virtualMutLoan α₀ α inner τ_f τs =>
       exact virtualMutLoan rfl (by simpa only [Value.toBC] using h.symm)
@@ -165,11 +165,11 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact activatedResLoan rfl (by simpa only [Value.toBC] using h.symm)
   | activatedResBorrow α τ_p β τ_f inner =>
       exact activatedResBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
       cases vis with
       | false => exact cyclicResLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact cyclicResLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
       exact cyclicResBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
@@ -313,7 +313,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   | deadMutBorrow α τ_p τ_c inner =>
       simp only [Value.toBC, Value.deadMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
       cases vis with
       | false =>
@@ -322,7 +322,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           simp only [Value.toBC, Value.cyclicMutLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec]
           omega
-  | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
       simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
   | virtualMutLoan α₀ α inner τ_f τs =>
@@ -384,7 +384,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       simp only [Value.toBC, Value.activatedResBorrow.sizeOf_spec,
         BC.Value.resBorrow.sizeOf_spec]
       omega
-  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
       have hf := latestFuture_sizeOf_le τ_f τs
       cases vis with
       | false =>
@@ -394,7 +394,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           simp only [Value.toBC, Value.cyclicResLoan.sizeOf_spec,
             BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
           omega
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
       have hp := latestFuture_sizeOf_le τ_p τs
       simp only [Value.toBC, Value.cyclicResBorrow.sizeOf_spec,
         BC.Value.mutBorrow.sizeOf_spec]

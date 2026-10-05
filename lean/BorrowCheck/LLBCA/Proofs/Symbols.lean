@@ -47,7 +47,7 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     | false | true =>
         simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using latestFuture_symbols_subset f ts
   case cyclicMutLoan =>
-    intro vis ℓ α f ts
+    intro vis ℓ _ α f ts
     cases vis with
     | false | true =>
         simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using latestFuture_symbols_subset f ts
@@ -133,12 +133,12 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
     exact Finset.subset_union_left
   case cyclicResLoan =>
-    intro vis ℓ β₀ β f ts v ih
+    intro vis ℓ _ β₀ β f ts v ih
     have hf := (latestFuture_symbols_subset f ts).trans (Finset.subset_union_left (s₂ := v.symbols))
     cases vis with
     | false | true => simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using hf
   case cyclicResBorrow =>
-    intro ℓ β₀ β f p ts
+    intro ℓ _ β₀ β f p ts
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
     apply Finset.union_subset
     · exact Finset.subset_union_right.trans Finset.subset_union_left

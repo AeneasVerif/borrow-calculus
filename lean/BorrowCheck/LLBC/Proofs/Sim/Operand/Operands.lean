@@ -11,10 +11,10 @@ namespace BorrowCheck.LLBCA
 /-- Annotation-insensitive potential; only a real bottom has zero potential. -/
 def Value.operandNodes : Value → Nat
   | .bot none _ => 0
-  | .var _ v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
+  | .var _ v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _
   | .ifThenElse _ _ v _ =>
       1 + v.operandNodes
@@ -36,8 +36,8 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
       cases ov with
       | none => simp [Value.operandNodes] at h
       | some v => simp [Value.operandNodes] at h
-  | cyclicMutLoan vis ℓ α τ ts => simp [Value.operandNodes] at h
-  | cyclicMutBorrow ℓ α τ_p τ_c v => simp [Value.operandNodes] at h
+  | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c v => simp [Value.operandNodes] at h
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h

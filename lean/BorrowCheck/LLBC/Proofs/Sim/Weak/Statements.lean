@@ -42,12 +42,12 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨σ, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl h
     obtain ⟨σ', hS, hl'⟩ := envRead_swap_heads hl
     exact ⟨σ', vis, α₀, α, τ, ts, hl', ht⟩
-  · intro π vis ℓ α τ ts hr
+  · intro π vis ℓ A α τ ts hr
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
     obtain ⟨σ, β, tp, tc, vc, hb, ht⟩ := hs.cmlToCmb h
     obtain ⟨σ', hS, hb'⟩ := envRead_swap_heads hb
     exact ⟨σ', β, tp, tc, vc, hb', ht⟩
-  · intro π ℓ β tp tc vc hr
+  · intro π ℓ A β tp tc vc hr
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
     obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml h
     obtain ⟨σ', hS, hl'⟩ := envRead_swap_heads hl
@@ -119,14 +119,14 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         obtain ⟨π_l, hrel_l, hl⟩ := reloc_in_simple hlook hread hwrite
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl'
         exact ⟨π_l, vis, α₀, α, tf, ts, hl, ht⟩
-      · intro π_l vis ℓ α tf ts hl
+      · intro π_l vis ℓ A α tf ts hl
         obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
         obtain ⟨ρ_b, β, tp, tc, vc, hb', ht⟩ := hs.cmlToCmb hl'
         obtain ⟨π_b, hrel_b, hb⟩ := reloc_in_simple hlook hread hwrite
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb'
         exact ⟨π_b, β, tp, tc, vc, hb, ht⟩
-      · intro π_b ℓ β tp tc vc hb
+      · intro π_b ℓ A β tp tc vc hb
         obtain ⟨ρ_b, hrel_b, hb'⟩ := reloc_out_simple hlook hread hwriteEnv
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
         obtain ⟨ρ_l, vis, α, tf, ts, hl', ht⟩ := hs.cmbToCml hb'

@@ -114,16 +114,16 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases inner with
           | none => exact ⟨hal.1, hal.2.1, hal.2.2⟩
           | some inner => exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
-      | cyclicMutLoan vis ℓ α τ_f τs =>
-          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
               simp only [Value.toBC]
               exact ⟨hal.1, hfuture⟩
-      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
           simp only [Value.toBC]
-          exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+          exact ⟨hal.1, hal.2.2.1, hal.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC]
           exact ⟨hal.2.1,
@@ -177,8 +177,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | activatedResBorrow =>
           simp only [Value.toBC]
           exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
-      | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
-          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+          have hfuture :=
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
@@ -186,8 +187,8 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact ⟨hal.2.1, hfuture⟩
       | cyclicResBorrow =>
           simp only [Value.toBC]
-          exact ⟨hal.2.1, hal.2.2.1,
-            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
+          exact ⟨hal.2.1, hal.2.2.2.1,
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2⟩
       | deadShrBorrow α τ inner =>
           simp only [Value.toBC]
           cases inner with

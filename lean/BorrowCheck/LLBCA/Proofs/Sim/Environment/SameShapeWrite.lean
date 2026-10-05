@@ -18,13 +18,13 @@ wrapper (hidden shared loans may sit there, `Value.Frozen` exempting them). -/
 
 namespace BorrowCheck.LLBCA
 
-/-- Proof-only key of a cyclic node: kind, loan identifier and (for reserved cycles) the
-    original lifetime. Non-cyclic values have no key. -/
-def Value.cycleHead : Value → Option (Nat × LoanId × Option Lifetime)
-  | .cyclicMutLoan _ ℓ _ _ _ => some (0, ℓ, none)
-  | .cyclicMutBorrow ℓ _ _ _ _ => some (1, ℓ, none)
-  | .cyclicResBorrow ℓ β₀ _ _ _ _ => some (2, ℓ, some β₀)
-  | .cyclicResLoan _ ℓ β₀ _ _ _ _ => some (3, ℓ, some β₀)
+/-- Proof-only key of a cyclic node: kind, loan identifier, (for reserved cycles) the
+    original lifetime, and the stored cyclic set. Non-cyclic values have no key. -/
+def Value.cycleHead : Value → Option (Nat × LoanId × Option Lifetime × BC.LftSet)
+  | .cyclicMutLoan _ ℓ Α_c _ _ _ => some (0, ℓ, none, Α_c)
+  | .cyclicMutBorrow ℓ Α_c _ _ _ _ => some (1, ℓ, none, Α_c)
+  | .cyclicResBorrow ℓ Α_c β₀ _ _ _ _ => some (2, ℓ, some β₀, Α_c)
+  | .cyclicResLoan _ ℓ Α_c β₀ _ _ _ _ => some (3, ℓ, some β₀, Α_c)
   | _ => none
 
 theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
@@ -125,56 +125,56 @@ theorem EnvWrite.sameShape_read_fwd {Ω Ω' : Env} {π ρ : Path} {ov nv x : Val
     exact ⟨y, .base (hpos ▸ Env.lookup_update_self hl) hy, hhy⟩
   · exact ⟨x, .base (by rw [Env.lookup_update_ne hpos]; exact hlx) hrx, rfl⟩
 
-private theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId}
-    (h : y.cycleHead = some (0, ℓ, none)) :
-    ∃ vis α f ts, y = .cyclicMutLoan vis ℓ α f ts := by
+private theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+    (h : y.cycleHead = some (0, ℓ, none, Α_c)) :
+    ∃ vis α f ts, y = .cyclicMutLoan vis ℓ Α_c α f ts := by
   unfold Value.cycleHead at h
   split at h
-  next vis ℓ' α f ts =>
-    simp only [Option.some.injEq, Prod.mk.injEq, true_and, and_true] at h
-    exact ⟨vis, α, f, ts, by rw [h]⟩
+  next vis ℓ' Α' α f ts =>
+    simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
+    exact ⟨vis, α, f, ts, by rw [h.1, h.2]⟩
   next => simp at h
   next => simp at h
   next => simp at h
   next => simp at h
 
-private theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId}
-    (h : y.cycleHead = some (1, ℓ, none)) :
-    ∃ β p c v, y = .cyclicMutBorrow ℓ β p c v := by
+private theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+    (h : y.cycleHead = some (1, ℓ, none, Α_c)) :
+    ∃ β p c v, y = .cyclicMutBorrow ℓ Α_c β p c v := by
   unfold Value.cycleHead at h
   split at h
   next => simp at h
-  next ℓ' β p c v =>
-    simp only [Option.some.injEq, Prod.mk.injEq, true_and, and_true] at h
-    exact ⟨β, p, c, v, by rw [h]⟩
+  next ℓ' Α' β p c v =>
+    simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
+    exact ⟨β, p, c, v, by rw [h.1, h.2]⟩
   next => simp at h
   next => simp at h
   next => simp at h
 
 private theorem Value.cycleHead_crb {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
-    (h : y.cycleHead = some (2, ℓ, some β₀)) :
-    ∃ β f p ts, y = .cyclicResBorrow ℓ β₀ β f p ts := by
+    {Α_c : BC.LftSet} (h : y.cycleHead = some (2, ℓ, some β₀, Α_c)) :
+    ∃ β f p ts, y = .cyclicResBorrow ℓ Α_c β₀ β f p ts := by
   unfold Value.cycleHead at h
   split at h
   next => simp at h
   next => simp at h
-  next ℓ' β₀' β f p ts =>
+  next ℓ' Α' β₀' β f p ts =>
     simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
-    exact ⟨β, f, p, ts, by rw [h.1, h.2]⟩
+    exact ⟨β, f, p, ts, by rw [h.1, h.2.1, h.2.2]⟩
   next => simp at h
   next => simp at h
 
 private theorem Value.cycleHead_crl {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
-    (h : y.cycleHead = some (3, ℓ, some β₀)) :
-    ∃ vis β f ts v, y = .cyclicResLoan vis ℓ β₀ β f ts v := by
+    {Α_c : BC.LftSet} (h : y.cycleHead = some (3, ℓ, some β₀, Α_c)) :
+    ∃ vis β f ts v, y = .cyclicResLoan vis ℓ Α_c β₀ β f ts v := by
   unfold Value.cycleHead at h
   split at h
   next => simp at h
   next => simp at h
   next => simp at h
-  next vis ℓ' β₀' β f ts v =>
+  next vis ℓ' Α' β₀' β f ts v =>
     simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
-    exact ⟨vis, β, f, ts, v, by rw [h.1, h.2]⟩
+    exact ⟨vis, β, f, ts, v, by rw [h.1, h.2.1, h.2.2]⟩
   next => simp at h
 
 theorem Value.ClosedCycles.write_sameShape {src out ov nv : Value} {P : PathElems}
@@ -182,14 +182,14 @@ theorem Value.ClosedCycles.write_sameShape {src out ov nv : Value} {P : PathElem
     (hhead : ov.cycleHead = nv.cycleHead) (hc : ∀ e, ov.childAt e = nv.childAt e) :
     out.ClosedCycles := by
   constructor
-  · intro Q vis ℓ α f ts hq
+  · intro Q vis ℓ Α_c α f ts hq
     obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hq
     obtain ⟨vis', α', f', ts', rfl⟩ := Value.cycleHead_cml hhy
     obtain ⟨Q_b, β, p, c, v_c, hb, hpre⟩ := h.1 hy
     obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_fwd hr hhead hc hb
     obtain ⟨β', p', c', v', rfl⟩ := Value.cycleHead_cmb hhz
     exact ⟨Q_b, β', p', c', v', hz, hpre⟩
-  · intro Q ℓ β₀ β f p ts hq
+  · intro Q ℓ Α_c β₀ β f p ts hq
     obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hq
     obtain ⟨β', f', p', ts', rfl⟩ := Value.cycleHead_crb hhy
     obtain ⟨Q_l, vis, β_l, τ_l, τs_l, v_c, hl, hpre⟩ := h.2 hy
@@ -201,7 +201,7 @@ theorem Env.CyclicResPairsUnderVar.write_sameShape {Ω Ω' : Env} {π : Path} {o
     (h : Ω.CyclicResPairsUnderVar) (hr : EnvRead Ω π ov) (hw : EnvWrite Ω π nv Ω')
     (hhead : ov.cycleHead = nv.cycleHead) (hc : ∀ e, ov.childAt e = nv.childAt e) :
     Ω'.CyclicResPairsUnderVar := by
-  intro π_l π_b vis ℓ β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
   obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hl
   obtain ⟨vis', β', f', ts', v', rfl⟩ := Value.cycleHead_crl hhy
   obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_back hr hhead hc hb

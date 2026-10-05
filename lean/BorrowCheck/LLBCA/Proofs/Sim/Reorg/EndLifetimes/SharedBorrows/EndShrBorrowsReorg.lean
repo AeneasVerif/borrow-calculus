@@ -130,9 +130,9 @@ private theorem ShrValueEnd.cyclicMutBorrow
     {source target : Value} (h : ShrValueEnd Γ source target)
     (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value) :
     ShrValueEnd Γ
-      (.cyclicMutBorrow ℓ β τ_p τ_c source)
-      (.cyclicMutBorrow ℓ β τ_p τ_c target) :=
-  h.wrap (fun v => .cyclicMutBorrow ℓ β τ_p τ_c v)
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source)
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) :=
+  h.wrap (fun v => .cyclicMutBorrow ℓ Α_c β τ_p τ_c v)
     (fun hread => .cyclicMutBorrow rfl rfl hread)
     (fun hwrite => .cyclicMutBorrow rfl rfl rfl hwrite)
 
@@ -350,10 +350,10 @@ private theorem Value.endHardShrBorrows_steps
         simpa only [Value.endHardShrBorrows] using hv.wrap
           (fun w => Value.activatedResBorrow α p β f w)
           (fun hr => .activatedResBorrow rfl rfl hr) (fun hw => .activatedResBorrow rfl rfl rfl hw)
-    | cyclicResLoan vis ℓ β₀ β f ts c =>
+    | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
         have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
         simpa only [Value.endHardShrBorrows] using hc.wrap
-          (fun w => Value.cyclicResLoan vis ℓ β₀ β f ts w)
+          (fun w => Value.cyclicResLoan vis ℓ Α_c β₀ β f ts w)
           (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
     | lit | mutLoan | cyclicMutLoan =>
         exact .refl
@@ -362,7 +362,7 @@ private theorem Value.endHardShrBorrows_steps
         exact hi.wrap (fun w => .ifThenElse s b w τ)
           (fun hr => .ifThenElse rfl rfl hr)
           (fun hw => .ifThenElse rfl rfl rfl hw)
-    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+    | cyclicMutBorrow ℓ Α_c β τ_p τ_c current =>
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
           omega) current rfl).cyclicMutBorrow ℓ β τ_p τ_c

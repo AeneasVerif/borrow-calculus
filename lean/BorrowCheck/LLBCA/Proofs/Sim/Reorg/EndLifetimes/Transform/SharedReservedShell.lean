@@ -11,14 +11,14 @@ inductive ReservedShell where
   | loan (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (p : BC.Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
       (f : BC.Value) (ts : List BC.Value)
-  | cyclicLoan (vis : Bool) (ℓ : LoanId) (β₀ β : Lifetime)
+  | cyclicLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime)
       (f : BC.Value) (ts : List BC.Value)
   | activatedLoan (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value)
   | activatedBorrow (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value)
 
 def ReservedShell.wrap : ReservedShell → Value → Value
   | .loan res ℓ α₀ α p vis β₀ β f ts, c => .resLoan res ℓ α₀ α p c vis β₀ β f ts
-  | .cyclicLoan vis ℓ β₀ β f ts, c => .cyclicResLoan vis ℓ β₀ β f ts c
+  | .cyclicLoan vis ℓ Α_c β₀ β f ts, c => .cyclicResLoan vis ℓ Α_c β₀ β f ts c
   | .activatedLoan α p c β f, v => .activatedResLoan α p c β f v
   | .activatedBorrow α p β f, v => .activatedResBorrow α p β f v
 

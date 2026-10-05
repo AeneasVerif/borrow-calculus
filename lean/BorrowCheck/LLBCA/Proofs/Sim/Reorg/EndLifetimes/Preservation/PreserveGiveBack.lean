@@ -539,6 +539,12 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     loanUnique := Env.giveBack_loanUnique
       hinv.wellFormed Finset.Subset.rfl hborrow hdisj
       hwrite_b hwrite_l hlinks htargetSharedUnique
+    -- TODO(proof): transport `Env.CyclicSetJustified` across the give-back
+    -- writes. The justifying walks of other cycles may traverse the borrow at
+    -- `π_b`, whose content moves to the loan's place `π_l` (an extra `deref`
+    -- jump becomes a syntactic descent); a walk-rerouting lemma for the
+    -- give-back writes is missing. No rule or invariant change.
+    cyclicSetJustified := sorry
     borrowUnique := Env.giveBack_borrowUnique
       hinv.wellFormed hborrow hdisj
       hwrite_b hwrite_l hlinks

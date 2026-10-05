@@ -10,7 +10,7 @@ noncomputable def ReservedShell.childAlpha (Γ : BC.LftCtx) (s : ReservedShell)
     (Α : BC.LftSet) : BC.LftSet :=
   match s with
   | .loan _ _ α₀ .. => BC.LftSet.filterLe Γ (some α₀) Α
-  | .cyclicLoan .. => ∅
+  | .cyclicLoan _ _ Α_c .. => Α_c
   | .activatedLoan .. | .activatedBorrow .. => Α
 
 private theorem ReservedShell.child (s : ReservedShell) (v : Value) :
@@ -174,10 +174,10 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     exact ⟨.loan :: Q', β, σ, ReservedShell.read hr', by simpa using hb, hl, ht⟩
   · cases s with
     | loan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .none⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .none, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | cyclicLoan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .some h.toRetainedTransform⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .some h.toRetainedTransform, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | activatedLoan | activatedBorrow => exact h.reservedRecords.wrap rfl rfl
   · intro hu P P' vis vis' ℓ α α' inner inner' hr hr'

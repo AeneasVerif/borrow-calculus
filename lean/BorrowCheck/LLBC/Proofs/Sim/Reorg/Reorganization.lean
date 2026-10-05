@@ -340,13 +340,13 @@ private theorem cml_from_ml_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_f τ_w : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hm : (Value.mutLoan vis ℓ α₀ α τ_f ts).MemoryWf D Δ)
     (hr : ToLLBC D Δ (.mutLoan vis ℓ α₀ α τ_f ts) (.mutLoan ℓ τ_w)) :
-    (Value.cyclicMutLoan vis ℓ β τ_f ts).MemoryWf D Δ := by
+    (Value.cyclicMutLoan vis ℓ Α_c β τ_f ts).MemoryWf D Δ := by
   have hshape : (Value.mutLoan vis ℓ α₀ α τ_f ts).toBC.shape =
-      (Value.cyclicMutLoan vis ℓ β τ_f ts).toBC.shape := by
+      (Value.cyclicMutLoan vis ℓ Α_c β τ_f ts).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
-  have hr' : ToLLBC D Δ (.cyclicMutLoan vis ℓ β τ_f ts) (.cyclicMutLoan ℓ τ_w) := by
+  have hr' : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c β τ_f ts) (.cyclicMutLoan ℓ τ_w) := by
     rw [ToLLBC.cases_iff] at hr
     obtain ⟨τ, he, hc⟩ := hr
     cases he
@@ -367,16 +367,16 @@ private theorem cml_from_ml_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem cml_drop_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_f : BC.Value} {ts : List BC.Value}
     {w : LLBC.Value} (hD : D.WellFormed)
-    (hm : (Value.cyclicMutLoan vis ℓ α τ_f ts).MemoryWf D Δ)
-    (hr : ToLLBC D Δ (.cyclicMutLoan vis ℓ α τ_f ts) w) :
-    ToLLBC D Δ (.cyclicMutLoan vis ℓ none τ_f ts) w ∧
-      (Value.cyclicMutLoan vis ℓ none τ_f ts).MemoryWf D Δ := by
-  have hrel : ToLLBC D Δ (.cyclicMutLoan vis ℓ none τ_f ts) w := by
+    (hm : (Value.cyclicMutLoan vis ℓ Α_c α τ_f ts).MemoryWf D Δ)
+    (hr : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c α τ_f ts) w) :
+    ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c none τ_f ts) w ∧
+      (Value.cyclicMutLoan vis ℓ Α_c none τ_f ts).MemoryWf D Δ := by
+  have hrel : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c none τ_f ts) w := by
     rw [ToLLBC.cases_iff] at hr
     obtain ⟨τ_w, rfl, hAnn⟩ := hr
     exact .cyclicMutLoan rfl hAnn rfl
-  have hshape : (Value.cyclicMutLoan vis ℓ α τ_f ts).toBC.shape =
-      (Value.cyclicMutLoan vis ℓ none τ_f ts).toBC.shape := by
+  have hshape : (Value.cyclicMutLoan vis ℓ Α_c α τ_f ts).toBC.shape =
+      (Value.cyclicMutLoan vis ℓ Α_c none τ_f ts).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
@@ -455,8 +455,8 @@ theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {β α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {ts : List BC.Value} {v_c v_f : Value} {Α : BC.LftSet}
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c))
-    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α_l τ_f ts)) (hd : Path.Disjoint π_b π_l)
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α_l τ_f ts)) (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hs : subtypedValSequence D Δ Γ Α Ω.loanSet v_c (τ_f :: ts) v_f)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α_l v_f else v_f) Ω')
@@ -475,11 +475,11 @@ theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hmemB := Value.MemoryWf.deadMutBorrowNone htype
   have hrelB : ToLLBC D Δ (.deadMutBorrow none τ_p τ_c none) (.bot τ_b) :=
     .deadMutBorrowNone rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn_b) rfl
-  have hshapeB : (Value.cyclicMutBorrow ℓ β τ_p τ_c v_c).toBC.shape =
+  have hshapeB : (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c).toBC.shape =
       (Value.deadMutBorrow none τ_p τ_c none).toBC.shape := by
     simp [Value.toBC, BC.Value.shape]
   have htoF := sequence_toBC hs
-  have hshapeL : (Value.cyclicMutLoan vis ℓ α_l τ_f ts).toBC.shape =
+  have hshapeL : (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f ts).toBC.shape =
       (if vis then Value.fakeMutLoan α_l v_f else v_f).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC, htoF]
@@ -496,9 +496,9 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: Pi_l)) (.mutLoan vis ℓ α₀ α_l τ_f ts))
-    (hwc : Write v_c Pi_l (.cyclicMutLoan vis ℓ α'_l τ_f ts) v'_c)
+    (hwc : Write v_c Pi_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts) v'_c)
     (hto : v'_c.toBC = τ_c)
-    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω') :
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p τ_c v'_c) Ω') :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   obtain ⟨root, hr₀, hr₁⟩ := hl.split
   have he := hr₀.det hb
@@ -512,9 +512,9 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨τ_l, rfl, hAnn_l⟩ := hr_l
   have hmc := (hm.read hb).read (.derefMutBorrow rfl rfl (.base rfl rfl))
   have hml := hmc.read hri
-  have hmemLoan := cml_from_ml_memory (β := α'_l) hm.declsWf hml (.mutLoan rfl hAnn_l rfl)
+  have hmemLoan := cml_from_ml_memory (Α_c := Α_c) (β := α'_l) hm.declsWf hml (.mutLoan rfl hAnn_l rfl)
   have hloanShape : (Value.mutLoan vis ℓ α₀ α_l τ_f ts).toBC.shape =
-      (Value.cyclicMutLoan vis ℓ α'_l τ_f ts).toBC.shape := by
+      (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
@@ -522,14 +522,14 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hmc' := Value.MemoryWf.write hm.declsWf hwc hri hmc hmemLoan hloanCompat
   have hcurrent := OperandPreservation.write_toBC_compat hwc hri hmc.layout hloanCompat
   have hheader : BC.Compat D (Value.mutBorrow ℓ α₀ α τ_p v_c).toBC
-      (Value.cyclicMutBorrow ℓ none τ_p τ_c v'_c).toBC := by
+      (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v'_c).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (by simpa only [hto] using hcurrent)
   have hnewType := (BC.Compat.wellFormed_iff hm.declsWf hheader).mp (hm.read hb).root.layout.bcWf
   have hnewHeader : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
     simpa only [Value.toBC] using hnewType
-  have hnewMemory := Value.MemoryWf.cyclicMutBorrow (ℓ := ℓ) hnewHeader hmc'
-  have hrelLoan : ToLLBC D Δ (.cyclicMutLoan vis ℓ α'_l τ_f ts) (.cyclicMutLoan ℓ τ_l) :=
+  have hnewMemory := Value.MemoryWf.cyclicMutBorrow (ℓ := ℓ) (Α_c := Α_c) hnewHeader hmc'
+  have hrelLoan : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts) (.cyclicMutLoan ℓ τ_l) :=
     .cyclicMutLoan rfl hAnn_l rfl
   obtain ⟨Pi'_l_l, w'_c, hPi', hwc_l, hr'_c⟩ := hwc.toLLBC hr_c hrelLoan
   have hPiEq := Option.some.inj (hPi'.symm.trans hPi_l)
@@ -538,7 +538,7 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     OperandPreservation.LayoutTree.compatible (hm.read hb).layout (.mutBorrow rfl hr_c rfl)
   have hσ := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf
     (hm.read hb).root.layout.bcWf.arityOk hheader
-  have hrelNew : ToLLBC D Δ (.cyclicMutBorrow ℓ none τ_p τ_c v'_c)
+  have hrelNew : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c none τ_p τ_c v'_c)
       (.cyclicMutBorrow ℓ τ_b w'_c) := by
     refine .cyclicMutBorrow rfl ?_ hr'_c rfl
     simpa only [Value.toBC] using (hCompat.trans hσ).symm
@@ -677,7 +677,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun hwl hwb => .resBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
   | cyclicResBorrow hl hb hdisj hsrc houter hseq hwl hwb =>
-      rename_i π_l π_b π_src vis ℓ β₀ β β_b f b p ts ps current returned v_src Ω₁ P_src Α_b
+      rename_i π_l π_b π_src vis ℓ Α_c β₀ β β_b f b p ts ps current returned v_src Ω₁ P_src Α_b
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
@@ -689,7 +689,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun hwl hwb => .cyclicResBorrowBreakCycle hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
   | resBorrowCyclic hl hb hd hbareEq hbEq hcut hβEq hVisEq hlEq hfutureEq hwEq hwrite =>
-      rename_i π_l P res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
+      rename_i π_l P res res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
         current cut bare vb loan viewed wrapped
       subst hbareEq; subst hbEq; subst hβEq; subst hVisEq; subst hlEq; subst hfutureEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
@@ -699,8 +699,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hnewBorrow : ToLLBC D Δ
           (if res_b then
             .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-              (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-          else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) (.cyclicResBorrow ℓ τ_b) := by
+              (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+          else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) (.cyclicResBorrow ℓ τ_b) := by
         cases res_b with
         | false => exact .cyclicResBorrow rfl hAnnB rfl
         | true => exact .activatedResBorrow rfl (.cyclicResBorrow rfl hAnnB rfl)
@@ -709,9 +709,9 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst Q'
       have hnewLoan : ToLLBC D Δ
           (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
-            (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-          else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
-        have hview : ToLLBC D Δ (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+            (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
+          else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
+        have hview : ToLLBC D Δ (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
             (.cyclicResLoan ℓ τ_l wcut) :=
           (ToLLBC.cyclicResLoan rfl hcutRel hAnnL rfl).reservedFutureView
         cases res with
@@ -722,7 +722,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst π'
       exact ⟨Ω'_l, .resBorrowCyclic hll hrb hwriteCut hw, hrel, htargetMemory⟩
   | cyclicResBorrowMutReturn hl hb hd hcut hsp hsrc houter hsf hβ hv hwrite =>
-      rename_i π_l π_src P vis ℓ β₀ β_l β_b β' f b p ts ps current cut vp vf result source Psrc Α
+      rename_i π_l π_src P vis ℓ Α_c β₀ β_l β_b β' f b p ts ps current cut vp vf result source Psrc Α
       subst hv
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
@@ -733,7 +733,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hlatest := weak_latestFuture hwb.2.2.1 hwb.2.2.2
       have hbot : (Value.deadMutBorrow none b (latestFuture p ps) none).WeakWellFormed D Δ :=
         ⟨hwb.1.trans hlatest.2, hwb.2.1, hlatest.1⟩
-      have hcutCompat : BC.Compat D (Value.cyclicResBorrow ℓ β₀ β_b b p ps).toBC
+      have hcutCompat : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b b p ps).toBC
           (Value.deadMutBorrow none b (latestFuture p ps) none).toBC := by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -854,7 +854,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutBorrow hb hl hd hwb hsrc houter hs hwl =>
       exact end_cyclicMutBorrow hm hEnv hb hl hd hwb hs hwl (hweakEnv.read hb).2.2.1
   | cyclicMutBorrowKeep hr hw =>
-      rename_i π ℓ β τ_p τ_c v_c
+      rename_i π ℓ Α_c β τ_p τ_c v_c
       have hweak := hweakEnv.read hr
       apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
         (.cyclicMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
@@ -863,9 +863,9 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨τ_w, wi, rfl, hAnn, hi⟩ := hv
       exact .cyclicMutBorrow rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn) hi rfl
   | cyclicMutLoan hr hd hw =>
-      rename_i π vis ℓ α τ_f ts
-      have hshape : (Value.cyclicMutLoan vis ℓ α τ_f ts).toBC.shape =
-          (Value.cyclicMutLoan vis ℓ none τ_f ts).toBC.shape := by
+      rename_i π vis ℓ Α_c α τ_f ts
+      have hshape : (Value.cyclicMutLoan vis ℓ Α_c α τ_f ts).toBC.shape =
+          (Value.cyclicMutLoan vis ℓ Α_c none τ_f ts).toBC.shape := by
         cases vis with
         | false => simp [Value.toBC]
         | true => simp [Value.toBC, BC.Value.shape]
@@ -1101,6 +1101,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
       subst hΓ
       exact hmetadata.weak_preservation (hcleanup.weak_preservation (hs.killSet hgroup)) hno
+        hclosed
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s t : BC.LftCtx × Env}

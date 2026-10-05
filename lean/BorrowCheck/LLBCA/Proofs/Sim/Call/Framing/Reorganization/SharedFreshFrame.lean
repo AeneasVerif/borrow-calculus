@@ -63,13 +63,13 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enterFakeMutLoan hs h ih =>
       subst_vars
       exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) rfl
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β τ_p τ_bc τ_f τs P k hs hb h ih =>
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τs P k hs hb h ih =>
       subst v
       obtain ⟨π₀, β₀, τ_p₀, τ_c₀, v₀, hb₀, hp⟩ := hc.1 hr
       have he : π_b = π₀ := hw.borrowUnique hb₀ hb rfl rfl
       have hi := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hk
       exact hi.trans ((congrArg Path.pos he).trans hp.1)
-  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
+  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ Α_c β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
       hs hP hcap hl h ih =>
       subst v
       obtain ⟨π₀, vis₀, β_l₀, f₀, ts₀, c₀, hl₀, hp⟩ := hc.2 hr

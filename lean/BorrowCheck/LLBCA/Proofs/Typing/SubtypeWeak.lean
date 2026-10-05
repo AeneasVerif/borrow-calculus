@@ -43,8 +43,8 @@ private theorem mutLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem cyclicMutLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ : BC.Value} {ts : List BC.Value}
-    (h : (Value.cyclicMutLoan vis ℓ α τ ts).WeakWellFormed D Δ) :
-    (Value.cyclicMutLoan vis ℓ α τ ts).toBC.shape = τ.shape := by
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α τ ts).WeakWellFormed D Δ) :
+    (Value.cyclicMutLoan vis ℓ Α_c α τ ts).toBC.shape = τ.shape := by
   have he := (weak_latestFuture h.1 h.2).2.toShape.symm
   cases vis with
   | false => simpa only [Value.toBC] using he
@@ -66,8 +66,8 @@ private theorem resLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
 private theorem cyclicResLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {f : BC.Value}
     {ts : List BC.Value} {c : Value}
-    (h : (Value.cyclicResLoan vis ℓ β₀ β f ts c).WeakWellFormed D Δ) :
-    (Value.cyclicResLoan vis ℓ β₀ β f ts c).toBC.shape = f.shape := by
+    (h : (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts c).WeakWellFormed D Δ) :
+    (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts c).toBC.shape = f.shape := by
   have he := (weak_latestFuture h.2.1 h.2.2).2.toShape.symm
   cases vis with
   | false => simpa only [Value.toBC] using he
@@ -165,7 +165,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨⟨hcc.symm.trans (hw.1.trans hpc), hc', hwp⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ α β p c p' c' inner hv hv' ha hp hc hw
+    intro Α Λ v v' ℓ Α_c α β p c p' c' inner hv hv' ha hp hc hw
     subst v; subst v'
     have hwp := (hp.wellFormed_iff hD).mpr hw.2.2.2.1
     have hpc := (hp.toCompat hD hwp).symm
@@ -219,9 +219,9 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((mutLoan_shape hw).trans (mutLoan_shape hn).symm)⟩
   case cyclicMutLoan =>
-    intro Α Λ v v' vis vis' ℓ α β f ts ts' hv hv' ha hpre hs hd hw
+    intro Α Λ v v' vis vis' ℓ Α_c α β f ts ts' hv hv' ha hpre hs hd hw
     subst v; subst v'
-    have hn : (Value.cyclicMutLoan vis' ℓ β f ts').WeakWellFormed D Δ :=
+    have hn : (Value.cyclicMutLoan vis' ℓ Α_c β f ts').WeakWellFormed D Δ :=
       ⟨hw.1, sequence_weak hD hs hw.1⟩
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((cyclicMutLoan_shape hw).trans (cyclicMutLoan_shape hn).symm)⟩
@@ -251,14 +251,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.resBorrow_toBC_shape]
     exact congrArg₂ BC.Shape.mutBorrow hfc.toShape hc.toShape
   case cyclicResLoan =>
-    intro Α Λ v v' c vis vis' ℓ β₀ β β' f ts ts' hv hv' hb hpre hs hd hw
+    intro Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd hw
     subst v; subst v'
-    have hn : (Value.cyclicResLoan vis' ℓ β₀ β' f ts' c).WeakWellFormed D Δ :=
+    have hn : (Value.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' c).WeakWellFormed D Δ :=
       ⟨hw.1, hw.2.1, sequence_weak hD hs hw.2.1⟩
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((cyclicResLoan_shape hw).trans (cyclicResLoan_shape hn).symm)⟩
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs hw
+    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs hw
     subst v; subst v'
     have hwf := (hf.wellFormed_iff hD).mpr hw.2.1
     have hfc := (hf.toCompat hD hwf).symm

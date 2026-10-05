@@ -7,6 +7,39 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
+/-- Current refinement preserves the justification of the cyclic sets: the cycle
+    anchors are kept verbatim, shared loans keep their header, and place
+    evaluation follows the refined contents to the same endpoint. -/
+theorem Env.CurrentViews.cyclicSetJustified
+    {D : BC.DeclCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CurrentViews D Γ_s Ω Ω') (h : Env.CyclicSetJustified Γ Ω) :
+    Env.CyclicSetJustified Γ Ω' := by
+  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
+      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
+      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
+      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
+      ∃ (v'' : Value) (w' : Value),
+        EnvRead Ω' π' (.shrLoan true ℓ' (some g') v'') ∧
+        PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
+    intro π' ℓ' g' v' P g w π_a hl hp
+    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+    obtain ⟨d, rfl, hd⟩ := hloan.invert
+    obtain ⟨w', hp', -⟩ := hΩ.placeEval hd hp
+    exact ⟨d, w', hl', hp'⟩
+  constructor
+  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    rw [hrel.symm.invert] at hr₀
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr₀ hg hlive
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
+  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    rw [hrel.symm.invert] at hr₀
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr₀ hg hlive
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
+
 /-- Current refinement preserves global linkage from checked output bindings.
     Cyclic retained values are equal, so their ordinary typing contracts are
     reused unchanged, rather than inferred from compatible BC views. -/
@@ -29,6 +62,7 @@ theorem Env.CurrentViews.wellFormed
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    cyclicSetJustified := hΩ.cyclicSetJustified hwf.cyclicSetJustified'
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by
@@ -67,7 +101,7 @@ theorem Env.CurrentViews.wellFormed
         have heq := hloan.invert
         subst loan
         exact ⟨π_l, vis, β₀, β, τ_f, τs, hl', hpair⟩
-  · intro π vis ℓ α τ_f τs hl
+  · intro π vis ℓ Α_c α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.symm.invert
     rw [heq] at hl₀
@@ -76,7 +110,7 @@ theorem Env.CurrentViews.wellFormed
     have heq := hborrow.invert
     subst borrow
     exact ⟨π_b, β, τ_p, τ_c, c, hb', ht⟩
-  · intro π ℓ β τ_p τ_c c hb
+  · intro π ℓ Α_c β τ_p τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     have heq := hrel.symm.invert
     rw [heq] at hb₀
@@ -99,14 +133,14 @@ theorem Env.CurrentViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     rw [hloan.invert] at hl'
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl', hp, hf⟩
-  · intro π vis ℓ b₀ β f ts c hl
+  · intro π vis ℓ Α_c b₀ β f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     rw [hrel.symm.invert] at hl₀
     obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     rw [hborrow.invert] at hb'
     exact ⟨π_b, β_b, f_b, p, ts_b, hb', ht, hf⟩
-  · intro π ℓ b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     rw [hrel.symm.invert] at hb₀
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
@@ -132,14 +166,14 @@ theorem Env.CurrentViews.closedCycles
     (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor
-  · intro π vis ℓ α τ_f τs hl
+  · intro π vis ℓ Α_c α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     rw [hrel.symm.invert] at hl₀
     obtain ⟨π_b, β, τ_p, τ_c, c, hb, hprefix⟩ := hc.1 hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     rw [hborrow.invert] at hb'
     exact ⟨π_b, β, τ_p, τ_c, c, hb', hprefix⟩
-  · intro π ℓ b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     rw [hrel.symm.invert] at hb₀
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀

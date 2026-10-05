@@ -39,8 +39,8 @@ noncomputable def Value.cmbCount : Value → Nat
   | .mutBorrow _ _ _ _ v => v.cmbCount
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.cmbCount
-  | .cyclicMutLoan _ _ _ _ _ => 0
-  | .cyclicMutBorrow _ _ _ _ v => 1 + v.cmbCount
+  | .cyclicMutLoan _ _ _ _ _ _ => 0
+  | .cyclicMutBorrow _ _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
   | .shrLoan _ _ _ v => v.cmbCount
@@ -48,7 +48,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
-  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cmbCount
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.cmbCount
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
@@ -325,13 +325,13 @@ private noncomputable def Value.cmbCountAt
       | .mutBorrow _ _ _ _ v, .deref => v.cmbCountAt P
       | .deadMutBorrow _ _ _ (some v), .bot => v.cmbCountAt P
       | .deadShrBorrow _ _ (some v), .bot => v.cmbCountAt P
-      | .cyclicMutBorrow _ _ _ _ v, .cycle => v.cmbCountAt P
+      | .cyclicMutBorrow _ _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
       | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
-      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.cmbCountAt P
+      | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
       | .shrLoan _ _ _ v, .loan => v.cmbCountAt P
       | .tuple vs, .field i =>
@@ -524,8 +524,8 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
-    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     {π_src : Path} {v_src : Value} {P_src : Projs} {Α_b : BC.LftSet}
     (hsrc : EnvRead Ω π_src v_src)

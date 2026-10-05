@@ -476,7 +476,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β τ_p τ_bc τ_f τ_seq P k
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τ_seq P k
       hv hread _ ih =>
       intro hk
       subst hv

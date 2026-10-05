@@ -241,7 +241,7 @@ private theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
-      (.cyclicMutBorrow ℓ β τ_p τ_c (.cyclicMutLoan vis ℓ α τ_f τs))) :
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
     BorrowDep Ω ℓ ℓ 0 :=
   by simpa using BorrowDep.loan (P := []) hread rfl (Read.base rfl rfl) rfl
 
@@ -252,7 +252,7 @@ private theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
-      (.cyclicMutBorrow ℓ β τ_p τ_c (.cyclicMutLoan vis ℓ α τ_f τs))) :
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
     False :=
   hacyc.not_self_zero (BorrowDep.of_selfLoan_nil hread)
 

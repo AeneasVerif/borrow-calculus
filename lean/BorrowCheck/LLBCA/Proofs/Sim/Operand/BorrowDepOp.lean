@@ -36,9 +36,9 @@ open BorrowCheck.BC (LftCtx)
 private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
     v.toBorrowCurrent = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p, v = .mutBorrow ℓ α₀ α τ_p v_c) ∨
-      (∃ β τ_p τ_c, v = .cyclicMutBorrow ℓ β τ_p τ_c v_c) ∨
+      (∃ Α_c β τ_p τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
-      (∃ vis β₀ β f ts, v = .cyclicResLoan vis ℓ β₀ β f ts v_c) := by
+      (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
@@ -377,8 +377,8 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @borrow π P v_b v_p w houter hborrow hinner htarget hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p, rfl⟩ | ⟨β, p, c, rfl⟩ |
-            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, rfl⟩
+            ⟨α₀, α, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π
@@ -403,8 +403,8 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @loan π P v_b v_p w houter hborrow hinner hloan hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p, rfl⟩ | ⟨β, p, c, rfl⟩ |
-            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, rfl⟩
+            ⟨α₀, α, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π

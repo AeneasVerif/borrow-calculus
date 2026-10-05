@@ -72,9 +72,9 @@ theorem OperandPreservation.Context.unbox {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π u hr
     exact h.layout (read_boxed_head hr)
   · apply OperandSafety.Facts.intro
-    · intro π ℓ β tp tc body hr
+    · intro π ℓ A β tp tc body hr
       exact h.runtime.cmb_safe (read_boxed_head hr)
-    · intro π vis ℓ τ ts hr hf
+    · intro π vis ℓ A τ ts hr hf
       obtain ⟨ρ, β, tp, tc, body, hb, hm⟩ := h.runtime.cml_shape (read_boxed_head hr) hf
       obtain ⟨ρ', hρ', hb'⟩ := read_unboxed_head hb (by intro he; cases he)
       exact ⟨ρ', β, tp, tc, body, hb', hm⟩
@@ -93,9 +93,9 @@ theorem OperandPreservation.Context.unbox {D : BC.DeclCtx} {Δ : TyVarCtx}
       | succ i =>
           exact h.mutable.root (i := i + 1)
             (by simpa only [consAnon_lookup_succ] using hl)
-    · intro π ℓ β tp tc body hr
+    · intro π ℓ A β tp tc body hr
       exact h.mutable.cmb (read_boxed_head hr)
-    · intro π vis ℓ β₀ β tf ts body hr
+    · intro π vis ℓ A β₀ β tf ts body hr
       exact h.mutable.crl (read_boxed_head hr)
 
 theorem RefinementSimulation.State.consAnon {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -250,11 +250,11 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
       exact ⟨boxedHeadPath σ, vis, β₀, β, τ, ts, read_boxed_head hl, ht⟩
-    · intro π vis ℓ α τ ts hr
+    · intro π vis ℓ A α τ ts hr
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, β, tp, tc, vc, hb, ht⟩ := h.1.cmlToCmb hs
       exact ⟨boxedHeadPath σ, β, tp, tc, vc, read_boxed_head hb, ht⟩
-    · intro π ℓ β tp tc vc hr
+    · intro π ℓ A β tp tc vc hr
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨boxedHeadPath σ, vis, α, τ, ts, read_boxed_head hl, ht⟩
@@ -294,11 +294,11 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, β₀, β, τ, ts, hl', ht⟩
-    · intro π vis ℓ α τ ts hr
+    · intro π vis ℓ A α τ ts hr
       obtain ⟨ρ, β, tp, tc, vc, hb, ht⟩ := h.1.cmlToCmb (read_boxed_head hr)
       obtain ⟨ρ', he, hb'⟩ := read_unboxed_head hb (by intro he; cases he)
       exact ⟨ρ', β, tp, tc, vc, hb', ht⟩
-    · intro π ℓ β tp tc vc hr
+    · intro π ℓ A β tp tc vc hr
       obtain ⟨ρ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, α, τ, ts, hl', ht⟩

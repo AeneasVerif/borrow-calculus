@@ -202,6 +202,36 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
       exact ⟨targetOut, hcorrOut,
         .fieldAdt hv hlookup hP hpe⟩
 
+/-- The path map underlying `HeadSwapCorr`. -/
+private def headSwapPath (π : Path) : Path :=
+  ⟨if π.pos = 0 then 1 else if π.pos = 1 then 0 else π.pos, π.projs⟩
+
+private theorem HeadSwapCorr.eq_headSwapPath {source target : Path}
+    (h : HeadSwapCorr source target) : target = headSwapPath source := by
+  rcases h with ⟨Q, rfl, rfl⟩ | ⟨Q, rfl, rfl⟩ | ⟨i, Q, rfl, rfl⟩
+  · rfl
+  · rfl
+  · simp [headSwapPath]
+
+private theorem headSwapPath_append (π : Path) (e : PathElem) :
+    headSwapPath (π ++ [e]) = headSwapPath π ++ [e] := rfl
+
+private theorem cyclicSetJustified_swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
+    (h : Env.CyclicSetJustified Γ (Env.consAnon a (Env.consAnon b Ω))) :
+    Env.CyclicSetJustified Γ (Env.consAnon b (Env.consAnon a Ω)) := by
+  have fwd : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon a (Env.consAnon b Ω)) π r →
+      EnvRead (Env.consAnon b (Env.consAnon a Ω)) (headSwapPath π) r := by
+    intro π r hr
+    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
+    rw [← hc.eq_headSwapPath]
+    exact ht
+  have back : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon b (Env.consAnon a Ω)) π r →
+      ∃ π₀, headSwapPath π₀ = π ∧ EnvRead (Env.consAnon a (Env.consAnon b Ω)) π₀ r := by
+    intro π r hr
+    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
+    exact ⟨t, hc.symm.eq_headSwapPath.symm, ht⟩
+  exact h.mapEnv headSwapPath headSwapPath_append fwd fwd fwd back back
+
 theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
@@ -225,6 +255,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    cyclicSetJustified := cyclicSetJustified_swap_heads hwf.cyclicSetJustified'
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -267,7 +298,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     obtain ⟨π_l, hcorr_l, hloan⟩ :=
       envRead_swap_heads hloanSource
     exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
-  · intro π_l vis ℓ α τ_f τs hloan
+  · intro π_l vis ℓ Α_c α τ_f τs hloan
     obtain ⟨source_l, hcorr_l, hloanSource⟩ :=
       envRead_swap_heads hloan
     obtain ⟨source_b, β, τ_p, τ_c, v_c,
@@ -276,7 +307,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     obtain ⟨π_b, hcorr_b, hborrow⟩ :=
       envRead_swap_heads hborrowSource
     exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hborrow
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
       envRead_swap_heads hborrow
     obtain ⟨source_l, vis, α, τ_f, τs, hloanSource, htype⟩ :=
@@ -409,6 +440,8 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    cyclicSetJustified := hwf.cyclicSetJustified'.of_reads
+      (fun hr => hr.consAnon_to_pushAnon) (fun hr => hr.pushAnon_to_consAnon)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -440,12 +473,12 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hwf.mbToMl hborrow.pushAnon_to_consAnon
     exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan.consAnon_to_pushAnon, hrelated⟩
-  · intro π_l vis ℓ α τ_f τs hloan
+  · intro π_l vis ℓ Α_c α τ_f τs hloan
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ :=
       hwf.cmlToCmb hloan.pushAnon_to_consAnon
     exact ⟨π_b, β, τ_p, τ_c, v_c,
       hborrow.consAnon_to_pushAnon, htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hborrow
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
       hwf.cmbToCml hborrow.pushAnon_to_consAnon
     exact ⟨π_l, vis, α, τ_f, τs,
@@ -1140,8 +1173,8 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
   rcases Value.loanId_eq_some_iff.mp h with
-    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩ |
-    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, A, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩ |
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, A, b₀, b, f, ts, c, rfl⟩
   · simp
   · simp
   · simp
@@ -1159,8 +1192,8 @@ theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     ∃ target after, Relocated i Pi source target ∧
       EnvRead (Env.consAnon v Ω') target after ∧ after.loanId = some ℓ := by
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, c, rfl⟩ |
-    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, A, α, τ_f, τs, rfl⟩ | ⟨vis, α, c, rfl⟩ |
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, A, b₀, b, f, ts, c, rfl⟩
   · obtain ⟨target, hrel, ht⟩ :=
       reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
     exact ⟨target, _, hrel, ht, rfl⟩
@@ -1191,8 +1224,8 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
       EnvRead (Env.consAnon v Ω') target r' ∧
       r'.mutBorrowId = some ℓ := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w₀, rfl⟩ | ⟨β, τ_p, τ_c, w₀, rfl⟩ |
-    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    ⟨α₀, α, τ_p, w₀, rfl⟩ | ⟨A, β, τ_p, τ_c, w₀, rfl⟩ |
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨A, b₀, b, f, p, ts, rfl⟩
   · obtain ⟨target, current', hrel, htgt⟩ :=
       reloc_out_mutBorrow hlook hreadV hwrite hread
     exact ⟨target, _, hrel, htgt, rfl⟩
@@ -1326,17 +1359,18 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ, c', hρ, hl⟩ := reloc_in_resLoan hlook hread_v hwrite hl'
       exact ⟨ρ, res, vis, al, bl, pl, fl, tsl, c', hl, hp, hf⟩
     crlToCrb := by
-      intro π vis k b₀ b f ts c hr
+      intro π vis k A b₀ b f ts c hr
       obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
       obtain ⟨ρ', bb, fb, p, tsb, hb', ht, hf⟩ := hwf.crlToCrb hr'
       obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
       exact ⟨ρ, bb, fb, p, tsb, hb, ht, hf⟩
     crbToCrl := by
-      intro π k b₀ b f p ts hr
+      intro π k A b₀ b f p ts hr
       obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
       obtain ⟨ρ', vis, bl, fl, tsl, c, hl', ht, hf⟩ := hwf.crbToCrl hr'
       obtain ⟨ρ, hρ, hl⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl'
       exact ⟨ρ, vis, bl, fl, tsl, c, hl, ht, hf⟩
+    cyclicSetJustified := ?_
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1378,7 +1412,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
         ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan'
     exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan, hrelated⟩
-  · intro π_l vis ℓ α τ_f τs hloan
+  · intro π_l vis ℓ Α_c α τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan
@@ -1388,7 +1422,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrow'
     exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hborrow
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
     obtain ⟨π_b', hrel_b, hborrow'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrow
@@ -1398,6 +1432,32 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan'
     exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
+  · have restore : ∀ {π ρ : Path} {g : Lifetime}, Relocated i Pi π ρ →
+        (∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (x : Value),
+          EnvRead (Env.consAnon v (Ω.update i w')) π' (.shrLoan true ℓ' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ (Env.consAnon v (Ω.update i w')) (π' ++ [PathElem.loan]) v' P
+            (.deref g) x ρ) →
+        ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (x : Value),
+          EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) x π := by
+      intro π ρ g hrel hjust
+      obtain ⟨π', ℓ', g', v', P, x, hl, hle, hlive, hp⟩ := hjust
+      obtain ⟨σ, hσ, hl'⟩ := reloc_in_simple hlook hread_v hwrite
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+      obtain ⟨σ', hσ', hp'⟩ := PlaceEval.reloc_in hlook hread_v hwrite (hσ.append .loan) hp
+      rw [hσ'.source_inj hrel] at hp'
+      exact ⟨σ, ℓ', g', v', P, x, hl', hle, hlive, hp'⟩
+    constructor
+    · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+      obtain ⟨ρ, hrel, hr'⟩ := reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
+      exact restore hrel (hwf.cyclicSetJustified'.1 hr' hg hlive)
+    · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+      obtain ⟨ρ, hrel, hr'⟩ := reloc_out_simple hlook hread_v hwr'
+        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
+      exact restore hrel (hwf.cyclicSetJustified'.2 hr' hg hlive)
   · intro π₀ π₁ ℓ r₀ r₁ hread₀ hread₁ hid₀ hid₁
     obtain ⟨ρ₀, r'₀, hrel₀, htarget₀, hid'₀⟩ :=
       reloc_out_loan hlook hread_v hwr' hid₀ hread₀

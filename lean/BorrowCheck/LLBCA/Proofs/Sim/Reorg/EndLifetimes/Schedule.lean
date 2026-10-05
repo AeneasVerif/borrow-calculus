@@ -74,10 +74,10 @@ inductive Value.HardHead
       target = .resBorrow res_b ℓ α₀ α p ts β₀ β f →
       ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ α ∧ BC.LftLive Ξ β₀) → HardHead Ξ target
   | cyclicResLoan :
-      target = .cyclicResLoan vis ℓ β₀ β f ts current →
+      target = .cyclicResLoan vis ℓ Α_c β₀ β f ts current →
       ¬ (BC.LftLive Ξ β₀ ∧ BC.LftLive Ξ β) → HardHead Ξ target
   | cyclicResBorrow :
-      target = .cyclicResBorrow ℓ β₀ β f p ts →
+      target = .cyclicResBorrow ℓ Α_c β₀ β f p ts →
       ¬ BC.LftLive Ξ β₀ → HardHead Ξ target
   | mutLoanFixed :
       target = .mutLoan vis ℓ α₀ α τ_f τs →
@@ -100,14 +100,14 @@ inductive Value.HardHead
   /-- A cyclic mutable loan carries no initial lifetime, so the only pending
       obligation it can hold is its own current lifetime. -/
   | cyclicMutLoan :
-      target = .cyclicMutLoan vis ℓ α τ_f τs →
+      target = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       (¬ BC.LftLiveOpt Ξ α) → HardHead Ξ target
 
 def Value.HardHead.InnerNoHard
     (Ξ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ v => v.NoHardPendingIn Ξ
   | .virtualMutLoan _ _ v _ _ => v.NoHardPendingIn Ξ
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v => v.NoHardPendingIn Ξ
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v => v.NoHardPendingIn Ξ
   | _ => True
 
 private theorem Value.hardCount_pos_ready_read
@@ -138,7 +138,7 @@ private theorem Value.hardCount_pos_ready_read
           rintro ⟨ha, hb, hb'⟩
           rw [Value.hardCountIn_eq] at hpos
           exact hc (by simpa [ha, hb, hb'] using hpos)
-    | cyclicResLoan vis ℓ β₀ β f ts current =>
+    | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         by_cases hc : 0 < current.hardCountIn Ξ
         · obtain ⟨Q, r, hr, hh, hf⟩ := ih (sizeOf current) (by simp at hsize ⊢; omega) hc rfl
           exact ⟨.loan :: Q, r, .cyclicResLoan rfl rfl hr, hh, hf⟩
@@ -222,13 +222,13 @@ private theorem Value.hardCount_pos_ready_read
                 omega) (by simpa only [Value.hardCountIn_deadMutBorrow_some] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .deadMutBorrow rfl rfl hr, hh, hf⟩
-    | cyclicMutLoan vis ℓ α τ_f τs =>
+    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         have hα : ¬ BC.LftLiveOpt Ξ α := by
           by_contra hα
           simp [hα] at hpos
         exact ⟨[], _, .base rfl rfl,
           .cyclicMutLoan rfl hα, trivial⟩
-    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
           ih (sizeOf w) (by
             simp at hsize ⊢
@@ -1715,7 +1715,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
   | cyclicResLoan hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))
-      exact ih henv' hwf.2.2.2.1 hvalid.2.2.1
+      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.1
         (.forgettable rfl (hinv.wellFormed.crlCurrentForgettable henv))
   | @activatedResLoan source result current α β p c f P Q hv hP hi ih =>
       subst_vars
@@ -1811,7 +1811,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (BCValueEndableSource_mutBorrow_current
                 hinv.wellFormed.declsWf
                 (by simpa only [Value.toBC] using hwf.toBC) hwhole)
-  | @cyclicMutBorrow v target v_c k β σ_p σ_c projs Pi
+  | @cyclicMutBorrow v target v_c k Α_c β σ_p σ_c projs Pi
       hvalue hP hinner ih =>
       /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
          borrow *stores* its current type `σ_c`, `Value.WellFormed` types the
@@ -1830,7 +1830,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | endable heq hend =>
             subst_vars
             simp only [Value.Endable, BC.Value.Endable] at hend
-            exact Or.inl ⟨∅, σ_c, .refl rfl, hend.2, hvalid.2.2.1⟩
+            exact Or.inl ⟨∅, σ_c, .refl rfl, hend.2, hvalid.2.2.2.1⟩
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1845,9 +1845,10 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               hinv.wellFormed.declsWf
               (by simpa only [Value.toBC] using hwf.toBC)
               (by simpa [Value.toBC] using hsource)
-      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2
+      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
-          hwf.2.2.2.1 hwf.2.2.1 (BC.Subtype.refl rfl) hcurrentSource)
+          hwf.2.2.2.1 (hwf.2.2.1.relax_alpha (fun _ h => absurd h (by simp)))
+          (BC.Subtype.refl rfl) hcurrentSource)
   | deadMutBorrow hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2200,7 +2201,7 @@ private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts))
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀)) :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
@@ -2285,9 +2286,9 @@ inductive Env.HardReady
       (BC.LftDead (Γ.killSet Alpha) (some β₀) →
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f) →
       HardReady D Δ Γ Alpha Ω
-  | cyclicResBorrow : ∀ {π : Path} {ℓ : LoanId} {β₀ : Lifetime}
+  | cyclicResBorrow : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-      EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts) →
+      EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
       BC.LftDead (Γ.killSet Alpha) (some β₀) →
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f →
       HardReady D Δ Γ Alpha Ω
@@ -2316,9 +2317,9 @@ inductive Env.HardReady
   /-- A hard cyclic mutable loan has a nonempty target-dead current lifetime. It
       stores no value and has no initial lifetime, so `ReorgEnd-CyclicMutableLoan`
       ends it in a single simple step. -/
-  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
+  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
+      EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       (¬ BC.LftLiveOpt (Γ.killSet Alpha) α) →
       HardReady D Δ Γ Alpha Ω
 
@@ -2344,7 +2345,7 @@ private theorem Env.ReorgInvariant.ready_cyclicResBorrow {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts))
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀)) : Env.HardReady D Δ Γ Alpha Ω :=
   .cyclicResBorrow hr hd (hinv.pending_cyclicResBorrow_return hr hd)
 
@@ -2585,7 +2586,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb
-  | @cyclicResBorrow π_b ℓ β₀ β_b f_b p ts_b hborrow hdead hreturn =>
+  | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
       rcases hloan.cyclicResBorrow_disjoint_or_inside hborrow with hdisj | hinside
@@ -2599,7 +2600,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               subst pos
               exact congrArg (fun Q => (⟨π_l.pos, Q⟩ : Path)) hP.symm
         have hb' : EnvRead Ω ⟨π_l.pos, (π_l.projs ++ [PathElem.loan]) ++ P⟩
-            (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b) := hpath ▸ hborrow
+            (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b) := hpath ▸ hborrow
         obtain ⟨w, hw, hinner⟩ := hb'.split
         have he : w = current := hw.det (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
         subst w
@@ -2659,12 +2660,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
         have hbackCut : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (Value.deadMutBorrow none f_b (latestFuture p ts_b) none).toBC
-            (Value.cyclicResBorrow ℓ β₀ β_b f_b p ts_b).toBC := by
+            (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b).toBC := by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hβDead) (.refl rfl) (.refl rfl)
         have hbackRoot : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (if vis then Value.fakeMutLoan β'_l v_f else v_f).toBC
-            (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current).toBC := by
+            (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
           have hle : BC.LftLe (Γ.killSet Alpha) β'_l (some β_l) := by
             rw [hβ]
             split
@@ -2744,6 +2745,12 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb
             crbToCrl := hreserved.crbToCrl
+            /- TODO(proof): transport `cyclicSetJustified` across the reserved
+               return write (cyclic reserved borrow returned into its loan).
+               Justifying `PlaceEval … (.deref g)` walks may traverse the
+               rewritten loan, and a walk-rerouting lemma for this write is
+               missing. No rule or invariant change is needed. -/
+            cyclicSetJustified := sorry
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed
@@ -2765,7 +2772,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           hsteps, hborrow, hvalid, hlt, htarget, hinv', hnosb'⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
-  | @cyclicMutLoan π vis ℓ α τ_f τs hread hmem =>
+  | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hread hmem =>
       /- ReorgEnd-CyclicMutableLoan: a single `DirectSimpleEnd` step drops the
          loan's current lifetime to `∅`. -/
       have hdead : BC.LftDead (Γ.killSet Alpha) α := by
@@ -2773,7 +2780,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         | none => exact (hmem trivial).elim
         | some a => exact .mem hmem
       obtain ⟨Ω', hwrite⟩ :=
-        hread.write_exists (new := .cyclicMutLoan vis ℓ none τ_f τs)
+        hread.write_exists (new := .cyclicMutLoan vis ℓ Α_c none τ_f τs)
       have hstep : DirectSimpleEnd (Γ.killSet Alpha) Ω Ω' :=
         .cyclicMutLoan hread hmem hdead hwrite
       obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep

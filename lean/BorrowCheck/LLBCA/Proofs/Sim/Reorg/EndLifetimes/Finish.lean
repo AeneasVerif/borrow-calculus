@@ -898,6 +898,16 @@ private theorem BC.Values.AllValidLifetimes.endLifetimes
                 exact hcomponent)
               τ' htail
 
+private theorem BC.LftSet.validIn_allLive {Γ Γ' Ξ : BC.LftCtx}
+    (hmap : ∀ α, BC.LftLive Γ α → BC.LftLive Ξ α → BC.LftLive Γ' α)
+    {Α : BC.LftSet} (h : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) :
+    ∀ γ ∈ BC.LftSet.validIn Ξ Α, BC.LftLiveOpt Γ' γ := by
+  intro γ hγ
+  obtain ⟨hmem, hlive⟩ := BC.LftSet.mem_validIn.mp hγ
+  cases γ with
+  | none => trivial
+  | some a => exact hmap a (h _ hmem) hlive
+
 private theorem Value.AllValidLifetimes.endLifetimes
     {Γ Γ' Ξ : BC.LftCtx}
     (hmap : ∀ α, BC.LftLive Γ α → BC.LftLive Ξ α → BC.LftLive Γ' α) :
@@ -943,9 +953,10 @@ private theorem Value.AllValidLifetimes.endLifetimes
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       exact ⟨hmap _ hall.1 hnone.1, hmap _ hall.2.1 hnone.2.1,
-        ih hall.2.2.1 hnone.2.2,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hf,
-        BC.Values.AllValidLifetimes.endLifetimes hmap hn hall.2.2.2.2 hseq⟩
+        BC.LftSet.validIn_allLive hmap hall.2.2.1,
+        ih hall.2.2.2.1 hnone.2.2,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.1 hf,
+        BC.Values.AllValidLifetimes.endLifetimes hmap hn hall.2.2.2.2.2 hseq⟩
   | cyclicResBorrow hs ht hp hn hseq hf =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -955,9 +966,10 @@ private theorem Value.AllValidLifetimes.endLifetimes
         | none => trivial
         | some a => exact hmap a ha hb
       exact ⟨hmap _ hall.1 hnone.1, hopt _ hall.2.1 hnone.2,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hf,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hp,
-        BC.Values.AllValidLifetimes.endLifetimes hmap hn hall.2.2.2.2 hseq⟩
+        BC.LftSet.validIn_allLive hmap hall.2.2.1,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hf,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.1 hp,
+        BC.Values.AllValidLifetimes.endLifetimes hmap hn hall.2.2.2.2.2 hseq⟩
   | activatedResLoan hs ht hp hc hf hi ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -1053,7 +1065,7 @@ private theorem Value.AllValidLifetimes.endLifetimes
         BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hc,
         ih hall.2.2.2 hnone.2⟩
   | cyclicMutLoan hsource htarget hf hlen hs =>
-      rename_i vis ℓ α τ_f τ'_f τs τs'
+      rename_i vis ℓ Α_c α τ_f τ'_f τs τs'
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       have hα :
@@ -1062,11 +1074,11 @@ private theorem Value.AllValidLifetimes.endLifetimes
         | none => trivial
         | some α =>
             exact hmap _ hall.1 hnone
-      exact ⟨hα,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.1 hf,
-        BC.Values.AllValidLifetimes.endLifetimes hmap hlen hall.2.2 hs⟩
+      exact ⟨hα, BC.LftSet.validIn_allLive hmap hall.2.1,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hf,
+        BC.Values.AllValidLifetimes.endLifetimes hmap hlen hall.2.2.2 hs⟩
   | cyclicMutBorrow hsource htarget hp hc hcurrent ih =>
-      rename_i current current' ℓ β τ_p τ'_p τ_c τ'_c
+      rename_i current current' ℓ Α_c β τ_p τ'_p τ_c τ'_c
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       have hβ :
@@ -1075,10 +1087,10 @@ private theorem Value.AllValidLifetimes.endLifetimes
         | none => trivial
         | some β =>
             exact hmap _ hall.1 hnone.1
-      exact ⟨hβ,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.1 hp,
-        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hc,
-        ih hall.2.2.2 hnone.2⟩
+      exact ⟨hβ, BC.LftSet.validIn_allLive hmap hall.2.1,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.1 hc,
+        ih hall.2.2.2.2 hnone.2⟩
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
       subst_vars
@@ -1210,7 +1222,7 @@ private theorem Value.noLifetimeFor.eraseHidden {Ξ : BC.LftCtx} :
   | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseHidden (v := c) h.2.2⟩
-  | .cyclicResLoan _ _ _ _ _ _ c, h => by
+  | .cyclicResLoan _ _ _ _ _ _ _ c, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, h.2.1, Value.noLifetimeFor.eraseHidden (v := c) h.2.2⟩
   | .var _ w, h => by
@@ -1227,8 +1239,8 @@ private theorem Value.noLifetimeFor.eraseHidden {Ξ : BC.LftCtx} :
   | .deadMutBorrow _ _ _ (some w), h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, Value.noLifetimeFor.eraseHidden (v := w) h.2⟩
-  | .cyclicMutLoan _ _ _ _ _, h => h
-  | .cyclicMutBorrow _ _ _ _ w, h => by
+  | .cyclicMutLoan _ _ _ _ _ _, h => h
+  | .cyclicMutBorrow _ _ _ _ _ w, h => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.noLifetimeFor] at h ⊢
       exact ⟨h.1, Value.noLifetimeFor.eraseHidden (v := w) h.2⟩
   | .virtualMutLoan _ _ w _ _, h => by
@@ -2367,6 +2379,17 @@ private theorem BC.Ctx.Le.endLifetimes_killSet {Γ : BC.LftCtx}
     BC.Ctx.Le (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
   BC.Ctx.Le.refl (Γ.killSet Alpha)
 
+private theorem BC.LftSet.dead_or_le_validIn (Γ : BC.LftCtx) (Α : BC.LftSet) :
+    ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.validIn Γ Α, BC.LftLe Γ β γ := by
+  classical
+  intro β hβ
+  by_cases hl : BC.LftLiveOpt Γ β
+  case pos => exact .inr ⟨β, BC.LftSet.mem_validIn.mpr ⟨hβ, hl⟩, BC.LftLe.refl rfl⟩
+  case neg =>
+    cases β with
+    | none => exact (hl trivial).elim
+    | some a => exact .inl (.mem hl)
+
 private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
@@ -2387,6 +2410,13 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
   have hΑfilter : ∀ (μ : Option Lifetime) (Α' : BC.LftSet),
       ∀ β ∈ BC.LftSet.filterLe (Γ.killSet Alpha) μ Α', BC.endLifetime (Γ.killSet Alpha) β = β :=
     fun _ _ _ hβ => BC.endLifetime_eq_self (BC.LftSet.mem_filterLe.mp hβ).1.valid
+  have hΑvalid : ∀ (Α' : BC.LftSet),
+      ∀ β ∈ BC.LftSet.validIn (Γ.killSet Alpha) Α', BC.endLifetime (Γ.killSet Alpha) β = β :=
+    fun _ _ hβ => BC.endLifetime_eq_self (BC.LftSet.liveOpt_of_mem_validIn hβ)
+  have htoValid : ∀ {w : Value} {Α' : BC.LftSet} {ad : Bool},
+      w.WellFormed D Δ (Γ.killSet Alpha) Α' ad →
+      w.WellFormed D Δ (Γ.killSet Alpha) (BC.LftSet.validIn (Γ.killSet Alpha) Α') ad :=
+    fun h => h.change_alpha (BC.LftSet.dead_or_le_validIn _ _)
   induction hend generalizing Α allowDead with
     | ifThenElse hs ht hi ho ih =>
         subst_vars
@@ -2452,7 +2482,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.endLifetime_eq_self (α := some _) hnone.2.1] at hb'
         refine ⟨hb', ?_,
           subtypeSequence.endLifetimesCtx hD hctx hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
-          ih hΑempty hcWf hnone.2.2,
+          ih (hΑvalid _) (htoValid hcWf) hnone.2.2,
           Forgettable.endLifetimesTerminal hD hΑempty hcWf.bcWellFormed hnone.2.2 hforget hc,
           (hf.wellFormed_iff hD).mp hfWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
@@ -2616,7 +2646,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (hp.wellFormed_iff hD).mp hwf.2.2.2.2.2.1,
               (hc.wellFormed_iff hD).mp hwf.2.2.2.2.2.2⟩
     | cyclicMutLoan hsource htarget hf hlen hs =>
-        rename_i vis ℓ α τ_f τ'_f τs τs'
+        rename_i vis ℓ Α_c α τ_f τ'_f τs τs'
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
         /- A cyclic loan has no initial lifetime; only the hidden-loan side
@@ -2633,7 +2663,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BCValues.wellFormed_endLifetimes hD
             (List.Forall₂.of_get hlen hs) hwf.2.2.2⟩
     | cyclicMutBorrow hsource htarget hp hc hcurrent ih =>
-        rename_i current current' ℓ β τ_p τ'_p τ_c τ'_c
+        rename_i current current' ℓ Α_c β τ_p τ'_p τ_c τ'_c
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
         have hdead :=
@@ -2642,7 +2672,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             BC.LftDead (Γ.endLifetimes Alpha) β := by
           simpa [BC.endLifetime_eq_self hnone.1] using hdead
         have hcurrentWf :=
-          ih hΑempty hwf.2.2.2.1 hnone.2
+          ih (hΑvalid _) (htoValid hwf.2.2.2.1) hnone.2
         /- A cyclic mutable borrow is a dead borrow whose retained value is
            typed at `τ_c`, so the typing is transported along `hc`. -/
         have htype :=
@@ -2994,15 +3024,15 @@ private theorem Value.EndLifetimes.resBorrow_right_inv {Ξ : BC.LftCtx} {v : Val
 
 private theorem Value.EndLifetimes.cyclicResLoan_right_inv {Ξ : BC.LftCtx} {v current : Value}
     {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (h : v.EndLifetimes D Ξ (.cyclicResLoan vis ℓ b₀ β f ts current)) :
-    ∃ f₀ ts₀ c₀, v = .cyclicResLoan vis ℓ b₀ β f₀ ts₀ c₀ ∧
-      f₀.EndLifetimes D Ξ f ∧ List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts₀ ts ∧
+    (h : v.EndLifetimes D Ξ (.cyclicResLoan vis ℓ Α_c b₀ β f ts current)) :
+    ∃ A₀ f₀ ts₀ c₀, v = .cyclicResLoan vis ℓ A₀ b₀ β f₀ ts₀ c₀ ∧
+      Α_c = BC.LftSet.validIn Ξ A₀ ∧ f₀.EndLifetimes D Ξ f ∧ List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts₀ ts ∧
       c₀.EndLifetimes D Ξ current := by
   cases h with
   | ifThenElse hs ht => cases ht
   | cyclicResLoan hs ht hf hn hseq hc =>
       cases ht
-      exact ⟨_, _, _, hs, hf, List.Forall₂.of_get hn hseq, hc⟩
+      exact ⟨_, _, _, _, hs, rfl, hf, List.Forall₂.of_get hn hseq, hc⟩
   | var hs ht | lit hs ht | tuple hs ht | mutLoan hs ht | mutBorrow hs ht
   | deadMutBorrowNone hs ht | deadMutBorrowSome hs ht | cyclicMutLoan hs ht | cyclicMutBorrow hs ht
   | virtualMutLoan hs ht | fakeMutLoan hs ht | shrLoan hs ht | shrBorrow hs ht
@@ -3012,15 +3042,15 @@ private theorem Value.EndLifetimes.cyclicResLoan_right_inv {Ξ : BC.LftCtx} {v c
 
 private theorem Value.EndLifetimes.cyclicResBorrow_right_inv {Ξ : BC.LftCtx} {v : Value}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (h : v.EndLifetimes D Ξ (.cyclicResBorrow ℓ b₀ β f p ts)) :
-    ∃ p₀ f₀ ts₀, v = .cyclicResBorrow ℓ b₀ β f₀ p₀ ts₀ ∧
-      p₀.EndLifetimes D Ξ p ∧ f₀.EndLifetimes D Ξ f ∧
+    (h : v.EndLifetimes D Ξ (.cyclicResBorrow ℓ Α_c b₀ β f p ts)) :
+    ∃ A₀ p₀ f₀ ts₀, v = .cyclicResBorrow ℓ A₀ b₀ β f₀ p₀ ts₀ ∧
+      Α_c = BC.LftSet.validIn Ξ A₀ ∧ p₀.EndLifetimes D Ξ p ∧ f₀.EndLifetimes D Ξ f ∧
       List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts₀ ts := by
   cases h with
   | ifThenElse hs ht => cases ht
   | cyclicResBorrow hs ht hp hn hseq hf =>
       cases ht
-      exact ⟨_, _, _, hs, hp, hf, List.Forall₂.of_get hn hseq⟩
+      exact ⟨_, _, _, _, hs, rfl, hp, hf, List.Forall₂.of_get hn hseq⟩
   | var hs ht | lit hs ht | tuple hs ht | mutLoan hs ht | mutBorrow hs ht
   | deadMutBorrowNone hs ht | deadMutBorrowSome hs ht | cyclicMutLoan hs ht | cyclicMutBorrow hs ht
   | virtualMutLoan hs ht | fakeMutLoan hs ht | shrLoan hs ht | shrBorrow hs ht
@@ -3145,9 +3175,9 @@ private theorem Value.EndLifetimes.cyclicMutLoan_right_inv
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : v.EndLifetimes D Ξ
-      (.cyclicMutLoan vis ℓ α τ_f τs)) :
-    ∃ σ_f σs,
-      v = .cyclicMutLoan vis ℓ α σ_f σs ∧
+      (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    ∃ A₀ σ_f σs,
+      v = .cyclicMutLoan vis ℓ A₀ α σ_f σs ∧ Α_c = BC.LftSet.validIn Ξ A₀ ∧
       σ_f.EndLifetimes D Ξ τ_f ∧
       List.Forall₂ (BC.Value.EndLifetimes D Ξ)
         σs τs := by
@@ -3159,7 +3189,7 @@ private theorem Value.EndLifetimes.cyclicMutLoan_right_inv
   | cyclicMutLoan hsource htarget hf hlen hs =>
       injection htarget
       subst_vars
-      exact ⟨_, _, rfl, hf, List.Forall₂.of_get hlen hs⟩
+      exact ⟨_, _, _, rfl, rfl, hf, List.Forall₂.of_get hlen hs⟩
   | lit hsource htarget => cases htarget
   | tuple hsource htarget hlen hcomponents => cases htarget
   | mutLoan hsource htarget hf hlen hs => cases htarget
@@ -3184,9 +3214,9 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_right_inv
     {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {current : Value}
     (h : v.EndLifetimes D Ξ
-      (.cyclicMutBorrow ℓ β τ_p τ_c current)) :
-    ∃ σ_p σ_c source,
-      v = .cyclicMutBorrow ℓ β σ_p σ_c source ∧
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c current)) :
+    ∃ A₀ σ_p σ_c source,
+      v = .cyclicMutBorrow ℓ A₀ β σ_p σ_c source ∧ Α_c = BC.LftSet.validIn Ξ A₀ ∧
       σ_p.EndLifetimes D Ξ τ_p ∧
       σ_c.EndLifetimes D Ξ τ_c ∧
       source.EndLifetimes D Ξ current := by
@@ -3198,7 +3228,7 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_right_inv
   | cyclicMutBorrow hsource htarget hp hc hinner =>
       injection htarget
       subst_vars
-      exact ⟨_, _, _, rfl, hp, hc, hinner⟩
+      exact ⟨_, _, _, _, rfl, rfl, hp, hc, hinner⟩
   | lit hsource htarget => cases htarget
   | tuple hsource htarget hlen hcomponents => cases htarget
   | mutLoan hsource htarget hf hlen hs => cases htarget
@@ -3865,9 +3895,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | resBorrow hs | activatedResLoan hs | activatedResBorrow hs | cyclicResLoan hs
       | cyclicResBorrow hs | box hs | adt hs | cons hs | botNone hs | botSome hs => cases hs
     crlToCrb := by
-      intro π vis ℓ b₀ β f ts current hr
+      intro π vis ℓ A b₀ β f ts current hr
       obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
-      obtain ⟨f₀, ts₀, c₀, rfl, hf, hts, hc⟩ := hm.cyclicResLoan_right_inv
+      obtain ⟨A₀, f₀, ts₀, c₀, rfl, rfl, hf, hts, hc⟩ := hm.cyclicResLoan_right_inv
       obtain ⟨π_b, b_b, f_b, p, ts_b, hb, htype, hfb⟩ := hwf.crlToCrb hr₀
       obtain ⟨borrow', hb', hm_b⟩ := hend.read hb
       cases hm_b with
@@ -3889,9 +3919,9 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | resBorrow hs | resLoan hs | activatedResLoan hs | activatedResBorrow hs
       | cyclicResLoan hs | box hs | adt hs | cons hs | botNone hs | botSome hs => cases hs
     crbToCrl := by
-      intro π ℓ b₀ β f p ts hr
+      intro π ℓ A b₀ β f p ts hr
       obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
-      obtain ⟨p₀, f₀, ts₀, rfl, hp, hf, hts⟩ := hm.cyclicResBorrow_right_inv
+      obtain ⟨A₀, p₀, f₀, ts₀, rfl, rfl, hp, hf, hts⟩ := hm.cyclicResBorrow_right_inv
       obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, htype, hfl⟩ := hwf.crbToCrl hr₀
       obtain ⟨loan', hl', hm_l⟩ := hend.read hl
       cases hm_l with
@@ -3919,6 +3949,12 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
+    /- TODO(proof): transporting `cyclicSetJustified` across `EndLifetimes`
+       needs a lemma carrying `PlaceEval … (.deref g)` walks from `Ω` to `Ω'`
+       (values rewritten by `EndValue`, context `Γ.killSet Alpha` to
+       `Γ.endLifetimes Alpha`); members of the new set are live members of the
+       old one, so only the walk transport is missing. -/
+    cyclicSetJustified := sorry
   }
   · intro π_l vis ℓ α₀ α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ :=
@@ -3960,10 +3996,10 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
             hrelated.2.endLifetimesCtx hwf.declsWf hctx
               (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.2 hp hf⟩⟩
     | _ => simp only [reduceCtorEq] at *
-  · intro π_l vis ℓ α τ_f τs hloan'
+  · intro π_l vis ℓ A α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ :=
       hend.read_right hloan'
-    obtain ⟨σ_f, σs, rfl, hf, hs⟩ :=
+    obtain ⟨A₀, σ_f, σs, rfl, rfl, hf, hs⟩ :=
       hendLoan.cyclicMutLoan_right_inv
     obtain ⟨π_b, β, σ_p, σ_c, v_c, hborrow, htype⟩ :=
       hwf.cmlToCmb hloan
@@ -3982,10 +4018,10 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.2.1.bcWellFormed
           hborrowNone.2 hcurrent hf
     | _ => simp only [reduceCtorEq] at *
-  · intro π_b ℓ β τ_p τ_c current hborrow'
+  · intro π_b ℓ A β τ_p τ_c current hborrow'
     obtain ⟨borrow, hborrow, hendBorrow⟩ :=
       hend.read_right hborrow'
-    obtain ⟨σ_p, σ_c, source, rfl, hp, hc, hcurrent⟩ :=
+    obtain ⟨A₀, σ_p, σ_c, source, rfl, rfl, hp, hc, hcurrent⟩ :=
       hendBorrow.cyclicMutBorrow_right_inv
     obtain ⟨π_l, vis, α, σ_f, σs, hloan, htype⟩ :=
       hwf.cmbToCml hborrow
@@ -4116,9 +4152,9 @@ private theorem Env.ClosedCycles.endLifetimes
     (hend : Env.EndLifetimes D Ξ Ω Ω') :
     Ω'.ClosedCycles := by
   constructor
-  · intro π_l vis ℓ α τ_f τs hloan'
+  · intro π_l vis ℓ A α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ := hend.read_right hloan'
-    obtain ⟨σ_f, σs, rfl, hf, hs⟩ := hendLoan.cyclicMutLoan_right_inv
+    obtain ⟨A₀, σ_f, σs, rfl, rfl, hf, hs⟩ := hendLoan.cyclicMutLoan_right_inv
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := hclosed.1 hloan
     obtain ⟨borrow', hborrow', hendBorrow⟩ := hend.read hborrow
     cases hendBorrow with
@@ -4127,9 +4163,9 @@ private theorem Env.ClosedCycles.endLifetimes
         subst_vars
         exact ⟨π_b, _, _, _, _, hborrow', hprefix⟩
     | _ => simp only [reduceCtorEq] at *
-  · intro π_b ℓ b₀ β f p ts hb'
+  · intro π_b ℓ A b₀ β f p ts hb'
     obtain ⟨borrow, hb, hm⟩ := hend.read_right hb'
-    obtain ⟨p₀, f₀, ts₀, rfl, hp, hf, hts⟩ := hm.cyclicResBorrow_right_inv
+    obtain ⟨A₀, p₀, f₀, ts₀, rfl, rfl, hp, hf, hts⟩ := hm.cyclicResBorrow_right_inv
     obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
     obtain ⟨loan', hl', hm_l⟩ := hend.read hl
     cases hm_l with
@@ -4271,10 +4307,10 @@ private theorem Value.EndLifetimes.toMutOrCyclicBorrow_right
       rcases hborrow with ⟨rfl, rfl⟩
       obtain ⟨σ, source, rfl, hp, hc⟩ := hend.mutBorrow_right_inv
       exact ⟨source, rfl, hc⟩
-  | cyclicMutBorrow ℓ₀ α τ_p τ_c current =>
+  | cyclicMutBorrow ℓ₀ Α_c α τ_p τ_c current =>
       simp only [Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hborrow
       rcases hborrow with ⟨rfl, rfl⟩
-      obtain ⟨σ_p, σ_c, source, rfl, hp, hc, hv⟩ := hend.cyclicMutBorrow_right_inv
+      obtain ⟨_, σ_p, σ_c, source, rfl, -, hp, hc, hv⟩ := hend.cyclicMutBorrow_right_inv
       exact ⟨source, rfl, hv⟩
   | _ => simp [Value.toMutOrCyclicBorrow] at hborrow
 
@@ -4288,17 +4324,17 @@ private theorem Value.EndLifetimes.toBorrowCurrent_right
       cases Option.some.inj hborrow
       obtain ⟨p₀, f₀, ts₀, c₀, rfl, hp, hf, hts, hc⟩ := hend.resLoan_right_inv
       exact ⟨c₀, rfl, hc⟩
-  | cyclicResLoan vis k b₀ β f ts current =>
+  | cyclicResLoan vis k Α_c b₀ β f ts current =>
       cases Option.some.inj hborrow
-      obtain ⟨f₀, ts₀, c₀, rfl, hf, hts, hc⟩ := hend.cyclicResLoan_right_inv
+      obtain ⟨_, f₀, ts₀, c₀, rfl, -, hf, hts, hc⟩ := hend.cyclicResLoan_right_inv
       exact ⟨c₀, rfl, hc⟩
   | mutBorrow k a₀ α p current =>
       cases Option.some.inj hborrow
       obtain ⟨p₀, c₀, rfl, hp, hc⟩ := hend.mutBorrow_right_inv
       exact ⟨c₀, rfl, hc⟩
-  | cyclicMutBorrow k β p c current =>
+  | cyclicMutBorrow k Α_c β p c current =>
       cases Option.some.inj hborrow
-      obtain ⟨p₀, c₀, v₀, rfl, hp, hc, hv⟩ := hend.cyclicMutBorrow_right_inv
+      obtain ⟨_, p₀, c₀, v₀, rfl, -, hp, hc, hv⟩ := hend.cyclicMutBorrow_right_inv
       exact ⟨v₀, rfl, hv⟩
   | lit | var | tuple | box | adt | bot | mutLoan | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadMutBorrow | deadShrBorrow
@@ -4315,19 +4351,19 @@ private theorem Value.EndLifetimes.toMutOrCyclicLoan_right
       obtain rfl := Option.some.inj hloan
       obtain ⟨p₀, f₀, ts₀, c₀, rfl, hp, hf, hts, hc⟩ := hend.resLoan_right_inv
       rfl
-  | cyclicResLoan vis k b₀ β f ts current =>
+  | cyclicResLoan vis k Α_c b₀ β f ts current =>
       obtain rfl := Option.some.inj hloan
-      obtain ⟨f₀, ts₀, c₀, rfl, hf, hts, hc⟩ := hend.cyclicResLoan_right_inv
+      obtain ⟨_, f₀, ts₀, c₀, rfl, -, hf, hts, hc⟩ := hend.cyclicResLoan_right_inv
       rfl
   | mutLoan vis ℓ₀ α₀ α τ τs =>
       simp only [Value.toMutOrCyclicLoan, Option.some.injEq] at hloan
       subst ℓ
       obtain ⟨σ, σs, rfl, hf, hs⟩ := hend.mutLoan_right_inv
       rfl
-  | cyclicMutLoan vis ℓ₀ α τ τs =>
+  | cyclicMutLoan vis ℓ₀ Α_c α τ τs =>
       simp only [Value.toMutOrCyclicLoan, Option.some.injEq] at hloan
       subst ℓ
-      obtain ⟨σ, σs, rfl, hf, hs⟩ := hend.cyclicMutLoan_right_inv
+      obtain ⟨_, σ, σs, rfl, -, hf, hs⟩ := hend.cyclicMutLoan_right_inv
       rfl
   | _ => simp [Value.toMutOrCyclicLoan] at hloan
 

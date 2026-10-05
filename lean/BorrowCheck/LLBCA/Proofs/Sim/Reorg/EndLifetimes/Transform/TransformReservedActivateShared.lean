@@ -293,8 +293,8 @@ private theorem activation_sharedLoan_target
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_cmb_target
     {π : Path} {k : LoanId} {a : Option Lifetime} {promise stored : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k a promise stored inner)) :
-    ∃ π' b promise' stored' inner', EnvRead Ω₂ π' (.cyclicMutBorrow k b promise' stored' inner') ∧
+    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise stored inner)) :
+    ∃ π' b promise' stored' inner', EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise' stored' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
@@ -317,8 +317,8 @@ include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂
 private theorem activation_crl_target
     {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicResLoan visible k a₀ a future suffix inner)) :
-    ∃ π' visible' b suffix' inner', EnvRead Ω₂ π' (.cyclicResLoan visible' k a₀ b future suffix' inner') ∧
+    (hr : EnvRead Ω π (.cyclicResLoan visible k Α_c a₀ a future suffix inner)) :
+    ∃ π' visible' b suffix' inner', EnvRead Ω₂ π' (.cyclicResLoan visible' k Α_c a₀ b future suffix' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
@@ -512,6 +512,12 @@ theorem Env.activateReserved_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    /- TODO(proof): transport `cyclicSetJustified` across the two activation
+       writes (reserved loan/borrow → activated pair). Justifying
+       `PlaceEval … (.deref g)` walks of cycles may traverse the activated
+       pair, and a walk-rerouting lemma for these writes is missing. No rule or
+       invariant change is needed. -/
+    cyclicSetJustified := sorry
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf

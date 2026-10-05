@@ -34,8 +34,8 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {vc : Value}
-    (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ β_l₀ β_l f_l ts_l vc))
-    (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ β_b₀ β_b f_b p ts_b)) :
+    (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l vc))
+    (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b p ts_b)) :
     BC.Compat D f_l f_b := by
   obtain ⟨ρ_l, vis₀, b₀, ts₀, hl₀, hpos, htrace⟩ := h.cyclicResLoan_origin hl
   obtain ⟨ρ_b, b₁, ts₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
@@ -88,9 +88,9 @@ theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ α τ_f τs)) :
+    (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π₀ vis₀ β τs₀,
-      EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ β τ_f τs₀) ∧
+      EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ Α_c β τ_f τs₀) ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs := by
   cases hr with
   | base hl hr =>
@@ -102,9 +102,9 @@ theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs)) :
+    (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π' vis' β τs',
-      EnvRead Ω' π' (.cyclicMutLoan vis' ℓ β τ_f τs') ∧
+      EnvRead Ω' π' (.cyclicMutLoan vis' ℓ Α_c β τ_f τs') ∧
       π'.pos = π.pos ∧ PathElems.branches π'.projs = PathElems.branches π.projs := by
   cases hr with
   | base hl hr =>
@@ -115,9 +115,9 @@ theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
+    (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c)) :
     ∃ π₀ β τ₀_p τ₀_c,
-      EnvRead Ω π₀ (.cyclicMutBorrow ℓ β τ₀_p τ₀_c v_c) ∧
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p τ₀_c v_c) ∧
       π₀.pos = π.pos ∧ PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   cases hr with
   | base hl hr =>
@@ -128,9 +128,9 @@ theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c)) :
     ∃ π' β τ'_p τ'_c,
-      EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v_c) ∧
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p τ'_c v_c) ∧
       π'.pos = π.pos ∧ PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
   cases hr with
   | base hl hr =>
@@ -142,9 +142,9 @@ theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ α τ_f τs)) :
+    (hr : EnvRead Ω' π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ π_b β τ_p τ_c v_c,
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧ CompatType D v_c τ_f := by
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧ CompatType D v_c τ_f := by
   obtain ⟨π₀, vis₀, β, ts, hl, hpos, hbranches⟩ := h.cyclicLoan_origin hr
   obtain ⟨π_b, γ, tp, tc, v, hb, hc⟩ := hw.cmlToCmb hl
   obtain ⟨π_b', γ', tp', tc', hb', hpos', htrace⟩ := h.cyclicBorrow_target hb
@@ -153,9 +153,9 @@ theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ β τ_p τ_c v_c)) :
+    (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c)) :
     ∃ π_l vis α τ_f τs,
-      EnvRead Ω' π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f := by
+      EnvRead Ω' π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧ CompatType D v_c τ_f := by
   obtain ⟨π₀, γ, tp, tc, hb, hpos, htrace⟩ := h.cyclicBorrow_origin hr
   obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hw.cmbToCml hb
   obtain ⟨π_l', vis', α', ts', hl', hpos', hbranches⟩ := h.cyclicLoan_target hl
@@ -192,8 +192,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         (match v with | .mutBorrow .. => true | _ => false) ∧ π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+    ⟨α₀, α, tp, u, rfl⟩ | ⟨Α_c, α, tp, tc, u, rfl⟩ |
+    ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨Α_c, β₀, β, f, p, ts, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
@@ -201,7 +201,7 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         exact ⟨⟨π.pos, Q⟩, .mutBorrow ℓ β₀ β tp' u', .base hroot hr',
           rfl, rfl, rfl, htrace⟩
   · obtain ⟨π₀, β, tp', tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
-    exact ⟨π₀, .cyclicMutBorrow ℓ β tp' tc' u, hr', rfl, rfl, hpos, htrace⟩
+    exact ⟨π₀, .cyclicMutBorrow ℓ Α_c β tp' tc' u, hr', rfl, rfl, hpos, htrace⟩
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
 

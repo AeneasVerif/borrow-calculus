@@ -122,7 +122,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simpa only [Value.toBC] using hend
-  | @cyclicResLoan source new out c c' vis ℓ β₀ β f ts P Q hv hp ho hi ih =>
+  | @cyclicResLoan source new out c c' vis ℓ Α_c β₀ β f ts P Q hv hp ho hi ih =>
       subst hv; subst ho
       cases vis with
       | false => simpa only [Value.toBC] using hend
@@ -545,7 +545,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
         exact .mutLoanDead rfl
           (by simp [BC.endLifetime, hdead]) .empty hτ)
-  | @cyclicMutLoan π vis ℓ α τ_f τs hread hmem hdead hwrite =>
+  | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hread hmem hdead hwrite =>
       /- A hidden cyclic mutable loan has no BC lifetime at all, so its BC image
          does not move; a visible one is a BC mutable loan at `α`. -/
       exact BC.Env.EndLifetimes.write_left_llbca

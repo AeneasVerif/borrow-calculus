@@ -79,8 +79,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c → Moveable D Δ Ω v
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -101,9 +101,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Moveable D Δ Ω v_b → Moveable D Δ Ω v
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f τ_p : BC.Value} {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs → Moveable D Δ Ω v
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs → Moveable D Δ Ω v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
@@ -132,14 +132,14 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       bottom in the environment, so every such step strictly decreases the number
       of cyclic mutable loans. -/
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
-      {v v_c : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {v v_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {β_b : Option Lifetime}
       {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {π_l π_b : Path},
-      v = .cyclicMutLoan vis ℓ α τ_f τs →
+      v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       α = none →
-      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       EnvWrite Ω π_l (.bot none τ_f) Ω' →
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ β_b τ_p τ_c v_c) →
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p τ_c v_c) →
       Moveable D Δ Ω' v_c →
       Moveable D Δ Ω v
   /-- Moveable-SharedLoan -/

@@ -12,17 +12,17 @@ namespace BorrowCheck.LLBCA
 
 mutual
 private noncomputable def Value.resolveReservedAt (consumed : LoanId) (returned : Value) : Value → Value
-  | .cyclicResLoan vis k b₀ b f ts current =>
+  | .cyclicResLoan vis k Α_c b₀ b f ts current =>
       if k = consumed then .mutLoan vis k b₀ b f ts
-      else .cyclicResLoan vis k b₀ b f ts (Value.resolveReservedAt consumed returned current)
-  | .cyclicResBorrow k b₀ b f p ts =>
-      if k = consumed then .mutBorrow k b₀ b f returned else .cyclicResBorrow k b₀ b f p ts
+      else .cyclicResLoan vis k Α_c b₀ b f ts (Value.resolveReservedAt consumed returned current)
+  | .cyclicResBorrow k Α_c b₀ b f p ts =>
+      if k = consumed then .mutBorrow k b₀ b f returned else .cyclicResBorrow k Α_c b₀ b f p ts
   | .ifThenElse s b v τ => .ifThenElse s b (Value.resolveReservedAt consumed returned v) τ
   | .var name v => .var name (Value.resolveReservedAt consumed returned v)
   | .tuple vs => .tuple (Values.resolveReservedAt consumed returned vs)
   | .mutBorrow k a₀ a p v => .mutBorrow k a₀ a p (Value.resolveReservedAt consumed returned v)
   | .deadMutBorrow a p c (some v) => .deadMutBorrow a p c (some (Value.resolveReservedAt consumed returned v))
-  | .cyclicMutBorrow k b p c v => .cyclicMutBorrow k b p c (Value.resolveReservedAt consumed returned v)
+  | .cyclicMutBorrow k Α_c b p c v => .cyclicMutBorrow k Α_c b p c (Value.resolveReservedAt consumed returned v)
   | .virtualMutLoan a₀ a v f ts => .virtualMutLoan a₀ a (Value.resolveReservedAt consumed returned v) f ts
   | .fakeMutLoan a v => .fakeMutLoan a (Value.resolveReservedAt consumed returned v)
   | .shrLoan vis k a v => .shrLoan vis k a (Value.resolveReservedAt consumed returned v)
@@ -122,12 +122,12 @@ private theorem Value.resolveReservedAt_id {consumed : LoanId} {returned v : Val
       have he := ih (hn.child (e := .loan) rfl)
       simp only [Value.resolveReservedAt, he]
   case cyclicResLoan =>
-      intro vis k b₀ b f ts current ih hn
+      intro vis k A b₀ b f ts current ih hn
       have hne : k ≠ consumed := hn (.base rfl rfl) rfl
       have he := ih (fun hr hd => hn (.cyclicResLoan rfl rfl hr) hd)
       simp only [Value.resolveReservedAt, if_neg hne, he]
   case cyclicResBorrow =>
-      intro k b₀ b f p ts hn
+      intro k A b₀ b f p ts hn
       have hne : k ≠ consumed := hn (.base rfl rfl) rfl
       simp only [Value.resolveReservedAt, if_neg hne]
   case deadMutBorrow =>
@@ -206,7 +206,7 @@ private theorem Value.resolveReservedAt_write_image {consumed : LoanId} {returne
       subst_vars
       have he := ih (fun hr => himage (Read.cons_iff.mpr ⟨_, rfl, hr⟩))
       simp only [Value.resolveReservedAt, he]
-  | @cyclicResLoan source new target current next vis k b₀ b f ts P Q hs hp ht hi ih =>
+  | @cyclicResLoan source new target current next vis k A b₀ b f ts P Q hs hp ht hi ih =>
       intro himage
       subst_vars
       by_cases hk : k = consumed
@@ -272,8 +272,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {β₀ β_l : Lifetime} {β_b : Option Lifetime}
   {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
-  (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-  (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+  (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+  (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
   (hdisj : Path.Disjoint π_l π_b)
   (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
   (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b returned) Ω₂)
@@ -318,7 +318,7 @@ private theorem resolve_outside_read {π : Path} {v : Value} (hr : EnvRead Ω π
   have hfirst : ∃ mid, EnvRead Ω₁ π mid ∧
       Value.resolveReservedAt ℓ returned mid = Value.resolveReservedAt ℓ returned v ∧ mid.toBC = v.toBC := by
     have hbc : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC =
-        (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current).toBC := by
+        (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
       cases vis with
       | false => simp only [Value.toBC]
       | true => simp only [Value.toBC]
@@ -338,7 +338,7 @@ private theorem resolve_outside_read {π : Path} {v : Value} (hr : EnvRead Ω π
       Value.resolveReservedAt ℓ returned target = Value.resolveReservedAt ℓ returned mid ∧
       target.toBC = mid.toBC := by
     have hbc : (Value.mutBorrow ℓ β₀ β_b f_b returned).toBC =
-        (Value.cyclicResBorrow ℓ β₀ β_b f_b p ts_b).toBC := by
+        (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b).toBC := by
       simp only [Value.toBC, hto]
     by_cases he : π = π_b
     · subst π
@@ -363,7 +363,7 @@ private theorem resolve_read_image {π : Path} {v : Value} (hr : EnvRead Ω π v
   by_cases hp : Path.IsPrefix π_l π
   · by_cases he : π = π_l
     · exact .inr (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun _ => he))
-    · have hne : v ≠ .cyclicResLoan vis ℓ β₀ β_l f_l ts_l current := by
+    · have hne : v ≠ .cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current := by
         intro hv
         subst v
         exact he (hwf.loanUnique hl hr rfl rfl)
@@ -563,7 +563,7 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
         have hpath := hwf.borrowUnique hb hr rfl rfl
         rw [hpath] at hr
         have he := hr.det hb
-        obtain ⟨_, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResBorrow.inj he
+        obtain ⟨_, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResBorrow.inj he
         have hbase := resolve_returned_view hwf hl hb hcurrent hsequence hm
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
@@ -635,8 +635,8 @@ private theorem resolve_sharedLoan_target
 include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_cmb_target
     {π : Path} {k : LoanId} {α : Option Lifetime} {promise stored : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k α promise stored inner)) :
-    ∃ π' β promise' stored' next, EnvRead Ω₂ π' (.cyclicMutBorrow k β promise' stored' next) ∧
+    (hr : EnvRead Ω π (.cyclicMutBorrow k Α' α promise stored inner)) :
+    ∃ π' β promise' stored' next, EnvRead Ω₂ π' (.cyclicMutBorrow k Α' β promise' stored' next) ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
   classical
   by_cases hp : Path.IsPrefix π_l π
@@ -657,13 +657,13 @@ include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_crl_target
     {π : Path} {vis' : Bool} {k : LoanId} {b₀ b : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {inner : Value}
-    (hk : k ≠ ℓ) (hr : EnvRead Ω π (.cyclicResLoan vis' k b₀ b f ts inner)) :
-    ∃ π' vis'' b' ts' next, EnvRead Ω₂ π' (.cyclicResLoan vis'' k b₀ b' f ts' next) ∧
+    (hk : k ≠ ℓ) (hr : EnvRead Ω π (.cyclicResLoan vis' k Α' b₀ b f ts inner)) :
+    ∃ π' vis'' b' ts' next, EnvRead Ω₂ π' (.cyclicResLoan vis'' k Α' b₀ b' f ts' next) ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
   classical
   by_cases hp : Path.IsPrefix π_l π
-  · have hne : Value.cyclicResLoan vis' k b₀ b f ts inner ≠
-        .cyclicResLoan vis ℓ β₀ β_l f_l ts_l current := by
+  · have hne : Value.cyclicResLoan vis' k Α' b₀ b f ts inner ≠
+        .cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current := by
       intro he
       exact hk (Value.cyclicResLoan.inj he).2.1
     obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
@@ -857,7 +857,7 @@ private theorem resolve_replay
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hs (πb' ++ [PathElem.cycle]) hcapa
       exact ⟨out, π, .cyclicMutLoan rfl hborrow' hp, hrest⟩
-  | @cyclicResBorrow pre0 πl path source inner result vis0 k b₀ b β f fb p0 ts ts0 P Q cap
+  | @cyclicResBorrow pre0 πl path source inner result vis0 k A b₀ b β f fb p0 ts ts0 P Q cap
       hv hP hallow hloan hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
@@ -866,7 +866,7 @@ private theorem resolve_replay
         have hpath := hwf.loanUnique hl hloan rfl rfl
         subst πl
         have he := hloan.det hl
-        obtain ⟨rfl, _, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResLoan.inj he
+        obtain ⟨rfl, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResLoan.inj he
         have hs : SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) returned := by
           rw [Value.resolveReservedAt_id (resolve_current_absent hwf hl hb hdisj)]
           exact hsequence.subtypeSteps

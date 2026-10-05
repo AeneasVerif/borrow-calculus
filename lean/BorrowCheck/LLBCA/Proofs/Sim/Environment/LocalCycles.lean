@@ -10,18 +10,18 @@ namespace BorrowCheck.LLBCA
 
 /-- The exact value-local projection of both frozen environment cycle clauses. -/
 def Value.ClosedCycles (v : Value) : Prop :=
-  (∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+  (∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-    Read v Q (.cyclicMutLoan vis ℓ α τ_f τs) →
+    Read v Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ (Q_b : PathElems) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
-      Read v Q_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
+      Read v Q_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧
       Q_b ++ [PathElem.cycle] <+: Q) ∧
-  (∀ {Q : PathElems} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+  (∀ {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f τ_p : BC.Value} {τs : List BC.Value},
-    Read v Q (.cyclicResBorrow ℓ β₀ β τ_f τ_p τs) →
+    Read v Q (.cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs) →
     ∃ (Q_l : PathElems) (vis : Bool) (β_l : Lifetime) (τ_l : BC.Value)
       (τ_l_s : List BC.Value) (v_c : Value),
-      Read v Q_l (.cyclicResLoan vis ℓ β₀ β_l τ_l τ_l_s v_c) ∧
+      Read v Q_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_l τ_l_s v_c) ∧
       Q_l ++ [PathElem.loan] <+: Q)
 
 @[simp] def Value.notCycleOwner : Value → Prop
@@ -42,7 +42,7 @@ theorem Value.ClosedCycles.of_children {v : Value}
     (hroot : v.notCycleTarget)
     (hc : ∀ e c, v.childAt e = some c → c.ClosedCycles) : v.ClosedCycles := by
   constructor
-  · intro Q vis ℓ α f ts hr
+  · intro Q vis ℓ Α_c α f ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -54,7 +54,7 @@ theorem Value.ClosedCycles.of_children {v : Value}
         refine ⟨e :: P, β, p, cty, inner,
           Read.cons_iff.mpr ⟨c, hchild, hb⟩, ?_⟩
         exact List.cons_prefix_cons.mpr ⟨rfl, hpre⟩
-  · intro Q ℓ β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f p ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -71,7 +71,7 @@ theorem Value.ClosedCycles.child {v c : Value} {e : PathElem}
     (h : v.ClosedCycles) (howner : v.notCycleOwner)
     (hc : v.childAt e = some c) : c.ClosedCycles := by
   constructor
-  · intro Q vis ℓ α f ts hr
+  · intro Q vis ℓ Α_c α f ts hr
     obtain ⟨P, β, p, cty, inner, hb, hpre⟩ :=
       h.1 (Read.cons_iff.mpr ⟨c, hc, hr⟩)
     cases P with
@@ -85,7 +85,7 @@ theorem Value.ClosedCycles.child {v c : Value} {e : PathElem}
         have he : c' = c := Option.some.inj (hc'.symm.trans hc)
         subst c'
         exact ⟨P, β, p, cty, inner, hb, htail⟩
-  · intro Q ℓ β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f p ts hr
     obtain ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩ :=
       h.2 (Read.cons_iff.mpr ⟨c, hc, hr⟩)
     cases P with
@@ -102,14 +102,14 @@ theorem Value.ClosedCycles.child {v c : Value} {e : PathElem}
 
 private theorem Value.ClosedCycles.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (h : (Value.cyclicMutLoan vis ℓ α f ts).ClosedCycles) : False := by
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α f ts).ClosedCycles) : False := by
   obtain ⟨P, β, p, c, inner, hr, hp⟩ := h.1 (.base rfl rfl)
   have hh := hp.length_le
   simp at hh
 
 theorem Value.ClosedCycles.cyclicResBorrow_elim {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
-    (h : (Value.cyclicResBorrow ℓ β₀ β f p ts).ClosedCycles) : False := by
+    (h : (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).ClosedCycles) : False := by
   obtain ⟨P, vis, β_l, f_l, ts_l, inner, hr, hp⟩ := h.2 (.base rfl rfl)
   have hh := hp.length_le
   simp at hh
@@ -127,16 +127,16 @@ theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
 private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
     (hroot : w.notCycleTarget)
     (hchildren : ∀ e, v.childAt e = w.childAt e)
-    (hmb : ∀ ℓ β p c inner, v = .cyclicMutBorrow ℓ β p c inner →
-      ∃ β' p' c' inner', w = .cyclicMutBorrow ℓ β' p' c' inner')
-    (hrl : ∀ vis ℓ β₀ β f ts inner, v = .cyclicResLoan vis ℓ β₀ β f ts inner →
-      ∃ vis' β' f' ts' inner', w = .cyclicResLoan vis' ℓ β₀ β' f' ts' inner') :
+    (hmb : ∀ ℓ Α_c β p c inner, v = .cyclicMutBorrow ℓ Α_c β p c inner →
+      ∃ β' p' c' inner', w = .cyclicMutBorrow ℓ Α_c β' p' c' inner')
+    (hrl : ∀ vis ℓ Α_c β₀ β f ts inner, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts inner →
+      ∃ vis' β' f' ts' inner', w = .cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' inner') :
     w.ClosedCycles := by
   have hreads : ∀ e P t, Read v (e :: P) t ↔ Read w (e :: P) t := by
     intro e P t
     simp only [Read.cons_iff, hchildren]
   constructor
-  · intro Q vis ℓ α f ts hr
+  · intro Q vis ℓ Α_c α f ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -147,11 +147,11 @@ private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
         cases P with
         | nil =>
             have he := hb.det (.base rfl rfl)
-            obtain ⟨β', p', c', inner', hw⟩ := hmb ℓ β p c inner he.symm
+            obtain ⟨β', p', c', inner', hw⟩ := hmb ℓ Α_c β p c inner he.symm
             exact ⟨[], β', p', c', inner', .base rfl hw.symm, hpre⟩
         | cons e' P =>
             exact ⟨e' :: P, β, p, c, inner, (hreads e' P _).mp hb, hpre⟩
-  · intro Q ℓ β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f p ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -163,14 +163,14 @@ private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
         | nil =>
             have he := hl.det (.base rfl rfl)
             obtain ⟨vis', β', f', ts', inner', hw⟩ :=
-              hrl vis ℓ β₀ β_l f_l ts_l inner he.symm
+              hrl vis ℓ Α_c β₀ β_l f_l ts_l inner he.symm
             exact ⟨[], vis', β', f', ts', inner', .base rfl hw.symm, hpre⟩
         | cons e' P =>
             exact ⟨e' :: P, vis, β_l, f_l, ts_l, inner, (hreads e' P _).mp hl, hpre⟩
 
 theorem Value.ClosedCycles.of_noCyclicMutLoan {v : Value}
-    (hml : ∀ {Q vis ℓ α f ts}, ¬ Read v Q (.cyclicMutLoan vis ℓ α f ts))
-    (hrb : ∀ {Q ℓ β₀ β f p ts}, ¬ Read v Q (.cyclicResBorrow ℓ β₀ β f p ts)) :
+    (hml : ∀ {Q vis ℓ Α_c α f ts}, ¬ Read v Q (.cyclicMutLoan vis ℓ Α_c α f ts))
+    (hrb : ∀ {Q ℓ Α_c β₀ β f p ts}, ¬ Read v Q (.cyclicResBorrow ℓ Α_c β₀ β f p ts)) :
     v.ClosedCycles :=
   ⟨fun hr => (hml hr).elim, fun hr => (hrb hr).elim⟩
 
@@ -366,13 +366,13 @@ theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
 
 private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
     {α β : Option Lifetime} {p c p' c' : BC.Value} {v : Value}
-    (h : (Value.cyclicMutBorrow ℓ α p c v).ClosedCycles) :
-    (Value.cyclicMutBorrow ℓ β p' c' v).ClosedCycles := by
-  apply h.retag (w := .cyclicMutBorrow ℓ β p' c' v) trivial
+    (h : (Value.cyclicMutBorrow ℓ Α_c α p c v).ClosedCycles) :
+    (Value.cyclicMutBorrow ℓ Α_c β p' c' v).ClosedCycles := by
+  apply h.retag (w := .cyclicMutBorrow ℓ Α_c β p' c' v) trivial
   · intro e
     cases e with
     | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  · intro ℓ₀ β₀ p₀ c₀ inner he
+  · intro ℓ₀ _ β₀ p₀ c₀ inner he
     cases he
     exact ⟨β, p', c', v, rfl⟩
   · intros
@@ -380,15 +380,15 @@ private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
 
 private theorem Value.ClosedCycles.cyclicResLoan_congr {ℓ : LoanId} {β₀ β β' : Lifetime}
     {vis vis' : Bool} {f f' : BC.Value} {ts ts' : List BC.Value} {v : Value}
-    (h : (Value.cyclicResLoan vis ℓ β₀ β f ts v).ClosedCycles) :
-    (Value.cyclicResLoan vis' ℓ β₀ β' f' ts' v).ClosedCycles := by
-  apply h.retag (w := .cyclicResLoan vis' ℓ β₀ β' f' ts' v) trivial
+    (h : (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts v).ClosedCycles) :
+    (Value.cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' v).ClosedCycles := by
+  apply h.retag (w := .cyclicResLoan vis' ℓ Α_c β₀ β' f' ts' v) trivial
   · intro e
     cases e with
     | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   · intros
     contradiction
-  · intro vis₀ ℓ₀ β₀' β_l f_l ts_l inner he
+  · intro vis₀ ℓ₀ _ β₀' β_l f_l ts_l inner he
     cases he
     exact ⟨vis', β', f', ts', v, rfl⟩
 

@@ -345,10 +345,10 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       (¬ BC.LftLiveOpt Γ β) → BC.LftLive Γ β₀ →
       EnvWrite Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ none f) Ω' →
       DirectSimpleEnd Γ Ω Ω'
-  | cyclicResBorrowKeep : ∀ {π ℓ β₀ β f p ts},
-      EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts) →
+  | cyclicResBorrowKeep : ∀ {π ℓ Α_c β₀ β f p ts},
+      EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
       (¬ BC.LftLiveOpt Γ β) → BC.LftLive Γ β₀ →
-      EnvWrite Ω π (.cyclicResBorrow ℓ β₀ none f p ts) Ω' →
+      EnvWrite Ω π (.cyclicResBorrow ℓ Α_c β₀ none f p ts) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | activatedResLoan : ∀ {π α p c β f v},
       EnvRead Ω π (.activatedResLoan α p c β f v) →
@@ -399,11 +399,11 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       DirectSimpleEnd Γ Ω Ω'
   /-- A cyclic mutable borrow is a dead borrow, so — exactly like
       `deadMutBorrow` — its retained lifetime may simply be dropped to `∅`. -/
-  | cyclicMutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
+  | cyclicMutBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
       (¬ BC.LftLiveOpt Γ β) →
-      EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v) Ω' →
+      EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none τ_p τ_c v) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime}
       {v : Value},
@@ -415,12 +415,12 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
   /-- ReorgEnd-CyclicMutableLoan: a cyclic mutable loan stores no value, so its
       current lifetime may be dropped to `∅` as soon as it is dead, exactly like
       `shrLoan` / `fakeMutLoan`. -/
-  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
+  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
+      EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       (¬ BC.LftLiveOpt Γ α) →
       BC.LftDead Γ α →
-      EnvWrite Ω π (.cyclicMutLoan vis ℓ none τ_f τs) Ω' →
+      EnvWrite Ω π (.cyclicMutLoan vis ℓ Α_c none τ_f τs) Ω' →
       DirectSimpleEnd Γ Ω Ω'
 
 def SimpleReorgEnd (Γ : BC.LftCtx)
@@ -542,10 +542,10 @@ theorem DirectSimpleEnd.allValid
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutBorrowKeep hread hmem hwrite =>
-      rename_i π ℓ β τ_p τ_c v
+      rename_i π ℓ Α_c β τ_p τ_c v
       have hold := hall.read hread
       have hnew :
-          (Value.cyclicMutBorrow ℓ none τ_p τ_c v).AllValidLifetimes Γ' :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
@@ -563,10 +563,10 @@ theorem DirectSimpleEnd.allValid
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutLoan hread hmem hdead hwrite =>
-      rename_i π vis ℓ α τ_f τs
+      rename_i π vis ℓ Α_c α τ_f τs
       have hold := hall.read hread
       have hnew :
-          (Value.cyclicMutLoan vis ℓ none τ_f τs).AllValidLifetimes Γ' :=
+          (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
 /-- **The *outer frames are frozen* invariant survives a simple end step.**
@@ -614,7 +614,7 @@ theorem DirectSimpleEnd.outerFramesFrozen
       exact hfrozen.envWrite hread hwrite
         (fun hold => ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩)
   | cyclicMutBorrowKeep hread hmem hwrite =>
-      rename_i π ℓ β τ_p τ_c v
+      rename_i π ℓ Α_c β τ_p τ_c v
       exact hfrozen.envWrite hread hwrite
         (fun hold => ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩)
   | fakeMutLoan hread hmem hdead hwrite =>
@@ -771,10 +771,10 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hd ⟨hnoHard.1, hnoHard.2.1⟩).elim
   | cyclicResBorrow hr hd =>
-      rename_i ℓ β₀ β f p ts
+      rename_i ℓ Α_c β₀ β f p ts
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β := fun hb => hd ⟨hnoHard, hb⟩
-      obtain ⟨Ω', hw⟩ := hread.write_exists (new := .cyclicResBorrow ℓ β₀ none f p ts)
+      obtain ⟨Ω', hw⟩ := hread.write_exists (new := .cyclicResBorrow ℓ Α_c β₀ none f p ts)
       refine ⟨Ω', .cyclicResBorrowKeep hread hobs hnoHard hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
       · exact ⟨hvalid.1, trivial, hvalid.2.2⟩
@@ -892,16 +892,16 @@ private theorem Env.simpleEndStep
       /- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
          borrow, so its retained lifetime may simply be dropped to `∅`, exactly
          as `ReorgEnd-DeadMutableBorrow` does. -/
-      rename_i ℓ β τ_p τ_c v_c
+      rename_i ℓ Α_c β τ_p τ_c v_c
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
         hread.write_exists
-          (new := .cyclicMutBorrow ℓ none τ_p τ_c v_c)
+          (new := .cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c)
       have hnewValid :
-          (Value.cyclicMutBorrow ℓ none τ_p τ_c v_c).AllValidLifetimes Γ :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c).AllValidLifetimes Γ :=
         ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
       have hnewHard :
-          (Value.cyclicMutBorrow ℓ none τ_p τ_c v_c).NoHardPendingIn (Γ.killSet Alpha) :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
       exact ⟨Ω', .cyclicMutBorrowKeep hread hα hwrite,
         hwrite.allValid hall hread hnewValid,

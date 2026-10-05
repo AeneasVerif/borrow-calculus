@@ -107,16 +107,18 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         runtime_valid_intersection b hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
-  | cyclicResLoan vis ℓ β₀ β f ts c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
-        runtime_valid_intersection c hΓ.2.2.1 hΞ.2.2.1,
-        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
-        fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
-  | cyclicResBorrow ℓ β₀ β f p ts =>
+        fun γ hγ => opt_live_intersection (hΓ.2.2.1 γ hγ) (hΞ.2.2.1 γ hγ),
+        runtime_valid_intersection c hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2 t ht)⟩
+  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
       exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
-        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        fun γ hγ => opt_live_intersection (hΓ.2.2.1 γ hγ) (hΞ.2.2.1 γ hγ),
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
-        fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2 t ht)⟩
   | lit q l => trivial
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
@@ -137,13 +139,16 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
       | some v => exact ⟨opt_live_intersection hΓ.1 hΞ.1,
           bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
           runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
-  | cyclicMutLoan vis ℓ α τf τs =>
-      exact ⟨opt_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
-        fun τ ht => bc_valid_intersection (hΓ.2.2 τ ht) (hΞ.2.2 τ ht)⟩
-  | cyclicMutBorrow ℓ β τp τc v =>
+  | cyclicMutLoan vis ℓ Α_c α τf τs =>
       exact ⟨opt_live_intersection hΓ.1 hΞ.1,
-        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
-        runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
+        fun γ hγ => opt_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2 τ ht) (hΞ.2.2.2 τ ht)⟩
+  | cyclicMutBorrow ℓ Α_c β τp τc v =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1,
+        fun γ hγ => opt_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
   | virtualMutLoan α₀ α v τf τs =>
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         runtime_valid_intersection v hΓ.2.2.1 hΞ.2.2.1,

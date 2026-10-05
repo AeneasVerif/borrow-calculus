@@ -83,15 +83,15 @@ theorem Value.expand_eq_mutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
 
 theorem Value.expand_eq_cyclicMutLoan {s : SymbolId} {c : Bool} {y : Value}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : y.expand s c = .cyclicMutLoan vis ℓ α τ_f τs)
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : y.expand s c = .cyclicMutLoan vis ℓ Α_c α τ_f τs)
     (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
-    ∃ τ_f₀ τs₀, y = .cyclicMutLoan vis ℓ α τ_f₀ τs₀ ∧ τ_f = τ_f₀.expand s c ∧
+    ∃ τ_f₀ τs₀, y = .cyclicMutLoan vis ℓ Α_c α τ_f₀ τs₀ ∧ τ_f = τ_f₀.expand s c ∧
       τs = τs₀.map (BC.Value.expand s c) := by
   cases y with
-  | cyclicMutLoan vis' ℓ' α' f ts =>
+  | cyclicMutLoan vis' ℓ' Α_c' α' f ts =>
       simp only [Value.expand, Value.cyclicMutLoan.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, ts, rfl, rfl, rfl⟩
   | lit =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -209,15 +209,15 @@ theorem Value.expand_eq_mutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
 
 theorem Value.expand_eq_cyclicMutBorrow {s : SymbolId} {c : Bool} {y : Value}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
-    (h : y.expand s c = .cyclicMutBorrow ℓ β τ_p τ_c v_c)
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
+    (h : y.expand s c = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c)
     (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
-    ∃ τ_p₀ τ_c₀ v₀, y = .cyclicMutBorrow ℓ β τ_p₀ τ_c₀ v₀ ∧ τ_p = τ_p₀.expand s c ∧
+    ∃ τ_p₀ τ_c₀ v₀, y = .cyclicMutBorrow ℓ Α_c β τ_p₀ τ_c₀ v₀ ∧ τ_p = τ_p₀.expand s c ∧
       τ_c = τ_c₀.expand s c ∧ v_c = v₀.expand s c := by
   cases y with
-  | cyclicMutBorrow ℓ' β' p q w =>
+  | cyclicMutBorrow ℓ' Α_c' β' p q w =>
       simp only [Value.expand, Value.cyclicMutBorrow.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨p, q, w, rfl, rfl, rfl, rfl⟩
   | lit =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -403,16 +403,16 @@ theorem Value.expand_eq_resBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
 
 theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
-    {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     {v_c : Value}
-    (h : y.expand s c = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c)
+    (h : y.expand s c = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)
     (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
-    ∃ τ_f₀ τs₀ v₀, y = .cyclicResLoan vis ℓ β₀ β τ_f₀ τs₀ v₀ ∧ τ_f = τ_f₀.expand s c ∧
+    ∃ τ_f₀ τs₀ v₀, y = .cyclicResLoan vis ℓ Α_c β₀ β τ_f₀ τs₀ v₀ ∧ τ_f = τ_f₀.expand s c ∧
       τs = τs₀.map (BC.Value.expand s c) ∧ v_c = v₀.expand s c := by
   cases y with
-  | cyclicResLoan vis' ℓ' β₀' β' f ts w =>
+  | cyclicResLoan vis' ℓ' Α_c' β₀' β' f ts w =>
       simp only [Value.expand, Value.cyclicResLoan.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, ts, w, rfl, rfl, rfl, rfl⟩
   | lit =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -467,16 +467,16 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
 
 theorem Value.expand_eq_cyclicResBorrow {s : SymbolId} {c : Bool} {y : Value}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value}
     {τs : List BC.Value}
-    (h : y.expand s c = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs)
+    (h : y.expand s c = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs)
     (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
-    ∃ τ_f₀ τ_p₀ τs₀, y = .cyclicResBorrow ℓ β₀ β τ_f₀ τ_p₀ τs₀ ∧ τ_f = τ_f₀.expand s c ∧
+    ∃ τ_f₀ τ_p₀ τs₀, y = .cyclicResBorrow ℓ Α_c β₀ β τ_f₀ τ_p₀ τs₀ ∧ τ_f = τ_f₀.expand s c ∧
       τ_p = τ_p₀.expand s c ∧ τs = τs₀.map (BC.Value.expand s c) := by
   cases y with
-  | cyclicResBorrow ℓ' β₀' β' f p ts =>
+  | cyclicResBorrow ℓ' Α_c' β₀' β' f p ts =>
       simp only [Value.expand, Value.cyclicResBorrow.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, p, ts, rfl, rfl, rfl, rfl⟩
   | lit =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -1000,8 +1000,9 @@ theorem Value.loanId_expand {s : SymbolId} {c : Bool} {y : Value}
     constructor
     · intro h
       rcases Value.loanId_eq_some_iff.mp h with
-        ⟨vis, α₀, α, τ_f, τs, he⟩ | ⟨vis, α, τ_f, τs, he⟩ | ⟨vis, α, w, he⟩ |
-        ⟨res, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, he⟩ | ⟨vis, β₀, β, τ_f, τs, v_c, he⟩
+        ⟨vis, α₀, α, τ_f, τs, he⟩ | ⟨vis, Α_c, α, τ_f, τs, he⟩ | ⟨vis, α, w, he⟩ |
+        ⟨res, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, he⟩ |
+        ⟨vis, Α_c, β₀, β, τ_f, τs, v_c, he⟩
       · obtain ⟨_, _, rfl, -, -⟩ := Value.expand_eq_mutLoan he hy
         rfl
       · obtain ⟨_, _, rfl, -, -⟩ := Value.expand_eq_cyclicMutLoan he hy
@@ -1014,8 +1015,9 @@ theorem Value.loanId_expand {s : SymbolId} {c : Bool} {y : Value}
         rfl
     · intro h
       rcases Value.loanId_eq_some_iff.mp h with
-        ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
-        ⟨res, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, rfl⟩ | ⟨vis, β₀, β, τ_f, τs, v_c, rfl⟩
+        ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, Α_c, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
+        ⟨res, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, rfl⟩ |
+        ⟨vis, Α_c, β₀, β, τ_f, τs, v_c, rfl⟩
       · simp only [Value.expand, Value.loanId]
       · simp only [Value.expand, Value.loanId]
       · simp only [Value.expand, Value.loanId]
@@ -1036,8 +1038,8 @@ theorem Value.mutBorrowId_expand {s : SymbolId} {c : Bool} {y : Value}
     constructor
     · intro h
       rcases Value.mutBorrowId_eq_some_iff.mp h with
-        ⟨α₀, α, τ_p, w, he⟩ | ⟨β, τ_p, τ_c, w, he⟩ |
-        ⟨res, α₀, α, τ_p, τs, β₀, β, τ_f, he⟩ | ⟨β₀, β, τ_f, τ_p, τs, he⟩
+        ⟨α₀, α, τ_p, w, he⟩ | ⟨Α_c, β, τ_p, τ_c, w, he⟩ |
+        ⟨res, α₀, α, τ_p, τs, β₀, β, τ_f, he⟩ | ⟨Α_c, β₀, β, τ_f, τ_p, τs, he⟩
       · obtain ⟨_, _, rfl, -, -⟩ := Value.expand_eq_mutBorrow he hy
         rfl
       · obtain ⟨_, _, _, rfl, -, -, -⟩ := Value.expand_eq_cyclicMutBorrow he hy
@@ -1048,8 +1050,8 @@ theorem Value.mutBorrowId_expand {s : SymbolId} {c : Bool} {y : Value}
         rfl
     · intro h
       rcases Value.mutBorrowId_eq_some_iff.mp h with
-        ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
-        ⟨res, α₀, α, τ_p, τs, β₀, β, τ_f, rfl⟩ | ⟨β₀, β, τ_f, τ_p, τs, rfl⟩
+        ⟨α₀, α, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p, τ_c, w, rfl⟩ |
+        ⟨res, α₀, α, τ_p, τs, β₀, β, τ_f, rfl⟩ | ⟨Α_c, β₀, β, τ_f, τ_p, τs, rfl⟩
       · simp only [Value.expand, Value.mutBorrowId]
       · simp only [Value.expand, Value.mutBorrowId]
       · simp only [Value.expand, Value.mutBorrowId]
@@ -1074,7 +1076,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     fun h => hwf.tyVarsWf.symbols h
   have hrd := fun {π : Path} {v : Value} (h : EnvRead Ω π v) =>
     Env.wellFormed_read_at hwf.bindingsWf h
-  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -1097,7 +1099,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     refine ⟨Env.trPath s Ω π_l, vis, α_l₀, α_l, τ_f.expand s c,
       τs.map (BC.Value.expand s c), ?_, hrel.1, hrel.2.expand hD s c hwb.2.2.2⟩
     simpa only [Value.expand] using hrl.expand (s := s) (c := c)
-  · intro π_l vis ℓ α τ_f τs hr
+  · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hrb, hty⟩ := hwf.cmlToCmb hry
@@ -1108,7 +1110,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     · simpa only [Value.expand] using hrb.expand (s := s) (c := c)
     · exact HasType.expand hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
-  · intro π_b ℓ β τ_p τ_c v_c hr
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀, τ_c₀, v₀, rfl, rfl, rfl, rfl⟩ :=
       Value.expand_eq_cyclicMutBorrow hx.symm hy
@@ -1143,7 +1145,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       τ_f_l.expand s c, τ_s_l.map (BC.Value.expand s c), v_c.expand s c, ?_,
       hp.expand hD s c hwl.2.2.2.2.2.2.2.2.2.1, hf.expand hD s c hwb.2.2.2.2.2.2.2.1⟩
     simpa only [Value.expand] using hrl.expand (s := s) (c := c)
-  · intro π_l vis ℓ β₀ β_l τ_f_l τ_s_l v_c hr
+  · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
     obtain ⟨π_b, β_b, τ_f_b, τ_p, τ_s_b, hrb, hty, hf⟩ := hwf.crlToCrb hry
@@ -1155,7 +1157,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     · simpa only [Value.expand] using hrb.expand (s := s) (c := c)
     · exact HasType.expand hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
-  · intro π_b ℓ β₀ β_b τ_f_b τ_p τ_s_b hr
+  · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResBorrow hx.symm hy
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hrl, hty, hf⟩ := hwf.crbToCrl hry
@@ -1168,6 +1170,32 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     · simpa only [Value.expand] using hrl.expand (s := s) (c := c)
     · exact HasType.expand hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
+  · have hjust : ∀ {π₀ : Path} {g : Lifetime},
+        (∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
+          EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π₀) →
+        ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
+          EnvRead (Ω.expand s c) π' (.shrLoan true ℓ' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ (Ω.expand s c) (π' ++ [PathElem.loan]) v' P (.deref g) w
+            (Env.trPath s Ω π₀) := by
+      intro π₀ g ⟨π', ℓ', g', v', P, w, hl, hle, hlive, hp⟩
+      have hstart : EnvRead Ω (π' ++ [PathElem.loan]) v' := hl.step rfl
+      have hp' := hp.expand (s := s) (c := c) hstart
+      rw [Env.trPath_step hl (fun _ _ _ he => by cases he) rfl] at hp'
+      exact ⟨Env.trPath s Ω π', ℓ', g', v'.expand s c, P, w.expand s c,
+        by simpa only [Value.expand] using hl.expand (s := s) (c := c), hle, hlive, hp'⟩
+    constructor
+    · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+      obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+      obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
+      exact hjust (hwf.cyclicSetJustified.1 hry hg hlive)
+    · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+      obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+      obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl⟩ :=
+        Value.expand_eq_cyclicResBorrow hx.symm hy
+      exact hjust (hwf.cyclicSetJustified.2 hry hg hlive)
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', rfl, hy', rfl⟩ := EnvRead.of_expand hr'
@@ -1240,9 +1268,9 @@ theorem Value.trProjs_derefCount (s : SymbolId) :
 private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
     v.toBorrowCurrent = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p, v = .mutBorrow ℓ α₀ α τ_p v_c) ∨
-      (∃ β τ_p τ_c, v = .cyclicMutBorrow ℓ β τ_p τ_c v_c) ∨
+      (∃ Α_c β τ_p τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
-      (∃ vis β₀ β f ts, v = .cyclicResLoan vis ℓ β₀ β f ts v_c) := by
+      (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
@@ -1254,9 +1282,9 @@ private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
 private theorem toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.toMutOrCyclicLoan = some ℓ ↔
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
-      (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
+      (∃ vis Α_c α τ_f τs, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs) ∨
       (∃ res α₀ α p v_c vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
-      (∃ vis β₀ β f ts v_c, v = .cyclicResLoan vis ℓ β₀ β f ts v_c) := by
+      (∃ vis Α_c β₀ β f ts v_c, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp [Value.toMutOrCyclicLoan, eq_comm]
@@ -1270,8 +1298,8 @@ theorem Value.toBorrowCurrent_of_expand {s : SymbolId} {c : Bool} {y v : Value}
     (h : (y.expand s c).toBorrowCurrent = some (ℓ, v)) :
     ∃ v₀, y.toBorrowCurrent = some (ℓ, v₀) ∧ v = v₀.expand s c := by
   rcases toBorrowCurrent_eq_some_iff.mp h with
-    ⟨α₀, α, τ_p, he⟩ | ⟨β, τ_p, τ_c, he⟩ | ⟨res, α₀, α, p, vis, β₀, β, f, ts, he⟩ |
-    ⟨vis, β₀, β, f, ts, he⟩
+    ⟨α₀, α, τ_p, he⟩ | ⟨Α_c, β, τ_p, τ_c, he⟩ | ⟨res, α₀, α, p, vis, β₀, β, f, ts, he⟩ |
+    ⟨vis, Α_c, β₀, β, f, ts, he⟩
   · obtain ⟨_, v₀, rfl, -, rfl⟩ := Value.expand_eq_mutBorrow he hy
     exact ⟨v₀, rfl, rfl⟩
   · obtain ⟨_, _, v₀, rfl, -, -, rfl⟩ := Value.expand_eq_cyclicMutBorrow he hy
@@ -1286,8 +1314,8 @@ theorem Value.toMutOrCyclicLoan_of_expand {s : SymbolId} {c : Bool} {y : Value}
     (h : (y.expand s c).toMutOrCyclicLoan = some ℓ) :
     y.toMutOrCyclicLoan = some ℓ := by
   rcases toMutOrCyclicLoan_eq_some_iff.mp h with
-    ⟨vis, α₀, α, τ_f, τs, he⟩ | ⟨vis, α, τ_f, τs, he⟩ |
-    ⟨res, α₀, α, p, v_c, vis, β₀, β, f, ts, he⟩ | ⟨vis, β₀, β, f, ts, v_c, he⟩
+    ⟨vis, α₀, α, τ_f, τs, he⟩ | ⟨vis, Α_c, α, τ_f, τs, he⟩ |
+    ⟨res, α₀, α, p, v_c, vis, β₀, β, f, ts, he⟩ | ⟨vis, Α_c, β₀, β, f, ts, v_c, he⟩
   · obtain ⟨_, _, rfl, -, -⟩ := Value.expand_eq_mutLoan he hy
     rfl
   · obtain ⟨_, _, rfl, -, -⟩ := Value.expand_eq_cyclicMutLoan he hy
@@ -1352,14 +1380,14 @@ private theorem trPath_prefix {s : SymbolId} {Ω : Env} {π_b π_l : Path} {y : 
 theorem Env.ClosedCycles.expand {Ω : Env} (h : Ω.ClosedCycles) (s : SymbolId) (c : Bool) :
     (Ω.expand s c).ClosedCycles := by
   refine ⟨?_, ?_⟩
-  · intro π_l vis ℓ α τ_f τs hr
+  · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hrb, hp⟩ := h.1 hry
     refine ⟨Env.trPath s Ω π_b, β, τ_p.expand s c, τ_c.expand s c,
       v_c.expand s c, ?_, trPath_prefix hrb (fun _ _ _ he => by cases he) rfl hp⟩
     simpa only [Value.expand] using hrb.expand (s := s) (c := c)
-  · intro π_b ℓ β₀ β_b τ_b τ_p τs hr
+  · intro π_b ℓ Α_c β₀ β_b τ_b τ_p τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResBorrow hx.symm hy
     obtain ⟨π_l, vis, β, τ_f, τs', v_c, hrl, hp⟩ := h.2 hry

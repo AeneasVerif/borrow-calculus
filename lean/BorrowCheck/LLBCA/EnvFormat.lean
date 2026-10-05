@@ -4,6 +4,7 @@
 import Lean
 import BorrowCheck.LLBCA.Env
 import BorrowCheck.LLBC.EnvFormat
+import Mathlib.Data.Finset.Sort
 
 namespace BorrowCheck.LLBCA
 
@@ -151,13 +152,14 @@ def delabValueActivatedResBorrow : Delab := do
 @[app_delab BorrowCheck.LLBCA.Value.cyclicResBorrow]
 def delabValueCyclicResBorrow : Delab := do
   let ℓ ← delabArg 0
-  let β₀ ← delabArg 1
-  let β ← delabArg 2
-  let τ_f ← delabArg 3
-  let τ_p ← delabArg 4
-  let τs ← delabArg 5
+  let Α_c ← delabArg 1
+  let β₀ ← delabArg 2
+  let β ← delabArg 3
+  let τ_f ← delabArg 4
+  let τ_p ← delabArg 5
+  let τs ← delabArg 6
   let crb := identTerm "CRB"
-  `($crb $ℓ ($β₀, $β) ($τ_f) ($τ_p) ($τs))
+  `($crb $ℓ $Α_c ($β₀, $β) ($τ_f) ($τ_p) ($τs))
 
 @[app_delab BorrowCheck.LLBCA.Value.resLoan]
 def delabValueResLoan : Delab := do
@@ -188,13 +190,14 @@ def delabValueActivatedResLoan : Delab := do
 def delabValueCyclicResLoan : Delab := do
   let vis ← delabArg 0
   let ℓ ← delabArg 1
-  let β₀ ← delabArg 2
-  let β ← delabArg 3
-  let τ_f ← delabArg 4
-  let τs ← delabArg 5
-  let v_c ← delabArg 6
+  let Α_c ← delabArg 2
+  let β₀ ← delabArg 3
+  let β ← delabArg 4
+  let τ_f ← delabArg 5
+  let τs ← delabArg 6
+  let v_c ← delabArg 7
   let crl := identTerm "CRL"
-  `($crl $vis $ℓ ($β₀, $β) ($τ_f) ($τs) ($v_c))
+  `($crl $vis $ℓ $Α_c ($β₀, $β) ($τ_f) ($τs) ($v_c))
 
 @[app_delab BorrowCheck.LLBCA.Value.bot]
 def delabValueBot : Delab := do
@@ -238,6 +241,10 @@ def Value.isAtom : Value → Bool
 def Literal.fmt (lit : Literal) : String :=
   s!"({lit.transparent}, {lit.lit.fmt})"
 
+/-- Pretty-print a lifetime set, its elements sorted by their printed form. -/
+def lftSetFmt (Α : BC.LftSet) : String :=
+  "{" ++ ", ".intercalate ((Α.image (fun a => s!"{a}")).sort (· ≤ ·)) ++ "}"
+
 /-- Pretty-print an LLBC^α value in document style. -/
 def Value.fmt : Value → String
   | .lit none lv => s!"Literal none {lv.fmt}"
@@ -256,8 +263,10 @@ def Value.fmt : Value → String
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
-  | .cyclicMutLoan vis l α τ_f τs => s!"CML {vis} {l} {α} {τ_f} {τs}"
-  | .cyclicMutBorrow l β τp τc vc => s!"CMB {l} {β} ({τp} | {τc}) {vc.fmt}"
+  | .cyclicMutLoan vis l Α_c α τ_f τs =>
+    s!"CML {vis} {l} {lftSetFmt Α_c} {α} {τ_f} {τs}"
+  | .cyclicMutBorrow l Α_c β τp τc vc =>
+    s!"CMB {l} {lftSetFmt Α_c} {β} ({τp} | {τc}) {vc.fmt}"
   | .shrLoan vis l α v =>
     let inner := v.fmt
     s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
@@ -271,14 +280,14 @@ def Value.fmt : Value → String
       s!"RB {«res»} {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f})"
   | .activatedResBorrow α τ_p β τ_f v_b =>
       s!"ARB {α} ({τ_p}) {β} ({τ_f}) ({v_b.fmt})"
-  | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
-      s!"CRB {ℓ} ({β₀}, {β}) ({τ_f}) ({τ_p}) {τs}"
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
+      s!"CRB {ℓ} {lftSetFmt Α_c} ({β₀}, {β}) ({τ_f}) ({τ_p}) {τs}"
   | .resLoan «res» ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       s!"RL {«res»} {ℓ} ({α₀}, {α}) ({τ_p} | {v_c.fmt}) {vis} ({β₀}, {β}) ({τ_f}) {τs}"
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       s!"ARL {α} ({τ_p} | {τ_c}) {β} ({τ_f}) ({v_l.fmt})"
-  | .cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
-      s!"CRL {vis} {ℓ} ({β₀}, {β}) ({τ_f}) {τs} ({v_c.fmt})"
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      s!"CRL {vis} {ℓ} {lftSetFmt Α_c} ({β₀}, {β}) ({τ_f}) {τs} ({v_c.fmt})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"

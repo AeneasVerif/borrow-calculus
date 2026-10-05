@@ -81,7 +81,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
   case cyclicMutLoanHidden =>
       intros
       rename_i hv hτ
-      exact Or.inr (Or.inr (Or.inl ⟨_, _, _, _, hv, hτ.symm⟩))
+      exact Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, hv, hτ.symm⟩))
   case shrLoanHidden =>
       intros
       rename_i hv hto hτ
@@ -692,20 +692,31 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
        this includes entering an opaque `.var` payload, as `Value.Frozen` exempts hidden
        shared loans. What remains is `hgap : HiddenWrapGap Γ Ω β`, whose single constructor
        `cyclicJump` is a route from a `HiddenWrapSite` through
-       `PlaceProj-CyclicMutableLoan` / `-CyclicReservedBorrow`. These reset the
-       well-formedness index to `∅`, so the hidden loan's lifetime `β` has no live
-       justification. The owner postponed this case. It is reachable: the cyclic mutable
-       loan can be hidden (`SharedSubtype-MutableLoan-Dead-Left`), so BC's own access never
-       goes through a mutable loan.
+       `PlaceProj-CyclicMutableLoan` / `-CyclicReservedBorrow`. These replace the
+       well-formedness index by the stored cycle set `Α_c` (`Value.alphaAt` at `.cycle`
+       / the CRL `.loan`), so the hidden loan's lifetime `β` needs a live `γ ∈ Α_c` with
+       `β ≤ γ`. Nothing provides one: `Env.WellFormed.cyclicSetJustified` is a
+       *soundness* condition (every live member of `Α_c` is justified by a visible shared
+       loan reaching the anchor), not a *completeness* one (a visible shared loan reaching
+       the anchor need not be recorded in `Α_c`); the creation rules
+       (`MutableBorrow-Cyclic`, `ReservedBorrow-Cyclic`) choose `Α_c` freely, `∅`
+       included, and no rule enlarges `Α_c` when a new visible shared loan is later
+       placed above the cyclic loan. The case is reachable: the cyclic mutable loan can
+       be hidden (`SharedSubtype-MutableLoan-Dead-Left`), so BC's own access never goes
+       through a mutable loan.
        COUNTER-EXAMPLE (not machine-checked): `R = Nil | Cons(Box<(R, u32)>)`;
-       `x ↦ CMB ℓc βd … (tuple [adt R Cons [box (SL true ℓ (some α) (CML false ℓc …))],
-       0u32])` with `βd = none` and the cyclic mutable loan's lifetime `none` (forced: WF
-       makes them dead, `AllValidLifetimes` makes them `LftLiveOpt`), `s ↦ SB ℓ α …`; the
-       BC side reaches the place (the CML is hidden in the BC image); `&'β *s.1` jumps
-       through the cyclic mutable loan, so the hidden `SL false ℓ' (some β) 0u32` lands at
-       an index `∅` where the hidden-loan clause of `Value.WellFormed` has no live lifetime
-       above `β`. If such environments are reachable, the rule (or the hidden-loan clause)
-       needs an owner decision. -/
+       `x ↦ CMB ℓc ∅ βd … (tuple [adt R Cons [box (SL true ℓ (some α) (CML false ℓc ∅ …))],
+       0u32])` with `βd = none`, the cyclic mutable loan's lifetime `none` (forced: WF
+       makes them dead, `AllValidLifetimes` makes them `LftLiveOpt`), and the stored set
+       `Α_c = ∅` (a legal choice of `MutableBorrow-Cyclic`; `cyclicSetJustified` holds
+       vacuously); `s ↦ SB ℓ α …`. The BC side reaches the place (the CML is hidden in
+       the BC image); `&'β *s.1` jumps through the cyclic mutable loan, so the hidden
+       `SL false ℓ' (some β) 0u32` lands at index `Α_c = ∅`, where the hidden-loan clause
+       of `Value.WellFormed` has no live lifetime above `β`. Closing this needs an owner
+       decision, e.g. a completeness conjunct for `Α_c` (every visible shared loan of
+       live lifetime `γ` from which the anchor is reachable with `deref γ` has some
+       `γ' ∈ Α_c`, `γ ≤ γ'`) together with rules that maintain it, or a side condition
+       on the cyclic place-projection rules at `deref γ` requiring such a `γ'`. -/
     sorry
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -797,12 +808,13 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
        `rvShrBorrowBorrow_sim`, the wrap is proved whenever the endpoint is a
        `HiddenWrapSite`. Since round 8 this includes positions inside opaque `.var`
        payloads. What remains is `hgap : HiddenWrapGap Γ Ω β`, whose single constructor
-       `cyclicJump` is a cyclic jump from a `HiddenWrapSite`; it resets the
-       well-formedness index to `∅`. The case is reachable and was postponed by the owner.
-       COUNTER-EXAMPLE: the cyclic one of `rvShrBorrowBorrow_sim`, with
+       `cyclicJump` is a cyclic jump from a `HiddenWrapSite`; it replaces the
+       well-formedness index by the stored cycle set `Α_c`, which need not contain a live
+       lifetime above `β`: `cyclicSetJustified` only constrains the members of `Α_c`, and
+       the creation rules may choose `Α_c = ∅` (see `rvShrBorrowBorrow_sim`).
+       COUNTER-EXAMPLE: the cyclic one of `rvShrBorrowBorrow_sim` (with `Α_c = ∅`), with
        `s ↦ SL true ℓ₂ (some γ) (SB ℓ α …)` (`γ` live, `α ≤ γ`) and the place `*s.1`.
-       If such environments are reachable, the rule (or the hidden-loan clause) needs an
-       owner decision. -/
+       Closing this needs the same owner decision as in `rvShrBorrowBorrow_sim`. -/
     sorry
 
 theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}

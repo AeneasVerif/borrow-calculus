@@ -66,22 +66,22 @@ other than a `cycle` one. -/
 
 /-- No cyclic mutable loan sits inside `v` at a path that avoids `cycle`. -/
 def Value.NoBareCyclicMutLoan (v : Value) : Prop :=
-  ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+  ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
-    Read v Q (.cyclicMutLoan vis ℓ α τ_f τs) → PathElem.cycle ∈ Q
+    Read v Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) → PathElem.cycle ∈ Q
 
 /-- WF-CYCLE implies it: the partner borrow's `cycle` step is a prefix of the
     loan's path. -/
 theorem Value.NoBareCyclicMutLoan.of_closedCycles {v : Value}
     (h : v.ClosedCycles) : v.NoBareCyclicMutLoan := by
-  intro Q vis ℓ α τ_f τs hread
+  intro Q vis ℓ Α_c α τ_f τs hread
   obtain ⟨Q_b, _, _, _, _, -, hpre⟩ := h.1 hread
   exact hpre.subset (by simp)
 
 /-- The root of a value with no bare cyclic mutable loan is not one. -/
 theorem Value.NoBareCyclicMutLoan.ne_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : (Value.cyclicMutLoan vis ℓ α τ_f τs).NoBareCyclicMutLoan) : False := by
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).NoBareCyclicMutLoan) : False := by
   simpa using h (Q := []) (Read.base rfl rfl)
 
 /-- Descending along any path element other than `cycle` preserves it. -/
@@ -89,7 +89,7 @@ theorem Value.NoBareCyclicMutLoan.child {v w : Value} {e : PathElem}
     (h : v.NoBareCyclicMutLoan) (he : e ≠ .cycle)
     (hstep : ∀ {Q : PathElems} {r : Value}, Read w Q r → Read v (e :: Q) r) :
     w.NoBareCyclicMutLoan := by
-  intro Q vis ℓ α τ_f τs hread
+  intro Q vis ℓ Α_c α τ_f τs hread
   have := h (hstep hread)
   simpa [Ne.symm he] using this
 
@@ -385,7 +385,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
       rw [← htarget] at hshared
       exact (hnotDead hshared.mutLoan_adt_dead).elim
-  | @cyclicMutLoan _ _ _ vis ℓ α β_v τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- A *cyclic* mutable loan has no live anchor, so
          `SharedSubtype-MutableLoan-Dead-Left` survives and forces the
          `PlaceProj-CyclicMutableLoan` jump, which consumes nothing on the BC
@@ -394,14 +394,14 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       rw [← htarget] at hshared
       have hsub := hshared.mutLoan_adt_inv.2
       have hloanId :
-          (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+          (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
         rfl
       obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
       obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
         hwf.cmlToCmb hread_l
       have hreadC := hborrow.append
-        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c)
+        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
@@ -562,19 +562,19 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
         rw [← htarget] at hs
         exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
-    | @cyclicMutLoan Γ v target vis ℓ α β_v τ_f τ_view τ_seq hv hmem hs =>
+    | @cyclicMutLoan Γ v target vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hs =>
         subst v
         rw [← htarget] at hs
         have hsub := (bcSharedSubtype_mutLoan_cons hs).2
         have hloanId :
-            (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
         obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
         obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
           hwf.cmlToCmb hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow
-            (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c) rfl rfl (.base rfl rfl))
+            (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c) rfl rfl (.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
@@ -859,7 +859,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (ha.not_from_blocked (by
         simp only [Value.toBC, BC.Value.BlockedAdtAccess]
         exact fun hd => hd.not_live hl.2.1)).elim
-  | cyclicResLoan vis ℓ b₀ b f ts child =>
+  | cyclicResLoan vis ℓ Α_c b₀ b f ts child =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hl.2.1).elim
       | true =>
@@ -893,7 +893,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases a with
       | some a => exact (hd.not_live hla).elim
       | none => exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
-  | cyclicMutBorrow ℓ a p c child =>
+  | cyclicMutBorrow ℓ Α_c a p c child =>
       cases a with
       | some a => exact (hw.2.1.not_live hl.1).elim
       | none => exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim

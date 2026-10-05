@@ -9,20 +9,20 @@ namespace BorrowCheck.LLBCA
 
 /-- Every physical cyclic loan is below a retained-payload projection. -/
 def Value.CyclesHidden (v : Value) : Prop :=
-  ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) → PathElem.cycle ∈ P
+  ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) → PathElem.cycle ∈ P
 
 theorem Value.CyclesHidden.subread {v c : Value} {P : PathElems}
     (h : v.CyclesHidden) (hr : Read v P c) (hP : PathElem.cycle ∉ P) :
     c.CyclesHidden := by
-  intro Q vis ℓ α τ_f τs hc
-  rcases List.mem_append.mp (h _ _ _ _ _ _ (hr.append hc)) with hm | hm
+  intro Q vis ℓ Α_c α τ_f τs hc
+  rcases List.mem_append.mp (h _ _ _ _ _ _ _ (hr.append hc)) with hm | hm
   · exact (hP hm).elim
   · exact hm
 
 theorem Env.ClosedCycles.cyclesHidden
     {Ω : Env} {i : Nat} {v : Value}
     (h : Ω.ClosedCycles) (hlook : Ω.lookup i = some v) : v.CyclesHidden := by
-  intro P vis ℓ α τ_f τs hr
+  intro P vis ℓ Α_c α τ_f τs hr
   obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ :=
     h.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   exact hp.2.subset (by simp)
@@ -58,12 +58,12 @@ theorem Value.cyclicSnapshot_toBC
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, ↓reduceIte]
   | activatedResLoan | activatedResBorrow =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
-  | cyclicResLoan vis ℓ β₀ β f ts c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       cases vis with
       | false => simp only [Value.cyclicSnapshot, Value.toBC]
       | true => simp only [Value.cyclicSnapshot, Value.toBC]
   | lit q l | var name c | mutLoan vis ℓ α₀ α τ_f τs
-  | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false]
@@ -81,8 +81,8 @@ theorem Value.cyclicSnapshot_toBC
       cases vis with
       | false | true =>
           simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
-  | cyclicMutLoan vis ℓ α τ_f τs =>
-      have hm := hh [] vis ℓ α τ_f τs (.base rfl rfl)
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      have hm := hh [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
       cases hm
   | tuple cs =>
       have hm : (Values.cyclicSnapshot bases false cs).map Value.toBC = cs.map Value.toBC := by
@@ -125,9 +125,9 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
     ∃ bases : LoanId → BC.Value,
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
         {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) ∧
       DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
@@ -140,9 +140,9 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   obtain ⟨hstep, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds false
     (hΩ.snapshot_bounds htable hlook) (hclosed.snapshot_partners htable hlook) hlook
   have hh : v.CyclesHidden := by
-    intro P vis ℓ α τ_f τs hr
+    intro P vis ℓ Α_c α τ_f τs hr
     have hr' : EnvRead (Env.consAnonList [] Ω) ⟨i, P⟩
-        (.cyclicMutLoan vis ℓ α τ_f τs) := by
+        (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := by
       simpa only [Env.consAnonList_nil] using EnvRead.base (π := ⟨i, P⟩) hlook hr
     obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ := hinv.closedCycles.1 hr'
     exact hp.2.subset (by simp)

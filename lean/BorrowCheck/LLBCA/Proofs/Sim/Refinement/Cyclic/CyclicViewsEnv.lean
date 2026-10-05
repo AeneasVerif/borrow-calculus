@@ -123,8 +123,11 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       v.toBorrowCurrent w.toBorrowCurrent := by
   unfold CyclicRepr at h
   split at h
-  case h_6 | h_8 =>
+  case h_6 =>
       obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h
+      exact .some ⟨rfl, hc⟩
+  case h_8 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact .some ⟨rfl, hc⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 | h_16 => exact .none
@@ -321,14 +324,14 @@ theorem Env.CyclicRepr.closedCycles
     (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor
-  · intro π vis ℓ α τ_f τs hl
+  · intro π vis ℓ Α_c α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨σ_f, σs, rfl, hb, hs⟩ := hrel.invert_back
     obtain ⟨π_b, β, τ_p, τ_c, c, hb, hprefix⟩ := hc.1 hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
     exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
-  · intro π ℓ b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀

@@ -15,11 +15,11 @@ mutual
 /-- A proof-local bound on the zero-distance dependency edges inside a value. -/
 def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .ifThenElse _ _ v _ => v.BorrowBound R
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
   | .mutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
-  | .cyclicMutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
+  | .cyclicMutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
@@ -85,7 +85,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
       exact h.1
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id α τ_p τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p τ_c current =>
       cases hid
       exact h.1
   | lit q l
@@ -94,7 +94,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | box v
   | deadMutBorrow α τ_p τ_c v
   | mutLoan vis id α₀ α τ_f τs
-  | cyclicMutLoan vis id α τ_f τs
+  | cyclicMutLoan vis id Α_c α τ_f τs
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
@@ -146,7 +146,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro res ℓ a₀ α p c vis b₀ β f ts ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.resLoan rfl rfl hr))⟩
   case cyclicResLoan =>
-    intro vis ℓ b₀ β f ts c ih h
+    intro vis ℓ Α_c b₀ β f ts c ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.cyclicResLoan rfl rfl hr))⟩
   case activatedResLoan =>
     intro α p c β f v ih h
@@ -170,7 +170,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.derefMutBorrow rfl rfl hr))⟩
   case cyclicMutBorrow =>
-    intro ℓ α τ_p τ_c v ih h
+    intro ℓ Α_c α τ_p τ_c v ih h
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.cyclicMutBorrow rfl rfl hr))⟩
   case virtualMutLoan =>

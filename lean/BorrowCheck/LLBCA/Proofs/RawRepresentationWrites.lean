@@ -42,7 +42,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       exact .mutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
   | mutBorrow ℓ α₀ α τ v =>
       exact .mutBorrow rfl (.refl rfl) (EqModComp.refl_weak hw.2.1) rfl
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>
@@ -51,7 +51,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | fakeMutLoan α v => exact .fakeMutLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
   | shrLoan vis ℓ α v => exact .shrLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
   | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
-  | cyclicMutLoan vis ℓ α τ ts =>
+  | cyclicMutLoan vis ℓ Α_c α τ ts =>
       exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
   | deadMutBorrow α tp tc ov =>
       cases ov with

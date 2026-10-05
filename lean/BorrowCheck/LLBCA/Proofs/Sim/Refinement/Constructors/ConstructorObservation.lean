@@ -338,62 +338,62 @@ theorem SharedSubtypeVT.constructor_child
 theorem SharedSubtypeVT.cml_constructor_base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
-    ∀ {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
+    ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {future : BC.Value}
       {suffix : List BC.Value} {Α : BC.LftSet} {allow : Bool},
-      v = .cyclicMutLoan vis ℓ α future suffix →
+      v = .cyclicMutLoan vis ℓ Α_c α future suffix →
       v.WellFormed D Δ Γ Α allow → D.WellFormed →
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
       BC.SharedSubtype D Δ.toBC Γ future τ := by
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
   | cyclicMutLoan hv hm hs =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
       have hb := (hw.2.1.mem_subtype hm).toShared hD hw.2.2.1
       refine BC.SharedSubtype.trans hD hw.2.2.1 ?_ hs
       exact .mutLoanRight rfl rfl (hb.mono (BC.Ctx.Le.kill_self _ _))
   | mutLoanRight ht hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       rename_i β inner
       cases β with
       | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact .shrLoanRight rfl rfl (ih he hw hD hl.2 hh)
   | mutBorrowDeadRight ht hd hc =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       rename_i β promise current
       cases β with
       | none => exact hh.elim
       | some β => exact (hd.not_live hl.1).elim
   | shrBorrowDeadRight ht hd hc =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       rename_i β current
       cases β with
       | none => exact hh.elim
       | some β => exact (hd.not_live hl.1).elim
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
         (.resLoanDeadRight rfl rfl hd hpc hcf)
   | resBorrowDeadRight ht hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
         (.transRule (.resBorrowDeadRight rfl rfl .empty)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | bot ht hc =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact hh.elim
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
@@ -405,7 +405,7 @@ theorem SharedSubtypeVT.cml_constructor_base
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
   | resLoan hv hge hle hc hs hm hb ih
@@ -416,13 +416,13 @@ theorem SharedSubtypeVT.cml_constructor_base
   | activatedResBorrow hv ht hs ih
   | activatedResLoanSkip hv hs ih
   | activatedResBorrowSkip hv hs ih =>
-      intro vis ℓ α future suffix Α allow he hw hD hl hh
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
 
 def Value.reservedViewBase : Value → Option BC.Value
   | .resBorrow _ _ α₀ _ p _ β₀ _ f => some (.resBorrow (some α₀) p (some β₀) f)
-  | .cyclicResBorrow _ β₀ _ f p _ => some (.mutBorrow (some β₀) f p)
+  | .cyclicResBorrow _ _ β₀ _ f p _ => some (.mutBorrow (some β₀) f p)
   | _ => none
 
 theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

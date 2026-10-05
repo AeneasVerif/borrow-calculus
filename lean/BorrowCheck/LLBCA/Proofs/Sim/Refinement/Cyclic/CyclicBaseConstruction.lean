@@ -12,8 +12,8 @@ namespace BorrowCheck.LLBCA
 theorem Read.cyclicResBorrow_eq
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value}
     {ts : List BC.Value} {P : PathElems} {v : Value}
-    (h : Read (.cyclicResBorrow ℓ b₀ β f p ts) P v) :
-    P = [] ∧ v = .cyclicResBorrow ℓ b₀ β f p ts := by
+    (h : Read (.cyclicResBorrow ℓ Α_c b₀ β f p ts) P v) :
+    P = [] ∧ v = .cyclicResBorrow ℓ Α_c b₀ β f p ts := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
@@ -24,7 +24,7 @@ theorem Read.cyclicResBorrow_eq
 theorem Write.cyclicResBorrow_no_child
     {source new : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
-    (h : Write source P new (.cyclicResBorrow ℓ b₀ β f p ts)) (hn : P ≠ []) : False := by
+    (h : Write source P new (.cyclicResBorrow ℓ Α_c b₀ β f p ts)) (hn : P ≠ []) : False := by
   cases h with
   | base hp hv => exact hn hp
   | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | deadMutBorrow hv hp ho
@@ -51,11 +51,11 @@ theorem Write.refine_cyclicBase_repr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {future old new : BC.Value} {suffix : List BC.Value}
-    (hread : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
-    (hwrite : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target) :
+    (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target) :
     CyclicRepr D Δ Γ source target := by
-  generalize heq : Value.cyclicResBorrow ℓ b₀ β future new suffix = replacement at hwrite
+  generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix = replacement at hwrite
   induction hwrite with
   | ifThenElse hv hp hout hw ih =>
       subst_vars
@@ -71,10 +71,12 @@ theorem Write.refine_cyclicBase_repr
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hread.after_child rfl) rfl⟩
-  | derefMutBorrow hv hp hout hw ih | cyclicMutBorrow hv hp hout hw ih
-  | virtualMutLoan hv hp hout hw ih =>
+  | derefMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
+  | cyclicMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | deadMutBorrow hv hp hout hw ih | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
@@ -113,12 +115,12 @@ theorem cyclicResBorrow_refine_local
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future old new : BC.Value}
     {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ b₀ β future old suffix).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).WellFormed D Δ Γ Α allow)
     (hcf : BC.SourceConstructorRefines D Γ old new) :
-    (Value.cyclicResBorrow ℓ b₀ β future new suffix).WellFormed D Δ Γ Α allow ∧
+    (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).WellFormed D Δ Γ Α allow ∧
       (∀ Ξ Α', BC.Subtype D Δ.toBC Ξ Α'
-        (Value.cyclicResBorrow ℓ b₀ β future new suffix).toBC
-        (Value.cyclicResBorrow ℓ b₀ β future old suffix).toBC) ∧
+        (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).toBC
+        (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).toBC) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
   have hnewW := ((hcf.subtype (Ξ := Γ) (Α := ∅) hD hw.2.2.2.2.1).wellFormed_iff hD).mpr hw.2.2.2.2.1
@@ -142,8 +144,8 @@ theorem Write.refine_cyclicBase_image
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hr : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
-    (hw : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target)
+    (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
+    (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Α allow)
     (hcf : BC.SourceConstructorRefines D Γ old new) :
     ∀ Ξ Α', BC.Subtype D Δ.toBC Ξ Α' target.toBC source.toBC := by
@@ -156,12 +158,12 @@ theorem cyclicResBorrow_rebase_local
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future old new : BC.Value}
     {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ b₀ β future old suffix).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).WellFormed D Δ Γ Α allow)
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) :
-    (Value.cyclicResBorrow ℓ b₀ β future new suffix).WellFormed D Δ Γ Α allow ∧
+    (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).WellFormed D Δ Γ Α allow ∧
       (∀ Α', BC.Subtype D Δ.toBC Γ Α'
-        (Value.cyclicResBorrow ℓ b₀ β future new suffix).toBC
-        (Value.cyclicResBorrow ℓ b₀ β future old suffix).toBC) := by
+        (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).toBC
+        (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).toBC) := by
   have hnewW := (hs.wellFormed_iff hD).mpr hw.2.2.2.2.1
   have hseq := hw.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
   have hback : BC.Subtype D Δ.toBC Γ ∅
@@ -181,9 +183,9 @@ theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {future old new : BC.Value} {suffix : List BC.Value}
-    (hr : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
-    (hw : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target) :
+    (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target) :
     ∀ Α, BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   apply hw.subtype_back_at hr
   intro Α
@@ -199,14 +201,14 @@ theorem Write.rebase_cyclicBase_forgettable
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hread : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
-    (hwrite : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target)
+    (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Αwf allow)
     (htarget : target.WellFormed D Δ Γ Αwf allow)
     (hf : Forgettable D Δ Γ Α inside source) :
     Forgettable D Δ Γ Α inside target := by
-  generalize heq : Value.cyclicResBorrow ℓ b₀ β future new suffix = replacement at hwrite
+  generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix = replacement at hwrite
   induction hwrite generalizing Α Αwf allow inside with
   | base hp hout =>
       subst hp; subst hout; subst heq
@@ -443,9 +445,9 @@ theorem Write.refine_cyclicBase_forgettable
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hread : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
-    (hwrite : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target)
+    (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Αwf allow)
     (htarget : target.WellFormed D Δ Γ Αwf allow)
     (hf : Forgettable D Δ Γ Α inside source) :
@@ -459,13 +461,13 @@ theorem Write.rebase_cyclicBase_wellFormed
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hread : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hvar : PathElem.var ∈ P → BCValueAllFrozenDeep Γ new)
-    (hwrite : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target)
+    (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Α allow) :
     target.WellFormed D Δ Γ Α allow := by
-  generalize heq : Value.cyclicResBorrow ℓ b₀ β future new suffix = replacement at hwrite
+  generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix = replacement at hwrite
   induction hwrite generalizing Α allow with
   | base hp hout =>
       subst hp; subst hout; subst heq
@@ -481,8 +483,8 @@ theorem Write.rebase_cyclicBase_wellFormed
       obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget⟩ := hsource
       have hb := hw.rebase_cyclicBase_image hr hs
       have htyped' := BC.Subtype.trans (hb Α) htyped
-      have hnewf : Value.Frozen Γ (.cyclicResBorrow ℓ b₀ β future old suffix) →
-          Value.Frozen Γ (.cyclicResBorrow ℓ b₀ β future new suffix) := by
+      have hnewf : Value.Frozen Γ (.cyclicResBorrow ℓ Α_c b₀ β future old suffix) →
+          Value.Frozen Γ (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) := by
         intro h
         exact ⟨h.1, h.2.1, h.2.2.1, hvar (by simp),
           h.2.2.2.2⟩
@@ -629,9 +631,9 @@ theorem Write.refine_cyclicBase_wellFormed
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
-    (hread : Read source P (.cyclicResBorrow ℓ b₀ β future old suffix))
+    (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
-    (hwrite : Write source P (.cyclicResBorrow ℓ b₀ β future new suffix) target)
+    (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Α allow) :
     target.WellFormed D Δ Γ Α allow := by
   have hlocal := hsource.read_at hread

@@ -50,8 +50,8 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
       | false => rfl
       | true => exact ⟨rfl, CurrentViewsList.refl vs⟩
   | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
-  | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
-  | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
+  | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
   | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 termination_by sizeOf v
 
@@ -329,8 +329,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
           | false => rfl
           | true => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
-      | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ α τ_f τs
-      | cyclicMutBorrow ℓ α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
+      | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
+      | cyclicMutBorrow ℓ Α_c α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}

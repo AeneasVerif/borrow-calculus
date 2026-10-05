@@ -152,7 +152,7 @@ theorem PlaceEval.sharedCorePrefix
       subst hv
       simp only [Value.sharedCore]
       exact .current rfl (ih hP (hr.append (.resLoan rfl rfl (.base rfl rfl))))
-  | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ α β τ_p τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
+  | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
       subst hv
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
@@ -300,11 +300,11 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
               have hdepth := ih (sizeOf c) (by subst hm; simp only [Value.resLoan.sizeOf_spec]; omega)
                 c rfl hsc hcw hvl.2.2.2.2.1 (hco.resLoan_current hlcore) hlroot.2.2.2.1 hc'
               simp only [BC.Value.sourceDepth, hdepth, Option.map_some]
-      | lit q l | var a c | cyclicMutBorrow ℓ α p c child | shrBorrow ℓ a₀ initial α current
+      | lit q l | var a c | cyclicMutBorrow ℓ Α_c α p c child | shrBorrow ℓ a₀ initial α current
       | deadMutBorrow α p c child | deadShrBorrow α t child | mutLoan vis ℓ a₀ a f ts
       | virtualMutLoan a₀ a child f ts | fakeMutLoan α child | shrLoan vis ℓ α child
-      | cyclicMutLoan vis ℓ α f ts | resBorrow res ℓ a₀ a p ts b₀ β f
-      | cyclicResBorrow ℓ b₀ β f p ts | cyclicResLoan vis ℓ b₀ β f ts child
+      | cyclicMutLoan vis ℓ Α_c α f ts | resBorrow res ℓ a₀ a p ts b₀ β f
+      | cyclicResBorrow ℓ Α_c b₀ β f p ts | cyclicResLoan vis ℓ Α_c b₀ β f ts child
       | activatedResLoan α p c β f child | activatedResBorrow α p β f child | bot child t =>
           exact (hleaf (by simp only [Value.CoreLeaf]; exact hcc)).elim
 
@@ -410,14 +410,14 @@ theorem PlaceEval.sharedCore_observation_forward
       rw [hm'] at hfinal
       cases hfinal
       omega
-  | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ α β τ_p τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
+  | @cyclicMutLoan π₀ π_b π' v₀ v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τ_seq P' k' hv hborrow hp ih =>
       subst hv
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
       have hb := hwf.toWellFormed.cml_payload_view hD hr hborrow List.mem_cons_self
       have forward : ∀ {σ : BC.Value},
-          SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τ_seq) σ →
+          SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) σ →
           SharedSubtypeVT D Δ Γ v_c σ := by
         intro σ hσ
         obtain ⟨κ, hcv, hκ⟩ := hσ.coreView hD hw (.refl _)

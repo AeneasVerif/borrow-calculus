@@ -34,8 +34,8 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
 
 theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
     {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c out : Value}
-    (hS : S ≠ []) (hw : Write (.cyclicMutBorrow ℓ β τ_p τ_c v_c) S new out) :
-    ∃ v_c', out = .cyclicMutBorrow ℓ β τ_p τ_c v_c' := by
+    (hS : S ≠ []) (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) S new out) :
+    ∃ v_c', out = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c' := by
   cases hw with
   | base hS' hout => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
@@ -49,8 +49,8 @@ theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
 theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
     {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value} {v_c out : Value}
-    (hS : S ≠ []) (hw : Write (.cyclicResLoan vis ℓ β₀ β τ_f τs v_c) S new out) :
-    ∃ v_c', out = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c' := by
+    (hS : S ≠ []) (hw : Write (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) S new out) :
+    ∃ v_c', out = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c' := by
   cases hw with
   | base hS' hout => exact (hS hS').elim
   | cyclicResLoan hv hp hout hi =>
@@ -159,7 +159,7 @@ theorem Value.ClosedCycles.wrap {root out cur : Value} {P : PathElems}
     (hwrite : Write root P (.shrLoan vis ℓ α cur) out) : out.ClosedCycles := by
   have hchild : (Value.shrLoan vis ℓ α cur).childAt .loan = some cur := rfl
   constructor
-  · intro R vis' ℓ' α' τ_f τs hr
+  · intro R vis' ℓ' Α_c α' τ_f τs hr
     obtain ⟨Q, hQ, hrQ⟩ := Write.wrap_origin hcur hwrite (by simp) hr
     obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := hc.1 hrQ
     obtain ⟨R_b, w', hRb, hrb, hw'⟩ := Write.wrap_forward hcur hwrite hchild hb
@@ -169,7 +169,7 @@ theorem Value.ClosedCycles.wrap {root out cur : Value} {P : PathElems}
     · exact ⟨v_c, hrb, NestedPath.snoc_prefix hRb hR hpre⟩
     · obtain ⟨v_c', rfl⟩ := Write.cyclicMutBorrow_source hS hwS
       exact ⟨v_c', hrb, NestedPath.snoc_prefix hRb hR hpre⟩
-  · intro R ℓ' β₀ β τ_f τ_p τs hr
+  · intro R ℓ' Α_c β₀ β τ_f τ_p τs hr
     obtain ⟨Q, hQ, hrQ⟩ := Write.wrap_origin hcur hwrite (by simp) hr
     obtain ⟨Q_l, vis_l, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := hc.2 hrQ
     obtain ⟨R_l, w', hRl, hrl, hw'⟩ := Write.wrap_forward hcur hwrite hchild hl

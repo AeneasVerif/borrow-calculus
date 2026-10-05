@@ -427,6 +427,18 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv shiftPath shiftPath_append
+      (fun hr => consAnon_envRead_succ.mpr hr)
+      (fun hr => consAnon_envRead_succ.mpr hr)
+      (fun hr => consAnon_envRead_succ.mpr hr)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
+      (fun hr => by
+        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
+        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+        · exact ⟨ρ, rfl, hs⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -473,7 +485,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
         vis, α_l₀, α_l, τ_f, τs,
         (consAnon_envRead_succ (v := head)).mpr hloan,
         hrelated⟩
-  · intro π_l vis k α τ_f τs hread
+  · intro π_l vis k A α τ_f τs hread
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
     · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
@@ -482,7 +494,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
         hwf.cmlToCmb hsource
       exact ⟨⟨π_b.pos + 1, π_b.projs⟩, β, τ_p, τ_c, v_c,
         (consAnon_envRead_succ (v := head)).mpr hborrow, htype⟩
-  · intro π_b k β τ_p τ_c v_c hread
+  · intro π_b k A β τ_p τ_c v_c hread
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
     · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
@@ -565,21 +577,21 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     tuple of copies is pushed onto the environment. -/
 theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') :
-    ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-      ¬ Read v' Q (.cyclicMutLoan vis ℓ α τ_f τs) := by
+      ¬ Read v' Q (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := by
   induction h with
   | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
   | ifThenElseSkip hv hi ih => exact ih
   | lit _ hv' | literalValue _ hv' | symbolicElim _ hv' =>
       subst hv'
-      intro Q vis ℓ α τ_f τs hread
+      intro Q vis ℓ A α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
       | _ => simp only [reduceCtorEq] at *
   | ifThenElse hv ho hc hcompat hvalid ih =>
       subst ho
-      intro Q vis ℓ α τ_f τs hr
+      intro Q vis ℓ A α τ_f τs hr
       cases hr with
       | base hp he => cases he
       | ifThenElse hv hp hi => cases hv; exact ih hi
@@ -589,7 +601,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
   | var _ hv' _ _ ih =>
       subst hv'
-      intro Q vis ℓ α τ_f τs hread
+      intro Q vis ℓ A α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
       | var hv hQ hinner =>
@@ -599,13 +611,13 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | _ => simp only [reduceCtorEq] at *
   | shrBorrow _ hv' _ _ =>
       subst hv'
-      intro Q vis ℓ α τ_f τs hread
+      intro Q vis ℓ A α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
       | _ => simp only [reduceCtorEq] at *
   | tuple _ hv' hlen _ ih =>
       subst hv'
-      intro Q vis ℓ α τ_f τs hread
+      intro Q vis ℓ A α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
       | @fieldTuple _ _ v_i vs' i _ _ hv hlookup hQ hinner =>
@@ -621,7 +633,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') : Value.ClosedCycles v' := by
   apply Value.ClosedCycles.of_noCyclicMutLoan h.noCyclicMutLoan
-  have hno : ∀ {Q ℓ β₀ β f p ts}, ¬ Read v' Q (.cyclicResBorrow ℓ β₀ β f p ts) := by
+  have hno : ∀ {Q ℓ Α_c β₀ β f p ts}, ¬ Read v' Q (.cyclicResBorrow ℓ Α_c β₀ β f p ts) := by
     induction h with
     | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
     | shrLoan hv hi ih | virtualMutLoanSkip hv hi ih | fakeMutLoanSkip hv hi ih
@@ -629,13 +641,13 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | ifThenElseSkip hv hi ih => exact ih
     | lit hv ho | shrBorrow hv ho | literalValue hv ho | symbolicElim hv ho =>
         subst ho
-        intro Q ℓ β₀ β f p ts hr
+        intro Q ℓ A β₀ β f p ts hr
         cases hr with
         | base hp he => cases he
         | _ => simp only [reduceCtorEq] at *
     | ifThenElse hv ho hc hcompat hvalid ih =>
         subst ho
-        intro Q ℓ β₀ β f p ts hr
+        intro Q ℓ A β₀ β f p ts hr
         cases hr with
         | base hp he => cases he
         | ifThenElse hv hp hi => cases hv; exact ih hi
@@ -645,14 +657,14 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | cyclicResLoan hv | bot hv | fieldTuple hv | fieldAdt hv => cases hv
     | var hv ho ht hc ih =>
         subst ho
-        intro Q ℓ β₀ β f p ts hr
+        intro Q ℓ A β₀ β f p ts hr
         cases hr with
         | var hv hp hi => cases hv; exact ih hi
         | base hp he => cases he
         | _ => simp only [reduceCtorEq] at *
     | tuple hv ho hl hc ih =>
         subst ho
-        intro Q ℓ β₀ β f p ts hr
+        intro Q ℓ A β₀ β f p ts hr
         cases hr with
         | fieldTuple hv hg hp hi =>
             cases hv
@@ -1220,8 +1232,8 @@ private theorem ToBC.frozenDeep
           cases inner with
           | none => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
           | some inner => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
-      | cyclicMutLoan vis ℓ α τ_f τs => exact hfrozen.elim
-      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs => exact hfrozen.elim
+      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
@@ -1428,6 +1440,13 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     rbToRl := pairs.rbToRl
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
+    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv shift append up up up
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
+      (fun hr => by
+        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
+        exact ⟨ρ, he.symm, hs⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1460,11 +1479,11 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
     obtain ⟨π_l, vis, β₀, β, f, ts, hl, hrel⟩ := hwf.mbToMl hs
     exact ⟨shift π_l, vis, β₀, β, f, ts, up hl, hrel⟩
-  · intro π vis ℓ α f ts hr
+  · intro π vis ℓ A α f ts hr
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
     obtain ⟨π_b, β, p, c, v, hb, ht⟩ := hwf.cmlToCmb hs
     exact ⟨shift π_b, β, p, c, v, up hb, ht⟩
-  · intro π ℓ β p c v hr
+  · intro π ℓ A β p c v hr
     obtain ⟨ρ, _, hs⟩ := back (by simp) hr
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := hwf.cmbToCml hs
     exact ⟨shift π_l, vis, α, f, ts, up hl, ht⟩
@@ -1570,7 +1589,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i hv he
           exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
-            (.symbolic rfl) (Or.inr ⟨_, _, _, _, hv, he.symm⟩)).elim
+            (.symbolic rfl) (Or.inr ⟨_, _, _, _, _, hv, he.symm⟩)).elim
       case resLoanHidden =>
           intros
           rename_i ℓ a₀ α p inner b₀ β f ts hv ht
@@ -1630,7 +1649,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i hv he
           exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
-            hcopyable (Or.inr ⟨_, _, _, _, hv, he.symm⟩)).elim
+            hcopyable (Or.inr ⟨_, _, _, _, _, hv, he.symm⟩)).elim
       case resLoanHidden =>
           intros
           rename_i ℓ a₀ α p inner b₀ β f ts hv ht
@@ -1733,7 +1752,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
              hidden view does the work. -/
           exact ((hiddenLoan_absurd_copyable hwf hclosed hacyc hread
             (BC.Copyable.lit rfl)
-            (Or.inr ⟨_, _, _, _, hvalue, htype.symm⟩)).elim)
+            (Or.inr ⟨_, _, _, _, _, hvalue, htype.symm⟩)).elim)
       case cyclicMutBorrow =>
           intros
           rename_i _ htype
@@ -1920,7 +1939,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           rename_i hvalue hresult
           exact ((hiddenLoan_absurd_copyable hwf hclosed hacyc hread
             (BC.Copyable.var rfl hconstraint)
-            (Or.inr ⟨_, _, _, _, hvalue, hresult.symm⟩)).elim)
+            (Or.inr ⟨_, _, _, _, _, hvalue, hresult.symm⟩)).elim)
       case cyclicMutBorrow =>
           intros
           rename_i hv hresult

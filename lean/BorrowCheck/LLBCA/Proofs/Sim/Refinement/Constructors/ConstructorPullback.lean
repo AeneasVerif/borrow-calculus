@@ -759,7 +759,7 @@ theorem SharedSubtypeVT.constructor_source
     (hw : v.WellFormed D Δ Γ Α allow)
     (hvl : v.AllValidLifetimes Γ) (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead)
     (hchild : ∀ e child, v.preparationChild ≠ some (e, child))
-    (hcyclic : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix)
+    (hcyclic : ∀ vis ℓ A α future suffix, v ≠ .cyclicMutLoan vis ℓ A α future suffix)
     (hactivatedLoan : ∀ α p c β f child, v ≠ .activatedResLoan α p c β f child)
     (hactivatedBorrow : ∀ α p β f child, v ≠ .activatedResBorrow α p β f child)
     (hconditional : ¬ ∃ s b child other, v = .ifThenElse s b child other)
@@ -769,8 +769,9 @@ theorem SharedSubtypeVT.constructor_source
     | .tuple _ => ∃ fields, v = .tuple fields
     | .mutBorrow (some _) _ _ =>
         (∃ ℓ α₀ α promise child, v = .mutBorrow ℓ α₀ α promise child) ∨
-        (∃ ℓ α promise current child, v = .cyclicMutBorrow ℓ α promise current child) ∨
-        (∃ ℓ β₀ β future promise suffix, v = .cyclicResBorrow ℓ β₀ β future promise suffix)
+        (∃ ℓ A α promise current child, v = .cyclicMutBorrow ℓ A α promise current child) ∨
+        (∃ ℓ A β₀ β future promise suffix,
+          v = .cyclicResBorrow ℓ A β₀ β future promise suffix)
     | .shrBorrow (some _) _ =>
         ∃ ℓ α₀ initial α current, v = .shrBorrow ℓ α₀ initial α current
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
@@ -794,16 +795,16 @@ theorem SharedSubtypeVT.constructor_source
       | some β => exact .inl ⟨ℓ, α₀, α, promise, child, hv⟩
   | cyclicMutBorrow hv ht hge hc hs =>
       cases ht
-      rename_i ℓ α β promise current promise' target child
+      rename_i ℓ A α β promise current promise' target child
       cases β with
       | none => trivial
-      | some β => exact .inr (.inl ⟨ℓ, α, promise, current, child, hv⟩)
+      | some β => exact .inr (.inl ⟨ℓ, A, α, promise, current, child, hv⟩)
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases ht
-      rename_i future future' promise current' view suffix ℓ β₀ β β'
+      rename_i future future' promise current' view suffix ℓ A β₀ β β'
       cases β' with
       | none => trivial
-      | some β' => exact .inr (.inr ⟨ℓ, β₀, β, future, promise, suffix, hv⟩)
+      | some β' => exact .inr (.inr ⟨ℓ, A, β₀, β, future, promise, suffix, hv⟩)
   | resLoan hv ha hb hp hc hm hs =>
       subst v
       have hd := hs.constructor_resLoan_dead rfl htl hh
@@ -876,7 +877,7 @@ theorem SharedSubtypeVT.constructor_source
       subst v
       exact (UsableSharedLifetime.not_dead ⟨_, hvl.1, hle⟩
         (hs.constructor_mutLoan_dead rfl htl hh)).elim
-  | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ hv).elim
+  | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ _ hv).elim
   | mutBorrowDeadRight ht hd hc =>
       cases ht
       rename_i α promise current
@@ -931,7 +932,7 @@ private theorem SharedSubtypeVT.cmb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β : Lifetime}
     {α : Option Lifetime} {promise current p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
+    (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ Α_c α promise current child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧ BC.SharedSubtype D Δ.toBC Γ current τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
@@ -952,9 +953,9 @@ private theorem SharedSubtypeVT.crb_components
     {α : Option Lifetime} {future promise p τ : BC.Value} {suffix : List BC.Value}
     {Α : BC.LftSet} {allow : Bool}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ β₀ α future promise suffix).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future promise suffix).WellFormed D Δ Γ Α allow)
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ β₀ α future promise suffix)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future promise suffix)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some β₀) (some β) ∧ BC.Compat D future p ∧
       BC.SharedSubtype D Δ.toBC Γ promise τ := by
@@ -1180,8 +1181,8 @@ theorem SharedSubtypeVT.constructor_pullback
       constructor_pullback hwf (hr.append (Value.preparationChild_read hdesc))
         hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, hs.preparation_parent hdesc, ht⟩
-  by_cases hcyclic : ∃ vis ℓ α future suffix, v = .cyclicMutLoan vis ℓ α future suffix
-  · obtain ⟨vis, ℓ, α, future, suffix, rfl⟩ := hcyclic
+  by_cases hcyclic : ∃ vis ℓ A α future suffix, v = .cyclicMutLoan vis ℓ A α future suffix
+  · obtain ⟨vis, ℓ, A, α, future, suffix, rfl⟩ := hcyclic
     have hs := hold.cml_constructor_base rfl hvw hD hli hheadI
     have ht := hnew.cml_constructor_base rfl hvw hD hlt hheadT
     obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1244,7 +1245,7 @@ theorem SharedSubtypeVT.constructor_pullback
                   exact (hreservedBase ⟨_, rfl⟩).elim
               | cyclicMutLoan he hm hs =>
                   subst v
-                  exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
+                  exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
               | activatedResLoan he ht hd hc hs hi | activatedResLoanSkip he hi =>
                   subst v
                   exact (hactiveL ⟨_, _, _, _, _, _, rfl⟩).elim
@@ -1282,7 +1283,7 @@ theorem SharedSubtypeVT.constructor_pullback
                 exact (hreservedBase ⟨_, rfl⟩).elim
             | cyclicMutLoan he hm hs =>
                 subst v
-                exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
+                exact (hcyclic ⟨_, _, _, _, _, _, rfl⟩).elim
             | activatedResLoanSkip he hi =>
                 subst v
                 exact (hactiveL ⟨_, _, _, _, _, _, rfl⟩).elim
@@ -1324,8 +1325,8 @@ theorem SharedSubtypeVT.constructor_pullback
     fun α p β f he => hreserved (.inr ⟨α, p, β, f, he⟩)
   have hnc : ∀ e child, v.preparationChild ≠ some (e, child) :=
     fun e child he => hchild ⟨e, child, he⟩
-  have hncy : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix :=
-    fun vis ℓ α future suffix he => hcyclic ⟨vis, ℓ, α, future, suffix, he⟩
+  have hncy : ∀ vis ℓ A α future suffix, v ≠ .cyclicMutLoan vis ℓ A α future suffix :=
+    fun vis ℓ A α future suffix he => hcyclic ⟨vis, ℓ, A, α, future, suffix, he⟩
   have hna : ∀ α p c β f child, v ≠ .activatedResLoan α p c β f child :=
     fun α p c β f child he => hactiveL ⟨α, p, c, β, f, child, he⟩
   have hnb : ∀ α p β f child, v ≠ .activatedResBorrow α p β f child :=
@@ -1349,8 +1350,8 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, rfl, hctor⟩ := hctor
       obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmi hsi hri hrbi
       rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional with
-        ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, α, promise, current, child, rfl⟩ |
-        ⟨ℓ, β₀, β, future, promise, suffix, rfl⟩
+        ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
+        ⟨ℓ, A, β₀, β, future, promise, suffix, rfl⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hlt.1
         obtain ⟨ζ, hc, hs, ht⟩ :=

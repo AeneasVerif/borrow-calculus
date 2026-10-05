@@ -12,8 +12,8 @@ namespace BorrowCheck.LLBCA
     The operational representation relation itself requires only shared bounds. -/
 def CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (v w : Value) : Prop :=
-  ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
-    ∃ σ, Read w P (.cyclicMutLoan vis ℓ α σ (List.replicate τs.length σ)) ∧
+  ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ σ, Read w P (.cyclicMutLoan vis ℓ Α_c α σ (List.replicate τs.length σ)) ∧
       BC.Subtype D Δ.toBC Γ ∅ σ τ_f
 
 theorem CyclicRepr.OrdinaryBases.subread
@@ -22,8 +22,8 @@ theorem CyclicRepr.OrdinaryBases.subread
     (h : CyclicRepr.OrdinaryBases D Δ Γ v w)
     (hc : Read v P c) (hd : Read w P d) :
     CyclicRepr.OrdinaryBases D Δ Γ c d := by
-  intro Q vis ℓ α τ_f τs hr
-  obtain ⟨σ, hs, hb⟩ := h _ _ _ _ _ _ (hc.append hr)
+  intro Q vis ℓ Α_c α τ_f τs hr
+  obtain ⟨σ, hs, hb⟩ := h _ _ _ _ _ _ _ (hc.append hr)
   obtain ⟨mid, hm, ht⟩ := hs.split
   have heq := hd.det hm
   subst mid
@@ -101,7 +101,7 @@ theorem CyclicRepr.toBC_subtype
            ≤ β, so the live δ is neither subsumed nor dead. Same filter-index gap as the
            cyclic reserved borrow below. -/
         sorry
-  | cyclicResBorrow ℓ b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
       rcases hts with rfl | rfl
       · cases ts' with
@@ -168,7 +168,7 @@ theorem CyclicRepr.toBC_subtype
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
-  | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
@@ -230,8 +230,8 @@ theorem CyclicRepr.toBC_subtype
       | true =>
           simp only [Value.toBC]
           exact .shrLoan rfl rfl (.refl rfl) (hr.toBC_subtype hb' hv.2 hw.2)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
-      obtain ⟨σ, hs, hsub⟩ := hb [] vis ℓ α τ_f τs (.base rfl rfl)
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      obtain ⟨σ, hs, hsub⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
       have heq := Read.det hs (.base rfl rfl)
       subst w
       have hlatest := hv.2.1.mem_subtype (latestFuture_mem τ_f τs)

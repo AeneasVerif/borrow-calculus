@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A proof-only list of the concrete values stored inside variable wrappers. -/
 def varPayloads : Value → List Value
-  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ _ => []
@@ -21,8 +21,8 @@ def varPayloads : Value → List Value
   | .mutBorrow _ _ _ _ v => varPayloads v
   | .deadMutBorrow _ _ _ none => []
   | .deadMutBorrow _ _ _ (some v) => varPayloads v
-  | .cyclicMutLoan _ _ _ _ _ => []
-  | .cyclicMutBorrow _ _ _ _ v => varPayloads v
+  | .cyclicMutLoan _ _ _ _ _ _ => []
+  | .cyclicMutBorrow _ _ _ _ _ v => varPayloads v
   | .virtualMutLoan _ _ v _ _ => varPayloads v
   | .fakeMutLoan _ v => varPayloads v
   | .shrLoan _ _ _ v => varPayloads v
@@ -205,7 +205,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h
       exact ⟨name, .loan :: P, .resLoan rfl rfl hr⟩
-  | cyclicResLoan vis ℓ b₀ β f ts current =>
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h
       exact ⟨name, .loan :: P, .cyclicResLoan rfl rfl hr⟩
@@ -243,8 +243,8 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
           simp only [varPayloads] at h
           obtain ⟨name, P, hr⟩ := mem_payloads_read v h
           exact ⟨name, .bot :: P, .deadMutBorrow rfl rfl hr⟩
-  | cyclicMutLoan vis ℓ α τ_f τs => simp only [varPayloads, List.not_mem_nil] at h
-  | cyclicMutBorrow ℓ β τ_p τ_c v =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs => simp only [varPayloads, List.not_mem_nil] at h
+  | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .cycle :: P, .cyclicMutBorrow rfl rfl hr⟩

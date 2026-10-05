@@ -48,11 +48,11 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       exact Or.inl ⟨α, p, c, β, f, by simpa only [Value.toBC] using h.1.symm⟩
   | activatedResBorrow α p β f b =>
       exact Or.inr (Or.inl ⟨α, p, β, f, by simpa only [Value.toBC] using h.1.symm⟩)
-  | cyclicResLoan vis ℓ β₀ β f ts c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       cases vis with
       | false => exact ((hwf.2.1 rfl).not_live hal.2.1).elim
       | true => exact Or.inr (Or.inr (Or.inl ⟨β, _, by simpa only [Value.toBC] using h.1.symm⟩))
-  | cyclicResBorrow ℓ β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
       exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -94,19 +94,19 @@ theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 /-- A hidden cyclic mutable loan with the supplied functional image. -/
 def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
-  ∃ (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
-    v = .cyclicMutLoan false ℓ α τ_f τs ∧ latestFuture τ_f τs = τ
+  ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Value)
+    (τs : List BC.Value), v = .cyclicMutLoan false ℓ Α_c α τ_f τs ∧ latestFuture τ_f τs = τ
 
 private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (h : v.HiddenCyclicMutLoan τ)
     (hwf : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) :
-    ∃ (ℓ : LoanId) (τ_f : BC.Value) (τs : List BC.Value),
-      v = .cyclicMutLoan false ℓ none τ_f τs ∧ latestFuture τ_f τs = τ := by
-  obtain ⟨ℓ, α, τ_f, τs, rfl, hlatest⟩ := h
+    ∃ (ℓ : LoanId) (Α_c : BC.LftSet) (τ_f : BC.Value) (τs : List BC.Value),
+      v = .cyclicMutLoan false ℓ Α_c none τ_f τs ∧ latestFuture τ_f τs = τ := by
+  obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, hlatest⟩ := h
   cases α with
-  | none => exact ⟨ℓ, τ_f, τs, rfl, hlatest⟩
+  | none => exact ⟨ℓ, Α_c, τ_f, τs, rfl, hlatest⟩
   | some a => exact absurd hal.1 (hwf.1 rfl).not_live
 
 /-- A hidden shared loan exposes its payload's total functional image. -/
@@ -133,8 +133,8 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)
   case cyclicMutLoanHidden =>
-    intro ℓ α τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, α, τ_f, τs, hv, hτ.symm⟩))
+    intro ℓ Α_c α τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α, τ_f, τs, hv, hτ.symm⟩))
   case shrLoanHidden =>
     intro ℓ α inner image hv hinner hτ
     subst hτ
@@ -177,8 +177,8 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)
   case cyclicMutLoanHidden =>
-    intro ℓ α τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, α, τ_f, τs, hv, hτ.symm⟩))
+    intro ℓ Α_c α τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α, τ_f, τs, hv, hτ.symm⟩))
   case shrLoanHidden =>
     intro ℓ α inner image hv hinner hτ
     subst hτ
@@ -217,8 +217,8 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)
   case cyclicMutLoanHidden =>
-    intro ℓ α τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, α, τ_f, τs, hv, hτ.symm⟩))
+    intro ℓ Α_c α τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α, τ_f, τs, hv, hτ.symm⟩))
   case shrLoanHidden =>
     intro ℓ α inner image hv hinner hτ
     subst hτ
@@ -240,7 +240,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     (∃ ℓ α₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
     (∃ v_inner, v = .deadMutBorrow α τ_p τ_c v_inner) ∨
-    (∃ ℓ v_c, v = .cyclicMutBorrow ℓ α τ_p τ_c v_c) ∨
+    (∃ ℓ Α_c v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) := by
@@ -258,15 +258,15 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
     exact Or.inr (Or.inl ⟨inner, hv⟩)
   case cyclicMutBorrow =>
-    intro ℓ α' promise current inner hv hτ
+    intro ℓ Α_c α' promise current inner hv hτ
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, inner, hv⟩))
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, inner, hv⟩))
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)))
   case cyclicMutLoanHidden =>
-    intro ℓ α τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α, τ_f, τs, hv, hτ.symm⟩))))
+    intro ℓ Α_c α τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α, τ_f, τs, hv, hτ.symm⟩))))
   case shrLoanHidden =>
     intro ℓ α inner image hv hinner hτ
     subst hτ
@@ -288,8 +288,8 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     (∃ ℓ α₀ α' τ_f τs,
       v = .mutLoan true ℓ α₀ α' τ_f τs ∧
       α = some α' ∧ latestFuture τ_f τs = τ) ∨
-    (∃ ℓ α' τ_f τs,
-      v = .cyclicMutLoan true ℓ α' τ_f τs ∧
+    (∃ ℓ Α_c α' τ_f τs,
+      v = .cyclicMutLoan true ℓ Α_c α' τ_f τs ∧
       α = α' ∧ latestFuture τ_f τs = τ) ∨
     (∃ α₀ α' v_inner τ_f τs,
       v = .virtualMutLoan α₀ α' v_inner τ_f τs ∧
@@ -308,9 +308,9 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
     exact Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hα, hfuture.symm⟩
   case cyclicMutLoanVisible =>
-    intro ℓ α' τ_f τs hv hτ
+    intro ℓ Α_c α' τ_f τs hv hτ
     obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
-    exact Or.inr (Or.inl ⟨ℓ, α', τ_f, τs, hv, hα, hfuture.symm⟩)
+    exact Or.inr (Or.inl ⟨ℓ, Α_c, α', τ_f, τs, hv, hα, hfuture.symm⟩)
   case virtualMutLoan =>
     intro α₀ α' inner τ_f τs hv hτ
     obtain ⟨hα, hfuture⟩ := BC.Value.mutLoan.inj hτ
@@ -323,9 +323,9 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩))))
   case cyclicMutLoanHidden =>
-    intro ℓ α' τ_f τs hv hτ
+    intro ℓ Α_c α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr
-      (Or.inr (Or.inl ⟨ℓ, α', τ_f, τs, hv, hτ.symm⟩)))))
+      (Or.inr (Or.inl ⟨ℓ, Α_c, α', τ_f, τs, hv, hτ.symm⟩)))))
   case shrLoanHidden =>
     intro ℓ α' inner image hv hinner hτ
     subst hτ
@@ -360,8 +360,8 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩)
   case cyclicMutLoanHidden =>
-    intro ℓ α' τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, α', τ_f, τs, hv, hτ.symm⟩))
+    intro ℓ Α_c α' τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α', τ_f, τs, hv, hτ.symm⟩))
   case shrLoanHidden =>
     intro ℓ α' inner image hv hinner hτ
     subst hτ
@@ -402,8 +402,8 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩))
   case cyclicMutLoanHidden =>
-    intro ℓ α' τ_f τs hv hτ
-    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α', τ_f, τs, hv, hτ.symm⟩)))
+    intro ℓ Α_c α' τ_f τs hv hτ
+    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, α', τ_f, τs, hv, hτ.symm⟩)))
   case shrLoanHidden =>
     intro ℓ α' inner image hv hinner hτ
     subst hτ

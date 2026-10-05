@@ -72,8 +72,8 @@ private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
 private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
   rcases Value.loanId_eq_some_iff.mp h with
-    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
-    ⟨res, α₀, α, p, c, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, Α_c, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
+    ⟨res, α₀, α, p, c, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, c, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -85,8 +85,8 @@ private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
 private theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
-    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨Α_c, β, τ_p, τ_c, w, rfl⟩ |
+    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨Α_c, β₀, β, f, p, ts, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -105,12 +105,12 @@ private theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
   unfold Path.Disjoint Path.IsPrefix
   simp
 
-private theorem shiftPath_injective : Function.Injective shiftPath := by
+theorem shiftPath_injective : Function.Injective shiftPath := by
   rintro ⟨i, P⟩ ⟨j, Q⟩ h
   simp only [shiftPath, Path.mk.injEq] at h ⊢
   exact ⟨Nat.add_right_cancel h.1, h.2⟩
 
-private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
+theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
     {pos : Nat} {pj : PathElems} {r : Value}
     (hlf : v0.loans = []) (hnl : r.loans ≠ [])
     (h : EnvRead (Env.consAnon v0 Ω) ⟨pos, pj⟩ r) :
@@ -129,6 +129,24 @@ private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨i, rfl, h⟩
+
+/-- Pushing a loan-free value preserves `Env.CyclicSetJustified`: the anchors
+    all live in the tail. -/
+theorem cyclicSetJustified_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (hlf : v0.loans = []) (h : Env.CyclicSetJustified Γ Ω) :
+    Env.CyclicSetJustified Γ (Env.consAnon v0 Ω) :=
+  h.mapEnv shiftPath shiftPath_append
+    (fun hr => consAnon_envRead_succ.mpr hr)
+    (fun hr => consAnon_envRead_succ.mpr hr)
+    (fun hr => consAnon_envRead_succ.mpr hr)
+    (fun {π _ _ _ _ _ _} hr => by
+      obtain ⟨i, P⟩ := π
+      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
+      exact ⟨⟨j, P⟩, rfl, hr'⟩)
+    (fun {π _ _ _ _ _ _ _} hr => by
+      obtain ⟨i, P⟩ := π
+      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
+      exact ⟨⟨j, P⟩, rfl, hr'⟩)
 
 /-- Insert a locally well-formed, live, loan-free value whose physical symbolic
     reads originate in the source environment with the same identifier and
@@ -177,6 +195,8 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      cyclicSetJustified :=
+        cyclicSetJustified_consAnon_loanFree hlf hwf.cyclicSetJustified'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -215,14 +235,14 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
     obtain ⟨il, ppl⟩ := π_l
     exact ⟨⟨il + 1, ppl⟩, vis, α_l₀, α_l, τ_f, τs,
       (consAnon_envRead_succ (v := v0)).mpr hEl, hrel⟩
-  · rintro ⟨il, ppl⟩ vis ℓ α τ_f τs hread
+  · rintro ⟨il, ppl⟩ vis ℓ Α_c α τ_f τs hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread'
     obtain ⟨ib, ppb⟩ := π_b
     exact ⟨⟨ib + 1, ppb⟩, β, τ_p, τ_c, v_c,
       (consAnon_envRead_succ (v := v0)).mpr hEb, htype⟩
-  · rintro ⟨ib, ppb⟩ ℓ β τ_p τ_c v_c hread
+  · rintro ⟨ib, ppb⟩ ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread'
@@ -286,6 +306,24 @@ theorem tailPath_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
+private theorem tail_read_loanFree {v0 : Value} {Ω : Env} {π : Path} {r : Value}
+    (hlf : v0.loans = []) (hnl : r.loans ≠ [])
+    (h : EnvRead (Env.consAnon v0 Ω) π r) : EnvRead Ω (tailPath π) r := by
+  obtain ⟨pos, projs⟩ := π
+  obtain ⟨i, rfl, h'⟩ := consAnon_loanFree_read_succ hlf hnl h
+  exact h'
+
+/-- Dropping a loan-free head preserves `Env.CyclicSetJustified`. -/
+private theorem cyclicSetJustified_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (hlf : v0.loans = []) (h : Env.CyclicSetJustified Γ (Env.consAnon v0 Ω)) :
+    Env.CyclicSetJustified Γ Ω :=
+  h.mapEnv tailPath tailPath_append
+    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
+    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
+    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
+    (fun {π _ _ _ _ _ _} hr => ⟨shiftPath π, by obtain ⟨i, P⟩ := π; rfl, consAnon_envRead_succ.mpr hr⟩)
+    (fun {π _ _ _ _ _ _ _} hr => ⟨shiftPath π, by obtain ⟨i, P⟩ := π; rfl, consAnon_envRead_succ.mpr hr⟩)
+
 private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hlf : v0.loans = [])
@@ -302,7 +340,7 @@ private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
           injection hpos with hji
           subst i
           exact hread')
-    (fun {π} {ℓ} {β} {τ_p τ_c} {v} hread => by
+    (fun {π} {ℓ} {Α_c} {β} {τ_p τ_c} {v} hread => by
       obtain ⟨pos, projs⟩ := π
       obtain ⟨i, hpos, hread'⟩ :=
         consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
@@ -312,7 +350,7 @@ private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
           injection hpos with hji
           subst i
           exact hread')
-    (fun {π} {vis} {ℓ} {β₀ β} {τ_f} {τs} {v} hread => by
+    (fun {π} {vis} {ℓ} {Α_c} {β₀ β} {τ_f} {τs} {v} hread => by
       obtain ⟨pos, projs⟩ := π
       obtain ⟨i, hpos, hread'⟩ :=
         consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
@@ -346,6 +384,8 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      cyclicSetJustified :=
+        cyclicSetJustified_tail_loanFree hlf hwf.cyclicSetJustified'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -374,14 +414,14 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     obtain ⟨j, rfl, hEl'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
     exact ⟨⟨j, ppl⟩, vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ :=
       hwf.cmlToCmb ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨ib, ppb⟩ := π_b
     obtain ⟨j, rfl, hEb'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEb
     exact ⟨⟨j, ppb⟩, β, τ_p, τ_c, v_c, hEb', htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ :=
       hwf.cmbToCml ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
@@ -514,6 +554,18 @@ private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
   h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
     boxShift_read_output boxShift_read_output boxShift_read_output
 
+private theorem cyclicSetJustified_box {Γ : LftCtx} {v : Value} {Ω : Env}
+    (h : Env.CyclicSetJustified Γ (Env.consAnon v Ω)) :
+    Env.CyclicSetJustified Γ (Env.consAnon (.box v) Ω) :=
+  h.mapEnv boxShift boxShift_append boxShift_read_output boxShift_read_output
+    boxShift_read_output
+    (fun hr => by
+      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
+      exact ⟨π', he.symm, hr'⟩)
+    (fun hr => by
+      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
+      exact ⟨π', he.symm, hr'⟩)
+
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
@@ -542,6 +594,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      cyclicSetJustified := cyclicSetJustified_box hwf.cyclicSetJustified'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -581,13 +634,13 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       hwf.mbToMl hread'
     exact ⟨boxShift π_l, vis, α_l₀, α_l, τ_f, τs,
       boxShift_read_output hEl, hrel⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread'
     exact ⟨boxShift π_b, β, τ_p, τ_c, v_c,
       boxShift_read_output hEb, htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread'
@@ -740,6 +793,27 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
         ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.fieldAdt hv hlookup hP hpe⟩
 
+private theorem cyclicSetJustified_unbox {Γ : LftCtx} {v : Value} {Ω : Env}
+    (h : Env.CyclicSetJustified Γ (Env.consAnon (.box v) Ω)) :
+    Env.CyclicSetJustified Γ (Env.consAnon v Ω) := by
+  constructor
+  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
+      h.1 (boxShift_read_output hr) hg hlive
+    obtain ⟨ρ, rfl, hl'⟩ := boxShift_read_input hl (by intro w hw; cases hw)
+    obtain ⟨ρ', he, hp'⟩ := placeEval_unboxShift hp (ρ ++ [PathElem.loan])
+      (boxShift_append ρ PathElem.loan).symm
+    cases boxShift_injective he
+    exact ⟨ρ, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
+  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
+      h.2 (boxShift_read_output hr) hg hlive
+    obtain ⟨ρ, rfl, hl'⟩ := boxShift_read_input hl (by intro w hw; cases hw)
+    obtain ⟨ρ', he, hp'⟩ := placeEval_unboxShift hp (ρ ++ [PathElem.loan])
+      (boxShift_append ρ PathElem.loan).symm
+    cases boxShift_injective he
+    exact ⟨ρ, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
+
 /-- **The converse of `wf_consAnon_box`: unboxing the pushed anonymous binding
     preserves environment well-formedness.**
 
@@ -778,6 +852,7 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      cyclicSetJustified := cyclicSetJustified_unbox hwf.cyclicSetJustified'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -809,13 +884,13 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     obtain ⟨π_l', hπl, hEl'⟩ :=
       boxShift_read_input hEl (by intro w hw; simp at hw)
     exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ :=
       hwf.cmlToCmb (boxShift_read_output hread)
     obtain ⟨π_b', hπb, hEb'⟩ :=
       boxShift_read_input hEb (by intro w hw; simp at hw)
     exact ⟨π_b', β, τ_p, τ_c, v_c, hEb', htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ :=
       hwf.cmbToCml (boxShift_read_output hread)
     obtain ⟨π_l', hπl, hEl'⟩ :=
@@ -951,6 +1026,18 @@ private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
   h.mapEnv _root_.BorrowCheck.LLBCA.varShift varShift_append
     varShift_read_output varShift_read_output varShift_read_output
 
+private theorem cyclicSetJustified_var {Γ : LftCtx} {name : String} {v : Value} {Ω : Env}
+    (h : Env.CyclicSetJustified Γ (Env.consAnon v Ω)) :
+    Env.CyclicSetJustified Γ (Env.consAnon (.var name v) Ω) :=
+  h.mapEnv varShift varShift_append varShift_read_output varShift_read_output
+    varShift_read_output
+    (fun hr => by
+      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
+      exact ⟨π', he.symm, hr'⟩)
+    (fun hr => by
+      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
+      exact ⟨π', he.symm, hr'⟩)
+
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
     (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
@@ -981,6 +1068,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      cyclicSetJustified := cyclicSetJustified_var hwf.cyclicSetJustified'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -1019,13 +1107,13 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       hwf.mbToMl hread'
     exact ⟨varShift π_l, vis, α_l₀, α_l, τ_f, τs,
       varShift_read_output hEl, hrel⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread'
     exact ⟨varShift π_b, β, τ_p, τ_c, v_c,
       varShift_read_output hEb, htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread'

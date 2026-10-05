@@ -27,7 +27,7 @@ private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
 
 private theorem cml_shape (vis : Bool) (ℓ : LoanId)
     (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
-    (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC.shape = (latestFuture τ_f τs).shape := by
+    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC.shape = (latestFuture τ_f τs).shape := by
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
@@ -45,7 +45,7 @@ private theorem resLoan_shape (res : Bool) (ℓ : LoanId) (a₀ : Lifetime) (α 
 
 private theorem crl_shape (vis : Bool) (ℓ : LoanId) (b₀ β : Lifetime)
     (f : BC.Value) (ts : List BC.Value) (c : Value) :
-    (Value.cyclicResLoan vis ℓ b₀ β f ts c).toBC.shape = (latestFuture f ts).shape := by
+    (Value.cyclicResLoan vis ℓ Α_c b₀ β f ts c).toBC.shape = (latestFuture f ts).shape := by
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
@@ -84,7 +84,10 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC]
-  case h_8 | h_9 =>
+  case h_8 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
+      simp only [Value.toBC]
+  case h_9 =>
       obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC]
   case h_10 =>
@@ -103,7 +106,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, rfl, rfl, hq, hc⟩ := h
       simp only [adt_shape]
   case h_16 =>
-      obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, hb, hs⟩ := h
       simpa only [cml_shape] using latest_shape hs hb.toShape
   case h_17 =>
       obtain ⟨he, hc⟩ := h
@@ -292,7 +295,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .virtualMutLoan rfl hge hmem hs
-  | @cyclicMutLoan Γ v τ vis ℓ α β τ_f τ_view τs hv hmem hs =>
+  | @cyclicMutLoan Γ v τ vis ℓ Α_c α β τ_f τ_view τs hv hmem hs =>
       rw [hv] at hrel
       obtain ⟨σ_f, σs, rfl, hbase, hseq⟩ := hrel.invert
       have hwMembers : ∀ σ ∈ σ_f :: σs, σ.WellFormed D Δ.toBC := by

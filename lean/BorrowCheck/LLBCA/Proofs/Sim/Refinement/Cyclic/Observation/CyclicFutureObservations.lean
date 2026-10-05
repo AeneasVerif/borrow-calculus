@@ -29,7 +29,7 @@ theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
     (hview : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ) :
-    SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ'_f τs') τ := by
+    SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ'_f τs') τ := by
   obtain ⟨σ, hm, hs⟩ := lower_member (.cons hbase hseq) hmem
   have hwLoan : (BC.Value.mutLoan β σ).WellFormed D Δ.toBC :=
     BC.Value.WellFormed.mutLoan_iff.mpr (hw σ hm)

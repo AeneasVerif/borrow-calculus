@@ -79,6 +79,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓΓ'
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := h.symbolicAgreement
@@ -97,11 +98,11 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       hloan, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel.mono hΓΓ'⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty⟩ :=
       h.cmlToCmb hread
     exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
@@ -111,10 +112,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π res_b ℓ α₀ α β₀ β p f ts hr
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
-  · intro π vis ℓ β₀ β f ts c hr
+  · intro π vis ℓ Α_c β₀ β f ts c hr
     obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
     exact ⟨π_b, β_b, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
-  · intro π ℓ β₀ β f p ts hr
+  · intro π ℓ Α_c β₀ β f p ts hr
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
@@ -192,12 +193,12 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   have hsame : Env.CyclicPairsSameFrame Ω := by
     constructor
-    · intro π_l π_b vis ℓ α β p c f ts v hloan hborrow
+    · intro π_l π_b vis ℓ Α_l Α_b α β p c f ts v hloan hborrow
       obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
       have hpath : π_b₀ = π_b := hwf.toWellFormed.cmbUnique hborrow hborrow₀
       have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
       rw [hpos]
-    · intro π_l π_b vis ℓ β_l₀ β_l β_b₀ β_b f_l f_b p ts_l ts_b c hloan hborrow
+    · intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b f_l f_b p ts_l ts_b c hloan hborrow
       obtain ⟨π_l₀, _, _, _, _, _, hloan₀, hprefix⟩ := hclosed.2 hborrow
       have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
       have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1

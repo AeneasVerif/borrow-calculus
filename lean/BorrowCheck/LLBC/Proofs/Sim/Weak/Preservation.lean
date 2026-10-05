@@ -202,23 +202,23 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ_l, vis, α₀, α, tf, ts, hs_l, ht⟩ := hs.1.mbToMl hsource
       obtain ⟨π_l, hl⟩ := RawRelocation.mutLoan_forward hp.read_at_output hw hs_l
       exact ⟨π_l, vis, α₀, α, tf, ts, hl, ht⟩
-    · intro π_l vis ℓ α tf ts hl
+    · intro π_l vis ℓ Α_c α tf ts hl
       obtain ⟨ρ_l, before, hrel, hsource, he⟩ :=
-        RawRelocation.backward (K := fun u => u = .cyclicMutLoan vis ℓ α tf ts)
+        RawRelocation.backward (K := fun u => u = .cyclicMutLoan vis ℓ Α_c α tf ts)
           hp.read_at_output hw hl rfl (by intro he; cases he)
           (fun hwrite he => (RawRelocation.write_cyclicMutLoan_backward hwrite he).elim)
       subst before
       obtain ⟨ρ_b, β, tp, tc, vc, hs_b, ht⟩ := hs.1.cmlToCmb hsource
       obtain ⟨π_b, u, hb, vc', he⟩ :=
-        RawRelocation.forward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ β tp tc c)
+        RawRelocation.forward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ Α_c β tp tc c)
           hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_cyclicMutBorrow_forward
       subst u
       have hbefore := hs.1.read hs_b
       have hafter := hb.weak_value hb'
       exact ⟨π_b, β, tp, tc, vc', hb, hafter.2.1.trans (hbefore.2.1.symm.trans ht)⟩
-    · intro π_b ℓ β tp tc vc hb
+    · intro π_b ℓ Α_c β tp tc vc hb
       obtain ⟨ρ_b, before, hrel, hsource, vc₀, he⟩ :=
-        RawRelocation.backward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ β tp tc c)
+        RawRelocation.backward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ Α_c β tp tc c)
           hp.read_at_output hw hb ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
           RawRelocation.write_cyclicMutBorrow_backward
       subst before
@@ -241,15 +241,15 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun hwrite he => (RawRelocation.write_resBorrow_backward hwrite he).elim)
       subst before_l; subst before_b
       exact hs.1.rlRbCompat hl₀ hb₀
-    · intro π_l π_b vis ℓ β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
+    · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
       obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
         RawRelocation.backward
-          (K := fun u => ∃ c, u = .cyclicResLoan vis ℓ β_l₀ β_l f_l ts_l c)
+          (K := fun u => ∃ c, u = .cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l c)
           hp.read_at_output hw hl ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
           RawRelocation.write_cyclicResLoan_backward
       obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=
         RawRelocation.backward
-          (K := fun u => u = .cyclicResBorrow ℓ β_b₀ β_b f_b p ts_b)
+          (K := fun u => u = .cyclicResBorrow ℓ Α_c β_b₀ β_b f_b p ts_b)
           hp.read_at_output hw hb rfl (by intro he; cases he)
           (fun hwrite he => (RawRelocation.write_cyclicResBorrow_backward hwrite he).elim)
       subst before_l; subst before_b
@@ -425,11 +425,11 @@ private theorem Env.WeakWellFormed.cons_ownerFree
     obtain ⟨ρ_b, he, hs_b⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b
     exact ⟨shiftPath ρ_l, vis, α₀, α, τ, ts, read_added hl, ht⟩
-  · intro π_l vis ℓ α τ ts hl
+  · intro π_l vis ℓ Α_c α τ ts hl
     obtain ⟨ρ_l, he, hs_l⟩ := read_added_noId Value.loanId hloan rfl hl
     obtain ⟨ρ_b, β, tp, tc, vc, hb, ht⟩ := hs.cmlToCmb hs_l
     exact ⟨shiftPath ρ_b, β, tp, tc, vc, read_added hb, ht⟩
-  · intro π_b ℓ β tp tc vc hb
+  · intro π_b ℓ Α_c β tp tc vc hb
     obtain ⟨ρ_b, he, hs_b⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     obtain ⟨ρ_l, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml hs_b
     exact ⟨shiftPath ρ_l, vis, α, τ, ts, read_added hl, ht⟩
@@ -507,12 +507,12 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b
     obtain ⟨π_l, hrel_l, hl'⟩ := OperandPreservation.stack_read_pack_corr hfields hl
     exact ⟨π_l, vis, α₀, α, τ, ts, hl', ht⟩
-  · intro π_l vis ℓ α τ ts hl
+  · intro π_l vis ℓ Α_c α τ ts hl
     obtain ⟨ρ_l, hrel_l, hs_l⟩ := hback hl (by intro he; subst agg; simp [Value.loanId] at hloan)
     obtain ⟨ρ_b, β, tp, tc, vc, hb, ht⟩ := hs.cmlToCmb hs_l
     obtain ⟨π_b, hrel_b, hb'⟩ := OperandPreservation.stack_read_pack_corr hfields hb
     exact ⟨π_b, β, tp, tc, vc, hb', ht⟩
-  · intro π_b ℓ β tp tc vc hb
+  · intro π_b ℓ Α_c β tp tc vc hb
     obtain ⟨ρ_b, hrel_b, hs_b⟩ := hback hb (by intro he; subst agg; simp [Value.mutBorrowId] at hborrow)
     obtain ⟨ρ_l, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml hs_b
     obtain ⟨π_l, hrel_l, hl'⟩ := OperandPreservation.stack_read_pack_corr hfields hl

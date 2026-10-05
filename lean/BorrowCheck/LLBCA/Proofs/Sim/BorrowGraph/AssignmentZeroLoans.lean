@@ -15,7 +15,7 @@ theorem Values.zeroLoans_eq_nil_iff {vs : List Value} :
 
 private theorem Value.ClosedCycles.not_cyclicLoan {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : (Value.cyclicMutLoan vis ℓ α τ_f τs).ClosedCycles) : False := by
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).ClosedCycles) : False := by
   obtain ⟨Q, β, τ_p, τ_c, v_c, hr, hp⟩ := h.1 (.base rfl rfl)
   obtain ⟨suffix, heq⟩ := hp
   have hlen := congrArg List.length heq
@@ -64,7 +64,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutLoan => intros; simp_all only [Value.StructMoveable]
   case virtualMutLoan => intros; simp_all only [Value.StructMoveable]
   case cyclicMutLoan =>
-    intro vis ℓ α τ_f τs hm hwf hal hc
+    intro vis ℓ Α_c α τ_f τs hm hwf hal hc
     exact False.elim hc.not_cyclicLoan
   case var =>
     intro name v ih hm hwf hal hc

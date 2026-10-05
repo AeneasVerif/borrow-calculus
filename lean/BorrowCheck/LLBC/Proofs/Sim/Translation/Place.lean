@@ -265,7 +265,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .cyclicResBorrow rfl rfl hloan_l ht, hout⟩
-  | @cyclicMutLoan π π_b π' v v_c w vis ℓ α β τ_p τ_c τ_f τs P k hv hborrow hp ih =>
+  | @cyclicMutLoan π π_b π' v v_c w vis ℓ Α_c α β τ_p τ_c τ_f τs P k hv hborrow hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
       rw [ToLLBC.cases_iff] at hrel
@@ -333,10 +333,10 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
     (happend : ∀ {π ρ}, R π ρ → ∀ e : PathElem, R (π ++ [e]) (ρ ++ [e]))
     (hsl : ∀ {π vis ℓ α v}, EnvRead Ω π (.shrLoan vis ℓ α v) →
       ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.shrLoan vis ℓ α v))
-    (hcmb : ∀ {π ℓ α tp tc v}, EnvRead Ω π (.cyclicMutBorrow ℓ α tp tc v) →
-      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicMutBorrow ℓ α tp tc v))
-    (hcrl : ∀ {π vis ℓ β₀ β tf ts v}, EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β tf ts v) →
-      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicResLoan vis ℓ β₀ β tf ts v))
+    (hcmb : ∀ {π ℓ Α_c α tp tc v}, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp tc v) →
+      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicMutBorrow ℓ Α_c α tp tc v))
+    (hcrl : ∀ {π vis ℓ Α_c β₀ β tf ts v}, EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β tf ts v) →
+      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicResLoan vis ℓ Α_c β₀ β tf ts v))
     {π π' ρ : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k v' π') (hR : R π ρ) :
     ∃ ρ', R π' ρ' ∧ PlaceEval Γ Ω' ρ v P k v' ρ' := by

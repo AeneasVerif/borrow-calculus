@@ -226,7 +226,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hlatest := latestFuture.endLifetimes hf hlen hs
       /- Exactly as for `mutLoan`: `EndValue-CyclicMutLoan` preserves the
          visibility flag, and the two `ToBc` rules give different BC images. -/
-      rename_i vis _ _ _ _ _ _
+      rename_i vis _ _ _ _ _ _ _
       cases vis with
       | false =>
           simp only [Value.toBC] at hbc ⊢
@@ -328,7 +328,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hp.related hD hwf.2.1 hep).1.of_empty_alpha (hef.related hD hwf.2.2 hf).1
   | cyclicResLoan hsource hout hf hlen hs hc ih =>
       subst_vars
-      rename_i v_c v'_c vis ℓ β₀ β τ_f τ'_f τs τs'
+      rename_i v_c v'_c vis ℓ _ β₀ β τ_f τ'_f τs τs'
       have hlatest := latestFuture.endLifetimes hf hlen hs
       cases vis with
       | false =>

@@ -639,9 +639,9 @@
 
 #let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
 
-#let avcml(vis, l, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #a thin #t_f thin #ts$
+#let avcml(vis, l, aa, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #aa thin #a thin #t_f thin #ts$
 
-#let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
+#let avcmb(l, aa, a, tp, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin \(#tp | #tc\) thin #vc$
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
@@ -651,9 +651,9 @@
 
 #let avarb(a, tp, b, tf, v) = $#kw("ARB") thin #a thin #tp thin #b thin #tf thin #v$
 
-#let avcrl(vis, l, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin (#b0, #b) thin #tf thin #ts thin #vc$
+#let avcrl(vis, l, aa, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin #aa thin (#b0, #b) thin #tf thin #ts thin #vc$
 
-#let avcrb(l, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin (#b0, #b) thin #tf thin #tp thin #ts$
+#let avcrb(l, aa, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin #aa thin (#b0, #b) thin #tf thin #tp thin #ts$
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
@@ -972,6 +972,7 @@
 /// Written as a predicate rather than a turnstile precisely because it is
 /// *not* liveness: the empty lifetime is valid but not live.
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
+#let plftvalidset(g, a) = ${gamma^? in #a | #kw("lft_valid") (#g, gamma^?)}$
 #let plftfilter(g, mu, a) = $#kw("filter")_(#g, #mu) (#a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)

@@ -17,8 +17,8 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
   constructor
-  · intro Pi vis ℓ α τ_f τs hr
-    have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ α τ_f τs) := .base hlook hr
+  · intro Pi vis ℓ Α_c α τ_f τs hr
+    have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
     obtain ⟨π_b, β, τ_p, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl
     obtain ⟨π_c, β', τ_p', τ_c', c', hc, hprefix⟩ := hclosed.1 hl
     have heq : π_c = π_b := hwf.borrowUnique hb hc rfl rfl
@@ -32,8 +32,8 @@ theorem Env.WellFormed.cyclicPairs_of_closed
         have heq := Option.some.inj (hlook.symm.trans hblook)
         subst_vars
         exact ⟨Pb, β, τ_p, τ_c, c, hread, ht⟩
-  · intro Pi vis ℓ b₀ β f ts c hr
-    have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ b₀ β f ts c) := .base hlook hr
+  · intro Pi vis ℓ Α_c b₀ β f ts c hr
+    have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c) := .base hlook hr
     obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
     obtain ⟨π_l, vis', β_l, f_l, ts_l, c', hl', hprefix⟩ := hclosed.2 hb
     have heq : π_l = ⟨i, Pi⟩ := hwf.loanUnique hl hl' rfl rfl
@@ -52,9 +52,9 @@ private theorem pairs_envRead
     (hpairs : ∀ p ∈ Ω.bindings, CyclicPairs D Δ Γ p.2)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs)) :
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (c : Value),
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧
       HasType D Δ Γ ∅ c τ_f := by
   cases hl with
   | base hlook hr =>
@@ -67,14 +67,47 @@ private theorem pairs_reserved_envRead
     (hpairs : ∀ p ∈ Ω.bindings, CyclicPairs D Δ Γ p.2)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ b₀ β f ts c)) :
-    ∃ π_b β_b f_b p ts_b, EnvRead Ω π_b (.cyclicResBorrow ℓ b₀ β_b f_b p ts_b) ∧
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
+    ∃ π_b β_b f_b p ts_b, EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b p ts_b) ∧
       HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
       obtain ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
       exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b, p, ts_b, .base hlook hread, ht, hf⟩
+
+/-- Cyclic refinement preserves the justification of the cyclic sets: the
+    anchors keep their headers (in particular `Α_c`), shared loans keep theirs,
+    and place evaluation follows the refined contents to the same endpoint. -/
+theorem Env.CyclicRepr.cyclicSetJustified
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (h : Env.CyclicSetJustified Γ Ω) :
+    Env.CyclicSetJustified Γ Ω' := by
+  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
+      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
+      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
+      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
+      ∃ (v'' : Value) (w' : Value),
+        EnvRead Ω' π' (.shrLoan true ℓ' (some g') v'') ∧
+        PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
+    intro π' ℓ' g' v' P g w π_a hl hp
+    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+    obtain ⟨d, rfl, hd⟩ := hloan.invert
+    obtain ⟨w', hp', -⟩ := hΩ.placeEval hd hp
+    exact ⟨d, w', hl', hp'⟩
+  constructor
+  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨σ_f, σs, rfl, -, -⟩ := hrel.invert_back
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr₀ hg hlive
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
+  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
+    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+    obtain ⟨p₀, ts₀, rfl, -, -, -⟩ := hrel.invert_back
+    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr₀ hg hlive
+    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
+    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
 
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
@@ -96,6 +129,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     rbToRl := ?_
     crlToCrb := pairs_reserved_envRead hpairs
     crbToCrl := ?_
+    cyclicSetJustified := hΩ.cyclicSetJustified hwf.cyclicSetJustified'
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by
@@ -134,7 +168,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     rw [hloan.invert] at hl'
     exact ⟨π_l, vis, β₀, β, τ_f, τs, hl', hpair⟩
-  · intro π ℓ β τ_p τ_c c hb
+  · intro π ℓ Α_c β τ_p τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
     obtain ⟨π_l, vis, α, τ_f, τs, hl, htOld⟩ := hwf.cmbToCml hb₀
@@ -160,7 +194,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
-  · intro π ℓ b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀

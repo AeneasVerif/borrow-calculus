@@ -349,7 +349,7 @@ theorem PlaceEval.not_cyclicMutBorrow_adt
     {ℓ : LoanId} {α : Option Lifetime} {promise current : BC.Value} {child : Value}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
-    (h : PlaceEval Γ Ω pre (.cyclicMutBorrow ℓ α promise current child)
+    (h : PlaceEval Γ Ω pre (.cyclicMutBorrow ℓ Α_c α promise current child)
       P .immut (.adt T n cons αs τs vs) π) : False := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv

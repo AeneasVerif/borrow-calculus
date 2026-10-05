@@ -48,7 +48,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String}
     {αs : List (Option Lifetime)} {τs' : List BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τs) (.adt T αs τs')) :
+    (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
   cases h with
@@ -215,7 +215,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       refine ⟨tables, ht, ?_⟩
       rw [Value.cyclicSnapshots_fakeMutLoan]
       exact .fakeMutLoanSkip rfl hobs
-  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ α β τ_p τ_c τ_f τs P k
+  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hT hs hidden
       subst source

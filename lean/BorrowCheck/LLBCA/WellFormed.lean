@@ -59,7 +59,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .cyclicMutLoan vis _ α τ_f τs =>
+  | .cyclicMutLoan vis _ _ α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
          already ended. As for an ordinary mutable loan, hiding it from BC is
          only allowed while its current lifetime is dead. -/
@@ -67,7 +67,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .cyclicMutBorrow _ β τ_p τ_c v =>
+  | .cyclicMutBorrow _ Α_c β τ_p τ_c v =>
       /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
          to arbitrary *compatible* types, so no subtyping relation between them
          is preserved. The typing link is cross-value and lives in
@@ -82,8 +82,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       HasType D Δ Γ ∅ v τ_c ∧
       /- `v` is the *borrowed* value the cyclic pair retains in place — not a
          wrapped source value as in `DMB`/`DSB` — and
-         `Subtype-CyclicMutableBorrow` leaves it untouched, so `Α` resets. -/
-      v.WellFormed D Δ Γ ∅ true ∧
+         `Subtype-CyclicMutableBorrow` leaves it untouched, so the enclosing
+         `Α` is dropped: the content is checked under the set `Α_c` stored in
+         the cyclic pair. -/
+      v.WellFormed D Δ Γ Α_c true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
@@ -126,7 +128,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
-  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+  | .cyclicResBorrow _ _ β₀ β τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
       BC.Compat D τ_f (latestFuture τ_p τs) ∧
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
@@ -152,11 +154,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
       v_l.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_l (.mutLoan β τ_f)
-  | .cyclicResLoan vis _ β₀ β τ_f τs v_c =>
+  | .cyclicResLoan vis _ Α_c β₀ β τ_f τs v_c =>
       BC.LftLe Γ (some β₀) (some β) ∧
       (vis = false → BC.LftDead Γ (some β)) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
-      v_c.WellFormed D Δ Γ ∅ true ∧
+      -- the retained content is checked under the set `Α_c` stored in the cyclic pair
+      v_c.WellFormed D Δ Γ Α_c true ∧
       Forgettable D Δ Γ ∅ true v_c ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
