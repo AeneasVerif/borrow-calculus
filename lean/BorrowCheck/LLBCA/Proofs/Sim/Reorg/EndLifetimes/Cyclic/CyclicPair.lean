@@ -1823,9 +1823,16 @@ theorem Env.cyclicPairCreated
          obligation is vacuous. Every other cyclic mutable loan / cyclic reserved
          borrow of `Ω₁` comes from one of `Ω` (`Env.cyclicPair_*Origin`), whose
          justification is a visible shared loan plus a `PlaceEval … (.deref g)`
-         walk in `Ω`. Missing: a transport of such `PlaceEval` walks across the
-         pair-creating write (the walk may cross `π_b`, whose mutable borrow
-         becomes a cyclic mutable borrow, and the loan below it a cyclic loan). -/
+         walk in `Ω`. Such a walk never descends through `π_b` (the
+         `.deref g` rule needs `g ≤ α₀`, and `α₀` is dead: `hfixed`,
+         `LftDead.leDead`) nor through the mutable loan (no entering rule), but
+         a jump may land inside the borrowed content, which moves from
+         `π_b ++ [deref]` to `π_b ++ [cycle]` (`Env.CycledPath`), and the
+         values on the ancestors of both rewritten positions change. Missing:
+         a forward `PlaceEval` transport along `Env.CycledPath` whose values are
+         re-read in `Ω₁` (heads agree off the two rewritten positions;
+         `PlaceEval.mapEnv` keeps the values fixed and needs `f` to commute
+         with every extension, which fails at `π_b ++ [deref]`). -/
       sorry
     cyclicSetComplete := by
       /- TODO(proof): for the cycles of `Ω` (`Env.cyclicPair_*Origin`), the

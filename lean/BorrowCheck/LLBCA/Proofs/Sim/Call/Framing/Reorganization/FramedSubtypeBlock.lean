@@ -161,6 +161,7 @@ and recovers the precise pre-destination-write caller image. -/
 theorem framed_pop_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_b Γ : BC.LftCtx} {held : List Value} {Ω_c Ω : Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems) (hΓ : Γ_b.Le Γ.freeze)
+    (hord : FrozenOrderKept Γ.freeze Γ_b)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held (Ω_c.pushCallFrame Ω).popFrame).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
@@ -172,7 +173,7 @@ theorem framed_pop_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     unfold Env.OuterFramesFrozen
     rw [popFrame_pushCallFrame_outFrames hframe]
     exact houter
-  have hi := return_restore_held hΓ hty hvars hf hinv
+  have hi := return_restore_held hΓ hord hty hvars hf hinv
   exact ⟨hi, popFrame_pushCallFrame_image hframe⟩
 
 end BorrowCheck.LLBCA.Call

@@ -26,7 +26,7 @@ mutual
     annotation with the prepared payload's actual BC image. Activated-borrow
     promises decrease ordinarily. A cyclic reserved borrow's base may
     decrease ordinarily, and pending/cyclic reserved-borrow suffixes may
-    align with their source base promise. Target-local pair checks retain
+    lower sharedly, preserving length and order. Target-local pair checks retain
     typing at a changed cyclic reserved base. Literals preserve their complete
     optional identifier/visibility tag and literal; conditionals preserve their guard, stored
     Boolean, and alternative annotation while relating actual payloads. Cyclic
@@ -73,7 +73,6 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         CyclicRepr D Δ Γ c c'
   | .resBorrow res ℓ a₀ α p ts b₀ β f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f' =>
       (res', k, a'₀, α', p', b'₀, β', f') = (res, ℓ, a₀, α, p, b₀, β, f) ∧
-        (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
         List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
@@ -86,7 +85,6 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .cyclicResBorrow ℓ Α_c b₀ β f p ts, .cyclicResBorrow k Α_c' b'₀ β' f' p' ts' =>
       (k, Α_c', b'₀, β', f') = (ℓ, Α_c, b₀, β, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧
-        (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
         List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | .ifThenElse s b v τ, .ifThenElse s' b' v' τ' =>
       s' = s ∧ b' = b ∧ τ' = τ ∧ CyclicRepr D Δ Γ v v'

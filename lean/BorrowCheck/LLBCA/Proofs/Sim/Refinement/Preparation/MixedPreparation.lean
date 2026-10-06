@@ -77,11 +77,9 @@ theorem MatchPreparation.snapshot
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
-    ∃ bases : LoanId → BC.Value,
+    ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+      Ω.SnapshotTable D Δ Γ bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) := by
   obtain ⟨bases, htable, hstep, hinv', himages, hbc⟩ :=
     hinv.hiddenCyclicSnapshot hlook
@@ -110,11 +108,9 @@ theorem MatchPreparation.frameLength
 theorem MatchPreparation.snapshot_all
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    ∃ bases : LoanId → BC.Value,
+    ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+      Ω.SnapshotTable D Δ Γ bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, htable, hr, hi, hv, himages, hframe, hbc⟩ :=
     hinv.cyclicSnapshot_refines
@@ -122,8 +118,8 @@ theorem MatchPreparation.snapshot_all
 
 theorem MatchPreparation.of_snapshotTables
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {tables : List (LoanId → BC.Value)}
-    (ht : Ω.SnapshotTables tables)
+    {Ω : Env} {tables : List SnapTable}
+    (ht : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshots tables) := by
   induction ht with

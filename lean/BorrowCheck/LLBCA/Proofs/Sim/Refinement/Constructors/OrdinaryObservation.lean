@@ -81,9 +81,9 @@ theorem SubtypeTF.normalize_observation
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw)
         hl.2 hlt (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) ho
       exact ⟨.shrLoanSubsumed rfl rfl hm ha hn, ht, .shrLoanRight rfl rfl hb⟩
-  | resLoanLeft hs hpc hcf hf hi =>
+  | resLoanLeft hs hpc hcf hcs hce hf hi =>
       subst hs
-      rename_i a b p c f
+      rename_i a b p c f e
       have hpos : 0 < sizeOf a := by
         cases a with
         | none => simp
@@ -96,7 +96,9 @@ theorem SubtypeTF.normalize_observation
       | none =>
           obtain rfl := hco.resLoan_empty_observer hl
           have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
-            .resLoanActivate rfl rfl .empty hcf hf
+            .transRule
+              (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hcs (.refl rfl))
+              (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hf)
           have hsw : (Value.mutLoan none f).WellFormed D Δ := Value.WellFormed.mutLoan_iff.mpr hfw
           have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := ⟨trivial, hl.2.2.2.2⟩
           have hforward := hstep.toShared hD hw

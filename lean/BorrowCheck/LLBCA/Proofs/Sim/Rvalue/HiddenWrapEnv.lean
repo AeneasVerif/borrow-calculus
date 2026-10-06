@@ -869,6 +869,1012 @@ theorem Env.hwrap_ifThenElse_origin {ρ : Path} {s : SymbolId} {b : Bool}
 
 end EnvLevel
 
+/-! ### Place evaluation through the wrap -/
+
+/-- Correspondence of a walk position before and after writing `x` at
+    `⟨i, P⟩` in place of `cur`: off the strict ancestors of the cut the value
+    is unchanged and the path is nested; at the cut the new value is `x`;
+    strictly above the cut the new value is the old one with `x` written below. -/
+inductive HwCorr (i : Nat) (P : PathElems) (cur x : Value) :
+    Path → Value → Path → Value → Prop where
+  | same {π ρ : Path} {v : Value} : Env.NestedPath i P π ρ → Env.NotAboveCut i P π →
+      HwCorr i P cur x π v ρ v
+  | atCut {π ρ : Path} {v v₁ : Value} : π = ⟨i, P⟩ → ρ = ⟨i, P⟩ → v = cur → v₁ = x →
+      HwCorr i P cur x π v ρ v₁
+  | above {π ρ : Path} {v v₁ : Value} {Q S : PathElems} : π = ⟨i, Q⟩ → ρ = ⟨i, Q⟩ →
+      S ≠ [] → P = Q ++ S → Write v S x v₁ → Read v S cur → HwCorr i P cur x π v ρ v₁
+
+namespace HwCorr
+
+variable {i : Nat} {P : PathElems} {cur x : Value}
+
+theorem notAbove_of_prefix {Q : PathElems} (j : Nat) (h : P <+: Q) :
+    Env.NotAboveCut i P ⟨j, Q⟩ := by
+  rintro ⟨-, hpre, hne⟩
+  exact hne (hpre.eq_of_length (Nat.le_antisymm hpre.length_le h.length_le))
+
+theorem same_child {π ρ : Path} {c : Value} (hn : Env.NestedPath i P π ρ)
+    (hna : Env.NotAboveCut i P π) (e : PathElem) :
+    HwCorr i P cur x (π ++ [e]) c (ρ ++ [e]) c :=
+  have h := Env.NestedPath.append ⟨hn, hna⟩ e
+  .same h.1 h.2
+
+theorem cut_inner :
+    Env.NestedPath i P ⟨i, P⟩ ((⟨i, P⟩ : Path) ++ [PathElem.loan]) ∧ Env.NotAboveCut i P ⟨i, P⟩ :=
+  ⟨⟨rfl, fun _ => .inside (Q := []) (by simp) (by simp), fun h => (h rfl).elim⟩,
+    notAbove_of_prefix i (List.prefix_refl P)⟩
+
+theorem cut_child {c : Value} (e : PathElem) :
+    HwCorr i P cur x ((⟨i, P⟩ : Path) ++ [e]) c ((⟨i, P⟩ : Path) ++ [PathElem.loan] ++ [e]) c :=
+  same_child cut_inner.1 cut_inner.2 e
+
+theorem above_child {Q S Pi : PathElems} {e : PathElem} {v c c₁ : Value}
+    (hP : P = Q ++ S) (hS : S = e :: Pi) (hrd : Read v S cur)
+    (hc : v.childAt e = some c) (hw : Write c Pi x c₁) :
+    HwCorr i P cur x ((⟨i, Q⟩ : Path) ++ [e]) c ((⟨i, Q⟩ : Path) ++ [e]) c₁ := by
+  subst hS
+  obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hrd
+  rw [hc] at hc'
+  cases hc'
+  cases Pi with
+  | nil =>
+      refine .atCut ?_ ?_ (hr.det (.base rfl rfl)).symm ?_
+      · rw [hP]; rfl
+      · rw [hP]; rfl
+      · cases hw with
+        | base _ ho => exact ho
+        | _ => contradiction
+  | cons e' Pi =>
+      exact .above (Q := Q ++ [e]) (S := e' :: Pi) rfl rfl (by simp) (by simp [hP]) hw hr
+
+theorem above_other {Q S Pi : PathElems} {e e₀ : PathElem} {c : Value}
+    (hP : P = Q ++ S) (hS : S = e₀ :: Pi) (hne : e ≠ e₀) :
+    HwCorr i P cur x ((⟨i, Q⟩ : Path) ++ [e]) c ((⟨i, Q⟩ : Path) ++ [e]) c := by
+  subst hS hP
+  refine .same ⟨rfl, fun _ => .outside ?_ rfl, fun _ => rfl⟩ ?_
+  · intro h
+    simp only [Path.append_projs] at h
+    rw [List.prefix_append_right_inj, List.cons_prefix_cons] at h
+    exact hne h.1.symm
+  · rintro ⟨-, h, -⟩
+    simp only [Path.append_projs] at h
+    rw [List.prefix_append_right_inj, List.cons_prefix_cons] at h
+    exact hne h.1
+
+theorem above_base {Q S : PathElems} (hP : P = Q ++ S) (hS : S ≠ []) :
+    Env.NestedPath i P ⟨i, Q⟩ ⟨i, Q⟩ := by
+  refine ⟨rfl, fun _ => .outside ?_ rfl, fun _ => rfl⟩
+  intro h
+  have hlen : (Q ++ S).length ≤ Q.length := by rw [← hP]; exact h.length_le
+  rw [List.length_append] at hlen
+  exact hS (List.length_eq_zero_iff.mp (by omega))
+
+end HwCorr
+
+section HwWalk
+
+variable {Ω : Env} {i : Nat} {P : PathElems} {root cur out : Value} {ℓ' : LoanId}
+  {βw : Option Lifetime}
+
+theorem EnvRead.hw_child {Ω₀ : Env} {π : Path} {v c : Value} {e : PathElem}
+    (hr : EnvRead Ω₀ π v) (hc : v.childAt e = some c) : EnvRead Ω₀ (π ++ [e]) c :=
+  EnvRead.append (π₀ := π.projs) hr (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+
+theorem HwCorr.fwd_elim {Γ : BC.LftCtx} {Ω₁ : Env} {π π_e ρ : Path} {v v₁ : Value}
+    {Ps : Projs} {k : Capa} (hk : k ≠ .mut)
+    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁)
+    (hsame : ∀ {ρ : Path}, Env.NestedPath i P π ρ → Env.NotAboveCut i P π →
+      ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ ρ v Ps k w₁ ρ_e)
+    (habove : ∀ {Q S : PathElems}, π = ⟨i, Q⟩ → S ≠ [] → P = Q ++ S →
+      Write v S (.shrLoan false ℓ' βw cur) v₁ → Read v S cur →
+      ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ π v₁ Ps k w₁ ρ_e) :
+    ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧ PlaceEval Γ Ω₁ ρ v₁ Ps k w₁ ρ_e := by
+  cases hc with
+  | same hn hna => exact hsame hn hna
+  | atCut hπ hρ hv hv₁ =>
+      subst hπ hρ hv₁ hv
+      obtain ⟨w₁, ρ_e, hn, hp⟩ := hsame HwCorr.cut_inner.1 HwCorr.cut_inner.2
+      exact ⟨w₁, ρ_e, hn, .enterSharedLoan rfl hk hp⟩
+  | above hπ hρ hS hP hw hr =>
+      subst hπ hρ
+      exact habove rfl hS hP hw hr
+
+theorem HwCorr.shrLoan_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : LoanId}
+    {β : Option Lifetime} {vl u₁ : Value}
+    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π (.shrLoan vis ℓ β vl) ρ u₁)
+    (hr : EnvRead Ω₁ ρ u₁) :
+    ∃ ρ'' vl₁, EnvRead Ω₁ ρ'' (.shrLoan vis ℓ β vl₁) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.loan]) vl (ρ'' ++ [PathElem.loan]) vl₁ := by
+  cases hc with
+  | same hn hna => exact ⟨ρ, vl, hr, HwCorr.same_child hn hna _⟩
+  | atCut hπ hρ hv hv₁ =>
+      subst hπ hρ hv₁
+      subst hv
+      exact ⟨_, vl, EnvRead.hw_child hr rfl, HwCorr.cut_child _⟩
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | shrLoan h1 h2 h3 hw' =>
+          cases h1
+          subst h3
+          exact ⟨_, _, hr, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+theorem HwCorr.cmb_fwd {Ω₁ : Env} {π ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β : Option Lifetime} {τ_p τ_c : BC.Value} {vc u₁ : Value}
+    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc) ρ u₁)
+    (hr : EnvRead Ω₁ ρ u₁) :
+    ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc₁) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.cycle]) vc
+        (ρ'' ++ [PathElem.cycle]) vc₁ := by
+  cases hc with
+  | same hn hna => exact ⟨ρ, vc, hr, HwCorr.same_child hn hna _⟩
+  | atCut hπ hρ hv hv₁ =>
+      subst hπ hρ hv₁
+      subst hv
+      exact ⟨_, vc, EnvRead.hw_child hr rfl, HwCorr.cut_child _⟩
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | cyclicMutBorrow h1 h2 h3 hw' =>
+          cases h1
+          subst h3
+          exact ⟨_, _, hr, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+theorem HwCorr.crl_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vc u₁ : Value}
+    (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π
+      (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc) ρ u₁)
+    (hr : EnvRead Ω₁ ρ u₁) :
+    ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc₁) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.loan]) vc
+        (ρ'' ++ [PathElem.loan]) vc₁ := by
+  cases hc with
+  | same hn hna => exact ⟨ρ, vc, hr, HwCorr.same_child hn hna _⟩
+  | atCut hπ hρ hv hv₁ =>
+      subst hπ hρ hv₁
+      subst hv
+      exact ⟨_, vc, EnvRead.hw_child hr rfl, HwCorr.cut_child _⟩
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | cyclicResLoan h1 h2 h3 hw' =>
+          cases h1
+          subst h3
+          exact ⟨_, _, hr, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+variable (hl : Ω.lookup i = some root) (hcur : Read root P cur)
+  (hwrite : Write root P (.shrLoan false ℓ' βw cur) out)
+include hl hcur hwrite
+
+theorem Env.hwrap_corr_fwd {π : Path} {w : Value} (hr : EnvRead Ω π w) :
+    ∃ ρ w', HwCorr i P cur (.shrLoan false ℓ' βw cur) π w ρ w' ∧
+      EnvRead (Ω.update i out) ρ w' := by
+  classical
+  obtain ⟨j, Q⟩ := π
+  cases hr with
+  | @base r hlook' hread =>
+      by_cases hi : j = i
+      · subst hi
+        obtain rfl : r = root := Option.some.inj (hlook'.symm.trans hl)
+        have hl' := Env.lookup_update_self (t' := out) hl
+        by_cases hp : P <+: Q
+        · obtain ⟨S, rfl⟩ := hp
+          obtain ⟨mid, hleft, hright⟩ := hread.split
+          have he := hleft.det hcur
+          subst mid
+          exact ⟨⟨j, P ++ (.loan :: S)⟩, w,
+            .same (Env.NestedPath.at (.inside rfl rfl))
+              (HwCorr.notAbove_of_prefix j (List.prefix_append P S)),
+            .base hl' (hwrite.readback.append (Read.cons_iff.mpr ⟨cur, rfl, hright⟩))⟩
+        · by_cases hq : Q <+: P
+          · obtain ⟨S, rfl⟩ := hq
+            have hS : S ≠ [] := by
+              rintro rfl
+              exact hp (by simp)
+            obtain ⟨mid, mid', hreadMid, hwriteMid, hwriteOuter⟩ := Write.split hwrite
+            have he := hreadMid.det hread
+            subst mid
+            obtain ⟨mid, hleft, hright⟩ := hcur.split
+            have he' := hleft.det hread
+            subst mid
+            exact ⟨⟨j, Q⟩, mid', .above rfl rfl hS rfl hwriteMid hright,
+              .base hl' hwriteOuter.readback⟩
+          · refine ⟨⟨j, Q⟩, w, .same (Env.NestedPath.at (.outside hp rfl)) ?_,
+              .base hl' ((hwrite.read_disjoint_value ⟨hp, hq⟩).mpr hread)⟩
+            rintro ⟨-, h, -⟩
+            exact hq h
+      · refine ⟨⟨j, Q⟩, w, .same (.away _ hi) (fun h => hi h.1), .base ?_ hread⟩
+        simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
+
+theorem Env.hwrap_corr_back {ρ : Path} {w' : Value} (hr : EnvRead (Ω.update i out) ρ w') :
+    ∃ π w, HwCorr i P cur (.shrLoan false ℓ' βw cur) π w ρ w' ∧ EnvRead Ω π w := by
+  obtain ⟨j, R⟩ := ρ
+  cases hr with
+  | @base r hlook' hread =>
+      by_cases hi : j = i
+      · subst hi
+        obtain rfl : r = out :=
+          Option.some.inj (hlook'.symm.trans (Env.lookup_update_self hl))
+        rcases write_read_cases hwrite hread with ⟨hdisj, hold⟩ | ⟨S, rfl, hnew⟩ |
+          ⟨S, hp, hS, mid, hold, hw⟩
+        · refine ⟨⟨j, R⟩, w', .same (Env.NestedPath.at (.outside hdisj.1 rfl)) ?_,
+            .base hl hold⟩
+          rintro ⟨-, h, -⟩
+          exact hdisj.2 h
+        · cases S with
+          | nil =>
+              have he := hnew.det (.base rfl rfl)
+              subst he
+              exact ⟨⟨j, P⟩, cur, .atCut rfl (by simp) rfl rfl, .base hl hcur⟩
+          | cons e S =>
+              obtain ⟨c, hc, hi'⟩ := Read.cons_iff.mp hnew
+              cases e with
+              | loan =>
+                  simp only [Value.childAt, Option.some.injEq] at hc
+                  subst hc
+                  exact ⟨⟨j, P ++ S⟩, w',
+                    .same (Env.NestedPath.at (.inside rfl rfl))
+                      (HwCorr.notAbove_of_prefix j (List.prefix_append P S)),
+                    .base hl (hcur.append hi')⟩
+              | var | deref | bot | cycle | field _ | ifThenElse =>
+                  simp [Value.childAt] at hc
+        · subst hp
+          obtain ⟨mid', hleft, hright⟩ := hcur.split
+          have hmid := hleft.det hold
+          subst hmid
+          exact ⟨⟨j, R⟩, mid', .above rfl rfl hS rfl hw hright, .base hl hold⟩
+      · refine ⟨⟨j, R⟩, w', .same (.away _ hi) (fun h => hi h.1), .base ?_ hread⟩
+        simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
+
+theorem Env.hwrap_shrLoan_back {ρ : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+    {vl₁ : Value} (hr : EnvRead (Ω.update i out) ρ (.shrLoan vis ℓ β vl₁))
+    (hnx : vis = true ∨ ℓ ≠ ℓ') :
+    ∃ σ vl, EnvRead Ω σ (.shrLoan vis ℓ β vl) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.loan]) vl (ρ ++ [PathElem.loan]) vl₁ := by
+  obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
+  cases hc with
+  | same hn hna => exact ⟨σ, vl₁, hr₀, HwCorr.same_child hn hna _⟩
+  | atCut _ _ _ hv₁ =>
+      injection hv₁ with h1 h2
+      rcases hnx with h | h
+      · subst h
+        cases h1
+      · exact (h h2).elim
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | shrLoan h1 h2 h3 hw' =>
+          subst h1
+          cases h3
+          exact ⟨_, _, hr₀, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+theorem Env.hwrap_cmb_back {ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β : Option Lifetime} {τ_p τ_c : BC.Value} {vc₁ : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc₁)) :
+    ∃ σ vc, EnvRead Ω σ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.cycle]) vc (ρ ++ [PathElem.cycle]) vc₁ := by
+  obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
+  cases hc with
+  | same hn hna => exact ⟨σ, vc₁, hr₀, HwCorr.same_child hn hna _⟩
+  | atCut _ _ _ h => cases h
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | cyclicMutBorrow h1 h2 h3 hw' =>
+          subst h1
+          cases h3
+          exact ⟨_, _, hr₀, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+theorem Env.hwrap_crl_back {ρ : Path} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vc₁ : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc₁)) :
+    ∃ σ vc, EnvRead Ω σ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs vc) ∧
+      HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.loan]) vc (ρ ++ [PathElem.loan]) vc₁ := by
+  obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
+  cases hc with
+  | same hn hna => exact ⟨σ, vc₁, hr₀, HwCorr.same_child hn hna _⟩
+  | atCut _ _ _ h => cases h
+  | above hπ hρ hS hP hw hr' =>
+      subst hπ hρ
+      cases hw with
+      | cyclicResLoan h1 h2 h3 hw' =>
+          subst h1
+          cases h3
+          exact ⟨_, _, hr₀, HwCorr.above_child hP h2 hr' rfl hw'⟩
+      | base h1 _ => exact (hS h1).elim
+      | _ => contradiction
+
+/-- Forward transport of a place evaluation through the wrap: the walk crosses
+    the inserted hidden loan with `enterSharedLoan`. -/
+theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps : Projs}
+    {k : Capa} (h : PlaceEval Γ Ω π v Ps k w π_e) :
+    k ≠ .mut → ∀ {ρ : Path} {v₁ : Value}, HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁ →
+      ∃ w₁ ρ_e, Env.NestedPath i P π_e ρ_e ∧
+        PlaceEval Γ (Ω.update i out) ρ v₁ Ps k w₁ ρ_e := by
+  induction h with
+  | base hP hv =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn _ => ⟨_, _, hn, .base hP rfl⟩)
+        (fun hπ hS hPeq _ _ => ?_)
+      subst hπ
+      exact ⟨_, _, HwCorr.above_base hPeq hS, .base hP rfl⟩
+  | derefShrBorrow hv hrl hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun _ _ => ?_) (fun _ hS _ hw _ => ?_)
+      · obtain ⟨ρ', u₁, hc', hr'⟩ := Env.hwrap_corr_fwd hl hcur hwrite hrl
+        obtain ⟨ρ'', vl₁, hrl', hcc⟩ := HwCorr.shrLoan_fwd hc' hr'
+        obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk hcc
+        exact ⟨w₁, ρ_e, hne, .derefShrBorrow rfl hrl' hk' hp⟩
+      · cases hw with
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | cyclicMutLoan hv hrb _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun _ _ => ?_) (fun _ hS _ hw _ => ?_)
+      · obtain ⟨ρ', u₁, hc', hr'⟩ := Env.hwrap_corr_fwd hl hcur hwrite hrb
+        obtain ⟨ρ'', vc₁, hrb', hcc⟩ := HwCorr.cmb_fwd hc' hr'
+        obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk hcc
+        exact ⟨w₁, ρ_e, hne, .cyclicMutLoan rfl hrb' hp⟩
+      · cases hw with
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | cyclicResBorrow hv hP hk' hrl _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun _ _ => ?_) (fun _ hS _ hw _ => ?_)
+      · obtain ⟨ρ', u₁, hc', hr'⟩ := Env.hwrap_corr_fwd hl hcur hwrite hrl
+        obtain ⟨ρ'', vc₁, hrl', hcc⟩ := HwCorr.crl_fwd hc' hr'
+        obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk hcc
+        exact ⟨w₁, ρ_e, hne, .cyclicResBorrow rfl hP hk' hrl' hp⟩
+      · cases hw with
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .ifThenElse rfl hp⟩
+      · subst hπ
+        cases hw with
+        | ifThenElse h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .ifThenElse rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | derefBox hv hP _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .derefBox rfl hP hp⟩
+      · subst hπ
+        cases hw with
+        | derefBox h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .derefBox rfl hP hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hP hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .derefMutBorrow rfl hP hk' hp⟩
+      · subst hπ
+        cases hw with
+        | derefMutBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .derefMutBorrow rfl hP hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
+      · subst hπ
+        cases hw with
+        | derefMutBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterDeadMutBorrow hv hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
+      · subst hπ
+        cases hw with
+        | deadMutBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterDeadShrBorrow hv hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
+      · subst hπ
+        cases hw with
+        | deadShrBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterSharedLoan hv hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterSharedLoan rfl hk' hp⟩
+      · subst hπ
+        cases hw with
+        | shrLoan h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterSharedLoan rfl hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterVirtualMutLoan hv hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterVirtualMutLoan rfl hk' hp⟩
+      · subst hπ
+        cases hw with
+        | virtualMutLoan h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterVirtualMutLoan rfl hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterFakeMutLoan hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterFakeMutLoan rfl hp⟩
+      · subst hπ
+        cases hw with
+        | fakeMutLoan h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterFakeMutLoan rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterVirtualBottom hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterVirtualBottom rfl hp⟩
+      · subst hπ
+        cases hw with
+        | bot h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterVirtualBottom rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterActivatedResBorrow hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterActivatedResBorrow rfl hp⟩
+      · subst hπ
+        cases hw with
+        | activatedResBorrow h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterActivatedResBorrow rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterReservedLoan hv hk' _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterReservedLoan rfl hk' hp⟩
+      · subst hπ
+        cases hw with
+        | resLoan h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterReservedLoan rfl hk' hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | enterActivatedResLoan hv _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .enterActivatedResLoan rfl hp⟩
+      · subst hπ
+        cases hw with
+        | activatedResLoan h1 h2 h3 hw' =>
+            cases h1
+            subst h3
+            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
+            exact ⟨w₁, ρ_e, hne, .enterActivatedResLoan rfl hp⟩
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | @fieldTuple _ _ _ _ _ vs j _ _ _ hv hg hP _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .fieldTuple rfl hg hP hp⟩
+      · subst hπ
+        cases hw with
+        | @fieldTuple _ _ _ _ c₁ _ j' _ _ h1 h2 h3 h4 hw' =>
+            cases h1
+            subst h4
+            by_cases hj : j = j'
+            · subst hj
+              rw [hg] at h2
+              cases h2
+              obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h3 hr hg hw')
+              refine ⟨w₁, ρ_e, hne, .fieldTuple rfl ?_ hP hp⟩
+              simp [(List.getElem?_eq_some_iff.mp hg).1]
+            · obtain ⟨w₁, ρ_e, hne, hp⟩ :=
+                ih hk (HwCorr.above_other hPeq h3 (by simpa using hj))
+              refine ⟨w₁, ρ_e, hne, .fieldTuple rfl ?_ hP hp⟩
+              rw [List.getElem?_set_ne (Ne.symm hj)]
+              exact hg
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs f _ _ _ hv hg hP _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .fieldAdt rfl hg hP hp⟩
+      · subst hπ
+        cases hw with
+        | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+            cases h1
+            subst h4
+            by_cases hj : f = f'
+            · subst hj
+              rw [hg] at h2
+              cases h2
+              obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h3 hr hg hw')
+              refine ⟨w₁, ρ_e, hne, .fieldAdt rfl ?_ hP hp⟩
+              simp [(List.getElem?_eq_some_iff.mp hg).1]
+            · obtain ⟨w₁, ρ_e, hne, hp⟩ :=
+                ih hk (HwCorr.above_other hPeq h3 (by simpa using hj))
+              refine ⟨w₁, ρ_e, hne, .fieldAdt rfl ?_ hP hp⟩
+              rw [List.getElem?_set_ne (Ne.symm hj)]
+              exact hg
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
+
+/-- Backward transport of a place evaluation through the wrap: the walk drops
+    the `enterSharedLoan` step through the inserted hidden loan. -/
+theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Value} {Ps : Projs}
+    {k : Capa}
+    (hfreshB : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α : Option Lifetime} {τ : BC.Value},
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) → ℓ ≠ ℓ')
+    (h : PlaceEval Γ (Ω.update i out) ρ v₁ Ps k w₁ ρ_e) :
+    ∀ {π : Path} {v : Value}, HwCorr i P cur (.shrLoan false ℓ' βw cur) π v ρ v₁ → EnvRead Ω π v →
+      ∃ w π_e, (Env.NestedPath i P π_e ρ_e ∨ (π_e = ⟨i, P⟩ ∧ ρ_e = ⟨i, P⟩)) ∧
+        PlaceEval Γ Ω π v Ps k w π_e := by
+  induction h with
+  | base hP hv =>
+      intro π v hc _
+      subst hv
+      cases hc with
+      | same hn _ => exact ⟨_, _, .inl hn, .base hP rfl⟩
+      | atCut hπ hρ _ _ => exact ⟨_, _, .inr ⟨hπ, hρ⟩, .base hP rfl⟩
+      | above hπ hρ hS hPeq _ _ =>
+          subst hπ hρ
+          exact ⟨_, _, .inl (HwCorr.above_base hPeq hS), .base hP rfl⟩
+  | derefShrBorrow hv hrl hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same _ _ =>
+          obtain ⟨σ, vl, hrl0, hcc⟩ :=
+            Env.hwrap_shrLoan_back hl hcur hwrite hrl (.inr (hfreshB hrd))
+          obtain ⟨w, π_e, hne, hp⟩ := ih hcc (EnvRead.hw_child hrl0 rfl)
+          exact ⟨w, π_e, hne, .derefShrBorrow rfl hrl0 hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above _ _ hS _ hw _ =>
+          cases hw with
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | cyclicMutLoan hv hrb _ ih =>
+      intro π v hc _
+      subst hv
+      cases hc with
+      | same _ _ =>
+          obtain ⟨σ, vc, hrb0, hcc⟩ := Env.hwrap_cmb_back hl hcur hwrite hrb
+          obtain ⟨w, π_e, hne, hp⟩ := ih hcc (EnvRead.hw_child hrb0 rfl)
+          exact ⟨w, π_e, hne, .cyclicMutLoan rfl hrb0 hp⟩
+      | atCut _ _ _ h => cases h
+      | above _ _ hS _ hw _ =>
+          cases hw with
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | cyclicResBorrow hv hP hk' hrl _ ih =>
+      intro π v hc _
+      subst hv
+      cases hc with
+      | same _ _ =>
+          obtain ⟨σ, vc, hrl0, hcc⟩ := Env.hwrap_crl_back hl hcur hwrite hrl
+          obtain ⟨w, π_e, hne, hp⟩ := ih hcc (EnvRead.hw_child hrl0 rfl)
+          exact ⟨w, π_e, hne, .cyclicResBorrow rfl hP hk' hrl0 hp⟩
+      | atCut _ _ _ h => cases h
+      | above _ _ hS _ hw _ =>
+          cases hw with
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | ifThenElse hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .ifThenElse rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | ifThenElse h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .ifThenElse rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | derefBox hv hP _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .derefBox rfl hP hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | derefBox h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .derefBox rfl hP hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hP hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .derefMutBorrow rfl hP hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | derefMutBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .derefMutBorrow rfl hP hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | derefMutBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterDeadMutBorrow hv hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | deadMutBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterDeadShrBorrow hv hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | deadShrBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterSharedLoan hv hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterSharedLoan rfl hk' hp⟩
+      | atCut hπ hρ hv' hv₁ =>
+          subst hπ hρ
+          injection hv₁ with _ _ _ h4
+          subst h4 hv'
+          exact ih (.same HwCorr.cut_inner.1 HwCorr.cut_inner.2) hrd
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | shrLoan h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterSharedLoan rfl hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterVirtualMutLoan hv hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterVirtualMutLoan rfl hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | virtualMutLoan h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterVirtualMutLoan rfl hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterFakeMutLoan hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterFakeMutLoan rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | fakeMutLoan h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterFakeMutLoan rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterVirtualBottom hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterVirtualBottom rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | bot h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterVirtualBottom rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterActivatedResBorrow hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterActivatedResBorrow rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | activatedResBorrow h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterActivatedResBorrow rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterReservedLoan hv hk' _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterReservedLoan rfl hk' hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | resLoan h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterReservedLoan rfl hk' hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | enterActivatedResLoan hv _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
+          exact ⟨w, π_e, hne, .enterActivatedResLoan rfl hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | activatedResLoan h1 h2 h3 hw' =>
+              subst h1
+              cases h3
+              obtain ⟨w, π_e, hne, hp⟩ :=
+                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
+              exact ⟨w, π_e, hne, .enterActivatedResLoan rfl hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | @fieldTuple _ _ _ _ _ vs j _ _ _ hv hg hP _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd hg)
+          exact ⟨w, π_e, hne, .fieldTuple rfl hg hP hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | @fieldTuple _ _ _ _ c₁ _ j' _ _ h1 h2 h3 h4 hw' =>
+              subst h1
+              cases h4
+              by_cases hj : j = j'
+              · subst hj
+                simp [(List.getElem?_eq_some_iff.mp h2).1] at hg
+                subst hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_child hPeq h3 hr h2 hw') (EnvRead.hw_child hrd h2)
+                exact ⟨w, π_e, hne, .fieldTuple rfl h2 hP hp⟩
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_other hPeq h3 (by simpa using hj)) (EnvRead.hw_child hrd hg)
+                exact ⟨w, π_e, hne, .fieldTuple rfl hg hP hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ υs f _ _ _ hv hg hP _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd hg)
+          exact ⟨w, π_e, hne, .fieldAdt rfl hg hP hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | @fieldAdt _ _ _ _ c₁ _ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+              subst h1
+              cases h4
+              by_cases hj : f = f'
+              · subst hj
+                simp [(List.getElem?_eq_some_iff.mp h2).1] at hg
+                subst hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_child hPeq h3 hr h2 hw') (EnvRead.hw_child hrd h2)
+                exact ⟨w, π_e, hne, .fieldAdt rfl h2 hP hp⟩
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_other hPeq h3 (by simpa using hj)) (EnvRead.hw_child hrd hg)
+                exact ⟨w, π_e, hne, .fieldAdt rfl hg hP hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+
+end HwWalk
+
 private theorem Value.hwrap_loanId_mem {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.loanId_eq_some_iff.mp h with
@@ -926,21 +1932,8 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      -- TODO(proof): transport `Env.CyclicSetJustified` across the hidden-loan
-      -- wrap. The anchors and the visible justifying shared loans relocate by
-      -- `Env.hwrap_leaf_forward` / `Env.hwrap_shrLoan_forward`, but the place
-      -- evaluation from inside the shared loan needs a `PlaceEval` relocation
-      -- along `Env.NestedPath` that crosses the inserted hidden `SL` with
-      -- `enterSharedLoan` (allowed since the capability is `deref`). The same
-      -- missing lemma blocks `wf_reservedBorrow_relocate`. No rule or
-      -- invariant change is involved.
-      cyclicSetJustified := sorry
-      -- TODO(proof): the converse for `cyclicSetComplete`: a walk of the
-      -- wrapped environment comes back to one of `Ω` by dropping the
-      -- `enterSharedLoan` step through the inserted hidden `SL` (paths related
-      -- by `Env.NestedPath`), ending at the origin anchor
-      -- (`Env.hwrap_leaf_origin`). Only this proof lemma is missing.
-      cyclicSetComplete := sorry
+      cyclicSetJustified := ?_
+      cyclicSetComplete := ?_
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -1001,6 +1994,67 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, c', hl'', heq⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite hl'
     exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', hty.hwrap_congr heq, hsub⟩
+  · have hfwd : ∀ {π_a ρ_a : Path} {g : Lifetime}, Env.NestedPath i P π_a ρ_a →
+        (∃ (π' : Path) (ℓ'' : LoanId) (g' : Lifetime) (v' : Value) (Ps : Projs) (w : Value),
+          EnvRead Ω π' (.shrLoan true ℓ'' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' Ps (.deref g) w π_a) →
+        ∃ (π' : Path) (ℓ'' : LoanId) (g' : Lifetime) (v' : Value) (Ps : Projs) (w : Value),
+          EnvRead (Ω.update i out) π' (.shrLoan true ℓ'' (some g') v') ∧
+          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
+          PlaceEval Γ (Ω.update i out) (π' ++ [PathElem.loan]) v' Ps (.deref g) w ρ_a := by
+      rintro π_a ρ_a g hn ⟨π', ℓ'', g', v', Ps, w, hsl, hle, hlive', hp⟩
+      obtain ⟨ρ', u₁, hc', hr'⟩ := Env.hwrap_corr_fwd hl hcur hwrite hsl
+      obtain ⟨ρ'', v'₁, hsl', hcc⟩ := HwCorr.shrLoan_fwd hc' hr'
+      obtain ⟨w₁, ρ_e, hne, hp'⟩ :=
+        PlaceEval.hwrap_fwd hl hcur hwrite hp (fun h => by cases h) hcc
+      obtain rfl := hne.functional hn
+      exact ⟨ρ'', ℓ'', g', v'₁, Ps, w₁, hsl', hle, hlive', hp'⟩
+    constructor
+    · intro π_l vis ℓ Α_c α τ_f τs g hr hg hlive
+      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
+        (fun e => by cases e with | _ => rfl)
+      exact hfwd hn (hwf.cyclicSetJustified'.1 hr₀ hg hlive)
+    · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b g hr hg hlive
+      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
+        (fun e => by cases e with | _ => rfl)
+      exact hfwd hn (hwf.cyclicSetJustified'.2 hr₀ hg hlive)
+  · have hfreshB : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
+        {α : Option Lifetime} {τ : BC.Value},
+        EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) → ℓ ≠ ℓ' := by
+      intro π ℓ α₀ τ₀ α τ hr hℓ
+      subst hℓ
+      exact hfresh (hr.loanSet_subset (by simp [Value.loanSet, Value.loans]))
+    have hcut : ∀ {w : Value}, EnvRead (Ω.update i out) ⟨i, P⟩ w →
+        w = .shrLoan false ℓ' βw cur :=
+      fun h => EnvRead.det h (.base (Env.lookup_update_self hl) hwrite.readback)
+    have hback : ∀ {ρ_a π_a π' : Path} {ℓ'' : LoanId} {g g' : Lifetime} {v'₁ w₁ : Value}
+        {Ps : Projs}, Env.NestedPath i P π_a ρ_a → ρ_a ≠ ⟨i, P⟩ →
+        EnvRead (Ω.update i out) π' (.shrLoan true ℓ'' (some g') v'₁) →
+        PlaceEval Γ (Ω.update i out) (π' ++ [PathElem.loan]) v'₁ Ps (.deref g) w₁ ρ_a →
+        ∃ σ v' Ps' w, EnvRead Ω σ (.shrLoan true ℓ'' (some g') v') ∧
+          PlaceEval Γ Ω (σ ++ [PathElem.loan]) v' Ps' (.deref g) w π_a := by
+      intro ρ_a π_a π' ℓ'' g g' v'₁ w₁ Ps hn hne hsl hp
+      obtain ⟨σ, v', hsl0, hcc⟩ := Env.hwrap_shrLoan_back hl hcur hwrite hsl (.inl rfl)
+      obtain ⟨w, π_e, hend, hp0⟩ :=
+        PlaceEval.hwrap_back hl hcur hwrite hfreshB hp hcc (EnvRead.hw_child hsl0 rfl)
+      rcases hend with hne' | ⟨-, hρ⟩
+      · obtain rfl := hne'.injective hn
+        exact ⟨σ, v', Ps, w, hsl0, hp0⟩
+      · exact (hne hρ).elim
+    constructor
+    · intro π_l vis ℓ Α_c α τ_f τs π' ℓ'' g g' v'₁ Ps w₁ hr hsl hlive hle hp
+      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
+        (fun e => by cases e with | _ => rfl)
+      obtain ⟨σ, v', Ps', w, hsl0, hp0⟩ :=
+        hback hn (fun h => by subst h; cases hcut hr) hsl hp
+      exact hwf.cyclicSetComplete'.1 hr₀ hsl0 hlive hle hp0
+    · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b π' ℓ'' g g' v'₁ Ps w₁ hr hsl hlive hle hp
+      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
+        (fun e => by cases e with | _ => rfl)
+      obtain ⟨σ, v', Ps', w, hsl0, hp0⟩ :=
+        hback hn (fun h => by subst h; cases hcut hr) hsl hp
+      exact hwf.cyclicSetComplete'.2 hr₀ hsl0 hlive hle hp0
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
         w.loanId = some ℓ →

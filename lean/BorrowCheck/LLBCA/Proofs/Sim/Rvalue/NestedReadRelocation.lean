@@ -343,6 +343,87 @@ theorem Env.NestedPath.functional {i : Nat} {cut : PathElems} {source target tar
   cases hprojs
   rfl
 
+/-- The source path is not a strict ancestor of the cut `⟨i, cut⟩`. -/
+def Env.NotAboveCut (i : Nat) (cut : PathElems) (source : Path) : Prop :=
+  ¬ (source.pos = i ∧ source.projs <+: cut ∧ source.projs ≠ cut)
+
+theorem Env.NestedPath.injective {i : Nat} {cut : PathElems} {source source' target : Path}
+    (h : Env.NestedPath i cut source target) (h' : Env.NestedPath i cut source' target) :
+    source = source' := by
+  have hpos : source.pos = source'.pos := h.1.trans h'.1.symm
+  have hprojs : source.projs = source'.projs := by
+    by_cases hi : source.pos = i
+    · have hc := h.2.1 hi
+      have hc' := h'.2.1 (hpos ▸ hi)
+      cases hc with
+      | outside hn he =>
+          cases hc' with
+          | outside hn' he' => exact he.symm.trans he'
+          | inside hs ht =>
+              exfalso
+              apply hn
+              rw [← he, ht]
+              exact List.prefix_append _ _
+      | inside hs ht =>
+          cases hc' with
+          | outside hn' he' =>
+              exfalso
+              apply hn'
+              rw [← he', ht]
+              exact List.prefix_append _ _
+          | inside hs' ht' =>
+              have he := List.cons_injective (List.append_cancel_left (ht.symm.trans ht'))
+              subst he
+              exact hs.trans hs'.symm
+    · exact (h.2.2 hi).trans (h'.2.2 (hpos ▸ hi)).symm
+  cases source
+  cases source'
+  cases hpos
+  cases hprojs
+  rfl
+
+theorem Env.NestedPath.append {i : Nat} {cut : PathElems} {source target : Path}
+    (h : Env.NestedPath i cut source target ∧ Env.NotAboveCut i cut source) (e : PathElem) :
+    Env.NestedPath i cut (source ++ [e]) (target ++ [e]) ∧
+      Env.NotAboveCut i cut (source ++ [e]) := by
+  obtain ⟨⟨hpos, hin, hout⟩, hna⟩ := h
+  refine ⟨⟨by simpa using hpos, fun hi => ?_, fun hi => ?_⟩, fun ⟨hi, hp, hne⟩ => ?_⟩
+  · simp only [Path.append_pos, Path.append_projs] at hi ⊢
+    cases hin hi with
+    | outside hn he =>
+        refine .outside (fun hc => ?_) (by rw [he])
+        rcases List.prefix_concat_iff.mp hc with hc | hc
+        · exact hna ⟨hi, hc ▸ List.prefix_append _ _, by
+            intro he'
+            have := congrArg List.length hc
+            rw [he', List.length_append] at this
+            simp at this⟩
+        · exact hn hc
+    | inside hs ht => exact .inside (by rw [hs, List.append_assoc]) (by rw [ht]; simp)
+  · simp only [Path.append_pos, Path.append_projs] at hi ⊢
+    rw [hout hi]
+  · simp only [Path.append_pos, Path.append_projs] at hi hp hne
+    exact hna ⟨hi, (List.prefix_append _ _).trans hp, fun he => by
+      rw [he] at hp
+      have := hp.length_le
+      simp only [List.length_append, List.length_singleton] at this
+      omega⟩
+
+/-- A stable head read in the source is never a strict ancestor of a mutable cut. -/
+theorem Env.NotAboveCut.of_stable {Ω : Env} {i : Nat} {P : PathElems}
+    {root current witness : Value} {π : Path}
+    (hl : Ω.lookup i = some root) (hc : MutRead root P current)
+    (hstable : witness.mutableSpineHead = false) (hr : EnvRead Ω π witness) :
+    Env.NotAboveCut i P π := by
+  rintro ⟨hi, hp, hne⟩
+  cases hr with
+  | base hlook hread =>
+      rw [hi, hl] at hlook
+      cases hlook
+      have hh := hc.ancestor_head hread hp hne
+      rw [hstable] at hh
+      cases hh
+
 theorem EnvWrite.nest_stable_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new witness : Value} {π : Path}
     (hl : Ω.lookup i = some root) (hc : MutRead root P current)

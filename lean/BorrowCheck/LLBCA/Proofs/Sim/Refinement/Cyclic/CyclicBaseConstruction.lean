@@ -64,7 +64,7 @@ theorem Write.refine_cyclicBase_repr
       subst_vars
       have he := hread.det (.base rfl rfl)
       rw [← he]
-      exact ⟨rfl, hs, .inl rfl, BC.SharedSubtype.list_refl _⟩
+      exact ⟨rfl, hs, BC.SharedSubtype.list_refl _⟩
   | derefBox hv hp hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) rfl

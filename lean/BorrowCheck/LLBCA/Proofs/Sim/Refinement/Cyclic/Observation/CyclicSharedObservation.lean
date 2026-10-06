@@ -99,8 +99,8 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
       SharedSubtypeVT D Δ Γ v (.adt T αs' τs') →
       ∀ hidden : Bool,
-      ∃ tables : List (LoanId → BC.Value),
-        Ω.SnapshotTables tables ∧
+      ∃ tables : List SnapTable,
+        Ω.SnapshotTables D Δ Γ tables ∧
         SharedSubtypeVT D Δ Γ
           (v.cyclicSnapshots tables hidden)
           (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
@@ -255,8 +255,8 @@ theorem PlaceEval.snapshot_shared_constructor
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
-    ∃ tables : List (LoanId → BC.Value),
-      Ω.SnapshotTables tables ∧
+    ∃ tables : List SnapTable,
+      Ω.SnapshotTables D Δ Γ tables ∧
       SharedSubtypeVT D Δ Γ
         (v.cyclicSnapshots tables (Ω.snapshotPathMode pre))
         (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧

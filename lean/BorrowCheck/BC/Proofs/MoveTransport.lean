@@ -424,7 +424,7 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             rw [hmv.2.1] at hb
             have hd := LftDead.leDead LftDead.empty hb
             exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl hd hf.toSubtype, hmv.2.2⟩
-        | resLoanLeft he hpc hcf hforget hsub =>
+        | resLoanLeft he hpc hcf hcs hce hforget hsub =>
             injection he
             subst_vars
             have hwitness : ∃ ρ, Subtype D Δ Γ Α _ ρ ∧ ρ.isMoveable D Δ :=

@@ -114,10 +114,8 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨c, hborrow₁⟩ := hprep.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
-  have hbounds : w.SnapshotBounds D Δ Γ bases₁ := by
-    cases hwread with
-    | base hlook hread =>
-        exact (hwf₁.snapshot_bounds htable₁ hlook).subread hread
+  have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
+    (hwf₁.allLive_of_envRead hwread)
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
@@ -128,7 +126,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr
   have hentry := htable₂ hborrow₂
   have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre
-      (.cyclicMutLoan vis ℓ Α_c α (bases₂ ℓ) (List.replicate s.length (bases₂ ℓ))) :=
+      (.cyclicMutLoan vis ℓ Α_c α (bases₂ ℓ) (List.replicate s.length (bases₂.lview ℓ))) :=
     hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_

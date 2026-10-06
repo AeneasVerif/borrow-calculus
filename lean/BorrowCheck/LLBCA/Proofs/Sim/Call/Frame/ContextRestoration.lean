@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrozenOrder
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -270,10 +271,13 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze) :
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held
-values and their counted dependency graph unchanged. -/
+values and their counted dependency graph unchanged. The body keeps every
+ordering among the frozen caller lifetimes (`EvalBlock.frozenOrderKept`), so
+cyclic-set completeness transfers back by `CyclicSetComplete.ctxLe`. -/
 theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCtx}
     {held : List Value} {Ω : Env}
     (hΓ : Γ_b.Le Γ.freeze)
+    (hord : FrozenOrderKept Γ.freeze Γ_b)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
@@ -281,13 +285,19 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
-  have hback : ∀ g, BC.LftLive Γ g → BC.LftLive Γ_b g := by
-    intro g hg
-    by_contra hn
-    cases hc.lftDead (BC.LftDead.mem hn) with
-    | mem hnot => exact hnot hg
+  have hinv : ∀ {g : Lifetime} {b : Option Lifetime}, BC.LftLive Γ g →
+      BC.LftLe Γ (some g) b → BC.LftLe Γ_b (some g) b := by
+    intro g b hg hle
+    cases b with
+    | none => exact (BC.LftDead.leDead .empty hle |>.not_live hg).elim
+    | some b =>
+        have hb : BC.LftLive Γ b := by
+          by_contra hn
+          exact (BC.LftDead.leDead (.mem hn) hle).not_live hg
+        exact hord.2 g b (Finset.mem_union_left _ hg) (Finset.mem_union_left _ hb)
+          (lftLe_of_constraints (Γ := Γ) (Γ' := Γ.freeze) (fun _ hc => .assum hc) hg hle)
   exact simInvariant_restore_held hc hd hl hty hvars houter
-    (fun hcomp => hcomp.weaken hc hback) h
+    (fun hcomp => hcomp.ctxLe hc hinv) h
 
 end BorrowCheck.LLBCA.Call
 

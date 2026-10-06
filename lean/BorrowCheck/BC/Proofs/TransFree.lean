@@ -140,12 +140,15 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTF D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       SubtypeTF D Δ Γ ∅ τ'_f τ_f →
       SubtypeTF D Δ Γ Α v₀ v₁
-  /-- Focused activation after shortening the reservation to none. -/
+  /-- Focused activation after shortening the reservation to none. The current
+      is first relaxed (core `Subtype`, at the reservation's filter) to an
+      intermediate `e`, which carries the activation guard. -/
   | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
-      Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p τ_c) →
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
+      Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) →
       SubtypeTF D Δ Γ Α (.mutLoan β τ_f) v₁ →
       SubtypeTF D Δ Γ Α v₀ v₁
   | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -403,10 +406,11 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTFHeight D Δ n Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       SubtypeTFHeight D Δ n Γ ∅ τ'_f τ_f →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
-  | resLoanLeft {n Γ Α v₀ v₁ α β τ_p τ_c τ_f} :
+  | resLoanLeft {n Γ Α v₀ v₁ α β τ_p τ_c τ_f e} :
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
-      Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p τ_c) →
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
+      Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) →
       SubtypeTFHeight D Δ n Γ Α (.mutLoan β τ_f) v₁ →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | resBorrowLeft {n Γ Α v₀ v₁ α β τ_p τ_f} :
@@ -555,12 +559,11 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf
       exact .resBorrow he₀ he₁ hα hβ ihp ihf
   case resLoanLeft =>
-      intros; rename_i he _ hcf hguard _ ih
+      intros; rename_i he _ hcf hs hce hguard _ ih
       subst he
       exact .transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          (.refl rfl) (.refl rfl) (.refl rfl))
-        (.transRule (.resLoanActivate rfl rfl .empty hcf hguard) ih)
+        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hs (.refl rfl))
+        (.transRule (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hguard) ih)
   case resBorrowLeft =>
       intros; rename_i he hd _ ih
       exact .transRule (.resBorrowActivate he rfl hd) ih
@@ -820,8 +823,8 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hα hβ _ hf ihp _ Α'' hΑ''
       exact .resBorrow he₀ he₁ hα hβ (ihp _ hΑ''.filterLe) hf
   case resLoanLeft =>
-      intros; rename_i he hpc hcf hf _ ih Α'' hΑ''
-      exact .resLoanLeft he hpc hcf hf (ih Α'' hΑ'')
+      intros; rename_i he hpc hcf hs hce hf _ ih Α'' hΑ''
+      exact .resLoanLeft he hpc hcf (hs.retarget_alpha hΑ''.filterLe) hce hf (ih Α'' hΑ'')
   case resBorrowLeft =>
       intros; rename_i he hd _ ih Α'' hΑ''
       exact .resBorrowLeft he hd (ih Α'' hΑ'')
@@ -959,8 +962,10 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
         ((ihp _ hΓ).retarget_alpha (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_ctxLe hΓ)))
         (ihf _ hΓ)
   case resLoanLeft =>
-      intros; rename_i he hpc hcf hf _ ih _ hΓ
-      exact .resLoanLeft he hpc hcf (hf.mono hΓ) (ih _ hΓ)
+      intros; rename_i he hpc hcf hs hce hf _ ih _ hΓ
+      exact .resLoanLeft he hpc hcf
+        ((hs.mono hΓ).retarget_alpha (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_ctxLe hΓ)))
+        hce (hf.mono hΓ) (ih _ hΓ)
   case resBorrowLeft =>
       intros; rename_i he hd _ ih _ hΓ
       exact .resBorrowLeft he (hΓ.lftDead hd) (ih _ hΓ)
@@ -1083,8 +1088,8 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf
     exact .resBorrow he₀ he₁ hα hβ ihp ihf
   case resLoanLeft =>
-    intros; rename_i he hpc hcf hf _ ih
-    exact .resLoanLeft he hpc hcf hf ih
+    intros; rename_i he hpc hcf hs hce hf _ ih
+    exact .resLoanLeft he hpc hcf hs hce hf ih
   case resBorrowLeft =>
     intros; rename_i he hd _ ih
     exact .resBorrowLeft he hd ih
@@ -1209,9 +1214,11 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
       (ihp (by omega) hΓ (AlphaRetarget.filterLe_ctxLe hΓ hΑ))
       (ihf (by omega) hΓ AlphaRetarget.empty)
   case resLoanLeft =>
-    intros; rename_i he hpc hcf hf _ ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i he hpc hcf hs hce hf _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .resLoanLeft he hpc hcf (hf.mono hΓ) (ih (by omega) hΓ hΑ)
+    exact .resLoanLeft he hpc hcf
+      ((hs.mono hΓ).retarget_alpha (AlphaRetarget.filterLe_ctxLe hΓ hΑ)) hce
+      (hf.mono hΓ) (ih (by omega) hΓ hΑ)
   case resBorrowLeft =>
     intros; rename_i he hd _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1420,9 +1427,9 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
     exact ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ
       (hp.widen (by omega)) (hf.widen (by omega))⟩
   case resLoanLeft =>
-    intros; rename_i he hpc hcf hf _ ih
+    intros; rename_i he hpc hcf hs hce hf _ ih
     obtain ⟨n, hn⟩ := ih
-    exact ⟨n + 1, .resLoanLeft he hpc hcf hf hn⟩
+    exact ⟨n + 1, .resLoanLeft he hpc hcf hs hce hf hn⟩
   case resBorrowLeft =>
     intros; rename_i he hd _ ih
     obtain ⟨n, hn⟩ := ih
@@ -2416,37 +2423,16 @@ private theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Var
       exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1⟩, ⟨hf rfl, hw.2.2⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
-private theorem SubstHdrTF.guardTransport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hD : D.WellFormed) (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs')
-    (hΓ : Ctx.Le Γ Γ') {p : Variance} {gp gc : Value}
-    (hp : WfDeclTy D false p.reverse T_d gp) (hc : WfDeclTy D false p T_d gc)
-    (hpc : Compat D gp gc) :
-    (.covariant ≤ p →
-      Forgettable D Δ Γ' ∅ false (.mutBorrow none (gp.substDecl T_d αs' τs') (gc.substDecl T_d αs' τs')) →
-      Forgettable D Δ Γ' ∅ false (.mutBorrow none (gp.substDecl T_d αs τs) (gc.substDecl T_d αs τs))) ∧
-    (.contravariant ≤ p →
-      Forgettable D Δ Γ' ∅ false (.mutBorrow none (gp.substDecl T_d αs τs) (gc.substDecl T_d αs τs)) →
-      Forgettable D Δ Γ' ∅ false (.mutBorrow none (gp.substDecl T_d αs' τs') (gc.substDecl T_d αs' τs'))) := by
-  have hpv := (hdr.transport hΓ hp).toSubtypeV
-  have hcv := (hdr.transport hΓ hc).toSubtypeV
-  constructor
-  · intro hpol hf
-    have hw : (Value.mutBorrow none (gp.substDecl T_d αs τs) (gc.substDecl T_d αs τs)).WellFormed D Δ :=
-      Value.WellFormed.mutBorrow_iff.mpr ⟨Compat.substDecl hD hpc hp.arity,
-        hdr.wfInst hp.wf, hdr.wfInst hc.wf⟩
-    exact Forgettable.of_subtype hD hw
-      (.mutBorrow rfl rfl (.refl rfl)
-        (hpv.of_le (Variance.reverse_le_reverse hpol)).out_contra
-          (hcv.of_le hpol).out_cov.of_empty_alpha) hf
-  · intro hpol hf
-    have hw : (Value.mutBorrow none (gp.substDecl T_d αs' τs') (gc.substDecl T_d αs' τs')).WellFormed D Δ :=
-      Value.WellFormed.mutBorrow_iff.mpr ⟨Compat.substDecl hD hpc hp.arity,
-        hdr.wfInst' hp.wf, hdr.wfInst' hc.wf⟩
-    exact Forgettable.of_subtype hD hw
-      (.mutBorrow rfl rfl (.refl rfl)
-        (hpv.of_le (Variance.reverse_le_reverse hpol)).out_cov
-          (hcv.of_le hpol).out_contra.of_empty_alpha) hf
+/-- A reservation guard survives strengthening its promise. -/
+private theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p p' e : Value} (hg : Forgettable D Δ Γ ∅ false (.mutBorrow none p' e))
+    (hp : Subtype D Δ Γ ∅ p' p) :
+    Forgettable D Δ Γ ∅ false (.mutBorrow none p e) := by
+  cases hg with
+  | mutBorrow he hs hf =>
+      cases he
+      exact .mutBorrow rfl (Subtype.trans hs (by simpa [LftCtx.kill] using hp)) hf
+  | _ => rename_i he; cases he
 
 private theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Variance}
     {T_d : TypeDecl} {f : Value} (h : WfVariance D shared p T_d f) :
@@ -2596,8 +2582,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case resLoanLeft =>
-      intro Γ' Α₀ v w α β τp τc τf he hpc₀ hcf₀ hguard hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hguard hs
+      intro Γ' Α₀ v w α β τp τc τf e he hpc₀ hcf₀ hsub hce hguard hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d αs' τs' →
@@ -2616,25 +2602,37 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [Value.substDecl, Option.bind_some] at he ⊢
               injection he
               subst_vars
+              have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_cov
+              have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
+                (Variance.reverse_le_reverse hp)).out_contra
               apply SubtypeTF.resLoanLeft rfl
                 (Compat.substDecl hD hpc hgp.arity) (Compat.substDecl hD hcf hgc.arity)
-              · exact (hdr.guardTransport hD hΓ hgp hgc hpc).1 hp hguard
+                (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
+                  (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
+                ((hcv.toCompat hD (hdr.wfInst hgc.wf)).trans hce)
+              · exact hguard.guardPre hpv
               · simpa only [Value.substDecl, Option.bind_some] using
                   (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, Option.bind_some])
             · intro hp he
               simp only [Value.substDecl, Option.bind_some] at he ⊢
               injection he
               subst_vars
+              have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_contra
+              have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
+                (Variance.reverse_le_reverse hp)).out_cov
               apply SubtypeTF.resLoanLeft rfl
                 (Compat.substDecl hD hpc hgp.arity) (Compat.substDecl hD hcf hgc.arity)
-              · exact (hdr.guardTransport hD hΓ hgp hgc hpc).2 hp hguard
+                (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
+                  (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
+                ((hcv.toCompat hD (hdr.wfInst' hgc.wf)).trans hce)
+              · exact hguard.guardPre hpv
               · simpa only [Value.substDecl, Option.bind_some] using
                   (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, Option.bind_some])
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
-      exact ⟨fun hp he => .resLoanLeft rfl hpc₀ hcf₀ hguard ((ih hΓ hf).1 hp he),
-        fun hp he => .resLoanLeft rfl hpc₀ hcf₀ hguard ((ih hΓ hf).2.1 hp he), hpre⟩
+      exact ⟨fun hp he => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).1 hp he),
+        fun hp he => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).2.1 hp he), hpre⟩
   case resBorrowLeft =>
       intro Γ' Α₀ v w α β τp τf he hd hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resBorrowLeft he hd hs
@@ -4146,9 +4144,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | resLoanLeft he hp hc hf g =>
+      | resLoanLeft he hp hc hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4183,9 +4181,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | resLoanLeft he hp hc hf g =>
+      | resLoanLeft he hp hc hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4220,9 +4218,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | resLoanLeft he hp hc hf g =>
+      | resLoanLeft he hp hc hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4263,9 +4261,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | resLoanLeft he hp hc hf g =>
+      | resLoanLeft he hp hc hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4304,9 +4302,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeTFHeight.cut hD g hright (by simp) focus)
-      | resLoanLeft he hp hc hf g =>
+      | resLoanLeft he hp hc hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hp hc hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4335,7 +4333,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       exact .resLoanRight he hd hpc hcf (SubtypeTFHeight.cut hD h₀ g hw focus)
   | resBorrowRight he g =>
       exact .resBorrowRight he (SubtypeTFHeight.cut hD h₀ g hw focus)
-  | resLoanLeft he hpc₀ hcf₀ hguard h =>
+  | resLoanLeft he hpc₀ hcf₀ hsub hce hguard h =>
       subst he
       cases h₀ with
       | symbolicLeft he g =>
@@ -4348,32 +4346,19 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           injection he
           subst_vars
           have hr := Value.WellFormed.resLoan_iff.mp hw
-          refine .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1) ?_
+          have gc' := gc.erase.toSubtype
+          refine .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1)
+            (Subtype.trans gc' (hsub.retarget_alpha (AlphaRetarget.filterLe_le hα)))
+            ((gc'.toCompat hD hr.2.2.2.1).trans hce) (hguard.guardPre gp.erase.toSubtype)
             (SubtypeTFHeight.cut hD (.mutLoan rfl rfl hβ gf) h
               (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2) focus)
-          /- TODO(sb-change): Subtype-ReservedLoan compares the current types at
-             `filterLe Γ α Α` (α = source reservation), so `gc` may erase a shared loan
-             subsumed in `Α`, which the ∅-indexed guard of ReservedLoan-Left on the
-             source cannot. The cut statement is false here.
-             COUNTER-EXAMPLE: Γ with live α, β, γ, γ', `γ ≤ α`, `γ ≤ γ'`; Α = {γ'}.
-             `RL α u32 (SL γ u32) β u32 ≤ RL ∅ u32 u32 β u32` (Subtype-ReservedLoan;
-             current step `SL γ u32 ≤ u32` by Subtype-SharedLoan-Subsumed, since
-             γ ∈ filterLe Γ α {γ'}), and `RL ∅ u32 u32 β u32 ≤ ML β u32` by TF
-             ReservedLoan-Left (guard `MB ∅ u32 u32` forgettable). The composite
-             `RL α u32 (SL γ u32) β u32 ≤ ML β u32` holds in BC (Subtype-Trans) but
-             has no trans-free derivation: ReservedLoan-Left and MutableLoan-Right
-             both need `SL γ u32 ≤ u32` at `∅` in Γ, and γ is live and unsubsumed.
-             Repair plan: the canonical erasure `erase_F` of the TF-erasure
-             investigation (fold the content step into a ReservedLoan-Left over
-             `erase^Γ_{filterLe Γ α Α} τ_c`). -/
-          sorry
       | resLoanRight he hd hpc hcf g =>
           injection he
           subst_vars
           exact SubtypeTFHeight.cut hD g h hw focus
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4418,9 +4403,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           injection he
           subst_vars
           exact SubtypeTFHeight.cut hD g h hw focus
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4471,9 +4456,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           have hz := Value.WellFormed.resLoan_iff.mp hfinal
           exact .resLoanRight rfl (LftDead.leDead hd hα) hz.1 (hz.1.symm.trans hz.2.1)
             (SubtypeTFHeight.cut hD g (.mutLoan rfl rfl hβ hf) hw focus)
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4521,9 +4506,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           subst_vars
           exact .resBorrowRight rfl
             (SubtypeTFHeight.cut hD g (.mutBorrow rfl rfl hβ hf hp) hw focus)
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4566,9 +4551,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4631,9 +4616,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4689,9 +4674,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4754,9 +4739,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4817,9 +4802,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4881,9 +4866,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -4939,9 +4924,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5008,9 +4993,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5070,9 +5055,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5158,9 +5143,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | resBorrow _ he _ _ _ _ => cases he
           | resLoanRight he _ _ _ _ => cases he
           | resBorrowRight he _ => cases he
-          | resLoanLeft he hpc hcf hf g =>
+          | resLoanLeft he hpc hcf hs hce hf g =>
               subst he
-              exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+              exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
                 (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) true)
           | resBorrowLeft he hd g =>
               subst he
@@ -5240,9 +5225,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5303,9 +5288,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5368,9 +5353,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5464,9 +5449,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow _ he _ _ _ _ => cases he
       | resLoanRight he _ _ _ _ => cases he
       | resBorrowRight he _ => cases he
-      | resLoanLeft he hpc hcf hf g =>
+      | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
-          exact .resLoanLeft rfl hpc hcf hf (SubtypeTFHeight.cut hD g hright
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
             (Value.WellFormed.mutLoan_iff.mpr (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
@@ -5626,7 +5611,7 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       have hguard := Forgettable.of_subtype hD
         (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
         (Subtype.mutBorrow (α := none) rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)) hf
-      exact .resLoanLeft rfl hr.1 hcf hguard (.refl rfl)
+      exact .resLoanLeft rfl hr.1 hcf (.refl rfl) (Compat.refl rfl) hguard (.refl rfl)
   case resBorrowActivate =>
       intros; rename_i he₀ he₁ hd _
       subst he₁

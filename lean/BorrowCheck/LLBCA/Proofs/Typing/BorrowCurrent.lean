@@ -84,10 +84,10 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro γ hγ
       obtain ⟨_, _, δ, hδ, hγδ⟩ := LftSet.mem_filterLe.mp hγ
       exact Or.inr ⟨δ, hδ, hγδ⟩
-  | resLoanLeft hs hpc hcf hf hi ih =>
+  | resLoanLeft hs hpc hcf hcs hce hf hi ih =>
       subst hs
       obtain ⟨hi', hout⟩ := ih hβ hproj ht
-      exact ⟨.resLoanLeft rfl hpc hcf hf hi', hout⟩
+      exact ⟨.resLoanLeft rfl hpc hcf hcs hce hf hi', hout⟩
   | resBorrowLeft hs hd hi ih =>
       subst hs
       obtain ⟨hi', hout⟩ := ih hβ hproj ht

@@ -195,7 +195,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       obtain ⟨current₀, rfl, hcurrent⟩ := hloanRel.invert_back
       obtain ⟨π_b, β_b, f_b, p, ts_b, hborrow, htyped, hfuture⟩ := hsourcePairs.crlToCrb hloan₀
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
-      obtain ⟨p', ts_b', rfl, hbase, hseq, hviews⟩ := hborrowRel.invert
+      obtain ⟨p', ts_b', rfl, hbase, hviews⟩ := hborrowRel.invert
       have hread₀ := hloan₀.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       have hread := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀

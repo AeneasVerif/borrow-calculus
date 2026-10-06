@@ -245,7 +245,7 @@ theorem Value.no_opaque_observation
     be rebuilt from any reflected child observation. -/
 theorem Value.preparationChild_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v child : Value} {e : PathElem} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)

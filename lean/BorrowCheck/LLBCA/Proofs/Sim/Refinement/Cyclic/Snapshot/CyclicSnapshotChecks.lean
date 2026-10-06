@@ -28,19 +28,34 @@ theorem CyclicRepr.sharedBorrowLinked_source
   obtain ⟨oldCurrent, rfl, hs⟩ := hrel.invert_back
   exact hq hold
 
-def Value.SnapshotLives (Γ : BC.LftCtx) (bases : LoanId → BC.Value) (v : Value) : Prop :=
-  ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-    (bases ℓ).AllValidLifetimes Γ
+/-- Lifetime validity of the table entries a snapshot of `v` materializes: the
+    cyclic-loan bases and rollback views, and the reserved-borrow views. -/
+structure Value.SnapshotLives (Γ : BC.LftCtx) (bases : SnapTable) (v : Value) : Prop where
+  cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    (bases ℓ).AllValidLifetimes Γ ∧ (bases.lview ℓ).AllValidLifetimes Γ
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) → (bases.bview ℓ).AllValidLifetimes Γ
+  crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) → (bases.bview ℓ).AllValidLifetimes Γ
 
 theorem Value.SnapshotLives.subread
-    {Γ : BC.LftCtx} {bases : LoanId → BC.Value} {v c : Value} {P : PathElems}
+    {Γ : BC.LftCtx} {bases : SnapTable} {v c : Value} {P : PathElems}
     (h : v.SnapshotLives Γ bases) (hr : Read v P c) :
-    c.SnapshotLives Γ bases := by
-  intro Q vis ℓ Α_c α τ_f τs hc
-  exact h _ _ _ _ _ _ _ (hr.append hc)
+    c.SnapshotLives Γ bases where
+  cml _ _ _ _ _ _ _ hc := h.cml _ _ _ _ _ _ _ (hr.append hc)
+  rb hc := h.rb (hr.append hc)
+  crb hc := h.crb (hr.append hc)
+
+private theorem replicate_allValid {Γ : BC.LftCtx} {σ : BC.Value} {n : Nat}
+    (h : σ.AllValidLifetimes Γ) : ∀ τ ∈ List.replicate n σ, τ.AllValidLifetimes Γ := by
+  intro τ hτ
+  obtain ⟨_, rfl⟩ := List.mem_replicate.mp hτ
+  exact h
 
 private theorem Values.snapshot_allValid
-    {Γ : BC.LftCtx} {bases : LoanId → BC.Value} {hidden : Bool}
+    {Γ : BC.LftCtx} {bases : SnapTable} {hidden : Bool}
     (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases hidden).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden vs) := by
@@ -53,7 +68,7 @@ private theorem Values.snapshot_allValid
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
 private theorem Values.snapshotImage_allValid
-    {Γ : BC.LftCtx} {bases : LoanId → BC.Value} (vs : List Value)
+    {Γ : BC.LftCtx} {bases : SnapTable} (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases true).toBC.AllValidLifetimes Γ) :
     BC.Values.AllValidLifetimes Γ ((Values.cyclicSnapshot bases true vs).map Value.toBC) := by
   induction vs with
@@ -65,7 +80,7 @@ private theorem Values.snapshotImage_allValid
 /-- Hidden snapshots expose every visited ADT, so their BC images are live
     without an additional weak-WF assumption on malformed folded heads. -/
 theorem Value.cyclicSnapshot_image_allValid
-    {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {Γ : BC.LftCtx} {bases : SnapTable}
     (v : Value) (hal : v.AllValidLifetimes Γ) (hb : v.SnapshotLives Γ bases) :
     (v.cyclicSnapshot bases true).toBC.AllValidLifetimes Γ := by
   rw [Value.cyclicSnapshot.eq_def]
@@ -116,12 +131,10 @@ theorem Value.cyclicSnapshot_image_allValid
       | false => simpa only [Value.toBC] using hf
       | true => simp only [Value.toBC]; exact ⟨hal.2.1, hf⟩
   | cyclicMutLoan vis ℓ Α_c α f ts =>
-      have hb' := hb [] vis ℓ Α_c α f ts (.base rfl rfl)
-      have hf : (latestFuture (bases ℓ) (List.replicate ts.length (bases ℓ))).AllValidLifetimes Γ :=
-        BC.Value.AllValidLifetimes.latestFuture hb'
-        (fun τ hτ => by
-          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-          exact hb')
+      have hb' := hb.cml [] vis ℓ Α_c α f ts (.base rfl rfl)
+      have hf : (latestFuture (bases ℓ)
+          (List.replicate ts.length (bases.lview ℓ))).AllValidLifetimes Γ :=
+        BC.Value.AllValidLifetimes.latestFuture hb'.1 (replicate_allValid hb'.2)
       cases vis with
       | false => simpa only [Value.toBC] using hf
       | true => simp only [Value.toBC]; exact ⟨hal.1, hf⟩
@@ -145,13 +158,15 @@ theorem Value.cyclicSnapshot_image_allValid
             (hb.subread (.resLoan rfl rfl (.base rfl rfl))), hfuture⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨ha₀, ha, hb₀, hβ, hp, hf, hs⟩ := hal
+      have hl := BC.Value.AllValidLifetimes.latestFuture hp
+        (replicate_allValid (n := ts.length) (hb.rb (.base rfl rfl)))
       cases res_b with
       | false =>
-          simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-          exact ⟨hβ, hf, hp⟩
+          simp only [Value.toBC, ↓reduceIte]
+          exact ⟨hβ, hf, hl⟩
       | true =>
-          simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-          exact ⟨ha, hβ, hp, hf⟩
+          simp only [Value.toBC, ↓reduceIte]
+          exact ⟨ha, hβ, hl, hf⟩
   | activatedResLoan α p c β f child =>
       have hc := child.cyclicSnapshot_image_allValid hal.2.2.1
         (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl)))
@@ -178,9 +193,10 @@ theorem Value.cyclicSnapshot_image_allValid
       cases vis with
       | false => simpa only [Value.toBC] using hf
       | true => simp only [Value.toBC]; exact ⟨hal.2.1, hf⟩
-  | cyclicResBorrow =>
-      simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-      exact ⟨hal.2.1, hal.2.2.2.1, hal.2.2.2.2.1⟩
+  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+      simp only [Value.toBC, ↓reduceIte]
+      exact ⟨hal.2.1, hal.2.2.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1
+        (replicate_allValid (n := ts.length) (hb.crb (.base rfl rfl)))⟩
   | deadMutBorrow α p c child =>
       cases child with
       | none => simp only [Value.cyclicSnapshotOpt, Value.toBC]; exact ⟨hal.1, hal.2.1, hal.2.2⟩
@@ -216,7 +232,7 @@ decreasing_by
     simp_wf <;> omega
 
 theorem Value.cyclicSnapshot_allValid
-    {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {Γ : BC.LftCtx} {bases : SnapTable}
     (v : Value) (hidden : Bool)
     (hal : v.AllValidLifetimes Γ) (hb : v.SnapshotLives Γ bases) :
     (v.cyclicSnapshot bases hidden).AllValidLifetimes Γ := by
@@ -233,19 +249,14 @@ theorem Value.cyclicSnapshot_allValid
       cases hidden with
       | false => exact hal
       | true =>
-          refine ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-            hal.2.2.2.2.1, hal.2.2.2.2.2.1, ?_⟩
-          intro τ hτ
-          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-          exact hal.2.2.2.2.1
+          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
+            hal.2.2.2.2.1, hal.2.2.2.2.2.1, replicate_allValid (hb.rb (.base rfl rfl))⟩
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       cases hidden with
       | false => exact hal
       | true =>
-          refine ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, ?_⟩
-          intro τ hτ
-          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-          exact hal.2.2.2.2.1
+          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+            replicate_allValid (hb.crb (.base rfl rfl))⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       refine ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid hidden hal.2.2.1 hbc,
@@ -303,11 +314,8 @@ theorem Value.cyclicSnapshot_allValid
       | false => exact hal
       | true => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.1⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      have hbase := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
-      refine ⟨hal.1, hal.2.1, hbase, ?_⟩
-      intro σ hs
-      obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hs
-      exact hbase
+      have hbase := hb.cml [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
+      exact ⟨hal.1, hal.2.1, hbase.1, replicate_allValid hbase.2⟩
   | deadMutBorrow α τ_p τ_c c =>
       dsimp only
       rw [Value.cyclicSnapshotOpt.eq_def]
@@ -362,23 +370,48 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
-/-- Same-binding partners make the pass preserve lifetime validity in ANY
-    source lifetime set, including the frozen-only context of outer frames. -/
+/-- Same-binding partners and the source bounds make the pass preserve lifetime
+    validity in ANY source lifetime set, including the frozen-only context of
+    outer frames: the rollback views are erasures, which keep validity. -/
 theorem Value.snapshot_lives_of_partners
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {bases : LoanId → BC.Value} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
+    {bases : SnapTable} {v : Value}
     (hw : v.WeakWellFormed D Δ)
     (hal : v.AllValidLifetimes Γ')
+    (hb : v.SnapshotBounds D Δ Γ Α bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
-    v.SnapshotLives Γ' bases := by
-  intro P vis ℓ Α_c α τ_f τs hr
-  obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr
-  rw [heq]
-  exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2.2 rfl
+    v.SnapshotLives Γ' bases where
+  cml P vis ℓ Α_c α τ_f τs hr := by
+    obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr
+    have hbase : (bases ℓ).AllValidLifetimes Γ' := by
+      rw [heq]
+      exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2.2 rfl
+    exact ⟨hbase, (hb.cmlView hr).1.allValidLifetimes Γ' hbase⟩
+  rb hr := (hb.rb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.1
+  crb hr := (hb.crb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.1
+
+/-- Only a reserved borrow erases to a reserved borrow. -/
+private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {p : BC.Value} {ts : List BC.Value} {β₀ : Lifetime}
+    {β : Option Lifetime} {f : BC.Value}
+    (h : v.eraseHiddenLoanLifetimes = .resBorrow res ℓ α₀ α p ts β₀ β f) :
+    v = .resBorrow res ℓ α₀ α p ts β₀ β f := by
+  match v, h with
+  | .resBorrow .., h => exact h
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
+  | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h
+  | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .cyclicResBorrow .., h
+  | .activatedResBorrow .., h | .resLoan .., h | .activatedResLoan .., h
+  | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
+  | .deadMutBorrow _ _ _ none, h | .deadMutBorrow _ _ _ (some _), h
+  | .deadShrBorrow _ _ none, h | .deadShrBorrow _ _ (some _), h | .bot none _, h
+  | .bot (some _) _, h =>
+      simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 
 mutual
 /-- The snapshot pass commutes with erasing hidden-loan lifetimes. -/
-private theorem Value.cyclicSnapshot_eraseHidden (bases : LoanId → BC.Value)
+private theorem Value.cyclicSnapshot_eraseHidden (bases : SnapTable)
     (v : Value) (hidden : Bool) :
     (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes =
       v.eraseHiddenLoanLifetimes.cyclicSnapshot bases hidden := by
@@ -411,7 +444,7 @@ private theorem Value.cyclicSnapshot_eraseHidden (bases : LoanId → BC.Value)
       simp only [Value.cyclicSnapshot, Value.eraseHiddenLoanLifetimes]
 termination_by sizeOf v
 
-private theorem Values.cyclicSnapshot_eraseHidden (bases : LoanId → BC.Value)
+private theorem Values.cyclicSnapshot_eraseHidden (bases : SnapTable)
     (vs : List Value) (hidden : Bool) :
     Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden vs) =
       Values.cyclicSnapshot bases hidden (Values.eraseHiddenLoanLifetimes vs) := by
@@ -429,43 +462,58 @@ end
     (`eraseHiddenLoanLifetimes`) survives the snapshot pass, which commutes with
     the erasure. -/
 theorem Value.cyclicSnapshot_erasedValid
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
     {v : Value} (hidden : Bool)
     (hw : v.WeakWellFormed D Δ) (hf : v.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+    (hbd : v.SnapshotBounds D Δ Γ Α bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
     (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
-  have hb : v.eraseHiddenLoanLifetimes.SnapshotLives Ξ bases := by
-    intro P vis ℓ Α_c α τ_f τs hr
-    obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
-    have hrv := Value.eq_cyclicMutLoan_of_eraseHidden hreq.symm
-    subst hrv
-    obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr'
-    rw [heq, ← Value.toBC_eraseHidden c]
-    have hcE := Read.eraseHidden hc
-    exact toBC_allLive (hw.read hc).2.2.1.eraseHidden
-      (Value.AllValidLifetimes.read hf hcE).2.2.2.2 rfl
+  have hb : v.eraseHiddenLoanLifetimes.SnapshotLives Ξ bases :=
+    { cml := fun P vis ℓ Α_c α τ_f τs hr => by
+        obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
+        have hrv := Value.eq_cyclicMutLoan_of_eraseHidden hreq.symm
+        subst hrv
+        obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr'
+        have hbase : (bases ℓ).AllValidLifetimes Ξ := by
+          rw [heq, ← Value.toBC_eraseHidden c]
+          have hcE := Read.eraseHidden hc
+          exact toBC_allLive (hw.read hc).2.2.1.eraseHidden
+            (Value.AllValidLifetimes.read hf hcE).2.2.2.2 rfl
+        exact ⟨hbase, (hbd.cmlView hr').1.allValidLifetimes Ξ hbase⟩
+      rb := fun hr => by
+        obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
+        have hrv := Value.eq_resBorrow_of_eraseHidden hreq.symm
+        subst hrv
+        exact (hbd.rb hr').1.allValidLifetimes Ξ (Value.AllValidLifetimes.read hf hr).2.2.2.2.1
+      crb := fun hr => by
+        obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
+        have hrv := Value.eq_cyclicResBorrow_of_eraseHidden hreq.symm
+        subst hrv
+        exact (hbd.crb hr').1.allValidLifetimes Ξ
+          (Value.AllValidLifetimes.read hf hr).2.2.2.2.1 }
   rw [Value.cyclicSnapshot_eraseHidden]
   exact v.eraseHiddenLoanLifetimes.cyclicSnapshot_allValid hidden hf hb
 
 /-- Outer-frame form of `Value.cyclicSnapshot_erasedValid`: hidden shared loans
     are exempt from the frozen check (`Value.FrozenLifetimes`). -/
 theorem Value.cyclicSnapshot_frozenLifetimes
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
     {v : Value} (hidden : Bool)
     (hw : v.WeakWellFormed D Δ) (hf : Value.FrozenLifetimes Γ v)
+    (hbd : v.SnapshotBounds D Δ Γ' Α bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
     Value.FrozenLifetimes Γ (v.cyclicSnapshot bases hidden) :=
-  Value.cyclicSnapshot_erasedValid hidden hw hf hp
+  Value.cyclicSnapshot_erasedValid hidden hw hf hbd hp
 
 /-- Local source bounds and same-binding partners produce a checked pass
     together with its complete invariant, using ordinary base lowering. -/
 theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
+    {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
-    (hb : v.SnapshotBounds D Δ Γ bases)
+    (hb : v.SnapshotBounds D Δ Γ ∅ bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
@@ -484,7 +532,8 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hal := hΩ.allLive_of_envRead hroot
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases hidden) := by
     refine ⟨b, v, hget, hw,
-      v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hal hp),
+      v.cyclicSnapshot_allValid hidden hal
+        (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hal hb hp),
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
@@ -495,7 +544,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
         rw [Env.outFrames_bindings]
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-      exact Value.cyclicSnapshot_frozenLifetimes hidden (hv.weak hΩ.declsWf) hf hp
+      exact Value.cyclicSnapshot_frozenLifetimes hidden (hv.weak hΩ.declsWf) hf hb hp
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
   have hpairs' := v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hpairs hw
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases hidden)
@@ -507,9 +556,9 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
     This form permits a fixed source table while other bindings are prepared. -/
 theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
+    {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
-    (hb : v.SnapshotBounds D Δ Γ bases)
+    (hb : v.SnapshotBounds D Δ Γ ∅ bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
@@ -520,11 +569,9 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
     and retained contracts are derived, with checks against this exact source. -/
 theorem Env.SimInvariant.cyclicSnapshot_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
+    {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC)
+    (htable : Ω.SnapshotTable D Δ Γ bases)
     (hlook : Ω.lookup i = some v) :
     DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by

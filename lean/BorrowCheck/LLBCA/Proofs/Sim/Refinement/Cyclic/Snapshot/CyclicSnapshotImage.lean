@@ -27,7 +27,7 @@ theorem Env.ClosedCycles.cyclesHidden
     h.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   exact hp.2.subset (by simp)
 
-private theorem Values.snapshot_images (bases : LoanId → BC.Value) (vs : List Value)
+private theorem Values.snapshot_images (bases : SnapTable) (vs : List Value)
     (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases false).toBC = vs[i].toBC) :
     (Values.cyclicSnapshot bases false vs).map Value.toBC = vs.map Value.toBC := by
   induction vs with
@@ -40,7 +40,7 @@ private theorem Values.snapshot_images (bases : LoanId → BC.Value) (vs : List 
 /-- The pass is BC-invisible when started outside all retained regions.
     ClosedCycles supplies the physical hiding premise in a source binding. -/
 theorem Value.cyclicSnapshot_toBC
-    (bases : LoanId → BC.Value) (v : Value) (hh : v.CyclesHidden) :
+    (bases : SnapTable) (v : Value) (hh : v.CyclesHidden) :
     (v.cyclicSnapshot bases false).toBC = v.toBC := by
   cases v with
   | ifThenElse s b child τ =>
@@ -124,10 +124,8 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
-    ∃ bases : LoanId → BC.Value,
-      (∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+    ∃ bases : SnapTable,
+      Ω.SnapshotTable D Δ Γ bases ∧
       DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧

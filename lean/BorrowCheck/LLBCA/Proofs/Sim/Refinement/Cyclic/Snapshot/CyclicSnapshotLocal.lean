@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshot
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 
 @[expose] public section
 
@@ -74,18 +75,44 @@ theorem CyclicRepr.forgettable_lower_inside
     (BC.Forgettable.of_subtype (Α := Α_w) hD hw.toBC (h.toBC_subtype hb hv hw)
       (hf.toBC hv).change_alpha_inside).change_alpha_inside
 
+/-- The rollback views of the reserved borrows read in `v` are strongly frozen
+    whenever the promise they roll back is. -/
+def SnapTable.ViewsFrozen (Γ : BC.LftCtx) (bases : SnapTable) (v : Value) : Prop :=
+  (∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) →
+    BCValueAllFrozenDeep Γ p → BCValueAllFrozenDeep Γ (bases.bview ℓ)) ∧
+  (∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+    BCValueAllFrozenDeep Γ p → BCValueAllFrozenDeep Γ (bases.bview ℓ))
+
+theorem SnapTable.ViewsFrozen.subread {Γ : BC.LftCtx} {bases : SnapTable}
+    {v c : Value} {P : PathElems} (h : SnapTable.ViewsFrozen Γ bases v)
+    (hr : Read v P c) : SnapTable.ViewsFrozen Γ bases c :=
+  ⟨fun hc => h.1 (hr.append hc), fun hc => h.2 (hr.append hc)⟩
+
+theorem Value.SnapshotBounds.viewsFrozen
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
+    {bases : SnapTable} {v : Value} (hD : D.WellFormed)
+    (hb : v.SnapshotBounds D Δ Γ Α bases) : SnapTable.ViewsFrozen Γ' bases v :=
+  ⟨fun hr => BCValueAllFrozenDeep.snapErasure hD (hb.rb hr).1,
+    fun hr => BCValueAllFrozenDeep.snapErasure hD (hb.crb hr).1⟩
+
 mutual
 theorem Value.cyclicSnapshot_frozen
-    {Γ : BC.LftCtx} (bases : LoanId → BC.Value) (hidden : Bool)
-    (v : Value) (hf : v.Frozen Γ) :
+    {Γ : BC.LftCtx} (bases : SnapTable) (hidden : Bool)
+    (v : Value) (hb : SnapTable.ViewsFrozen Γ bases v) (hf : v.Frozen Γ) :
     (v.cyclicSnapshot bases hidden).Frozen Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
   | ifThenElse s b c τ =>
-      exact ⟨c.cyclicSnapshot_frozen bases hidden hf.1, hf.2⟩
+      exact ⟨c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (.ifThenElse rfl rfl (.base rfl rfl))) hf.1, hf.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
-        c.cyclicSnapshot_frozen bases hidden hf.2.2.2.2.1, hf.2.2.2.2.2⟩
+        c.cyclicSnapshot_frozen bases hidden
+          (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))) hf.2.2.2.2.1, hf.2.2.2.2.2⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hf
@@ -94,7 +121,7 @@ theorem Value.cyclicSnapshot_frozen
             hf.2.2.2.2.1, hf.2.2.2.2.2.1, ?_⟩
           intro τ hτ
           obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-          exact hf.2.2.2.2.1
+          exact hb.1 (.base rfl rfl) hf.2.2.2.2.1
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       cases hidden with
       | false => exact hf
@@ -102,15 +129,17 @@ theorem Value.cyclicSnapshot_frozen
           refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ?_⟩
           intro τ hτ
           obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-          exact hf.2.2.2.1
+          exact hb.2 (.base rfl rfl) hf.2.2.2.1
   | activatedResLoan α p c β f l =>
-      have hchild := l.cyclicSnapshot_frozen bases hidden hf.2.2.1
+      have hchild := l.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))) hf.2.2.1
       refine ⟨hf.1, hf.2.1, hchild, hf.2.2.2.1, hf.2.2.2.2.1, ?_⟩
       split
       · exact hchild.toBCDeep
       · exact hf.2.2.2.2.2
   | activatedResBorrow α p β f l =>
-      have hchild := l.cyclicSnapshot_frozen bases hidden hf.2.2.1
+      have hchild := l.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))) hf.2.2.1
       refine ⟨hf.1, hf.2.1, hchild, ?_, hf.2.2.2.2⟩
       split
       · cases he : (l.cyclicSnapshot bases hidden).toBC.borrowCurrent with
@@ -119,19 +148,35 @@ theorem Value.cyclicSnapshot_frozen
             simpa only [he, Option.getD_some] using BC.Value.borrowCurrent_frozen hchild.toBCDeep he
       · exact hf.2.2.2.1
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
-      exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases true hf.2.2.1, hf.2.2.2⟩
+      exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases true
+        (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))) hf.2.2.1, hf.2.2.2⟩
   | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hf
-  | var name c | box c => exact c.cyclicSnapshot_frozen bases hidden hf
-  | tuple cs => exact Values.cyclicSnapshot_frozen bases hidden cs hf
+  | var name c =>
+      exact c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.var rfl rfl (.base rfl rfl))) hf
+  | box c =>
+      exact c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.derefBox rfl rfl (.base rfl rfl))) hf
+  | tuple cs =>
+      refine Values.cyclicSnapshot_frozen bases hidden cs ?_ hf
+      intro c hc
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
+      exact hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
   | mutBorrow ℓ α₀ α τ c =>
-      exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases hidden hf.2.2.2⟩
+      exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))) hf.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
-      exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases true hf.2.2.2⟩
+      exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases true
+        (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))) hf.2.2.2⟩
   | virtualMutLoan α₀ α c τ_f τs =>
-      exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases hidden hf.2.2.1,
-        hf.2.2.2⟩
-  | fakeMutLoan α c | shrLoan vis ℓ α c =>
-      exact ⟨hf.1, c.cyclicSnapshot_frozen bases hidden hf.2⟩
+      exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))) hf.2.2.1, hf.2.2.2⟩
+  | fakeMutLoan α c =>
+      exact ⟨hf.1, c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.fakeMutLoan rfl rfl (.base rfl rfl))) hf.2⟩
+  | shrLoan vis ℓ α c =>
+      exact ⟨hf.1, c.cyclicSnapshot_frozen bases hidden
+        (hb.subread (Read.shrLoan rfl rfl (.base rfl rfl))) hf.2⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hf
@@ -143,21 +188,30 @@ theorem Value.cyclicSnapshot_frozen
       cases c with
       | none => exact hf
       | some c =>
-          exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases hidden hf.2.2.2⟩
+          exact ⟨hf.1, hf.2.1, hf.2.2.1, c.cyclicSnapshot_frozen bases hidden
+            (hb.subread (Read.deadMutBorrow rfl rfl (.base rfl rfl))) hf.2.2.2⟩
   | deadShrBorrow α τ c =>
       dsimp only
       rw [Value.cyclicSnapshotOpt.eq_def]
       cases c with
       | none => exact hf
-      | some c => exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases hidden hf.2.2⟩
+      | some c =>
+          exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases hidden
+            (hb.subread (Read.deadShrBorrow rfl rfl (.base rfl rfl))) hf.2.2⟩
   | bot c τ =>
       dsimp only
       rw [Value.cyclicSnapshotOpt.eq_def]
       cases c with
       | none => trivial
-      | some c => exact c.cyclicSnapshot_frozen bases hidden hf
+      | some c =>
+          exact c.cyclicSnapshot_frozen bases hidden
+            (hb.subread (Read.bot rfl rfl (.base rfl rfl))) hf
   | adt T n cons αs τs cs =>
-      refine ⟨Values.cyclicSnapshot_frozen bases hidden cs hf.1, ?_⟩
+      have hcs : ∀ c ∈ cs, SnapTable.ViewsFrozen Γ bases c := by
+        intro c hc
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
+        exact hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+      refine ⟨Values.cyclicSnapshot_frozen bases hidden cs hcs hf.1, ?_⟩
       intro hfalse
       obtain ⟨hcons, hhidden⟩ := Bool.or_eq_false_iff.mp hfalse
       simp only [hhidden, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
@@ -165,8 +219,9 @@ theorem Value.cyclicSnapshot_frozen
 termination_by sizeOf v
 
 theorem Values.cyclicSnapshot_frozen
-    {Γ : BC.LftCtx} (bases : LoanId → BC.Value) (hidden : Bool)
-    (vs : List Value) (hf : Values.Frozen Γ vs) :
+    {Γ : BC.LftCtx} (bases : SnapTable) (hidden : Bool)
+    (vs : List Value) (hb : ∀ v ∈ vs, SnapTable.ViewsFrozen Γ bases v)
+    (hf : Values.Frozen Γ vs) :
     Values.Frozen Γ (Values.cyclicSnapshot bases hidden vs) := by
   cases vs with
   | nil =>
@@ -174,8 +229,9 @@ theorem Values.cyclicSnapshot_frozen
       trivial
   | cons v vs =>
       rw [Values.cyclicSnapshot]
-      exact ⟨v.cyclicSnapshot_frozen bases hidden hf.1,
-        Values.cyclicSnapshot_frozen bases hidden vs hf.2⟩
+      exact ⟨v.cyclicSnapshot_frozen bases hidden (hb v (by simp)) hf.1,
+        Values.cyclicSnapshot_frozen bases hidden vs
+          (fun c hc => hb c (by simp [hc])) hf.2⟩
 termination_by sizeOf vs
 end
 
@@ -184,10 +240,10 @@ end
 theorem Value.cyclicSnapshot_frozen_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α_f : BC.LftSet} {allow inside : Bool} {v : Value}
-    {bases : LoanId → BC.Value} (hidden : Bool)
+    {bases : SnapTable} (hidden : Bool)
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
     (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
-    (hb : v.SnapshotBounds D Δ Γ bases) (hfr : v.Frozen Γ)
+    (hb : v.SnapshotBounds D Δ Γ Α bases) (hfr : v.Frozen Γ)
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
   cases hf with
@@ -203,25 +259,10 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       rename_i c res vis ℓ α₀ β₀ α β p f ts
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hrel := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
-      have hdec := hrel.toBC_subtype
-        (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.2.1 hw.2.2.2.1
       have hsnap :
-          BC.Subtype D Δ.toBC (Γ.kill α) ∅ (c.cyclicSnapshot bases hidden).toBC p := by
-        /- TODO(sb-change): rule change A puts the reserved loan's current value at
-           `filterLe Γ (some α₀) Α`, so `CyclicRepr.toBC_subtype` gives the snapshot
-           decrease `hdec` only at that index, while Forgettable-ReservedLoan needs the
-           snapshot image below `p` at `∅` (in `Γ.kill α`); killing α does not kill α₀.
-           COUNTER-EXAMPLE: Γ with frozen (hence live) α, α₀, α₁, b, δ, γ; `α ≤ α₀`,
-           `δ ≤ α₀`, `δ ≤ γ`, `δ ≤ b`, `α₁ ≤ b`, and none of α₁, b, δ is `≤ α` (so all stay
-           live in `Γ.kill α`); Α = {γ}. Content c = `RB true ℓ' α₁ α₁ (SL δ u32) [u32] b
-           (some b) u32` (R1: its sequence step `SL δ u32 ≤ u32` is subsumed by
-           δ ∈ filterLe Γ b (filterLe Γ α₀ {γ}), so c is well formed at the reserved-loan
-           index), and `p = RB α₁ u32 b u32 = c.toBC`. The snapshot (`hidden = true`)
-           replaces the sequence by `[SL δ u32]`, so its image is `RB α₁ (SL δ u32) b u32`,
-           and `RB α₁ (SL δ u32) b u32 ≤ p` (α₁ live, so only Subtype-ReservedBorrow
-           applies) needs `SL δ u32 ≤ u32` at `filterLe _ b ∅ = ∅`, where the live δ is
-           neither subsumed nor dead. Needs the snapshot refactor (tracked index). -/
-        sorry
+          BC.Subtype D Δ.toBC (Γ.kill α) ∅ (c.cyclicSnapshot bases hidden).toBC p :=
+        ((hrel.toBC_subtype_empty (c.cyclicSnapshot_ordinaryBases hidden hbc)
+          hv.2.2.2.1 hw.2.2.2.1).mono (BC.Ctx.Le.kill_self Γ α)).trans hs
       exact .resLoan rfl hsnap
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
             hbc hfr.2.2.2.2.1 hf) hfuture
@@ -234,42 +275,23 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       | true =>
           rw [Value.cyclicSnapshot] at hw ⊢
           refine .resBorrow rfl ?_
+          simp only [↓reduceIte] at hw ⊢
           have hsub : BC.Subtype D Δ.toBC Γ Α_f
-              (.mutBorrow β f p) (.mutBorrow β f (latestFuture p ts)) :=
+              (.mutBorrow β f (latestFuture p (List.replicate ts.length (bases.bview ℓ))))
+              (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              /- TODO(sb-change): the hidden RB's snapshot `MB β f p` must be forgettable
-                 wherever `MB β f (latestFuture p ts)` is; Subtype-MutableBorrow needs
-                 `p ≤ latestFuture p ts` at `filterLe Γ β Α_f`, but `Value.WellFormed`
-                 (R1) only gives the sequence at `filterLe Γ (some b₀) Α` (b₀ the borrow
-                 lifetime bound, `β ≤ b₀`, Α the typing index): the *larger* filter, and
-                 Α_f is unrelated to Α. R1 does not help: Forgettable goes through
-                 `MB β`, which filters by the current β.
-                 COUNTER-EXAMPLE: frozen `a₀, α, b₀, β, γ, δ` with `a₀ ≤ α`, `a₀ ≤ b₀`,
-                 `β ≤ b₀`, `δ ≤ b₀`, `δ ≤ γ`, `δ ≰ β`; Α = {γ}, Α_f = ∅,
-                 v = `RB true ℓ a₀ α (SL δ u32) [u32] b₀ (some β) u32` (hidden): the step
-                 `SL δ u32 ≤ u32` holds at `filterLe Γ b₀ {γ} ∋ δ`, `MB β u32 u32` is
-                 forgettable, but the snapshot `MB β u32 (SL δ u32)` needs `SL δ u32 ≤ u32`
-                 in `Γ.kill β` at `∅`, false since δ is not killed.
-                 CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
-                 `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
-                 `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
-                 loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
-                 carrying the index in `CyclicRepr` does not help either (the failing step is the
-                 BC replay of the exposed field typing at the BC filter). Plausibly reachable.
-                 ROUND 9: this obstruction is about BC *type* sequences (the CRB/RB
-                 view sequence `p ≤ latestFuture p ts` and its replicated suffix, checked at
-                 the smaller β-filter), not about a shared-loan value: there is no loan for the
-                 snapshot to hide, so neither hiding nor the EqModComp / Subtype-Cyclic* rule
-                 changes would close it; it belongs with the reservation-vs-borrow-lifetime /
-                 filter-index gap. -/
-              sorry
-          have hwbc : (BC.Value.mutBorrow β f p).WellFormed D Δ.toBC := by
+              (latestFuture_replicate_le (.refl rfl) (hb.rb (.base rfl rfl)).2).of_empty_alpha
+          have hwbc : (BC.Value.mutBorrow β f
+              (latestFuture p (List.replicate ts.length (bases.bview ℓ)))).WellFormed
+                D Δ.toBC := by
             simp only [BC.Value.WellFormed]
-            have hc := hw.2.2.2.2.2.1
-            simp only [↓reduceIte, latestFuture_repeat_eq] at hc
-            exact ⟨hc.symm, hw.2.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.1⟩
-          simpa only [↓reduceIte, latestFuture_repeat_eq] using
-            BC.Forgettable.of_subtype hD hwbc hsub hf
+            refine ⟨hw.2.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.1, ?_⟩
+            rcases List.mem_cons.mp (latestFuture_mem p
+              (List.replicate ts.length (bases.bview ℓ))) with he | hm
+            · rw [he]
+              exact hw.2.2.2.2.2.2.1
+            · exact hw.2.2.2.2.2.2.2.2 _ hm
+          exact BC.Forgettable.of_subtype hD hwbc hsub hf
   | cyclicResLoan he hf =>
       subst v
       exact .cyclicResLoan (by rw [Value.cyclicSnapshot]) hf
@@ -282,36 +304,17 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       | true =>
           rw [Value.cyclicSnapshot] at hw ⊢
           refine .cyclicResBorrow rfl ?_
+          simp only [↓reduceIte] at hw ⊢
           have hsub : BC.Subtype D Δ.toBC Γ Α_f
-              (.mutBorrow β f p) (.mutBorrow β f (latestFuture p ts)) :=
+              (.mutBorrow β f (latestFuture p (List.replicate ts.length (bases.bview ℓ))))
+              (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              /- TODO(sb-change): as for the hidden RB above: Subtype-MutableBorrow needs
-                 `p ≤ latestFuture p ts` at `filterLe Γ β Α_f`, while `Value.WellFormed`
-                 (rule change 6) only gives the CRB sequence at `filterLe Γ (some β₀) Α`;
-                 `β ≤ β₀` makes `filterLe Γ β _` the *smaller* filter and Α_f is unrelated
-                 to Α.
-                 COUNTER-EXAMPLE: frozen `β₀, β, γ, δ` with `β ≤ β₀`, `δ ≤ β₀`, `δ ≤ γ`,
-                 `δ ≰ β`; Α = {γ}, Α_f = ∅, v = `CRB ℓ β₀ (some β) u32 (SL δ u32) [u32]`
-                 (hidden): the step holds at `{δ}`, `MB β u32 u32` is forgettable, but the
-                 snapshot `MB β u32 (SL δ u32)` needs `SL δ u32 ≤ u32` in `Γ.kill β` at
-                 `∅`, false since δ is not killed.
-                 CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
-                 `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
-                 `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
-                 loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
-                 carrying the index in `CyclicRepr` does not help either (the failing step is the
-                 BC replay of the exposed field typing at the BC filter). Plausibly reachable.
-                 ROUND 9: this obstruction is about BC *type* sequences (the CRB/RB
-                 view sequence `p ≤ latestFuture p ts` and its replicated suffix, checked at
-                 the smaller β-filter), not about a shared-loan value: there is no loan for the
-                 snapshot to hide, so neither hiding nor the EqModComp / Subtype-Cyclic* rule
-                 changes would close it; it belongs with the reservation-vs-borrow-lifetime /
-                 filter-index gap. -/
-              sorry
-          have hwbc : (BC.Value.mutBorrow β f p).WellFormed D Δ.toBC := by
-            simpa only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq] using hw.toBC
-          simpa only [↓reduceIte, latestFuture_repeat_eq] using
-            BC.Forgettable.of_subtype hD hwbc hsub hf
+              (latestFuture_replicate_le (.refl rfl) (hb.crb (.base rfl rfl)).2).of_empty_alpha
+          have hwbc : (BC.Value.mutBorrow β f
+              (latestFuture p (List.replicate ts.length (bases.bview ℓ)))).WellFormed
+                D Δ.toBC := by
+            simpa only [Value.toBC] using hw.toBC
+          exact BC.Forgettable.of_subtype hD hwbc hsub hf
   | @activatedResLoan Α_f inside v l α β p c f he htype hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -361,46 +364,18 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD (Values.WellFormed.get hv i hi₀)
         (by simpa only [Values.cyclicSnapshot_get bases hidden vs i hi₀] using
           Values.WellFormed.get hw i hi)
-        (hb.subread
-          (Read.fieldTuple rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl)))
+        (hb.subread_at
+          (Read.fieldTuple rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+          (Value.alphaAt_fieldTuple hi₀))
         (Values.Frozen.get hfr i hi₀) (hf i hi₀)
   | @mutBorrow Α_f inside v c ℓ β₀ β τ_p heq hs hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hbc := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
       have hrel := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hw.2.2.1 hbc
-      have hdec := hrel.toBC_subtype
-        (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.1 hw.2.2.1
       exact .mutBorrow rfl
-        /- TODO(sb-change): `CyclicRepr.toBC_subtype` yields the snapshot decrease at the
-           content's index `filterLe Γ (some β₀) Α`, while `Forgettable-MutableBorrow` asks
-           `snapshot ≤ τ_p` at `∅` in `Γ.kill β` (β ≤ β₀, so the filter is not killed); the
-           snapshot's ADT exposure replays field typing stored at the filter. (The analogous
-           reserved-loan case re-opened with rule change A; see above.)
-           COUNTER-EXAMPLE: the borrow `MB ℓ β₀ β T c` with frozen `β, β₀, γ, γ'`,
-           `β ≤ β₀`, `γ ≤ β₀`, `γ ≤ γ'`, `γ ≰ β`, Α = {γ'}, hidden = true, and c the abstract
-           (`cons = false`) value of `struct T { x : u32 }` whose field is
-           `SL true ℓ₂ γ 0u32` (field step `SL γ u32 ≤ u32` subsumed by γ ∈ filter), τ_p = T,
-           `c.toBC = T ≤ T`: the exposed snapshot `T { x : SL γ u32 } ≤ T` at `∅` in
-           `Γ.kill β` needs `SL γ u32 ≤ u32` at `∅` with γ not dead, which is underivable.
-           CONSUMER-LEVEL (round 7): the consumers (`cyclicSnapshot_wellFormed` via
-           `ConstructorReflection` / `CyclicObservation`) snapshot cyclic content with
-           `hidden = true` at `∅`; the recursion reaches nonempty `Α` through a visible shared
-           loan inside that content (`insert α Α`), so restricting to `Α = ∅` does not help;
-           carrying the index in `CyclicRepr` does not help either (the failing step is the
-           BC replay of the exposed field typing at the BC filter). Plausibly reachable.
-           ROUND 8: the owner-approved fix is for LLBCα to *hide* such a shared loan
-           (Subtype-SharedLoan to `vis' = false`, justified by the larger filter; hidden loans
-           are now `Frozen`-exempt), so that the snapshot's BC view matches BC's.
-           ROUND 10: rule change 1 (EqModComp-SharedLoan may change `vis`) removes the ROUND 9
-           obstruction, and hiding fixes the counter-example (a hidden `SL γ` lowers to its content,
-           and `snapshot ≤ original` still holds by Subtype-SharedLoan-Right). What is still missing
-           is proof-level: `Value.cyclicSnapshot` has no `Γ` and no index, so it cannot decide which
-           visible loans are justified (`∃ γ' ∈ Α, γ ≤ γ'`, γ' live) for the hidden-loan clause. It
-           needs an `alphaAt`-style tracked index threaded through the snapshot (~860 uses in 20
-           files), a `vis' ≠ vis` case in `CyclicRepr` and all its lemmas, and a lemma that typing
-           at Α against a loan-free field type justifies every visible loan it eliminates. -/
-        sorry
+        (((hrel.toBC_subtype_empty (c.cyclicSnapshot_ordinaryBases hidden hbc)
+          hv.2.2.1 hw.2.2.1).mono (BC.Ctx.Le.kill_self Γ β)).trans hs)
         (Value.cyclicSnapshot_frozen_forgettable hidden hD
           hv.2.2.1 hw.2.2.1 hbc hfr.2.2.2 hf)
   | deadMutBorrow heq hf =>
@@ -457,8 +432,9 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         exact Value.cyclicSnapshot_frozen_forgettable hidden hD (Values.WellFormed.get hv.2.1 i hi₀)
           (by simpa only [Values.cyclicSnapshot_get bases hidden vs i hi₀] using
             Values.WellFormed.get hw.2.1 i hi)
-          (hb.subread
-            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl)))
+          (hb.subread_at
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+            (Value.alphaAt_fieldAdt hi₀))
           (Values.Frozen.get hfr.1 i hi₀) (hf i hi₀)
   | bot heq =>
       subst v
@@ -472,7 +448,7 @@ decreasing_by
 
 private theorem Values.snapshot_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value} {hidden : Bool}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable} {hidden : Bool}
     (vs : List Value)
     (h : ∀ i (hi : i < vs.length),
       (vs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
@@ -487,11 +463,11 @@ private theorem Values.snapshot_wellFormed
 
 private theorem snapshot_shape_of_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     (v : Value) (hidden : Bool) (hD : D.WellFormed)
     (hv : v.WellFormed D Δ Γ Α allow)
     (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
-    (hb : v.SnapshotBounds D Δ Γ bases) :
+    (hb : v.SnapshotBounds D Δ Γ Α bases) :
     (v.cyclicSnapshot bases hidden).toBC.shape = v.toBC.shape := by
   have mutShape {a : Option Lifetime} {p c c' : BC.Value}
       (h₀ : (BC.Value.mutBorrow a p c).WellFormed D Δ.toBC)
@@ -552,11 +528,15 @@ private theorem snapshot_shape_of_wellFormed
             hw'.trans hv.2.2.toShape.symm
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
-      have hbase' : BC.Subtype D Δ.toBC Γ Α (bases ℓ) τ_f := hbase.of_empty_alpha
-      have he := (hbase'.trans (hv.2.1.mem_subtype (latestFuture_mem τ_f τs))).toCompat hD hwBase
+      have hle := latestFuture_replicate_le hbase (hb.cmlView (.base rfl rfl)).2
+      have hwl : (latestFuture (bases ℓ)
+          (List.replicate τs.length (bases.lview ℓ))).WellFormed D Δ.toBC := by
+        cases vis with
+        | false | true => simpa only [Value.toBC, BC.Value.WellFormed] using hw.toBC
+      have he := hle.toCompat hD hwl
       cases vis with
       | false | true =>
-          simpa only [Value.cyclicSnapshot, Value.toBC, latestFuture_repeat_eq, BC.Value.shape] using he.toShape
+          simpa only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape] using he.toShape
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       cases res with
       | false =>
@@ -593,7 +573,8 @@ private theorem snapshot_shape_of_wellFormed
         rw [Values.cyclicSnapshot_get bases hidden vs i hiv] at hwv
         have he := snapshot_shape_of_wellFormed vs[i] hidden hD
           (Values.WellFormed.get hv i hiv) hwv
-          (hb.subread (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)))
+          (hb.subread_at (.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl))
+            (Value.alphaAt_fieldTuple hiv))
         simp only [List.getElem_map]
         rw [Values.cyclicSnapshot_get bases hidden vs i hiv]
         exact he
@@ -618,14 +599,30 @@ decreasing_by
     | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
       omega
 
+theorem subtypeSequence.replicate_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {τ r : BC.Value} (h : BC.Subtype D Δ.toBC Γ Α τ r) (n : Nat) :
+    subtypeSequence D Δ Γ Α τ (List.replicate n r) := by
+  cases n with
+  | zero => trivial
+  | succ n => exact ⟨h, subtypeSequence.repeat Α r n⟩
+
+theorem latestFuture_replicate_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {τ r : BC.Value} {n : Nat} (hτ : τ.WellFormed D Δ) (hr : r.WellFormed D Δ) :
+    (latestFuture τ (List.replicate n r)).WellFormed D Δ := by
+  rcases List.mem_cons.mp (latestFuture_mem τ (List.replicate n r)) with he | hm
+  · rw [he]
+    exact hτ
+  · rw [(List.mem_replicate.mp hm).2]
+    exact hr
+
 /-- Every local typing check of the snapshot is constructed from source W
     and the source table. The proof covers retained, named, and killed-context
     contracts, rather than assuming local W as a cyclic-step guard. -/
 theorem Value.cyclicSnapshot_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     (v : Value) (hidden : Bool) (hD : D.WellFormed)
-    (hv : v.WellFormed D Δ Γ Α allow) (hb : v.SnapshotBounds D Δ Γ bases) :
+    (hv : v.WellFormed D Δ Γ Α allow) (hb : v.SnapshotBounds D Δ Γ Α bases) :
     (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
@@ -644,46 +641,40 @@ theorem Value.cyclicSnapshot_wellFormed
         hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_, hv.2.2.2.2.2.2.2.2⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
-      refine ⟨hd, ?_,
+      exact ⟨hd, (hr.toBC_subtype_empty ho hv.2.2.2.1 hc).trans ht,
         (hr.forgettable_lower hD ho hv.2.2.2.1 hc
           (hf.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)⟩
-      /- TODO(sb-change): rule change A puts the reserved loan's current value at
-         `filterLe Γ (some α₀) Α`, but the reserved-loan hidden clause types the
-         snapshot at `∅`; `CyclicRepr.hasType_lower` needs the recursion at the typing
-         index. COUNTER-EXAMPLE: Γ with dead α (the clause is for `res = false`) and live
-         α₀, α₁, b, δ, γ; `α ≤ α₀`, `δ ≤ α₀`, `δ ≤ γ`, `δ ≤ b`, `α₁ ≤ b`; Α = {γ}. The
-         reserved loan is `RL false ℓ α₀ (some α) p c vis b₀ β f []` with content
-         c = `RB true ℓ' α₁ α₁ (SL δ u32) [u32] b (some b) u32` (R1: its sequence step
-         `SL δ u32 ≤ u32` is subsumed by δ ∈ filterLe Γ b (filterLe Γ α₀ {γ}), so c is well
-         formed at the reserved-loan index) and `p = RB α₁ u32 b u32 = c.toBC` (the clause's
-         `c ≤ p` at `∅` holds by reflexivity). The snapshot (`hidden = true`) replaces the
-         sequence by `[SL δ u32]`, so its image is `RB α₁ (SL δ u32) b u32`, and
-         `RB α₁ (SL δ u32) b u32 ≤ p` (α₁ live, so only Subtype-ReservedBorrow applies)
-         needs `SL δ u32 ≤ u32` at `filterLe _ b ∅ = ∅`, where the live δ is neither
-         subsumed nor dead. Needs the snapshot refactor (tracked index). -/
-      sorry
   | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hv
       | true =>
-          have hp := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.2.2.1
-          refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1, subtypeSequence.repeat _ p ts.length,
-            ?_, hv.2.2.2.2.2.2.1, hv.2.2.2.2.2.2.2.1, ?_⟩
-          · simpa only [↓reduceIte, latestFuture_repeat_eq] using hp.trans hv.2.2.2.2.2.1
-          · intro τ hτ
-            obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-            exact hv.2.2.2.2.2.2.1
+          have hview := hb.rb (.base rfl rfl)
+          have hwr := hview.1.wellFormed (Δ := Δ.toBC) hD hv.2.2.2.2.2.2.1
+          have hwl := latestFuture_replicate_wellFormed (n := ts.length)
+            hv.2.2.2.2.2.2.1 hwr
+          have hp := (latestFuture_replicate_le (.refl rfl) hview.2).toCompat hD hwl
+          simp only [↓reduceIte]
+          refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1,
+            subtypeSequence.replicate_of hview.1.sound ts.length,
+            hp.trans hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, hv.2.2.2.2.2.2.2.1, ?_⟩
+          intro τ hτ
+          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
+          exact hwr
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       cases hidden with
       | false => exact hv
       | true =>
-          have hp := (hv.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.1
-          refine ⟨hv.1, ?_, subtypeSequence.repeat _ p ts.length,
+          have hview := hb.crb (.base rfl rfl)
+          have hwr := hview.1.wellFormed (Δ := Δ.toBC) hD hv.2.2.2.2.1
+          have hwl := latestFuture_replicate_wellFormed (n := ts.length) hv.2.2.2.2.1 hwr
+          have hp := (latestFuture_replicate_le (.refl rfl) hview.2).toCompat hD hwl
+          simp only [↓reduceIte]
+          refine ⟨hv.1, hv.2.1.trans hp.symm,
+            subtypeSequence.replicate_of hview.1.sound ts.length,
             hv.2.2.2.1, hv.2.2.2.2.1, ?_⟩
-          · simpa only [↓reduceIte, latestFuture_repeat_eq] using hv.2.1.trans hp.symm
-          · intro τ hτ
-            obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-            exact hv.2.2.2.2.1
+          intro τ hτ
+          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
+          exact hwr
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       have hbc := hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       have hc := c.cyclicSnapshot_wellFormed true hD hv.2.2.2.1 hbc
@@ -745,7 +736,7 @@ theorem Value.cyclicSnapshot_wellFormed
       have hr := c.cyclicSnapshot_repr_of_wellFormed hidden hD hc hc' hbc
       have ho := c.cyclicSnapshot_ordinaryBases hidden hbc
       refine ⟨τ, hτ, hc', hr.hasType_lower (.refl _) ho hc hc' ht,
-        c.cyclicSnapshot_frozen bases hidden hf, hwτ, ?_⟩
+        c.cyclicSnapshot_frozen bases hidden (hbc.viewsFrozen hD) hf, hwτ, ?_⟩
       intro hi
       exact Value.cyclicSnapshot_frozen_forgettable hidden hD hc hc' hbc hf (hforget hi)
   | shrBorrow ℓ α₀ τ₀ α τ =>
@@ -754,10 +745,12 @@ theorem Value.cyclicSnapshot_wellFormed
       | true => exact ⟨hv.1, .refl rfl, hv.2.2.1, hv.2.2.1⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have hwBase := (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).1
-      refine ⟨hv.1, subtypeSequence.repeat Α (bases ℓ) τs.length, hwBase, ?_⟩
+      have hview := (hb.cmlView (.base rfl rfl)).1
+      have hwl := hview.wellFormed (Δ := Δ.toBC) hD hwBase
+      refine ⟨hv.1, subtypeSequence.replicate_of hview.sound τs.length, hwBase, ?_⟩
       intro σ hs
       obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hs
-      exact hwBase
+      exact hwl
   | box c =>
       exact c.cyclicSnapshot_wellFormed hidden hD hv
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
@@ -769,14 +762,10 @@ theorem Value.cyclicSnapshot_wellFormed
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       have hbc := hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hc := c.cyclicSnapshot_wellFormed true hD hv.2.2.2.1 hbc
-      have _hr := c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hc hbc
-      /- TODO(proof): the CMB content is now well formed at the stored `Α_c`, so
-         `CyclicRepr.toBC_subtype` yields the snapshot decrease only at `Α_c`, while the
-         content typing `HasType ∅ c τ_c` is at `∅`; BC subtyping only moves to larger
-         indices. Needs `CyclicRepr.toBC_subtype` at an index independent of the
-         well-formedness index (its cyclic-mutable-loan case reads the loan's view
-         sequence at the WF index, which is the missing piece). -/
-      have ht : HasType D Δ Γ ∅ (c.cyclicSnapshot bases true) τ_c := sorry
+      have hr := c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hc hbc
+      have ht : HasType D Δ Γ ∅ (c.cyclicSnapshot bases true) τ_c :=
+        (hr.toBC_subtype_empty (c.cyclicSnapshot_ordinaryBases true hbc)
+          hv.2.2.2.1 hc).trans hv.2.2.1
       exact ⟨hv.1, hv.2.1, ht, hc, hv.2.2.2.2⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       have hbc := hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))
@@ -836,8 +825,9 @@ theorem Value.cyclicSnapshot_wellFormed
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hv i hi)
-        (hb.subread
-          (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+        (hb.subread_at
+          (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+          (Value.alphaAt_fieldTuple hi))
   | adt T n cons αs τs cs =>
       dsimp only
       obtain ⟨hdecl, hcs, hhead⟩ := hv
@@ -846,8 +836,9 @@ theorem Value.cyclicSnapshot_wellFormed
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hcs i hi)
-          (hb.subread
-            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+          (hb.subread_at
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+            (Value.alphaAt_fieldAdt hi))
       obtain ⟨T_d, hT, hshape, hα, hτ, hc, hfields⟩ := hdecl
       have hshape' : (cons || hidden) = true ↔
           (if !cons && hidden then none else αs) = none := by
@@ -889,8 +880,9 @@ theorem Value.cyclicSnapshot_wellFormed
       · intro i hi hi'
         have hi₀ : i < cs.length := by simpa only [Values.cyclicSnapshot_length] using hi
         rw [Values.cyclicSnapshot_get bases hidden cs i hi₀]
-        have hbc := hb.subread
+        have hbc := hb.subread_at
           (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+          (Value.alphaAt_fieldAdt hi₀)
         have hwi := Values.WellFormed.get hcs i hi₀
         have hcomp' := (cs[i].cyclicSnapshot_repr_of_wellFormed hidden hD hwi (hnew i hi₀) hbc).compatType
           hD hwi (hnew i hi₀) (hcomp i hi₀ (by omega))
@@ -902,8 +894,9 @@ theorem Value.cyclicSnapshot_wellFormed
         simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte] at hi' ⊢
         have hi₀ : i < cs.length := by simpa only [Values.cyclicSnapshot_length] using hi
         rw [Values.cyclicSnapshot_get bases false cs i hi₀]
-        have hbc := hb.subread
+        have hbc := hb.subread_at
           (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+          (Value.alphaAt_fieldAdt hi₀)
         have hwi := Values.WellFormed.get hcs i hi₀
         exact (cs[i].cyclicSnapshot_repr_of_wellFormed false hD hwi (hnew i hi₀) hbc).hasType_lower (.refl _)
           (cs[i].cyclicSnapshot_ordinaryBases false hbc) hwi (hnew i hi₀)
@@ -919,9 +912,9 @@ decreasing_by
 theorem Value.cyclicSnapshot_repr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool}
-    {bases : LoanId → BC.Value} (v : Value) (hidden : Bool)
+    {bases : SnapTable} (v : Value) (hidden : Bool)
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
-    (hb : v.SnapshotBounds D Δ Γ bases) :
+    (hb : v.SnapshotBounds D Δ Γ Α bases) :
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) :=
   v.cyclicSnapshot_repr_of_wellFormed hidden hD hv
     (v.cyclicSnapshot_wellFormed hidden hD hv hb) hb
@@ -929,28 +922,25 @@ theorem Value.cyclicSnapshot_repr
 private theorem snapshot_exposure_regression
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    (bases : LoanId → BC.Value) (hD : D.WellFormed)
+    (bases : SnapTable) (hD : D.WellFormed)
     (hv : (Value.adt T n false (some αs) τs []).WellFormed D Δ Γ Α allow) :
     (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
         .adt T n true none τs [] ∧
     Value.WellFormed D Δ Γ Α (.adt T n true none τs []) allow ∧
     CyclicRepr D Δ Γ (.adt T n false (some αs) τs []) (.adt T n true none τs []) := by
-  have hb : (Value.adt T n false (some αs) τs []).SnapshotBounds D Δ Γ bases := by
-    constructor
-    · intro P vis ℓ A α τf ts hr
-      cases P with
-      | nil => have he := hr.det (.base rfl rfl); cases he
-      | cons e P =>
-          obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
-          cases e with
-          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
-    · intro P α β p f c hr
-      cases P with
-      | nil => have he := hr.det (.base rfl rfl); cases he
-      | cons e P =>
-          obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
-          cases e with
-          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  have hread : ∀ {P : PathElems} {x : Value}, Read (Value.adt T n false (some αs) τs []) P x →
+      x = .adt T n false (some αs) τs [] := by
+    intro P x hr
+    cases P with
+    | nil => exact hr.det (.base rfl rfl)
+    | cons e P =>
+        obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  have hb : (Value.adt T n false (some αs) τs []).SnapshotBounds D Δ Γ Α bases :=
+    ⟨fun _ _ _ _ _ _ _ hr => (nomatch (hread hr)), fun hr => (nomatch (hread hr)),
+      fun hr => (nomatch (hread hr)), fun hr => (nomatch (hread hr)),
+      fun hr => (nomatch (hread hr))⟩
   have he : (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
       .adt T n true none τs [] := by
     simp only [Value.cyclicSnapshot, Values.cyclicSnapshot, Bool.false_or,
@@ -959,7 +949,7 @@ private theorem snapshot_exposure_regression
     he ▸ Value.cyclicSnapshot_repr _ true hD hv hb⟩
 
 private theorem snapshot_unchanged_metadata_regression
-    (bases : LoanId → BC.Value) (T : String) (n : Nat)
+    (bases : SnapTable) (T : String) (n : Nat)
     (αs : Option (List (Option Lifetime))) (τs : List BC.Value) :
     (Value.adt T n false αs τs []).cyclicSnapshot bases false =
         .adt T n false αs τs [] ∧

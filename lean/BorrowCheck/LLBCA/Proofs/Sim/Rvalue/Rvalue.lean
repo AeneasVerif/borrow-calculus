@@ -663,17 +663,40 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
         obtain ⟨δ, rfl, -⟩ := hγβ.live_right β rfl hβ
         exact HiddenWrapReach.of_visible hloan hγβ
     | false =>
-        /- TODO(proof): the shared borrow at `π_b'` leads to a *hidden* shared loan
-           `SL false ℓ γ v_l` (e.g. created by an earlier reborrow), so the walk
-           does not start inside a visible shared loan, which is what
-           `Env.WellFormed.cyclicSetComplete` needs at a later cyclic jump. Missing
-           lemma: in a well-formed environment, for every live `g ≤ γ`, a hidden
-           shared loan is reached by a `PlaceEval … (.deref g)` walk from inside
-           some visible shared loan of lifetime `≥ g` (by induction on the
-           well-formedness descent to the hidden loan: its hidden-loan clause gives
-           a live index member above `γ`, which was inserted by a visible shared
-           loan on the descent or, after a cyclic content reset, is justified by
-           `Env.WellFormed.cyclicSetJustified`). No rule or invariant change. -/
+        /- TODO(sb-change): the shared borrow at `π_b'` leads to a *hidden* shared
+           loan `SL false ℓ γ v_l`, so the walk does not start inside a visible
+           shared loan, which is what `Env.WellFormed.cyclicSetComplete` needs at a
+           later cyclic jump. The intended proof follows the well-formedness
+           descent to the hidden loan: its hidden-loan clause gives a live index
+           member `m ≥ γ ≥ β`, inserted by a visible shared loan on the descent
+           (walk extended by the structural steps; the `filterLe α₀` of `MB`/`RL`
+           matches the side conditions of `derefMutBorrowDerefCapa` and
+           `enterReservedLoan`), or by a cyclic content reset. At a `CMB` reset,
+           `cyclicSetJustified` provides the walk to the `CML` and the
+           `cyclicMutLoan` jump closes it. Two steps fail under the current
+           invariants:
+           (1) at a `CRL` reset the content is indexed at the stored `Α_c`, but the
+               only walk into it is the `cyclicResBorrow` jump, which needs
+               `β ≤ β₀`, and `Env.WellFormed` does not bound `Α_c` by `β₀` (this is
+               the pending owner decision on reserved cycles);
+           (2) `Value.alphaAt` passes the index through `.var`, but `PlaceEval` has
+               no `.var` rule, so a hidden loan under a frozen `.var` payload is
+               not reachable by any walk.
+           COUNTER-EXAMPLE for (1), hand-checked against `Value.WellFormed` and the
+           cyclic clauses. Take `Γ` with `g, m, b₀` live, `g ≤ m`, and `m`, `g`
+           unrelated to `b₀`. Let
+           `x₀ = SL true ℓ₁ m (CRB ℓ₂ {m} b₀ none τ τ [])`. It is justified for `m`
+           by the empty walk from inside `ℓ₁`, and complete because `m ∈ {m}`.
+           Let `x₁ = CRL true ℓ₂ {m} b₀ β_l τ [] (SL false ℓ₃ g (CML true ℓ₄ ∅ …))`.
+           The hidden loan is subsumed by `m ∈ {m}`. Let
+           `x₂ = CMB ℓ₄ ∅ none τ_p τ_c (tuple [0])`; its stored set is empty
+           because no visible walk reaches `ℓ₄`. Let `x₃ = SB ℓ₃ g … g …`.
+           Then `&(*x₃).0` at `β = g` walks from inside `ℓ₃` through the `CML`
+           jump into `x₂`'s content (index `∅`), so `HiddenWrapReach` fails: the
+           only visible loan `ℓ₁` reaches `ℓ₄` solely through the `CRB` jump,
+           which needs `g ≤ b₀`. The hidden loan that would be inserted at index
+           `∅` is then unjustified. Requiring `m ≤ b₀` for every live member of a
+           reserved cycle's `Α_c` closes (1). -/
         sorry
   have hres : HiddenWrapSite Γ Ω β π' v_out :=
     hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hloan hγβ) hreach

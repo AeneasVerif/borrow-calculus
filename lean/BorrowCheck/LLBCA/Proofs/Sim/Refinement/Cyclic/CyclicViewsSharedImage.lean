@@ -46,7 +46,7 @@ theorem CyclicRepr.toBC_shared
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             (hr.toBC_shared hD hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
   | resBorrow res_b =>
-      obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
+      obtain ⟨ts', rfl, hviews⟩ := h.invert
       cases res_b with
       | false =>
           simp only [Value.toBC]
@@ -57,7 +57,7 @@ theorem CyclicRepr.toBC_shared
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
             (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
-      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
+      obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         (latestFuture_shared (hp.toShared hD hw.2.2.2.2.1) hviews)

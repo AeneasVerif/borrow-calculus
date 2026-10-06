@@ -1026,7 +1026,7 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
     subst hs
     simp [BCCopyShape] at hshape
   case resLoanLeft =>
-    intro Γ Α v₀ v₁ α β p c f hs hpc hcf hf hi ih hshape hcopy hfrozen Α'
+    intro Γ Α v₀ v₁ α β p c f e hs hpc hcf hcs hce hf hi ih hshape hcopy hfrozen Α'
     subst hs
     simp [BCCopyShape] at hshape
   case resBorrowLeft =>

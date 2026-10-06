@@ -1067,6 +1067,480 @@ theorem Value.mutBorrowId_expand {s : SymbolId} {c : Bool} {y : Value}
 
 /-- **Simplification preserves environment well-formedness** when every conditional
     guarded by `s` selects `c`. -/
+theorem Value.expand_eq_box {s : SymbolId} {c : Bool} {y v : Value}
+    (h : y.expand s c = .box v) (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ v₀, y = .box v₀ ∧ v = v₀.expand s c := by
+  cases y with
+  | box w =>
+      simp only [Value.expand, Value.box.injEq] at h
+      exact ⟨w, rfl, h.symm⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+theorem Value.expand_eq_deadMutBorrow {s : SymbolId} {c : Bool} {y v : Value}
+    {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (h : y.expand s c = .deadMutBorrow α τ_p τ_c (some v))
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ τ_p₀ τ_c₀ v₀, y = .deadMutBorrow α τ_p₀ τ_c₀ (some v₀) ∧ v = v₀.expand s c := by
+  cases y with
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none =>
+          simp only [Value.expand, Value.deadMutBorrow.injEq, reduceCtorEq, and_false] at h
+      | some u =>
+          simp only [Value.expand, Value.deadMutBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, -, rfl⟩ := h
+          exact ⟨p', q', u, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_deadShrBorrow {s : SymbolId} {c : Bool} {y v : Value}
+    {α : Option Lifetime} {τ : BC.Value}
+    (h : y.expand s c = .deadShrBorrow α τ (some v))
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ τ₀ v₀, y = .deadShrBorrow α τ₀ (some v₀) ∧ v = v₀.expand s c := by
+  cases y with
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none =>
+          simp only [Value.expand, Value.deadShrBorrow.injEq, reduceCtorEq, and_false] at h
+      | some u =>
+          simp only [Value.expand, Value.deadShrBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, rfl⟩ := h
+          exact ⟨τ', u, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_bot {s : SymbolId} {c : Bool} {y v : Value} {τ : BC.Value}
+    (h : y.expand s c = .bot (some v) τ)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ v₀, y = .bot (some v₀) τ ∧ v = v₀.expand s c := by
+  cases y with
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, Value.bot.injEq, reduceCtorEq, false_and] at h
+      | some u =>
+          simp only [Value.expand, Value.bot.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          exact ⟨u, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_virtualMutLoan {s : SymbolId} {c : Bool} {y v : Value}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : y.expand s c = .virtualMutLoan α₀ α v τ_f τs)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ v₀ τ_f₀ τs₀, y = .virtualMutLoan α₀ α v₀ τ_f₀ τs₀ ∧ v = v₀.expand s c := by
+  cases y with
+  | virtualMutLoan α₀' α' w f ts =>
+      simp only [Value.expand, Value.virtualMutLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, -, -⟩ := h
+      exact ⟨w, f, ts, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_fakeMutLoan {s : SymbolId} {c : Bool} {y v : Value}
+    {α : Option Lifetime}
+    (h : y.expand s c = .fakeMutLoan α v)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ v₀, y = .fakeMutLoan α v₀ ∧ v = v₀.expand s c := by
+  cases y with
+  | fakeMutLoan α' w =>
+      simp only [Value.expand, Value.fakeMutLoan.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨w, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_activatedResBorrow {s : SymbolId} {c : Bool} {y v : Value}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+    (h : y.expand s c = .activatedResBorrow α τ_p β τ_f v)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ τ_p₀ τ_f₀ v₀, y = .activatedResBorrow α τ_p₀ β τ_f₀ v₀ ∧ v = v₀.expand s c := by
+  cases y with
+  | activatedResBorrow α' p' β' f' w =>
+      simp only [Value.expand, Value.activatedResBorrow.injEq] at h
+      obtain ⟨rfl, -, rfl, -, rfl⟩ := h
+      exact ⟨p', f', w, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_activatedResLoan {s : SymbolId} {c : Bool} {y v : Value}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
+    (h : y.expand s c = .activatedResLoan α τ_p τ_c β τ_f v)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ τ_p₀ τ_c₀ τ_f₀ v₀, y = .activatedResLoan α τ_p₀ τ_c₀ β τ_f₀ v₀ ∧
+      v = v₀.expand s c := by
+  cases y with
+  | activatedResLoan α' p' q' β' f' w =>
+      simp only [Value.expand, Value.activatedResLoan.injEq] at h
+      obtain ⟨rfl, -, -, rfl, -, rfl⟩ := h
+      exact ⟨p', q', f', w, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_tuple {s : SymbolId} {c : Bool} {y : Value} {vs : List Value}
+    (h : y.expand s c = .tuple vs)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ vs₀, y = .tuple vs₀ ∧ vs = vs₀.map (Value.expand s c) := by
+  cases y with
+  | tuple ws =>
+      simp only [Value.expand, Value.tuple.injEq] at h
+      exact ⟨ws, rfl, h.symm⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {n : Nat}
+    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
+    {vs : List Value}
+    (h : y.expand s c = .adt T n cons αs? τs vs)
+    (hy : ∀ b w τ, y ≠ .ifThenElse s b w τ) :
+    ∃ τs₀ vs₀, y = .adt T n cons αs? τs₀ vs₀ ∧ vs = vs₀.map (Value.expand s c) := by
+  cases y with
+  | adt T' n' cons' αs' τs' ws =>
+      simp only [Value.expand, Value.adt.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, -, rfl⟩ := h
+      exact ⟨τs', ws, rfl, rfl⟩
+  | ifThenElse s' b' w' τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ' (he ▸ rfl)
+      simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' p' q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | deadShrBorrow α' τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expand, reduceCtorEq] at h
+      | some u => simp only [Value.expand, reduceCtorEq] at h
+  | _ => simp only [Value.expand, reduceCtorEq] at h
+
+/-- Place evaluation from a value can first step through the conditionals guarded
+    by `s` at its root. -/
+theorem PlaceEval.stripGuard_lift {Γ : LftCtx} {Ω : Env} (s : SymbolId) (y : Value) :
+    ∀ π : Path, ∃ π₁ : Path, ∀ {P : Projs} {k : Capa} {w : Value} {πe : Path},
+      PlaceEval Γ Ω π₁ (y.stripGuard s) P k w πe → PlaceEval Γ Ω π y P k w πe := by
+  induction y using Value.stripGuard.induct s with
+  | case1 b' w τ ih =>
+      intro π
+      obtain ⟨π₁, hl⟩ := ih (π ++ [PathElem.ifThenElse])
+      refine ⟨π₁, fun hp => .ifThenElse rfl (hl ?_)⟩
+      simpa only [Value.stripGuard, ↓reduceIte] using hp
+  | case2 s' b' w τ hs =>
+      intro π
+      refine ⟨π, fun hp => ?_⟩
+      simpa only [Value.stripGuard, hs, ↓reduceIte] using hp
+  | case3 v hv =>
+      intro π
+      have hstrip : v.stripGuard s = v := by
+        rw [Value.stripGuard.eq_def]
+        split
+        · rename_i s' b' w τ
+          exact absurd rfl (hv s' b' w τ)
+        · rfl
+      refine ⟨π, fun hp => ?_⟩
+      rwa [hstrip] at hp
+
+/-- **Place evaluation is pulled back along the simplification**: a walk of
+    `Ω.expand s c` from a simplified value comes from a walk of `Ω` that
+    re-enters the conditionals guarded by `s`, ending at an unguarded value. -/
+theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
+    {π' πe : Path} {x w' : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ (Ω.expand s c) π' x P k w' πe) :
+    ∀ {π : Path} {y : Value}, x = y.expand s c →
+      ∃ w πe₀, PlaceEval Γ Ω π y P k w πe₀ ∧ w' = w.expand s c ∧
+        ∀ b u τ, w ≠ .ifThenElse s b u τ := by
+  induction h with
+  | base hP hw =>
+      intro π y hx
+      subst hP hw
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      refine ⟨y.stripGuard s, π₁, hl (.base rfl rfl), ?_, Value.stripGuard_ne s y⟩
+      rw [hx, Value.expand_stripGuard]
+  | ifThenElse hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, τ₀, hy₀, -, rfl, -⟩ :=
+        Value.expand_eq_ifThenElse hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.ifThenElse]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .ifThenElse rfl hp), hw, hng⟩
+  | derefBox hv hP hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_box hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.deref]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .derefBox rfl rfl hp), hw, hng⟩
+  | derefMutBorrow hv hP hk hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, v₀, hy₀, -, rfl⟩ :=
+        Value.expand_eq_mutBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.deref]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .derefMutBorrow rfl rfl hk hp), hw, hng⟩
+  | derefMutBorrowDerefCapa hv hP hk hle hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, v₀, hy₀, -, rfl⟩ :=
+        Value.expand_eq_mutBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.deref]) rfl
+      exact ⟨w, πe₀,
+        hl (by rw [hy₀]; exact .derefMutBorrowDerefCapa rfl rfl hk hle hp), hw, hng⟩
+  | derefShrBorrow hv hr hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ₀', τ', hy₀, -, -⟩ :=
+        Value.expand_eq_shrBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hr
+      obtain ⟨vl₀, rfl, rfl⟩ := Value.expand_eq_shrLoan hz.symm hzg
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := ρ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .derefShrBorrow rfl hrz hk hp), hw, hng⟩
+  | enterDeadMutBorrow hv hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, τ_c₀, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_deadMutBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterDeadMutBorrow rfl hk hp), hw, hng⟩
+  | enterDeadShrBorrow hv hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ₀, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_deadShrBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterDeadShrBorrow rfl hk hp), hw, hng⟩
+  | enterSharedLoan hv hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_shrLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterSharedLoan rfl hk hp), hw, hng⟩
+  | enterVirtualMutLoan hv hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, τ_f₀, τs₀, hy₀, rfl⟩ :=
+        Value.expand_eq_virtualMutLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterVirtualMutLoan rfl hk hp), hw, hng⟩
+  | enterFakeMutLoan hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_fakeMutLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterFakeMutLoan rfl hp), hw, hng⟩
+  | cyclicMutLoan hv hb hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_f₀, τs₀, hy₀, -, -⟩ :=
+        Value.expand_eq_cyclicMutLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hb
+      obtain ⟨τ_p₀, τ_c₀, v₀, rfl, -, -, rfl⟩ := Value.expand_eq_cyclicMutBorrow hz.symm hzg
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := ρ ++ [PathElem.cycle]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .cyclicMutLoan rfl hrz hp), hw, hng⟩
+  | enterVirtualBottom hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨v₀, hy₀, rfl⟩ := Value.expand_eq_bot hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.bot]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterVirtualBottom rfl hp), hw, hng⟩
+  | enterActivatedResBorrow hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, τ_f₀, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_activatedResBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterActivatedResBorrow rfl hp), hw, hng⟩
+  | cyclicResBorrow hv hP hk hlr hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_f₀, τ_p₀, τs₀, hy₀, -, -, -⟩ :=
+        Value.expand_eq_cyclicResBorrow hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hlr
+      obtain ⟨τ_f₁, τs₁, v₀, rfl, -, -, rfl⟩ := Value.expand_eq_cyclicResLoan hz.symm hzg
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := ρ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .cyclicResBorrow rfl rfl hk hrz hp), hw, hng⟩
+  | enterReservedLoan hv hk hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, hy₀, -, rfl, -, -⟩ :=
+        Value.expand_eq_resLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterReservedLoan rfl hk hp), hw, hng⟩
+  | enterActivatedResLoan hv hin ih =>
+      intro π y hx
+      subst hv
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τ_p₀, τ_c₀, τ_f₀, v₀, hy₀, rfl⟩ :=
+        Value.expand_eq_activatedResLoan hx.symm (Value.stripGuard_ne s y)
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.loan]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .enterActivatedResLoan rfl hp), hw, hng⟩
+  | fieldTuple hv hget hP hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨vs₀, hy₀, rfl⟩ := Value.expand_eq_tuple hx.symm (Value.stripGuard_ne s y)
+      rw [List.getElem?_map] at hget
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldTuple rfl hu rfl hp), hw, hng⟩
+  | fieldAdt hv hget hP hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨τs₀, vs₀, hy₀, rfl⟩ := Value.expand_eq_adt hx.symm (Value.stripGuard_ne s y)
+      rw [List.getElem?_map] at hget
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldAdt rfl hu rfl hp), hw, hng⟩
+
 theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {s : SymbolId} {c : Bool}
     (hg : Ω.GuardsAgree s c) :
@@ -1197,13 +1671,23 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl⟩ :=
         Value.expand_eq_cyclicResBorrow hx.symm hy
       exact hjust (hwf.cyclicSetJustified.2 hry hg hlive)
-  · /- TODO(proof): `cyclicSetComplete` after simplification needs the converse
-       of `PlaceEval.expand`: a place evaluation in `Ω.expand s c` from the
-       content of a visible shared loan comes back to one in `Ω` (re-entering
-       the conditionals that `expand` removed, through `PlaceEval.ifThenElse`),
-       with endpoint `Env.trPath`-related to the source anchor. Only the
-       forward direction is available. -/
-    sorry
+  · constructor
+    · intro π_l vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
+      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hl
+      obtain ⟨v₀, rfl, rfl⟩ := Value.expand_eq_shrLoan hz.symm hzg
+      obtain ⟨w₀, q, hp₀, hw, hwg⟩ := hp.of_expand (π := ρ ++ [PathElem.loan]) rfl
+      have hend := EnvRead.det (hp.read_endpoint hl.shrLoan_content) hr
+      rw [hw] at hend
+      obtain ⟨τ_f₀, τs₀, rfl, -, -⟩ := Value.expand_eq_cyclicMutLoan hend hwg
+      exact hwf.cyclicSetComplete.1 (hp₀.read_endpoint hrz.shrLoan_content) hrz hlive hle hp₀
+    · intro π_b ℓ Α_c β₀ β τ_f τ_p τs π' ℓ' g g' v' P w hr hl hlive hle hp
+      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hl
+      obtain ⟨v₀, rfl, rfl⟩ := Value.expand_eq_shrLoan hz.symm hzg
+      obtain ⟨w₀, q, hp₀, hw, hwg⟩ := hp.of_expand (π := ρ ++ [PathElem.loan]) rfl
+      have hend := EnvRead.det (hp.read_endpoint hl.shrLoan_content) hr
+      rw [hw] at hend
+      obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, -, -, -⟩ := Value.expand_eq_cyclicResBorrow hend hwg
+      exact hwf.cyclicSetComplete.2 (hp₀.read_endpoint hrz.shrLoan_content) hrz hlive hle hp₀
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', rfl, hy', rfl⟩ := EnvRead.of_expand hr'

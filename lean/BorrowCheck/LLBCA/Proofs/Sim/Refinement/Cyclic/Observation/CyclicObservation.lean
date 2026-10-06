@@ -50,13 +50,13 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_bot
     guessing field types or identifying shared views with actual conversion. -/
 theorem Value.cyclicSnapshot_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
-    (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases)
+    (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ Α bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
       (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
     BC.SharedSubtype D Δ.toBC Γ
@@ -64,17 +64,11 @@ theorem Value.cyclicSnapshot_constructor
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw hb
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
-  have hd := hr.toBC_subtype (Value.cyclicSnapshot_ordinaryBases true hb) hw hw'
-  have hfold := BC.SharedSubtype.trans hD hw'.toBC (hd.toShared hD hw'.toBC) hs
+  have hd := hr.toBC_sharedSubtype hD hw hw'
+  have hfold := BC.SharedSubtype.trans hD hw'.toBC hd hs
   simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] at hfold ⊢
   exact hfold.constructor_target hD hT (by
     simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using hw'.toBC)
-
-private theorem latest_repeat (τ : BC.Value) (n : Nat) :
-    latestFuture τ (List.replicate n τ) = τ := by
-  induction n with
-  | zero => rfl
-  | succ n ih => exact ih
 
 /-- Source retained typing and the actual indexed future chain recover every
     selected future as a shared bound on the retained BC image. -/
@@ -112,8 +106,8 @@ private theorem PlaceEval.snapshot_constructor_aux
       EnvRead Ω pre v → PathElem.cycle ∈ pre.projs →
       D.HasTypeDecl T T_d →
       BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs') →
-      ∃ tables : List (LoanId → BC.Value),
-        Ω.SnapshotTables tables ∧
+      ∃ tables : List SnapTable,
+        Ω.SnapshotTables D Δ Γ tables ∧
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
           (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -182,16 +176,13 @@ private theorem PlaceEval.snapshot_constructor_aux
           obtain ⟨bases, htable⟩ := hwf.toWellFormed.snapshot_table
           have hpostRead := hchildRead.cyclicSnapshots_retained hhchild tables
           have hpost := Env.wellFormed_read_at hwf.bindingsWf hpostRead
-          have hbounds : (child.cyclicSnapshots tables true).SnapshotBounds D Δ Γ bases := by
-            cases hpostRead with
-            | base hlook hread =>
-                exact (hwf.snapshot_bounds htable hlook).subread hread
+          have hbounds := hwf.toWellFormed.snapshot_bounds_read htable hpostRead
+            (hwf.allLive_of_envRead hpostRead)
           have hnew := (child.cyclicSnapshots tables true).cyclicSnapshot_wellFormed true
             hΩ.declsWf hpost hbounds
           have hrepr := (child.cyclicSnapshots tables true).cyclicSnapshot_repr true
             hΩ.declsWf hpost hbounds
-          have hbase := (child.cyclicSnapshots tables true).cyclicSnapshot_ordinaryBases true hbounds
-          have hdec := (hrepr.toBC_subtype hbase hpost hnew).toShared hΩ.declsWf hnew.toBC
+          have hdec := hrepr.toBC_sharedSubtype hΩ.declsWf hpost hnew
           have hobs' := BC.SharedSubtype.transRule hdec hobs
           have ht' := ht.snoc htable
           obtain ⟨href', hi', hbc'⟩ := ht'.refines hinv
@@ -215,10 +206,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst_vars
       obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hr
-      have hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases := by
-        cases hr with
-        | base hlook hread =>
-            exact (hΩ.snapshot_bounds htable hlook).subread hread
+      have hb := hΩ.toWellFormed.snapshot_bounds_read htable hr (hΩ.allLive_of_envRead hr)
       exact ⟨[bases], .cons rfl htable (.nil rfl),
         Value.cyclicSnapshot_constructor hΩ.declsWf hT hw hb hs⟩
   | derefBox hv hP hp ih
@@ -308,16 +296,32 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hentry := htable (hborrow.cyclicSnapshots_cmb tables)
       obtain ⟨newBase, newSuffix, hshape⟩ :=
         Value.cyclicSnapshots_cml tables true vis ℓ α τ_f τs
+      have hpostLoan := hr.cyclicSnapshots_retained hh tables
+      rw [hshape] at hpostLoan
+      have hview := (htable.cml hpostLoan).1
+      have hbase : BC.SharedSubtype D Δ.toBC Γ (bases ℓ)
+          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
+        rw [hentry]
+        exact hobs
+      have hlatest : BC.SharedSubtype D Δ.toBC Γ
+          (latestFuture (bases ℓ) (List.replicate newSuffix.length (bases.lview ℓ)))
+          (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
+        cases latestFuture_replicate_cases (bases ℓ) (bases.lview ℓ) newSuffix.length with
+        | inl he =>
+            rw [he]
+            exact hbase
+        | inr he =>
+            rw [he]
+            exact .transRule (hview.shared Γ) hbase
       refine ⟨tables ++ [bases], ht.snoc htable, ?_⟩
       rw [Value.cyclicSnapshots_snoc, hshape, Value.cyclicSnapshot]
       cases vis with
       | false =>
-          simp only [Value.toBC, latest_repeat, hentry]
-          exact hobs
+          simpa only [Value.toBC] using hlatest
       | true =>
-          simp only [Value.toBC, latest_repeat, hentry]
+          simp only [Value.toBC]
           simp only [Value.toBC] at hs
-          exact .mutLoanDeadLeft rfl rfl hs.mutLoan_adt_inv.1 hobs
+          exact .mutLoanDeadLeft rfl rfl hs.mutLoan_adt_inv.1 hlatest
 
 /-- A finite empty-projection observation through an arbitrary retained graph
     can be exposed by a finite sequence of actual source snapshots. Induction
@@ -334,8 +338,8 @@ theorem PlaceEval.snapshot_constructor
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs')) :
-    ∃ tables : List (LoanId → BC.Value),
-      Ω.SnapshotTables tables ∧
+    ∃ tables : List SnapTable,
+      Ω.SnapshotTables D Δ Γ tables ∧
       BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
         (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧

@@ -21,7 +21,7 @@ def Value.snapshotPathMode (v : Value) : PathElems → Bool → Bool :=
       v hidden
 
 private theorem Value.snapshotChildMode_snapshot (v : Value)
-    (bases : LoanId → BC.Value) (hidden mode : Bool) :
+    (bases : SnapTable) (hidden mode : Bool) :
     (v.cyclicSnapshot bases hidden).snapshotChildMode mode = v.snapshotChildMode mode := by
   cases v with
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
@@ -31,7 +31,7 @@ private theorem Value.snapshotChildMode_snapshot (v : Value)
       simp only [Value.cyclicSnapshot, Value.snapshotChildMode]
 
 private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
-    (hc : v.childAt e = some c) (bases : LoanId → BC.Value) (hidden : Bool) :
+    (hc : v.childAt e = some c) (bases : SnapTable) (hidden : Bool) :
     (v.cyclicSnapshot bases hidden).childAt e =
       some (c.cyclicSnapshot bases (v.snapshotChildMode hidden)) := by
   cases v with
@@ -93,7 +93,7 @@ private theorem Value.cyclicSnapshot_child {v c : Value} {e : PathElem}
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 theorem Read.cyclicSnapshot_mode {v r : Value} {P : PathElems}
-    (hr : Read v P r) (bases : LoanId → BC.Value) (hidden : Bool) :
+    (hr : Read v P r) (bases : SnapTable) (hidden : Bool) :
     Read (v.cyclicSnapshot bases hidden) P
       (r.cyclicSnapshot bases (v.snapshotPathMode P hidden)) := by
   induction P generalizing v hidden with
@@ -107,7 +107,7 @@ theorem Read.cyclicSnapshot_mode {v r : Value} {P : PathElems}
       exact Read.cons_iff.mpr ⟨_, Value.cyclicSnapshot_child hc bases hidden, ih hi _⟩
 
 theorem Read.snapshotPathMode_snapshot {v r : Value} {P : PathElems}
-    (hr : Read v P r) (bases : LoanId → BC.Value) (hidden mode : Bool) :
+    (hr : Read v P r) (bases : SnapTable) (hidden mode : Bool) :
     (v.cyclicSnapshot bases hidden).snapshotPathMode P mode = v.snapshotPathMode P mode := by
   induction P generalizing v hidden mode with
   | nil => rfl
@@ -127,7 +127,7 @@ def Env.snapshotPathMode (Ω : Env) (π : Path) : Bool :=
     child, so absence of `.cycle` alone does not determine the mode. -/
 theorem Read.cyclicSnapshot_exact
     {v r : Value} {P : PathElems} (h : Read v P r)
-    (bases : LoanId → BC.Value) (hidden : Bool)
+    (bases : SnapTable) (hidden : Bool)
     (hh : hidden = true ∨ PathElem.cycle ∈ P) :
     Read (v.cyclicSnapshot bases hidden) P
       (r.cyclicSnapshot bases true) := by
@@ -208,7 +208,7 @@ theorem Read.cyclicSnapshot_exact
 
 theorem Env.cyclicSnapshot_lookup
     {Ω : Env} {i : Nat} {v : Value} (h : Ω.lookup i = some v)
-    (bases : LoanId → BC.Value) :
+    (bases : SnapTable) :
     (Ω.cyclicSnapshot bases).lookup i = some (v.cyclicSnapshot bases false) := by
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp h
   simp only at heq
@@ -217,7 +217,7 @@ theorem Env.cyclicSnapshot_lookup
 
 theorem EnvRead.cyclicSnapshot
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (bases : LoanId → BC.Value) :
+    (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
       (v.cyclicSnapshot bases (Ω.snapshotPathMode π)) := by
   cases h with
@@ -227,7 +227,7 @@ theorem EnvRead.cyclicSnapshot
 
 theorem EnvRead.snapshotPathMode_snapshot
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (bases : LoanId → BC.Value) :
+    (bases : SnapTable) :
     (Ω.cyclicSnapshot bases).snapshotPathMode π = Ω.snapshotPathMode π := by
   cases h with
   | base hlook hr =>
@@ -236,7 +236,7 @@ theorem EnvRead.snapshotPathMode_snapshot
 
 theorem EnvRead.cyclicSnapshot_retained
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :
+    (hh : PathElem.cycle ∈ π.projs) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π (v.cyclicSnapshot bases true) := by
   cases h with
   | base hlook hr =>
@@ -246,15 +246,15 @@ theorem EnvRead.cyclicSnapshot_retained
 theorem EnvRead.cyclicSnapshot_cml
     {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : LoanId → BC.Value) :
+    (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
-      (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases ℓ))) := by
+      (.cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ))) := by
   simpa only [Value.cyclicSnapshot] using h.cyclicSnapshot bases
 
 theorem EnvRead.cyclicSnapshot_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
-    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) (bases : LoanId → BC.Value) :
+    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
       (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (v.cyclicSnapshot bases true)) := by
   simpa only [Value.cyclicSnapshot] using h.cyclicSnapshot bases
@@ -265,7 +265,7 @@ theorem EnvRead.cyclicSnapshot_retained_sharedBorrow
     {Ω : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :
+    (hh : PathElem.cycle ∈ π.projs) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π (.shrBorrow ℓ α₀ τ₀ α τ₀) := by
   simpa only [Value.cyclicSnapshot, ↓reduceIte] using h.cyclicSnapshot_retained hh bases
 
@@ -273,7 +273,7 @@ theorem EnvRead.cyclicSnapshot_retained_adt
     {Ω : Env} {π : Path} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : EnvRead Ω π (.adt T n cons αs τs vs))
-    (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :
+    (hh : PathElem.cycle ∈ π.projs) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
       (.adt T n true (if cons then αs else none) τs (Values.cyclicSnapshot bases true vs)) := by
   cases cons with

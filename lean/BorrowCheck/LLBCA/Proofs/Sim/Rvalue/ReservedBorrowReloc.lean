@@ -173,6 +173,35 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     · rcases rawLoanOrigin hr' hid' with ⟨q', before', hq', hw', hi'⟩ | ⟨hp', he⟩
       · exact (hfresh (hw'.loanSet_subset (Value.loanId_mem_loanSet hi'))).elim
       · exact hp'.trans hp.symm
+  let R : Path → Path → Prop := fun a b =>
+    (∃ ρ, Env.NestedPath i P a ρ ∧ b = shiftPath ρ) ∧ Env.NotAboveCut i P a
+  have rAppend : ∀ {a b : Path} (e : PathElem), R a b → R (a ++ [e]) (b ++ [e]) := by
+    rintro a b e ⟨⟨ρ, hρ, rfl⟩, hna⟩
+    obtain ⟨h1, h2⟩ := Env.NestedPath.append ⟨hρ, hna⟩ e
+    exact ⟨⟨ρ ++ [e], h1, (shiftPath_append ρ e).symm⟩, h2⟩
+  have rFunctional : ∀ {a b b' : Path}, R a b → R a b' → b = b' := by
+    rintro a b b' ⟨⟨ρ, hρ, rfl⟩, -⟩ ⟨⟨ρ', hρ', rfl⟩, -⟩
+    rw [hρ.functional hρ']
+  have rInjective : ∀ {a a' b : Path}, R a b → R a' b → a = a' := by
+    rintro a a' b ⟨⟨ρ, hρ, rfl⟩, -⟩ ⟨⟨ρ', hρ', he⟩, -⟩
+    cases shiftPath_injective he
+    exact Env.NestedPath.injective hρ hρ'
+  have forwardR : ∀ {π v}, v.mutableSpineHead = false → EnvRead Ω π v →
+      ∃ ρ, R π ρ ∧ EnvRead (Env.consAnon borrow Ω') ρ v := by
+    intro π v hs hr
+    obtain ⟨⟨j, Q⟩, hρ, hr'⟩ := hwrite.nest_stable_read hlook hcut hchild hs hr
+    exact ⟨⟨j + 1, Q⟩, ⟨⟨⟨j, Q⟩, hρ, rfl⟩, Env.NotAboveCut.of_stable hlook hcut hs hr⟩,
+      consAnon_envRead_succ.mpr hr'⟩
+  have backR : ∀ {ρ v}, v.mutableSpineHead = false → v ≠ borrow → v ≠ loan →
+      EnvRead (Env.consAnon borrow Ω') ρ v → ∃ π, R π ρ ∧ EnvRead Ω π v := by
+    intro ρ v hs hnb hnl hr
+    rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, rfl, hq⟩
+    · exact (hnb hv).elim
+    · rcases hwrite.nest_stable_origin hlook hcut honly hs hq with ⟨π, hπ, hv⟩ | ⟨he, hv⟩
+      · refine ⟨π, ⟨⟨q, hπ, ?_⟩, Env.NotAboveCut.of_stable hlook hcut hs hv⟩, hv⟩
+        obtain ⟨j, Q⟩ := q
+        rfl
+      · exact (hnl hv).elim
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -185,20 +214,8 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    -- TODO(proof): transport `Env.CyclicSetJustified` across the reservation
-    -- relocation. The justifying shared loan and the anchor relocate by
-    -- `EnvWrite.nest_stable_read` (both are stable heads), but the place
-    -- evaluation from inside the shared loan needs a `PlaceEval` analogue of
-    -- the nested-path relocation (`Env.NestedPath`), inserting the `loan`
-    -- edge of the new reserved loan whenever the evaluation crosses the cut,
-    -- as `PlaceEval.mutBorrowReloc_out` does for mutable-borrow creation.
-    -- No rule or invariant change is involved; only this proof lemma is missing.
-    cyclicSetJustified := sorry
-    -- TODO(proof): the converse for `cyclicSetComplete`: a walk of `Ω'` from
-    -- inside a visible shared loan comes back to one of `Ω` (dropping the step
-    -- that enters the new reserved loan, `Env.NestedPath` on the paths) ending
-    -- at the source anchor. Only this proof lemma is missing.
-    cyclicSetComplete := sorry
+    cyclicSetJustified := ?_
+    cyclicSetComplete := ?_
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -288,6 +305,33 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q_l, vis, bl, fl, tsl, c, hl, ht, hf⟩ := hwf.crbToCrl hq
     obtain ⟨ρ, hρ⟩ := stableForward hl rfl
     exact ⟨ρ, vis, bl, fl, tsl, c, hρ, ht, hf⟩
+  · constructor
+    · intro ρ vis k Α_c α τ_f τs g hr hg hlive
+      obtain ⟨π_l, hrel, hr₀⟩ := backR rfl (by simp [borrow]) (by simp [loan]) hr
+      obtain ⟨π', ℓ', g', v', Q, w, hl', hle, hlive', hp⟩ :=
+        hwf.cyclicSetJustified.1 hr₀ hg hlive
+      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
+      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel (fun a b => R b a) (fun e h => rAppend e h)
+        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
+        (rAppend .loan hrel')
+      cases rFunctional hq hrel
+      exact ⟨ρ', ℓ', g', v', Q, w, hl'', hle, hlive', hp'⟩
+    · intro ρ k Α_c β₀ β τ_f τ_p τs g hr hg hlive
+      obtain ⟨π_b, hrel, hr₀⟩ := backR rfl (by simp [borrow]) (by simp [loan]) hr
+      obtain ⟨π', ℓ', g', v', Q, w, hl', hle, hlive', hp⟩ :=
+        hwf.cyclicSetJustified.2 hr₀ hg hlive
+      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
+      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel (fun a b => R b a) (fun e h => rAppend e h)
+        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
+        (rAppend .loan hrel')
+      cases rFunctional hq hrel
+      exact ⟨ρ', ℓ', g', v', Q, w, hl'', hle, hlive', hp'⟩
+  · exact hwf.cyclicSetComplete'.mapEnvRel R rInjective (fun e h => rAppend e h)
+      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
+      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
+      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
+      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
+      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
   · intro π π' k v v' hr hr' hid hid'
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · subst v

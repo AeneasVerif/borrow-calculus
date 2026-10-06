@@ -6,56 +6,60 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 
 namespace BorrowCheck.LLBCA
 
-def Value.cyclicSnapshots (tables : List (LoanId → BC.Value)) (hidden : Bool)
+def Value.cyclicSnapshots (tables : List SnapTable) (hidden : Bool)
     (v : Value) : Value :=
   tables.foldl (fun v bases => v.cyclicSnapshot bases hidden) v
 
-def Env.cyclicSnapshots (tables : List (LoanId → BC.Value)) (Ω : Env) : Env :=
+def Env.cyclicSnapshots (tables : List SnapTable) (Ω : Env) : Env :=
   tables.foldl (fun Ω bases => Ω.cyclicSnapshot bases) Ω
 
-def Env.SnapshotTable (Ω : Env) (bases : LoanId → BC.Value) : Prop :=
-  ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {c : Value},
-    EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC
+/-- A latest future through a replicated suffix is the base or the replicated view. -/
+theorem latestFuture_replicate_cases (b r : BC.Value) (n : Nat) :
+    latestFuture b (List.replicate n r) = b ∨ latestFuture b (List.replicate n r) = r := by
+  cases n with
+  | zero => exact .inl rfl
+  | succ n =>
+      exact .inr (by simp only [List.replicate_succ, latestFuture, latestFuture_repeat_eq])
 
 /-- Explicit finite snapshot data. Each table refers to its own source;
-    full invariants and operational steps are proved from these equations. -/
-inductive Env.SnapshotTables : Env → List (LoanId → BC.Value) → Prop where
-  | nil : ∀ {Ω : Env} {tables : List (LoanId → BC.Value)},
-      tables = [] → SnapshotTables Ω tables
-  | cons : ∀ {Ω : Env} {tables : List (LoanId → BC.Value)}
-      {bases : LoanId → BC.Value} {tail : List (LoanId → BC.Value)},
+    full invariants and operational steps are proved from these facts. -/
+inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+    Env → List SnapTable → Prop where
+  | nil : ∀ {Ω : Env} {tables : List SnapTable},
+      tables = [] → SnapshotTables D Δ Γ Ω tables
+  | cons : ∀ {Ω : Env} {tables : List SnapTable}
+      {bases : SnapTable} {tail : List SnapTable},
       tables = bases :: tail →
-      Ω.SnapshotTable bases →
-      (Ω.cyclicSnapshot bases).SnapshotTables tail →
-      Ω.SnapshotTables tables
+      Ω.SnapshotTable D Δ Γ bases →
+      (Ω.cyclicSnapshot bases).SnapshotTables D Δ Γ tail →
+      Ω.SnapshotTables D Δ Γ tables
 
 theorem Value.cyclicSnapshots_cons
-    (bases : LoanId → BC.Value) (tables : List (LoanId → BC.Value))
+    (bases : SnapTable) (tables : List SnapTable)
     (hidden : Bool) (v : Value) :
     v.cyclicSnapshots (bases :: tables) hidden =
       (v.cyclicSnapshot bases hidden).cyclicSnapshots tables hidden := rfl
 
 theorem Value.cyclicSnapshots_snoc
-    (tables : List (LoanId → BC.Value)) (bases : LoanId → BC.Value)
+    (tables : List SnapTable) (bases : SnapTable)
     (hidden : Bool) (v : Value) :
     v.cyclicSnapshots (tables ++ [bases]) hidden =
       (v.cyclicSnapshots tables hidden).cyclicSnapshot bases hidden := by
   simp only [Value.cyclicSnapshots, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 theorem Env.cyclicSnapshots_cons
-    (bases : LoanId → BC.Value) (tables : List (LoanId → BC.Value)) (Ω : Env) :
+    (bases : SnapTable) (tables : List SnapTable) (Ω : Env) :
     Ω.cyclicSnapshots (bases :: tables) =
       (Ω.cyclicSnapshot bases).cyclicSnapshots tables := rfl
 
 theorem Env.cyclicSnapshots_snoc
-    (tables : List (LoanId → BC.Value)) (bases : LoanId → BC.Value) (Ω : Env) :
+    (tables : List SnapTable) (bases : SnapTable) (Ω : Env) :
     Ω.cyclicSnapshots (tables ++ [bases]) =
       (Ω.cyclicSnapshots tables).cyclicSnapshot bases := by
   simp only [Env.cyclicSnapshots, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 theorem Value.cyclicSnapshots_shrLoan
-    (tables : List (LoanId → BC.Value)) (hidden vis : Bool)
+    (tables : List SnapTable) (hidden vis : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (v : Value) :
     (Value.shrLoan vis ℓ α v).cyclicSnapshots tables hidden =
       .shrLoan vis ℓ α (v.cyclicSnapshots tables hidden) := by
@@ -66,7 +70,7 @@ theorem Value.cyclicSnapshots_shrLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_fakeMutLoan
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α : Option Lifetime) (v : Value) :
     (Value.fakeMutLoan α v).cyclicSnapshots tables hidden =
       .fakeMutLoan α (v.cyclicSnapshots tables hidden) := by
@@ -77,7 +81,7 @@ theorem Value.cyclicSnapshots_fakeMutLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_cmb
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
     (Value.cyclicMutBorrow ℓ Α_c α τ_p τ_c v).cyclicSnapshots tables hidden =
       .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true) := by
@@ -88,7 +92,7 @@ theorem Value.cyclicSnapshots_cmb
       exact ih _
 
 theorem Value.cyclicSnapshots_deadMutBorrow
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
     (Value.deadMutBorrow α τ_p τ_c (some v)).cyclicSnapshots tables hidden =
       .deadMutBorrow α τ_p τ_c (some (v.cyclicSnapshots tables hidden)) := by
@@ -99,7 +103,7 @@ theorem Value.cyclicSnapshots_deadMutBorrow
       exact ih _
 
 theorem Value.cyclicSnapshots_deadShrBorrow
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α : Option Lifetime) (τ : BC.Value) (v : Value) :
     (Value.deadShrBorrow α τ (some v)).cyclicSnapshots tables hidden =
       .deadShrBorrow α τ (some (v.cyclicSnapshots tables hidden)) := by
@@ -110,7 +114,7 @@ theorem Value.cyclicSnapshots_deadShrBorrow
       exact ih _
 
 theorem Value.cyclicSnapshots_virtualMutLoan
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v : Value) :
     (Value.virtualMutLoan α₀ α v τ_f τs).cyclicSnapshots tables hidden =
       .virtualMutLoan α₀ α (v.cyclicSnapshots tables hidden) τ_f τs := by
@@ -121,7 +125,7 @@ theorem Value.cyclicSnapshots_virtualMutLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_bot
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (τ : BC.Value) (v : Value) :
     (Value.bot (some v) τ).cyclicSnapshots tables hidden =
       .bot (some (v.cyclicSnapshots tables hidden)) τ := by
@@ -132,7 +136,7 @@ theorem Value.cyclicSnapshots_bot
       exact ih _
 
 theorem Value.cyclicSnapshots_activatedResLoan
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
     (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden =
       .activatedResLoan α p c β
@@ -155,7 +159,7 @@ theorem Value.cyclicSnapshots_activatedResLoan
               | cons next rest => simp [Value.cyclicSnapshots_cons]
 
 theorem Value.cyclicSnapshots_activatedResBorrow
-    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool)
     (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
     ∃ p', (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden =
       .activatedResBorrow α p' β f (v.cyclicSnapshots tables hidden) := by
@@ -166,7 +170,7 @@ theorem Value.cyclicSnapshots_activatedResBorrow
       exact ih _ _
 
 theorem Value.cyclicSnapshots_cml
-    (tables : List (LoanId → BC.Value)) (hidden vis : Bool)
+    (tables : List SnapTable) (hidden vis : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
     ∃ σ σs, (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshots tables hidden =
       .cyclicMutLoan vis ℓ Α_c α σ σs := by
@@ -178,7 +182,7 @@ theorem Value.cyclicSnapshots_cml
 
 theorem EnvRead.cyclicSnapshots_retained
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (hh : PathElem.cycle ∈ π.projs) (tables : List (LoanId → BC.Value)) :
+    (hh : PathElem.cycle ∈ π.projs) (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π (v.cyclicSnapshots tables true) := by
   induction tables generalizing Ω v with
   | nil => exact h
@@ -188,7 +192,7 @@ theorem EnvRead.cyclicSnapshots_retained
 
 theorem EnvRead.cyclicSnapshots
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (tables : List (LoanId → BC.Value)) :
+    (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π
       (v.cyclicSnapshots tables (Ω.snapshotPathMode π)) := by
   induction tables generalizing Ω v with
@@ -201,7 +205,7 @@ theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
     (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v))
-    (tables : List (LoanId → BC.Value)) :
+    (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π
       (.cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true)) := by
   induction tables generalizing Ω v with
@@ -209,10 +213,11 @@ theorem EnvRead.cyclicSnapshots_cmb
   | cons bases tables ih => exact ih (h.cyclicSnapshot_cmb bases)
 
 theorem Env.SnapshotTables.snoc
-    {Ω : Env} {tables : List (LoanId → BC.Value)} {bases : LoanId → BC.Value}
-    (h : Ω.SnapshotTables tables)
-    (hb : (Ω.cyclicSnapshots tables).SnapshotTable bases) :
-    Ω.SnapshotTables (tables ++ [bases]) := by
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {tables : List SnapTable} {bases : SnapTable}
+    (h : Ω.SnapshotTables D Δ Γ tables)
+    (hb : (Ω.cyclicSnapshots tables).SnapshotTable D Δ Γ bases) :
+    Ω.SnapshotTables D Δ Γ (tables ++ [bases]) := by
   induction h with
   | nil heq =>
       subst heq
@@ -223,8 +228,8 @@ theorem Env.SnapshotTables.snoc
 
 theorem Env.SnapshotTables.refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {tables : List (LoanId → BC.Value)}
-    (h : Ω.SnapshotTables tables)
+    {Ω : Env} {tables : List SnapTable}
+    (h : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧

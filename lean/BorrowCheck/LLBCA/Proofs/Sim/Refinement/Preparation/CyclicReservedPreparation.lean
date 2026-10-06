@@ -46,7 +46,7 @@ theorem MatchPreparation.read_crb
       exact ⟨initial, suffix, hr', .refl rfl⟩
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
-      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := hv.invert
+      obtain ⟨p', ts', rfl, hp, hviews⟩ := hv.invert
       exact ⟨p', ts', hr', hp⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨p₀, ts₀, hr₀, hp₀⟩ := ih₀ hinv hr
@@ -57,7 +57,7 @@ theorem EnvRead.cyclicSnapshot_crl_current
     {Ω : Env} {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix current))
-    (bases : LoanId → BC.Value) :
+    (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) (pre ++ [PathElem.loan]) (current.cyclicSnapshot bases true) := by
   have h := hr.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at h
@@ -117,11 +117,8 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
       (.transRule (hbase₁.toShared hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.1) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
-  have hbounds : w.SnapshotBounds D Δ Γ bases := by
-    cases hwread with
-    | base hlook hread => exact (hwf₁.snapshot_bounds htable hlook).subread hread
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hli hbounds himage hnew hcf
+    hwread hli htable himage hnew hcf
   obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
   have hloanSame := hloan₁.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hloanSame
