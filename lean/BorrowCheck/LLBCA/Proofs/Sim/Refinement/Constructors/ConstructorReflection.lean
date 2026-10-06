@@ -187,7 +187,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
   classical
   by_cases heq : η = τ₀
   · subst η
-    have hsw := v.cyclicSnapshot_wellFormed true hD hw hb
+    have hsw := v.cyclicSnapshot_wellFormed true hD hw.to_allowDead hb (fun _ => rfl)
     have hsr := v.cyclicSnapshot_repr true hD hw hb
     exact BC.SharedSubtype.trans hD hsw.toBC (hsr.toBC_sharedSubtype hD hw hsw) himage
   · have transparent {e : PathElem} {child : Value}
@@ -223,7 +223,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hchild := Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.1
             hl (hb.subread hread) hi hc hcf
           have hw' := Value.cyclicSnapshot_wellFormed
-            (.activatedResLoan α p c none f child) true hD hw hb
+            (.activatedResLoan α p c none f child) true hD hw.to_allowDead hb (fun _ => rfl)
           rw [Value.cyclicSnapshot] at hw'
           have hhead' := hw'.2.1
           simp only [Bool.true_and, Option.isNone, ↓reduceIte,
@@ -272,10 +272,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
           obtain ⟨hname, hindex, hlenArgs, hhead, hlenOld, holdfields⟩ :=
             hold.structural_components hD hciw holdlive
           simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC]
-          refine .cons rfl rfl hlenArgs hhead (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
+          refine .cons rfl rfl hlenArgs hhead
+            (by simp only [List.length_map, SnapTable.realizeFields_length,
+              Values.cyclicSnapshot_length, hlenV]) ?_
           intro i hi
-          have hiValue : i < values.length := by simpa only
-            [List.length_map, Values.cyclicSnapshot_length] using hi
+          have hiValue : i < values.length := by simpa only [List.length_map,
+            SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
           have hiNew : i < news.length := by omega
           have hiOld : i < olds.length := by omega
           have hread : Read (.adt T n flag αv τv values) [.field i] values[i] :=
@@ -289,9 +291,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
             (hw.read_at hread) (hv.read hread)
             (BC.Values.AllValidLifetimes.getElem hlold i hiOld)
             (hb.subread hread) himg (hcomponents i hiValue) (hfields i hiNew hiOld)
-          rw [Value.alphaAt_fieldAdt hiValue,
-            ← Values.cyclicSnapshot_get bases true Α values i hiValue] at hresult
-          simpa only [List.getElem_map] using hresult
+          rw [Value.alphaAt_fieldAdt hiValue] at hresult
+          have hreal := bases.realizeAt_realized true Α T n flag αv τv i
+            (values[i].cyclicSnapshot bases true Α)
+          rw [hb.decls] at hreal
+          rw [List.getElem_map, SnapTable.realizeFields_getElem,
+            Values.cyclicSnapshot_get bases true Α values i hiValue]
+          exact .transRule (hreal.toBC_shared Δ.toBC bases.ctx) hresult
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
@@ -585,7 +591,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       have hi := BC.SharedSubtype.transRule himage hOldDrop
       have hv' := SharedSubtypeVT.trans hD hw hs hNewDrop
       have hnew := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.2.2.2.2 hb hi hv' hcf
-      have hsw := v.cyclicSnapshot_wellFormed true hD hw hb
+      have hsw := v.cyclicSnapshot_wellFormed true hD hw.to_allowDead hb (fun _ => rfl)
       have hsr := v.cyclicSnapshot_repr true hD hw hb
       have hdecr := hsr.toBC_sharedSubtype hD hw hsw
       have hold := BC.SharedSubtype.transRule hdecr himage
@@ -711,7 +717,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 have hchild := hs.activatedResLoan_constructor hnewLive trivial (hs.wellFormed hD hw)
                 have hresult := Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.1
                   hl (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl))) hi hchild hcfWhole
-                have hw' := Value.cyclicSnapshot_wellFormed (.activatedResLoan a p c none future child) true hD hw hb
+                have hw' := Value.cyclicSnapshot_wellFormed
+                  (.activatedResLoan a p c none future child) true hD hw.to_allowDead hb
+                  (fun _ => rfl)
                 rw [Value.cyclicSnapshot] at hw'
                 have hh' := hw'.2.1
                 simp only [Bool.true_and, Option.isNone, ↓reduceIte, BC.Value.WellFormed] at hh'

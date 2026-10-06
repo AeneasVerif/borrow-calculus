@@ -125,9 +125,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := MatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr
   have hentry := htable₂ hborrow₂
-  have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre
-      (.cyclicMutLoan vis ℓ Α_c α (bases₂ ℓ) (List.replicate s.length (bases₂.lview ℓ))) :=
-    hr₂.cyclicSnapshot_cml bases₂
+  obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)

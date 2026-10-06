@@ -21,10 +21,9 @@ theorem prepare_shared_constructor_supported
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables ht.ctx, hobs, hi, hbc⟩
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
@@ -58,9 +57,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := SupportedMatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).preparation.read_cml hr
   have hentry := htable₂ hborrow₂
-  have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre
-      (.cyclicMutLoan vis ℓ Α_c α (bases₂ ℓ) (List.replicate s.length (bases₂.lview ℓ))) :=
-    hr₂.cyclicSnapshot_cml bases₂
+  obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)

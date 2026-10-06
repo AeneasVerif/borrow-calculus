@@ -101,25 +101,25 @@ theorem MatchPreparation.shared_prefix
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β loan))
     (hp : PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P k child π_p)
     (hr : EnvRead Ω' π_p w) :
-    ∃ loan', EnvRead Ω' π_l (.shrLoan vis ℓ β loan') ∧
+    ∃ vis' loan', EnvRead Ω' π_l (.shrLoan vis' ℓ β loan') ∧
       PlaceEval Γ Ω' (π_l ++ [PathElem.loan]) loan' P k w π_p := by
-  have hi {v w} (h : InitialViews D Δ Γ v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
-      ∃ c, w = .shrLoan vis ℓ β c := by
-    obtain ⟨c, rfl⟩ := he
+  have hi {v w} (h : InitialViews D Δ Γ v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
+      ∃ vis c, w = .shrLoan vis ℓ β c := by
+    obtain ⟨vis, c, rfl⟩ := he
     obtain ⟨c', rfl, hc⟩ := h.invert
-    exact ⟨c', rfl⟩
-  have hc {v w} (h : CyclicRepr D Δ Γ v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
-      ∃ c, w = .shrLoan vis ℓ β c := by
-    obtain ⟨c, rfl⟩ := he
-    obtain ⟨c', rfl, hc⟩ := h.invert
-    exact ⟨c', rfl⟩
-  obtain ⟨root, hroot, loan', rfl⟩ := h.read_property hi hc hl ⟨loan, rfl⟩
+    exact ⟨vis, c', rfl⟩
+  have hc {v w} (h : CyclicRepr D Δ Γ v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
+      ∃ vis c, w = .shrLoan vis ℓ β c := by
+    obtain ⟨vis, c, rfl⟩ := he
+    obtain ⟨vis', c', rfl, -, hc⟩ := h.invert
+    exact ⟨vis', c', rfl⟩
+  obtain ⟨root, hroot, vis', loan', rfl⟩ := h.read_property hi hc hl ⟨vis, loan, rfl⟩
   have hloan := hroot.append (Read.shrLoan rfl rfl (.base rfl rfl))
   obtain ⟨v', out', hr', hp'⟩ :=
     h.read_placeEval (hl.append (Read.shrLoan rfl rfl (.base rfl rfl))) hp
   cases hloan.det hr'
   cases (hp'.read_endpoint hloan).det hr
-  exact ⟨loan', hroot, hp'⟩
+  exact ⟨vis', loan', hroot, hp'⟩
 
 end BorrowCheck.LLBCA
 

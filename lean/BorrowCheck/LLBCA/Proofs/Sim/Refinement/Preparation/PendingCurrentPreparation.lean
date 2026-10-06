@@ -73,21 +73,21 @@ theorem MatchPreparation.read_resLoan
     {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p current vis b₀ β f ts)) :
-    ∃ w, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f ts) := by
+    ∃ w xs, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs)) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts) :
-      ∃ c, w = .resLoan res ℓ a₀ α p c vis b₀ β f ts := by
-    obtain ⟨c, rfl⟩ := hp
+      (hp : ∃ c xs, v = .resLoan res ℓ a₀ α p c vis b₀ β f (ts ++ xs)) :
+      ∃ c xs, w = .resLoan res ℓ a₀ α p c vis b₀ β f (ts ++ xs) := by
+    obtain ⟨c, xs, rfl⟩ := hp
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact ⟨d, rfl⟩
+    exact ⟨d, xs, rfl⟩
   have hc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts) :
-      ∃ c, w = .resLoan res ℓ a₀ α p c vis b₀ β f ts := by
-    obtain ⟨c, rfl⟩ := hp
-    obtain ⟨d, rfl, hd⟩ := h.invert
-    exact ⟨d, rfl⟩
-  obtain ⟨w, hr', c, rfl⟩ := h.read_property hi hc hr ⟨current, rfl⟩
-  exact ⟨c, hr'⟩
+      (hp : ∃ c xs, v = .resLoan res ℓ a₀ α p c vis b₀ β f (ts ++ xs)) :
+      ∃ c xs, w = .resLoan res ℓ a₀ α p c vis b₀ β f (ts ++ xs) := by
+    obtain ⟨c, xs, rfl⟩ := hp
+    obtain ⟨d, ts', rfl, ⟨ys, rfl, -⟩, hd⟩ := h.invert
+    exact ⟨d, xs ++ ys, by rw [List.append_assoc]⟩
+  obtain ⟨w, hr', c, xs, rfl⟩ := h.read_property hi hc hr ⟨current, [], by rw [List.append_nil]⟩
+  exact ⟨c, xs, hr'⟩
 
 theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -109,8 +109,8 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hf : BC.SharedSubtype D Δ.toBC Γ future future')
     (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
-    EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f ts) ∧
-      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f ts)
+    ∃ xs, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs)) ∧
+      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f (ts ++ xs))
         (.resLoan (some a) promise η b future) ∧
       BC.SharedSubtype D Δ.toBC Γ (.resLoan (some a) promise η b future)
         (.resLoan (some a) promise current b future) ∧
@@ -126,9 +126,14 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
   obtain ⟨view, hm, hα₀, hβ₀, hp₀, hc₀, hf₀⟩ :=
     hview.pending_current hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr)
       (hwf.allLive_of_envRead hr) ha
-  obtain ⟨w', hr'⟩ := hprep.preparation.read_resLoan hr
+  obtain ⟨w', xs, hr'⟩ := hprep.preparation.read_resLoan hr
   cases (hr'.append (.resLoan rfl rfl (.base rfl rfl))).det hwread
-  refine ⟨hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm
+  have hm' : view ∈ f :: (ts ++ xs) := by
+    rcases List.mem_cons.mp hm with hv | hv
+    · rw [hv]
+      exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (List.mem_append_left _ hv)
+  refine ⟨xs, hr', .resLoan rfl hα₀ hβ₀ hp₀ hnew hm'
       (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf₀),
     .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hbelow (.refl rfl),
     .resLoan rfl rfl hα hβ hp htarget hf, ?_, ?_,
@@ -163,15 +168,15 @@ theorem EnvRead.prepare_pending_current_constructor
       (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write (.resLoan (some a') promise' (.adt T βs σs) b' future')
       [BC.PathElem.loan] (.cons T c σs (T_d.fieldTypes c βs σs)) σ') :
-    ∃ Ω' w, Call.SupportedMatchPreparation D Δ Γ Ω Ω' ∧
+    ∃ Ω' w xs, Call.SupportedMatchPreparation D Δ Γ Ω Ω' ∧
       BC.SourceConstructorRefines D Γ
         (.resLoan (some a) promise (.adt T αs τs) b future)
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) ∧
       BC.CurrentConstructorStep D Γ
         (.resLoan (some a) promise (.adt T αs τs) b future)
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) ∧
-      EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f suffix) ∧
-      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f suffix)
+      EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f (suffix ++ xs)) ∧
+      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f (suffix ++ xs))
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) ∧
       BC.SharedSubtype D Δ.toBC Γ
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future)
@@ -220,10 +225,10 @@ theorem EnvRead.prepare_pending_current_constructor
   have hco : BC.AccessCoherent D Δ.toBC Γ
       (.resLoan (some a) promise (.adt T αs τs) b future) :=
     hwf.accessCoherent hinv.borrowDepAcyclic hr hview
-  exact ⟨Ω', w, hprep, .of_currentStep hstep hli hco, hstep,
-    hprep.lift_pending_current hinv hr hview hli.1 hr' hnew
+  obtain ⟨xs, hlift⟩ := hprep.lift_pending_current hinv hr hview hli.1 hr' hnew
     hbelow htarget hα hβ hpromise hfuture hlife
-      (fun Ξ h => h.constructor hwf.declsWf hT hc hwc)⟩
+      (fun Ξ h => h.constructor hwf.declsWf hT hc hwc)
+  exact ⟨Ω', w, xs, hprep, .of_currentStep hstep hli hco, hstep, hlift⟩
 
 end BorrowCheck.LLBCA
 

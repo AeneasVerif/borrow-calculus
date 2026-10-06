@@ -100,7 +100,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           simp only [Option.map_some, Nat.lt_irrefl, ↓reduceIte] at hget'
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
-          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds false
+          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
@@ -152,6 +152,70 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
           exact .some ⟨rfl, (each i hget).2⟩
         · simp only [Option.map_some, if_neg hi]
           exact .some ⟨rfl, rfl⟩
+
+/-- The visible pass keeps shared-loan visibility along every spine: realization only
+    happens in hidden mode, off the spines. -/
+theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : Value) :
+    CyclicRepr.SpineVis v (v.cyclicSnapshot bases false A) := by
+  have hlist : ∀ (B : BC.LftSet) (vs : List Value),
+      (∀ i (hi : i < vs.length), CyclicRepr.SpineVis vs[i] (vs[i].cyclicSnapshot bases false B)) →
+      ∀ i (h₁ : i < vs.length) (h₂ : i < (Values.cyclicSnapshot bases false B vs).length),
+        CyclicRepr.SpineVis vs[i] (Values.cyclicSnapshot bases false B vs)[i] := by
+    intro B vs hall i h₁ h₂
+    rw [Values.cyclicSnapshot_get bases false B vs i h₁]
+    exact hall i h₁
+  cases v with
+  | box c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases A c
+  | mutBorrow _ α₀ _ _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | shrLoan vis _ α c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis, true_and] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | fakeMutLoan _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases A c
+  | resLoan _ _ α₀ _ _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | tuple vs =>
+      simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
+      refine hlist A vs (fun i hi => ?_)
+      have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      exact Value.cyclicSnapshot_spineVis bases A vs[i]
+  | adt T n cons αs τs vs =>
+      cases cons with
+      | true =>
+          simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis,
+            SnapTable.realizeFields_of_not bases _ (.inl rfl)]
+          refine hlist A vs (fun i hi => ?_)
+          have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          exact Value.cyclicSnapshot_spineVis bases A vs[i]
+      | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+  | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
+  | cyclicResLoan | cyclicResBorrow | ifThenElse =>
+      simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
+termination_by sizeOf v
+decreasing_by
+  all_goals simp_wf
+  all_goals omega
+
+theorem Env.cyclicSnapshotPrefix_spineVis (Ω : Env) (bases : SnapTable) (n : Nat) :
+    Env.SpineVis Ω (Ω.cyclicSnapshotPrefix bases n) := by
+  intro i
+  rw [Env.cyclicSnapshotPrefix_bindings]
+  cases hget : Ω.bindings[i]? with
+  | none => exact .none
+  | some p =>
+      obtain ⟨b, v⟩ := p
+      by_cases hi : i < n
+      · simp only [Option.map_some, if_pos hi]
+        exact .some (Value.cyclicSnapshot_spineVis bases ∅ v)
+      · simp only [Option.map_some, if_neg hi]
+        exact .some (CyclicRepr.SpineVis.refl v)
 
 /-- A complete finite pass through all bindings, including outer frames. -/
 noncomputable def Env.cyclicSnapshot (bases : SnapTable) (Ω : Env) : Env :=

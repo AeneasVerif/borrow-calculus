@@ -109,7 +109,8 @@ theorem Value.cyclicSnapshot_toBC
                 Bool.false_eq_true, ↓reduceIte, Value.toBC]
       | true =>
           simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
-            Bool.false_eq_true, ↓reduceIte, Value.toBC, hm]
+            Bool.false_eq_true, ↓reduceIte, Value.toBC,
+            SnapTable.realizeFields_of_not _ _ (Or.inl rfl), hm]
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -135,7 +136,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
-  obtain ⟨hstep, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds false
+  obtain ⟨hstep, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds
     (hΩ.snapshot_bounds htable hlook) (hclosed.snapshot_partners htable hlook) hlook
   have hh : v.CyclesHidden := by
     intro P vis ℓ Α_c α τ_f τs hr

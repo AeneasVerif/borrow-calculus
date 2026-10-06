@@ -17,12 +17,14 @@ theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftC
   intro Q name w hr
   obtain ⟨old, hold, hshape⟩ := hrel.read_back hr
   obtain ⟨payload, rfl, hpayload⟩ := hshape.invert_back
-  obtain ⟨hidden', hread⟩ := hold.cyclicSnapshot bases hidden Α
+  obtain ⟨out, hread, hstar⟩ := hold.cyclicSnapshot bases hidden Α
+  simp only [Value.cyclicSnapshot] at hstar
+  rw [Value.RealizedStar.inv_var hstar] at hread
   have heq := hread.det hr
-  simp only [Value.cyclicSnapshot, Value.var.injEq, true_and] at heq
+  simp only [Value.var.injEq, true_and] at heq
   rw [← heq]
   have hpb := (hb.subread hold).subread (Read.var rfl rfl (.base rfl rfl))
-  exact payload.cyclicSnapshot_frozen bases hidden' _ (hpb.viewsFrozen hD) (hvars hold)
+  exact payload.cyclicSnapshot_frozen bases _ _ (hpb.viewsFrozen hD) (hvars hold)
 
 theorem snapshot_bindings_map (bases : SnapTable) (Ω : Env) :
     (Ω.cyclicSnapshot bases).bindings =
@@ -52,8 +54,8 @@ theorem snapshot_binding_provenance
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
       (∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        (p.2.cyclicSnapshot bases false ∅).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
-          Ξ) ∧
+        Value.AllValidLifetimes Ξ
+          (p.2.cyclicSnapshot bases false ∅).eraseHiddenLoanLifetimes.eraseCyclicSets) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false ∅) Q (.var name w) →
         w.Frozen Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp

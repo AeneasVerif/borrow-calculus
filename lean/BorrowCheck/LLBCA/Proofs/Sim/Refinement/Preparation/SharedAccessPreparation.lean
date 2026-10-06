@@ -481,7 +481,7 @@ private theorem shared_access_preparation_fuel_supported
                             shared_access_preparation_fuel_supported hFuel hinv hread hchildView
                               (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
                               hl₀.2.2.2.1 hl.2.2.2.1 hcurrent hacc hT hc hpchild hwriteChild
-                          obtain ⟨hrroot, hvroot, hbelow, htarget, hlife, hfrozen, hi, hbc⟩ :=
+                          obtain ⟨xs, hrroot, hvroot, hbelow, htarget, hlife, hfrozen, hi, hbc⟩ :=
                             hprep.lift_pending_current hinv hr hwhole hl₀.1 hr₁ hv₁
                               hb ht hα hβ hpromise hfuture hv hf
                           exact ⟨Ω₁, _, _, hprep, hrroot, hvroot, hbelow, htarget, hlife, hfrozen,
@@ -1150,7 +1150,7 @@ private theorem shared_access_preparation_fuel_supported
                         have hwi := (Env.wellFormed_read_at hwf₁.bindingsWf hrborrow₁).2.2.1
                         have hli := (hwf₁.allLive_of_envRead hrborrow₁).2.1
                         have hbi := BC.SharedSubtype.trans hwf₁.declsWf hwi hbelowInitial hs
-                        obtain ⟨loan₁, hloan₁, -⟩ :=
+                        obtain ⟨vis₁, loan₁, hloan₁, -⟩ :=
                           hprep.preparation.shared_prefix (k := .immut) hloan (.base rfl rfl) hr₁
                         cases (hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl))).det hr₁
                         obtain ⟨π_i, vis_i, β_i, loan_i, hloan_i, hle_i, hview_i⟩ :=
@@ -1168,7 +1168,7 @@ private theorem shared_access_preparation_fuel_supported
                           intro R id' γ₀ initial' γ current' hread
                           obtain ⟨hR, heq⟩ := hread.shrBorrow_eq
                           cases heq
-                          exact ⟨π_l, vis, β, _, hloan₁, hloanLife, hvζ⟩
+                          exact ⟨π_l, vis₁, β, _, hloan₁, hloanLife, hvζ⟩
                         obtain ⟨Ω₂, hw₂⟩ := hrborrow₁.write_exists
                           (new := .shrBorrow id initialLife ζ currentLife current₁)
                         have hζbelow := hζ.sharedSubtype (Γ := Γ) hwf₁.declsWf hwi

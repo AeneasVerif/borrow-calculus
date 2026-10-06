@@ -107,9 +107,17 @@ theorem CyclicRepr.preparationChild
     ∃ child', w.preparationChild = some (e, child') := by
   unfold Value.preparationChild at he
   split at he
-  case h_1 | h_2 | h_3 =>
+  case h_1 =>
+      cases he
+      obtain ⟨vis', child', rfl, -, hc⟩ := h.invert
+      exact ⟨child', rfl⟩
+  case h_2 =>
       cases he
       obtain ⟨child', rfl, hc⟩ := h.invert
+      exact ⟨child', rfl⟩
+  case h_3 =>
+      cases he
+      obtain ⟨child', τs', rfl, -, hc⟩ := h.invert
       exact ⟨child', rfl⟩
   case h_4 | h_5 | h_6 =>
       cases he
@@ -244,9 +252,17 @@ theorem CyclicRepr.sharedPreparationChild
   case h_3 =>
       unfold Value.preparationChild at he
       split at he
-      case h_1 | h_2 | h_3 =>
+      case h_1 =>
+          cases he
+          obtain ⟨vis', child', rfl, -, hc⟩ := h.invert
+          exact ⟨child', rfl⟩
+      case h_2 =>
           cases he
           obtain ⟨child', rfl, hc⟩ := h.invert
+          exact ⟨child', rfl⟩
+      case h_3 =>
+          cases he
+          obtain ⟨child', τs', rfl, -, hc⟩ := h.invert
           exact ⟨child', rfl⟩
       case h_4 | h_5 | h_6 =>
           cases he

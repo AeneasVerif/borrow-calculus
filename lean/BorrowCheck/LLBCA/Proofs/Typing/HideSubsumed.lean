@@ -243,7 +243,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | derefBox hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -264,7 +265,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -276,7 +278,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | resLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -298,7 +301,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | deadShrBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -308,7 +312,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -318,7 +323,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -339,7 +345,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
-      | resBorrow hv | resLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | resBorrow hv | resLoan hv
+      | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -349,7 +356,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
-      | resBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | resBorrow hv | resLoan hv
+      | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -359,7 +367,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | shrLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -393,7 +402,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | ifThenElse hv | lit hv | var hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw
       ih =>
       subst_vars
@@ -425,7 +435,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResBorrow hv | activatedResLoan hv
+      | cyclicResLoan hv | cyclicResBorrow hv => cases hv
 /-- **Hiding a subsumed shared loan at a path.** Hiding the visible shared loan
     read at `P` preserves well-formedness of the whole value, as long as the
     loan's lifetime is below a *live* member of the local index at `P`

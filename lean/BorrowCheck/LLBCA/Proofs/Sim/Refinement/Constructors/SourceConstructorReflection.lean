@@ -403,7 +403,8 @@ private theorem source_constructor_reflection_exact
           obtain ⟨fields, rfl, hlen, hc⟩ := hcf.cons_inv
           obtain ⟨_, _, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreW
           have hn : vs.length = fields.length := by simpa only [List.length_map] using hlen
-          simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_or, Bool.not_true, Bool.false_and]
+          simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_or, Bool.not_true, Bool.false_and,
+            SnapTable.realizeFields_of_not bases _ (.inl rfl)]
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
             (by simpa only [List.length_map, Values.cyclicSnapshot_length] using hn) ?_
           intro i hi
@@ -446,9 +447,11 @@ private theorem source_constructor_reflection_exact
                 have hn : vs.length = fields.length := hlenV.trans hlen
                 simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte]
                 refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
-                  (by simpa only [List.length_map, Values.cyclicSnapshot_length] using hn) ?_
+                  (by simpa only [List.length_map, SnapTable.realizeFields_length,
+                    Values.cyclicSnapshot_length] using hn) ?_
                 intro i hi
-                have hiv : i < vs.length := by simpa only [List.length_map, Values.cyclicSnapshot_length] using hi
+                have hiv : i < vs.length := by simpa only [List.length_map,
+                  SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
                 have hib : i < (Td.fieldTypes n as args).length := by omega
                 have hif : i < fields.length := by omega
                 have hiκ : i < κs.length := by omega
@@ -465,9 +468,12 @@ private theorem source_constructor_reflection_exact
                 have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
                   hlfield htable hold hchild (hc i hib hif)
                 rw [Env.alphaAt_append' hr, Value.alphaAt_fieldAdt hiv] at hbound
-                simp only [List.getElem_map]
-                rw [Values.cyclicSnapshot_get bases true _ vs i hiv]
-                exact hbound
+                have hreal := bases.realizeAt_realized true (Ω.alphaAt bases.ctx pre) T n false
+                  (some as) args i (vs[i].cyclicSnapshot bases true (Ω.alphaAt bases.ctx pre))
+                rw [hb.decls] at hreal
+                rw [List.getElem_map, SnapTable.realizeFields_getElem,
+                  Values.cyclicSnapshot_get bases true _ vs i hiv]
+                exact .transRule (hreal.toBC_shared Δ.toBC bases.ctx) hbound
 termination_by (sizeOf v, 0)
 decreasing_by
   all_goals

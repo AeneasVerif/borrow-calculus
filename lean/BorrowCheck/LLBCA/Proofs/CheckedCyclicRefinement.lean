@@ -15,21 +15,30 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- A future-view sequence extended at its end, whose latest view decreases at the
+    empty index. -/
+def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Value)
+    (τs τs' : List BC.Value) : Prop :=
+  ∃ xs, τs' = τs ++ xs ∧ BC.Subtype D Δ.toBC Γ ∅ (latestFuture b τs') (latestFuture b τs)
+
 mutual
 /-- Structural cyclic representation permits ADT exposure and shared lowering
     of all CML future views and SB current types. Actual children, including
-    retained values, are related recursively. CML suffixes preserve length and
-    order; SB initial types remain identical. ADT exposure erases lifetime
+    retained values, are related recursively. CML suffixes keep their order;
+    SB initial types remain identical. ADT exposure erases lifetime
     metadata; unchanged flags preserve it. The target binding check requires
     initial support for new SB currents and validity of the new ordinary chain.
-    An activated loan with empty future lifetime may synchronize its future
-    annotation with (an erasure of) the prepared payload's actual BC image. Activated-borrow
-    promises decrease ordinarily. A cyclic reserved borrow's base may
-    decrease ordinarily, and pending/cyclic reserved-borrow suffixes may
-    lower sharedly, preserving length and order. Target-local pair checks retain
+    An activated loan may synchronize its future annotation with a smaller one
+    (an erasure of the prepared payload's actual BC image, or of the old future).
+    Activated-borrow promises and conditional alternatives decrease ordinarily.
+    A cyclic reserved borrow's base may decrease ordinarily, and pending/cyclic
+    reserved-borrow suffixes may lower sharedly. Every future-view sequence may be
+    extended at its end by views lowering its latest one (`ViewExt`), and a visible
+    shared loan may be hidden: both realize the erasure of an exposed ADT's fields
+    towards their declared types. Target-local pair checks retain
     typing at a changed cyclic reserved base. Literals preserve their complete
-    optional identifier/visibility tag and literal; conditionals preserve their guard, stored
-    Boolean, and alternative annotation while relating actual payloads. Cyclic
+    optional identifier/visibility tag and literal; conditionals preserve their guard
+    and stored Boolean while relating actual payloads. Cyclic
     values keep their stored lifetime set, so cyclic partners keep sharing it. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
 def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
@@ -39,7 +48,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .tuple vs, .tuple vs' => CyclicReprList D Δ Γ vs vs'
   | .box v, .box v' => CyclicRepr D Δ Γ v v'
   | .mutLoan vis ℓ α₀ α τ_f τ_s, .mutLoan vis' ℓ' α'₀ α' τ'_f τ'_s =>
-      vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ τ'_s = τ_s
+      vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
   | .mutBorrow ℓ α₀ α τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
   | .deadMutBorrow α τ_p τ_c v, .deadMutBorrow α' τ'_p τ'_c v' =>
@@ -47,11 +56,11 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .cyclicMutBorrow ℓ Α_c β τ_p τ_c v, .cyclicMutBorrow ℓ' Α_c' β' τ'_p τ'_c v' =>
       ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
   | .virtualMutLoan α₀ α v τ_f τ_s, .virtualMutLoan α'₀ α' v' τ'_f τ'_s =>
-      α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ τ'_s = τ_s ∧ CyclicRepr D Δ Γ v v'
+      α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s ∧ CyclicRepr D Δ Γ v v'
   | .fakeMutLoan α v, .fakeMutLoan α' v' =>
       α' = α ∧ CyclicRepr D Δ Γ v v'
   | .shrLoan vis ℓ α v, .shrLoan vis' ℓ' α' v' =>
-      vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧ CyclicRepr D Δ Γ v v'
+      (vis' = vis ∨ vis' = false) ∧ ℓ' = ℓ ∧ α' = α ∧ CyclicRepr D Δ Γ v v'
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ' τ
@@ -66,29 +75,29 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
-      List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τ'_s τ_s
+      ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τ_s ∧ ViewExt D Δ Γ τ'_f σs τ'_s
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts, .resLoan res' k a'₀ α' p' c' vis' b'₀ β' f' ts' =>
-      (res', k, a'₀, α', p', vis', b'₀, β', f', ts') =
-        (res, ℓ, a₀, α, p, vis, b₀, β, f, ts) ∧
+      (res', k, a'₀, α', p', vis', b'₀, β', f') =
+        (res, ℓ, a₀, α, p, vis, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ c c'
   | .resBorrow res ℓ a₀ α p ts b₀ β f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f' =>
       (res', k, a'₀, α', p', b'₀, β', f') = (res, ℓ, a₀, α, p, b₀, β, f) ∧
-        List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
+        ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
-        (f' = f ∨ (β = none ∧ BC.Subtype D Δ.toBC Γ ∅ f' f ∧
-          BC.SharedSubtype D Δ.toBC Γ f' w.toBC)) ∧ CyclicRepr D Δ Γ v w
+        (f' = f ∨ BC.Subtype D Δ.toBC Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
       (α', β', f') = (α, β, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
   | .cyclicResLoan vis ℓ Α_c b₀ β f ts v, .cyclicResLoan vis' k Α_c' b'₀ β' f' ts' w =>
-      (vis', k, Α_c', b'₀, β', f', ts') = (vis, ℓ, Α_c, b₀, β, f, ts) ∧ CyclicRepr D Δ Γ v w
+      (vis', k, Α_c', b'₀, β', f') = (vis, ℓ, Α_c, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
+        CyclicRepr D Δ Γ v w
   | .cyclicResBorrow ℓ Α_c b₀ β f p ts, .cyclicResBorrow k Α_c' b'₀ β' f' p' ts' =>
       (k, Α_c', b'₀, β', f') = (ℓ, Α_c, b₀, β, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧
-        List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
+        ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
   | .ifThenElse s b v τ, .ifThenElse s' b' v' τ' =>
-      s' = s ∧ b' = b ∧ τ' = τ ∧ CyclicRepr D Δ Γ v v'
+      s' = s ∧ b' = b ∧ (τ' = τ ∨ BC.Subtype D Δ.toBC Γ ∅ τ' τ) ∧ CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

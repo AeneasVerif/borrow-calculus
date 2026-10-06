@@ -168,40 +168,148 @@ theorem Value.cyclicSnapshots_cml
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
       exact ih _ _
 
-theorem EnvRead.cyclicSnapshots_retained
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (hh : PathElem.cycle ∈ π.projs) (tables : List SnapTable)
-    (hctx : ∀ bases ∈ tables, bases.ctx = Γ) :
-    EnvRead (Ω.cyclicSnapshots tables) π (v.cyclicSnapshots tables true (Ω.alphaAt Γ π)) := by
+/-- A shape kept by the pass and by its realizations survives a series of passes. -/
+theorem EnvRead.cyclicSnapshots_shape {Ω : Env} {π : Path} {v : Value}
+    (P : Value → Prop)
+    (hP : ∀ (bases : SnapTable) (mode : Bool) (A : BC.LftSet) (v r : Value), P v →
+      Value.RealizedStar bases.decls bases.ctx (v.cyclicSnapshot bases mode A) r → P r)
+    (h : EnvRead Ω π v) (hv : P v) (tables : List SnapTable) :
+    ∃ w, EnvRead (Ω.cyclicSnapshots tables) π w ∧ P w := by
   induction tables generalizing Ω v with
-  | nil => exact h
+  | nil => exact ⟨v, h, hv⟩
   | cons bases tables ih =>
-      have hr := h.cyclicSnapshot_retained hh bases
-      rw [hctx bases (by simp)] at hr
-      have hr' := ih hr (fun b hb => hctx b (by simp [hb]))
-      rwa [h.alphaAt_snapshot Γ bases] at hr'
+      obtain ⟨r, hr, hstar⟩ := h.cyclicSnapshot bases
+      exact ih hr (hP bases _ _ v r hv hstar)
 
-theorem EnvRead.cyclicSnapshots
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (tables : List SnapTable) (hctx : ∀ bases ∈ tables, bases.ctx = Γ) :
-    EnvRead (Ω.cyclicSnapshots tables) π
-      (v.cyclicSnapshots tables (Ω.snapshotPathMode π) (Ω.alphaAt Γ π)) := by
-  induction tables generalizing Ω v with
-  | nil => exact h
-  | cons bases tables ih =>
-      have hr := h.cyclicSnapshot bases
-      rw [hctx bases (by simp)] at hr
-      have hr' := ih hr (fun b hb => hctx b (by simp [hb]))
-      simpa only [Env.cyclicSnapshots_cons, Value.cyclicSnapshots_cons,
-        h.snapshotPathMode_snapshot bases, h.alphaAt_snapshot Γ bases] using hr'
-
-theorem EnvRead.alphaAt_snapshots
-    {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v) (Γ : BC.LftCtx)
+theorem EnvRead.cyclicSnapshots_shrLoan {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {c : Value} (h : EnvRead Ω π (.shrLoan vis ℓ α c))
     (tables : List SnapTable) :
-    (Ω.cyclicSnapshots tables).alphaAt Γ π = Ω.alphaAt Γ π := by
-  induction tables generalizing Ω v with
-  | nil => rfl
-  | cons bases tables ih => exact (ih (h.cyclicSnapshot bases)).trans (h.alphaAt_snapshot Γ bases)
+    ∃ vis' c', EnvRead (Ω.cyclicSnapshots tables) π (.shrLoan vis' ℓ α c') ∧
+      (vis' = vis ∨ vis' = false) := by
+  obtain ⟨w, hw, vis', c', rfl, hvis⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ vis' c', r = .shrLoan vis' ℓ α c' ∧ (vis' = vis ∨ vis' = false))
+    (by
+      intro bases mode A v r ⟨vis₁, c₁, hv, hvis₁⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      obtain ⟨vis₂, c₂, rfl, hvis₂⟩ := Value.RealizedStar.inv_shrLoan hstar
+      refine ⟨vis₂, c₂, rfl, ?_⟩
+      rcases hvis₂ with rfl | rfl
+      · exact hvis₁
+      · exact .inr rfl)
+    ⟨vis, c, rfl, .inl rfl⟩ tables
+  exact ⟨vis', c', hw, hvis⟩
+
+theorem EnvRead.cyclicSnapshots_fakeMutLoan {Ω : Env} {π : Path} {α : Option Lifetime}
+    {c : Value} (h : EnvRead Ω π (.fakeMutLoan α c)) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.fakeMutLoan α c') := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape (fun r => ∃ c', r = .fakeMutLoan α c')
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      exact Value.RealizedStar.inv_fakeMutLoan hstar)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_virtualMutLoan {Ω : Env} {π : Path} {α₀ α : Lifetime}
+    {c : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : EnvRead Ω π (.virtualMutLoan α₀ α c τ_f τs)) (tables : List SnapTable) :
+    ∃ c' τs', EnvRead (Ω.cyclicSnapshots tables) π (.virtualMutLoan α₀ α c' τ_f τs') := by
+  obtain ⟨w, hw, c', τs', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c' τs', r = .virtualMutLoan α₀ α c' τ_f τs')
+    (by
+      intro bases mode A v r ⟨c₁, τs₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      exact Value.RealizedStar.inv_virtualMutLoan hstar)
+    ⟨c, τs, rfl⟩ tables
+  exact ⟨c', τs', hw⟩
+
+theorem EnvRead.cyclicSnapshots_activatedResBorrow {Ω : Env} {π : Path}
+    {α β : Option Lifetime} {p f : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.activatedResBorrow α p β f c)) (tables : List SnapTable) :
+    ∃ p' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResBorrow α p' β f c') := by
+  obtain ⟨w, hw, p', c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ p' c', r = .activatedResBorrow α p' β f c')
+    (by
+      intro bases mode A v r ⟨p₁, c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      exact Value.RealizedStar.inv_activatedResBorrow hstar)
+    ⟨p, c, rfl⟩ tables
+  exact ⟨p', c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
+    {α β : Option Lifetime} {p cur f : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.activatedResLoan α p cur β f c)) (tables : List SnapTable) :
+    ∃ f' c', EnvRead (Ω.cyclicSnapshots tables) π (.activatedResLoan α p cur β f' c') := by
+  obtain ⟨w, hw, f', c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ f' c', r = .activatedResLoan α p cur β f' c')
+    (by
+      intro bases mode A v r ⟨f₁, c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      obtain ⟨f₂, rfl, -⟩ := Value.RealizedStar.inv_activatedResLoan hstar
+      exact ⟨f₂, _, rfl⟩)
+    ⟨f, c, rfl⟩ tables
+  exact ⟨f', c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_deadMutBorrow {Ω : Env} {π : Path}
+    {α : Option Lifetime} {τ_p τ_c : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.deadMutBorrow α τ_p τ_c (some c))) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadMutBorrow α τ_p τ_c (some c')) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .deadMutBorrow α τ_p τ_c (some c'))
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
+      exact ⟨_, Value.RealizedStar.inv_deadMutBorrow hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_deadShrBorrow {Ω : Env} {π : Path}
+    {α : Option Lifetime} {τ : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.deadShrBorrow α τ (some c))) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadShrBorrow α τ (some c')) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .deadShrBorrow α τ (some c'))
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
+      exact ⟨_, Value.RealizedStar.inv_deadShrBorrow hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : Value}
+    (h : EnvRead Ω π (.bot (some c) τ)) (tables : List SnapTable) :
+    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.bot (some c') τ) := by
+  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ c', r = .bot (some c') τ)
+    (by
+      intro bases mode A v r ⟨c₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
+      exact ⟨_, Value.RealizedStar.inv_bot hstar⟩)
+    ⟨c, rfl⟩ tables
+  exact ⟨c', hw⟩
+
+theorem EnvRead.cyclicSnapshots_cml {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (h : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) (tables : List SnapTable) :
+    ∃ σ σs, EnvRead (Ω.cyclicSnapshots tables) π (.cyclicMutLoan vis ℓ Α_c α σ σs) := by
+  obtain ⟨w, hw, σ, σs, rfl⟩ := h.cyclicSnapshots_shape
+    (fun r => ∃ σ σs, r = .cyclicMutLoan vis ℓ Α_c α σ σs)
+    (by
+      intro bases mode A v r ⟨σ₁, σs₁, hv⟩ hstar
+      subst hv
+      simp only [Value.cyclicSnapshot] at hstar
+      obtain ⟨σs₂, rfl, -⟩ := Value.RealizedStar.inv_cyclicMutLoan hstar
+      exact ⟨_, _, rfl⟩)
+    ⟨τ_f, τs, rfl⟩ tables
+  exact ⟨σ, σs, hw⟩
 
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}

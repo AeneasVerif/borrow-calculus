@@ -14,21 +14,21 @@ theorem MatchPreparation.read_crl
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix current)) :
-    ∃ w, EnvRead Ω' pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix w) := by
+    ∃ suffix' w, EnvRead Ω' pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix' w) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .cyclicResLoan vis ℓ Α_c b₀ β future suffix c) :
-      ∃ c, w = .cyclicResLoan vis ℓ Α_c b₀ β future suffix c := by
-    obtain ⟨c, rfl⟩ := hp
+      (hp : ∃ ts c, v = .cyclicResLoan vis ℓ Α_c b₀ β future ts c) :
+      ∃ ts c, w = .cyclicResLoan vis ℓ Α_c b₀ β future ts c := by
+    obtain ⟨ts, c, rfl⟩ := hp
     obtain ⟨d, rfl, hd⟩ := h.invert
-    exact ⟨d, rfl⟩
+    exact ⟨ts, d, rfl⟩
   have hc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ c, v = .cyclicResLoan vis ℓ Α_c b₀ β future suffix c) :
-      ∃ c, w = .cyclicResLoan vis ℓ Α_c b₀ β future suffix c := by
-    obtain ⟨c, rfl⟩ := hp
-    obtain ⟨d, rfl, hd⟩ := h.invert
-    exact ⟨d, rfl⟩
-  obtain ⟨w, hr', c, rfl⟩ := h.read_property hi hc hr ⟨current, rfl⟩
-  exact ⟨c, hr'⟩
+      (hp : ∃ ts c, v = .cyclicResLoan vis ℓ Α_c b₀ β future ts c) :
+      ∃ ts c, w = .cyclicResLoan vis ℓ Α_c b₀ β future ts c := by
+    obtain ⟨ts, c, rfl⟩ := hp
+    obtain ⟨d, ts', rfl, -, hd⟩ := h.invert
+    exact ⟨ts', d, rfl⟩
+  obtain ⟨w, hr', ts, c, rfl⟩ := h.read_property hi hc hr ⟨suffix, current, rfl⟩
+  exact ⟨ts, c, hr'⟩
 
 theorem MatchPreparation.read_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -60,9 +60,10 @@ theorem EnvRead.cyclicSnapshot_crl_current
     (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) (pre ++ [PathElem.loan])
       (current.cyclicSnapshot bases true Α_c) := by
-  have h := hr.cyclicSnapshot bases
-  simp only [Value.cyclicSnapshot] at h
-  exact h.append (.cyclicResLoan rfl rfl (.base rfl rfl))
+  obtain ⟨r', hr', hstar⟩ := hr.cyclicSnapshot bases
+  simp only [Value.cyclicSnapshot] at hstar
+  obtain ⟨ts', rfl⟩ := hstar.inv_cyclicResLoan
+  exact hr'.append (.cyclicResLoan rfl rfl (.base rfl rfl))
 
 theorem PlaceEval.crb_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
@@ -107,7 +108,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
   obtain ⟨base₁, suffix₁, hr₁, hbase₁⟩ := hprep.preparation.read_crb hinv hr
-  obtain ⟨w', hloan₁⟩ := hprep.preparation.read_crl hloan
+  obtain ⟨ts₁, w', hloan₁⟩ := hprep.preparation.read_crl hloan
   cases hwread.det (hloan₁.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   obtain ⟨π_l', vis', β_l', f_l', ts_l', current', hloan', htyped, hfuture⟩ := hwf₁.crbToCrl hr₁
   have hpath := hwf₁.toWellFormed.loanUnique hloan₁ hloan' rfl rfl
@@ -122,8 +123,9 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli htable himage hnew hcf
   obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
-  have hloanSame := hloan₁.cyclicSnapshot bases
-  simp only [Value.cyclicSnapshot] at hloanSame
+  obtain ⟨loanSame, hloanSame, hstar⟩ := hloan₁.cyclicSnapshot bases
+  simp only [Value.cyclicSnapshot] at hstar
+  obtain ⟨ts₂, rfl⟩ := hstar.inv_cyclicResLoan
   rw [Env.alphaAt_append hloan₁] at hreflect
   let ζ := (w.cyclicSnapshot bases true Α_c).toBC
   obtain ⟨Ω₃, hwrite⟩ := hr₂.write_exists (new := .cyclicResBorrow ℓ Α_c b₀ β future ζ suffix₂)

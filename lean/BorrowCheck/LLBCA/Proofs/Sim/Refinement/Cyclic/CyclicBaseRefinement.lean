@@ -8,6 +8,65 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePrese
 
 namespace BorrowCheck.LLBCA
 
+private theorem CyclicRepr.SpineVis.set {vs : List Value} {j : Nat} {old new : Value}
+    (hj : vs[j]? = some old) (h : CyclicRepr.SpineVis old new) :
+    ∀ i (h₁ : i < vs.length) (h₂ : i < (vs.set j new).length),
+      CyclicRepr.SpineVis vs[i] (vs.set j new)[i] := by
+  intro i h₁ h₂
+  rw [List.getElem_set]
+  by_cases hij : j = i
+  · subst hij
+    rw [if_pos rfl, (List.getElem?_eq_some_iff.mp hj).2]
+    exact h
+  · rw [if_neg hij]
+    exact CyclicRepr.SpineVis.refl _
+
+/-- Writing a value of the same spine visibility keeps spine visibility. -/
+theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathElems}
+    (hr : Read source Pi old) (h : CyclicRepr.SpineVis old new)
+    (hw : Write source Pi new target) : CyclicRepr.SpineVis source target := by
+  induction hw with
+  | ifThenElse hv hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+  | base hp hout =>
+      subst_vars
+      have he := hr.det (.base rfl rfl)
+      rw [← he]
+      exact h
+  | derefBox hv hp hout hw ih | derefMutBorrow hv hp hout hw ih
+  | fakeMutLoan hv hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+      exact ih (hr.after_child rfl) h
+  | shrLoan hv hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis, true_and]
+      exact ih (hr.after_child rfl) h
+  | resLoan hv hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+      exact ih (hr.after_child rfl) h
+  | var hv hp hout hw ih | bot hv hp hout hw ih | virtualMutLoan hv hp hout hw ih
+  | cyclicMutBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
+  | deadShrBorrow hv hp hout hw ih | cyclicResLoan hv hp hout hw ih
+  | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+  | fieldTuple hv hget hp hout hw ih =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+      exact CyclicRepr.SpineVis.set hget
+        (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
+  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q hv hget hp hout hw ih =>
+      subst_vars
+      cases cons with
+      | false => simp only [CyclicRepr.SpineVis]
+      | true =>
+          simp only [CyclicRepr.SpineVis]
+          exact CyclicRepr.SpineVis.set hget
+            (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
+
 theorem EnvWrite.refine_cyclicBase_raw
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
@@ -164,7 +223,9 @@ theorem EnvWrite.refine_cyclicBase
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
-          Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩
+          Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
+          Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
+            (by simp only [CyclicRepr.SpineVis]) hwrite)⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
         exact hvalid.write hwrite.eraseHidden.eraseCyclicSets
@@ -329,7 +390,9 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem)
           (.base hlook (.base rfl rfl) rfl)) (.refl rfl),
-          Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩
+          Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
+          Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
+            (by simp only [CyclicRepr.SpineVis]) hwrite)⟩
       refine ⟨.cyclic hp, hpayloads, ?_⟩
       rw [Env.bindings_update _ _ _ hget]
       apply List.forall₂_iff_get.mpr

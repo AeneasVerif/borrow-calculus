@@ -29,7 +29,7 @@ theorem CyclicRepr.of_write
   induction hw with
   | ifThenElse hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, rfl, .inl rfl, ih (hr.after_child rfl) h⟩
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -41,21 +41,27 @@ theorem CyclicRepr.of_write
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hr.after_child rfl) h⟩
-  | derefMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih =>
+  | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+  | virtualMutLoan hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
-  | deadMutBorrow hv hp hout hw ih | shrLoan hv hp hout hw ih =>
+  | deadMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+  | shrLoan hv hp hout hw ih =>
+      subst_vars
+      exact ⟨.inl rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | deadShrBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, ih (hr.after_child rfl) h⟩
   | resLoan hv hp hout hw ih | cyclicResLoan hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, .inl rfl, ih (hr.after_child rfl) h⟩

@@ -92,7 +92,8 @@ theorem MatchPreparation.snapshot
     (hΩ.bindingsWf _ (List.mem_of_getElem? hget))
     (hΩ.snapshot_bounds htable hlook)
   exact ⟨bases, .cyclic ⟨.step hstep (.refl rfl), Env.CyclicRepr.update hget hr,
-    himages, Env.curFrame_bindings_length_update _ _ _⟩, htable, hinv'⟩
+    himages, Env.curFrame_bindings_length_update _ _ _,
+    Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅)⟩, htable, hinv'⟩
 
 theorem MatchPreparation.frameLength
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -114,7 +115,8 @@ theorem MatchPreparation.snapshot_all
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, htable, hr, hi, hv, himages, hframe, hbc⟩ :=
     hinv.cyclicSnapshot_refines
-  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe⟩, htable, hi⟩
+  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe, Ω.cyclicSnapshotPrefix_spineVis bases _⟩,
+    htable, hi⟩
 
 theorem MatchPreparation.of_snapshotTables
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -131,7 +133,8 @@ theorem MatchPreparation.of_snapshotTables
       obtain ⟨hr, hi⟩ := hinv.cyclicSnapshotPrefix_refines hs source.bindings.length
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hprep : MatchPreparation D Δ Γ source (source.cyclicSnapshot bases) :=
-        .cyclic ⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _⟩
+        .cyclic ⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _,
+          source.cyclicSnapshotPrefix_spineVis bases _⟩
       exact .trans hprep (ih hi)
 
 /-- Old shared observations survive arbitrary finite mixed preparation, even
@@ -183,10 +186,9 @@ theorem PlaceEval.prepare_shared_constructor
       EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables ht.ctx, hobs, hi, hbc⟩
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem MatchPreparation.toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -277,7 +279,7 @@ theorem MatchPreparation.write_current_image
       exact ⟨out', hw', houtputs.toBC_eq hframe⟩
   | cyclic h =>
       obtain ⟨out', hw', houtputs⟩ :=
-        h.views.write_current_image h.images hs hw
+        h.views.write_current_image h.images hs hw h.spineVis
       have hframe : out'.curFrame.bindings.length = out.curFrame.bindings.length :=
         (hw'.curFrame_bindings_length.trans h.frameLength).trans
           hw.curFrame_bindings_length.symm

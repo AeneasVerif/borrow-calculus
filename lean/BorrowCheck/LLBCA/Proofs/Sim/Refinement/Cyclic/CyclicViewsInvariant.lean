@@ -108,21 +108,22 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
       obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
       rw [hrel.invert_back] at ho
       obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
-      obtain ⟨child, he, hc⟩ := hrel'.invert_back
+      obtain ⟨child, τ₀, he, -, hc⟩ := hrel'.invert_back
       rw [he] at ho'
       exact hwf.symbolicConditionalAgreement ho ho'
     conditionalAgreement := fun hr hr' => by
       obtain ⟨old, ho, hrel⟩ := hΩ.read_back hr
-      obtain ⟨child, he, hc⟩ := hrel.invert_back
+      obtain ⟨child, τ₀, he, -, hc⟩ := hrel.invert_back
       rw [he] at ho
       obtain ⟨old', ho', hrel'⟩ := hΩ.read_back hr'
-      obtain ⟨child', he', hc'⟩ := hrel'.invert_back
+      obtain ⟨child', τ₀', he', -, hc'⟩ := hrel'.invert_back
       rw [he'] at ho'
       exact hwf.conditionalAgreement ho ho'
     sbToSl := ?_ }
   · intro π vis ℓ α₀ α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
-    rw [hrel.invert_back] at hl₀
+    obtain ⟨τs₀, he, -⟩ := hrel.invert_back
+    rw [he] at hl₀
     obtain ⟨π_b, β₀, β, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
@@ -132,8 +133,9 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hpair⟩ := hwf.mbToMl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    rw [hloan.invert] at hl'
-    exact ⟨π_l, vis, β₀, β, τ_f, τs, hl', hpair⟩
+    obtain ⟨τs', he, -⟩ := hloan.invert
+    rw [he] at hl'
+    exact ⟨π_l, vis, β₀, β, τ_f, τs', hl', hpair⟩
   · intro π ℓ Α_c β τ_p τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
@@ -148,7 +150,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     exact ⟨π_l, vis, α, σ_f, σs, hl', ht⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
-    obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
+    obtain ⟨c₀, ts₀, rfl, -, hc⟩ := hrel.invert_back
     obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨ts_b', rfl, hviews⟩ := hborrow.invert
@@ -158,31 +160,31 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨ts₀, rfl, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨c', rfl, hc⟩ := hloan.invert
-    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
+    obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts', c', hl', hp, hf⟩
   · intro π ℓ Α_c b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨c', rfl, hc⟩ := hloan.invert
+    obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
     obtain ⟨π_b, β_b, f_b, p_b, ts_b, hb', ht', hf'⟩ := pairs_reserved_envRead hpairs hl'
     have heq : π_b = π := hΩ.borrowUnique hwf hb hb' rfl rfl
     subst π_b
     have he := hb.det hb'
     cases he
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', ht', hf'⟩
+    exact ⟨π_l, vis, β_l, f_l, ts', c', hl', ht', hf'⟩
   · intro π ℓ α₀ τ₀ α τ hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β, c, hl, hle, ht⟩ := hwf.sbToSl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert
+    obtain ⟨vis', d, rfl, -, hd⟩ := hloan.invert
     have hwout₀ := Env.wellFormed_read_at hwf.bindingsWf
       (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
     have hwout₁ := Env.wellFormed_read_at hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-    exact ⟨π_l, vis, β, d, hl', hle,
+    exact ⟨π_l, vis', β, d, hl', hle,
       hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/

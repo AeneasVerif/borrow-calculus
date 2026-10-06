@@ -192,7 +192,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       exact ⟨π_b, β, p, c, child', hborrow', .trans (hback ∅) ht⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
-      obtain ⟨current₀, rfl, hcurrent⟩ := hloanRel.invert_back
+      obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back
       obtain ⟨π_b, β_b, f_b, p, ts_b, hborrow, htyped, hfuture⟩ := hsourcePairs.crlToCrb hloan₀
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
       obtain ⟨p', ts_b', rfl, hbase, hviews⟩ := hborrowRel.invert

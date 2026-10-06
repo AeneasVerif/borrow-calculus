@@ -8,6 +8,99 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
 namespace BorrowCheck.LLBCA
 
+/-- Shared-loan visibility is kept along the spines of a value: through boxes, borrows,
+    loans, tuples and exposed constructors. Cyclic representation may hide shared loans
+    only off these spines (inside realized retained payloads). -/
+def CyclicRepr.SpineVis : Value → Value → Prop
+  | .box c, .box d => CyclicRepr.SpineVis c d
+  | .mutBorrow _ _ _ _ c, .mutBorrow _ _ _ _ d => CyclicRepr.SpineVis c d
+  | .shrLoan vis _ _ c, .shrLoan vis' _ _ d => vis' = vis ∧ CyclicRepr.SpineVis c d
+  | .fakeMutLoan _ c, .fakeMutLoan _ d => CyclicRepr.SpineVis c d
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, .resLoan _ _ _ _ _ d _ _ _ _ _ =>
+      CyclicRepr.SpineVis c d
+  | .tuple vs, .tuple ws =>
+      ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), CyclicRepr.SpineVis vs[i] ws[i]
+  | .adt _ _ true _ _ vs, .adt _ _ _ _ _ ws =>
+      ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), CyclicRepr.SpineVis vs[i] ws[i]
+  | _, _ => True
+termination_by v => sizeOf v
+decreasing_by
+  all_goals simp_wf
+  all_goals first
+    | omega
+    | (have := List.sizeOf_lt_of_mem (List.getElem_mem h₁); omega)
+
+theorem CyclicRepr.SpineVis.refl (v : Value) : CyclicRepr.SpineVis v v := by
+  cases v with
+  | box c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
+  | mutBorrow _ _ _ _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
+  | shrLoan _ _ _ c =>
+      simpa only [CyclicRepr.SpineVis, true_and] using CyclicRepr.SpineVis.refl c
+  | fakeMutLoan _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
+  | resLoan _ _ _ _ _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
+  | tuple vs =>
+      simp only [CyclicRepr.SpineVis]
+      intro i h₁ _
+      have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
+      exact CyclicRepr.SpineVis.refl vs[i]
+  | adt T n cons αs τs vs =>
+      cases cons with
+      | true =>
+          simp only [CyclicRepr.SpineVis]
+          intro i h₁ _
+          have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
+          exact CyclicRepr.SpineVis.refl vs[i]
+      | false => simp only [CyclicRepr.SpineVis]
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+  | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
+  | cyclicResLoan | cyclicResBorrow | ifThenElse => simp only [CyclicRepr.SpineVis]
+termination_by sizeOf v
+decreasing_by
+  all_goals simp_wf
+  all_goals omega
+
+theorem CyclicRepr.SpineVis.of_lookup {vs ws : List Value} {i : Nat} {c d : Value}
+    (h : ∀ i (h₁ : i < vs.length) (h₂ : i < ws.length), CyclicRepr.SpineVis vs[i] ws[i])
+    (hc : vs[i]? = some c) (hd : ws[i]? = some d) : CyclicRepr.SpineVis c d := by
+  obtain ⟨h₁, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+  obtain ⟨h₂, rfl⟩ := List.getElem?_eq_some_iff.mp hd
+  exact h i h₁ h₂
+
+/-- `CyclicRepr.SpineVis` at every binding. -/
+def Env.SpineVis (Ω Ω' : Env) : Prop :=
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value => CyclicRepr.SpineVis x.2 y.2)
+    Ω.bindings[i]? Ω'.bindings[i]?
+
+theorem Env.SpineVis.lookups {Ω Ω' : Env} {i : Nat} {v w : Value} (h : Env.SpineVis Ω Ω')
+    (hv : Ω.lookup i = some v) (hw : Ω'.lookup i = some w) : CyclicRepr.SpineVis v w := by
+  obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hv
+  simp only at heq
+  subst old
+  obtain ⟨⟨b', old'⟩, hget', heq'⟩ := Option.map_eq_some_iff.mp hw
+  simp only at heq'
+  subst old'
+  have hp := h i
+  rw [hget, hget'] at hp
+  cases hp with
+  | some hp => exact hp
+
+theorem Env.SpineVis.update {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
+    (hget : Ω.bindings[i]? = some (b, v)) (h : CyclicRepr.SpineVis v w) :
+    Env.SpineVis Ω (Ω.update i w) := by
+  intro j
+  rw [Env.bindings_update Ω i w hget]
+  by_cases hij : i = j
+  · subst j
+    have hi := (List.getElem?_eq_some_iff.mp hget).1
+    have hget' : (Ω.bindings.set i (b, w))[i]? = some (b, w) := by simp [hi]
+    rw [hget, hget']
+    exact .some h
+  · have heq : (Ω.bindings.set i (b, w))[j]? = Ω.bindings[j]? := by simp [hij]
+    rw [heq]
+    cases Ω.bindings[j]? with
+    | none => exact .none
+    | some entry => exact .some (CyclicRepr.SpineVis.refl entry.2)
+
 /-- Structural cyclic changes at fixed binding positions and bare binders. -/
 def Env.CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_s : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
@@ -132,7 +225,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 | h_16 => exact .none
   case h_17 | h_21 =>
-      obtain ⟨he, hc⟩ := h
+      obtain ⟨he, -, hc⟩ := h
       cases he
       exact .some ⟨rfl, hc⟩
   case h_18 | h_19 | h_20 | h_22 => exact .none
@@ -163,7 +256,7 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold CyclicRepr at h
   split at h
-  case h_5 => obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; rfl
+  case h_5 => obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h; rfl
   case h_16 => obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h; rfl
   case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 => rfl
@@ -216,12 +309,12 @@ theorem Env.CyclicRepr.placeEval
   induction h generalizing w with
   | ifThenElse hv hi ih =>
       subst hv
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, τ', rfl, -, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .ifThenElse rfl he, ho⟩
   | enterReservedLoan hv hk hi ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, ts', rfl, -, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterReservedLoan rfl hk he, ho⟩
   | enterActivatedResLoan hv hi ih =>
@@ -238,7 +331,7 @@ theorem Env.CyclicRepr.placeEval
       subst_vars
       obtain ⟨p', ts', rfl, hbase, hviews⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-      obtain ⟨c, rfl, hc⟩ := hloan.invert
+      obtain ⟨c, ts₁, rfl, -, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .cyclicResBorrow rfl rfl hk hl' he, ho⟩
   | base hp hv =>
@@ -263,7 +356,7 @@ theorem Env.CyclicRepr.placeEval
       subst_vars
       obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-      obtain ⟨c, rfl, hc⟩ := hloan.invert
+      obtain ⟨vis', c, rfl, -, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefShrBorrow rfl hl' hk he, ho⟩
   | enterDeadMutBorrow hv hk hr ih =>
@@ -280,12 +373,12 @@ theorem Env.CyclicRepr.placeEval
       exact ⟨out', .enterDeadShrBorrow rfl hk he, ho⟩
   | enterSharedLoan hv hk hr ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨vis', c, rfl, -, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterSharedLoan rfl hk he, ho⟩
   | enterVirtualMutLoan hv hk hr ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, τs', rfl, -, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterVirtualMutLoan rfl hk he, ho⟩
   | enterFakeMutLoan hv hr ih =>
@@ -352,12 +445,12 @@ theorem Env.CyclicRepr.placeEval_back
   induction h generalizing v with
   | ifThenElse hv hi ih =>
       subst hv
-      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, τ', rfl, -, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .ifThenElse rfl he⟩
   | enterReservedLoan hv hk hi ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, ts', rfl, -, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterReservedLoan rfl hk he⟩
   | enterActivatedResLoan hv hi ih =>
@@ -374,7 +467,7 @@ theorem Env.CyclicRepr.placeEval_back
       subst_vars
       obtain ⟨p', ts', rfl, hbase, hviews⟩ := hrel.invert_back
       obtain ⟨loan, hl', hloan⟩ := hΩ.read_back hl
-      obtain ⟨c, rfl, hc⟩ := hloan.invert_back
+      obtain ⟨c, ts₁, rfl, -, hc⟩ := hloan.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .cyclicResBorrow rfl rfl hk hl' he⟩
   | base hp hv =>
@@ -399,7 +492,7 @@ theorem Env.CyclicRepr.placeEval_back
       subst_vars
       obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert_back
       obtain ⟨loan, hl', hloan⟩ := hΩ.read_back hl
-      obtain ⟨c, rfl, hc⟩ := hloan.invert_back
+      obtain ⟨vis', c, rfl, -, hc⟩ := hloan.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .derefShrBorrow rfl hl' hk he⟩
   | enterDeadMutBorrow hv hk hr ih =>
@@ -416,12 +509,12 @@ theorem Env.CyclicRepr.placeEval_back
       exact ⟨out', .enterDeadShrBorrow rfl hk he⟩
   | enterSharedLoan hv hk hr ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨vis', c, rfl, -, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterSharedLoan rfl hk he⟩
   | enterVirtualMutLoan hv hk hr ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨c, τs', rfl, -, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .enterVirtualMutLoan rfl hk he⟩
   | enterFakeMutLoan hv hr ih =>
@@ -472,8 +565,8 @@ theorem Env.CyclicRepr.closedCycles
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert
-    exact ⟨π_l, vis, β_l, f_l, ts_l, d, hl', hprefix⟩
+    obtain ⟨d, ts', rfl, -, hd⟩ := hloan.invert
+    exact ⟨π_l, vis, β_l, f_l, ts', d, hl', hprefix⟩
 
 end BorrowCheck.LLBCA
 
