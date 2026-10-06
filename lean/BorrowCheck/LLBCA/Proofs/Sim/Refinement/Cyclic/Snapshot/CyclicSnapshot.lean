@@ -37,6 +37,11 @@ structure SnapTable where
   base : LoanId → BC.Value
   bview : LoanId → BC.Value
   lview : LoanId → BC.Value
+  /-- The lifetime context the snapshot indexes are computed in. -/
+  ctx : BC.LftCtx
+  /-- An erasure oracle (`BC.SnapErasure.exists_oracle`): `erase F x y` erases `x`
+      at `F` towards `y`. It synchronizes the activated annotations. -/
+  erase : BC.LftSet → BC.Value → BC.Value → BC.Value
 
 instance : CoeFun SnapTable (fun _ => LoanId → BC.Value) := ⟨SnapTable.base⟩
 
@@ -45,61 +50,73 @@ mutual
     intended to contain source retained-payload images. Only cyclic payloads
     enable constructor exposure, synchronization of current shared views, and
     materialization of activated annotations and of the rollback views of
-    cyclic-loan and reserved-borrow suffixes. -/
-def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool) : Value → Value
+    cyclic-loan and reserved-borrow suffixes. The pass threads the local index
+    `A` of `Value.WellFormed` (computed in `bases.ctx`), at which the activated
+    annotations are erased (`bases.erase`). -/
+noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
+    (A : BC.LftSet) : Value → Value
   | .lit q lv => .lit q lv
-  | .ifThenElse s b v τ => .ifThenElse s b (v.cyclicSnapshot bases hidden) τ
-  | .var x v => .var x (v.cyclicSnapshot bases hidden)
-  | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden vs)
-  | .box v => .box (v.cyclicSnapshot bases hidden)
+  | .ifThenElse s b v τ => .ifThenElse s b (v.cyclicSnapshot bases hidden A) τ
+  | .var x v => .var x (v.cyclicSnapshot bases hidden A)
+  | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden A vs)
+  | .box v => .box (v.cyclicSnapshot bases hidden A)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
-  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p (v.cyclicSnapshot bases hidden)
+  | .mutBorrow ℓ α₀ α τ_p v =>
+      .mutBorrow ℓ α₀ α τ_p
+        (v.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
   | .deadMutBorrow α τ_p τ_c v =>
-      .deadMutBorrow α τ_p τ_c (Value.cyclicSnapshotOpt bases hidden v)
+      .deadMutBorrow α τ_p τ_c (Value.cyclicSnapshotOpt bases hidden A v)
   | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v =>
-      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshot bases true)
+      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshot bases true Α_c)
   | .virtualMutLoan α₀ α v τ_f τs =>
-      .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden) τ_f τs
-  | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden)
-  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.cyclicSnapshot bases hidden)
+      .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden A) τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden A)
+  | .shrLoan vis ℓ α v =>
+      .shrLoan vis ℓ α (v.cyclicSnapshot bases hidden (if vis then insert α A else A))
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
-  | .deadShrBorrow α τ v => .deadShrBorrow α τ (Value.cyclicSnapshotOpt bases hidden v)
-  | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden v) τ
+  | .deadShrBorrow α τ v =>
+      .deadShrBorrow α τ (Value.cyclicSnapshotOpt bases hidden A v)
+  | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden A v) τ
   | .adt T n cons αs τs vs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
-        (Values.cyclicSnapshot bases hidden vs)
+        (Values.cyclicSnapshot bases hidden A vs)
   | .cyclicMutLoan vis ℓ Α_c α _ τs =>
       .cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
-      .resLoan res ℓ α₀ α p (c.cyclicSnapshot bases hidden) vis β₀ β f ts
+      .resLoan res ℓ α₀ α p
+        (c.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
+        vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       .resBorrow res_b ℓ α₀ α p
         (if hidden then List.replicate ts.length (bases.bview ℓ) else ts) β₀ β f
   | .activatedResLoan α p c β f v =>
-      let w := v.cyclicSnapshot bases hidden
-      .activatedResLoan α p c β (if hidden && β.isNone then w.toBC else f) w
+      let w := v.cyclicSnapshot bases hidden A
+      .activatedResLoan α p c β (if hidden && β.isNone then bases.erase A w.toBC f else f) w
   | .activatedResBorrow α p β f v =>
-      let w := v.cyclicSnapshot bases hidden
+      let w := v.cyclicSnapshot bases hidden A
       .activatedResBorrow α
-        (if hidden && β.isSome then w.toBC.borrowCurrent.getD p else p)
+        (if hidden && β.isSome then
+          (w.toBC.borrowCurrent.map
+            (fun c => bases.erase (w.toBC.currentIdx bases.ctx A) c p)).getD p
+        else p)
         β f w
   | .cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
-      .cyclicResLoan vis ℓ Α_c β₀ β f ts (c.cyclicSnapshot bases true)
+      .cyclicResLoan vis ℓ Α_c β₀ β f ts (c.cyclicSnapshot bases true Α_c)
   | .cyclicResBorrow ℓ Α_c β₀ β f p ts =>
       .cyclicResBorrow ℓ Α_c β₀ β f p
         (if hidden then List.replicate ts.length (bases.bview ℓ) else ts)
 termination_by v => sizeOf v
 
-def Values.cyclicSnapshot (bases : SnapTable) (hidden : Bool) :
-    List Value → List Value
+noncomputable def Values.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
+    (A : BC.LftSet) : List Value → List Value
   | [] => []
-  | v :: vs => v.cyclicSnapshot bases hidden :: Values.cyclicSnapshot bases hidden vs
+  | v :: vs => v.cyclicSnapshot bases hidden A :: Values.cyclicSnapshot bases hidden A vs
 termination_by vs => sizeOf vs
 
-def Value.cyclicSnapshotOpt (bases : SnapTable) (hidden : Bool) :
-    Option Value → Option Value
+noncomputable def Value.cyclicSnapshotOpt (bases : SnapTable) (hidden : Bool)
+    (A : BC.LftSet) : Option Value → Option Value
   | none => none
-  | some v => some (v.cyclicSnapshot bases hidden)
+  | some v => some (v.cyclicSnapshot bases hidden A)
 termination_by v => sizeOf v
 end
 
@@ -131,6 +148,10 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ready : ∀ {P : PathElems} {α : Option Lifetime} {β : Lifetime}
     {p f : BC.Value} {c : Value},
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
+  ctx : bases.ctx = Γ
+  erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
+    BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
     (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -153,6 +174,9 @@ theorem Value.SnapshotBounds.subread
     have hv := h.crb (hr.append hc)
     rwa [Value.alphaAt_append hr] at hv
   ready hc := h.ready (hr.append hc)
+  ctx := h.ctx
+  erase := h.erase
+  eraseLe := h.eraseLe
 
 theorem Value.alphaAt_fieldTuple {Γ : BC.LftCtx} {Α : BC.LftSet} {vs : List Value}
     {i : Nat} (hi : i < vs.length) :
@@ -174,19 +198,19 @@ theorem Value.SnapshotBounds.subread_at
     c.SnapshotBounds D Δ Γ Α' bases :=
   heq ▸ h.subread hr
 
-theorem Values.cyclicSnapshot_length (bases : SnapTable) (hidden : Bool)
+theorem Values.cyclicSnapshot_length (bases : SnapTable) (hidden : Bool) (A : BC.LftSet)
     (vs : List Value) :
-    (Values.cyclicSnapshot bases hidden vs).length = vs.length := by
+    (Values.cyclicSnapshot bases hidden A vs).length = vs.length := by
   induction vs with
   | nil => simp only [Values.cyclicSnapshot]
   | cons v vs ih => simpa only [Values.cyclicSnapshot, List.length_cons] using congrArg Nat.succ ih
 
 theorem Values.cyclicSnapshot_get
-    (bases : SnapTable) (hidden : Bool)
+    (bases : SnapTable) (hidden : Bool) (A : BC.LftSet)
     (vs : List Value) (i : Nat) (hi : i < vs.length) :
-    (Values.cyclicSnapshot bases hidden vs)[i]'(by
+    (Values.cyclicSnapshot bases hidden A vs)[i]'(by
       simpa only [Values.cyclicSnapshot_length] using hi) =
-      vs[i].cyclicSnapshot bases hidden := by
+      vs[i].cyclicSnapshot bases hidden A := by
   induction vs generalizing i with
   | nil => cases hi
   | cons v vs ih =>
@@ -197,99 +221,120 @@ theorem Values.cyclicSnapshot_get
             ih i (Nat.lt_of_succ_lt_succ hi)
 
 theorem Values.cyclicSnapshot_lookup
-    {bases : SnapTable} {hidden : Bool}
+    {bases : SnapTable} {hidden : Bool} {A : BC.LftSet}
     {vs : List Value} {i : Nat} {v : Value}
     (h : vs[i]? = some v) :
-    (Values.cyclicSnapshot bases hidden vs)[i]? = some (v.cyclicSnapshot bases hidden) := by
+    (Values.cyclicSnapshot bases hidden A vs)[i]? = some (v.cyclicSnapshot bases hidden A) := by
   obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp h
-  have hi' : i < (Values.cyclicSnapshot bases hidden vs).length := by
+  have hi' : i < (Values.cyclicSnapshot bases hidden A vs).length := by
     simpa only [Values.cyclicSnapshot_length] using hi
-  rw [List.getElem?_eq_getElem hi', Values.cyclicSnapshot_get bases hidden vs i hi, heq]
+  rw [List.getElem?_eq_getElem hi', Values.cyclicSnapshot_get bases hidden A vs i hi, heq]
 
 /-- Physical reads survive the pass. Entering a retained cyclic payload may
-    enable the hidden mode; the path and its actual endpoint are unchanged. -/
+    enable the hidden mode; the path and its actual endpoint are unchanged, and
+    the endpoint is snapshotted at its own local index. -/
 theorem Read.cyclicSnapshot
     {v r : Value} {P : PathElems} (h : Read v P r)
-    (bases : SnapTable) (hidden : Bool) :
-    ∃ hidden', Read (v.cyclicSnapshot bases hidden) P (r.cyclicSnapshot bases hidden') := by
-  induction h generalizing hidden with
+    (bases : SnapTable) (hidden : Bool) (A : BC.LftSet) :
+    ∃ hidden', Read (v.cyclicSnapshot bases hidden A) P
+      (r.cyclicSnapshot bases hidden' (Value.alphaAt bases.ctx A v P)) := by
+  induction h generalizing hidden A with
   | ifThenElse hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .ifThenElse (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .ifThenElse (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | resLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .resLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden _
+      exact ⟨hidden', .resLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | activatedResLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .activatedResLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .activatedResLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | activatedResBorrow hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .activatedResBorrow (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .activatedResBorrow (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | cyclicResLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih true
-      exact ⟨hidden', .cyclicResLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih true _
+      exact ⟨hidden', .cyclicResLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | base hP hr =>
       subst_vars
       exact ⟨hidden, .base rfl rfl⟩
   | var hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .var (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .var (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | derefBox hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .derefBox (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .derefBox (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | derefMutBorrow hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .derefMutBorrow (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden _
+      exact ⟨hidden', .derefMutBorrow (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | deadMutBorrow hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
       exact ⟨hidden', .deadMutBorrow
-        (by rw [hv, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) hP hs⟩
+        (by rw [Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) rfl hs⟩
   | deadShrBorrow hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
       exact ⟨hidden', .deadShrBorrow
-        (by rw [hv, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) hP hs⟩
+        (by rw [Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) rfl hs⟩
   | cyclicMutBorrow hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih true
-      exact ⟨hidden', .cyclicMutBorrow (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih true _
+      exact ⟨hidden', .cyclicMutBorrow (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | virtualMutLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .virtualMutLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .virtualMutLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | fakeMutLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .fakeMutLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      exact ⟨hidden', .fakeMutLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | bot hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
       exact ⟨hidden', .bot
-        (by rw [hv, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) hP hs⟩
+        (by rw [Value.cyclicSnapshot, Value.cyclicSnapshotOpt]) rfl hs⟩
   | shrLoan hv hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .shrLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden _
+      exact ⟨hidden', .shrLoan (by rw [Value.cyclicSnapshot]) rfl hs⟩
   | fieldTuple hv hget hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .fieldTuple (by rw [hv, Value.cyclicSnapshot])
-        (Values.cyclicSnapshot_lookup hget) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      refine ⟨hidden', .fieldTuple (by rw [Value.cyclicSnapshot])
+        (Values.cyclicSnapshot_lookup hget) rfl ?_⟩
+      simpa only [Value.alphaAt, hget] using hs
   | fieldAdt hv hget hP hr ih =>
-      obtain ⟨hidden', hs⟩ := ih hidden
-      exact ⟨hidden', .fieldAdt (by rw [hv, Value.cyclicSnapshot])
-        (Values.cyclicSnapshot_lookup hget) hP hs⟩
+      subst hv; subst hP
+      obtain ⟨hidden', hs⟩ := ih hidden A
+      refine ⟨hidden', .fieldAdt (by rw [Value.cyclicSnapshot])
+        (Values.cyclicSnapshot_lookup hget) rfl ?_⟩
+      simpa only [Value.alphaAt, hget] using hs
 
 theorem Value.cyclicSnapshot_ordinaryBases
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value}
     (hidden : Bool) (hb : v.SnapshotBounds D Δ Γ Α bases) :
-    CyclicRepr.OrdinaryBases D Δ Γ v (v.cyclicSnapshot bases hidden) where
+    CyclicRepr.OrdinaryBases D Δ Γ v (v.cyclicSnapshot bases hidden Α) where
   cml hr := by
-    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden
+    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hout
     exact ⟨_, _, hout, latestFuture_replicate_le (hb _ _ _ _ _ _ _ hr).2 (hb.cmlView hr).2⟩
   rb hr := by
-    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden
+    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hout
     cases hidden' with
     | false => exact ⟨_, hout, .refl rfl⟩
     | true => exact ⟨_, hout, latestFuture_replicate_le (.refl rfl) (hb.rb hr).2⟩
   crb hr := by
-    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden
+    obtain ⟨hidden', hout⟩ := hr.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hout
     cases hidden' with
     | false => exact ⟨_, _, hout, .refl rfl⟩
@@ -302,9 +347,11 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
     {Α : BC.LftSet} {allow : Bool}
     {bases : SnapTable} (v : Value) (hidden : Bool)
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow)
+    (hw : (v.cyclicSnapshot bases hidden Α).WellFormed D Δ Γ Α allow)
     (hb : v.SnapshotBounds D Δ Γ Α bases) :
-    CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
+    CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α) := by
+  have hctx := hb.ctx
+  subst hctx
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
   | ifThenElse s b c τ =>
@@ -323,8 +370,8 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           | cons τ ts ih => exact .cons (.refl rfl) ih
       | true =>
           refine ⟨rfl, ?_⟩
-          have hview := ((hb.rb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) Γ
-          have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ (bases.bview ℓ) τ :=
+          have hview := ((hb.rb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
+          have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC bases.ctx (bases.bview ℓ) τ :=
             fun τ hτ => .transRule hview
               ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.2.2.1)
           clear hv hw hb hview
@@ -334,14 +381,21 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
               exact .cons (hbelow τ (by simp))
                 (ih (fun σ hσ => hbelow σ (by simp [hσ])))
   | activatedResLoan α p c β f v =>
-      have hchild := v.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hw.2.2.1
-        (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl)))
+      have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
+      have hchild := v.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.1 hw.2.2.1 hbc
       refine ⟨rfl, ?_, hchild⟩
       cases hidden with
       | false => exact .inl rfl
       | true =>
           cases β with
-          | none => exact .inr ⟨rfl, rfl⟩
+          | none =>
+              have hdec := hchild.toBC_subtype (v.cyclicSnapshot_ordinaryBases true hbc)
+                hv.2.2.1 hw.2.2.1
+              have hf : BC.Subtype D Δ.toBC bases.ctx Α
+                  (v.cyclicSnapshot bases true Α).toBC f :=
+                .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              exact .inr ⟨rfl, hb.eraseLe _ _ _ hf hw.2.2.1.toBC,
+                (hb.erase _ _ _).shared (Δ := Δ.toBC) _⟩
           | some β => exact .inl rfl
   | activatedResBorrow α p β f v =>
       have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))
@@ -354,39 +408,19 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           cases β with
           | none => exact .refl rfl
           | some β =>
-              cases hc : (v.cyclicSnapshot bases true).toBC.borrowCurrent with
+              cases hc : (v.cyclicSnapshot bases true Α).toBC.borrowCurrent with
               | none =>
-                  simp only [Option.getD_none, Bool.true_and, Option.isSome_some, ↓reduceIte]
+                  simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, Option.map_none,
+                    Option.getD_none]
                   exact .refl rfl
               | some c =>
-                  /- TODO(proof): the activated borrow's `HasType … Α v (MB β f p)` only
-                     yields `current ≤ p` at `filterLe Γ β Α` (BC Subtype-MutableBorrow),
-                     while `CyclicRepr` (activatedResBorrow clause) demands `≤ p` at `∅` for
-                     the synchronized promise. Relaxing the `CyclicRepr` index does not help:
-                     its consumers `toBC_subtype_empty` and
-                     `cyclicSnapshot_frozen_forgettable` need the decrease at `∅`. The repair
-                     is for the snapshot to hide the visible shared loans of the current
-                     that only `filterLe Γ β Α` justifies (feas-snap-hiding.md, problem C),
-                     which is legal now that `cyclicSetJustified` is gone (the hiding
-                     lemmas are in `Typing/HideSubsumed.lean`).
-                     Example of a state that needs the hiding: Γ with live γ, β, γ' and
-                     `γ ≤ β`, `γ ≤ γ'`; Α = {γ'};
-                     v = `MB ℓ (some β) (some β) u32 (SL true ℓ₂ γ 0u32)`, p = f = u32: the
-                     unchanged snapshot gives c = `SL γ u32`, and `SL γ u32 ≤ u32` at `∅`
-                     is underivable while γ is live.
-                     Hiding is not sufficient: with the same Γ and Α, take
-                     v = `MB ℓ (some β) (some β) f (ML true ℓ₂ δ δ (SL γ u32) [])` (live δ,
-                     its borrow elsewhere) and p = `ML δ u32`. Then
-                     `ML δ (SL γ u32) ≤ ML δ u32` at `filterLe Γ β Α` (Subtype-MutableLoan,
-                     then Subtype-SharedLoan-Subsumed), but `SL γ u32` is the future
-                     annotation of `ℓ₂`, which no hiding reaches, and the synchronized
-                     promise `ML δ (SL γ u32) ≤ ML δ u32` fails at `∅`. A fix must choose an
-                     erased promise instead (`SnapErasure` at `filterLe Γ β Α`, via
-                     `BC.Subtype.guidedErasure_self`, which also suits the shared
-                     reflection), which needs the local index, i.e. a table keyed by a
-                     unique id of the borrow under the activated borrow or an
-                     index-aware snapshot. -/
-                  sorry
+                  simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, Option.map_some,
+                    Option.getD_some]
+                  obtain ⟨hcur, -⟩ := (hdec.trans hv.2.2).borrowCurrent_idx hD hw.2.1.toBC
+                    (hb.ready (.base rfl rfl)) hc
+                  have hhead := hv.1
+                  simp only [BC.Value.WellFormed] at hhead
+                  exact hb.eraseLe _ _ _ hcur ((hcur.wellFormed_iff hD).mpr hhead.2.1)
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
@@ -400,8 +434,8 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           | cons τ ts ih => exact .cons (.refl rfl) ih
       | true =>
           refine ⟨rfl, .refl rfl, ?_⟩
-          have hview := ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) Γ
-          have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ (bases.bview ℓ) τ :=
+          have hview := ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
+          have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC bases.ctx (bases.bview ℓ) τ :=
             fun τ hτ => .transRule hview
               ((hv.2.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.2.1)
           clear hv hw hb hview
@@ -467,8 +501,8 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
       have hs := hbase.toShared hD hwBase
-      have hview := ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC)) Γ
-      have hbelow : ∀ τ ∈ τs, BC.SharedSubtype D Δ.toBC Γ (bases.lview ℓ) τ :=
+      have hview := ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
+      have hbelow : ∀ τ ∈ τs, BC.SharedSubtype D Δ.toBC bases.ctx (bases.lview ℓ) τ :=
         fun τ hτ => .transRule hview (.transRule hs
           ((hv.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.1))
       refine ⟨rfl, rfl, rfl, rfl, hs, ?_⟩
@@ -480,18 +514,18 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
             (ih (fun σ hσ => hbelow σ (by simp [hσ])))
   | tuple cs =>
       have hall : ∀ i (hi : i < cs.length),
-          CyclicRepr D Δ Γ cs[i] (cs[i].cyclicSnapshot bases hidden) := by
+          CyclicRepr D Δ bases.ctx cs[i] (cs[i].cyclicSnapshot bases hidden Α) := by
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        have hi' : i < (Values.cyclicSnapshot bases hidden cs).length := by
+        have hi' : i < (Values.cyclicSnapshot bases hidden Α cs).length := by
           simpa only [Values.cyclicSnapshot_length] using hi
         have hwi := Values.WellFormed.get hw i hi'
-        rw [Values.cyclicSnapshot_get bases hidden cs i hi] at hwi
+        rw [Values.cyclicSnapshot_get bases hidden Α cs i hi] at hwi
         exact cs[i].cyclicSnapshot_repr_of_wellFormed hidden hD (Values.WellFormed.get hv i hi) hwi
           (hb.subread_at
             (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
             (Value.alphaAt_fieldTuple hi))
-      change CyclicReprList D Δ Γ cs (Values.cyclicSnapshot bases hidden cs)
+      change CyclicReprList D Δ bases.ctx cs (Values.cyclicSnapshot bases hidden Α cs)
       clear hv hw hb
       induction cs with
       | nil => simp only [Values.cyclicSnapshot, CyclicReprList]
@@ -500,13 +534,13 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           exact ⟨hall 0 (by simp), ih (fun i hi => hall (i + 1) (by simpa using hi))⟩
   | adt T n cons αs τs cs =>
       have hall : ∀ i (hi : i < cs.length),
-          CyclicRepr D Δ Γ cs[i] (cs[i].cyclicSnapshot bases hidden) := by
+          CyclicRepr D Δ bases.ctx cs[i] (cs[i].cyclicSnapshot bases hidden Α) := by
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        have hi' : i < (Values.cyclicSnapshot bases hidden cs).length := by
+        have hi' : i < (Values.cyclicSnapshot bases hidden Α cs).length := by
           simpa only [Values.cyclicSnapshot_length] using hi
         have hwi := Values.WellFormed.get hw.2.1 i hi'
-        rw [Values.cyclicSnapshot_get bases hidden cs i hi] at hwi
+        rw [Values.cyclicSnapshot_get bases hidden Α cs i hi] at hwi
         exact cs[i].cyclicSnapshot_repr_of_wellFormed hidden hD (Values.WellFormed.get hv.2.1 i hi) hwi
           (hb.subread_at
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))

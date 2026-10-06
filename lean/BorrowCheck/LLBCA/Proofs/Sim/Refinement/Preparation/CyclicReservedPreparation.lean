@@ -58,7 +58,8 @@ theorem EnvRead.cyclicSnapshot_crl_current
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
     (hr : EnvRead Ω pre (.cyclicResLoan vis ℓ Α_c b₀ β future suffix current))
     (bases : SnapTable) :
-    EnvRead (Ω.cyclicSnapshot bases) (pre ++ [PathElem.loan]) (current.cyclicSnapshot bases true) := by
+    EnvRead (Ω.cyclicSnapshot bases) (pre ++ [PathElem.loan])
+      (current.cyclicSnapshot bases true Α_c) := by
   have h := hr.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at h
   exact h.append (.cyclicResLoan rfl rfl (.base rfl rfl))
@@ -123,7 +124,8 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
   have hloanSame := hloan₁.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hloanSame
-  let ζ := (w.cyclicSnapshot bases true).toBC
+  rw [Env.alphaAt_append hloan₁] at hreflect
+  let ζ := (w.cyclicSnapshot bases true Α_c).toBC
   obtain ⟨Ω₃, hwrite⟩ := hr₂.write_exists (new := .cyclicResBorrow ℓ Α_c b₀ β future ζ suffix₂)
   have hlast := hwrite.rebase_cyclicBase_from_current hi₂ hr₂ hloanSame
   exact ⟨Ω₃, ζ, suffix₂, hprep.trans (hsnap.trans hlast), hwrite.read_written, hreflect⟩

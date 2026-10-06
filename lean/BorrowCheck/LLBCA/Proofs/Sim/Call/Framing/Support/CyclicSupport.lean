@@ -10,23 +10,23 @@ namespace BorrowCheck.LLBCA.Call
 theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {bases : SnapTable} {hidden : Bool} {v : Value} {Α : BC.LftSet}
     (hD : D.WellFormed) (hb : v.SnapshotBounds D Δ Γ Α bases)
-    (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden))
+    (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α))
     (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ₀) :
-    ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden) Q (.var name w) →
+    ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden Α) Q (.var name w) →
       w.Frozen Γ₀ := by
   intro Q name w hr
   obtain ⟨old, hold, hshape⟩ := hrel.read_back hr
   obtain ⟨payload, rfl, hpayload⟩ := hshape.invert_back
-  obtain ⟨hidden', hread⟩ := hold.cyclicSnapshot bases hidden
+  obtain ⟨hidden', hread⟩ := hold.cyclicSnapshot bases hidden Α
   have heq := hread.det hr
   simp only [Value.cyclicSnapshot, Value.var.injEq, true_and] at heq
   rw [← heq]
   have hpb := (hb.subread hold).subread (Read.var rfl rfl (.base rfl rfl))
-  exact payload.cyclicSnapshot_frozen bases hidden' (hpb.viewsFrozen hD) (hvars hold)
+  exact payload.cyclicSnapshot_frozen bases hidden' _ (hpb.viewsFrozen hD) (hvars hold)
 
 theorem snapshot_bindings_map (bases : SnapTable) (Ω : Env) :
     (Ω.cyclicSnapshot bases).bindings =
-      Ω.bindings.map (fun p => (p.1, p.2.cyclicSnapshot bases false)) := by
+      Ω.bindings.map (fun p => (p.1, p.2.cyclicSnapshot bases false ∅)) := by
   apply List.ext_getElem?
   intro i
   simp only [List.getElem?_map]
@@ -52,8 +52,9 @@ theorem snapshot_binding_provenance
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
       (∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
-        (p.2.cyclicSnapshot bases false).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) ∧
-      (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
+        (p.2.cyclicSnapshot bases false ∅).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes
+          Ξ) ∧
+      (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false ∅) Q (.var name w) →
         w.Frozen Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
     have hl : Ω.lookup i = some p.2 := by simp [Env.lookup, hi]
@@ -98,7 +99,7 @@ theorem cyclic_snapshot_root_support
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
     (hl : Ω.lookup i = some v) :
-    PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false)) := by
+    PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by

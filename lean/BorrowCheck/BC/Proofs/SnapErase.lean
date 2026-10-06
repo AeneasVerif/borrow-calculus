@@ -1463,6 +1463,26 @@ theorem Subtype.guidedErase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : Lft
   obtain ⟨e, he, hs⟩ := h.guidedErasure_self hD hw
   exact ⟨e, he.sound, hs, he.allValidLifetimes⟩
 
+/-- **Erasure oracle.** One function erasing, at any index, any source towards any
+    target: its result is always an erasure of the source, and lies below the
+    target at `∅` whenever the source lies below it at the index. -/
+theorem SnapErasure.exists_oracle {D : DeclCtx} (hD : D.WellFormed) (Δ : TyVarCtx)
+    (Γ : LftCtx) :
+    ∃ E : LftSet → Value → Value → Value,
+      (∀ F x y, SnapErasure D Γ F x (E F x y)) ∧
+      ∀ F x y, Subtype D Δ Γ F x y → x.WellFormed D Δ →
+        Subtype D Δ Γ ∅ (E F x y) y := by
+  classical
+  have h : ∀ (F : LftSet) (x y : Value), ∃ e, SnapErasure D Γ F x e ∧
+      (Subtype D Δ Γ F x y → x.WellFormed D Δ → Subtype D Δ Γ ∅ e y) := by
+    intro F x y
+    by_cases hs : Subtype D Δ Γ F x y ∧ x.WellFormed D Δ
+    · obtain ⟨e, he, hle⟩ := hs.1.guidedErasure_self hD hs.2
+      exact ⟨e, he, fun _ _ => hle⟩
+    · exact ⟨x, .refl, fun h₁ h₂ => (hs ⟨h₁, h₂⟩).elim⟩
+  choose E hE using h
+  exact ⟨E, fun F x y => (hE F x y).1, fun F x y => (hE F x y).2⟩
+
 end BorrowCheck.BC
 
 end

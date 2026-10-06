@@ -253,8 +253,9 @@ theorem Value.preparationChild_image
     (hr : v.preparationChild = some (e, child))
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     BC.SharedSubtype D Δ.toBC Γ child.toBC τ ∧
-      (∀ η, BC.SharedSubtype D Δ.toBC Γ (child.cyclicSnapshot bases true).toBC η →
-        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η) := by
+      (∀ η, BC.SharedSubtype D Δ.toBC Γ
+          (child.cyclicSnapshot bases true (Value.alphaAt bases.ctx Α v [e])).toBC η →
+        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC η) := by
   unfold Value.preparationChild at hr
   split at hr
   case h_1 =>
@@ -266,7 +267,7 @@ theorem Value.preparationChild_image
           refine ⟨?_, ?_⟩
           · simpa only [Value.toBC] using hs
           · intro η hη
-            simpa only [Value.cyclicSnapshot, Value.toBC] using hη
+            simpa only [Value.cyclicSnapshot, Value.toBC, Value.alphaAt] using hη
       | true =>
           have hi : BC.SharedSubtype D Δ.toBC Γ child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
@@ -274,7 +275,8 @@ theorem Value.preparationChild_image
             (by simpa only [Value.toBC] using hs)
           refine ⟨hc, ?_⟩
           intro η hη
-          simp only [Value.cyclicSnapshot, Value.toBC]
+          simp only [Value.alphaAt, ↓reduceIte] at hη
+          simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
           exact .shrLoanLeft rfl rfl hη
   case h_2 =>
       cases hr

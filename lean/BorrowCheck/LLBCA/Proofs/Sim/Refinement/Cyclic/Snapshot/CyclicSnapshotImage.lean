@@ -27,25 +27,25 @@ theorem Env.ClosedCycles.cyclesHidden
     h.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   exact hp.2.subset (by simp)
 
-private theorem Values.snapshot_images (bases : SnapTable) (vs : List Value)
-    (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases false).toBC = vs[i].toBC) :
-    (Values.cyclicSnapshot bases false vs).map Value.toBC = vs.map Value.toBC := by
+private theorem Values.snapshot_images (bases : SnapTable) (A : BC.LftSet) (vs : List Value)
+    (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases false A).toBC = vs[i].toBC) :
+    (Values.cyclicSnapshot bases false A vs).map Value.toBC = vs.map Value.toBC := by
   induction vs with
   | nil => simp only [Values.cyclicSnapshot, List.map_nil]
   | cons v vs ih =>
       rw [Values.cyclicSnapshot]
-      have hv : (v.cyclicSnapshot bases false).toBC = v.toBC := h 0 (by simp)
+      have hv : (v.cyclicSnapshot bases false A).toBC = v.toBC := h 0 (by simp)
       simp only [List.map_cons, hv, ih (fun i hi => h (i + 1) (by simpa using hi))]
 
 /-- The pass is BC-invisible when started outside all retained regions.
     ClosedCycles supplies the physical hiding premise in a source binding. -/
 theorem Value.cyclicSnapshot_toBC
-    (bases : SnapTable) (v : Value) (hh : v.CyclesHidden) :
-    (v.cyclicSnapshot bases false).toBC = v.toBC := by
+    (bases : SnapTable) (A : BC.LftSet) (v : Value) (hh : v.CyclesHidden) :
+    (v.cyclicSnapshot bases false A).toBC = v.toBC := by
   cases v with
   | ifThenElse s b child τ =>
       have hc := hh.subread (.ifThenElse rfl rfl (.base rfl rfl)) (by simp)
-      simp only [Value.cyclicSnapshot, Value.toBC, child.cyclicSnapshot_toBC bases hc]
+      simp only [Value.cyclicSnapshot, Value.toBC, child.cyclicSnapshot_toBC bases _ hc]
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       have hc := hh.subread (Read.resLoan rfl rfl (.base rfl rfl)) (by simp)
       cases res with
@@ -53,7 +53,7 @@ theorem Value.cyclicSnapshot_toBC
           cases vis with
           | false => simp only [Value.cyclicSnapshot, Value.toBC]
           | true => simp only [Value.cyclicSnapshot, Value.toBC]
-      | true => simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
+      | true => simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | resBorrow | cyclicResBorrow =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, ↓reduceIte]
   | activatedResLoan | activatedResBorrow =>
@@ -69,36 +69,36 @@ theorem Value.cyclicSnapshot_toBC
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false]
   | box c =>
       have hc := hh.subread (Read.derefBox rfl rfl (.base rfl rfl)) (by simp)
-      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
+      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | mutBorrow ℓ α₀ α τ c =>
       have hc := hh.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)
-      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
+      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | fakeMutLoan α c =>
       have hc := hh.subread (Read.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp)
-      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
+      simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | shrLoan vis ℓ α c =>
       have hc := hh.subread (Read.shrLoan rfl rfl (.base rfl rfl)) (by simp)
       cases vis with
       | false | true =>
-          simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
+          simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have hm := hh [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
       cases hm
   | tuple cs =>
-      have hm : (Values.cyclicSnapshot bases false cs).map Value.toBC = cs.map Value.toBC := by
+      have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
         apply Values.snapshot_images
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        exact cs[i].cyclicSnapshot_toBC bases
+        exact cs[i].cyclicSnapshot_toBC bases _
           (hh.subread
             (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
       simp only [Value.cyclicSnapshot, Value.toBC, hm]
   | adt T n cons αs τs cs =>
-      have hm : (Values.cyclicSnapshot bases false cs).map Value.toBC = cs.map Value.toBC := by
+      have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
         apply Values.snapshot_images
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        exact cs[i].cyclicSnapshot_toBC bases
+        exact cs[i].cyclicSnapshot_toBC bases _
           (hh.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
       cases cons with
@@ -126,10 +126,10 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
     (hlook : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
       Ω.SnapshotTable D Δ Γ bases ∧
-      DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      (Ω.update i (v.cyclicSnapshot bases false)).toBC = Ω.toBC := by
+      DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
+      Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
+      (Ω.update i (v.cyclicSnapshot bases false ∅)).toBC = Ω.toBC := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
@@ -147,7 +147,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
   subst old
-  have himage := Env.BindingImages.update hget (v.cyclicSnapshot_toBC bases hh)
+  have himage := Env.BindingImages.update hget (v.cyclicSnapshot_toBC bases ∅ hh)
   exact ⟨bases, htable, hstep, hinv', himage,
     himage.toBC_eq (Env.curFrame_bindings_length_update _ _ _)⟩
 

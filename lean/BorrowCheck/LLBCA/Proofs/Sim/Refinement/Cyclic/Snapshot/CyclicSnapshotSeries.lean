@@ -6,11 +6,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 
 namespace BorrowCheck.LLBCA
 
-def Value.cyclicSnapshots (tables : List SnapTable) (hidden : Bool)
-    (v : Value) : Value :=
-  tables.foldl (fun v bases => v.cyclicSnapshot bases hidden) v
+noncomputable def Value.cyclicSnapshots (tables : List SnapTable) (hidden : Bool)
+    (A : BC.LftSet) (v : Value) : Value :=
+  tables.foldl (fun v bases => v.cyclicSnapshot bases hidden A) v
 
-def Env.cyclicSnapshots (tables : List SnapTable) (Ω : Env) : Env :=
+noncomputable def Env.cyclicSnapshots (tables : List SnapTable) (Ω : Env) : Env :=
   tables.foldl (fun Ω bases => Ω.cyclicSnapshot bases) Ω
 
 /-- A latest future through a replicated suffix is the base or the replicated view. -/
@@ -36,15 +36,15 @@ inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
 
 theorem Value.cyclicSnapshots_cons
     (bases : SnapTable) (tables : List SnapTable)
-    (hidden : Bool) (v : Value) :
-    v.cyclicSnapshots (bases :: tables) hidden =
-      (v.cyclicSnapshot bases hidden).cyclicSnapshots tables hidden := rfl
+    (hidden : Bool) (A : BC.LftSet) (v : Value) :
+    v.cyclicSnapshots (bases :: tables) hidden A =
+      (v.cyclicSnapshot bases hidden A).cyclicSnapshots tables hidden A := rfl
 
 theorem Value.cyclicSnapshots_snoc
     (tables : List SnapTable) (bases : SnapTable)
-    (hidden : Bool) (v : Value) :
-    v.cyclicSnapshots (tables ++ [bases]) hidden =
-      (v.cyclicSnapshots tables hidden).cyclicSnapshot bases hidden := by
+    (hidden : Bool) (A : BC.LftSet) (v : Value) :
+    v.cyclicSnapshots (tables ++ [bases]) hidden A =
+      (v.cyclicSnapshots tables hidden A).cyclicSnapshot bases hidden A := by
   simp only [Value.cyclicSnapshots, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 theorem Env.cyclicSnapshots_cons
@@ -59,10 +59,10 @@ theorem Env.cyclicSnapshots_snoc
   simp only [Env.cyclicSnapshots, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 theorem Value.cyclicSnapshots_shrLoan
-    (tables : List SnapTable) (hidden vis : Bool)
+    (tables : List SnapTable) (hidden vis : Bool) (A : BC.LftSet)
     (ℓ : LoanId) (α : Option Lifetime) (v : Value) :
-    (Value.shrLoan vis ℓ α v).cyclicSnapshots tables hidden =
-      .shrLoan vis ℓ α (v.cyclicSnapshots tables hidden) := by
+    (Value.shrLoan vis ℓ α v).cyclicSnapshots tables hidden A =
+      .shrLoan vis ℓ α (v.cyclicSnapshots tables hidden (if vis then insert α A else A)) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -70,10 +70,10 @@ theorem Value.cyclicSnapshots_shrLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_fakeMutLoan
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (v : Value) :
-    (Value.fakeMutLoan α v).cyclicSnapshots tables hidden =
-      .fakeMutLoan α (v.cyclicSnapshots tables hidden) := by
+    (Value.fakeMutLoan α v).cyclicSnapshots tables hidden A =
+      .fakeMutLoan α (v.cyclicSnapshots tables hidden A) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -81,10 +81,10 @@ theorem Value.cyclicSnapshots_fakeMutLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_cmb
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (ℓ : LoanId) (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
-    (Value.cyclicMutBorrow ℓ Α_c α τ_p τ_c v).cyclicSnapshots tables hidden =
-      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true) := by
+    (Value.cyclicMutBorrow ℓ Α_c α τ_p τ_c v).cyclicSnapshots tables hidden A =
+      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true Α_c) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -92,10 +92,10 @@ theorem Value.cyclicSnapshots_cmb
       exact ih _
 
 theorem Value.cyclicSnapshots_deadMutBorrow
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
-    (Value.deadMutBorrow α τ_p τ_c (some v)).cyclicSnapshots tables hidden =
-      .deadMutBorrow α τ_p τ_c (some (v.cyclicSnapshots tables hidden)) := by
+    (Value.deadMutBorrow α τ_p τ_c (some v)).cyclicSnapshots tables hidden A =
+      .deadMutBorrow α τ_p τ_c (some (v.cyclicSnapshots tables hidden A)) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -103,10 +103,10 @@ theorem Value.cyclicSnapshots_deadMutBorrow
       exact ih _
 
 theorem Value.cyclicSnapshots_deadShrBorrow
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (τ : BC.Value) (v : Value) :
-    (Value.deadShrBorrow α τ (some v)).cyclicSnapshots tables hidden =
-      .deadShrBorrow α τ (some (v.cyclicSnapshots tables hidden)) := by
+    (Value.deadShrBorrow α τ (some v)).cyclicSnapshots tables hidden A =
+      .deadShrBorrow α τ (some (v.cyclicSnapshots tables hidden A)) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -114,10 +114,10 @@ theorem Value.cyclicSnapshots_deadShrBorrow
       exact ih _
 
 theorem Value.cyclicSnapshots_virtualMutLoan
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v : Value) :
-    (Value.virtualMutLoan α₀ α v τ_f τs).cyclicSnapshots tables hidden =
-      .virtualMutLoan α₀ α (v.cyclicSnapshots tables hidden) τ_f τs := by
+    (Value.virtualMutLoan α₀ α v τ_f τs).cyclicSnapshots tables hidden A =
+      .virtualMutLoan α₀ α (v.cyclicSnapshots tables hidden A) τ_f τs := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -125,10 +125,10 @@ theorem Value.cyclicSnapshots_virtualMutLoan
       exact ih _
 
 theorem Value.cyclicSnapshots_bot
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (τ : BC.Value) (v : Value) :
-    (Value.bot (some v) τ).cyclicSnapshots tables hidden =
-      .bot (some (v.cyclicSnapshots tables hidden)) τ := by
+    (Value.bot (some v) τ).cyclicSnapshots tables hidden A =
+      .bot (some (v.cyclicSnapshots tables hidden A)) τ := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
@@ -136,33 +136,21 @@ theorem Value.cyclicSnapshots_bot
       exact ih _
 
 theorem Value.cyclicSnapshots_activatedResLoan
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
-    (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden =
-      .activatedResLoan α p c β
-        (if hidden && β.isNone && !tables.isEmpty then
-          (v.cyclicSnapshots tables hidden).toBC else f)
-        (v.cyclicSnapshots tables hidden) := by
+    ∃ f', (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden A =
+      .activatedResLoan α p c β f' (v.cyclicSnapshots tables hidden A) := by
   induction tables generalizing f v with
-  | nil => simp [Value.cyclicSnapshots]
+  | nil => exact ⟨f, rfl⟩
   | cons bases tables ih =>
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
-      rw [ih]
-      cases hidden with
-      | false => simp [Value.cyclicSnapshots_cons]
-      | true =>
-          cases β with
-          | some β => simp [Value.cyclicSnapshots_cons]
-          | none =>
-              cases tables with
-              | nil => simp [Value.cyclicSnapshots]
-              | cons next rest => simp [Value.cyclicSnapshots_cons]
+      exact ih _ _
 
 theorem Value.cyclicSnapshots_activatedResBorrow
-    (tables : List SnapTable) (hidden : Bool)
+    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
     (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
-    ∃ p', (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden =
-      .activatedResBorrow α p' β f (v.cyclicSnapshots tables hidden) := by
+    ∃ p', (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden A =
+      .activatedResBorrow α p' β f (v.cyclicSnapshots tables hidden A) := by
   induction tables generalizing p v with
   | nil => exact ⟨p, rfl⟩
   | cons bases tables ih =>
@@ -170,9 +158,9 @@ theorem Value.cyclicSnapshots_activatedResBorrow
       exact ih _ _
 
 theorem Value.cyclicSnapshots_cml
-    (tables : List SnapTable) (hidden vis : Bool)
+    (tables : List SnapTable) (hidden vis : Bool) (A : BC.LftSet)
     (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
-    ∃ σ σs, (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshots tables hidden =
+    ∃ σ σs, (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshots tables hidden A =
       .cyclicMutLoan vis ℓ Α_c α σ σs := by
   induction tables generalizing τ_f τs with
   | nil => exact ⟨τ_f, τs, rfl⟩
@@ -181,25 +169,39 @@ theorem Value.cyclicSnapshots_cml
       exact ih _ _
 
 theorem EnvRead.cyclicSnapshots_retained
-    {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (hh : PathElem.cycle ∈ π.projs) (tables : List SnapTable) :
-    EnvRead (Ω.cyclicSnapshots tables) π (v.cyclicSnapshots tables true) := by
+    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
+    (hh : PathElem.cycle ∈ π.projs) (tables : List SnapTable)
+    (hctx : ∀ bases ∈ tables, bases.ctx = Γ) :
+    EnvRead (Ω.cyclicSnapshots tables) π (v.cyclicSnapshots tables true (Ω.alphaAt Γ π)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih =>
       have hr := h.cyclicSnapshot_retained hh bases
-      exact ih hr
+      rw [hctx bases (by simp)] at hr
+      have hr' := ih hr (fun b hb => hctx b (by simp [hb]))
+      rwa [h.alphaAt_snapshot Γ bases] at hr'
 
 theorem EnvRead.cyclicSnapshots
-    {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
-    (tables : List SnapTable) :
+    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
+    (tables : List SnapTable) (hctx : ∀ bases ∈ tables, bases.ctx = Γ) :
     EnvRead (Ω.cyclicSnapshots tables) π
-      (v.cyclicSnapshots tables (Ω.snapshotPathMode π)) := by
+      (v.cyclicSnapshots tables (Ω.snapshotPathMode π) (Ω.alphaAt Γ π)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih =>
+      have hr := h.cyclicSnapshot bases
+      rw [hctx bases (by simp)] at hr
+      have hr' := ih hr (fun b hb => hctx b (by simp [hb]))
       simpa only [Env.cyclicSnapshots_cons, Value.cyclicSnapshots_cons,
-        h.snapshotPathMode_snapshot bases] using ih (h.cyclicSnapshot bases)
+        h.snapshotPathMode_snapshot bases, h.alphaAt_snapshot Γ bases] using hr'
+
+theorem EnvRead.alphaAt_snapshots
+    {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v) (Γ : BC.LftCtx)
+    (tables : List SnapTable) :
+    (Ω.cyclicSnapshots tables).alphaAt Γ π = Ω.alphaAt Γ π := by
+  induction tables generalizing Ω v with
+  | nil => rfl
+  | cons bases tables ih => exact (ih (h.cyclicSnapshot bases)).trans (h.alphaAt_snapshot Γ bases)
 
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}
@@ -207,10 +209,26 @@ theorem EnvRead.cyclicSnapshots_cmb
     (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v))
     (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π
-      (.cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true)) := by
+      (.cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true Α_c)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih => exact ih (h.cyclicSnapshot_cmb bases)
+
+theorem Env.SnapshotTables.ctx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {tables : List SnapTable}
+    (h : Ω.SnapshotTables D Δ Γ tables) : ∀ bases ∈ tables, bases.ctx = Γ := by
+  induction h with
+  | nil heq =>
+      subst heq
+      intro bases hb
+      cases hb
+  | cons heq hs ht ih =>
+      subst heq
+      intro b hb
+      rcases List.mem_cons.mp hb with rfl | hm
+      · exact hs.ctx
+      · exact ih b hm
 
 theorem Env.SnapshotTables.snoc
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

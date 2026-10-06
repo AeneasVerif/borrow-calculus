@@ -120,7 +120,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true)) :=
+      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := MatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr
@@ -131,7 +131,8 @@ theorem MatchPreparation.finish_cyclic_observation
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)
-  simpa only [hentry] using hreflect
+  rw [Env.alphaAt_append hborrow₁] at hreflect
+  simpa only [hentry, Value.alphaAt] using hreflect
 
 end BorrowCheck.LLBCA
 

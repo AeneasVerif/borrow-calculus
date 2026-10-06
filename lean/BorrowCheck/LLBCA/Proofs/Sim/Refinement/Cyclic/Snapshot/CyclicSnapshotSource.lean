@@ -32,6 +32,10 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
+  ctx : bases.ctx = Γ
+  erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
+    BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
 
 instance : CoeFun (Env.SnapshotTable D Δ Γ Ω bases)
     (fun _ => ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
@@ -151,8 +155,9 @@ theorem Env.WellFormed.snapshot_table
         · intro π' Α_c' β₀' β' f' p' ts' hr'
           exact (hex' ⟨π', Α_c', β₀', β', f', p', ts', hr'⟩).elim
   choose bview hbview using chooseB
-  exact ⟨⟨base, bview, lview⟩, ⟨fun hr => hbase _ hr, fun hr => hlview _ hr,
-    fun hr => (hbview _).1 hr, fun hr => (hbview _).2 hr⟩⟩
+  obtain ⟨erase, herase, heraseLe⟩ := BC.SnapErasure.exists_oracle hD Δ.toBC Γ
+  exact ⟨⟨base, bview, lview, Γ, erase⟩, ⟨fun hr => hbase _ hr, fun hr => hlview _ hr,
+    fun hr => (hbview _).1 hr, fun hr => (hbview _).2 hr, rfl, herase, heraseLe⟩⟩
 
 /-- The bounds of any source read, at its environment index. -/
 theorem Env.WellFormed.snapshot_bounds_read
@@ -179,7 +184,10 @@ theorem Env.WellFormed.snapshot_bounds_read
       crb := fun hq => by
         have h := htable.crb (hr.append hq)
         rwa [ha] at h
-      ready := fun hq => (hlive.read hq).2.1 }
+      ready := fun hq => (hlive.read hq).2.1
+      ctx := htable.ctx
+      erase := htable.erase
+      eraseLe := htable.eraseLe }
 
 /-- The bounds of a root binding, at its top-level index `∅`. -/
 theorem Env.WellFormed.snapshot_bounds
@@ -235,27 +243,27 @@ theorem Value.cyclicSnapshot_pairs
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧
         bases ℓ = c.toBC)
     (hpairs : CyclicPairs D Δ Γ v)
-    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
-    CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden) := by
+    (hw : (v.cyclicSnapshot bases hidden Α).WellFormed D Δ Γ Α allow) :
+    CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden Α) := by
   have hrel := v.cyclicSnapshot_repr hidden hD hv hb
   constructor
   · intro P vis ℓ A α τ_f τs hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨oldBase, oldSuffix, heq, hbase, hsuffix⟩ := hsub.invert_back
     subst old
-    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
+    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hout
     have heq := hr.det hout
     cases heq
     obtain ⟨Q, β, τ_p, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ _ hold
-    obtain ⟨mode, hcout⟩ := hc.cyclicSnapshot bases hidden
+    obtain ⟨mode, hcout⟩ := hc.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hcout
     have hcw := (hv.read_at hc).2.2.2.1
     have hcw' := (hw.read_at hcout).2.2.2.1
     have hpayloadBounds := (hb.subread hc).subread_at
       (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
     have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
-    refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true, hcout, ?_⟩
+    refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
     show BC.Subtype D Δ.toBC Γ ∅ _ (bases ℓ)
     rw [htable]
     exact hpayloadRepr.toBC_subtype_empty
@@ -263,12 +271,12 @@ theorem Value.cyclicSnapshot_pairs
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
     obtain ⟨c, rfl, hcurrent⟩ := hsub.invert_back
-    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
+    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hout
     have heq := hr.det hout
     cases heq
     obtain ⟨Q, b, fb, p, tsb, hborrow, ht, hf⟩ := hpairs.2 hold
-    obtain ⟨mode, hborrow'⟩ := hborrow.cyclicSnapshot bases hidden
+    obtain ⟨mode, hborrow'⟩ := hborrow.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hborrow'
     have hcw := (hv.read_at hold).2.2.2.1
     have hcw' := (hw.read_at hout).2.2.2.1

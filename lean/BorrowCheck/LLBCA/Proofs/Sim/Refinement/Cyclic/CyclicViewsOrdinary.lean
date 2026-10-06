@@ -143,28 +143,10 @@ theorem CyclicRepr.toBC_subtype_empty
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.root_crb.of_empty_alpha
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
-      rcases hf with rfl | ⟨rfl, rfl⟩
+      rcases hf with rfl | ⟨rfl, hf, -⟩
       · exact .refl (by simp only [Value.toBC])
-      · /- TODO(proof): the hidden snapshot synchronizes an empty-future activated loan's
-           future annotation with the new payload image, `f' = d.toBC`; the image step
-           `RL α p c none d.toBC ≤ RL α p c none f` checks `d.toBC ≤ f` at the empty index.
-           The recursive call gives `d.toBC ≤ v.toBC` at `∅`, but `Value.WellFormed` only
-           types the payload `v.toBC ≤ ML none f` at the activated loan's own index `Α`
-           (`CyclicRepr.toBC_subtype` below closes this case at `Α`). Closing it at `∅`
-           needs a payload typing at `∅`, i.e. that no visible shared loan of the payload
-           is justified by `Α` alone. Since `cyclicSetJustified` was removed (coverage
-           conjuncts are index-based), hiding such a loan in the proof-only snapshot is
-           legal (`Value.WellFormed.hideSubsumed`, `Write.hideSubsumed_wellFormed`).
-           Hiding is not sufficient, though: the loan justified by `Α` alone may sit in a
-           BC annotation of the payload (e.g. the future of a live mutable loan, typed by
-           Subtype-MutableLoan then Subtype-SharedLoan-Subsumed), which no LLBCα-level
-           hiding can reach; see the exposure case below for a concrete state. Closing
-           this needs the snapshot to also erase such annotations (e.g. an erased view
-           appended to the suffix of each mutable / reserved / cyclic reserved loan,
-           keyed by loan id, plus the id-less virtual-loan and activated-loan futures),
-           together with an erasure lemma `snap.toBC ≤ y` at `∅` from `src.toBC ≤ y` at a
-           covered index. -/
-        sorry
+      · simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf
   | activatedResBorrow =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -288,34 +270,32 @@ theorem CyclicRepr.toBC_subtype_empty
               /- TODO(proof): exposing an abstract ADT replays its field typing,
                  which `Value.WellFormed` stores at the ADT's own index `Α`
                  (`CyclicRepr.toBC_subtype` below closes this case at `Α`), while this
-                 index-free decrease needs it at `∅`. A visible shared loan of a field
-                 may be justified only by `Α` (Subtype-SharedLoan-Subsumed); the repair is
-                 to hide it in the proof-only snapshot (feas-snap-hiding.md, problem C).
-                 This used to be blocked by `cyclicSetJustified` (hiding the only visible
-                 justifier of a cycle-set member); with the coverage conjuncts, which
-                 only read the index, it is legal, and the hiding lemmas now exist
-                 (`Value.WellFormed.hideSubsumed`, `Write.hideSubsumed_wellFormed`, in
-                 `Typing/HideSubsumed.lean`).
-                 Hiding value-level loans is not sufficient: the loan justified by `Α`
-                 may be a BC annotation, which the snapshot keeps. State (all lifetimes
+                 index-free decrease needs it at `∅`. The loan justified only by `Α`
+                 may be a visible shared loan of a field (hideable, `HideSubsumed.lean`)
+                 or a BC annotation, which the snapshot keeps. State (all lifetimes
                  live, no constraints): a CMB whose content, typed at `∅`, is
                    tuple [SL true ℓ' h (box (CML false ℓ {h} none τ [])),
                           adt T 0 false (some []) [ML γ u32]
                             [ML true ℓ₂ γ γ (SL h u32) []]]
                  with `Α_c = {h}` (justified by `ℓ'`), `T<X>` an enum with two
                  constructors and field `X`, and `MB ℓ₂ γ γ (SL h u32) _` elsewhere.
-                 The field typing at the content index is
-                 `ML γ (SL h u32) ≤ ML γ u32` (Subtype-MutableLoan, then
-                 Subtype-SharedLoan-Subsumed with `h ∈ Α_c`). The tuple's BC index is
-                 `∅`, so the exposed image needs `SL h u32 ≤ u32` at `∅`, which is
-                 underivable while `h` is live; and `SL h u32` is the future annotation
-                 of `ℓ₂`, which hiding cannot touch. So the snapshot would break the CMB
-                 clause of the snapshotted environment. A fix must also erase such
-                 annotations in the snapshot (e.g. an erased view appended to the suffix
-                 of mutable / reserved / cyclic reserved loans, keyed by loan id, which
-                 keeps `relatedMutb` on the base future; the id-less virtual-loan and
-                 activated-loan futures need an index-aware choice), with an erasure
-                 lemma `snap.toBC ≤ y` at `∅` from `src.toBC ≤ y` at a covered index. -/
+                 The field typing at the content index is `ML γ (SL h u32) ≤ ML γ u32`
+                 (Subtype-MutableLoan, then Subtype-SharedLoan-Subsumed, `h ∈ Α_c`).
+                 The tuple's BC index is `∅`, so the exposed image needs
+                 `SL h u32 ≤ u32` at `∅`: underivable while `h` is live. This is a
+                 counter-example to the current proof-only snapshot only (EqModComp
+                 allows the needed annotation changes), not to a rule or invariant.
+                 What is missing: the snapshot already threads the local index `A`
+                 (and erases the activated annotations with `bases.erase`); at an
+                 exposed ADT it must also realize, in each field, the guided erasure
+                 `bases.erase A field.toBC τf[k]` (`BC.SnapErasure`): append the erased
+                 view to the suffix of the loans it enters (ML, RL, CRL, virtual ML,
+                 RB, CRB), replace the activated / conditional annotations it enters,
+                 and hide the visible shared loans it drops (`hideSubsumed`). This
+                 needs the guide threaded through `Value.cyclicSnapshot` (so that reads
+                 under an exposed field stay snapshots), the matching relaxation of the
+                 proof-only `CyclicRepr` loan / shared-loan / conditional clauses, and
+                 the realization lemma `(snap g v).toBC ≤ g` at `∅`. -/
               sorry
 termination_by sizeOf v
 decreasing_by
@@ -327,8 +307,8 @@ decreasing_by
 /-- Ordinary decrease at the values' own index. The future-view and reserved-borrow
     steps, and the contents whose index BC filters by a smaller lifetime (reserved
     loans, mutable borrows), go through the index-free decrease
-    `CyclicRepr.toBC_subtype_empty`; ADT exposure and activated-loan synchronization
-    replay the typings stored at this index. In particular, lowering a shared
+    `CyclicRepr.toBC_subtype_empty`; ADT exposure replays the field typing stored
+    at this index. In particular, lowering a shared
     borrow's current annotation uses Subtype-SharedBorrow, whose inner premise is
     shared subtyping, not ordinary subtyping. -/
 theorem CyclicRepr.toBC_subtype
@@ -351,20 +331,8 @@ theorem CyclicRepr.toBC_subtype
       | true => exact .ifThenElse rfl rfl hc (.refl rfl)
   | resLoan | resBorrow | cyclicResBorrow | activatedResBorrow | cyclicResLoan
   | lit | mutLoan | var | shrBorrow | cyclicMutBorrow | virtualMutLoan
-  | deadMutBorrow | deadShrBorrow | bot | mutBorrow | cyclicMutLoan =>
+  | deadMutBorrow | deadShrBorrow | bot | mutBorrow | cyclicMutLoan | activatedResLoan =>
       exact (h.toBC_subtype_empty hb hv hw).of_empty_alpha
-  | activatedResLoan α p c β f v =>
-      obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
-      rcases hf with rfl | ⟨rfl, rfl⟩
-      · exact .refl (by simp only [Value.toBC])
-      · have hb' := hb.subread (.activatedResLoan rfl rfl (.base rfl rfl))
-          (.activatedResLoan rfl rfl (.base rfl rfl))
-        have hchild := hr.toBC_subtype hb' hv.2.2.1 hw.2.2.1
-        have hfuture : BC.Subtype D Δ.toBC Γ Α d.toBC f :=
-          .transRule (.transRule hchild hv.2.2.2)
-            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-        simp only [Value.toBC]
-        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
   | box c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hb' := hb.subread (Read.derefBox rfl rfl (.base rfl rfl))
@@ -523,14 +491,13 @@ theorem CyclicRepr.toBC_sharedSubtype
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (latestFuture_sharedSubtype hp' hviews)
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
-      rcases hf with rfl | ⟨rfl, rfl⟩
+      rcases hf with rfl | ⟨rfl, hf, -⟩
       · exact .refl (by simp only [Value.toBC])
-      · have hchild := hr.toBC_sharedSubtype hD hv.2.2.1 hw.2.2.1
-        have hfuture : BC.SharedSubtype D Δ.toBC Γ d.toBC f :=
-          .transRule (.transRule hchild (hv.2.2.2.toShared hD hv.2.2.1.toBC))
-            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+      · have hsub : BC.Subtype D Δ.toBC Γ Α (.resLoan α p c none f')
+            (.resLoan α p c none f) :=
+          .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf.of_empty_alpha
         simp only [Value.toBC]
-        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+        exact hsub.toShared hD hw.2.1
   | activatedResBorrow α p β f v =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       have hsub : BC.Subtype D Δ.toBC Γ Α (.resBorrow α p' β f) (.resBorrow α p β f) :=

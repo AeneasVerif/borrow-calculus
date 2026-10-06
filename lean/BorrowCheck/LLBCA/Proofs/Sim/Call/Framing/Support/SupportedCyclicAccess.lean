@@ -24,7 +24,7 @@ theorem prepare_shared_constructor_supported
   obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
   exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables, hobs, hi, hbc⟩
+    hr.cyclicSnapshots tables ht.ctx, hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
@@ -53,7 +53,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hl htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true)) :=
+      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := SupportedMatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).preparation.read_cml hr
@@ -64,6 +64,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)
-  simpa only [hentry] using hreflect
+  rw [Env.alphaAt_append hborrow₁] at hreflect
+  simpa only [hentry, Value.alphaAt] using hreflect
 
 end BorrowCheck.LLBCA.Call

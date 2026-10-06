@@ -176,7 +176,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
     | .activatedResLoan α p c β f v =>
         ∃ d f', w = .activatedResLoan α p c β f' d ∧
-          (f' = f ∨ (β = none ∧ f' = d.toBC)) ∧ CyclicRepr D Δ Γ v d
+          (f' = f ∨ (β = none ∧ BC.Subtype D Δ.toBC Γ ∅ f' f ∧
+            BC.SharedSubtype D Δ.toBC Γ f' d.toBC)) ∧ CyclicRepr D Δ Γ v d
     | .activatedResBorrow α p β f v =>
         ∃ d p', w = .activatedResBorrow α p' β f d ∧
           BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v d
@@ -461,7 +462,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀
     | .activatedResLoan α p c β f w =>
         ∃ d f₀, v = .activatedResLoan α p c β f₀ d ∧
-          (f = f₀ ∨ (β = none ∧ f = w.toBC)) ∧ CyclicRepr D Δ Γ d w
+          (f = f₀ ∨ (β = none ∧ BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧
+            BC.SharedSubtype D Δ.toBC Γ f w.toBC)) ∧ CyclicRepr D Δ Γ d w
     | .activatedResBorrow α p β f w =>
         ∃ d p₀, v = .activatedResBorrow α p₀ β f d ∧
           BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧ CyclicRepr D Δ Γ d w

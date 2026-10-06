@@ -85,9 +85,9 @@ theorem SupportedMatchPreparation.snapshot
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
-      SupportedMatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
+      SupportedMatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
       Ω.SnapshotTable D Δ Γ bases ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) := by
+      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot hinv hl
   exact ⟨bases, ⟨hp, cyclic_snapshot_root_support hinv ht hl⟩, ht, hi⟩
 

@@ -8,19 +8,19 @@ namespace BorrowCheck.LLBCA
 
 /-- Prepare the first `n` physical bindings using one fixed SOURCE table.
     Lookup is in the original environment, not the partially prepared one. -/
-def Env.cyclicSnapshotPrefix (bases : SnapTable) (Ω : Env) : Nat → Env
+noncomputable def Env.cyclicSnapshotPrefix (bases : SnapTable) (Ω : Env) : Nat → Env
   | 0 => Ω
   | n + 1 =>
       match Ω.bindings[n]? with
       | none => Ω.cyclicSnapshotPrefix bases n
       | some (_, v) =>
-          (Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)
+          (Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)
 
 theorem Env.cyclicSnapshotPrefix_bindings
     (bases : SnapTable) (Ω : Env) (n i : Nat) :
     (Ω.cyclicSnapshotPrefix bases n).bindings[i]? =
       Ω.bindings[i]?.map (fun p =>
-        (p.1, if i < n then p.2.cyclicSnapshot bases false else p.2)) := by
+        (p.1, if i < n then p.2.cyclicSnapshot bases false ∅ else p.2)) := by
   induction n generalizing i with
   | zero =>
       simp only [Env.cyclicSnapshotPrefix, Nat.not_lt_zero, ↓reduceIte]
@@ -104,7 +104,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
-              ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)) :=
+              ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)) :=
             .step hstep (.refl rfl)
           exact ⟨href.trans htail, hi'⟩
 
@@ -121,14 +121,14 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
   have each (i : Nat) {b : Binder} {v : Value}
       (hget : Ω.bindings[i]? = some (b, v)) :
-      LLBCA.CyclicRepr D Δ Γ v (v.cyclicSnapshot bases false) ∧
-        (v.cyclicSnapshot bases false).toBC = v.toBC := by
+      LLBCA.CyclicRepr D Δ Γ v (v.cyclicSnapshot bases false ∅) ∧
+        (v.cyclicSnapshot bases false ∅).toBC = v.toBC := by
     have hlook : Ω.lookup i = some v := by
       simp only [Env.lookup, hget, Option.map_some]
     have hv := hΩ.bindingsWf _ (List.mem_of_getElem? hget)
     exact ⟨v.cyclicSnapshot_repr false hΩ.declsWf hv
       (hΩ.snapshot_bounds htable hlook),
-      v.cyclicSnapshot_toBC bases (hclosed.cyclesHidden hlook)⟩
+      v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook)⟩
   constructor
   · intro i
     rw [Env.cyclicSnapshotPrefix_bindings]
@@ -154,13 +154,13 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
           exact .some ⟨rfl, rfl⟩
 
 /-- A complete finite pass through all bindings, including outer frames. -/
-def Env.cyclicSnapshot (bases : SnapTable) (Ω : Env) : Env :=
+noncomputable def Env.cyclicSnapshot (bases : SnapTable) (Ω : Env) : Env :=
   Ω.cyclicSnapshotPrefix bases Ω.bindings.length
 
 theorem Env.cyclicSnapshot_bindings
     (bases : SnapTable) (Ω : Env) (i : Nat) :
     (Ω.cyclicSnapshot bases).bindings[i]? =
-      Ω.bindings[i]?.map (fun p => (p.1, p.2.cyclicSnapshot bases false)) := by
+      Ω.bindings[i]?.map (fun p => (p.1, p.2.cyclicSnapshot bases false ∅)) := by
   rw [Env.cyclicSnapshot, Env.cyclicSnapshotPrefix_bindings]
   cases hget : Ω.bindings[i]? with
   | none => rfl

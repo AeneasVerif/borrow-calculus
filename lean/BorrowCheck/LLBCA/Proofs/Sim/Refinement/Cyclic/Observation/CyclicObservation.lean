@@ -60,7 +60,7 @@ theorem Value.cyclicSnapshot_constructor
     (hs : BC.SharedSubtype D Δ.toBC Γ
       (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
     BC.SharedSubtype D Δ.toBC Γ
-      ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true).toBC
+      ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true Α).toBC
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw hb
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
@@ -108,7 +108,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs') →
       ∃ tables : List SnapTable,
         Ω.SnapshotTables D Δ Γ tables ∧
-        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
+        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true (Ω.alphaAt Γ pre)).toBC
           (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -170,18 +170,28 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
             List.mem_append_left _ hh
           obtain ⟨tables, ht, hobs⟩ := ih ho hn hchildRead hhchild hT hchildView
+          have hidx : Ω.alphaAt Γ (pre ++ [PathElem.loan]) = Ω.alphaAt Γ pre := by
+            rw [Env.alphaAt_append hr]
+            rfl
+          rw [hidx] at hobs
           obtain ⟨href, hi, hbc⟩ := ht.refines hinv
           have hwf : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots tables) := by
             simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
           obtain ⟨bases, htable⟩ := hwf.toWellFormed.snapshot_table
-          have hpostRead := hchildRead.cyclicSnapshots_retained hhchild tables
+          have hpostRead : EnvRead (Ω.cyclicSnapshots tables) (pre ++ [PathElem.loan])
+              (child.cyclicSnapshots tables true (Ω.alphaAt Γ pre)) := by
+            have h := hchildRead.cyclicSnapshots_retained hhchild tables ht.ctx
+            exact hidx ▸ h
           have hpost := Env.wellFormed_read_at hwf.bindingsWf hpostRead
           have hbounds := hwf.toWellFormed.snapshot_bounds_read htable hpostRead
             (hwf.allLive_of_envRead hpostRead)
-          have hnew := (child.cyclicSnapshots tables true).cyclicSnapshot_wellFormed true
-            hΩ.declsWf hpost hbounds
-          have hrepr := (child.cyclicSnapshots tables true).cyclicSnapshot_repr true
-            hΩ.declsWf hpost hbounds
+          have hidx' : (Ω.cyclicSnapshots tables).alphaAt Γ (pre ++ [PathElem.loan]) =
+              Ω.alphaAt Γ pre := (hchildRead.alphaAt_snapshots Γ tables).trans hidx
+          rw [hidx'] at hpost hbounds
+          have hnew := Value.cyclicSnapshot_wellFormed
+            (child.cyclicSnapshots tables true (Ω.alphaAt Γ pre)) true hΩ.declsWf hpost hbounds
+          have hrepr := Value.cyclicSnapshot_repr
+            (child.cyclicSnapshots tables true (Ω.alphaAt Γ pre)) true hΩ.declsWf hpost hbounds
           have hdec := hrepr.toBC_sharedSubtype hΩ.declsWf hpost hnew
           have hobs' := BC.SharedSubtype.transRule hdec hobs
           have ht' := ht.snoc htable
@@ -189,18 +199,19 @@ private theorem PlaceEval.snapshot_constructor_aux
           have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots (tables ++ [bases])) := by
             simpa only [Env.consAnonList_nil] using hi'.core.wellFormedAndLive
           have hnewRoot := Env.wellFormed_read_at hwf'.bindingsWf
-            (hr.cyclicSnapshots_retained hh (tables ++ [bases]))
-          have hnempty : (tables ++ [bases]).isEmpty = false := by simp
+            (hr.cyclicSnapshots_retained hh (tables ++ [bases]) ht'.ctx)
           refine ⟨tables ++ [bases], ht', ?_⟩
-          simp only [Value.cyclicSnapshots_activatedResLoan, Option.isNone, Bool.true_and,
-            hnempty, Bool.not_false, ↓reduceIte] at hnewRoot ⊢
+          obtain ⟨f', hf'⟩ := Value.cyclicSnapshots_activatedResLoan tables true
+            (Ω.alphaAt Γ pre) α p current none f child
+          rw [Value.cyclicSnapshots_snoc, hf', Value.cyclicSnapshot] at hnewRoot ⊢
+          simp only [Option.isNone, Bool.true_and, ↓reduceIte] at hnewRoot ⊢
           have hnewHead := hnewRoot.2.1
           simp only [BC.Value.WellFormed] at hnewHead
           simp only [Value.toBC]
           apply BC.SharedSubtype.transRule (.resLoanActivate rfl rfl hnewRoot.1 hnewHead.1
             (hnewHead.1.symm.trans hnewHead.2.1))
           apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl .empty
-          simpa only [Value.cyclicSnapshots_snoc] using hobs'
+          exact .transRule ((htable.erase _ _ _).shared (Δ := Δ.toBC) Γ) hobs'
   | base hP hout =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst_vars
@@ -247,17 +258,22 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hrchild := hr.append (Read.shrLoan rfl rfl (.base rfl rfl))
       have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
         List.mem_append_left _ hh
+      have hidx := Env.alphaAt_append (Γ := Γ) (Q := [PathElem.loan]) hr
       cases vis with
       | false =>
           simp only [Value.toBC] at hs
           obtain ⟨tables, ht, hobs⟩ := ih ho hn hrchild hhchild hT hs
+          rw [hidx] at hobs
           refine ⟨tables, ht, ?_⟩
-          simpa only [Value.cyclicSnapshots_shrLoan, Value.toBC] using hobs
+          simpa only [Value.cyclicSnapshots_shrLoan, Value.toBC, Value.alphaAt,
+            Bool.false_eq_true, ↓reduceIte] using hobs
       | true =>
           simp only [Value.toBC] at hs
           obtain ⟨tables, ht, hobs⟩ := ih ho hn hrchild hhchild hT hs.shrLoan_adt_inv
+          rw [hidx] at hobs
+          simp only [Value.alphaAt, ↓reduceIte] at hobs
           refine ⟨tables, ht, ?_⟩
-          simp only [Value.cyclicSnapshots_shrLoan, Value.toBC]
+          simp only [Value.cyclicSnapshots_shrLoan, Value.toBC, ↓reduceIte]
           exact .shrLoanLeft rfl rfl hobs
   | @enterFakeMutLoan pre endPath source child out α P k hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
@@ -267,6 +283,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
         (List.mem_append_left _ hh) hT hsinner
+      rw [Env.alphaAt_append (Q := [PathElem.loan]) hr] at hobs
       refine ⟨tables, ht, ?_⟩
       simp only [Value.cyclicSnapshots_fakeMutLoan, Value.toBC]
       exact .mutLoanDeadLeft rfl rfl hd hobs
@@ -295,10 +312,11 @@ private theorem PlaceEval.snapshot_constructor_aux
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
       have hentry := htable (hborrow.cyclicSnapshots_cmb tables)
       obtain ⟨newBase, newSuffix, hshape⟩ :=
-        Value.cyclicSnapshots_cml tables true vis ℓ α τ_f τs
-      have hpostLoan := hr.cyclicSnapshots_retained hh tables
+        Value.cyclicSnapshots_cml tables true vis (Ω.alphaAt Γ pre) ℓ α τ_f τs
+      have hpostLoan := hr.cyclicSnapshots_retained hh tables ht.ctx
       rw [hshape] at hpostLoan
       have hview := (htable.cml hpostLoan).1
+      rw [Env.alphaAt_append (Q := [PathElem.cycle]) hborrow] at hobs
       have hbase : BC.SharedSubtype D Δ.toBC Γ (bases ℓ)
           (.cons T c τsTarget (T_d.fieldTypes c αs' τsTarget)) := by
         rw [hentry]
@@ -340,7 +358,7 @@ theorem PlaceEval.snapshot_constructor
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs')) :
     ∃ tables : List SnapTable,
       Ω.SnapshotTables D Δ Γ tables ∧
-      BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true).toBC
+      BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshots tables true (Ω.alphaAt Γ pre)).toBC
         (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧

@@ -78,9 +78,9 @@ theorem MatchPreparation.snapshot
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
-      MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
+      MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
       Ω.SnapshotTable D Δ Γ bases ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) := by
+      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, htable, hstep, hinv', himages, hbc⟩ :=
     hinv.hiddenCyclicSnapshot hlook
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -186,7 +186,7 @@ theorem PlaceEval.prepare_shared_constructor
   obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
   exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables, hobs, hi, hbc⟩
+    hr.cyclicSnapshots tables ht.ctx, hobs, hi, hbc⟩
 
 theorem MatchPreparation.toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

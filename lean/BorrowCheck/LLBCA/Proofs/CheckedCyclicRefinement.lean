@@ -23,7 +23,7 @@ mutual
     metadata; unchanged flags preserve it. The target binding check requires
     initial support for new SB currents and validity of the new ordinary chain.
     An activated loan with empty future lifetime may synchronize its future
-    annotation with the prepared payload's actual BC image. Activated-borrow
+    annotation with (an erasure of) the prepared payload's actual BC image. Activated-borrow
     promises decrease ordinarily. A cyclic reserved borrow's base may
     decrease ordinarily, and pending/cyclic reserved-borrow suffixes may
     lower sharedly, preserving length and order. Target-local pair checks retain
@@ -76,7 +76,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
-        (f' = f ∨ (β = none ∧ f' = w.toBC)) ∧ CyclicRepr D Δ Γ v w
+        (f' = f ∨ (β = none ∧ BC.Subtype D Δ.toBC Γ ∅ f' f ∧
+          BC.SharedSubtype D Δ.toBC Γ f' w.toBC)) ∧ CyclicRepr D Δ Γ v w
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
       (α', β', f') = (α, β, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w

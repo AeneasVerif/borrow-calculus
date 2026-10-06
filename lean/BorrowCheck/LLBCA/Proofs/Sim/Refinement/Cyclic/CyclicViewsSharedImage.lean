@@ -63,15 +63,13 @@ theorem CyclicRepr.toBC_shared
         (latestFuture_shared (hp.toShared hD hw.2.2.2.2.2.1) hviews)
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
-      rcases hf with rfl | ⟨rfl, rfl⟩
+      rcases hf with rfl | ⟨rfl, hf, -⟩
       · exact .refl (by simp only [Value.toBC])
-      · have hchild := hr.toBC_shared hD hv.2.2.1 hw.2.2.1
-        have htyped := hv.2.2.2.toShared hD hv.2.2.1.toBC
-        have hfuture : BC.SharedSubtype D Δ.toBC Γ d.toBC f :=
-          .transRule (.transRule hchild htyped)
-            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+      · have hsub : BC.Subtype D Δ.toBC Γ ∅ (.resLoan α p c none f')
+            (.resLoan α p c none f) :=
+          .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf
         simp only [Value.toBC]
-        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+        exact hsub.toShared hD hw.2.1
   | activatedResBorrow α p β f v =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       have hwp : p'.WellFormed D Δ.toBC := by
