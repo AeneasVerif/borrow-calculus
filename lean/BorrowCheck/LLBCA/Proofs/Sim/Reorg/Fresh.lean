@@ -12,6 +12,7 @@ public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 
 @[expose] public section
 

@@ -15,6 +15,7 @@ module
 
 public import BorrowCheck.BC.Proofs.SharedTransitivity
 public import BorrowCheck.BC.Proofs.ToShared
+public import BorrowCheck.BC.Proofs.VarianceTransport
 
 @[expose] public section
 

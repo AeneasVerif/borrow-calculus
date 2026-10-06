@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ValidityIntersection
 
 @[expose] public section

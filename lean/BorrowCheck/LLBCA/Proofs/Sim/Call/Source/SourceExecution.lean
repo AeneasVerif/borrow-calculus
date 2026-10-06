@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 
 @[expose] public section
 

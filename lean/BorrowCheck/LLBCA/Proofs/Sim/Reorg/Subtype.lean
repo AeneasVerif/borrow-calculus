@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 
 @[expose] public section
 

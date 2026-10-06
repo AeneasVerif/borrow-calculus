@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorPullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.CoherentInitialProjection
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 
 @[expose] public section
 

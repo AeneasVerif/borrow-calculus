@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 
 @[expose] public section
 

@@ -1,8 +1,8 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
+public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 
 @[expose] public section
 

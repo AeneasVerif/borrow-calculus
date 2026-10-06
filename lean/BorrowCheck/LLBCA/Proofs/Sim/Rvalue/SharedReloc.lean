@@ -3,10 +3,10 @@ module
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
-public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPathSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
