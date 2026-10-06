@@ -367,14 +367,25 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
                      `cyclicSnapshot_frozen_forgettable` need the decrease at `∅`. The repair
                      is for the snapshot to hide the visible shared loans of the current
                      that only `filterLe Γ β Α` justifies (feas-snap-hiding.md, problem C),
-                     which is legal now that `cyclicSetJustified` is gone. Missing: the
-                     lemma `Value.WellFormed.hideSubsumed` (see `CyclicViewsOrdinary`) and
-                     the corresponding extension of `Value.cyclicSnapshot`.
+                     which is legal now that `cyclicSetJustified` is gone (the hiding
+                     lemmas are in `Typing/HideSubsumed.lean`).
                      Example of a state that needs the hiding: Γ with live γ, β, γ' and
                      `γ ≤ β`, `γ ≤ γ'`; Α = {γ'};
                      v = `MB ℓ (some β) (some β) u32 (SL true ℓ₂ γ 0u32)`, p = f = u32: the
                      unchanged snapshot gives c = `SL γ u32`, and `SL γ u32 ≤ u32` at `∅`
-                     is underivable while γ is live. -/
+                     is underivable while γ is live.
+                     Hiding is not sufficient: with the same Γ and Α, take
+                     v = `MB ℓ (some β) (some β) f (ML true ℓ₂ δ δ (SL γ u32) [])` (live δ,
+                     its borrow elsewhere) and p = `ML δ u32`. Then
+                     `ML δ (SL γ u32) ≤ ML δ u32` at `filterLe Γ β Α` (Subtype-MutableLoan,
+                     then Subtype-SharedLoan-Subsumed), but `SL γ u32` is the future
+                     annotation of `ℓ₂`, which no hiding reaches, and the synchronized
+                     promise `ML δ (SL γ u32) ≤ ML δ u32` fails at `∅`. A fix must choose an
+                     erased promise instead (`SnapErasure` at `filterLe Γ β Α`, via
+                     `BC.Subtype.guidedErasure_self`, which also suits the shared
+                     reflection), which needs the local index, i.e. a table keyed by a
+                     unique id of the borrow under the activated borrow or an
+                     index-aware snapshot. -/
                   sorry
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1

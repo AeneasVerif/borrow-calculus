@@ -154,8 +154,16 @@ theorem CyclicRepr.toBC_subtype_empty
            needs a payload typing at `∅`, i.e. that no visible shared loan of the payload
            is justified by `Α` alone. Since `cyclicSetJustified` was removed (coverage
            conjuncts are index-based), hiding such a loan in the proof-only snapshot is
-           legal; the missing piece is the same snapshot extension as in the exposure
-           case below (`Value.WellFormed.hideSubsumed`). -/
+           legal (`Value.WellFormed.hideSubsumed`, `Write.hideSubsumed_wellFormed`).
+           Hiding is not sufficient, though: the loan justified by `Α` alone may sit in a
+           BC annotation of the payload (e.g. the future of a live mutable loan, typed by
+           Subtype-MutableLoan then Subtype-SharedLoan-Subsumed), which no LLBCα-level
+           hiding can reach; see the exposure case below for a concrete state. Closing
+           this needs the snapshot to also erase such annotations (e.g. an erased view
+           appended to the suffix of each mutable / reserved / cyclic reserved loan,
+           keyed by loan id, plus the id-less virtual-loan and activated-loan futures),
+           together with an erasure lemma `snap.toBC ≤ y` at `∅` from `src.toBC ≤ y` at a
+           covered index. -/
         sorry
   | activatedResBorrow =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
@@ -285,14 +293,29 @@ theorem CyclicRepr.toBC_subtype_empty
                  to hide it in the proof-only snapshot (feas-snap-hiding.md, problem C).
                  This used to be blocked by `cyclicSetJustified` (hiding the only visible
                  justifier of a cycle-set member); with the coverage conjuncts, which
-                 only read the index, it is legal. Missing lemma
-                 `Value.WellFormed.hideSubsumed`: turning a visible `SL true ℓ γ w` with
-                 a live index member above `γ` into `SL false ℓ γ w` preserves
-                 `Value.WellFormed` (the hidden-loan clause holds by assumption; every
-                 coverage witness inside that was `γ` is replaced by that member,
-                 coverage being monotone under `⊑`) and keeps the BC image; plus the
-                 extension of `Value.cyclicSnapshot` and its `CyclicRepr`/frozen
-                 consumers to perform this hiding. -/
+                 only read the index, it is legal, and the hiding lemmas now exist
+                 (`Value.WellFormed.hideSubsumed`, `Write.hideSubsumed_wellFormed`, in
+                 `Typing/HideSubsumed.lean`).
+                 Hiding value-level loans is not sufficient: the loan justified by `Α`
+                 may be a BC annotation, which the snapshot keeps. State (all lifetimes
+                 live, no constraints): a CMB whose content, typed at `∅`, is
+                   tuple [SL true ℓ' h (box (CML false ℓ {h} none τ [])),
+                          adt T 0 false (some []) [ML γ u32]
+                            [ML true ℓ₂ γ γ (SL h u32) []]]
+                 with `Α_c = {h}` (justified by `ℓ'`), `T<X>` an enum with two
+                 constructors and field `X`, and `MB ℓ₂ γ γ (SL h u32) _` elsewhere.
+                 The field typing at the content index is
+                 `ML γ (SL h u32) ≤ ML γ u32` (Subtype-MutableLoan, then
+                 Subtype-SharedLoan-Subsumed with `h ∈ Α_c`). The tuple's BC index is
+                 `∅`, so the exposed image needs `SL h u32 ≤ u32` at `∅`, which is
+                 underivable while `h` is live; and `SL h u32` is the future annotation
+                 of `ℓ₂`, which hiding cannot touch. So the snapshot would break the CMB
+                 clause of the snapshotted environment. A fix must also erase such
+                 annotations in the snapshot (e.g. an erased view appended to the suffix
+                 of mutable / reserved / cyclic reserved loans, keyed by loan id, which
+                 keeps `relatedMutb` on the base future; the id-less virtual-loan and
+                 activated-loan futures need an index-aware choice), with an erasure
+                 lemma `snap.toBC ≤ y` at `∅` from `src.toBC ≤ y` at a covered index. -/
               sorry
 termination_by sizeOf v
 decreasing_by
