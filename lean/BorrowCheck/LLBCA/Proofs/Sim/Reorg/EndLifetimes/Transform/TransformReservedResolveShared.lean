@@ -402,7 +402,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
   have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb
   have hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
-    .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.1.mem_subtype hτ)
+    .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toShared hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv

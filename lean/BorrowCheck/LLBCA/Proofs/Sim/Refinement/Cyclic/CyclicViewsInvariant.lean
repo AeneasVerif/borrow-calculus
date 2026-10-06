@@ -76,69 +76,6 @@ private theorem pairs_reserved_envRead
       obtain ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
       exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b, p, ts_b, .base hlook hread, ht, hf⟩
 
-/-- Cyclic refinement preserves the justification of the cyclic sets: the
-    anchors keep their headers (in particular `Α_c`), shared loans keep theirs,
-    and place evaluation follows the refined contents to the same endpoint. -/
-theorem Env.CyclicRepr.cyclicSetJustified
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified Γ Ω' := by
-  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
-      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
-      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
-      ∃ (v'' : Value) (w' : Value),
-        EnvRead Ω' π' (.shrLoan true ℓ' (some g') v'') ∧
-        PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
-    intro π' ℓ' g' v' P g w π_a hl hp
-    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert
-    obtain ⟨w', hp', -⟩ := hΩ.placeEval hd hp
-    exact ⟨d, w', hl', hp'⟩
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨σ_f, σs, rfl, -, -⟩ := hrel.invert_back
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr₀ hg hlive
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨p₀, ts₀, rfl, -, -⟩ := hrel.invert_back
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr₀ hg hlive
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
-
-/-- Cyclic representation preserves the completeness of the cyclic sets:
-    anchors, shared loans and place evaluations come back to the source. -/
-theorem Env.CyclicRepr.cyclicSetComplete
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ Ω' := by
-  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
-      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
-      EnvRead Ω' π' (.shrLoan true ℓ' (some g') v') →
-      PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
-      ∃ (v'' : Value) (w' : Value),
-        EnvRead Ω π' (.shrLoan true ℓ' (some g') v'') ∧
-        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
-    intro π' ℓ' g' v' P g w π_a hl hp
-    obtain ⟨loan, hl', hloan⟩ := hΩ.read_back hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert_back
-    obtain ⟨w', hp'⟩ := hΩ.placeEval_back hd hp
-    exact ⟨d, w', hl', hp'⟩
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨σ_f, σs, rfl, -, -⟩ := hrel.invert_back
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact h.1 hr₀ hl' hlive hle hp'
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs π' ℓ' g g' v' P w hr hl hlive hle hp
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    obtain ⟨p₀, ts₀, rfl, -, -⟩ := hrel.invert_back
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact h.2 hr₀ hl' hlive hle hp'
-
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
@@ -159,8 +96,6 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     rbToRl := ?_
     crlToCrb := pairs_reserved_envRead hpairs
     crbToCrl := ?_
-    cyclicSetJustified := hΩ.cyclicSetJustified hwf.cyclicSetJustified'
-    cyclicSetComplete := hΩ.cyclicSetComplete hwf.cyclicSetComplete'
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by

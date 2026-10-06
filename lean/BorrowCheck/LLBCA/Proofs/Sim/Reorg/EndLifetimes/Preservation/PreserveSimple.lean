@@ -426,7 +426,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (.cyclicResBorrow ℓ Α_c β₀ β f p ts) (.cyclicResBorrow ℓ Α_c β₀ none f p ts) := by
         intro Α hw
         exact .cyclicResBorrow rfl rfl (.deadLe .empty) List.prefix_rfl
-          (.refl rfl) hw.2.2.1
+          (.refl rfl) hw.2.2.2.1
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
@@ -900,7 +900,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
               (.cyclicMutLoan vis ℓ Α_c none τ_f τs) :=
         fun holdWf => .cyclicMutLoan rfl rfl (.deadLe hdead)
-          (List.prefix_refl τs) holdWf.2.1 (fun _ => .empty)
+          (List.prefix_refl τs) holdWf.2.2.1 (fun _ => .empty)
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs).toBC

@@ -216,33 +216,6 @@ private theorem HeadSwapCorr.eq_headSwapPath {source target : Path}
 private theorem headSwapPath_append (π : Path) (e : PathElem) :
     headSwapPath (π ++ [e]) = headSwapPath π ++ [e] := rfl
 
-private theorem cyclicSetJustified_swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
-    (h : Env.CyclicSetJustified Γ (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.CyclicSetJustified Γ (Env.consAnon b (Env.consAnon a Ω)) := by
-  have fwd : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon a (Env.consAnon b Ω)) π r →
-      EnvRead (Env.consAnon b (Env.consAnon a Ω)) (headSwapPath π) r := by
-    intro π r hr
-    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
-    rw [← hc.eq_headSwapPath]
-    exact ht
-  have back : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon b (Env.consAnon a Ω)) π r →
-      ∃ π₀, headSwapPath π₀ = π ∧ EnvRead (Env.consAnon a (Env.consAnon b Ω)) π₀ r := by
-    intro π r hr
-    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
-    exact ⟨t, hc.symm.eq_headSwapPath.symm, ht⟩
-  exact h.mapEnv headSwapPath headSwapPath_append fwd fwd fwd back back
-
-private theorem cyclicSetComplete_swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
-    (h : Env.CyclicSetComplete Γ (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.CyclicSetComplete Γ (Env.consAnon b (Env.consAnon a Ω)) := by
-  have back : ∀ {π : Path} {r : Value}, EnvRead (Env.consAnon b (Env.consAnon a Ω)) π r →
-      EnvRead (Env.consAnon a (Env.consAnon b Ω)) (headSwapPath π) r := by
-    intro π r hr
-    obtain ⟨t, hc, ht⟩ := envRead_swap_heads hr
-    rw [← hc.eq_headSwapPath]
-    exact ht
-  exact h.mapEnv headSwapPath headSwapPath_append back back back back back
-
 theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
@@ -266,8 +239,6 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    cyclicSetJustified := cyclicSetJustified_swap_heads hwf.cyclicSetJustified'
-    cyclicSetComplete := cyclicSetComplete_swap_heads hwf.cyclicSetComplete'
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -452,9 +423,6 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    cyclicSetJustified := hwf.cyclicSetJustified'.of_reads
-      (fun hr => hr.consAnon_to_pushAnon) (fun hr => hr.pushAnon_to_consAnon)
-    cyclicSetComplete := hwf.cyclicSetComplete'.of_reads (fun hr => hr.pushAnon_to_consAnon)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1383,20 +1351,6 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ', vis, bl, fl, tsl, c, hl', ht, hf⟩ := hwf.crbToCrl hr'
       obtain ⟨ρ, hρ, hl⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hl'
       exact ⟨ρ, vis, bl, fl, tsl, c, hl, ht, hf⟩
-    cyclicSetJustified := ?_
-    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
-      (fun ρ π => Relocated i Pi π ρ) hwf.loanUnique hwf.borrowUnique
-      (fun e h => h.append e)
-      (fun hr => reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-      (fun hr => reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-      (fun hr => reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-      (fun hr => reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-      (fun hr => reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1458,32 +1412,6 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan'
     exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
-  · have restore : ∀ {π ρ : Path} {g : Lifetime}, Relocated i Pi π ρ →
-        (∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (x : Value),
-          EnvRead (Env.consAnon v (Ω.update i w')) π' (.shrLoan true ℓ' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ (Env.consAnon v (Ω.update i w')) (π' ++ [PathElem.loan]) v' P
-            (.deref g) x ρ) →
-        ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (x : Value),
-          EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) x π := by
-      intro π ρ g hrel hjust
-      obtain ⟨π', ℓ', g', v', P, x, hl, hle, hlive, hp⟩ := hjust
-      obtain ⟨σ, hσ, hl'⟩ := reloc_in_simple hlook hread_v hwrite
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
-      obtain ⟨σ', hσ', hp'⟩ := PlaceEval.reloc_in hlook hread_v hwrite (hσ.append .loan) hp
-      rw [hσ'.source_inj hrel] at hp'
-      exact ⟨σ, ℓ', g', v', P, x, hl', hle, hlive, hp'⟩
-    constructor
-    · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-      obtain ⟨ρ, hrel, hr'⟩ := reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-      exact restore hrel (hwf.cyclicSetJustified'.1 hr' hg hlive)
-    · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-      obtain ⟨ρ, hrel, hr'⟩ := reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-      exact restore hrel (hwf.cyclicSetJustified'.2 hr' hg hlive)
   · intro π₀ π₁ ℓ r₀ r₁ hread₀ hread₁ hid₀ hid₁
     obtain ⟨ρ₀, r'₀, hrel₀, htarget₀, hid'₀⟩ :=
       reloc_out_loan hlook hread_v hwr' hid₀ hread₀

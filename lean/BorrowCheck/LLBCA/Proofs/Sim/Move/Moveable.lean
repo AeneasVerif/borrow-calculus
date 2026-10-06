@@ -324,8 +324,8 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.StructMoveable]
             refine ⟨lft_eq_none_of_dead hdead hal.1,
               BC.Value.SubMoveable.of_forgettable
-                (BC.Subtype.forgettable_left hD hwf.2.2.1
-                  (subtypeSequence.baseToLatest hD hwf.2.2.1 hwf.2.1) hforgetLatest)⟩
+                (BC.Subtype.forgettable_left hD hwf.2.2.2.1
+                  (subtypeSequence.baseToLatest hD hwf.2.2.2.1 hwf.2.2.1) hforgetLatest)⟩
         | fakeMutLoan hv hd hinner =>
             subst hv
             simp only [Value.StructMoveable]
@@ -747,7 +747,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
               simp only [Value.StructMoveable]
               refine ⟨?_, ρ, BC.Subtype.transRule
-                (subtypeSequence.baseToLatest hD hwf.2.2.1 hwf.2.1) hsubρ, hmvρ⟩
+                (subtypeSequence.baseToLatest hD hwf.2.2.2.1 hwf.2.2.1) hsubρ, hmvρ⟩
               rcases hβ with hnone | hdead
               · exact hnone
               · exact lft_eq_none_of_dead hdead hal.1
@@ -761,7 +761,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv; subst hτ
             simp only [Value.StructMoveable]
             exact ⟨lft_eq_none_of_dead (hwf.1 rfl) hal.1,
-              τ, BC.Subtype.transRule (subtypeSequence.baseToLatest hD hwf.2.2.1 hwf.2.1) hsub, hmv⟩
+              τ, BC.Subtype.transRule (subtypeSequence.baseToLatest hD hwf.2.2.2.1 hwf.2.2.1) hsub, hmv⟩
         case var =>
             intros
             rename_i hv hτ

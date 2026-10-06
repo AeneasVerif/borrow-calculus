@@ -1242,7 +1242,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).WellFormed
           D Δ (Γ.killSet Alpha) Α true := by
       intro Α hold
-      refine ⟨?_, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2⟩
+      refine ⟨?_, fun _ h => absurd h (Finset.notMem_empty _), hold.2.2.1,
+        hold.2.2.2.1, hold.2.2.2.2⟩
       intro hhidden
       exact BC.LftDead.leDead (hold.2.1 hhidden) hα'le
     have hcmlForget : ∀ {Α' : BC.LftSet} {inside : Bool},

@@ -48,52 +48,36 @@ theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
   cases γ with
   | none => exact .inl .empty
   | some g =>
-      by_cases hlive : BC.LftLive (Γ.killSet Alpha) g
-      · right
-        obtain ⟨π', ℓ', g', v', P, w, hl, hle, -, hp⟩ :=
-          hinv.wellFormed.cyclicSetJustified.1 hloan hγ hlive
-        refine PlaceEval.deref_covered hinv.wellFormed hlive hl hle hp rfl
-          ⟨[], .base rfl rfl⟩ ?_
-        rw [Env.alphaAt_append hl]
-        exact ⟨some g', by simp [Value.alphaAt], hle⟩
-      · exact .inl (.mem hlive)
+      /- The coverage conjunct of the cyclic mutable loan, read at its place. -/
+      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.1 g hγ with
+        hdead | ⟨x, hx, hle, -⟩
+      · exact .inl hdead.2
+      · exact .inr ⟨x, hx, hle⟩
 
 /-- The reserved counterpart of `cyclicMutBorrow_set_alphaAt`: the stored set
     of a cyclic reserved pair is subsumed by the borrow's replay index. -/
 theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
-    (_hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
     (_hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (_hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b)) :
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b)) :
     ∀ γ ∈ Α_c, BC.LftDead (Γ.killSet Alpha) γ ∨
       ∃ γ' ∈ BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀)
           (Ω.alphaAt (Γ.killSet Alpha) π_b),
         BC.LftLe (Γ.killSet Alpha) γ γ' := by
-  /- TODO(sb-change): the conclusion needs every live `γ ∈ Α_c` to be `≤ β₀`,
-     because `filterLe (some β₀)` keeps only lifetimes `≤ β₀`. No clause of
-     `Env.WellFormed` bounds the stored set of a cyclic reserved pair by its
-     reservation lifetime `β₀`: `cyclicSetJustified`/`cyclicSetComplete` only
-     relate `Α_c` to walks that *end* at the anchor `π_b`, and the
-     `cyclicResBorrow`/`cyclicResLoan` cases of `Value.WellFormed` say nothing
-     about `Α_c` versus `β₀`. The coverage part (`γ ≤ γ'` for some
-     `γ' ∈ Ω.alphaAt _ π_b`) follows from `PlaceEval.deref_covered` exactly as
-     in `cyclicMutBorrow_set_alphaAt`; only the bound by `β₀` is missing. A
-     fix is an invariant conjunct (every live member of the stored set of a
-     cyclic reserved pair is `≤ β₀`), or a rule change choosing `Α_c` among
-     lifetimes `≤ β₀` at `ReorgEnd`/activation.
-     COUNTER-EXAMPLE: `g'`, `β₀` live and incomparable in `Γ`;
-       `x ↦ SL true ℓ' (some g') (CRB ℓ {some g'} β₀ (some β₀) τ τ [])`,
-       `y ↦ CRL true ℓ {some g'} β₀ β₀ τ [] (SL false ℓ'' (some g') 0)`.
-     This is well formed: the index at `x.loan` is `{g'}`, `g' ∈ Α_c` is
-     justified by the empty walk from `x.loan` (= `π_b`) and covers it; the
-     hidden shared loan in the retained content is covered by `g' ∈ Α_c`. Yet
-     `filterLe (some β₀) {g'} = ∅`, so the live `g' ∈ Α_c` is not below any
-     member of the replay index, and the retained content is not well formed
-     at it. -/
-  sorry
+  intro γ hγ
+  cases γ with
+  | none => exact .inl .empty
+  | some g =>
+      /- The coverage conjunct of the cyclic reserved borrow, read at its place,
+         is stated inside `filterLe β₀` already. -/
+      rcases (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.1 g hγ with
+        hdead | ⟨x, hx, hle, -⟩
+      · exact .inl hdead.2
+      · exact .inr ⟨x, hx, hle⟩
 
 /-- **W3** — the backward transport feeding `ReorgEnd-CyclicMutableBorrow`.
 
@@ -159,7 +143,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
         v_c.toBC (τ_f :: τs) :=
-    ⟨hsub_c.of_empty_alpha, hwfLoan.2.1⟩
+    ⟨hsub_c.of_empty_alpha, hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     hwfBorrow.2.2.2.1.change_alpha (hinv.cyclicMutBorrow_set_alphaAt hborrow hloan)
@@ -266,7 +250,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
-    ⟨hcurrent.of_empty_alpha, hwBorrow.2.2.1⟩
+    ⟨hcurrent.of_empty_alpha, hwBorrow.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
@@ -326,7 +310,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     hwBorrow.2.2.2.1.change_alpha (hinv.cyclicMutBorrow_set_alphaAt hborrow hloan)
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
-      v_c.toBC (τ_f :: τs) := ⟨hcurrent.of_empty_alpha, hwLoan.2.1⟩
+      v_c.toBC (τ_f :: τs) := ⟨hcurrent.of_empty_alpha, hwLoan.2.2.1⟩
   have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   obtain ⟨out, hs, ht, hw, hl, hc, hf⟩ := transportNoHardSubtypeSequenceBackwardFrozen
@@ -387,7 +371,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
-    ⟨hcurrent.of_empty_alpha, hwBorrow.2.2.1⟩
+    ⟨hcurrent.of_empty_alpha, hwBorrow.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow

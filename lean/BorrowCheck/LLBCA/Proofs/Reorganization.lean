@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
 
 @[expose] public section
 

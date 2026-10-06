@@ -234,7 +234,8 @@ theorem EnvWrite.initialRefine
           rw [Env.outFrames_bindings]
           rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
         have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-        exact hf.write hw.eraseHidden (hnewlive _ (hf.read hr.eraseHidden))
+        exact hf.write hw.eraseHidden.eraseCyclicSets
+          (hnewlive _ (hf.read hr.eraseHidden.eraseCyclicSets))
 
 end BorrowCheck.LLBCA
 

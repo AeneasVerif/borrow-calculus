@@ -199,7 +199,8 @@ We push an #eframe whenever we enter a function body.
 When relating an #llbca environment to a BC environment, the BC environment only
 talks about the current frame (there is thus no notion of frame in BC).
 What makes this work is that we require all the lifetimes used outside of the
-current frame to be frozen, except the lifetimes of hidden shared loans: this
+current frame to be frozen, except the lifetimes of hidden shared loans and the
+sets $Alpha_c$ stored in cyclic values: this
 way we make sure that reorganization leaves the BC view of the frame untouched
 (this is our "framing rule").
 
@@ -2728,17 +2729,18 @@ judgement for both, there is no rule to state here.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega_1$)$,
+      $#jplaceg($Gamma$, $Omega_1$, $p$, $#kimmut$,
         $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
         $pi_b$)$,
-      $#jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $alpha_l^?$, $v_l$)$)$,
+      $#jread($Omega_1$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $alpha_l^?$, $v_l$)$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha_0 >= beta$,
-      $#jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$, $v_l$,
+      $#jplaceval($Gamma$, $Omega_1$, $pi_l pconcat [ploan]$, $v_l$,
         $P$, $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
-      $ell' in.not Omega
-        quad #jwrite($Omega$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
+      $ell' in.not Omega_1
+        quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat (* :: P))$)$,
         $#avsb($ell'$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega'$)$,
@@ -2746,15 +2748,16 @@ judgement for both, there is no rule to state here.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega_1$)$,
+      $#jplaceg($Gamma$, $Omega_1$, $p$, $#knoshrderef$,
         $#avsl($#lltrue$, $ell$, $alpha$, $v_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$, $v_l$, $P$,
+      $#jplaceval($Gamma$, $Omega_1$, $pi pconcat [ploan]$, $v_l$, $P$,
         $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
         quad #jallvalid($Gamma$, $tau_c$)$,
-      $ell' in.not Omega
-        quad #jwrite($Omega$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
+      $ell' in.not Omega_1
+        quad #jwrite($Omega_1$, $pi'$, $#avsl($#llfalse$, $ell'$, $beta$, $v$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$,
         $#avsb($ell'$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega'$)$,
@@ -3358,6 +3361,64 @@ Reorganization is closed under reflexivity and transitivity.
 The premise $forall (#ebinding($b$, $v$)) in Omega', thin #jallvalid($Gamma$, $v$)$ of
 `Reorg-Subtype` states that subtyping must not introduce a dead lifetime.
 
+*Enlarging cyclic sets.* The judgement $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$
+replaces the sets $Alpha_c$ stored in some cyclic pairs (both halves at once) by
+larger sets of valid lifetimes. This only weakens the check of the cycles'
+contents, and changes neither the BC view nor the LLBC view of $Omega$.
+
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 2,
+      column-gutter: 1.5em,
+      row-gutter: 1.5em,
+    $ #nrule(
+      name: [EnlargeCyclicSets-Refl],
+      $$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [EnlargeCyclicSets-Trans],
+      $#jenlargecyc($Gamma$, $Omega$, $Omega_1$)
+        quad #jenlargecyc($Gamma$, $Omega_1$, $Omega'$)$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [EnlargeCyclicSets-Mutable],
+      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
+        quad #jread($Omega$, $pi_l$,
+          $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$)$,
+      $Alpha_c subset.eq Alpha'_c
+        quad forall gamma^? in Alpha'_c, thin #plftvalid($Gamma$, $gamma^?$)$,
+      $#jwrite($Omega$, $pi_b$,
+          $#avcmb($ell$, $Alpha'_c$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$, $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_l$,
+          $#avcml($#kw("vis")$, $ell$, $Alpha'_c$, $alpha^?$, $tau_f$, $tau_s$)$, $Omega'$)$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [EnlargeCyclicSets-Reserved],
+      $#jread($Omega$, $pi_l$,
+          $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+        quad #jread($Omega$, $pi_b$,
+          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)$,
+      $Alpha_c subset.eq Alpha'_c
+        quad forall gamma^? in Alpha'_c, thin #plftvalid($Gamma$, $gamma^?$)$,
+      $#jwrite($Omega$, $pi_l$,
+          $#avcrl($#kw("vis")$, $ell$, $Alpha'_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+          $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_b$,
+          $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$, $Omega'$)$,
+      $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
+    ) $),
+    ),
+    caption: [Enlarging the sets stored in cyclic values],
+  )
+]
+
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
@@ -3421,6 +3482,12 @@ while preserving binders, frames and loan identifiers.
       $forall (#ebinding($b$, $v$)) in Omega', thin #jallvalid($Gamma$, $v$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-EnlargeCyclicSets],
+      $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
@@ -3844,6 +3911,11 @@ $emptyset$.
         thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
       $#jwrite($Omega$, $pi$,
         $#avarl($alpha'^?$, $tau_p$, $tau_c$, $beta'^?$, $tau_f$, $v_l$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-EnlargeCyclicSets],
+      $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     ),

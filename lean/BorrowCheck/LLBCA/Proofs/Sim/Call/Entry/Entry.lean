@@ -135,7 +135,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro p hp
     exact Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOnly)
       (fun _ ha => Finset.mem_union_left _ ha)
-      (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden
+      (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
   · rw [Env.consAnonList_nil]
     exact hclosed
 

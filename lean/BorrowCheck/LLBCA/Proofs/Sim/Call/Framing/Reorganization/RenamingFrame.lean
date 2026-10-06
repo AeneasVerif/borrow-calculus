@@ -54,8 +54,8 @@ private theorem fixed_types_of_related {σ : Lifetime → Lifetime}
     {xs ys : List (Binder × Value)}
     (h : List.Forall₂ (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) xs ys)
+        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys)
     (hfixed : ∀ p ∈ xs, p.2.toBC.substLifetimes σ = p.2.toBC) :
     ∀ q ∈ ys, q.2.toBC.substLifetimes σ = q.2.toBC := by
   induction h with
@@ -99,8 +99,8 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
       (∀ p ∈ bs, p.2.toBC.substLifetimes σ = p.2.toBC) →
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
         bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
     intro bs
     induction bs with
@@ -111,7 +111,7 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
           (Value.toBC_renameLifetimes σ _).trans
             (ht p (List.mem_cons_self ..)),
           fun Ξ hp => by
-            rw [Value.eraseHidden_substLifetimes]
+            rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
             exact rename_preserves_original_validity hfixed
               (hv p (List.mem_cons_self ..)) hp⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))

@@ -9,9 +9,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
 namespace BorrowCheck.LLBCA.Call
 
 theorem outer_read_erasedValid {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
+    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hr : EnvRead Ω π v) (hout : ¬ π.pos < Ω.curFrame.bindings.length) :
-    v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ := by
+    v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ := by
   cases hr with
   | @base root hl hinner =>
       obtain ⟨⟨b, root'⟩, hg, he⟩ := Option.map_eq_some_iff.mp hl
@@ -22,15 +22,18 @@ theorem outer_read_erasedValid {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Valu
       have hm : (b, root) ∈ Ω.outFrames.bindings := by
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
-      exact Value.AllValidLifetimes.read (hv (b, root) hm) hinner.eraseHidden
+      exact Value.AllValidLifetimes.read (hv (b, root) hm) hinner.eraseHidden.eraseCyclicSets
 
 /-- Proof-only relation: same frame layout and binders, binding values equal
-    up to the lifetimes of hidden shared loans (`eraseHiddenLoanLifetimes`).
-    Runtime cleanup preserves caller frames only in this sense:
-    `ReorgEnd-SharedLoan` may reset a dead lifetime of a hidden shared loan. -/
+    up to the lifetimes of hidden shared loans (`eraseHiddenLoanLifetimes`) and
+    the sets stored in cyclic values (`eraseCyclicSets`). Runtime cleanup
+    preserves caller frames only in this sense: `ReorgEnd-SharedLoan` may reset
+    a dead lifetime of a hidden shared loan, `ReorgEnd-EnlargeCyclicSets` may
+    enlarge a caller cycle, and ending lifetimes restricts the stored sets. -/
 def HiddenEq (Ω Ω' : Env) : Prop :=
   Ω.frames = Ω'.frames ∧ List.Forall₂ (fun p q : Binder × Value =>
-    p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes = q.2.eraseHiddenLoanLifetimes)
+    p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes.eraseCyclicSets =
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets)
     Ω.bindings Ω'.bindings
 
 theorem HiddenEq.of_eq {Ω Ω' : Env} (h : Ω' = Ω) : HiddenEq Ω Ω' := by
@@ -47,11 +50,14 @@ theorem HiddenEq.trans {Ω Ω₁ Ω₂ : Env}
   refine ⟨h₁.1.trans h₂.1, ?_⟩
   have key : ∀ {xs ys zs : List (Binder × Value)},
       List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes = q.2.eraseHiddenLoanLifetimes) xs ys →
+        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes.eraseCyclicSets =
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets) xs ys →
       List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes = q.2.eraseHiddenLoanLifetimes) ys zs →
+        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes.eraseCyclicSets =
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets) ys zs →
       List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes = q.2.eraseHiddenLoanLifetimes) xs zs := by
+        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes.eraseCyclicSets =
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets) xs zs := by
     intro xs ys zs h h'
     induction h generalizing zs with
     | nil =>
@@ -68,12 +74,14 @@ theorem HiddenEq.outFrames {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
 
 /-- Transport a per-binding property that only depends on the erased value. -/
 theorem HiddenEq.forall {P : Value → Prop}
-    (hP : ∀ v w, v.eraseHiddenLoanLifetimes = w.eraseHiddenLoanLifetimes → P v → P w)
+    (hP : ∀ v w, v.eraseHiddenLoanLifetimes.eraseCyclicSets =
+      w.eraseHiddenLoanLifetimes.eraseCyclicSets → P v → P w)
     {Ω Ω' : Env} (h : HiddenEq Ω Ω') (hx : ∀ b ∈ Ω.bindings, P b.2) :
     ∀ b ∈ Ω'.bindings, P b.2 := by
   have key : ∀ {xs ys : List (Binder × Value)},
       List.Forall₂ (fun p q : Binder × Value =>
-        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes = q.2.eraseHiddenLoanLifetimes) xs ys →
+        p.1 = q.1 ∧ p.2.eraseHiddenLoanLifetimes.eraseCyclicSets =
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets) xs ys →
       (∀ b ∈ xs, P b.2) → ∀ b ∈ ys, P b.2 := by
     intro xs ys hr
     induction hr with
@@ -102,36 +110,51 @@ theorem Value.closedCycles_eraseHidden {v : Value} (h : v.ClosedCycles) :
     obtain ⟨Q_l, vis, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := h.2 hr'
     exact ⟨Q_l, vis, β_l, τ_l, τ_l_s, _, hl.eraseHidden, hpre⟩
 
-theorem Value.closedCycles_of_eraseHidden {v : Value}
-    (h : v.eraseHiddenLoanLifetimes.ClosedCycles) : v.ClosedCycles := by
+/-- Erasing the stored cyclic sets keeps the cycles closed. -/
+theorem _root_.BorrowCheck.LLBCA.Value.ClosedCycles.eraseCyclicSets {v : Value}
+    (h : v.ClosedCycles) :
+    v.eraseCyclicSets.ClosedCycles := by
   refine ⟨?_, ?_⟩
   · intro Q vis ℓ A α τ_f τs hr
-    obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr.eraseHidden
-    obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hb
-    obtain ⟨w, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseHidden hreq.symm
-    exact ⟨Q_b, β, τ_p, τ_c, w, hr', hpre⟩
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
+    obtain ⟨A', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets hreq.symm
+    simp only [Value.eraseCyclicSets, Value.cyclicMutLoan.injEq] at hreq
+    obtain ⟨-, -, rfl, -⟩ := hreq
+    obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
+    exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseCyclicSets, hpre⟩
   · intro Q ℓ A β₀ β τ_f τ_p τs hr
-    obtain ⟨Q_l, vis, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := h.2 hr.eraseHidden
-    obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hl
-    obtain ⟨w, rfl⟩ := Value.eq_cyclicResLoan_of_eraseHidden hreq.symm
-    exact ⟨Q_l, vis, β_l, τ_l, τ_l_s, w, hr', hpre⟩
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
+    obtain ⟨A', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hreq.symm
+    simp only [Value.eraseCyclicSets, Value.cyclicResBorrow.injEq] at hreq
+    obtain ⟨-, rfl, -⟩ := hreq
+    obtain ⟨Q_l, vis, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := h.2 hr'
+    exact ⟨Q_l, vis, β_l, τ_l, τ_l_s, _, hl.eraseCyclicSets, hpre⟩
+
+/-- The closed-cycle property of the doubly erased value, which ignores the
+    stored cyclic sets and is therefore transported by `HiddenEq`. -/
+theorem _root_.BorrowCheck.LLBCA.Value.ClosedCycles.erased {v : Value}
+    (h : v.ClosedCycles) :
+    v.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles :=
+  (Value.closedCycles_eraseHidden h).eraseCyclicSets
 
 theorem HiddenEq.closedCycles {Ω Ω' : Env} (h : HiddenEq Ω Ω')
-    (hc : ∀ b ∈ Ω.bindings, b.2.ClosedCycles) : ∀ b ∈ Ω'.bindings, b.2.ClosedCycles :=
-  h.forall (fun _ _ hvw hv => Value.closedCycles_of_eraseHidden
-    (hvw ▸ Value.closedCycles_eraseHidden hv)) hc
+    (hc : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles) :
+    ∀ b ∈ Ω'.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles :=
+  h.forall (P := fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
+    (fun _ _ hvw hv => hvw ▸ hv) hc
 
 theorem HiddenEq.erasedValid {Γ : BC.LftCtx} {Ω Ω' : Env} (h : HiddenEq Ω Ω')
-    (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ) :
-    ∀ b ∈ Ω'.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ :=
-  h.forall (P := fun v => v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
+    (hv : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
+    ∀ b ∈ Ω'.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ :=
+  h.forall (P := fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (fun _ _ hvw hv => hvw ▸ hv) hv
 
 /-- Writing, in place of a value, one that is equal up to hidden-loan
-    lifetimes keeps the environment equal up to hidden-loan lifetimes. -/
+    lifetimes and stored cyclic sets keeps the environment `HiddenEq`. -/
 theorem write_hiddenEq {Ω Ω' : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (he : new.eraseHiddenLoanLifetimes = old.eraseHiddenLoanLifetimes) :
+    (he : new.eraseHiddenLoanLifetimes.eraseCyclicSets =
+      old.eraseHiddenLoanLifetimes.eraseCyclicSets) :
     HiddenEq Ω Ω' := by
   cases hw with
   | @base root target hl hwr hΩ =>
@@ -140,10 +163,11 @@ theorem write_hiddenEq {Ω Ω' : Env} {π : Path} {old new : Value}
       | @base root' hl' hrd =>
           have hroot := Option.some.inj (hl'.symm.trans hl)
           subst root'
-          have hte : target.eraseHiddenLoanLifetimes = root.eraseHiddenLoanLifetimes := by
-            have hw' := hwr.eraseHidden
+          have hte : target.eraseHiddenLoanLifetimes.eraseCyclicSets =
+              root.eraseHiddenLoanLifetimes.eraseCyclicSets := by
+            have hw' := hwr.eraseHidden.eraseCyclicSets
             rw [he] at hw'
-            exact Write.same_of_read hrd.eraseHidden hw'
+            exact Write.same_of_read hrd.eraseHidden.eraseCyclicSets hw'
           obtain ⟨⟨b, w₀⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change w₀ = root at heq
           subst w₀
@@ -182,7 +206,8 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
+    (hclosed : ∀ b ∈ Ω.outFrames.bindings,
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hdisj : Path.Disjoint π_b π_l) :
@@ -199,9 +224,13 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
       obtain ⟨Q, γ, ρ_p, ρ_c, w, hborrow, hprefix⟩ :=
-        (hclosed (b, root) hm).1 hinner
-      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ Α_c γ ρ_p ρ_c w) :=
-        .base hlook hborrow
+        (hclosed (b, root) hm).1 hinner.eraseHidden.eraseCyclicSets
+      obtain ⟨r₁, hr₁, hre₁⟩ := Read.of_eraseCyclicSets hborrow
+      obtain ⟨A₁, w₁, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hre₁.symm
+      obtain ⟨r₂, hr₂, hre₂⟩ := Read.of_eraseHidden hr₁
+      obtain ⟨w₂, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseHidden hre₂.symm
+      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ A₁ γ ρ_p ρ_c w₂) :=
+        .base hlook hr₂
       have heq := hwf.borrowUnique hb hb' rfl rfl
       have hp : π_b.IsPrefix π_l := by
         rw [← heq]
@@ -215,7 +244,8 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b p : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
+    (hclosed : ∀ b ∈ Ω.outFrames.bindings,
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b) :
@@ -231,8 +261,14 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hm : (b, root) ∈ Ω.outFrames.bindings := by
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
-      obtain ⟨Q, visible, β, f, ts, c, hloan, hprefix⟩ := (hclosed (b, root) hm).2 hinner
-      have hl' : EnvRead Ω ⟨π_b.pos, Q⟩ (.cyclicResLoan visible ℓ Α_c β₀ β f ts c) := .base hlook hloan
+      obtain ⟨Q, visible, β, f, ts, c, hloan, hprefix⟩ :=
+        (hclosed (b, root) hm).2 hinner.eraseHidden.eraseCyclicSets
+      obtain ⟨r₁, hr₁, hre₁⟩ := Read.of_eraseCyclicSets hloan
+      obtain ⟨A₁, c₁, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets hre₁.symm
+      obtain ⟨r₂, hr₂, hre₂⟩ := Read.of_eraseHidden hr₁
+      obtain ⟨c₂, rfl⟩ := Value.eq_cyclicResLoan_of_eraseHidden hre₂.symm
+      have hl' : EnvRead Ω ⟨π_b.pos, Q⟩ (.cyclicResLoan visible ℓ A₁ β₀ β f ts c₂) :=
+        .base hlook hr₂
       have heq := hwf.loanUnique hl hl' rfl rfl
       have hp : π_l.IsPrefix π_b := by
         rw [← heq]
@@ -251,19 +287,20 @@ private theorem retarget_valid {Γ : BC.LftCtx} {α : Option Lifetime}
 
 private theorem cleanup_write_outer {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
-    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
+    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hid : old.eraseHiddenLoanLifetimes.AllValidLifetimes Γ →
+    (hid : old.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ →
       new.eraseHiddenLoanLifetimes = old.eraseHiddenLoanLifetimes) :
     HiddenEq Ω.outFrames Ω'.outFrames := by
   by_cases hcurrent : π.pos < Ω.curFrame.bindings.length
   case pos => exact HiddenEq.of_eq (write_outFrames_current hcurrent hw)
   case neg =>
-    exact (write_hiddenEq hr hw (hid (outer_read_erasedValid hv hr hcurrent))).outFrames
+    exact (write_hiddenEq hr hw (congrArg Value.eraseCyclicSets
+      (hid (outer_read_erasedValid hv hr hcurrent)))).outFrames
 
 private theorem current_of_invalid {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
-    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
-    (hr : EnvRead Ω π v) (hn : ¬ v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ) :
+    (hv : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+    (hr : EnvRead Ω π v) (hn : ¬ v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
     π.pos < Ω.curFrame.bindings.length := by
   by_contra h
   exact hn (outer_read_erasedValid hv hr h)
@@ -279,6 +316,115 @@ private theorem two_current_writes_outer {Ω Ω₁ Ω₂ : Env} {π₀ π₁ : P
     exact h₁
   exact (write_outFrames_current h₁' hw₁).trans (write_outFrames_current h₀ hw₀)
 
+/-- The cyclic head of a value with its stored set dropped. -/
+def headShape : Option (Nat × LoanId × Option Lifetime × BC.LftSet) →
+    Option (Nat × LoanId × Option Lifetime × BC.LftSet) :=
+  Option.map fun p => (p.1, p.2.1, p.2.2.1, ∅)
+
+private theorem path_disjoint_ne {p q : Path} (h : Path.Disjoint p q) : q ≠ p := by
+  rintro rfl
+  exact h.1 ⟨rfl, List.prefix_refl _⟩
+
+private theorem path_append_ne_self {π : Path} {S : PathElems} (hS : S ≠ []) :
+    π ++ S ≠ π := by
+  intro he
+  have hp : π.projs ++ S = π.projs := congrArg Path.projs he
+  exact hS (by simpa using hp)
+
+/-- Reads after a write that keeps the children and the cyclic head up to its
+    stored set, related to reads before it at the same path. -/
+theorem _root_.BorrowCheck.LLBCA.EnvWrite.read_headShape_back {Ω Ω' : Env} {p : Path}
+    {old new : Value}
+    (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old)
+    (hchildren : ∀ e, old.childAt e = new.childAt e)
+    (hnew : headShape new.cycleHead = headShape old.cycleHead)
+    {π : Path} {w : Value} (hv : EnvRead Ω' π w) :
+    ∃ v, EnvRead Ω π v ∧ headShape w.cycleHead = headShape v.cycleHead := by
+  rcases hw.read_cases hv with ⟨_, hold⟩ | ⟨S, rfl, hnew'⟩ |
+    ⟨S, _, hS, u, hu, hwrite⟩
+  case inl => exact ⟨w, hold, rfl⟩
+  case inr.inl =>
+    cases S with
+    | nil =>
+        have he := hnew'.det (.base rfl rfl)
+        subst w
+        exact ⟨old, hr.append (.base rfl rfl), hnew⟩
+    | cons e S =>
+        obtain ⟨child, he, hchild⟩ := Read.cons_iff.mp hnew'
+        have hold : Read old (e :: S) w :=
+          Read.cons_iff.mpr ⟨child, (hchildren e).trans he, hchild⟩
+        exact ⟨w, hr.append hold, rfl⟩
+  case inr.inr => exact ⟨u, hu, congrArg headShape (hwrite.cycleHead_eq hS).symm⟩
+
+/-- A write that keeps the children and the cyclic head up to its stored set
+    keeps the cyclic pairs in the same frame. -/
+theorem _root_.BorrowCheck.LLBCA.Env.CyclicPairsSameFrame.shapeWrite {Ω Ω' : Env} {p : Path}
+    {old new : Value}
+    (h : Ω.CyclicPairsSameFrame) (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old)
+    (hchildren : ∀ e, old.childAt e = new.childAt e)
+    (hnew : headShape new.cycleHead = headShape old.cycleHead) :
+    Ω'.CyclicPairsSameFrame := by
+  have hlen := hw.curFrame_bindings_length
+  have hinv : ∀ {v : Value} {k ℓ o},
+      headShape v.cycleHead = some (k, ℓ, o, ∅) → ∃ B, v.cycleHead = some (k, ℓ, o, B) := by
+    intro v k ℓ o he
+    obtain ⟨⟨k', ℓ', o', B⟩, hq, he'⟩ := Option.map_eq_some_iff.mp he
+    simp only [Prod.mk.injEq] at he'
+    obtain ⟨rfl, rfl, rfl, -⟩ := he'
+    exact ⟨B, hq⟩
+  rw [Env.CyclicPairsSameFrame, hlen]
+  refine ⟨?_, ?_⟩
+  case refine_1 =>
+    intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p τ_c τs v_c hl hb
+    obtain ⟨vl, hvl, el⟩ := hw.read_headShape_back hr hchildren hnew hl
+    obtain ⟨vb, hvb, eb⟩ := hw.read_headShape_back hr hchildren hnew hb
+    obtain ⟨Bl, hBl⟩ := hinv el.symm
+    obtain ⟨Bb, hBb⟩ := hinv eb.symm
+    obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cml hBl
+    obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cmb hBb
+    exact h.1 hvl hvb
+  case refine_2 =>
+    intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+    obtain ⟨vl, hvl, el⟩ := hw.read_headShape_back hr hchildren hnew hl
+    obtain ⟨vb, hvb, eb⟩ := hw.read_headShape_back hr hchildren hnew hb
+    obtain ⟨Bl, hBl⟩ := hinv el.symm
+    obtain ⟨Bb, hBb⟩ := hinv eb.symm
+    obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crl hBl
+    obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_crb hBb
+    exact h.2 hvl hvb
+
+/-- Enlarging stored cyclic sets only rewrites stored sets: the environment
+    stays `HiddenEq` and the cyclic pairs stay in the same frame. -/
+theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : EnlargeCyclicSets Γ Ω Ω') :
+    HiddenEq Ω Ω' ∧ (Ω.CyclicPairsSameFrame → Ω'.CyclicPairsSameFrame) := by
+  refine EnlargeCyclicSets.lift
+    (R := fun Ω Ω' => HiddenEq Ω Ω' ∧ (Ω.CyclicPairsSameFrame → Ω'.CyclicPairsSameFrame))
+    (fun _ => ⟨HiddenEq.of_eq rfl, id⟩)
+    (fun h₁ h₂ => ⟨h₁.1.trans h₂.1, h₂.2 ∘ h₁.2⟩) ?_ h
+  intro Ω Ω' hd
+  cases hd with
+  | @mutable π_b π_l vis _ _ _ _ _ _ _ _ _ _ _ hb hl _ _ hwb hwl =>
+      have hl₁ := hwb.enlargeMut_loan_read hb hl
+      refine ⟨(write_hiddenEq hb hwb ?_).trans (write_hiddenEq hl₁ hwl ?_), ?_⟩
+      case refine_1 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
+      case refine_2 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
+      case refine_3 =>
+        intro hp
+        refine (hp.shapeWrite hwb hb (PathElem.forall_of_cases rfl rfl rfl rfl rfl
+          (fun _ => rfl) rfl) rfl).shapeWrite hwl hl₁ ?_ rfl
+        exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
+  | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
+      have hb₁ := hwl.enlargeRes_borrow_read hl hb
+      refine ⟨(write_hiddenEq hl hwl ?_).trans (write_hiddenEq hb₁ hwb ?_), ?_⟩
+      case refine_1 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
+      case refine_2 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
+      case refine_3 =>
+        intro hp
+        refine (hp.shapeWrite hwl hl (PathElem.forall_of_cases rfl rfl rfl rfl rfl
+          (fun _ => rfl) rfl) rfl).shapeWrite hwb hb₁ ?_ rfl
+        exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
+
 /-- Runtime cleanup frames the callers up to hidden-loan lifetimes
 (`HiddenEq`) while the erased caller lifetimes remain valid and caller binding
 roots retain their closed cycles. This does not assert framing for metadata
@@ -288,8 +434,9 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf' : Env.WellFormed D Δ Γ Ω' true)
     (hpairs : Ω.CyclicPairsSameFrame)
-    (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
-    (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
+    (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+    (hclosed : ∀ b ∈ Ω.outFrames.bindings,
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     HiddenEq Ω.outFrames Ω'.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   cases h with
@@ -406,12 +553,16 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
+  | enlargeCyclicSets he =>
+      have h := enlargeCyclicSets_hiddenEq he
+      exact ⟨h.1.outFrames, h.2 hpairs⟩
 
 theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hpairs : Ω.CyclicPairsSameFrame)
-    (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ)
-    (hclosed : ∀ b ∈ Ω.outFrames.bindings, b.2.ClosedCycles)
+    (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+    (hclosed : ∀ b ∈ Ω.outFrames.bindings,
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
     (h : ReorgEnd.Checked D Δ Γ Ω Ω')
     (hwf' : Env.WellFormed D Δ Γ Ω' true) :
     HiddenEq Ω.outFrames Ω'.outFrames ∧ Ω'.CyclicPairsSameFrame := by
@@ -433,7 +584,7 @@ theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem ending_outer_erasedValid {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) (h : Env.OuterFramesFrozen Γ Ω) :
     ∀ b ∈ Ω.outFrames.bindings,
-      b.2.eraseHiddenLoanLifetimes.AllValidLifetimes (Γ.killSet Alpha) := by
+      b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes (Γ.killSet Alpha) := by
   intro b hb
   exact Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
     (Γ' := Γ.killSet Alpha) (fun _ ha => hgroup.frozen_live ha) (h b hb)
@@ -453,7 +604,7 @@ private theorem batch_values_eq (Γ : BC.LftCtx) (vs : List Value)
 /-- Hard shared-borrow ending keeps every value whose erased view has valid
     lifetimes: it only inspects shared borrows, which erasure leaves intact. -/
 theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
-    (h : v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ) : v.endHardShrBorrows Γ = v := by
+    (h : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) : v.endHardShrBorrows Γ = v := by
   induction hs : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
@@ -465,9 +616,12 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg (Value.var name) he
       | tuple vs =>
-          have hfields : Values.AllValidLifetimes Γ (vs.map Value.eraseHiddenLoanLifetimes) := by
-            have h' : Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes vs) := h
-            simpa only [Values.eraseHiddenLoanLifetimes_eq_map] using h'
+          have hfields : Values.AllValidLifetimes Γ
+              (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
+            have h' : Values.AllValidLifetimes Γ
+                (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := h
+            simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
+              List.map_map, Function.comp_def] using h'
           apply congrArg Value.tuple
           apply batch_values_eq
           intro i hi
@@ -523,12 +677,15 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
       | adt T n cons αs τs vs =>
-          have hfields₀ : Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes vs) := by
+          have hfields₀ : Values.AllValidLifetimes Γ
+              (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by
             cases αs with
             | none => exact h
             | some => exact h.2.2
-          have hfields : Values.AllValidLifetimes Γ (vs.map Value.eraseHiddenLoanLifetimes) := by
-            simpa only [Values.eraseHiddenLoanLifetimes_eq_map] using hfields₀
+          have hfields : Values.AllValidLifetimes Γ
+              (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
+            simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
+              List.map_map, Function.comp_def] using hfields₀
           apply congrArg (Value.adt T n cons αs τs)
           apply batch_values_eq
           intro i hi
@@ -544,7 +701,7 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
               exact congrArg (fun w => Value.bot (some w) τ) he
 
 theorem batch_env_eq {Γ : BC.LftCtx} (Ω : Env)
-    (h : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ) :
+    (h : ∀ b ∈ Ω.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
     Ω.endHardShrBorrows Γ = Ω := by
   cases Ω with
   | mk es =>
@@ -573,7 +730,7 @@ theorem batch_outFrames (Γ : BC.LftCtx) (Ω : Env) :
           | binding b v => exact ih
 
 theorem batch_outer_eq {Γ : BC.LftCtx} {Ω : Env}
-    (h : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.AllValidLifetimes Γ) :
+    (h : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
     (Ω.endHardShrBorrows Γ).outFrames = Ω.outFrames := by
   rw [batch_outFrames]
   exact batch_env_eq Ω.outFrames h

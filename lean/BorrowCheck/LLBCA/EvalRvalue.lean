@@ -9,6 +9,7 @@
 module
 
 public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.EnlargeCyclicSets
 public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Compatibility
@@ -402,34 +403,36 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       shared value it holds. The reached value is wrapped in a fresh hidden shared loan
       `ℓ'`, which the new borrow points to. -/
   | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ Ω rv v Ω' p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P}
+      {Γ Ω rv v Ω' Ω₁ p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P}
       {vis_l : Bool} {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
-      Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ) π_b →
-      EnvRead Ω π_l (.shrLoan vis_l ℓ α_l v_l) →
+      EnlargeCyclicSets Γ Ω Ω₁ →
+      Place Γ Ω₁ p .immut (.shrBorrow ℓ α₀ τ₀ α τ) π_b →
+      EnvRead Ω₁ π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
       LftGe Γ α₀ β →
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
-      Ω.FreshLoan ℓ' →
-      EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_a) Ω' →
+      Ω₁.FreshLoan ℓ' →
+      EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Loan: borrow a sub-value of an existing shared loan. The reached
       value is wrapped in a fresh hidden shared loan `ℓ'`, which the new borrow points
       to. -/
   | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
-      {Γ Ω rv v Ω' p v_l v_a τ_c π π' α β ℓ ℓ' P},
+      {Γ Ω rv v Ω' Ω₁ p v_l v_a τ_c π π' α β ℓ ℓ' P},
       rv = .shrBorrow (p ++ P) →
-      Place Γ Ω p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
+      EnlargeCyclicSets Γ Ω Ω₁ →
+      Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
-      PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
-      Ω.FreshLoan ℓ' →
-      EnvWrite Ω π' (.shrLoan false ℓ' (some β) v_a) Ω' →
+      Ω₁.FreshLoan ℓ' →
+      EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}

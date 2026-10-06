@@ -214,8 +214,6 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    cyclicSetJustified := ?_
-    cyclicSetComplete := ?_
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -305,33 +303,6 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q_l, vis, bl, fl, tsl, c, hl, ht, hf⟩ := hwf.crbToCrl hq
     obtain ⟨ρ, hρ⟩ := stableForward hl rfl
     exact ⟨ρ, vis, bl, fl, tsl, c, hρ, ht, hf⟩
-  · constructor
-    · intro ρ vis k Α_c α τ_f τs g hr hg hlive
-      obtain ⟨π_l, hrel, hr₀⟩ := backR rfl (by simp [borrow]) (by simp [loan]) hr
-      obtain ⟨π', ℓ', g', v', Q, w, hl', hle, hlive', hp⟩ :=
-        hwf.cyclicSetJustified.1 hr₀ hg hlive
-      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
-      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel (fun a b => R b a) (fun e h => rAppend e h)
-        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
-        (rAppend .loan hrel')
-      cases rFunctional hq hrel
-      exact ⟨ρ', ℓ', g', v', Q, w, hl'', hle, hlive', hp'⟩
-    · intro ρ k Α_c β₀ β τ_f τ_p τs g hr hg hlive
-      obtain ⟨π_b, hrel, hr₀⟩ := backR rfl (by simp [borrow]) (by simp [loan]) hr
-      obtain ⟨π', ℓ', g', v', Q, w, hl', hle, hlive', hp⟩ :=
-        hwf.cyclicSetJustified.2 hr₀ hg hlive
-      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
-      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel (fun a b => R b a) (fun e h => rAppend e h)
-        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
-        (rAppend .loan hrel')
-      cases rFunctional hq hrel
-      exact ⟨ρ', ℓ', g', v', Q, w, hl'', hle, hlive', hp'⟩
-  · exact hwf.cyclicSetComplete'.mapEnvRel R rInjective (fun e h => rAppend e h)
-      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
-      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
-      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
-      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
-      (fun hr => backR rfl (by simp [borrow]) (by simp [loan]) hr)
   · intro π π' k v v' hr hr' hid hid'
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · subst v

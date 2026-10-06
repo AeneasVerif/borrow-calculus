@@ -41,8 +41,8 @@ theorem snapshot_binding_provenance
     (htable : Ω.SnapshotTable D Δ Γ bases)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
     List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
       Ω.bindings (Ω.cyclicSnapshot bases).bindings ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
         Read b.2 Q (.var name w) → w.Frozen Γ₀) := by
@@ -51,8 +51,8 @@ theorem snapshot_binding_provenance
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
-      (∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        (p.2.cyclicSnapshot bases false).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) ∧
+      (∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        (p.2.cyclicSnapshot bases false).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
         w.Frozen Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp

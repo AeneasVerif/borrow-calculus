@@ -60,7 +60,7 @@ theorem CyclicRepr.toBC_shared
       obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (latestFuture_shared (hp.toShared hD hw.2.2.2.2.1) hviews)
+        (latestFuture_shared (hp.toShared hD hw.2.2.2.2.2.1) hviews)
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
       rcases hf with rfl | ⟨rfl, rfl⟩

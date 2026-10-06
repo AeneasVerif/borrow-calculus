@@ -8,7 +8,7 @@
 module
 
 public import BorrowCheck.LLBCA.Typing
-public import BorrowCheck.LLBCA.Proofs.EraseHidden
+public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
@@ -23,8 +23,8 @@ def visCtx (Γ Γh : BC.LftCtx) : Bool → BC.LftCtx
   | false => Γh
 
 mutual
-/-- `Value.AllValidLifetimes` with the lifetimes of hidden shared loans checked
-    in `Γh` instead of `Γ`. -/
+/-- `Value.AllValidLifetimes` with the lifetimes of hidden shared loans and the
+    sets stored in cyclic values checked in `Γh` instead of `Γ`. -/
 def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.AllValidLifetimesH Γ Γh
@@ -45,10 +45,10 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
       Value.AllValidLifetimesH Γ Γh v ∧
       τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .cyclicMutLoan _ _ Α_c α τ_f τs =>
-      BC.LftLiveOpt Γ α ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧
+      BC.LftLiveOpt Γ α ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γh γ) ∧
       τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .cyclicMutBorrow _ Α_c β τ_p τ_c v_cur =>
-      BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧
+      BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γh γ) ∧
       τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧
       Value.AllValidLifetimesH Γ Γh v_cur
   | .fakeMutLoan α v =>
@@ -70,7 +70,7 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_b.AllValidLifetimesH Γ Γh ∧
         τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
   | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
-      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧
+      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γh γ) ∧
         τ_f.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
@@ -82,7 +82,7 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_l.AllValidLifetimesH Γ Γh ∧
         τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
   | .cyclicResLoan _ _ Α_c β₀ β τ_f τs v_c =>
-      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) ∧
+      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ (∀ γ ∈ Α_c, BC.LftLiveOpt Γh γ) ∧
         v_c.AllValidLifetimesH Γ Γh ∧
         τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimesH Γ Γh v
@@ -104,17 +104,18 @@ mutual
 /-- Split validity from validity of the erased value and raw validity in the
     hidden context. -/
 theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
-    ∀ {v : Value}, v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ →
+    ∀ {v : Value}, v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ →
       v.AllValidLifetimes Γh → v.AllValidLifetimesH Γ Γh
   | .lit .., h, _ => h
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h, g =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimesH.of_erase (v := c) h.2.2.2.2.1 g.2.2.2.2.1, h.2.2.2.2.2⟩
-  | .resBorrow .., h, _ | .cyclicResBorrow .., h, _ => h
+  | .resBorrow .., h, _ => h
+  | .cyclicResBorrow .., h, g => ⟨h.1, h.2.1, g.2.2.1, h.2.2.2⟩
   | .activatedResLoan _ _ _ _ _ c, h, g | .activatedResBorrow _ _ _ _ c, h, g =>
       ⟨h.1, h.2.1, Value.AllValidLifetimesH.of_erase (v := c) h.2.2.1 g.2.2.1, h.2.2.2⟩
   | .cyclicResLoan _ _ _ _ _ _ _ c, h, g =>
-      ⟨h.1, h.2.1, h.2.2.1,
+      ⟨h.1, h.2.1, g.2.2.1,
         Value.AllValidLifetimesH.of_erase (v := c) h.2.2.2.1 g.2.2.2.1, h.2.2.2.2⟩
   | .var _ w, h, g => Value.AllValidLifetimesH.of_erase (v := w) h g
   | .tuple vs, h, g => Values.AllValidLifetimesH.of_erase (vs := vs) h g
@@ -124,9 +125,9 @@ theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
   | .deadMutBorrow _ _ _ none, h, _ => h
   | .deadMutBorrow _ _ _ (some w), h, g =>
       ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimesH.of_erase (v := w) h.2.2.2 g.2.2.2⟩
-  | .cyclicMutLoan _ _ _ _ _ _, h, _ => h
+  | .cyclicMutLoan _ _ _ _ _ _, h, g => ⟨h.1, g.2.1, h.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ w, h, g =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+      ⟨h.1, g.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimesH.of_erase (v := w) h.2.2.2.2 g.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h, g =>
       ⟨h.1, h.2.1, Value.AllValidLifetimesH.of_erase (v := w) h.2.2.1 g.2.2.1,
@@ -150,7 +151,8 @@ theorem Value.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
       ⟨Value.AllValidLifetimesH.of_erase (v := w) h.1 g.1, h.2⟩
 
 theorem Values.AllValidLifetimesH.of_erase {Γ Γh : BC.LftCtx} :
-    ∀ {vs : List Value}, Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes vs) →
+    ∀ {vs : List Value},
+      Values.AllValidLifetimes Γ (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) →
       Values.AllValidLifetimes Γh vs → Values.AllValidLifetimesH Γ Γh vs
   | [], h, _ => h
   | v :: vs, h, g =>
@@ -162,17 +164,18 @@ mutual
 /-- Split validity gives validity of the erased value in the visible context. -/
 theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
     ∀ {v : Value}, v.AllValidLifetimesH Γ Γh →
-      v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ
+      v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ
   | .lit .., h => h
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimesH.eraseHidden (v := c) h.2.2.2.2.1, h.2.2.2.2.2⟩
-  | .resBorrow .., h | .cyclicResBorrow .., h => h
+  | .resBorrow .., h => h
+  | .cyclicResBorrow .., h => ⟨h.1, h.2.1, fun _ hγ => by simp at hγ, h.2.2.2⟩
   | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h =>
       ⟨h.1, h.2.1, Value.AllValidLifetimesH.eraseHidden (v := c) h.2.2.1, h.2.2.2⟩
   | .cyclicResLoan _ _ _ _ _ _ _ c, h =>
-      ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimesH.eraseHidden (v := c) h.2.2.2.1,
-        h.2.2.2.2⟩
+      ⟨h.1, h.2.1, fun _ hγ => by simp at hγ,
+        Value.AllValidLifetimesH.eraseHidden (v := c) h.2.2.2.1, h.2.2.2.2⟩
   | .var _ w, h => Value.AllValidLifetimesH.eraseHidden (v := w) h
   | .tuple vs, h => Values.AllValidLifetimesH.eraseHidden (vs := vs) h
   | .mutLoan _ _ _ _ _ _, h => h
@@ -181,9 +184,9 @@ theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
   | .deadMutBorrow _ _ _ none, h => h
   | .deadMutBorrow _ _ _ (some w), h =>
       ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.2⟩
-  | .cyclicMutLoan _ _ _ _ _ _, h => h
+  | .cyclicMutLoan _ _ _ _ _ _, h => ⟨h.1, fun _ hγ => by simp at hγ, h.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ w, h =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+      ⟨h.1, fun _ hγ => by simp at hγ, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
       ⟨h.1, h.2.1, Value.AllValidLifetimesH.eraseHidden (v := w) h.2.2.1,
@@ -207,7 +210,7 @@ theorem Value.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
 
 theorem Values.AllValidLifetimesH.eraseHidden {Γ Γh : BC.LftCtx} :
     ∀ {vs : List Value}, Values.AllValidLifetimesH Γ Γh vs →
-      Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes vs)
+      Values.AllValidLifetimes Γ (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs))
   | [], h => h
   | v :: vs, h =>
       ⟨Value.AllValidLifetimesH.eraseHidden (v := v) h.1,
@@ -248,7 +251,7 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
       ⟨hl _ h.1, hl _ h.2.1, hl _ h.2.2.1, liveOptH_mono hl h.2.2.2.1,
         bcMono hl h.2.2.2.2.1, bcMono hl h.2.2.2.2.2.1, bcMonoAll hl h.2.2.2.2.2.2⟩
   | .cyclicResBorrow .., h =>
-      ⟨hl _ h.1, liveOptH_mono hl h.2.1, fun γ hγ => liveOptH_mono hl (h.2.2.1 γ hγ),
+      ⟨hl _ h.1, liveOptH_mono hl h.2.1, h.2.2.1,
         bcMono hl h.2.2.2.1, bcMono hl h.2.2.2.2.1, bcMonoAll hl h.2.2.2.2.2⟩
   | .activatedResLoan _ _ _ _ _ c, h =>
       ⟨liveOptH_mono hl h.1, liveOptH_mono hl h.2.1,
@@ -259,7 +262,7 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
         Value.AllValidLifetimesH.toValid hl (v := c) h.2.2.1,
         bcMono hl h.2.2.2.1, bcMono hl h.2.2.2.2⟩
   | .cyclicResLoan _ _ _ _ _ _ _ c, h =>
-      ⟨hl _ h.1, hl _ h.2.1, fun γ hγ => liveOptH_mono hl (h.2.2.1 γ hγ),
+      ⟨hl _ h.1, hl _ h.2.1, h.2.2.1,
         Value.AllValidLifetimesH.toValid hl (v := c) h.2.2.2.1,
         bcMono hl h.2.2.2.2.1, bcMonoAll hl h.2.2.2.2.2⟩
   | .var _ w, h => Value.AllValidLifetimesH.toValid hl (v := w) h
@@ -275,10 +278,10 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
       ⟨liveOptH_mono hl h.1, bcMono hl h.2.1, bcMono hl h.2.2.1,
         Value.AllValidLifetimesH.toValid hl (v := w) h.2.2.2⟩
   | .cyclicMutLoan _ _ _ _ _ _, h =>
-      ⟨liveOptH_mono hl h.1, fun γ hγ => liveOptH_mono hl (h.2.1 γ hγ),
+      ⟨liveOptH_mono hl h.1, h.2.1,
         bcMono hl h.2.2.1, bcMonoAll hl h.2.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ w, h =>
-      ⟨liveOptH_mono hl h.1, fun γ hγ => liveOptH_mono hl (h.2.1 γ hγ),
+      ⟨liveOptH_mono hl h.1, h.2.1,
         bcMono hl h.2.2.1, bcMono hl h.2.2.2.1,
         Value.AllValidLifetimesH.toValid hl (v := w) h.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
@@ -320,7 +323,8 @@ end
 /-- Raw validity is split validity with both contexts equal. -/
 theorem Value.AllValidLifetimesH.of_valid {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.AllValidLifetimesH Γ Γ :=
-  Value.AllValidLifetimesH.of_erase (Value.AllValidLifetimes.eraseHidden h) h
+  Value.AllValidLifetimesH.of_erase
+    (Value.AllValidLifetimes.eraseCyclicSets (Value.AllValidLifetimes.eraseHidden h)) h
 
 theorem Value.AllValidLifetimesH.valid {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimesH Γ Γ) : v.AllValidLifetimes Γ :=
@@ -349,7 +353,8 @@ theorem toBC_allLiveH {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwf : v.WeakWellFormed D Δ)
     (hal : v.AllValidLifetimesH Γ Γh) (h : v.toBC = τ_v) :
     τ_v.AllValidLifetimes Γ :=
-  toBC_allLive hwf.eraseHidden hal.eraseHidden ((Value.toBC_eraseHidden v).trans h)
+  toBC_allLive hwf.eraseHidden.eraseCyclicSets hal.eraseHidden
+    (((Value.toBC_eraseCyclicSets _).trans (Value.toBC_eraseHidden v)).trans h)
 
 /-- A raw-valid value with frozen lifetimes is split-valid with the frozen
     context for visible occurrences. -/

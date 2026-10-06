@@ -115,7 +115,8 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
     .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
-      (.transRule (hbase₁.toShared hwf₁.declsWf (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.1) hbase)
+      (.transRule (hbase₁.toShared hwf₁.declsWf
+        (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.1) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli htable himage hnew hcf

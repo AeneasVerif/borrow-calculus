@@ -898,64 +898,31 @@ theorem hiddenWrapSite_cyclicResLoan {Γ : LftCtx} {Ω : Env} {β : Lifetime}
       rw [Path.append_projs, Value.alphaAt_append hrd]
       simpa only [Value.alphaAt] using hjust
 
-/-- A walk at `.deref β` from inside a visible shared loan of lifetime above `β`
-    to `π_t`: the premise of `Env.WellFormed.cyclicSetComplete`. -/
-def HiddenWrapReach (Γ : LftCtx) (Ω : Env) (β : Lifetime) (w : Value) (π_t : Path) : Prop :=
-  ∃ (π_s : Path) (ℓ_s : LoanId) (g' : Lifetime) (v_s : Value) (P_s : Projs),
-    EnvRead Ω π_s (.shrLoan true ℓ_s (some g') v_s) ∧ BC.LftLe Γ (some β) (some g') ∧
-    PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s P_s (.deref β) w π_t
-
-/-- The trivial reach: the walk from inside a visible shared loan is empty. -/
-theorem HiddenWrapReach.of_visible {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
-    {ℓ : LoanId} {g' : Lifetime} {v : Value}
-    (hread : EnvRead Ω π (.shrLoan true ℓ (some g') v))
-    (hle : BC.LftLe Γ (some β) (some g')) :
-    ∀ {Q : Projs} {w : Value} {π_t : Path},
-      PlaceEval Γ Ω (π ++ [PathElem.loan]) v Q (.deref β) w π_t →
-      HiddenWrapReach Γ Ω β w π_t := by
-  intro Q w π_t h
-  exact ⟨π, ℓ, g', v, Q, hread, hle, h⟩
-
-/-- A walk reaching a cyclic anchor from inside a visible shared loan above `β`
-    makes the stored set justify `β` (`Env.WellFormed.cyclicSetComplete`). -/
-theorem HiddenWrapReach.justify_cml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {β : Lifetime}
-    (hβ : BC.LftLive Γ β) {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
-    (hr : HiddenWrapReach Γ Ω β (.cyclicMutLoan vis ℓ Α_c α τ_f τs) π) :
-    ∃ γ ∈ Α_c, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ := by
-  obtain ⟨π_s, ℓ_s, g', v_s, P_s, hsl, hle, hwalk⟩ := hr
-  obtain ⟨g'', hmem, hle''⟩ :=
-    hwf.toWellFormed.cyclicSetComplete.1 hread hsl hβ hle hwalk
-  exact ⟨some g'', hmem, hle'', hiddenWrap_notDead hle'' hβ⟩
-
-/-- The reserved counterpart of `HiddenWrapReach.justify_cml`. -/
-theorem HiddenWrapReach.justify_crb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {β : Lifetime}
-    (hβ : BC.LftLive Γ β) {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ : Lifetime} {β_b : Option Lifetime} {τ_b τ_p : BC.Value} {τs : List BC.Value}
-    (hread : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs))
-    (hr : HiddenWrapReach Γ Ω β (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs) π) :
-    ∃ γ ∈ Α_c, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ := by
-  obtain ⟨π_s, ℓ_s, g', v_s, P_s, hsl, hle, hwalk⟩ := hr
-  obtain ⟨g'', hmem, hle''⟩ :=
-    hwf.toWellFormed.cyclicSetComplete.2 hread hsl hβ hle hwalk
-  exact ⟨some g'', hmem, hle'', hiddenWrap_notDead hle'' hβ⟩
+/-- A value reached by a walk at `.deref β` is *covered* when, if it is a cyclic
+    anchor (a `CML`, or a `CRB`), its stored set holds a live lifetime above `β`:
+    the walk's jump through it then resets the index to a set that still
+    justifies a hidden shared loan at `β`. -/
+def HiddenWrapCover (Γ : LftCtx) (β : Lifetime) (w : Value) : Prop :=
+  (∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+    w = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
+    ∃ γ ∈ Α_c, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ) ∧
+  (∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
+      {τ_b τ_p : BC.Value} {τs : List BC.Value},
+    w = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs →
+    ∃ γ ∈ Α_c, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ)
 
 /-- Place evaluation at a dereferencing capability `.deref β`, started at a
-    site that some visible shared loan above `β` reaches, ends at a site. The
-    continuation `hreach` turns every walk from the current position into a walk
-    from that visible loan; at a cyclic jump it supplies the premise of
-    `Env.WellFormed.cyclicSetComplete`, which puts a live lifetime above `β`
-    into the stored set the content is indexed at. -/
+    site, ends at a site, provided every cyclic anchor the walk reaches is
+    covered (`HiddenWrapCover`): a cyclic jump resets the index to the anchor's
+    stored set, which then still holds a live lifetime above `β`. -/
 theorem PlaceEval.hiddenWrapSite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {β : Lifetime}
     (hβ : BC.LftLive Γ β) {π π'' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hpe : PlaceEval Γ Ω π v P k v' π'') (hk : k = .deref β)
     (hs : HiddenWrapSite Γ Ω β π v)
     (hreach : ∀ {Q : Projs} {w : Value} {π_t : Path},
-      PlaceEval Γ Ω π v Q k w π_t → HiddenWrapReach Γ Ω β w π_t) :
+      PlaceEval Γ Ω π v Q k w π_t → HiddenWrapCover Γ β w) :
     HiddenWrapSite Γ Ω β π'' v' := by
   induction hpe with
   | base hP hv =>
@@ -1032,7 +999,7 @@ theorem PlaceEval.hiddenWrapSite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (fun h => hreach (.enterFakeMutLoan rfl h))
   | cyclicMutLoan hsrc hcmb _ ih =>
       subst hsrc
-      have hjust := HiddenWrapReach.justify_cml hwf hβ hs.envRead (hreach (.base rfl rfl))
+      have hjust := (hreach (.base rfl rfl)).1 rfl
       exact ih hk (hiddenWrapSite_cyclicMutBorrow hcmb hjust)
         (fun h => hreach (.cyclicMutLoan rfl hcmb h))
   | enterVirtualBottom hsrc _ ih =>
@@ -1047,7 +1014,7 @@ theorem PlaceEval.hiddenWrapSite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | cyclicResBorrow hsrc hP hk' hcrl _ ih =>
       subst hsrc
       subst hP
-      have hjust := HiddenWrapReach.justify_crb hwf hβ hs.envRead (hreach (.base rfl rfl))
+      have hjust := (hreach (.base rfl rfl)).2 rfl
       exact ih hk (hiddenWrapSite_cyclicResLoan hcrl hjust)
         (fun h => hreach (.cyclicResBorrow rfl rfl hk' hcrl h))
   | @enterReservedLoan π₀ π₂ v₀ v_c v₂ res vis ℓ α₀ β₀ α βr τ_p τ_f τs P k₀
@@ -1110,8 +1077,8 @@ theorem hiddenWrap_frameTransport {Ω Ω' : Env} {π : Path} {v : Value}
             simp only [List.getElem_set_self]
             rw [(List.getElem?_eq_some_iff.mp hg).2]
             refine ⟨rfl, hwr.toBC_congr hrd (by simp only [Value.toBC]), fun Ξ hv => ?_⟩
-            exact Value.AllValidLifetimes.write hv hwr.eraseHidden
-              ⟨trivial, Value.AllValidLifetimes.read hv hrd.eraseHidden⟩
+            exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
+              ⟨trivial, Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets⟩
           · simp [Ne.symm hpos]
 
 end Call

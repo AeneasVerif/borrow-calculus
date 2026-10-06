@@ -225,8 +225,6 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge) hle.2.1
     (fun _ hdead => (BC.Ctx.Le.of_lftCtxLe hge hle).lftDead hdead)
     hle.1
-    (fun hc => hc.ctxLe (BC.Ctx.Le.of_lftCtxLe hle hge)
-      (fun _ h => (BC.Ctx.Le.of_lftCtxLe hge hle).lftLe h))
     (fun hlookup =>
       BC.Value.AllFrozen.mono hle.2.1
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
@@ -298,7 +296,6 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
   exact ⟨Ω, Reorg.single
     (DirectReorg.addConstraint hα hβ rfl rfl),
     hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
-      (fun hc => hc.weaken hctx (fun _ h => h))
       (fun hlookup => by
         exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
           (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))

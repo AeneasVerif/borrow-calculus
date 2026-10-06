@@ -2670,22 +2670,6 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', hl', hpos', htrace'⟩ := hr.cyclicResLoan_target hl
       exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule hf₀ hf⟩
-    /- TODO(proof): transporting `cyclicSetJustified` across an arbitrary
-    retargeting needs (1) mapping each justifying visible shared loan to a
-    *visible* target loan — `Subtype-SharedLoan` may hide it, in which case the
-    justification must move to the covering visible ancestor loan whose
-    lifetime bounds it — and (2) relocating the `PlaceEval … (.deref g)` path
-    into `Ω'` and identifying its endpoint with the retargeted cycle anchor
-    (`PlaceEval.retargetEnv` only yields an unidentified endpoint). Neither is
-    a rule gap, but the infrastructure is not yet available. -/
-    cyclicSetJustified := sorry
-    /- TODO(proof): transporting `cyclicSetComplete` back across a retargeting
-    needs the converse of `PlaceEval.retargetEnv`: a place evaluation of `Ω'`
-    from inside a visible shared loan comes back to one of `Ω` from the
-    matching (still visible) source loan, with endpoint the source anchor
-    (`hr.cyclicResBorrow_origin`/`cyclicMutLoan` origins give the anchor; the
-    walk transport is the missing piece). -/
-    cyclicSetComplete := sorry
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

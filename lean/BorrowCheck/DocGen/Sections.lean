@@ -56,6 +56,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``LLBCA.Value.EndLifetimes,
+        ``LLBCA.DirectEnlargeCyclicSets,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])
   , ("Pointer Language (PL)",
       [ ``PL.Value.Compatible, ``PL.Read, ``PL.Write,

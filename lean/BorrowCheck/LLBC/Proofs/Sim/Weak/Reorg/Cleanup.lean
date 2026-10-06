@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeSequence
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedCyclicActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedActivation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.ReservedReturn
+public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -246,6 +247,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan hr hd hα hsrc houter hseq hw =>
       exact hs.virtual_giveBack hr hseq hw
   | fakeMutLoan hr hd hw => exact hw.weak_fakeMutLoan_end hs hr
+  | enlargeCyclicSets he => exact hs.enlargeCyclicSets he
 
 theorem ReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')

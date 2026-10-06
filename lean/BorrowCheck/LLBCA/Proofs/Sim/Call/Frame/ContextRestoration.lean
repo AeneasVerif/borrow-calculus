@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrozenOrder
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -58,8 +57,9 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
-      exact ⟨hΓ.lftLe h.1, h.2.1,
-        (h.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2⟩
+      exact ⟨hΓ.lftLe h.1,
+        (CyclicCover.mono hΓ (fun _ => hdead) h.2.1).retarget (filterLe_ctx_restore hΓ),
+        h.2.2.1, (h.2.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
   | activatedResLoan α p c β f current =>
       exact ⟨hΓ.lftDead h.1, h.2.1,
         value_wf_restore hΓ hdead (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
@@ -95,7 +95,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
             value_wf_restore hΓ hdead (fun hr => hvars (.deadMutBorrow rfl rfl hr))
               h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      exact ⟨fun hv => hΓ.lftDead (h.1 hv), h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
+      exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
+        h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
@@ -166,7 +167,6 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
-    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   refine
@@ -199,8 +199,6 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
-      cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓ
-      cyclicSetComplete := hcomplete h.cyclicSetComplete'
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p, v, hr', hrel⟩ := h.mlToMb hr
@@ -230,10 +228,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' Ω)
-    (hcomplete : ∀ {Ω' : Env}, Env.CyclicSetComplete Γ Ω' → Env.CyclicSetComplete Γ' Ω')
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
-  exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars hcomplete
+  exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
@@ -271,13 +268,10 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze) :
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held
-values and their counted dependency graph unchanged. The body keeps every
-ordering among the frozen caller lifetimes (`EvalBlock.frozenOrderKept`), so
-cyclic-set completeness transfers back by `CyclicSetComplete.ctxLe`. -/
+values and their counted dependency graph unchanged. -/
 theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCtx}
     {held : List Value} {Ω : Env}
     (hΓ : Γ_b.Le Γ.freeze)
-    (hord : FrozenOrderKept Γ.freeze Γ_b)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
@@ -285,19 +279,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
-  have hinv : ∀ {g : Lifetime} {b : Option Lifetime}, BC.LftLive Γ g →
-      BC.LftLe Γ (some g) b → BC.LftLe Γ_b (some g) b := by
-    intro g b hg hle
-    cases b with
-    | none => exact (BC.LftDead.leDead .empty hle |>.not_live hg).elim
-    | some b =>
-        have hb : BC.LftLive Γ b := by
-          by_contra hn
-          exact (BC.LftDead.leDead (.mem hn) hle).not_live hg
-        exact hord.2 g b (Finset.mem_union_left _ hg) (Finset.mem_union_left _ hb)
-          (lftLe_of_constraints (Γ := Γ) (Γ' := Γ.freeze) (fun _ hc => .assum hc) hg hle)
-  exact simInvariant_restore_held hc hd hl hty hvars houter
-    (fun hcomp => hcomp.ctxLe hc hinv) h
+  exact simInvariant_restore_held hc hd hl hty hvars houter h
 
 end BorrowCheck.LLBCA.Call
 

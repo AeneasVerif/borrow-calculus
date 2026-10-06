@@ -662,8 +662,6 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    cyclicSetJustified := ?_
-    cyclicSetComplete := ?_
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -711,54 +709,6 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b', f', fs', c, hr'', hty, hf⟩
-  · constructor
-    · intro ρ vis ℓ Α_c α τ_f τs g hr hg hlive
-      obtain ⟨π_l, ⟨hrel, -⟩, hr₀⟩ := backR rfl (by simp) hr
-      obtain ⟨π', ℓ', g', v', P, w, hl', hle, hlive', hp⟩ :=
-        hwf.cyclicSetJustified.1 hr₀ hg hlive
-      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
-      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel
-        (fun a b => ConditionalEnvPath cut b a ∧ NotAboveCut cut b)
-        (fun e h => ConditionalEnvPath.append h e)
-        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
-        (ConditionalEnvPath.append hrel' .loan)
-      cases hq.1.functional hrel
-      exact ⟨ρ', ℓ', g', v', P, w, hl'', hle, hlive', hp'⟩
-    · intro ρ ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-      obtain ⟨π_b, ⟨hrel, -⟩, hr₀⟩ := backR rfl (by simp) hr
-      obtain ⟨π', ℓ', g', v', P, w, hl', hle, hlive', hp⟩ :=
-        hwf.cyclicSetJustified.2 hr₀ hg hlive
-      obtain ⟨ρ', hrel', hl''⟩ := forwardR rfl hl'
-      obtain ⟨q, hq, hp'⟩ := hp.mapEnvRel
-        (fun a b => ConditionalEnvPath cut b a ∧ NotAboveCut cut b)
-        (fun e h => ConditionalEnvPath.append h e)
-        (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr) (fun hr => forwardR rfl hr)
-        (ConditionalEnvPath.append hrel' .loan)
-      cases hq.1.functional hrel
-      exact ⟨ρ', ℓ', g', v', P, w, hl'', hle, hlive', hp'⟩
-  · constructor
-    · intro ρ_l vis ℓ Α_c α τ_f τs ρ' ℓ' g g' v' P w hr hl' hlive hle hp
-      obtain ⟨π_l, ⟨hrel, -⟩, hr₀⟩ := backR rfl (by simp) hr
-      obtain ⟨π', hrel', hl₀⟩ := backR rfl (by simp) hl'
-      obtain ⟨q, hq, hp₀⟩ := hp.mapEnvRel
-        (fun a b => ConditionalEnvPath cut a b ∧ NotAboveCut cut a)
-        (fun e h => ConditionalEnvPath.append h e)
-        (fun hr => backR rfl (by simp) hr) (fun hr => backR rfl (by simp) hr)
-        (fun hr => backR rfl (by simp) hr)
-        (ConditionalEnvPath.append hrel' .loan)
-      cases hq.1.injective hrel
-      exact hwf.cyclicSetComplete.1 hr₀ hl₀ hlive hle hp₀
-    · intro ρ_b ℓ Α_c β₀ β τ_f τ_p τs ρ' ℓ' g g' v' P w hr hl' hlive hle hp
-      obtain ⟨π_b, ⟨hrel, -⟩, hr₀⟩ := backR rfl (by simp) hr
-      obtain ⟨π', hrel', hl₀⟩ := backR rfl (by simp) hl'
-      obtain ⟨q, hq, hp₀⟩ := hp.mapEnvRel
-        (fun a b => ConditionalEnvPath cut a b ∧ NotAboveCut cut a)
-        (fun e h => ConditionalEnvPath.append h e)
-        (fun hr => backR rfl (by simp) hr) (fun hr => backR rfl (by simp) hr)
-        (fun hr => backR rfl (by simp) hr)
-        (ConditionalEnvPath.append hrel' .loan)
-      cases hq.1.injective hrel
-      exact hwf.cyclicSetComplete.2 hr₀ hl₀ hlive hle hp₀
   · intro π π' ℓ v v' hr hr' hi hi'
     obtain ⟨π₀, v₀, hrel₀, hr₀, hi₀⟩ := backLoan hr hi
     obtain ⟨π₁, v₁, hrel₁, hr₁, hi₁⟩ := backLoan hr' hi'

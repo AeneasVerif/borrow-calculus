@@ -130,51 +130,6 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
       rw [consAnon_envRead_succ] at h
       exact ⟨i, rfl, h⟩
 
-/-- Pushing a loan-free value preserves `Env.CyclicSetJustified`: the anchors
-    all live in the tail. -/
-theorem cyclicSetJustified_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hlf : v0.loans = []) (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified Γ (Env.consAnon v0 Ω) :=
-  h.mapEnv shiftPath shiftPath_append
-    (fun hr => consAnon_envRead_succ.mpr hr)
-    (fun hr => consAnon_envRead_succ.mpr hr)
-    (fun hr => consAnon_envRead_succ.mpr hr)
-    (fun {π _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-    (fun {π _ _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-
-/-- Pushing a loan-free value preserves `Env.CyclicSetComplete`: every jump
-    target, shared loan and anchor lives in the tail. -/
-theorem cyclicSetComplete_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hlf : v0.loans = []) (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ (Env.consAnon v0 Ω) :=
-  h.mapEnvBack shiftPath shiftPath_injective shiftPath_append
-    (fun {π _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-    (fun {π _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-    (fun {π _ _ _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-    (fun {π _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-    (fun {π _ _ _ _ _ _ _} hr => by
-      obtain ⟨i, P⟩ := π
-      obtain ⟨j, rfl, hr'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
-      exact ⟨⟨j, P⟩, rfl, hr'⟩)
-
 /-- Insert a locally well-formed, live, loan-free value whose physical symbolic
     reads originate in the source environment with the same identifier and
     literal value, and whose physical conditional reads originate there with the same
@@ -222,10 +177,6 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
-      cyclicSetJustified :=
-        cyclicSetJustified_consAnon_loanFree hlf hwf.cyclicSetJustified'
-      cyclicSetComplete :=
-        cyclicSetComplete_consAnon_loanFree hlf hwf.cyclicSetComplete'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -342,26 +293,6 @@ private theorem tail_read_loanFree {v0 : Value} {Ω : Env} {π : Path} {r : Valu
   obtain ⟨i, rfl, h'⟩ := consAnon_loanFree_read_succ hlf hnl h
   exact h'
 
-/-- Dropping a loan-free head preserves `Env.CyclicSetJustified`. -/
-private theorem cyclicSetJustified_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hlf : v0.loans = []) (h : Env.CyclicSetJustified Γ (Env.consAnon v0 Ω)) :
-    Env.CyclicSetJustified Γ Ω :=
-  h.mapEnv tailPath tailPath_append
-    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
-    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
-    (fun hr => tail_read_loanFree hlf (by simp [Value.loans]) hr)
-    (fun {π _ _ _ _ _ _} hr => ⟨shiftPath π, by obtain ⟨i, P⟩ := π; rfl, consAnon_envRead_succ.mpr hr⟩)
-    (fun {π _ _ _ _ _ _ _} hr => ⟨shiftPath π, by obtain ⟨i, P⟩ := π; rfl, consAnon_envRead_succ.mpr hr⟩)
-
-/-- Dropping a loan-free head preserves `Env.CyclicSetComplete`. -/
-private theorem cyclicSetComplete_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (h : Env.CyclicSetComplete Γ (Env.consAnon v0 Ω)) :
-    Env.CyclicSetComplete Γ Ω :=
-  h.mapEnv shiftPath shiftPath_append
-    (fun hr => consAnon_envRead_succ.mpr hr) (fun hr => consAnon_envRead_succ.mpr hr)
-    (fun hr => consAnon_envRead_succ.mpr hr) (fun hr => consAnon_envRead_succ.mpr hr)
-    (fun hr => consAnon_envRead_succ.mpr hr)
-
 private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hlf : v0.loans = [])
@@ -422,9 +353,6 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
-      cyclicSetJustified :=
-        cyclicSetJustified_tail_loanFree hlf hwf.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_tail_loanFree hwf.cyclicSetComplete'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -593,38 +521,6 @@ private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
   h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
     boxShift_read_output boxShift_read_output boxShift_read_output
 
-private theorem cyclicSetJustified_box {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : Env.CyclicSetJustified Γ (Env.consAnon v Ω)) :
-    Env.CyclicSetJustified Γ (Env.consAnon (.box v) Ω) :=
-  h.mapEnv boxShift boxShift_append boxShift_read_output boxShift_read_output
-    boxShift_read_output
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-
-private theorem cyclicSetComplete_box {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : Env.CyclicSetComplete Γ (Env.consAnon v Ω)) :
-    Env.CyclicSetComplete Γ (Env.consAnon (.box v) Ω) :=
-  h.mapEnvBack boxShift boxShift_injective boxShift_append
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by intro w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
@@ -653,8 +549,6 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
-      cyclicSetJustified := cyclicSetJustified_box hwf.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_box hwf.cyclicSetComplete'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -853,43 +747,6 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
         ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.fieldAdt hv hlookup hP hpe⟩
 
-private theorem cyclicSetJustified_unbox {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : Env.CyclicSetJustified Γ (Env.consAnon (.box v) Ω)) :
-    Env.CyclicSetJustified Γ (Env.consAnon v Ω) := by
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
-      h.1 (boxShift_read_output hr) hg hlive
-    obtain ⟨ρ, rfl, hl'⟩ := boxShift_read_input hl (by intro w hw; cases hw)
-    obtain ⟨ρ', he, hp'⟩ := placeEval_unboxShift hp (ρ ++ [PathElem.loan])
-      (boxShift_append ρ PathElem.loan).symm
-    cases boxShift_injective he
-    exact ⟨ρ, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
-      h.2 (boxShift_read_output hr) hg hlive
-    obtain ⟨ρ, rfl, hl'⟩ := boxShift_read_input hl (by intro w hw; cases hw)
-    obtain ⟨ρ', he, hp'⟩ := placeEval_unboxShift hp (ρ ++ [PathElem.loan])
-      (boxShift_append ρ PathElem.loan).symm
-    cases boxShift_injective he
-    exact ⟨ρ, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-
-/-- **The converse of `wf_consAnon_box`: unboxing the pushed anonymous binding
-    preserves environment well-formedness.**
-
-    `Eval-Free` keeps the *content* of the freed box in the pushed anonymous
-    binding, so this is the direction it needs. A box carries no lifetime and no
-    loan or borrow of its own, and `Value.WellFormed` and
-    `Value.AllValidLifetimes` are both transparent through `□`; every
-    cross-value obligation transports by `boxShift`, whose read pullback is
-    `boxShift_read_input` and whose place-evaluation pullback is
-    `placeEval_unboxShift`. -/
-private theorem cyclicSetComplete_unbox {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : Env.CyclicSetComplete Γ (Env.consAnon (.box v) Ω)) :
-    Env.CyclicSetComplete Γ (Env.consAnon v Ω) :=
-  h.mapEnv boxShift boxShift_append boxShift_read_output boxShift_read_output
-    boxShift_read_output boxShift_read_output boxShift_read_output
-
 theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
@@ -918,8 +775,6 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
-      cyclicSetJustified := cyclicSetJustified_unbox hwf.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_unbox hwf.cyclicSetComplete'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -1093,38 +948,6 @@ private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
   h.mapEnv _root_.BorrowCheck.LLBCA.varShift varShift_append
     varShift_read_output varShift_read_output varShift_read_output
 
-private theorem cyclicSetJustified_var {Γ : LftCtx} {name : String} {v : Value} {Ω : Env}
-    (h : Env.CyclicSetJustified Γ (Env.consAnon v Ω)) :
-    Env.CyclicSetJustified Γ (Env.consAnon (.var name v) Ω) :=
-  h.mapEnv varShift varShift_append varShift_read_output varShift_read_output
-    varShift_read_output
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-
-private theorem cyclicSetComplete_var {Γ : LftCtx} {name : String} {v : Value}
-    {Ω : Env} (h : Env.CyclicSetComplete Γ (Env.consAnon v Ω)) :
-    Env.CyclicSetComplete Γ (Env.consAnon (.var name v) Ω) :=
-  h.mapEnvBack varShift varShift_injective varShift_append
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-    (fun hr => by
-      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by intro n w hw; cases hw)
-      exact ⟨π', he.symm, hr'⟩)
-
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
     (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
@@ -1155,8 +978,6 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
-      cyclicSetJustified := cyclicSetJustified_var hwf.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_var hwf.cyclicSetComplete'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

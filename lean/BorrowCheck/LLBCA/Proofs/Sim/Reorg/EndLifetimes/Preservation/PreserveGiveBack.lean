@@ -539,35 +539,6 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     loanUnique := Env.giveBack_loanUnique
       hinv.wellFormed Finset.Subset.rfl hborrow hdisj
       hwrite_b hwrite_l hlinks htargetSharedUnique
-    -- TODO(proof): transport `Env.CyclicSetJustified` across the give-back
-    -- writes. A justifying walk at `.deref g` (`g` live) never descends through
-    -- the borrow at `π_b`: `PlaceProj-Deref-MutableBorrow` at `.deref g` needs
-    -- `g ≤ α₀`, and `α₀` is dead (`hα₀`, `LftDead.leDead`). It may however
-    -- *jump* (`derefShrBorrow`, `cyclicMutLoan`, `cyclicResBorrow`) into the
-    -- borrowed content, which moves to `π_l` and is subtyped
-    -- (`subtypedValSequence`), and values on the ancestors of `π_b`/`π_l`
-    -- change. Missing: a forward walk-correspondence lemma across a subtyped,
-    -- relocated value (`Subtype-SharedLoan` may hide the anchor loan, in which
-    -- case the covering visible loan must take over). No rule or invariant
-    -- change.
-    cyclicSetJustified := sorry
-    -- TODO(sb-change): `cyclicSetComplete` is not preserved. The given-back
-    -- content was unreachable by live walks: entering the borrow at `π_b`
-    -- needs `g ≤ α₀`, with `α₀` dead, and the mutable loan at `π_l` blocks
-    -- every walk. After the write it sits under `π_l`, possibly under a live
-    -- visible shared loan, and `Env.WellFormed` does not exclude a mutable
-    -- loan under a visible shared loan.
-    -- COUNTER-EXAMPLE (hand-checked against `Value.WellFormed` and the cyclic
-    -- clauses): take `g ≤ m` live and `α₀` dead. Let
-    -- `x = SL true ℓ₁ m (ML true ℓ α₀ α_l τ [])`,
-    -- `y = MB ℓ α₀ α τ (tuple [CML true ℓ₄ ∅ …])` and `z = CMB ℓ₄ ∅ none …`.
-    -- `Ω` is complete: no live walk reaches `ℓ₄`. After the give-back (with
-    -- `τs = []`, `restored = current`) the walk from inside `ℓ₁` at
-    -- `.deref g` goes through the fake loan and down `field 0`, reaching
-    -- `CML ℓ₄ ∅`, whose stored set has no member `≥ g`. Needs an invariant
-    -- excluding mutable loans under live visible shared loans, or a
-    -- completeness formulation that tolerates re-exposed content.
-    cyclicSetComplete := sorry
     borrowUnique := Env.giveBack_borrowUnique
       hinv.wellFormed hborrow hdisj
       hwrite_b hwrite_l hlinks

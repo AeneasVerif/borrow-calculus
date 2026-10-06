@@ -311,6 +311,20 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       simp only [Call.varPayloads] at hm
       rw [Call.sequence_varPayloads hseq] at hm
       exact hl.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
+  | enlargeCyclicSets he =>
+      /- TODO(proof): the intermediate states of an `EnlargeCyclicSets` trace
+         need not be well formed (fresh members of a stored set may lack
+         coverage), so the per-write argument above does not apply. Mutable
+         pairs are never under `var` (a cyclic mutable loan is never frozen),
+         so they are harmless; a reserved pair may be stored inside a frozen
+         `var` payload, and then both halves change their stored set. Closing
+         this needs (a) a read correspondence `Ω ↔ Ω'` up to
+         `Value.eraseCyclicSets` along the closure, and (b) a stability
+         hypothesis on `P` for a simultaneous change of the stored set of a
+         closed reserved pair (true for `Value.ClosedCycles` and
+         `Value.Frozen`, the only instances). Proof-built cleanup traces
+         contain no enlarge steps. -/
+      sorry
 
 theorem ReorgEnd.Checked.var_payload_property
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}

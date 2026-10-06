@@ -359,23 +359,22 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
                   simp only [Option.getD_none, Bool.true_and, Option.isSome_some, ↓reduceIte]
                   exact .refl rfl
               | some c =>
-                  /- TODO(sb-change): the activated borrow's `HasType … Α v (MB β f p)` only
+                  /- TODO(proof): the activated borrow's `HasType … Α v (MB β f p)` only
                      yields `current ≤ p` at `filterLe Γ β Α` (BC Subtype-MutableBorrow),
                      while `CyclicRepr` (activatedResBorrow clause) demands `≤ p` at `∅` for
-                     the synchronized promise. Closing it needs the snapshot to hide the
-                     visible shared loans of the current that only `filterLe Γ β Α`
-                     justifies, which is unsafe under the frozen `cyclicSetJustified` when
-                     such a loan is the only justifier of a cycle-set member (group B,
-                     report feas-snap-hiding.md, §2.3 for the CMB-root instance; this site
-                     wraps the loan in the activated borrow's content). Relaxing the
-                     `CyclicRepr` index does not help: its consumers `toBC_subtype_empty`
-                     and `cyclicSnapshot_frozen_forgettable` need the decrease at `∅`.
-                     COUNTER-EXAMPLE: Γ with live γ, β, γ' and `γ ≤ β`, `γ ≤ γ'`; Α = {γ'};
-                     v = `MB ℓ (some β) (some β) u32 (SL true ℓ₂ γ 0u32)`, p = f = u32. The
-                     well-formedness `HasType Α v (MB β u32 u32)` holds (content step
-                     `SL γ u32 ≤ u32` by Subtype-SharedLoan-Subsumed, γ ∈ filterLe Γ β Α), the
-                     snapshot leaves v unchanged so c = `SL γ u32`, and the goal
-                     `SL γ u32 ≤ u32` at `∅` is underivable while γ is live. -/
+                     the synchronized promise. Relaxing the `CyclicRepr` index does not help:
+                     its consumers `toBC_subtype_empty` and
+                     `cyclicSnapshot_frozen_forgettable` need the decrease at `∅`. The repair
+                     is for the snapshot to hide the visible shared loans of the current
+                     that only `filterLe Γ β Α` justifies (feas-snap-hiding.md, problem C),
+                     which is legal now that `cyclicSetJustified` is gone. Missing: the
+                     lemma `Value.WellFormed.hideSubsumed` (see `CyclicViewsOrdinary`) and
+                     the corresponding extension of `Value.cyclicSnapshot`.
+                     Example of a state that needs the hiding: Γ with live γ, β, γ' and
+                     `γ ≤ β`, `γ ≤ γ'`; Α = {γ'};
+                     v = `MB ℓ (some β) (some β) u32 (SL true ℓ₂ γ 0u32)`, p = f = u32: the
+                     unchanged snapshot gives c = `SL γ u32`, and `SL γ u32 ≤ u32` at `∅`
+                     is underivable while γ is live. -/
                   sorry
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hw.2.2.2.1
@@ -393,7 +392,7 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
           have hview := ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) Γ
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ (bases.bview ℓ) τ :=
             fun τ hτ => .transRule hview
-              ((hv.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.1)
+              ((hv.2.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.2.1)
           clear hv hw hb hview
           induction ts with
           | nil => exact .nil
@@ -460,7 +459,7 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
       have hview := ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC)) Γ
       have hbelow : ∀ τ ∈ τs, BC.SharedSubtype D Δ.toBC Γ (bases.lview ℓ) τ :=
         fun τ hτ => .transRule hview (.transRule hs
-          ((hv.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.1))
+          ((hv.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.1))
       refine ⟨rfl, rfl, rfl, rfl, hs, ?_⟩
       clear hv hw hb hview hs
       induction τs with

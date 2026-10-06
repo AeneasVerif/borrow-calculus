@@ -7,70 +7,6 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
-/-- Current refinement preserves the justification of the cyclic sets: the cycle
-    anchors are kept verbatim, shared loans keep their header, and place
-    evaluation follows the refined contents to the same endpoint. -/
-theorem Env.CurrentViews.cyclicSetJustified
-    {D : BC.DeclCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CurrentViews D Γ_s Ω Ω') (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified Γ Ω' := by
-  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
-      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
-      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') →
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
-      ∃ (v'' : Value) (w' : Value),
-        EnvRead Ω' π' (.shrLoan true ℓ' (some g') v'') ∧
-        PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
-    intro π' ℓ' g' v' P g w π_a hl hp
-    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert
-    obtain ⟨w', hp', -⟩ := hΩ.placeEval hd hp
-    exact ⟨d, w', hl', hp'⟩
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    rw [hrel.symm.invert] at hr₀
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr₀ hg hlive
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    rw [hrel.symm.invert] at hr₀
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr₀ hg hlive
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact ⟨π', ℓ', g', v'', P, w', hl', hle, hlive', hp'⟩
-
-/-- Current refinement preserves the completeness of the cyclic sets: it is
-    symmetric, so walks and anchors of the refined environment come back to the
-    original one. -/
-theorem Env.CurrentViews.cyclicSetComplete
-    {D : BC.DeclCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
-    (hΩ : Env.CurrentViews D Γ_s Ω Ω') (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ Ω' := by
-  have hshared : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
-      {P : Projs} {g : Lifetime} {w : Value} {π_a : Path},
-      EnvRead Ω' π' (.shrLoan true ℓ' (some g') v') →
-      PlaceEval Γ Ω' (π' ++ [PathElem.loan]) v' P (.deref g) w π_a →
-      ∃ (v'' : Value) (w' : Value),
-        EnvRead Ω π' (.shrLoan true ℓ' (some g') v'') ∧
-        PlaceEval Γ Ω (π' ++ [PathElem.loan]) v'' P (.deref g) w' π_a := by
-    intro π' ℓ' g' v' P g w π_a hl hp
-    obtain ⟨loan, hl', hloan⟩ := hΩ.symm.read hl
-    obtain ⟨d, rfl, hd⟩ := hloan.invert
-    obtain ⟨w', hp', -⟩ := hΩ.symm.placeEval hd hp
-    exact ⟨d, w', hl', hp'⟩
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    rw [hrel.symm.invert] at hr₀
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact h.1 hr₀ hl' hlive hle hp'
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs π' ℓ' g g' v' P w hr hl hlive hle hp
-    obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-    rw [hrel.symm.invert] at hr₀
-    obtain ⟨v'', w', hl', hp'⟩ := hshared hl hp
-    exact h.2 hr₀ hl' hlive hle hp'
-
 /-- Current refinement preserves global linkage from checked output bindings.
     Cyclic retained values are equal, so their ordinary typing contracts are
     reused unchanged, rather than inferred from compatible BC views. -/
@@ -93,8 +29,6 @@ theorem Env.CurrentViews.wellFormed
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    cyclicSetJustified := hΩ.cyclicSetJustified hwf.cyclicSetJustified'
-    cyclicSetComplete := hΩ.cyclicSetComplete hwf.cyclicSetComplete'
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     symbolicAgreement := fun hr hr' => by

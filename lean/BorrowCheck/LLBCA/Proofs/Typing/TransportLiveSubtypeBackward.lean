@@ -315,11 +315,11 @@ private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α 
       (Value.cyclicMutLoan false ℓ Α_c α τ_f (τs ++ [τ'])).AllValidLifetimesH Γ' Γh := by
   subst hτ
   have hseq : subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) :=
-    subtypeSequence.append_one hwf.2.1 hsub
+    subtypeSequence.append_one hwf.2.2.1 hsub
   have hwfAll : ∀ σ ∈ τs ++ [τ'], BC.Value.WellFormed D Δ.toBC σ := by
     intro σ hσ
     rcases List.mem_append.mp hσ with hσ | hσ
-    · exact hwf.2.2.2 σ hσ
+    · exact hwf.2.2.2.2 σ hσ
     · simp only [List.mem_singleton] at hσ
       subst σ
       exact hwfτ'
@@ -333,7 +333,7 @@ private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α 
   exact ⟨.cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) ⟨[τ'], rfl⟩ hseq
       (fun _ => hdead),
     (by simp only [Value.toBC, latestFuture_append_one]),
-    ⟨fun _ => hdead, hseq, hwf.2.2.1, hwfAll⟩,
+    ⟨fun _ => hdead, hwf.2.1, hseq, hwf.2.2.2.1, hwfAll⟩,
     ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hallAll⟩⟩
 
 private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.LftSet}
@@ -1853,7 +1853,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hcur0 : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) Α)
                       (latestFuture τ_base τs) τ'_c :=
                     (hcurrent.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)).toSubtype
-                  have hseq := subtypeSequence.append_one hwf.2.2.1 hcur0
+                  have hseq := subtypeSequence.append_one hwf.2.2.2.1 hcur0
                   have hstep : Subtype D Δ Γ Α Λ
                       (.cyclicResBorrow ℓ Α_c β₀ α τ_p τ_base τs)
                       (.cyclicResBorrow ℓ Α_c β₀ β τ'_p τ_base (τs ++ [τ'_c])) :=
@@ -2228,14 +2228,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i ℓ Α_c current τ_f τs
                   by_cases hβlive : BC.LftLiveOpt Γ β
                   · have hseq :=
-                      subtypeSequence.append_one hwf.2.1 hinner.toSubtype
+                      subtypeSequence.append_one hwf.2.2.1 hinner.toSubtype
                     exact ⟨.cyclicMutLoan true ℓ Α_c β τ_f (τs ++ [τ'_inner]),
                       .cyclicMutLoan rfl rfl hα ⟨[τ'_inner], rfl⟩ hseq (by simp),
                       (by simp only [Value.toBC, latestFuture_append_one]),
-                      ⟨by simp, hseq, hwf.2.2.1, by
+                      ⟨by simp, hwf.2.1, hseq, hwf.2.2.2.1, by
                           intro t ht
                           rcases List.mem_append.mp ht with ht | ht
-                          · exact hwf.2.2.2 t ht
+                          · exact hwf.2.2.2.2 t ht
                           · simp only [List.mem_singleton] at ht
                             subst t
                             exact BC.Value.WellFormed.mutLoan_iff.mp hwfτ'⟩,

@@ -65,8 +65,6 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly ∅ false τ)
-    (hinvLe : ∀ {g : Lifetime} {b : Option Lifetime}, BC.LftLive Γ' g →
-      BC.LftLe Γ' (some g) b → BC.LftLe Γ (some g) b)
     (h : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
   refine
@@ -81,8 +79,6 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓΓ'
-      cyclicSetComplete := h.cyclicSetComplete'.ctxLe hΓΓ' hinvLe
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := h.symbolicAgreement
@@ -227,7 +223,6 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         obtain ⟨τ, hlookup, hforget⟩ :=
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
-      (fun hg hle => BC.LftLe.killSet_live_inv hle hg)
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,

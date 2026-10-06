@@ -212,9 +212,9 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hv hv' hα hprefix hseq hdead Αw hret hwf
     subst v
     subst v'
-    exact ⟨fun hvis => hΓΓ'.lftDead (hdead hvis),
-      (hseq.mono hΓΓ').retarget_alpha hret, hwf.2.2.1,
-      subtypeSequence.wellFormed hD hseq hwf.2.2.1⟩
+    exact ⟨fun hvis => hΓΓ'.lftDead (hdead hvis), hwf.2.1,
+      (hseq.mono hΓΓ').retarget_alpha hret, hwf.2.2.2.1,
+      subtypeSequence.wellFormed hD hseq hwf.2.2.2.1⟩
   case cyclicMutBorrow =>
     /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: the
        promise moves contravariantly, the current type covariantly, and the
@@ -530,7 +530,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     have himage := hstatic.toBC
     simp only [Value.toBC, BC.Value.WellFormed] at himage
-    exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.1, himage.1,
+    exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.1, hwf.2.1, himage.1,
       (hs.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget_to hΓΓ' hret),
       hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
   case activatedResLoan =>

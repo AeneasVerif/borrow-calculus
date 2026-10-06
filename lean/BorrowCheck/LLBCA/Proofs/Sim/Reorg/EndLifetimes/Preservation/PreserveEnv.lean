@@ -293,22 +293,6 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     rbToRl := h.rbToRl hwf
     crlToCrb := h.crlToCrb hwf
     crbToCrl := h.crbToCrl hwf
-    -- TODO(proof): transport `Env.CyclicSetJustified` along the root
-    -- end-transform. Anchors map back to the source with the same `Α_c`
-    -- (`cyclicMutLoanOrigin`, `reservedRecordsRel.cyclicResBorrow_origin`) and
-    -- the live justifying shared loans survive (`sharedLoanTarget`), but
-    -- `PlaceEval.retargetEndEnv` only replays the evaluation from the *source*
-    -- loan content and does not pin its end path to the transformed anchor.
-    -- A strengthened retargeting lemma (transformed start value, end path
-    -- related by `pos`/`branches`) is missing. No rule or invariant change.
-    cyclicSetJustified := sorry
-    -- TODO(proof): transport `Env.CyclicSetComplete` back along the root
-    -- end-transform. Needs the converse of `PlaceEval.retargetEndEnv`: a walk
-    -- of the transformed environment from inside a visible shared loan comes
-    -- back to a walk of the source from the matching source loan (the
-    -- end-transform may hide loans and kill borrows), ending at the source
-    -- anchor. No rule or invariant change.
-    cyclicSetComplete := sorry
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
     sbToSl := h.sbToSl hwf hnosb

@@ -1007,98 +1007,6 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                 rw [Env.lookup_update_ne (fun h => hj h.symm)] at hlookTarget
                 exact .base hlookTarget hi
 
-/-- Relocating a justification of a cycle anchor across a fresh mutable borrow:
-    the shared loan and the place evaluation from inside it relocate out, and
-    the endpoint of the relocated evaluation is the anchor's relocated path. -/
-private theorem mutBorrowReloc_cyclicSetJustified_aux
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w anchor : Value} {i : Nat} {Pi : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w)
-    (hreadV : MutRead w Pi v_c)
-    (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
-    (hnotFresh : anchor ≠ .mutLoan true ℓ α α τ_p [])
-    {source π : Path} {g : Lifetime}
-    (hrel : MutBorrowRelocated i Pi source π)
-    (hsrc : EnvRead Ω source anchor)
-    (hnew : EnvRead (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω') π anchor)
-    (hjust : ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
-      BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w source) :
-    ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-      EnvRead (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω') π'
-        (.shrLoan true ℓ' (some g') v') ∧
-      BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-      PlaceEval Γ (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω')
-        (π' ++ [PathElem.loan]) v' P (.deref g) w π := by
-  obtain ⟨π', ℓ', g', v', P, w', hl, hle, hlive, hp⟩ := hjust
-  obtain ⟨π'', hrel', hl'⟩ := mutBorrowReloc_out_simple (β := β) hlook hreadV hwrite
-    ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
-  obtain ⟨ρ', hrelρ, hp'⟩ :=
-    PlaceEval.mutBorrowReloc_out hlook hreadV hwrite (hrel'.append .loan) hp
-  have hinner : EnvRead Ω (π' ++ [PathElem.loan]) v' :=
-    hl.append (Read.shrLoan rfl rfl (.base rfl rfl))
-  have hw : w' = anchor := EnvRead.det (hp.read_endpoint hinner) hsrc
-  subst hw
-  have hinner' : EnvRead (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω')
-      (π'' ++ [PathElem.loan]) v' :=
-    hl'.append (Read.shrLoan rfl rfl (.base rfl rfl))
-  have hρ : ρ' = π :=
-    mutBorrowReloc_old_inj hlook hwrite hrelρ hrel (hp'.read_endpoint hinner') hnew
-      hnotFresh hnotFresh
-  subst hρ
-  exact ⟨π'', ℓ', g', v', P, w', hl', hle, hlive, hp'⟩
-
-/-- Creating a fresh mutable borrow preserves `Env.CyclicSetJustified`. -/
-private theorem mutBorrowReloc_cyclicSetJustified
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value} {i : Nat} {Pi : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w)
-    (hreadV : MutRead w Pi v_c)
-    (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
-    (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified Γ (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω') := by
-  constructor
-  · intro π vis k Α_c γ τ_f τs g hr hg hlive
-    obtain ⟨source, hrel, hsrc⟩ := mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-    exact mutBorrowReloc_cyclicSetJustified_aux hlook hreadV hwrite (by simp) hrel hsrc hr
-      (h.1 hsrc hg hlive)
-  · intro π k Α_c β₀ γ τ_f τ_p' τs g hr hg hlive
-    obtain ⟨source, hrel, hsrc⟩ := mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-    exact mutBorrowReloc_cyclicSetJustified_aux hlook hreadV hwrite (by simp) hrel hsrc hr
-      (h.2 hsrc hg hlive)
-
-/-- Creating a fresh mutable borrow preserves `Env.CyclicSetComplete`: reads
-    and walks of the new environment come back to the source one. -/
-private theorem mutBorrowReloc_cyclicSetComplete
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value} {i : Nat} {Pi : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w)
-    (hreadV : MutRead w Pi v_c)
-    (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
-    (hloanU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
-      EnvRead Ω π v → EnvRead Ω π' v' →
-      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
-    (hborrowU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
-      EnvRead Ω π v → EnvRead Ω π' v' →
-      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
-    (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ (Env.consAnon (.mutBorrow ℓ α (some β) τ_p v_c) Ω') :=
-  h.mapEnvRelUnique (fun source target => MutBorrowRelocated i Pi source target)
-    hloanU hborrowU (fun e hrel => hrel.append e)
-    (fun hr => mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => mutBorrowReloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-
 theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {v_c : Value} {i : Nat} {Pi : PathElems}
@@ -1318,13 +1226,6 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_
-            cyclicSetJustified :=
-              mutBorrowReloc_cyclicSetJustified hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl) hwf.cyclicSetJustified'
-            cyclicSetComplete :=
-              mutBorrowReloc_cyclicSetComplete hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl) hwf.loanUnique hwf.borrowUnique
-                hwf.cyclicSetComplete'
             symbolicAgreement := fun hr hr' => by
               obtain ⟨ρ₀, hrel₀, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl) (by simp) hr

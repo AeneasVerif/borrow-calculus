@@ -512,29 +512,6 @@ theorem Env.activateReserved_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    /- TODO(proof): transport `cyclicSetJustified` across the two activation
-       writes (reserved loan/borrow → activated pair). Justifying
-       `PlaceEval … (.deref g)` walks of cycles may traverse the activated
-       pair, and a walk-rerouting lemma for these writes is missing. No rule or
-       invariant change is needed. -/
-    cyclicSetJustified := sorry
-    /- TODO(sb-change): `cyclicSetComplete` is not preserved. The reserved
-       loan's content was unreachable by live walks: `enterReservedLoan` needs
-       `g ≤ α₀`, with `α₀` dead, and no rule enters a reserved borrow. After
-       activation, `returned` sits behind `MB ℓ β₀` at `π_b`, and any live
-       `g ≤ β₀` enters it. `Env.WellFormed` does not exclude a reserved borrow
-       under a live visible shared loan.
-       COUNTER-EXAMPLE (hand-checked against `Value.WellFormed` and the cyclic
-       clauses): take `g ≤ m`, `g ≤ β₀` live and `α₀` dead. Let
-       `x = SL true ℓ₁ m (RB false ℓ α₀ α p [] β₀ none f)`,
-       `y = RL false ℓ α₀ α p (tuple [CML true ℓ₄ ∅ …]) vis β₀ β f []` and
-       `z = CMB ℓ₄ ∅ none …`. `Ω` is complete: no live walk reaches `ℓ₄`.
-       After activation (`returned = current`), the walk from inside `ℓ₁`
-       at `.deref g` takes `derefMutBorrowDerefCapa` and then `field 0`,
-       reaching `CML ℓ₄ ∅`, whose stored set has no member `≥ g`. Needs an
-       invariant excluding such configurations, or a completeness formulation
-       that tolerates re-exposed content. -/
-    cyclicSetComplete := sorry
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf

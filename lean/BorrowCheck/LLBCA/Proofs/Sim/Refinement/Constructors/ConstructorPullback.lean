@@ -965,7 +965,7 @@ private theorem SharedSubtypeVT.crb_components
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases hv; cases ht
       exact ⟨hge, hc, .transRule
-        ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hs⟩
+        ((hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1) hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan

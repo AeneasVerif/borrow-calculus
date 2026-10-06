@@ -447,18 +447,6 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     borrowUnique := Env.dissolve_borrowUnique hinv.wellFormed
       hborrow hdisj hwrite_b hwrite_l hlinks
     sbToSl := Env.dissolve_sbToSl hinv.wellFormed hcorr hloan hdata hshrLive
-    -- TODO(proof): transport `Env.CyclicSetJustified` across the dissolve
-    -- writes. The justifying walks of the other cycles may jump through the
-    -- dissolved pair (`PlaceEval-CyclicMutableLoan` at `π_l` into the content
-    -- at `π_b`), and after the dissolve that content sits, subtyped, directly
-    -- under `π_l`; a walk-rerouting lemma for the dissolve writes is missing.
-    -- No rule or invariant change.
-    cyclicSetJustified := sorry
-    -- TODO(proof): transport `Env.CyclicSetComplete` across the dissolve writes;
-    -- same missing walk-rerouting lemma as for `cyclicSetJustified` above (a walk
-    -- reaching another anchor may now pass through the dissolved content).
-    -- No rule or invariant change.
-    cyclicSetComplete := sorry
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.dissolve_noHardShrBorrow (Γ' := Γ.killSet Alpha)
@@ -536,8 +524,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_
   · intro mode hm hw
     obtain rfl := hm rfl
-    refine ⟨hw.1, ?_, ?_, hw.2.2.2.1⟩
-    · simpa only [CompatType, hto] using hw.2.1.symm
+    refine ⟨hw.1, ?_, ?_, hw.2.2.2.2.1⟩
+    · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
   · intro Α inside hside hf

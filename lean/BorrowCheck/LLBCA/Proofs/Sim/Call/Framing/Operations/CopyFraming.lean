@@ -117,8 +117,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact Value.Frozen.mono (Γ := Γ₀) (fun _ h => h) (hvars p hp hr)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
     wellFormedAndLive_restore hforward (fun _ h => hback.lftDead h) (fun _ h => h)
-      (tyVars_copyContext hf hcs hty) hvarsΞ
-      (fun hc => hc.ctxLe hforward (fun _ hle => hback.lftLe hle)) hw
+      (tyVars_copyContext hf hcs hty) hvarsΞ hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf hwΞ hc ha hr
       (hwΞ.allLive_of_envRead hr) (hrel.mono hforward)
@@ -134,8 +133,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact Value.Frozen.mono hf (houtVars p hp hr)
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
     wellFormedAndLive_restore hback (fun _ h => hforward.lftDead h) (fun _ h => h)
-      hw.tyVarsWf houtVarsΓ
-      (fun hc => hc.ctxLe hback (fun _ hle => hforward.lftLe hle)) hout
+      hw.tyVarsWf houtVarsΓ hout
   exact ⟨out, copy_mono hback (fun _ ha => ha) hcopied, hto, houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves

@@ -54,7 +54,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       have hbaseOld := hold.cml_constructor_base rfl hw hD hlold trivial
       have hbaseNew := hwhole.cml_constructor_base rfl hw hD hlnew trivial
-      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.1 hlnew.2.1 hbaseOld hlold.1
+      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.2.1 hlnew.2.1 hbaseOld hlold.1
       exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
         (.mutLoanDeadLeft rfl rfl .empty hbase)
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>

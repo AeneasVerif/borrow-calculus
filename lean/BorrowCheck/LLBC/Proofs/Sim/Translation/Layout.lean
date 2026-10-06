@@ -229,7 +229,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
       simp only [Value.WellFormed] at hw
-      obtain ⟨hhidden, hs, hbase, htail⟩ := hw
+      obtain ⟨hhidden, -, hs, hbase, htail⟩ := hw
       have hc := hAnn.symm.trans (sequence_layout_compat hD hbase hs)
       refine ⟨τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
@@ -262,7 +262,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             (.mutBorrow rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
   | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, hfp, hs, hf, hp, hts⟩ := hw
+      obtain ⟨hle, -, hfp, hs, hf, hp, hts⟩ := hw
       have hc := sequence_layout_compat hD hp hs
       have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,

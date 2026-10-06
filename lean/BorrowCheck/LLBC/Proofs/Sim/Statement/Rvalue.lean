@@ -5,6 +5,7 @@ public import BorrowCheck.LLBC.Proofs.Lemmas.StatePreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Values
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Reorganization
 
 @[expose] public section
 
@@ -104,9 +105,11 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hp hr hβ hle hpe hs hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hs hvalid hfresh hw hv =>
       rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
+      have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
+      have hinv := Env.ClosedCycles.enlargeCyclicSets hc hinv
       obtain ⟨π_bl, w_b, hπb, hp_l, hrelb⟩ := hp.toLLBC hEnv
       obtain ⟨τ', hwb⟩ : ∃ τ', w_b = .shrBorrow ℓ τ' := by
         cases hrelb with
@@ -134,9 +137,11 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hp hβ hle hpe hs hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hβ hle hpe hs hvalid hfresh hw hv =>
       rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
+      have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
+      have hinv := Env.ClosedCycles.enlargeCyclicSets hc hinv
       obtain ⟨π_ll, w_l0, hπl, hp_l, hrell⟩ := hp.toLLBC hEnv
       obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
         cases hrell with
@@ -237,9 +242,11 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowBorrow hrv hp hr hβ hle hpe hs hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv hc hp hr hβ hle hpe hs hvalid hfresh hw hv =>
       rename_i p τ₀ τ v_l v_a τ_c π_b π_r π' ℓ ℓ' P vis_l α₀ β α α_l
       subst hrv; subst hv
+      have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
+      have hctx := Env.ClosedCycles.enlargeCyclicSets hc hctx
       obtain ⟨π_bl, w_b, hπb, hp_l, hrelb⟩ := hp.toLLBC hEnv
       obtain ⟨τ', hwb⟩ : ∃ τ', w_b = .shrBorrow ℓ τ' := by
         cases hrelb with
@@ -267,9 +274,11 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         .shrBorrow rfl (.refl rfl) rfl, hfinal⟩
       · simp [BC.Rvalue.subst]
       · simpa only [Capa.toLLBC] using hp_l
-  | shrBorrowLoan hrv hp hβ hle hpe hs hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hβ hle hpe hs hvalid hfresh hw hv =>
       rename_i p v_l v_a τ_c π π' α β ℓ ℓ' P
       subst hrv; subst hv
+      have hEnv := ReorganizationSimulation.enlarge_erase_identity hc hEnv
+      have hctx := Env.ClosedCycles.enlargeCyclicSets hc hctx
       obtain ⟨π_ll, w_l0, hπl, hp_l, hrell⟩ := hp.toLLBC hEnv
       obtain ⟨w_l, hwl, hrelv⟩ : ∃ w_l, w_l0 = .shrLoan ℓ w_l ∧ ToLLBC D Δ v_l w_l := by
         cases hrell with

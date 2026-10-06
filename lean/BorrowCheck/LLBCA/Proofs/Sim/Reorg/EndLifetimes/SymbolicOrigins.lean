@@ -328,6 +328,12 @@ private def Env.ReturnOrigins (Ω Ω' : Env) : Prop :=
 private theorem Env.ReturnOrigins.refl (Ω : Env) : Ω.ReturnOrigins Ω :=
   fun {π v a} hr ha => ⟨π, v, hr, (show a.At v from ha)⟩
 
+private theorem Env.ReturnOrigins.trans {Ω₁ Ω₂ Ω₃ : Env}
+    (h₁ : Ω₁.ReturnOrigins Ω₂) (h₂ : Ω₂.ReturnOrigins Ω₃) : Ω₁.ReturnOrigins Ω₃ := by
+  intro π v a hr ha
+  obtain ⟨ρ, w, hr', ha'⟩ := h₂ hr ha
+  exact h₁ hr' ha'
+
 private theorem EnvWrite.returnOrigins_of_subset {Ω Ω' : Env} {π : Path} {old new : Value}
     (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old)
     (hn : new.returnObservations ⊆ old.returnObservations) : Ω.ReturnOrigins Ω' :=
@@ -408,6 +414,23 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp only [Value.returnObservations]
         exact List.nil_subset _
       · exact hs_c.subtypeSteps.returnObservations (hs_f.subtypeSteps.returnObservations ha)
+  | enlargeCyclicSets he =>
+      refine EnlargeCyclicSets.lift (R := Env.ReturnOrigins) Env.ReturnOrigins.refl
+        (fun h₁ h₂ => Env.ReturnOrigins.trans h₁ h₂) ?_ he
+      intro Ω Ω' hd
+      cases hd with
+      | mutable hb hl _ _ hw₁ hw₂ =>
+          refine hw₂.returnObservation_origin (hw₁.returnOrigins_of_subset hb ?_) ?_
+          · simp only [Value.returnObservations, List.Subset.refl]
+          · intro a ha
+            apply hl.returnObservations
+            simpa only [Value.returnObservations] using ha
+      | reserved hl hb _ _ hw₁ hw₂ =>
+          refine hw₂.returnObservation_origin (hw₁.returnOrigins_of_subset hl ?_) ?_
+          · simp only [Value.returnObservations, List.Subset.refl]
+          · intro a ha
+            apply hb.returnObservations
+            simpa only [Value.returnObservations] using ha
 
 private theorem Env.ReturnOrigins.symbolicOrigin {Ω Ω' : Env}
     (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}

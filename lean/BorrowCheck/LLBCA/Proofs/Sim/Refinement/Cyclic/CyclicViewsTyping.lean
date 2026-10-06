@@ -208,7 +208,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hv ht hb hm hf hc =>
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, hviews⟩ := hrel.invert
-      have hp := (hbase.toShared hD hw.2.2.2.2.1).mono hΓ
+      have hp := (hbase.toShared hD hw.2.2.2.2.2.1).mono hΓ
       rcases List.mem_cons.mp hm with he | hm
       · subst he
         exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
@@ -293,8 +293,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hwMembers : ∀ σ ∈ σ_f :: σs, σ.WellFormed D Δ.toBC := by
         intro σ hm
         rcases List.mem_cons.mp hm with rfl | hm
-        · exact hw.2.2.1
-        · exact hw.2.2.2 σ hm
+        · exact hw.2.2.2.1
+        · exact hw.2.2.2.2 σ hm
       have hseq' : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs := by
         exact hseq.imp (fun _ _ h => BC.SharedSubtype.mono hΓ h)
       exact cyclic_future_observation hD hwMembers

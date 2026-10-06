@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
 @[expose] public section
 
@@ -353,8 +354,9 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       apply hbase.write hw hp.read_at_output
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hbase.read hp.read_at_output
-  | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hfresh hw hv =>
+  | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv =>
       subst hv
+      have hbase : Env.BorrowBound _ _ := hbase.enlargeCyclicSets hc
       have hread := hpe.read_at_output (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
@@ -362,8 +364,9 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       apply hbase.write hw hread
       · exact fun _ h => h
       · simpa only [Value.BorrowBound] using hbase.read hread
-  | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hfresh hw hv =>
+  | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv =>
       subst hv
+      have hbase : Env.BorrowBound _ _ := hbase.enlargeCyclicSets hc
       have hread := hpe.read_at_output
         (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha

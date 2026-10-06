@@ -59,11 +59,18 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .cyclicMutLoan vis _ _ α τ_f τs =>
+  | .cyclicMutLoan vis _ Α_c α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
          already ended. As for an ordinary mutable loan, hiding it from BC is
          only allowed while its current lifetime is dead. -/
       (vis = false → BC.LftDead Γ α) ∧
+      /- Coverage of the stored set: the cycle's content is checked under `Α_c`
+         and is written back at this loan's place when the cycle is dissolved, so
+         every member of `Α_c` must be covered here, exactly as the lifetime of a
+         hidden shared loan would be. -/
+      (∀ γ, some γ ∈ Α_c →
+        (allowDead ∧ BC.LftDead Γ (some γ)) ∨
+        ∃ x ∈ Α, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
@@ -128,8 +135,16 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
-  | .cyclicResBorrow _ _ β₀ β τ_f τ_p τs =>
+  | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
+      /- Coverage of the stored set, as for the cyclic mutable loan; the CRL
+         content is entered by dereferencing this borrow, which requires the
+         capability to be below `β₀`, hence the filter. In particular every live
+         member of `Α_c` is below `β₀`. -/
+      (∀ γ, some γ ∈ Α_c →
+        (allowDead ∧ BC.LftDead Γ (some γ)) ∨
+        ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) Α,
+          BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x) ∧
       BC.Compat D τ_f (latestFuture τ_p τs) ∧
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧

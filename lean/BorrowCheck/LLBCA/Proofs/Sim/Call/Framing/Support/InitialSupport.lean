@@ -147,8 +147,8 @@ theorem initial_write_binding_validity
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings := by
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings := by
   cases hw with
   | @base root target hl hw he =>
       subst Ω'
@@ -156,12 +156,12 @@ theorem initial_write_binding_validity
       | @base root' hl' hr =>
           have heq := Option.some.inj (hl'.symm.trans hl)
           subst root'
-          have hlocal (Ξ : BC.LftCtx) (hv : root.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) :
-              target.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
-            have hleaf := hv.read hr.eraseHidden
-            simp only [Value.eraseHiddenLoanLifetimes] at hleaf
-            have hw' := hw.eraseHidden
-            simp only [Value.eraseHiddenLoanLifetimes] at hw'
+          have hlocal (Ξ : BC.LftCtx) (hv : root.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) :
+              target.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
+            have hleaf := hv.read hr.eraseHidden.eraseCyclicSets
+            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hleaf
+            have hw' := hw.eraseHidden.eraseCyclicSets
+            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hw'
             exact hv.write hw' ⟨hleaf.1, hlive Ξ hleaf.2.1, hleaf.2.2⟩
           obtain ⟨⟨b, old⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change old = root at heq

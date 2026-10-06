@@ -1932,8 +1932,6 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      cyclicSetJustified := ?_
-      cyclicSetComplete := ?_
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -1994,67 +1992,6 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, c', hl'', heq⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite hl'
     exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', hty.hwrap_congr heq, hsub⟩
-  · have hfwd : ∀ {π_a ρ_a : Path} {g : Lifetime}, Env.NestedPath i P π_a ρ_a →
-        (∃ (π' : Path) (ℓ'' : LoanId) (g' : Lifetime) (v' : Value) (Ps : Projs) (w : Value),
-          EnvRead Ω π' (.shrLoan true ℓ'' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' Ps (.deref g) w π_a) →
-        ∃ (π' : Path) (ℓ'' : LoanId) (g' : Lifetime) (v' : Value) (Ps : Projs) (w : Value),
-          EnvRead (Ω.update i out) π' (.shrLoan true ℓ'' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ (Ω.update i out) (π' ++ [PathElem.loan]) v' Ps (.deref g) w ρ_a := by
-      rintro π_a ρ_a g hn ⟨π', ℓ'', g', v', Ps, w, hsl, hle, hlive', hp⟩
-      obtain ⟨ρ', u₁, hc', hr'⟩ := Env.hwrap_corr_fwd hl hcur hwrite hsl
-      obtain ⟨ρ'', v'₁, hsl', hcc⟩ := HwCorr.shrLoan_fwd hc' hr'
-      obtain ⟨w₁, ρ_e, hne, hp'⟩ :=
-        PlaceEval.hwrap_fwd hl hcur hwrite hp (fun h => by cases h) hcc
-      obtain rfl := hne.functional hn
-      exact ⟨ρ'', ℓ'', g', v'₁, Ps, w₁, hsl', hle, hlive', hp'⟩
-    constructor
-    · intro π_l vis ℓ Α_c α τ_f τs g hr hg hlive
-      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-        (fun e => by cases e with | _ => rfl)
-      exact hfwd hn (hwf.cyclicSetJustified'.1 hr₀ hg hlive)
-    · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b g hr hg hlive
-      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-        (fun e => by cases e with | _ => rfl)
-      exact hfwd hn (hwf.cyclicSetJustified'.2 hr₀ hg hlive)
-  · have hfreshB : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-        {α : Option Lifetime} {τ : BC.Value},
-        EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) → ℓ ≠ ℓ' := by
-      intro π ℓ α₀ τ₀ α τ hr hℓ
-      subst hℓ
-      exact hfresh (hr.loanSet_subset (by simp [Value.loanSet, Value.loans]))
-    have hcut : ∀ {w : Value}, EnvRead (Ω.update i out) ⟨i, P⟩ w →
-        w = .shrLoan false ℓ' βw cur :=
-      fun h => EnvRead.det h (.base (Env.lookup_update_self hl) hwrite.readback)
-    have hback : ∀ {ρ_a π_a π' : Path} {ℓ'' : LoanId} {g g' : Lifetime} {v'₁ w₁ : Value}
-        {Ps : Projs}, Env.NestedPath i P π_a ρ_a → ρ_a ≠ ⟨i, P⟩ →
-        EnvRead (Ω.update i out) π' (.shrLoan true ℓ'' (some g') v'₁) →
-        PlaceEval Γ (Ω.update i out) (π' ++ [PathElem.loan]) v'₁ Ps (.deref g) w₁ ρ_a →
-        ∃ σ v' Ps' w, EnvRead Ω σ (.shrLoan true ℓ'' (some g') v') ∧
-          PlaceEval Γ Ω (σ ++ [PathElem.loan]) v' Ps' (.deref g) w π_a := by
-      intro ρ_a π_a π' ℓ'' g g' v'₁ w₁ Ps hn hne hsl hp
-      obtain ⟨σ, v', hsl0, hcc⟩ := Env.hwrap_shrLoan_back hl hcur hwrite hsl (.inl rfl)
-      obtain ⟨w, π_e, hend, hp0⟩ :=
-        PlaceEval.hwrap_back hl hcur hwrite hfreshB hp hcc (EnvRead.hw_child hsl0 rfl)
-      rcases hend with hne' | ⟨-, hρ⟩
-      · obtain rfl := hne'.injective hn
-        exact ⟨σ, v', Ps, w, hsl0, hp0⟩
-      · exact (hne hρ).elim
-    constructor
-    · intro π_l vis ℓ Α_c α τ_f τs π' ℓ'' g g' v'₁ Ps w₁ hr hsl hlive hle hp
-      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-        (fun e => by cases e with | _ => rfl)
-      obtain ⟨σ, v', Ps', w, hsl0, hp0⟩ :=
-        hback hn (fun h => by subst h; cases hcut hr) hsl hp
-      exact hwf.cyclicSetComplete'.1 hr₀ hsl0 hlive hle hp0
-    · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b π' ℓ'' g g' v'₁ Ps w₁ hr hsl hlive hle hp
-      obtain ⟨π, hn, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
-        (fun e => by cases e with | _ => rfl)
-      obtain ⟨σ, v', Ps', w, hsl0, hp0⟩ :=
-        hback hn (fun h => by subst h; cases hcut hr) hsl hp
-      exact hwf.cyclicSetComplete'.2 hr₀ hsl0 hlive hle hp0
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
         w.loanId = some ℓ →

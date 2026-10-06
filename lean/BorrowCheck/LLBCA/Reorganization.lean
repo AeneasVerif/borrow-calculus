@@ -782,6 +782,11 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       β' = (if LftDead Γ β then none else β) →
       EnvWrite Ω π (.activatedResLoan α' τ_p τ_c β' τ_f v_l) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
+  /-- ReorgEnd-EnlargeCyclicSets: enlarge the sets stored in cyclic values while
+      ending lifetimes. -/
+  | enlargeCyclicSets :
+      EnlargeCyclicSets Γ Ω Ω' →
+      DirectReorgEnd D Δ Γ Ω Ω'
 
 /-- Runtime lifetime cleanup in the supplied target context `Γ`.
 
@@ -836,6 +841,11 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-EnlargeCyclicSets -/
+  | enlargeCyclicSets :
+      EnlargeCyclicSets Γ Ω Ω' →
+      Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.EndableLifetimeCtx Γ Alpha →
@@ -942,6 +952,7 @@ attribute [docRule "CyclicReservedBorrow-Keep"] DirectReorgEnd.cyclicResBorrowKe
 attribute [docRule "ActivatedReservedBorrow"] DirectReorgEnd.activatedResBorrow
 attribute [docRule "ReservedLoan-Keep"] DirectReorgEnd.resLoanKeep
 attribute [docRule "ActivatedReservedLoan"] DirectReorgEnd.activatedResLoan
+attribute [docRule "EnlargeCyclicSets"] DirectReorgEnd.enlargeCyclicSets
 
 attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
@@ -949,6 +960,7 @@ attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 attribute [docRule "FreshSymbolic"] DirectReorg.freshSymbolic
 attribute [docRule "AddIfThenElse-True"] DirectReorg.addIfThenElseTrue

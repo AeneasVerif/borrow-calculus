@@ -8,14 +8,17 @@
 # defeats the check it is meant to pass.
 #
 # --- Reflexive-transitive closures -------------------------------------------
-# `Reorg` (BC and LLBCa) and `ReorgEnd` (LLBCa) are mechanized as
-# `Relation.ReflTransGen` of the corresponding `DirectReorg*` inductive, so the
+# `Reorg` (BC and LLBCa), `ReorgEnd` and `EnlargeCyclicSets` (LLBCa) are
+# mechanized as `Relation.ReflTransGen` of the corresponding `DirectReorg*` /
+# `DirectEnlargeCyclicSets` inductive, so the
 # reflexivity and transitivity rules have no constructor to generate from. The
 # reference records the split (doc/BC/11-reorganization.typ, doc/Proofs/llbca.typ).
 Reorg-Refl
 Reorg-Trans
 ReorgEnd-Refl
 ReorgEnd-Trans
+EnlargeCyclicSets-Refl
+EnlargeCyclicSets-Trans
 #
 # --- Historical reserved-value exclusions -----------------------------------
 # These entries predate the current reserved-value representation: the earlier

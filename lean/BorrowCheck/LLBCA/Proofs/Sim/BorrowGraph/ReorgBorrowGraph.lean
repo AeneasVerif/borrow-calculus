@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.EnlargeRead
 
 @[expose] public section
 
@@ -68,6 +69,55 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true => exact hbound hcurrent.2
   intro id n hcycle
   exact hout.acyclic_of_origin hacyc hcycle
+
+/-- A mutable `Reorg-EnlargeCyclicSet` step keeps the graph bound: it only
+    changes the stored sets. -/
+theorem Env.BorrowBound.enlargeMut {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
+    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    (hb : Ω.BorrowBound R)
+    (hbr : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
+    (hw₁ : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁)
+    (hw₂ : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω') :
+    Ω'.BorrowBound R := by
+  have henv₁ : Env.BorrowBound R Ω₁ := by
+    apply hb.write hw₁ hbr
+    · intro a hz
+      simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+    · simpa only [Value.BorrowBound] using hb.read hbr
+  intro i v hlook
+  exact henv₁.write hw₂ (hw₁.enlargeMut_loan_read hbr hl) (fun _ h => h) trivial hlook
+
+/-- The reserved counterpart of `Env.BorrowBound.enlargeMut`. -/
+theorem Env.BorrowBound.enlargeRes {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
+    {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b τ_p : BC.Value}
+    {τ_s τ'_s : List BC.Value} {v_c : Value}
+    (hb : Ω.BorrowBound R)
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
+    (hbr : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ'_s))
+    (hw₁ : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
+    (hw₂ : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b τ_p τ'_s) Ω') :
+    Ω'.BorrowBound R := by
+  have henv₁ : Env.BorrowBound R Ω₁ := by
+    apply hb.write hw₁ hl
+    · intro a hz
+      simpa only [Value.ZeroBound, Value.zeroLoans] using hz
+    · simpa only [Value.BorrowBound] using hb.read hl
+  intro i v hlook
+  exact henv₁.write hw₂ (hw₁.enlargeRes_borrow_read hl hbr)
+    (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial hlook
+
+/-- Enlarging cyclic sets keeps the graph bound: it only changes the stored sets. -/
+theorem Env.BorrowBound.enlargeCyclicSets {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {R : LoanId → LoanId → Prop} (h : EnlargeCyclicSets Γ Ω Ω') (hb : Ω.BorrowBound R) :
+    Ω'.BorrowBound R := by
+  refine EnlargeCyclicSets.preserve (P := fun Ω => Ω.BorrowBound R) ?_ h hb
+  intro Ω Ω' hd hb
+  cases hd with
+  | mutable hbr hl _ _ hw₁ hw₂ => exact hb.enlargeMut hbr hl hw₁ hw₂
+  | reserved hl hbr _ _ hw₁ hw₂ => exact hb.enlargeRes hl hbr hw₁ hw₂
 
 /-- Lifetime cleanup contracts zero-distance edges through the returned borrow.
     A transitive relation therefore bounds every intermediate runtime state. -/
@@ -152,6 +202,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · split
         · exact hb_f (hb_p (hb_c hloanBound.2))
         · exact hb_f (hb_p (hb_c hloanBound.2))
+  | enlargeCyclicSets he => exact hb.enlargeCyclicSets he
   | @deadMutBorrow π α τ_p τ_c inner hr hw =>
       cases inner with
       | none =>
@@ -560,6 +611,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hb.substLifetimes _
   | endLifetimes hgroup hendable hΓ hsteps hno hclosed hmetadata =>
       exact hmetadata.borrowBound (hsteps.borrowBound @hb @htrans)
+  | enlargeCyclicSets he _ => exact hb.enlargeCyclicSets he
 
 /-- The graph bound follows the actual runtime reorganization chain, including
     intermediate states that are not simulation-invariant endpoints. -/

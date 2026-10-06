@@ -123,18 +123,18 @@ theorem cyclicResBorrow_refine_local
         (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).toBC) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
-  have hnewW := ((hcf.subtype (Ξ := Γ) (Α := ∅) hD hw.2.2.2.2.1).wellFormed_iff hD).mpr hw.2.2.2.2.1
-  have hseq := hw.2.2.1.strengthen_base (hcf.subtype hD hw.2.2.2.2.1)
+  have hnewW := ((hcf.subtype (Ξ := Γ) (Α := ∅) hD hw.2.2.2.2.2.1).wellFormed_iff hD).mpr hw.2.2.2.2.2.1
+  have hseq := hw.2.2.2.1.strengthen_base (hcf.subtype hD hw.2.2.2.2.2.1)
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
-    | nil => exact hcf.subtype hD hw.2.2.2.2.1
+    | nil => exact hcf.subtype hD hw.2.2.2.2.2.1
     | cons head tail => exact .refl rfl
-  have hlastW := ((hw.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormed_iff hD).mp
-    hw.2.2.2.2.1
+  have hlastW := ((hw.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormed_iff hD).mp
+    hw.2.2.2.2.2.1
   have hcomp := (hback Γ ∅).toCompat hD (((hback Γ ∅).wellFormed_iff hD).mpr hlastW)
-  obtain ⟨hl, hf⟩ := hcf.initial_support hD hw.2.2.2.2.1
-  refine ⟨⟨hw.1, hw.2.1.trans hcomp.symm, hseq, hw.2.2.2.1, hnewW, hw.2.2.2.2.2⟩, ?_, hf, hl⟩
+  obtain ⟨hl, hf⟩ := hcf.initial_support hD hw.2.2.2.2.2.1
+  refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hseq, hw.2.2.2.2.1, hnewW, hw.2.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
   simp only [Value.toBC]
   exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
@@ -164,17 +164,17 @@ theorem cyclicResBorrow_rebase_local
       (∀ Α', BC.Subtype D Δ.toBC Γ Α'
         (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).toBC) := by
-  have hnewW := (hs.wellFormed_iff hD).mpr hw.2.2.2.2.1
-  have hseq := hw.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
+  have hnewW := (hs.wellFormed_iff hD).mpr hw.2.2.2.2.2.1
+  have hseq := hw.2.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
   have hback : BC.Subtype D Δ.toBC Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
     | nil => exact hs
     | cons head tail => exact .refl rfl
-  have hlastW := ((hw.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormed_iff hD).mp
-    hw.2.2.2.2.1
+  have hlastW := ((hw.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormed_iff hD).mp
+    hw.2.2.2.2.2.1
   have hcomp := hback.toCompat hD ((hback.wellFormed_iff hD).mpr hlastW)
-  refine ⟨⟨hw.1, hw.2.1.trans hcomp.symm, hseq, hw.2.2.2.1, hnewW, hw.2.2.2.2.2⟩, ?_⟩
+  refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hseq, hw.2.2.2.2.1, hnewW, hw.2.2.2.2.2.2⟩, ?_⟩
   intro Α'
   simp only [Value.toBC]
   exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback.mono_alpha (Finset.empty_subset _))
@@ -453,7 +453,7 @@ theorem Write.refine_cyclicBase_forgettable
     (hf : Forgettable D Δ Γ Α inside source) :
     Forgettable D Δ Γ Α inside target := by
   exact hwrite.rebase_cyclicBase_forgettable hD hread
-    (hcf.subtype hD (hsource.read_at hread).2.2.2.2.1) hsource htarget hf
+    (hcf.subtype hD (hsource.read_at hread).2.2.2.2.2.1) hsource htarget hf
 
 theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -638,11 +638,11 @@ theorem Write.refine_cyclicBase_wellFormed
     target.WellFormed D Δ Γ Α allow := by
   have hlocal := hsource.read_at hread
   apply hwrite.rebase_cyclicBase_wellFormed hD hread
-    (hcf.subtype hD hlocal.2.2.2.2.1) ?_ hsource
+    (hcf.subtype hD hlocal.2.2.2.2.2.1) ?_ hsource
   intro hvar
   obtain ⟨Q, S, name, payload, hprefix, htail, hpath⟩ := hread.var_ancestor hvar
   obtain ⟨τ, hτ, hchild, htyped, hpayload, hτwf, hforget⟩ := hsource.read_at hprefix
-  exact (hcf.initial_support hD hlocal.2.2.2.2.1).2 Γ
+  exact (hcf.initial_support hD hlocal.2.2.2.2.2.1).2 Γ
     (hpayload.read htail).2.2.2.1
 
 theorem Write.toBC_eq_of_same

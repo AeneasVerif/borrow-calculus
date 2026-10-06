@@ -91,7 +91,7 @@ theorem Env.WellFormed.cml_payload_view
     (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
   exact BC.SharedSubtype.trans hD hcw.toBC
     (BC.Subtype.toShared hD ht hcw.toBC)
-    ((hlw.2.1.mem_subtype hm).toShared hD hlw.2.2.1)
+    ((hlw.2.2.1.mem_subtype hm).toShared hD hlw.2.2.2.1)
 
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

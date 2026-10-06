@@ -59,8 +59,8 @@ rewritten (reborrows, lifetime ending), only their visible lifetimes matter for
 theorem binding_validity_outer_frozen {Ω Ω' : Env}
     (hf : Ω.frames = Ω'.frames)
     (hr : List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
     {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω) :
     Env.OuterFramesFrozen Γ₀ Ω' := by
   have houter := (related_outFrames hf hr).2
@@ -69,8 +69,8 @@ theorem binding_validity_outer_frozen {Ω Ω' : Env}
 theorem binding_validity_caller_frozen {Ω Ω' : Env}
     (hf : Ω.frames = Ω'.frames)
     (hr : List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings)
     {Γ₀ : BC.LftCtx} (h : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
     Env.OuterFramesFrozen Γ₀ Ω'.outFrames := by
   obtain ⟨hf', hr'⟩ := related_outFrames hf hr
@@ -85,8 +85,8 @@ structure FrameTransport (Ω Ω' : Env) : Prop where
   frames : Ω.frames = Ω'.frames
   bindings : List.Forall₂ (fun p q : Binder × Value =>
     p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
     Ω.bindings Ω'.bindings
 
 theorem FrameTransport.refl (Ω : Env) : FrameTransport Ω Ω := by
@@ -94,8 +94,8 @@ theorem FrameTransport.refl (Ω : Env) : FrameTransport Ω Ω := by
   have h : ∀ bs : List (Binder × Value),
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) bs bs := by
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) bs bs := by
     intro bs
     induction bs with
     | nil => exact .nil

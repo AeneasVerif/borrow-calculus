@@ -12,8 +12,8 @@ private theorem binding_images_of_transport
     {xs ys : List (Binder × Value)}
     (h : List.Forall₂ (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) xs ys) :
+        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys) :
     ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC) xs[i]? ys[i]? := by
   induction h with
@@ -40,14 +40,14 @@ theorem FrameTransport.outerFramesFrozen {Ω Ω' : Env} (h : FrameTransport Ω �
 
 private theorem merge_binding_support {xs ys : List (Binder × Value)}
     (hv : List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) xs ys)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys)
     (hi : ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC) xs[i]? ys[i]?) :
     List.Forall₂ (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) xs ys := by
+        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys := by
   induction hv with
   | nil => exact .nil
   | cons hp ht ih =>
@@ -69,8 +69,8 @@ theorem FrameTransport.dropDeadHidden (Ω : Env) :
   have h : ∀ bs : List (Binder × Value),
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ →
-        q.2.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
         bs (bs.map (fun p => (p.1, p.2.dropDeadHidden))) := by
     intro bs
     induction bs with
@@ -91,7 +91,11 @@ theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
   refine ⟨h.1, h.2.imp ?_⟩
   intro p q hpq
   refine ⟨hpq.1, ?_, fun Ξ hv => hpq.2 ▸ hv⟩
-  rw [← Value.toBC_eraseHidden q.2, ← hpq.2, Value.toBC_eraseHidden]
+  have h := congrArg Value.toBC hpq.2
+  simp only [Value.toBC_eraseCyclicSets, Value.toBC_eraseHidden] at h
+  first
+  | exact h
+  | exact h.symm
 
 theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}

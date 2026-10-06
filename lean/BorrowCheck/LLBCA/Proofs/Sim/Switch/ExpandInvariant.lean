@@ -5,7 +5,7 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Proofs.EraseHidden
+public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
@@ -1550,8 +1550,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     fun h => hwf.tyVarsWf.symbols h
   have hrd := fun {π : Path} {v : Value} (h : EnvRead Ω π v) =>
     Env.wellFormed_read_at hwf.bindingsWf h
-  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩
+  refine ⟨hD, hwf.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -1628,7 +1627,7 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     have hwb := hrd hrb
     simp only [Value.WellFormed] at hwl hwb
     refine ⟨Env.trPath s Ω π_b, β_b, τ_f_b.expand s c, τ_p.expand s c,
-      τ_s_b.map (BC.Value.expand s c), ?_, ?_, hf.expand hD s c hwb.2.2.2.1⟩
+      τ_s_b.map (BC.Value.expand s c), ?_, ?_, hf.expand hD s c hwb.2.2.2.2.1⟩
     · simpa only [Value.expand] using hrb.expand (s := s) (c := c)
     · exact HasType.expand hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
@@ -1641,53 +1640,10 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     simp only [Value.WellFormed] at hwl hwb
     refine ⟨Env.trPath s Ω π_l, vis, β_l, τ_f_l.expand s c,
       τ_s_l.map (BC.Value.expand s c), v_c.expand s c, ?_, ?_,
-      hf.expand hD s c hwb.2.2.2.1⟩
+      hf.expand hD s c hwb.2.2.2.2.1⟩
     · simpa only [Value.expand] using hrl.expand (s := s) (c := c)
     · exact HasType.expand hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
-  · have hjust : ∀ {π₀ : Path} {g : Lifetime},
-        (∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-          EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w π₀) →
-        ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-          EnvRead (Ω.expand s c) π' (.shrLoan true ℓ' (some g') v') ∧
-          BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-          PlaceEval Γ (Ω.expand s c) (π' ++ [PathElem.loan]) v' P (.deref g) w
-            (Env.trPath s Ω π₀) := by
-      intro π₀ g ⟨π', ℓ', g', v', P, w, hl, hle, hlive, hp⟩
-      have hstart : EnvRead Ω (π' ++ [PathElem.loan]) v' := hl.step rfl
-      have hp' := hp.expand (s := s) (c := c) hstart
-      rw [Env.trPath_step hl (fun _ _ _ he => by cases he) rfl] at hp'
-      exact ⟨Env.trPath s Ω π', ℓ', g', v'.expand s c, P, w.expand s c,
-        by simpa only [Value.expand] using hl.expand (s := s) (c := c), hle, hlive, hp'⟩
-    constructor
-    · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-      obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
-      obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
-      exact hjust (hwf.cyclicSetJustified.1 hry hg hlive)
-    · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-      obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
-      obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl⟩ :=
-        Value.expand_eq_cyclicResBorrow hx.symm hy
-      exact hjust (hwf.cyclicSetJustified.2 hry hg hlive)
-  · constructor
-    · intro π_l vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
-      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hl
-      obtain ⟨v₀, rfl, rfl⟩ := Value.expand_eq_shrLoan hz.symm hzg
-      obtain ⟨w₀, q, hp₀, hw, hwg⟩ := hp.of_expand (π := ρ ++ [PathElem.loan]) rfl
-      have hend := EnvRead.det (hp.read_endpoint hl.shrLoan_content) hr
-      rw [hw] at hend
-      obtain ⟨τ_f₀, τs₀, rfl, -, -⟩ := Value.expand_eq_cyclicMutLoan hend hwg
-      exact hwf.cyclicSetComplete.1 (hp₀.read_endpoint hrz.shrLoan_content) hrz hlive hle hp₀
-    · intro π_b ℓ Α_c β₀ β τ_f τ_p τs π' ℓ' g g' v' P w hr hl hlive hle hp
-      obtain ⟨ρ, z, hrz, hz, hzg, -⟩ := EnvRead.of_expand hl
-      obtain ⟨v₀, rfl, rfl⟩ := Value.expand_eq_shrLoan hz.symm hzg
-      obtain ⟨w₀, q, hp₀, hw, hwg⟩ := hp.of_expand (π := ρ ++ [PathElem.loan]) rfl
-      have hend := EnvRead.det (hp.read_endpoint hl.shrLoan_content) hr
-      rw [hw] at hend
-      obtain ⟨τ_f₀, τ_p₀, τs₀, rfl, -, -, -⟩ := Value.expand_eq_cyclicResBorrow hend hwg
-      exact hwf.cyclicSetComplete.2 (hp₀.read_endpoint hrz.shrLoan_content) hrz hlive hle hp₀
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', rfl, hy', rfl⟩ := EnvRead.of_expand hr'
@@ -1914,7 +1870,7 @@ theorem Env.SimInvariant.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     have hq' := hinv.core.outerFrozen q hq
     unfold Value.FrozenLifetimes at hq' ⊢
-    rw [Value.eraseHidden_expand]
+    rw [Value.eraseHidden_expand, Value.eraseCyclicSets_expand]
     exact Value.AllValidLifetimes.expand s c _ hq'
   · have h := hinv.closedCycles
     rw [Env.consAnonList_nil] at h ⊢

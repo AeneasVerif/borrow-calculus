@@ -143,7 +143,7 @@ theorem Value.WellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.CyclicBaseShape.of_reads
   intro P vis ℓ A α τ ts hr
   obtain ⟨Α', hw⟩ := h.read hr
-  exact hw.2.1.latestFuture_shape
+  exact hw.2.2.1.latestFuture_shape
 
 theorem Value.WeakWellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (h : v.WeakWellFormed D Δ) : v.CyclicBaseShape := by

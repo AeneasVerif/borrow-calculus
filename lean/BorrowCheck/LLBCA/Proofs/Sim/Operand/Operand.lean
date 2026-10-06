@@ -428,41 +428,6 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv shiftPath shiftPath_append
-      (fun hr => consAnon_envRead_succ.mpr hr)
-      (fun hr => consAnon_envRead_succ.mpr hr)
-      (fun hr => consAnon_envRead_succ.mpr hr)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
-      (fun ρ π => shiftPath ρ = π) hwf.loanUnique hwf.borrowUnique
-      (fun e h => by subst h; exact shiftPath_append _ e)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
-      (fun hr => by
-        rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, rfl, hs⟩
-        · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
-        · exact ⟨ρ, rfl, hs⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1464,31 +1429,6 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     rbToRl := pairs.rbToRl
     crlToCrb := pairs.crlToCrb
     crbToCrl := pairs.crbToCrl
-    cyclicSetJustified := hwf.cyclicSetJustified'.mapEnv shift append up up up
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-    cyclicSetComplete := hwf.cyclicSetComplete'.mapEnvRelUnique
-      (fun ρ π => shift ρ = π) hwf.loanUnique hwf.borrowUnique
-      (fun e h => by subst h; exact append _ e)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
-      (fun hr => by
-        obtain ⟨ρ, he, hs⟩ := back (by simp) hr
-        exact ⟨ρ, he.symm, hs⟩)
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

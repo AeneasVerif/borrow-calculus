@@ -13,6 +13,7 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
+public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 
 @[expose] public section
 
@@ -2185,6 +2186,25 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
     exact BC.LftDead.mem (fun hlive =>
       hnot (BC.LftCtx.mem_frozen_of_substLifetimesTight hfixes hlive))
 
+/-- A lifetime substitution transports the coverage conjunct of the cyclic clauses,
+    as it does the hidden shared loan's justification. -/
+private theorem CyclicCover.substLifetimes (σ : Lifetime → Lifetime) {Γ : BC.LftCtx}
+    [hc : LftSubstCompat σ Γ] {Α Α_c : BC.LftSet} {allowDead : Bool}
+    (h : CyclicCover Γ Α Α_c allowDead) :
+    CyclicCover (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ))
+      (Α_c.image (Option.map σ)) allowDead := by
+  intro g' hg'
+  obtain ⟨γ, hγ, heq⟩ := Finset.mem_image.mp hg'
+  cases γ with
+  | none => cases heq
+  | some g =>
+      rw [← heq]
+      rcases h g hγ with ⟨had, hdead⟩ | ⟨x, hx, hle, hnd⟩
+      · exact Or.inl ⟨had, BC.LftDead.substLifetimesTight σ hdead⟩
+      · exact Or.inr ⟨x.map σ, Finset.mem_image_of_mem (Option.map σ) hx,
+          BC.LftLe.substLifetimesTight σ hle,
+          fun hd => hnd (BC.LftDead.substLifetimesTight_inv hc hd)⟩
+
 private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx}
@@ -2282,16 +2302,18 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2 t hmem)
         | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-            refine ⟨BC.LftLe.substLifetimesTight σ h.1, ?_, ?_,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.1,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.1, ?_⟩
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              (CyclicCover.substLifetimes σ h.2.1).retarget
+                (BC.LftSet.filterLe_image_subst_retarget σ), ?_, ?_,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.1,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.1, ?_⟩
             · simpa only [latestFuture_substLifetimes] using
-                BC.Compat.substLifetimes σ h.2.1
-            · exact (subtypeSequence.substLifetimes σ h.2.2.1).retarget_alpha
+                BC.Compat.substLifetimes σ h.2.2.1
+            · exact (subtypeSequence.substLifetimes σ h.2.2.2.1).retarget_alpha
                 (BC.LftSet.filterLe_image_subst_retarget σ)
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
-              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2 t hmem)
+              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2 t hmem)
         | lit =>
             simp only [Value.substLifetimes, Value.WellFormed]
         | var name inner =>
@@ -2385,11 +2407,12 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨fun hhidden =>
                 BC.LftDead.substLifetimesTight σ (h.1 hhidden),
-              subtypeSequence.substLifetimes σ h.2.1,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.1, ?_⟩
+              CyclicCover.substLifetimes σ h.2.1,
+              subtypeSequence.substLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.1, ?_⟩
             intro υ hυ
             obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
-            exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2 w hw)
+            exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2 w hw)
         | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             have hty := HasType.substLifetimes σ h.2.2.1
@@ -3871,6 +3894,103 @@ theorem Value.eraseHidden_substLifetimes (σ : Lifetime → Lifetime) (v : Value
               ih w (by simp at hsize; omega)]
   exact key _ v (Nat.lt_succ_self _)
 
+/-- Lifetime substitution commutes with erasing stored cyclic sets. -/
+theorem Value.eraseCyclicSets_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
+    (v.substLifetimes σ).eraseCyclicSets =
+      v.eraseCyclicSets.substLifetimes σ := by
+  have key : ∀ n (v : Value), sizeOf v < n →
+      (v.substLifetimes σ).eraseCyclicSets =
+        v.eraseCyclicSets.substLifetimes σ := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hsize
+        omega
+    | succ n ih =>
+        intro v hsize
+        have hlist : ∀ vs : List Value, sizeOf vs < n →
+            Values.eraseCyclicSets (vs.map (Value.substLifetimes σ)) =
+              (Values.eraseCyclicSets vs).map (Value.substLifetimes σ) := by
+          intro vs hvs
+          simp only [Values.eraseCyclicSets_eq_map, List.map_map]
+          refine List.map_congr_left fun w hw => ?_
+          have hw' : sizeOf w < sizeOf vs := List.sizeOf_lt_of_mem hw
+          exact ih w (by omega)
+        cases v with
+        | lit q l =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets]
+        | var a w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | tuple vs =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              hlist vs (by simp at hsize; omega)]
+        | mutLoan =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets]
+        | mutBorrow ℓ α₀ α τ_p w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | deadMutBorrow α τ_p τ_c inner =>
+            cases inner with
+            | none => simp only [Value.substLifetimes, Value.eraseCyclicSets]
+            | some w =>
+                simp only [Value.substLifetimes, Value.eraseCyclicSets,
+                  ih w (by simp at hsize; omega)]
+        | cyclicMutLoan =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets, Finset.image_empty]
+        | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega), Finset.image_empty]
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | fakeMutLoan α w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | shrLoan vis ℓ α w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | shrBorrow =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets]
+        | deadShrBorrow α τ inner =>
+            cases inner with
+            | none => simp only [Value.substLifetimes, Value.eraseCyclicSets]
+            | some w =>
+                simp only [Value.substLifetimes, Value.eraseCyclicSets,
+                  ih w (by simp at hsize; omega)]
+        | resBorrow =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets]
+        | activatedResBorrow α τ_p β τ_f w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | cyclicResBorrow =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets, Finset.image_empty]
+        | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | activatedResLoan α τ_p τ_c β τ_f w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega), Finset.image_empty]
+        | box w =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+        | adt T k cons αs τs vs =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              hlist vs (by simp at hsize; omega)]
+        | bot inner τ =>
+            cases inner with
+            | none => simp only [Value.substLifetimes, Value.eraseCyclicSets]
+            | some w =>
+                simp only [Value.substLifetimes, Value.eraseCyclicSets,
+                  ih w (by simp at hsize; omega)]
+        | ifThenElse s b w τ =>
+            simp only [Value.substLifetimes, Value.eraseCyclicSets,
+              ih w (by simp at hsize; omega)]
+  exact key _ v (Nat.lt_succ_self _)
+
 /-- The LLBCα counterpart of `BC.Value.AllValidLifetimes.substLive`. -/
 private theorem Value.AllValidLifetimes.substLive
     {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx} {v : Value}
@@ -4964,95 +5084,6 @@ private theorem PlaceEval.substLifetimes_inv
       obtain ⟨w, hw⟩ := ih hk hw₀ hr'
       exact ⟨w, .fieldAdt rfl hget rfl hw⟩
 
-private theorem Env.CyclicSetJustified.substLifetimes
-    (σ : Lifetime → Lifetime) {Γ : BC.LftCtx} [hcompat : LftSubstCompat σ Γ]
-    {Ω : Env} (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified (BC.LftCtx.substLifetimesTight σ Γ)
-      (Ω.substLifetimes σ) := by
-  have hmem : ∀ {Α : BC.LftSet} {g : Lifetime}, some g ∈ Α.image (Option.map σ) →
-      ∃ g₀, some g₀ ∈ Α ∧ σ g₀ = g := by
-    intro Α g hg
-    obtain ⟨a, ha, hag⟩ := Finset.mem_image.mp hg
-    cases a with
-    | none => cases hag
-    | some g₀ =>
-        injection hag with hag
-        exact ⟨g₀, ha, hag⟩
-  constructor
-  · intro π_l vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨l₀, hl₀, hl⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨Α₀, α', τ_f', τs', rfl, hA, -, -, -⟩ :=
-      Value.substLifetimes_eq_cyclicMutLoan hl
-    subst hA
-    obtain ⟨g₀, hg₀, rfl⟩ := hmem hg
-    obtain ⟨π', ℓ', g', v', P, w, hsl, hle, hlive', hp⟩ :=
-      h.1 hl₀ hg₀ (BC.LftLive.substLifetimesTight_inv hlive)
-    refine ⟨π', ℓ', σ g', v'.substLifetimes σ, P, w.substLifetimes σ, ?_,
-      BC.LftLe.substLifetimesTight σ hle,
-      BC.LftLive.substLifetimesTight hcompat hlive', PlaceEval.substLifetimes σ hp⟩
-    simpa only [Value.substLifetimes, Option.map_some] using EnvRead.substLifetimes σ hsl
-  · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b g hr hg hlive
-    obtain ⟨b₀, hb₀, hb⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨Α₀, β₀', β', τ_f', τ_p', τs', rfl, hA, -⟩ :=
-      Value.substLifetimes_eq_cyclicResBorrow hb
-    subst hA
-    obtain ⟨g₀, hg₀, rfl⟩ := hmem hg
-    obtain ⟨π', ℓ', g', v', P, w, hsl, hle, hlive', hp⟩ :=
-      h.2 hb₀ hg₀ (BC.LftLive.substLifetimesTight_inv hlive)
-    refine ⟨π', ℓ', σ g', v'.substLifetimes σ, P, w.substLifetimes σ, ?_,
-      BC.LftLe.substLifetimesTight σ hle,
-      BC.LftLive.substLifetimesTight hcompat hlive', PlaceEval.substLifetimes σ hp⟩
-    simpa only [Value.substLifetimes, Option.map_some] using EnvRead.substLifetimes σ hsl
-
-private theorem Env.CyclicSetComplete.substLifetimes
-    (σ : Lifetime → Lifetime) {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    [hcompat : LftSubstCompat σ Γ] {Ω : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
-    Env.CyclicSetComplete (BC.LftCtx.substLifetimesTight σ Γ)
-      (Ω.substLifetimes σ) := by
-  have hsrc : ∀ {π' : Path} {ℓ' : LoanId} {g g' : Lifetime} {v' : Value},
-      EnvRead (Ω.substLifetimes σ) π' (.shrLoan true ℓ' (some g') v') →
-      BC.LftLive (BC.LftCtx.substLifetimesTight σ Γ) g →
-      BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ) (some g) (some g') →
-      ∃ g₀ g'₀ v'₀, σ g₀ = g ∧ v'₀.substLifetimes σ = v' ∧
-        EnvRead Ω π' (.shrLoan true ℓ' (some g'₀) v'₀) ∧
-        BC.LftLive Γ g₀ ∧ BC.LftLe Γ (some g₀) (some g'₀) ∧
-        EnvRead Ω (π' ++ [PathElem.loan]) v'₀ := by
-    intro π' ℓ' g g' v' hsl hlive hle
-    obtain ⟨s₀, hs₀, hs⟩ := EnvRead.substLifetimes_inv σ hsl
-    obtain ⟨α'', v'₀, rfl, hα, hv'⟩ := Value.substLifetimes_eq_shrLoan hs
-    obtain ⟨⟨g₀, hg₀, rfl⟩, -⟩ := (BC.LftCtx.mem_substSet _ _ _).mp hlive
-    cases α'' with
-    | none => cases hα
-    | some g'₀ =>
-        injection hα with hα
-        subst hα
-        have hr' := PlaceEval.read_endpoint (Γ := Γ) (P := []) (k := .immut)
-          (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl)) hs₀
-        exact ⟨g₀, g'₀, v'₀, rfl, hv', hs₀, hg₀,
-          BC.LftLe.substLifetimesTight_inv hle, hr'⟩
-  constructor
-  · intro π_l vis ℓ Α_c α τ_f τs π' ℓ' g g' v' P w hr hsl hlive hle hp
-    obtain ⟨l₀, hl₀, hl⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨Α₀, α', τ_f', τs', rfl, hA, -, -, -⟩ :=
-      Value.substLifetimes_eq_cyclicMutLoan hl
-    subst hA
-    obtain ⟨g₀, g'₀, v'₀, rfl, hv', hs₀, hlive₀, hle₀, hr'⟩ := hsrc hsl hlive hle
-    obtain ⟨w₀, hp₀⟩ := PlaceEval.substLifetimes_inv σ hwf hp rfl hv' hr'
-    obtain ⟨g'', hg'', hle''⟩ := hwf.cyclicSetComplete.1 hl₀ hs₀ hlive₀ hle₀ hp₀
-    exact ⟨σ g'', Finset.mem_image.mpr ⟨some g'', hg'', rfl⟩,
-      BC.LftLe.substLifetimesTight σ hle''⟩
-  · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b π' ℓ' g g' v' P w hr hsl hlive hle hp
-    obtain ⟨b₀, hb₀, hb⟩ := EnvRead.substLifetimes_inv σ hr
-    obtain ⟨Α₀, β₀', β', τ_f', τ_p', τs', rfl, hA, -⟩ :=
-      Value.substLifetimes_eq_cyclicResBorrow hb
-    subst hA
-    obtain ⟨g₀, g'₀, v'₀, rfl, hv', hs₀, hlive₀, hle₀, hr'⟩ := hsrc hsl hlive hle
-    obtain ⟨w₀, hp₀⟩ := PlaceEval.substLifetimes_inv σ hwf hp rfl hv' hr'
-    obtain ⟨g'', hg'', hle''⟩ := hwf.cyclicSetComplete.2 hb₀ hs₀ hlive₀ hle₀ hp₀
-    exact ⟨σ g'', Finset.mem_image.mpr ⟨some g'', hg'', rfl⟩,
-      BC.LftLe.substLifetimesTight σ hle''⟩
-
 private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ)
@@ -5160,10 +5191,6 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
         | activatedResLoan | activatedResBorrow | resBorrow | cyclicResLoan | ifThenElse =>
             simp [Value.substLifetimes] at hv
-      cyclicSetJustified :=
-        Env.CyclicSetJustified.substLifetimes σ (hcompat := hcompat) h.cyclicSetJustified'
-      cyclicSetComplete :=
-        Env.CyclicSetComplete.substLifetimes σ (hcompat := hcompat) h.toWellFormed
       loanUnique := ?_
       borrowUnique := ?_
       symbolicAgreement := fun hr hr' => by
@@ -5300,7 +5327,6 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
@@ -5333,8 +5359,6 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
         intro π ℓ A b₀ β f p ts hr
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨ρ, vis, b, f', ts', c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
-      cyclicSetJustified := h.cyclicSetJustified'.ctxLe hΓΓ'
-      cyclicSetComplete := hcomplete h.cyclicSetComplete'
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -5436,43 +5460,14 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     obtain ⟨τ, ht, hforget⟩ := h.tyVarsWf.forget hf
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono h.declsWf hle
       (h.tyVarsWf.typesWf ht) (h.tyVarsWf.frozen ht) hforget⟩
-  have hrev : BC.Ctx.Le Γ.freeze Γ :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   exact h.mono hΓ hfr hdead (fun _ ha => ha)
-    (fun hc => hc.ctxLe hΓ (fun _ hle => hrev.lftLe hle))
     (fun ht => allFrozen_freeze (h.tyVarsWf.frozen ht)) hforget
-
-/-- `Env.WellFormed.cyclicSetComplete` across a context weakening that keeps
-    the live lifetimes but may add orderings (`DirectReorg.addConstraint`, the
-    guarded fixed-point context at loop entry). -/
-theorem Env.CyclicSetComplete.weaken {Γ Γ' : BC.LftCtx} {Ω : Env}
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hback : ∀ g, BC.LftLive Γ' g → BC.LftLive Γ g)
-    (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ' Ω := by
-  /- TODO(sb-change): `Env.WellFormed.cyclicSetComplete` is not preserved by
-     adding lifetime orderings (`DirectReorg.addConstraint`, or the loop-entry
-     context `Γ.Le Γ_f`), which keep every stored cyclic set `Α_c`
-     unchanged while a new ordering can enable new `PlaceEval` walks
-     (the side conditions `g ≤ α₀` of `derefMutBorrowDerefCapa` /
-     `enterReservedLoan`) from a visible shared loan into a cycle anchor.
-     Missing: either `addConstraint` also enlarges the stored sets (a rule
-     change), or the completeness field is relativised to orderings that held
-     when the cycle was created (an invariant change).
-     COUNTER-EXAMPLE: `x ↦ CMB ℓ ∅ … (SL true ℓ' β (MB ℓ₁ α (CML ℓ …)))` with
-     `α, β` live and unrelated: completeness holds vacuously (the walk from
-     inside the visible loan at `deref β` is blocked at the mutable borrow,
-     `β ≰ α`). After `addConstraint ⟨β, α⟩` the walk
-     `[loan] ++ deref through MB α` reaches the CML at capability `deref β`, so
-     completeness demands some `g'' ∈ ∅` with `β ≤ g''`. -/
-  sorry
 
 theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    (hcomplete : Env.CyclicSetComplete Γ Ω → Env.CyclicSetComplete Γ' Ω)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
@@ -5481,11 +5476,12 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
-  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive hcomplete
+  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive
       htyVarsFrozen htyVarsForget,
     Env.AnonDroppable.mono hΓΓ' h.core.anonDroppable,
     Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
+
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
     (hα : c.shorter ∈ Γ.live := by grind)
@@ -5563,8 +5559,8 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     rw [Env.outFrames_bindings_substLifetimes] at hp
     obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
     subst hpq
-    change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _)
-    rw [Value.eraseHidden_substLifetimes]
+    change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _).eraseCyclicSets
+    rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
     exact Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq)
   rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
   have hbound : (Ω.substLifetimes σ).BorrowBound (fun a b => BorrowDep Ω a b 0) :=

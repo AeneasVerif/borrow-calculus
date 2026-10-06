@@ -327,34 +327,6 @@ theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-private theorem cyclicSetJustified_tuple_of_stack {Γ : LftCtx} {vs : List Value}
-    {Ω : Env} (h : Env.CyclicSetJustified Γ (Env.consAnonList vs.reverse Ω)) :
-    Env.CyclicSetJustified Γ (Env.consAnon (.tuple vs) Ω) := by
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨σs, hcorr, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr_s hg hlive
-    obtain ⟨σl, hcorr_l, hl'⟩ := envRead_stack_to_tuple hl
-    obtain ⟨σt, hcorr_t, hp'⟩ := PlaceEval.stack_to_tuple (hcorr_l.append .loan) hp
-    cases tupleStackCorr_inj hcorr_t hcorr
-    exact ⟨σl, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨σs, hcorr, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr_s hg hlive
-    obtain ⟨σl, hcorr_l, hl'⟩ := envRead_stack_to_tuple hl
-    obtain ⟨σt, hcorr_t, hp'⟩ := PlaceEval.stack_to_tuple (hcorr_l.append .loan) hp
-    cases tupleStackCorr_inj hcorr_t hcorr
-    exact ⟨σl, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-
-private theorem cyclicSetComplete_tuple_of_stack {Γ : LftCtx} {vs : List Value}
-    {Ω : Env} (h : Env.CyclicSetComplete Γ (Env.consAnonList vs.reverse Ω)) :
-    Env.CyclicSetComplete Γ (Env.consAnon (.tuple vs) Ω) :=
-  h.mapEnvRel (fun σs σt => TupleStackCorr vs.length σt σs)
-    (fun h₀ h₁ => tupleStackCorr_func h₀ h₁) (fun e h => h.append e)
-    (fun hr => envRead_tuple_to_stack' hr (by simp)) (fun hr => envRead_tuple_to_stack' hr (by simp))
-    (fun hr => envRead_tuple_to_stack' hr (by simp)) (fun hr => envRead_tuple_to_stack' hr (by simp))
-    (fun hr => envRead_tuple_to_stack' hr (by simp))
-
 theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
@@ -406,10 +378,6 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       borrowUnique := ?_
       sbToSl := ?_
       allLive := ?_
-      cyclicSetJustified := cyclicSetJustified_tuple_of_stack
-        hwf.toWellFormed.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_tuple_of_stack
-        hwf.toWellFormed.cyclicSetComplete'
       symbolicAgreement := fun hr hr' => by
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_tuple_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_tuple_to_stack' hr' (by simp)

@@ -203,9 +203,13 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
           refine ⟨⟨hw', hw.2.1, ?_⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
           simpa only [CompatType, Value.strictView_toBC] using hw.2.2
-      | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
-      | shrBorrow | resBorrow | cyclicResBorrow =>
+      | lit | var | mutLoan | cyclicMutBorrow
+      | shrBorrow | resBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
+      | cyclicMutLoan =>
+          exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
+      | cyclicResBorrow =>
+          exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | deadMutBorrow α p c ov | deadShrBorrow α p ov =>
           cases ov with
           | none => exact ⟨hw, fun Λ => .refl rfl⟩

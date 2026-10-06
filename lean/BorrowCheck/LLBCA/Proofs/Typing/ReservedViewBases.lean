@@ -76,7 +76,7 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   cases h with
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he; cases ht
-      exact .transRule ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hs
+      exact .transRule ((hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1) hs
   | mutBorrowDeadRight he hd hc =>
       cases he
       exact (hd.not_live hγ).elim

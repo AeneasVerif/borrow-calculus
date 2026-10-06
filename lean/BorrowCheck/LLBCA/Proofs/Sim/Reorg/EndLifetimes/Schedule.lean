@@ -2745,26 +2745,6 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb
             crbToCrl := hreserved.crbToCrl
-            /- TODO(proof): transport `cyclicSetJustified` across the reserved
-               return write (cyclic reserved borrow returned into its loan).
-               Justifying `PlaceEval … (.deref g)` walks may traverse the
-               rewritten loan, and a walk-rerouting lemma for this write is
-               missing. No rule or invariant change is needed. -/
-            cyclicSetJustified := sorry
-            /- TODO(sb-change): `cyclicSetComplete` is not preserved. A cyclic
-               reserved loan's content is entered only through the
-               `cyclicResBorrow` jump, and here that borrow lies inside the content
-               itself. Once returned, the content sits directly at `π_l`, possibly
-               under a live visible shared loan. COUNTER-EXAMPLE (hand-checked
-               against `Value.WellFormed` and the cyclic clauses): take `g ≤ m`
-               live. Let `x = SL true ℓ₁ m (CRL true ℓ ∅ β₀ β f [] c)` with
-               `c = tuple [CRB ℓ ∅ β₀ none f p [], CML true ℓ₄ ∅ …]`, and let
-               `z = CMB ℓ₄ ∅ none …`. `Ω` is complete: no live walk enters `c`.
-               After the return, the walk from inside `ℓ₁` at `.deref g` reaches
-               `CML ℓ₄ ∅` by `field 1`, and its stored set has no member `≥ g`.
-               Needs an invariant excluding such configurations, or a
-               completeness formulation that tolerates re-exposed content. -/
-            cyclicSetComplete := sorry
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed

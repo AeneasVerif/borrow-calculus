@@ -874,6 +874,9 @@
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
+/// Enlarging the sets stored in cyclic values: Γ ⊢ Ω ≈_cyclic Ω'
+#let jenlargecyc(gamma, omega, omega2) = $#gamma tack.r #omega approx_#kw("cyclic") #omega2$
+
 /// Runtime cleanup checks all premises in the supplied target context Γ.
 #let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
 

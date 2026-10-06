@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataFrami
 namespace BorrowCheck.LLBCA.Call
 
 /-- The selected complete runtime cleanup retains both the actual caller
-environment, up to hidden-loan lifetimes (`HiddenEq`), and original
+environment, up to hidden-loan lifetimes and stored cyclic sets (`HiddenEq`), and original
 opaque-payload provenance. The caller's closed roots
 come from the simulation invariant before beginning the real cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -31,9 +31,9 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
   have hbatchClosed :
       ∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames.bindings,
-        b.2.ClosedCycles := by
+        b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by
     rw [hbatchFrame]
-    exact closedCycles_outer_bindings hclosed
+    exact fun b hb => (closedCycles_outer_bindings hclosed b hb).erased
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
   have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
     Value.Frozen.hiddenShrLoanEnd hhard

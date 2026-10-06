@@ -958,7 +958,8 @@ private theorem shared_access_preparation_fuel_supported
                     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
                     have hwchild := Env.wellFormed_read_at hwf.bindingsWf hrchild
                     have hbase := BC.SharedSubtype.transRule
-                      ((hlocal.2.2.1.mem_subtype hm).toShared hwf.declsWf hlocal.2.2.2.2.1) hs
+                      ((hlocal.2.2.2.1.mem_subtype hm).toShared hwf.declsWf
+                        hlocal.2.2.2.2.2.1) hs
                     have hvchild := (hwf.sharedSubtype_refl hrchild rfl).trans hwf.declsWf hwchild
                       (.transRule (htyped.toShared hwf.declsWf hwchild.toBC) hbase)
                     obtain ⟨nextFuel, hnextFuel⟩ :=

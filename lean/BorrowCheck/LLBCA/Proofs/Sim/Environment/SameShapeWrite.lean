@@ -125,7 +125,7 @@ theorem EnvWrite.sameShape_read_fwd {Ω Ω' : Env} {π ρ : Path} {ov nv x : Val
     exact ⟨y, .base (hpos ▸ Env.lookup_update_self hl) hy, hhy⟩
   · exact ⟨x, .base (by rw [Env.lookup_update_ne hpos]; exact hlx) hrx, rfl⟩
 
-private theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
     (h : y.cycleHead = some (0, ℓ, none, Α_c)) :
     ∃ vis α f ts, y = .cyclicMutLoan vis ℓ Α_c α f ts := by
   unfold Value.cycleHead at h
@@ -138,7 +138,7 @@ private theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet
   next => simp at h
   next => simp at h
 
-private theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
     (h : y.cycleHead = some (1, ℓ, none, Α_c)) :
     ∃ β p c v, y = .cyclicMutBorrow ℓ Α_c β p c v := by
   unfold Value.cycleHead at h
@@ -151,7 +151,7 @@ private theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet
   next => simp at h
   next => simp at h
 
-private theorem Value.cycleHead_crb {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
+theorem Value.cycleHead_crb {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
     {Α_c : BC.LftSet} (h : y.cycleHead = some (2, ℓ, some β₀, Α_c)) :
     ∃ β f p ts, y = .cyclicResBorrow ℓ Α_c β₀ β f p ts := by
   unfold Value.cycleHead at h
@@ -164,7 +164,7 @@ private theorem Value.cycleHead_crb {y : Value} {ℓ : LoanId} {β₀ : Lifetime
   next => simp at h
   next => simp at h
 
-private theorem Value.cycleHead_crl {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
+theorem Value.cycleHead_crl {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
     {Α_c : BC.LftSet} (h : y.cycleHead = some (3, ℓ, some β₀, Α_c)) :
     ∃ vis β f ts v, y = .cyclicResLoan vis ℓ Α_c β₀ β f ts v := by
   unfold Value.cycleHead at h

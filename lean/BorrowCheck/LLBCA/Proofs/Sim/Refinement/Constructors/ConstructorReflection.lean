@@ -66,7 +66,7 @@ theorem Value.cyclicSnapshot_cml_shared
     BC.SharedSubtype D Δ.toBC Γ
       ((Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshot bases true).toBC η := by
   obtain ⟨hbw, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
-  have hmember := hw.2.1.mem_subtype hm
+  have hmember := hw.2.2.1.mem_subtype hm
   have hbase' : BC.Subtype D Δ.toBC Γ Α (bases ℓ) τ_f :=
     hbase.mono_alpha (Finset.empty_subset Α)
   have hview := (hbase'.trans hmember).toShared hD hbw
@@ -382,7 +382,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           simp only [Value.toBC] at himage hbcwf
           obtain ⟨hcurrent, hpromise, hold⟩ :=
             himage.structural_components hD hbcwf hl
-          have hbase := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1
+          have hbase := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
           simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC]
           exact .mutBorrow rfl rfl hcurrent hpromise
             (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared Γ)

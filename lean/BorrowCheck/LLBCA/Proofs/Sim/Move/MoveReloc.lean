@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
@@ -163,8 +164,8 @@ theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
           subst hroot
           subst hΩ
           refine h.update hlook (fun hfrozenRoot => ?_)
-          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue.eraseHidden
-            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue.eraseHidden))
+          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue.eraseHidden.eraseCyclicSets
+            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue.eraseHidden.eraseCyclicSets))
 
 /-- A `MutRead` never enters a shared loan, so it never *grows* the enclosing
     shared-loan set: unlike `Value.WellFormed.read`, which can only claim that
@@ -1632,93 +1633,6 @@ theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hread
     exact ⟨source, _, hrel, hsrc, rfl⟩
 
-/-- Relocating a justification of a cycle anchor: the shared loan relocates
-    out, and so does the place evaluation from inside it, whose endpoint reads
-    the (non-bottom) anchor and hence is the anchor's relocated path. -/
-private theorem reloc_cyclicSetJustified_aux {Γ : LftCtx} {Ω : Env}
-    {v w0 w' anchor : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w0)
-    (hreadV : MutRead w0 Pi v)
-    (hwrite : Write w0 Pi (.bot none τ_v) w')
-    (hnotBot : ∀ value τ, anchor ≠ .bot value τ)
-    {source π : Path} {g : Lifetime}
-    (hrel : Relocated i Pi source π)
-    (hsrc : EnvRead Ω source anchor)
-    (hnew : EnvRead (Env.consAnon v (Ω.update i w')) π anchor)
-    (hjust : ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-      EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
-      BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) v' P (.deref g) w source) :
-    ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value) (P : Projs) (w : Value),
-      EnvRead (Env.consAnon v (Ω.update i w')) π' (.shrLoan true ℓ' (some g') v') ∧
-      BC.LftLe Γ (some g) (some g') ∧ BC.LftLive Γ g' ∧
-      PlaceEval Γ (Env.consAnon v (Ω.update i w')) (π' ++ [PathElem.loan]) v' P
-        (.deref g) w π := by
-  obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive, hp⟩ := hjust
-  have henv : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) (Ω.update i w') :=
-    EnvWrite.base hlook hwrite rfl
-  obtain ⟨π'', hrel', hl'⟩ := reloc_out_simple hlook hreadV henv
-    ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
-  obtain ⟨ρ', hrelρ, hp'⟩ := PlaceEval.reloc_out hlook hreadV henv (hrel'.append .loan) hp
-  have hinner : EnvRead Ω (π' ++ [PathElem.loan]) v' :=
-    hl.append (Read.shrLoan rfl rfl (.base rfl rfl))
-  have hw : w = anchor := EnvRead.det (hp.read_endpoint hinner) hsrc
-  subst hw
-  have hinner' : EnvRead (Env.consAnon v (Ω.update i w')) (π'' ++ [PathElem.loan]) v' :=
-    hl'.append (Read.shrLoan rfl rfl (.base rfl rfl))
-  have hρ : ρ' = π :=
-    reloc_read_inj hlook hwrite hrelρ hrel (hp'.read_endpoint hinner') hnew hnotBot hnotBot
-  subst hρ
-  exact ⟨π'', ℓ', g', v', P, w, hl', hle, hlive, hp'⟩
-
-/-- Moving a value out preserves `Env.CyclicSetJustified`. -/
-private theorem reloc_cyclicSetJustified {Γ : LftCtx} {Ω : Env}
-    {v w0 w' : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w0)
-    (hreadV : MutRead w0 Pi v)
-    (hwrite : Write w0 Pi (.bot none τ_v) w')
-    (h : Env.CyclicSetJustified Γ Ω) :
-    Env.CyclicSetJustified Γ (Env.consAnon v (Ω.update i w')) := by
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨source, hrel, hsrc⟩ := reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-    exact reloc_cyclicSetJustified_aux hlook hreadV hwrite (by simp) hrel hsrc hr
-      (h.1 hsrc hg hlive)
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨source, hrel, hsrc⟩ := reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-    exact reloc_cyclicSetJustified_aux hlook hreadV hwrite (by simp) hrel hsrc hr
-      (h.2 hsrc hg hlive)
-
-/-- Moving a value out preserves `Env.CyclicSetComplete`: reads and walks of the
-    relocated environment come back to the source one. -/
-private theorem reloc_cyclicSetComplete {Γ : LftCtx} {Ω : Env}
-    {v w0 w' : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w0)
-    (hreadV : MutRead w0 Pi v)
-    (hwrite : Write w0 Pi (.bot none τ_v) w')
-    (hloanU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
-      EnvRead Ω π v → EnvRead Ω π' v' →
-      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π)
-    (hborrowU : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
-      EnvRead Ω π v → EnvRead Ω π' v' →
-      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
-    (h : Env.CyclicSetComplete Γ Ω) :
-    Env.CyclicSetComplete Γ (Env.consAnon v (Ω.update i w')) :=
-  h.mapEnvRelUnique (fun source target => Relocated i Pi source target) hloanU hborrowU
-    (fun e hrel => hrel.append e)
-    (fun hr => reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-    (fun hr => reloc_in_simple hlook hreadV hwrite
-      ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr)
-
 /-- **Moving a value out of a place and relocating it to a fresh anonymous
     binding preserves environment well-formedness.**
 
@@ -1791,11 +1705,6 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             rbToRl := ?_
             crlToCrb := ?_
             crbToCrl := ?_
-            cyclicSetJustified :=
-              reloc_cyclicSetJustified hlook hreadV hwrite hwf.cyclicSetJustified'
-            cyclicSetComplete :=
-              reloc_cyclicSetComplete hlook hreadV hwrite hwf.loanUnique hwf.borrowUnique
-                hwf.cyclicSetComplete'
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

@@ -619,6 +619,24 @@ private theorem write_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
   subst Ω_l'
   exact hEnv'
 
+/-- Enlarging cyclic sets is invisible in LLBC: the stored sets are erased. -/
+theorem enlarge_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : EnlargeCyclicSets Γ Ω Ω')
+    (hEnv : EnvToLLBC D Δ Ω Ω_l) : EnvToLLBC D Δ Ω' Ω_l := by
+  refine EnlargeCyclicSets.preserve (P := fun Ω => EnvToLLBC D Δ Ω Ω_l) ?_ he hEnv
+  intro Ω Ω' hd hEnv
+  cases hd with
+  | mutable hb hl _ _ hwb hwl =>
+      have h₁ := write_erase_identity hEnv hb hwb
+        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
+      exact write_erase_identity h₁ (hwb.enlargeMut_loan_read hb hl) hwl
+        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
+  | reserved hl hb _ _ hwl hwb =>
+      have h₁ := write_erase_identity hEnv hl hwl
+        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
+      exact write_erase_identity h₁ (hwl.enlargeRes_borrow_read hl hb) hwb
+        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
+
 theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorgEnd D Δ Γ Ω Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
@@ -892,6 +910,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hv
       rw [ToLLBC.cases_iff] at hv
       exact .fakeMutLoan rfl hv
+  | enlargeCyclicSets he =>
+      exact ⟨Ω_l, .refl rfl, enlarge_erase_identity he hEnv, htargetMemory⟩
 
 theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : ReorgEnd D Δ Γ Ω Ω')
@@ -959,6 +979,8 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       have ha : Env.AnnotationsWf D Δ.toBC _ := fun hr => (hmem.atRead hr).annotations
       exact ⟨Λ, htarget, Env.EndLifetimes.toLLBC hmem.declsWf ha hmetadata hrel,
         Env.EndLifetimes.memory hmetadata hmem hno⟩
+  | enlargeCyclicSets he hΓ =>
+      exact directEnd_transfer (.enlargeCyclicSets he) hm hEnv hweak
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
@@ -1112,6 +1134,9 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hΓ
       exact ⟨hmetadata.weak_preservation (hcleanup.weak_preservation (hs.1.killSet hgroup))
         hno hclosed, hmetadata.closedCycles hclosed⟩
+  | enlargeCyclicSets he hΓ =>
+      subst hΓ
+      exact Env.ClosedCycles.enlargeCyclicSets he hs
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s t : BC.LftCtx × Env}

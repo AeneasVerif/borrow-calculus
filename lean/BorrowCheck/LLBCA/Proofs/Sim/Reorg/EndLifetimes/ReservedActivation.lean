@@ -190,7 +190,7 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨-, hβ, -, -, hseq, hcompat, hwp, hwf, hwts⟩ := hb
     have hi : (Value.cyclicResBorrow ℓ ∅ β₀ β_b f_b p_b ts_b).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
-      ⟨hβ, hcompat.symm, hseq, hwf, hwp, hwts⟩
+      ⟨hβ, fun _ h => absurd h (Finset.notMem_empty _), hcompat.symm, hseq, hwf, hwp, hwts⟩
     cases res_b with
     | false => exact hi
     | true =>

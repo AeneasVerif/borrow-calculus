@@ -457,6 +457,90 @@ private theorem Values.cyclicSnapshot_eraseHidden (bases : SnapTable)
 termination_by sizeOf vs
 end
 
+mutual
+/-- The snapshot pass commutes with erasing stored cyclic sets. -/
+private theorem Value.cyclicSnapshot_eraseCyclicSets (bases : SnapTable)
+    (v : Value) (hidden : Bool) :
+    (v.cyclicSnapshot bases hidden).eraseCyclicSets =
+      v.eraseCyclicSets.cyclicSnapshot bases hidden := by
+  match v with
+  | .tuple vs =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets,
+        Values.cyclicSnapshot_eraseCyclicSets bases vs hidden]
+  | .adt T n cons αs τs vs =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets,
+        Values.cyclicSnapshot_eraseCyclicSets bases vs hidden]
+  | .ifThenElse _ _ c _ | .var _ c | .box c | .mutBorrow _ _ _ _ c
+  | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets,
+        Value.cyclicSnapshot_eraseCyclicSets bases c hidden]
+  | .cyclicMutBorrow _ _ _ _ _ c | .cyclicResLoan _ _ _ _ _ _ _ c =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets,
+        Value.cyclicSnapshot_eraseCyclicSets bases c true]
+  | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets,
+        ← Value.cyclicSnapshot_eraseCyclicSets bases c hidden, Value.toBC_eraseCyclicSets]
+  | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ =>
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt,
+        Value.eraseCyclicSets]
+  | .deadMutBorrow _ _ _ (some c) | .deadShrBorrow _ _ (some c) | .bot (some c) _ =>
+      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt,
+        Value.eraseCyclicSets, Value.cyclicSnapshot_eraseCyclicSets bases c hidden]
+  | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
+  | .cyclicResBorrow .. =>
+      simp only [Value.cyclicSnapshot, Value.eraseCyclicSets]
+termination_by sizeOf v
+
+private theorem Values.cyclicSnapshot_eraseCyclicSets (bases : SnapTable)
+    (vs : List Value) (hidden : Bool) :
+    Values.eraseCyclicSets (Values.cyclicSnapshot bases hidden vs) =
+      Values.cyclicSnapshot bases hidden (Values.eraseCyclicSets vs) := by
+  match vs with
+  | [] => simp only [Values.cyclicSnapshot, Values.eraseCyclicSets]
+  | v :: vs =>
+      simp only [Values.cyclicSnapshot, Values.eraseCyclicSets,
+        Value.cyclicSnapshot_eraseCyclicSets bases v hidden,
+        Values.cyclicSnapshot_eraseCyclicSets bases vs hidden]
+termination_by sizeOf vs
+end
+
+/-- Only a reserved borrow erases to a reserved borrow. -/
+private theorem Value.eq_resBorrow_of_eraseCyclicSets {v : Value} {res : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {p : BC.Value} {ts : List BC.Value} {β₀ : Lifetime}
+    {β : Option Lifetime} {f : BC.Value}
+    (h : v.eraseCyclicSets = .resBorrow res ℓ α₀ α p ts β₀ β f) :
+    v = .resBorrow res ℓ α₀ α p ts β₀ β f := by
+  match v, h with
+  | .resBorrow .., h => exact h
+  | .cyclicMutLoan .., h | .cyclicResBorrow .., h =>
+      simp only [Value.eraseCyclicSets, reduceCtorEq] at h
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
+  | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
+  | .shrBorrow .., h | .activatedResBorrow .., h
+  | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ none, h
+  | .deadMutBorrow _ _ _ (some _), h | .deadShrBorrow _ _ none, h
+  | .deadShrBorrow _ _ (some _), h | .bot none _, h | .bot (some _) _, h =>
+      simp only [Value.eraseCyclicSets, reduceCtorEq] at h
+
+/-- Snapshot liveness ignores the stored cyclic sets. -/
+private theorem Value.SnapshotLives.eraseCyclicSets {Γ : BC.LftCtx} {bases : SnapTable}
+    {v : Value} (h : v.SnapshotLives Γ bases) : v.eraseCyclicSets.SnapshotLives Γ bases where
+  cml _ _ _ _ _ _ _ hr := by
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
+    obtain ⟨Α', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets hreq.symm
+    exact h.cml _ _ _ _ _ _ _ hr'
+  rb hr := by
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
+    have hrv := Value.eq_resBorrow_of_eraseCyclicSets hreq.symm
+    subst hrv
+    exact h.rb hr'
+  crb hr := by
+    obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
+    obtain ⟨Α', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hreq.symm
+    exact h.crb hr'
+
 /-- Erased form of `Value.snapshot_lives_of_partners` and
     `Value.cyclicSnapshot_allValid`: validity of the erased view
     (`eraseHiddenLoanLifetimes`) survives the snapshot pass, which commutes with
@@ -464,11 +548,11 @@ end
 theorem Value.cyclicSnapshot_erasedValid
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
     {v : Value} (hidden : Bool)
-    (hw : v.WeakWellFormed D Δ) (hf : v.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ)
+    (hw : v.WeakWellFormed D Δ) (hf : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
     (hbd : v.SnapshotBounds D Δ Γ Α bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
-    (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
+    (v.cyclicSnapshot bases hidden).eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
   have hb : v.eraseHiddenLoanLifetimes.SnapshotLives Ξ bases :=
     { cml := fun P vis ℓ Α_c α τ_f τs hr => by
         obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
@@ -476,24 +560,27 @@ theorem Value.cyclicSnapshot_erasedValid
         subst hrv
         obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ _ hr'
         have hbase : (bases ℓ).AllValidLifetimes Ξ := by
-          rw [heq, ← Value.toBC_eraseHidden c]
-          have hcE := Read.eraseHidden hc
-          exact toBC_allLive (hw.read hc).2.2.1.eraseHidden
+          rw [heq, ← Value.toBC_eraseHidden c,
+            ← Value.toBC_eraseCyclicSets c.eraseHiddenLoanLifetimes]
+          have hcE := (Read.eraseHidden hc).eraseCyclicSets
+          exact toBC_allLive (hw.read hc).2.2.1.eraseHidden.eraseCyclicSets
             (Value.AllValidLifetimes.read hf hcE).2.2.2.2 rfl
         exact ⟨hbase, (hbd.cmlView hr').1.allValidLifetimes Ξ hbase⟩
       rb := fun hr => by
         obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
         have hrv := Value.eq_resBorrow_of_eraseHidden hreq.symm
         subst hrv
-        exact (hbd.rb hr').1.allValidLifetimes Ξ (Value.AllValidLifetimes.read hf hr).2.2.2.2.1
+        exact (hbd.rb hr').1.allValidLifetimes Ξ
+          (Value.AllValidLifetimes.read hf hr.eraseCyclicSets).2.2.2.2.1
       crb := fun hr => by
         obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
         have hrv := Value.eq_cyclicResBorrow_of_eraseHidden hreq.symm
         subst hrv
         exact (hbd.crb hr').1.allValidLifetimes Ξ
-          (Value.AllValidLifetimes.read hf hr).2.2.2.2.1 }
-  rw [Value.cyclicSnapshot_eraseHidden]
-  exact v.eraseHiddenLoanLifetimes.cyclicSnapshot_allValid hidden hf hb
+          (Value.AllValidLifetimes.read hf hr.eraseCyclicSets).2.2.2.2.1 }
+  rw [Value.cyclicSnapshot_eraseHidden, Value.cyclicSnapshot_eraseCyclicSets]
+  exact v.eraseHiddenLoanLifetimes.eraseCyclicSets.cyclicSnapshot_allValid hidden hf
+    hb.eraseCyclicSets
 
 /-- Outer-frame form of `Value.cyclicSnapshot_erasedValid`: hidden shared loans
     are exempt from the frozen check (`Value.FrozenLifetimes`). -/

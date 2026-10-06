@@ -657,47 +657,31 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     SharedSubtypeVT.trans hwf.declsWf hwf_out hrel_out hss
   have hreach : ∀ {Q : Projs} {w : Value} {π_t : Path},
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l Q (.deref β) w π_t →
-      HiddenWrapReach Γ Ω β w π_t := by
-    cases vis with
-    | true =>
-        obtain ⟨δ, rfl, -⟩ := hγβ.live_right β rfl hβ
-        exact HiddenWrapReach.of_visible hloan hγβ
-    | false =>
-        /- TODO(sb-change): the shared borrow at `π_b'` leads to a *hidden* shared
-           loan `SL false ℓ γ v_l`, so the walk does not start inside a visible
-           shared loan, which is what `Env.WellFormed.cyclicSetComplete` needs at a
-           later cyclic jump. The intended proof follows the well-formedness
-           descent to the hidden loan: its hidden-loan clause gives a live index
-           member `m ≥ γ ≥ β`, inserted by a visible shared loan on the descent
-           (walk extended by the structural steps; the `filterLe α₀` of `MB`/`RL`
-           matches the side conditions of `derefMutBorrowDerefCapa` and
-           `enterReservedLoan`), or by a cyclic content reset. At a `CMB` reset,
-           `cyclicSetJustified` provides the walk to the `CML` and the
-           `cyclicMutLoan` jump closes it. Two steps fail under the current
-           invariants:
-           (1) at a `CRL` reset the content is indexed at the stored `Α_c`, but the
-               only walk into it is the `cyclicResBorrow` jump, which needs
-               `β ≤ β₀`, and `Env.WellFormed` does not bound `Α_c` by `β₀` (this is
-               the pending owner decision on reserved cycles);
-           (2) `Value.alphaAt` passes the index through `.var`, but `PlaceEval` has
-               no `.var` rule, so a hidden loan under a frozen `.var` payload is
-               not reachable by any walk.
-           COUNTER-EXAMPLE for (1), hand-checked against `Value.WellFormed` and the
-           cyclic clauses. Take `Γ` with `g, m, b₀` live, `g ≤ m`, and `m`, `g`
-           unrelated to `b₀`. Let
-           `x₀ = SL true ℓ₁ m (CRB ℓ₂ {m} b₀ none τ τ [])`. It is justified for `m`
-           by the empty walk from inside `ℓ₁`, and complete because `m ∈ {m}`.
-           Let `x₁ = CRL true ℓ₂ {m} b₀ β_l τ [] (SL false ℓ₃ g (CML true ℓ₄ ∅ …))`.
-           The hidden loan is subsumed by `m ∈ {m}`. Let
-           `x₂ = CMB ℓ₄ ∅ none τ_p τ_c (tuple [0])`; its stored set is empty
-           because no visible walk reaches `ℓ₄`. Let `x₃ = SB ℓ₃ g … g …`.
-           Then `&(*x₃).0` at `β = g` walks from inside `ℓ₃` through the `CML`
-           jump into `x₂`'s content (index `∅`), so `HiddenWrapReach` fails: the
-           only visible loan `ℓ₁` reaches `ℓ₄` solely through the `CRB` jump,
-           which needs `g ≤ b₀`. The hidden loan that would be inserted at index
-           `∅` is then unjustified. Requiring `m ≤ b₀` for every live member of a
-           reserved cycle's `Α_c` closes (1). -/
-        sorry
+      HiddenWrapCover Γ β w :=
+    /- TODO(proof): every cyclic anchor (`CML`/`CRB`) the `.deref β` walk jumps
+       through must hold a live member above `β` in its stored set. Nothing in
+       `Ω` guarantees this (stored sets may be `∅`), so the LLBCα step has to be
+       built with a non-trivial `Γ ⊢ Ω ≈_cyclic Ω₁` prefix (the rule's first
+       premise, currently instantiated with `.refl`), adding `β` to each pair
+       the walk jumps through, in walk order. Proof plan:
+       (a) each added `β` satisfies the coverage conjunct at its anchor: the
+           walk prefix up to the anchor is a `HiddenWrapSite` (the start is,
+           visible or hidden alike, by `hiddenWrapSite_enterLoan_read`; the
+           steps are those of `PlaceEval.hiddenWrapSite`; earlier jumps are
+           covered because their pairs were enlarged first), and at a `CRB` the
+           jump's side condition `β ≤ β₀` keeps the witness in `filterLe β₀`;
+       (b) missing lemma `DirectEnlargeCyclicSets.preserves_simInvariant`: a
+           step whose new members are live and covered at the anchor preserves
+           `Env.WellFormedAndLive` (pair clauses agree on the new set, the
+           content index only grows), `AnonDroppable`, `OuterFramesFrozen`
+           (stored sets erased), `ClosedCycles`, `BorrowDepAcyclic` and `toBC`;
+       (c) missing lemma `PlaceEval.enlargeCyclicSets`: the walk, `hpl`, `hloan`
+           and `hpe` replay in `Ω₁` (place evaluation ignores stored sets) with
+           an output equal up to stored sets.
+       With the prefix, the walk in `Ω₁` meets only covered anchors and the
+       `.var` case of `Value.alphaAt` is irrelevant (justification no longer
+       goes through walks). -/
+    sorry
   have hres : HiddenWrapSite Γ Ω β π' v_out :=
     hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hloan hγβ) hreach
   obtain ⟨root, hlook, hpath, hjust⟩ := hres
@@ -722,7 +706,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       ⟨π', false, some β, v_out, hwrite.read_written, BC.LftLe.refl rfl, hrel_c⟩
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ .deref :: P)) target
       (Ω.update π'.pos out) :=
-    .shrBorrowBorrow rfl hpl hloan hβ hα₀β hpe hrel_c hal_c hfreshΩ hwrite rfl
+    .shrBorrowBorrow rfl .refl hpl hloan hβ hα₀β hpe hrel_c hal_c hfreshΩ hwrite rfl
   refine ⟨_, target, heval, ?_, hto, (by simp only [target, Value.toBC])⟩
   exact ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,
@@ -784,9 +768,15 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (hpe.envRead_output hread_l).choose_spec
   have hrel_c :=
     SharedSubtypeVT.trans hwf.declsWf hwf_out hrel_out hss
+  have hreach : ∀ {Q : Projs} {w : Value} {π_t : Path},
+      PlaceEval Γ Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l Q (.deref β) w π_t →
+      HiddenWrapCover Γ β w :=
+    /- TODO(proof): same missing `Γ ⊢ Ω ≈_cyclic Ω₁` prefix construction as in
+       `rvShrBorrowBorrow_sim` (lemmas (a)–(c) there); here the walk starts
+       inside the visible loan at `⟨i_l, Pi_l⟩`, a site at `β ≤ α`. -/
+    sorry
   have hres : HiddenWrapSite Γ Ω β π' v_out :=
-    hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hEl hαβ)
-      (HiddenWrapReach.of_visible hEl hαβ)
+    hpe.hiddenWrapSite hwf hβ rfl (hiddenWrapSite_enterLoan_read hwf hβ hEl hαβ) hreach
   obtain ⟨root, hlook, hpath, hjust⟩ := hres
   obtain ⟨ℓ', hfresh⟩ := exists_freshLoanSet Ω.loanSet
   have hfreshΩ : Ω.FreshLoan ℓ' := fun hmem =>
@@ -808,7 +798,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     wf_consAnon_shrBorrow_existing hwf' hwtTarget halTarget
       ⟨π', false, some β, v_out, hwrite.read_written, BC.LftLe.refl rfl, hrel_c⟩
   have heval : EvalRv D Δ Γ Ω (.shrBorrow (p ++ P)) target (Ω.update π'.pos out) :=
-    .shrBorrowLoan rfl hpl hβ hαβ hpe hrel_c hal_c hfreshΩ hwrite rfl
+    .shrBorrowLoan rfl .refl hpl hβ hαβ hpe hrel_c hal_c hfreshΩ hwrite rfl
   refine ⟨_, target, heval, ?_, hto', (by simp only [target, Value.toBC])⟩
   exact ⟨⟨by simpa [Env.consAnonList, target] using hwfResult, hanon', hfrozen'⟩,
     Env.ClosedCycles.consAnon (w := target) hclosed' Value.ClosedCycles.shrBorrow,

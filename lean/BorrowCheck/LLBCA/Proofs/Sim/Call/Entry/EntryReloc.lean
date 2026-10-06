@@ -85,33 +85,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       symbolicAgreement := ?_
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
-      allLive := hl
-      cyclicSetJustified := h.toWellFormed.cyclicSetJustified'.mapEnv (rootPath ρ)
-        (fun _ _ => rfl) hfwd hfwd hfwd
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-      cyclicSetComplete := h.toWellFormed.cyclicSetComplete'.mapEnvRelUnique
-        (fun π₀ π => rootPath ρ π₀ = π) h.loanUnique h.borrowUnique
-        (fun e he => by subst he; rfl)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩)
-        (fun hr => by
-          obtain ⟨π₀, hr₀, he⟩ := hback (by simp [Value.loans]) hr
-          exact ⟨π₀, he, hr₀⟩) }
+      allLive := hl }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
     obtain ⟨π_b, β₀, β, τ_p, v, hb, hrel⟩ := h.mlToMb hr₀

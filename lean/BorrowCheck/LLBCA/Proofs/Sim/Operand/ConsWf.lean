@@ -203,40 +203,6 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : Option (List (Optio
   · exact absurd hwhole.2 hr
   · exact hstack
 
-private theorem cyclicSetJustified_cons_of_stack {Γ : LftCtx} {T : String} {n : Nat}
-    {τargs : List BC.Value} {vs : List Value} {Ω : Env}
-    (h : Env.CyclicSetJustified Γ (Env.consAnonList vs.reverse Ω)) :
-    Env.CyclicSetJustified Γ (Env.consAnon (.adt T n true none τargs vs) Ω) := by
-  constructor
-  · intro π vis ℓ Α_c α τ_f τs g hr hg hlive
-    obtain ⟨σs, hcorr, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.1 hr_s hg hlive
-    obtain ⟨σl, hcorr_l, hl'⟩ := envRead_stack_to_cons (T := T) (n := n) (αs := none)
-      (τargs := τargs) hl
-    obtain ⟨σt, hcorr_t, hp'⟩ := PlaceEval.stack_to_cons (T := T) (n := n) (αs := none)
-      (τargs := τargs) (hcorr_l.append .loan) hp
-    cases tupleStackCorr_inj hcorr_t hcorr
-    exact ⟨σl, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-  · intro π ℓ Α_c β₀ β τ_f τ_p τs g hr hg hlive
-    obtain ⟨σs, hcorr, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
-    obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := h.2 hr_s hg hlive
-    obtain ⟨σl, hcorr_l, hl'⟩ := envRead_stack_to_cons (T := T) (n := n) (αs := none)
-      (τargs := τargs) hl
-    obtain ⟨σt, hcorr_t, hp'⟩ := PlaceEval.stack_to_cons (T := T) (n := n) (αs := none)
-      (τargs := τargs) (hcorr_l.append .loan) hp
-    cases tupleStackCorr_inj hcorr_t hcorr
-    exact ⟨σl, ℓ', g', v', P, w, hl', hle, hlive', hp'⟩
-
-private theorem cyclicSetComplete_cons_of_stack {Γ : LftCtx} {T : String} {n : Nat}
-    {τargs : List BC.Value} {vs : List Value} {Ω : Env}
-    (h : Env.CyclicSetComplete Γ (Env.consAnonList vs.reverse Ω)) :
-    Env.CyclicSetComplete Γ (Env.consAnon (.adt T n true none τargs vs) Ω) :=
-  h.mapEnvRel (fun σs σt => TupleStackCorr vs.length σt σs)
-    (fun h₀ h₁ => tupleStackCorr_func h₀ h₁) (fun e h => h.append e)
-    (fun hr => envRead_cons_to_stack' hr (by simp)) (fun hr => envRead_cons_to_stack' hr (by simp))
-    (fun hr => envRead_cons_to_stack' hr (by simp)) (fun hr => envRead_cons_to_stack' hr (by simp))
-    (fun hr => envRead_cons_to_stack' hr (by simp))
-
 /-- The `Op-Cons` counterpart of `wf_tuple_of_stack`: folding the operand stack
     into a constructor application preserves well-formedness.
 
@@ -331,10 +297,6 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       borrowUnique := ?_
       sbToSl := ?_
       allLive := ?_
-      cyclicSetJustified := cyclicSetJustified_cons_of_stack
-        hwf.toWellFormed.cyclicSetJustified'
-      cyclicSetComplete := cyclicSetComplete_cons_of_stack
-        hwf.toWellFormed.cyclicSetComplete'
       symbolicAgreement := fun hr hr' => by
         obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
         obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)

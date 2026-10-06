@@ -427,7 +427,7 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨Α_l, hwfLoan⟩ := hwfLoan
   simp only [Value.WellFormed] at hwfLoan
   have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f (latestFuture τ_f τs) :=
-    subtypeSequence.mem_subtype hwfLoan.2.1 (latestFuture_mem τ_f τs)
+    subtypeSequence.mem_subtype hwfLoan.2.2.1 (latestFuture_mem τ_f τs)
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
     exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD
       (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) hcpD
@@ -474,7 +474,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread
   simp only [Value.WellFormed] at hwfLoan
   have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f τ_view :=
-    subtypeSequence.mem_subtype hwfLoan.2.1 hmem
+    subtypeSequence.mem_subtype hwfLoan.2.2.1 hmem
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
     exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD hkill hviewD
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=

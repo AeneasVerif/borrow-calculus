@@ -152,10 +152,10 @@ theorem CyclicRepr.toBC_subtype_empty
            types the payload `v.toBC ≤ ML none f` at the activated loan's own index `Α`
            (`CyclicRepr.toBC_subtype` below closes this case at `Α`). Closing it at `∅`
            needs a payload typing at `∅`, i.e. that no visible shared loan of the payload
-           is justified by `Α` alone; this is the hiding obstruction of the exposure case
-           below (feas-snap-hiding.md), not instantiated for activated loans. The
-           classification as proof-only is UNVERIFIED: this is likely an sb-change, by
-           the same index gap as the former reserved-loan / mutable-borrow sites. -/
+           is justified by `Α` alone. Since `cyclicSetJustified` was removed (coverage
+           conjuncts are index-based), hiding such a loan in the proof-only snapshot is
+           legal; the missing piece is the same snapshot extension as in the exposure
+           case below (`Value.WellFormed.hideSubsumed`). -/
         sorry
   | activatedResBorrow =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
@@ -277,24 +277,22 @@ theorem CyclicRepr.toBC_subtype_empty
               | none => exact .refl (by simp only [Value.toBC])
               | some αs => exact .refl (by simp only [Value.toBC])
           | true =>
-              /- TODO(sb-change): exposing an abstract ADT replays its field typing,
+              /- TODO(proof): exposing an abstract ADT replays its field typing,
                  which `Value.WellFormed` stores at the ADT's own index `Α`
                  (`CyclicRepr.toBC_subtype` below closes this case at `Α`), while this
                  index-free decrease needs it at `∅`. A visible shared loan of a field
-                 may be justified only by `Α` (Subtype-SharedLoan-Subsumed); the only
-                 proof-only repair is to hide it in the snapshot, which is unsafe under
-                 the frozen `cyclicSetJustified` when that loan is the only justifier of a
-                 cycle-set member (report feas-snap-hiding.md, §2.3).
-                 COUNTER-EXAMPLE (feas-snap-hiding.md §2.3): `T = enum { A(Box<Box<T>>), B }`,
-                 Γ with only `h` live; Ω = { l ↦ `CMB ℓ {h} none T T (adt T 0 false (some [])
-                 [] [box (SL true ℓ' (some h) (box (CML false ℓ {h} none T [])))])`,
-                 s ↦ `SB ℓ' h Box<T> (some h) Box<T>` }, which satisfies every frozen
-                 clause. A shared constructor observation through `s` must expose the CMB
-                 content root (two constructors), and the exposed image needs
-                 `SL h Box<T> ≤ Box<T>` at `∅`: h is live and `∅` has no member, so neither
-                 Subtype-SharedLoan-Subsumed nor -Dead-Left applies. Hiding `ℓ'` instead
-                 leaves the live `h ∈ Α_c` without a visible justifier
-                 (`cyclicSetJustified`), and every other proof-only choice fails there. -/
+                 may be justified only by `Α` (Subtype-SharedLoan-Subsumed); the repair is
+                 to hide it in the proof-only snapshot (feas-snap-hiding.md, problem C).
+                 This used to be blocked by `cyclicSetJustified` (hiding the only visible
+                 justifier of a cycle-set member); with the coverage conjuncts, which
+                 only read the index, it is legal. Missing lemma
+                 `Value.WellFormed.hideSubsumed`: turning a visible `SL true ℓ γ w` with
+                 a live index member above `γ` into `SL false ℓ γ w` preserves
+                 `Value.WellFormed` (the hidden-loan clause holds by assumption; every
+                 coverage witness inside that was `γ` is replaced by that member,
+                 coverage being monotone under `⊑`) and keeps the BC image; plus the
+                 extension of `Value.cyclicSnapshot` and its `CyclicRepr`/frozen
+                 consumers to perform this hiding. -/
               sorry
 termination_by sizeOf v
 decreasing_by
@@ -497,7 +495,7 @@ theorem CyclicRepr.toBC_sharedSubtype
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
-      have hp' := hp.toShared hD hw.2.2.2.2.1
+      have hp' := hp.toShared hD hw.2.2.2.2.2.1
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (latestFuture_sharedSubtype hp' hviews)
   | activatedResLoan α p c β f v =>

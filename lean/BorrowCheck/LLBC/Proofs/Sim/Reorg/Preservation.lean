@@ -52,7 +52,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hts⟩
   | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
-      obtain ⟨hle, hfp, hs, hf, hp, hts⟩ := h
+      obtain ⟨hle, -, hfp, hs, hf, hp, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hts⟩
   | activatedResBorrow α p β f v =>
@@ -100,7 +100,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ⟨hp, hcur, fun u he => Option.some.inj he ▸ hw.annotationsWf⟩
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       simp only [Value.AnnotationsWf]
-      exact ⟨h.2.2.1, h.2.2.2⟩
+      exact ⟨h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
       simp only [Value.AnnotationsWf]
       exact ⟨h.2.2.2.2.1, h.2.2.2.2.2, h.2.2.2.1.annotationsWf⟩

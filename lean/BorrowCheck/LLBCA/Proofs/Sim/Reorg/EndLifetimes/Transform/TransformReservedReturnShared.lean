@@ -77,7 +77,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     Value.SharedTransform D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
       (.deadMutBorrow none f (latestFuture p ts) none) := by
   have hn : (Value.deadMutBorrow none f (latestFuture p ts) none).WellFormed D Δ Γ ∅ true :=
-    ⟨hw.2.1, .empty, hw.2.2.2.1, BC.Value.WellFormed.latestFuture hw.2.2.2.2.1 hw.2.2.2.2.2⟩
+    ⟨hw.2.2.1, .empty, hw.2.2.2.2.1, BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2⟩
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨∅, hn⟩

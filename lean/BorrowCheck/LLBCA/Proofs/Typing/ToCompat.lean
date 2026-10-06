@@ -239,9 +239,9 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       have hlatest :
           (latestFuture τ_f τ_seq).shape = τ_view.shape :=
-        (subtypeSequence.mem_shape hwf.2.1
+        (subtypeSequence.mem_shape hwf.2.2.1
           (latestFuture_mem τ_f τ_seq)).symm.trans
-          (subtypeSequence.mem_shape hwf.2.1 hmem)
+          (subtypeSequence.mem_shape hwf.2.2.1 hmem)
       have htarget : τ_view.shape = τ₀.shape := by
         simpa only [BC.Value.shape] using hshared.toShape
       simp only [Value.cyclicMutLoan_toBC_shape]
@@ -286,7 +286,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | cyclicResBorrow hv hτ hb hmem hf hcurrent =>
       intro hwf
       subst_vars
-      have hs := hwf.2.2.1
+      have hs := hwf.2.2.2.1
       have he := hs.latestFuture_shape.trans
         ((subtypeSequence.mem_shape hs hmem).trans hcurrent.toShape)
       simp only [Value.toBC, BC.Value.shape]
@@ -555,15 +555,15 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       subst_vars
       have hwview := (by
         rcases List.mem_cons.mp hmem with rfl | hm
-        · exact hwf.2.2.2.2.1
-        · exact hwf.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
-      have hwf' := (BC.Compat.wellFormed_iff hD hf).mp hwf.2.2.2.1
+        · exact hwf.2.2.2.2.2.1
+        · exact hwf.2.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
+      have hwf' := (BC.Compat.wellFormed_iff hD hf).mp hwf.2.2.2.2.1
       have hwc' := (hcurrent.wellFormed_iff hD).mp hwview
       simp only [BC.Value.WellFormed]
       exact ⟨BC.Compat.ofShape hwf' hwc'
-          (hf.toShape.symm.trans (hwf.2.1.toShape.trans
-            (hwf.2.2.1.latestFuture_shape.trans
-              ((subtypeSequence.mem_shape hwf.2.2.1 hmem).trans hcurrent.toShape)))),
+          (hf.toShape.symm.trans (hwf.2.2.1.toShape.trans
+            (hwf.2.2.2.1.latestFuture_shape.trans
+              ((subtypeSequence.mem_shape hwf.2.2.2.1 hmem).trans hcurrent.toShape)))),
         hwf', hwc'⟩
   | activatedResLoan hv hτ hd hp hc hinner ih =>
       intro hwf
@@ -624,8 +624,8 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       refine (hshared.wellFormed_iff hD).mp
         (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
       rcases List.mem_cons.mp hmem with heq | hmem'
-      · rw [heq]; exact hwf.2.2.1
-      · exact hwf.2.2.2 _ hmem'
+      · rw [heq]; exact hwf.2.2.2.1
+      · exact hwf.2.2.2.2 _ hmem'
   | virtualMutLoan hv hα hmem hshared =>
       intro hwf
       subst_vars

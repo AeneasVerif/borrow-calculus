@@ -88,7 +88,7 @@ theorem Env.WellFormed.snapshot_table
         exact hcw.toBC
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
-        exact BC.Subtype.trans ht.of_empty_alpha (hv.2.1.mem_subtype (latestFuture_mem τ_f τs))
+        exact BC.Subtype.trans ht.of_empty_alpha (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
       obtain ⟨e, he, hs⟩ := hle.guidedErasure_self hD hbw
       refine ⟨e, ?_⟩
       intro π' vis' Α_c' α' τ_f' τs' hr'
@@ -134,8 +134,8 @@ theorem Env.WellFormed.snapshot_table
     · by_cases hex' : ∃ π Α_c β₀ β f p ts, EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
       · obtain ⟨π, Α_c, β₀, β, f, p, ts, hr⟩ := hex'
         have hv := Env.wellFormed_read_at hwf hr
-        obtain ⟨e, he, hs⟩ := (hv.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
-          hD hv.2.2.2.2.1
+        obtain ⟨e, he, hs⟩ := (hv.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
+          hD hv.2.2.2.2.2.1
         refine ⟨e, ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f', hr'⟩).elim

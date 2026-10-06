@@ -254,7 +254,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun τ hτ => ((hw.weak hD).2.2.2 τ hτ).2)
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
-      have hpW := hw.2.2.2.2.1
+      have hpW := hw.2.2.2.2.2.1
       exact .cyclicResBorrow rfl rfl ((hp.toCompat hD hpW).symm) (.refl rfl)
         (fun τ hτ => ((hw.weak hD).2.2.2 τ hτ).2)
   | activatedResLoan α p c β f v =>
@@ -378,9 +378,9 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨σ_f, σs, rfl, hb, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.1).symm ?_ rfl
+      refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.2.1).symm ?_ rfl
       intro τ hτ
-      exact (hw.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.1
+      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.1
   | ifThenElse s b c τ =>
       obtain ⟨d, rfl, hc⟩ := h.invert
       exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (.refl rfl)

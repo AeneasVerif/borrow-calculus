@@ -665,13 +665,13 @@ theorem Value.cyclicSnapshot_wellFormed
       | false => exact hv
       | true =>
           have hview := hb.crb (.base rfl rfl)
-          have hwr := hview.1.wellFormed (Δ := Δ.toBC) hD hv.2.2.2.2.1
-          have hwl := latestFuture_replicate_wellFormed (n := ts.length) hv.2.2.2.2.1 hwr
+          have hwr := hview.1.wellFormed (Δ := Δ.toBC) hD hv.2.2.2.2.2.1
+          have hwl := latestFuture_replicate_wellFormed (n := ts.length) hv.2.2.2.2.2.1 hwr
           have hp := (latestFuture_replicate_le (.refl rfl) hview.2).toCompat hD hwl
           simp only [↓reduceIte]
-          refine ⟨hv.1, hv.2.1.trans hp.symm,
+          refine ⟨hv.1, hv.2.1, hv.2.2.1.trans hp.symm,
             subtypeSequence.replicate_of hview.1.sound ts.length,
-            hv.2.2.2.1, hv.2.2.2.2.1, ?_⟩
+            hv.2.2.2.2.1, hv.2.2.2.2.2.1, ?_⟩
           intro τ hτ
           obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
           exact hwr
@@ -747,7 +747,8 @@ theorem Value.cyclicSnapshot_wellFormed
       have hwBase := (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).1
       have hview := (hb.cmlView (.base rfl rfl)).1
       have hwl := hview.wellFormed (Δ := Δ.toBC) hD hwBase
-      refine ⟨hv.1, subtypeSequence.replicate_of hview.sound τs.length, hwBase, ?_⟩
+      refine ⟨hv.1, hv.2.1, subtypeSequence.replicate_of hview.sound τs.length,
+        hwBase, ?_⟩
       intro σ hs
       obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hs
       exact hwl

@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Env
 import BorrowCheck.LLBCA.TypeVariable
 import BorrowCheck.LLBCA.Path
+import BorrowCheck.LLBCA.EnlargeCyclicSets
 import BorrowCheck.LLBCA.PathFormat
 import BorrowCheck.LLBCA.EnvFormat
 import BorrowCheck.LLBCA.ToBC

@@ -25,10 +25,10 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
   obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hr
   obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
-  have hp := hw_b.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.1
+  have hp := hw_b.2.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.2.1
   exact (ht.toCompat h.declsWf hw_l.2.2.2.1.toBC).trans
-    ((hp.toCompat h.declsWf hw_b.2.2.2.2.1).trans
-      (hw_b.2.1.symm.trans (hf.toCompat h.declsWf hw_b.2.2.2.1)))
+    ((hp.toCompat h.declsWf hw_b.2.2.2.2.2.1).trans
+      (hw_b.2.2.1.symm.trans (hf.toCompat h.declsWf hw_b.2.2.2.2.1)))
 
 theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
@@ -261,8 +261,9 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
     obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
     have he := h.read_emptyWf_of_underVar hb hm
     simp only [Value.toBC, BC.Value.WellFormed] at he
-    have hs := hw_b.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.1
-    have hpEmpty := ((hs.toCompat h.declsWf hw_b.2.2.2.2.1).wellFormed_iff h.declsWf).mpr he.2.2
+    have hs := hw_b.2.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.2.1
+    have hpEmpty :=
+      ((hs.toCompat h.declsWf hw_b.2.2.2.2.2.1).wellFormed_iff h.declsWf).mpr he.2.2
     have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht hpEmpty
     have hn := h.read_no_var_of_emptyWf hchild hcurrent hi
     rw [hp] at hm

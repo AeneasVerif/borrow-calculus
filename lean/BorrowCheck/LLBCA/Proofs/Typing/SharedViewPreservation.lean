@@ -2556,7 +2556,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | cyclicResBorrow hv hτ hb₀ hmem hc hview =>
               cases hv
-              have hfwf := (hf.wellFormed_iff hD).mpr hwf.2.2.2.1
+              have hfwf := (hf.wellFormed_iff hD).mpr hwf.2.2.2.2.1
               have hmem' := List.mem_cons.mpr (show _ = p ∨ _ ∈ ts' from
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
               exact .cyclicResBorrow rfl hτ hb₀ hmem' ((hf.toCompat hD hfwf).trans hc) hview

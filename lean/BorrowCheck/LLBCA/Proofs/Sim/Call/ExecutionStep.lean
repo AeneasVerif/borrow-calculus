@@ -391,8 +391,7 @@ theorem call_realization_step
                   rw [hframes_r]
                   exact hsaved.trans hf_b
                 obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                  restore_call_return_framed hle_b
-                    (hbodyExec.frozenOrderKept _ _ _ rfl) hf₀
+                  restore_call_return_framed hle_b hf₀
                     hinv.core.wellFormedAndLive.tyVarsWf
                     hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
                 have hdecl_out : f_d.output.subst σ = τ_out :=
@@ -719,8 +718,7 @@ theorem call_frozen_induction_step
                   rw [hframes_r]
                   exact hsaved.trans hf_b
                 obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                  restore_call_return_framed hle_b
-                    (hbodyExec.frozenOrderKept _ _ _ rfl) hf
+                  restore_call_return_framed hle_b hf
                     hi.core.wellFormedAndLive.tyVarsWf
                     hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
                 have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by

@@ -29,7 +29,7 @@ theorem EnvWrite.refine_cyclicBase_raw
             exact hread
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtype hwf.declsWf (hroot.read_at hread).2.2.2.2.1)
+          (hcf.subtype hwf.declsWf (hroot.read_at hread).2.2.2.2.2.1)
       have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
@@ -107,9 +107,9 @@ theorem EnvWrite.refine_cyclicBase
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
   obtain ⟨hnewwf, hback, hfrozen, hlive⟩ := cyclicResBorrow_refine_local hwf.declsWf hlocal hcf
-  have hall (Ξ : BC.LftCtx)
-      (h : (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).AllValidLifetimes Ξ) :
-      (Value.cyclicResBorrow ℓ Α_c b₀ β future new suffix).AllValidLifetimes Ξ :=
+  have hall (Ξ : BC.LftCtx) {A : BC.LftSet}
+      (h : (Value.cyclicResBorrow ℓ A b₀ β future old suffix).AllValidLifetimes Ξ) :
+      (Value.cyclicResBorrow ℓ A b₀ β future new suffix).AllValidLifetimes Ξ :=
     ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hlive Ξ h.2.2.2.2.1, h.2.2.2.2.2⟩
   have hf (Ξ : BC.LftCtx)
       (h : (Value.cyclicResBorrow ℓ Α_c b₀ β future old suffix).Frozen Ξ) :
@@ -139,7 +139,8 @@ theorem EnvWrite.refine_cyclicBase
             exact hr
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target :=
-        hwrite.refine_cyclicBase_repr hread (hcf.subtype hwf.declsWf hlocal.2.2.2.2.1)
+        hwrite.refine_cyclicBase_repr hread
+          (hcf.subtype hwf.declsWf hlocal.2.2.2.2.2.1)
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
@@ -155,7 +156,8 @@ theorem EnvWrite.refine_cyclicBase
             rw [Env.outFrames_bindings]
             rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
           have hfr := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-          exact hfr.write hwrite.eraseHidden (hall _ (hfr.read hread.eraseHidden))
+          exact hfr.write hwrite.eraseHidden.eraseCyclicSets
+            (hall _ (hfr.read hread.eraseHidden.eraseCyclicSets))
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -165,7 +167,8 @@ theorem EnvWrite.refine_cyclicBase
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
-        exact hvalid.write hwrite.eraseHidden (hall Ξ (hvalid.read hread.eraseHidden))
+        exact hvalid.write hwrite.eraseHidden.eraseCyclicSets
+          (hall Ξ (hvalid.read hread.eraseHidden.eraseCyclicSets))
       · intro Ξ hvars Q name w hvar
         rcases hwrite.read_cases hvar with hdisj | hinside | habove
         · exact hvars hdisj.2
@@ -294,13 +297,13 @@ theorem EnvWrite.rebase_cyclicBase_from_current
         have hnewLive := toBC_allLive (hcurrentW.weak hwf.declsWf) hc rfl
         exact hvalid.write hwrite
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hleaf.2.2.2.1, hnewLive, hleaf.2.2.2.2.2⟩
-      have hallE (Ξ : BC.LftCtx) (hfr : root.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ) :
-          target.eraseHiddenLoanLifetimes.AllValidLifetimes Ξ := by
-        have hleaf := hfr.read hread.eraseHidden
-        have hc := (hfr.read hloanRead.eraseHidden).2.2.2.1
-        have hnewLive := toBC_allLive (hcurrentW.weak hwf.declsWf).eraseHidden hc
-          (Value.toBC_eraseHidden current)
-        exact hfr.write hwrite.eraseHidden
+      have hallE (Ξ : BC.LftCtx) (hfr : root.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) :
+          target.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
+        have hleaf := hfr.read hread.eraseHidden.eraseCyclicSets
+        have hc := (hfr.read hloanRead.eraseHidden.eraseCyclicSets).2.2.2.1
+        have hnewLive := toBC_allLive (hcurrentW.weak hwf.declsWf).eraseHidden.eraseCyclicSets hc
+          ((Value.toBC_eraseCyclicSets _).trans (Value.toBC_eraseHidden current))
+        exact hfr.write hwrite.eraseHidden.eraseCyclicSets
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hleaf.2.2.2.1, hnewLive, hleaf.2.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs

@@ -418,8 +418,8 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
       | cyclicMutLoan vis ℓ Α_c α f ts =>
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
-          exact ⟨hw.1, subtypeSequence.expand hD s c hw.2.2.1 hw.2.2.2 hw.2.1,
-            hτ hw.2.2.1, forall_wf_map s c hD hw.2.2.2⟩
+          exact ⟨hw.1, hw.2.1, subtypeSequence.expand hD s c hw.2.2.2.1 hw.2.2.2.2 hw.2.2.1,
+            hτ hw.2.2.2.1, forall_wf_map s c hD hw.2.2.2.2⟩
       | cyclicMutBorrow ℓ Α_c β p q w =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hcp, hdead, hht, hww, hpw, hqw⟩ := hw
@@ -486,12 +486,12 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           exact ⟨hrb', ih (by simp at hsz; omega) hww hgw, hht'⟩
       | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨h₁, hcl, hseq, hfw, hpw, htw⟩ := hw
+          obtain ⟨h₁, hcov, hcl, hseq, hfw, hpw, htw⟩ := hw
           have hlw := latestFuture_wellFormed hpw htw
           have hcl' := BC.Compat.expand s c hfw hlw hcl
           rw [← latestFuture_map (BC.Value.expand s c)] at hcl'
           simp only [Value.expand, Value.WellFormed]
-          exact ⟨h₁, hcl', subtypeSequence.expand hD s c hpw htw hseq,
+          exact ⟨h₁, hcov, hcl', subtypeSequence.expand hD s c hpw htw hseq,
             hτ hfw, hτ hpw, forall_wf_map s c hD htw⟩
       | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
           simp only [Value.WellFormed] at hw
@@ -739,7 +739,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       intro Γwf Αwf allowDead hw hτ hg
       subst hv
       simp only [Value.WellFormed] at hw
-      have hvw := wf_of_mem_cons hw.2.2.1 hw.2.2.2 hmem
+      have hvw := wf_of_mem_cons hw.2.2.2.1 hw.2.2.2.2 hmem
       have hss' := hss.expand hD s c (BC.Value.WellFormed.mutLoan_iff.mpr hvw)
       simp only [BC.Value.expand] at hss'
       simp only [Value.expand]
@@ -786,10 +786,10 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.WellFormed] at hw
       simp only [BC.Value.WellFormed.mutBorrow_iff] at hτ
-      have hvw := wf_of_mem_cons hw.2.2.2.2.1 hw.2.2.2.2.2 hmem
+      have hvw := wf_of_mem_cons hw.2.2.2.2.2.1 hw.2.2.2.2.2.2 hmem
       simp only [Value.expand, BC.Value.expand]
       exact .cyclicResBorrow rfl rfl hge (mem_cons_expand s c hmem)
-        (BC.Compat.expand s c hw.2.2.2.1 hτ.2.1 hc) (hss.expand hD s c hvw)
+        (BC.Compat.expand s c hw.2.2.2.2.1 hτ.2.1 hc) (hss.expand hD s c hvw)
   | activatedResBorrow hv ht hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht

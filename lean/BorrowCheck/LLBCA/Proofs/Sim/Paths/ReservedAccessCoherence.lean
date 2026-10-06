@@ -178,7 +178,7 @@ private theorem no_live_reserved_empty_future
       obtain ⟨π_b, b, promise, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
-      have hbaseView := (hw.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.1
+      have hbaseView := (hw.2.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.2.1
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       have hchildTarget := BC.SharedSubtype.transRule (htyped.toShared hwf.declsWf hchild.toBC)

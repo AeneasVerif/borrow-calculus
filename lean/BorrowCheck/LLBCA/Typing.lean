@@ -130,21 +130,60 @@ def Values.eraseHiddenLoanLifetimes : List Value → List Value
   | v :: vs => v.eraseHiddenLoanLifetimes :: Values.eraseHiddenLoanLifetimes vs
 end
 
+mutual
+/-- `v` with the set `Α_c` stored in every cyclic value replaced by `∅`. -/
+def Value.eraseCyclicSets : Value → Value
+  | .var a v => .var a v.eraseCyclicSets
+  | .tuple vs => .tuple (Values.eraseCyclicSets vs)
+  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p v.eraseCyclicSets
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow α τ_p τ_c (some v.eraseCyclicSets)
+  | .cyclicMutLoan vis ℓ _ α τ_f τs => .cyclicMutLoan vis ℓ ∅ α τ_f τs
+  | .cyclicMutBorrow ℓ _ β τ_p τ_c v =>
+      .cyclicMutBorrow ℓ ∅ β τ_p τ_c v.eraseCyclicSets
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α v.eraseCyclicSets τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α v.eraseCyclicSets
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α v.eraseCyclicSets
+  | .deadShrBorrow α τ (some v) => .deadShrBorrow α τ (some v.eraseCyclicSets)
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow α τ_p β τ_f v_b.eraseCyclicSets
+  | .cyclicResBorrow ℓ _ β₀ β τ_f τ_p τs => .cyclicResBorrow ℓ ∅ β₀ β τ_f τ_p τs
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α τ_p v_c.eraseCyclicSets vis β₀ β τ_f τs
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      .activatedResLoan α τ_p τ_c β τ_f v_l.eraseCyclicSets
+  | .cyclicResLoan vis ℓ _ β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ ∅ β₀ β τ_f τs v_c.eraseCyclicSets
+  | .box v => .box v.eraseCyclicSets
+  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseCyclicSets vs)
+  | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
+  | .ifThenElse s b v τ => .ifThenElse s b v.eraseCyclicSets τ
+  | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
+  | v@(.deadMutBorrow _ _ _ none) | v@(.deadShrBorrow _ _ none) | v@(.resBorrow ..)
+  | v@(.bot none _) => v
+
+def Values.eraseCyclicSets : List Value → List Value
+  | [] => []
+  | v :: vs => v.eraseCyclicSets :: Values.eraseCyclicSets vs
+end
+
 /-- `frozen_lifetimes(Γ, v)` — every lifetime occurrence of `v` is empty or
     *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
     set is `Γ`'s frozen set, except the lifetimes of hidden shared loans, which
-    are invisible to BC. As for `Value.AllValidLifetimes` itself, the BC type
+    are invisible to BC, and the sets `Α_c` stored in cyclic values, which BC
+    does not see either. As for `Value.AllValidLifetimes` itself, the BC type
     carried by a bottom is *not* constrained: it is only a memory-layout witness.
 
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
 def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
-  Value.AllValidLifetimes Γ.frozenOnly v.eraseHiddenLoanLifetimes
+  Value.AllValidLifetimes Γ.frozenOnly v.eraseHiddenLoanLifetimes.eraseCyclicSets
 
 /-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
     `Γ`, every value bound outside the current frame has frozen lifetimes.
-    Bottom layout annotations and hidden shared loans retain the exemptions of
-    `Value.FrozenLifetimes`.
+    Bottom layout annotations, hidden shared loans and stored cyclic sets retain
+    the exemptions of `Value.FrozenLifetimes`.
 
     A lifetime the caller still relies on must, from the callee's point of view,
     outlive the callee's body — which is exactly what `Γ.frozen` means. See

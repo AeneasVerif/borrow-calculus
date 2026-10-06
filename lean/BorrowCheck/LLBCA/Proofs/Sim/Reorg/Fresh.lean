@@ -1489,7 +1489,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨Α_w, hw⟩ := hw
     have hmbWf : BC.Value.WellFormed D Δ.toBC (.mutBorrow β f (latestFuture p ts)) :=
       BC.Value.WellFormed.mutBorrow_iff.mpr
-        ⟨hw.2.1, hw.2.2.2.1, BC.Value.WellFormed.latestFuture hw.2.2.2.2.1 hw.2.2.2.2.2⟩
+        ⟨hw.2.2.1, hw.2.2.2.2.1,
+          BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2⟩
     have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
       ⟨hal.2.1, hal.2.2.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2⟩
     exact .cyclicResBorrow rfl (BC.Forgettable.addLive hD hfresh hΑ hmbWf
@@ -1630,7 +1631,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .cyclicMutLoan rfl
       (BC.Forgettable.addLive hD hfresh hΑ
         (BC.Value.WellFormed.mutLoan_iff.mpr
-          (BC.Value.WellFormed.latestFuture hwf.2.2.1 hwf.2.2.2))
+          (BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2))
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall) hforget)
   case cyclicMutBorrow =>
     /- Both obligations are directly on the stored types, so no `ToBC` premise
@@ -1758,6 +1759,18 @@ private theorem BC.LftSet.filterLe_ne_fresh {Γ : BC.LftCtx} {α : Lifetime}
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α, β ≠ some α :=
   fun _ hβ => BC.LftLiveOpt.ne_fresh hfresh (BC.LftSet.mem_filterLe.mp hβ).1.valid
 
+/-- Adding a fresh live lifetime preserves the coverage conjunct of the cyclic
+    clauses, as for the hidden shared loan's justification. -/
+private theorem CyclicCover.addLive {Γ : BC.LftCtx} {α : Lifetime}
+    {Α Α_c : BC.LftSet} {allowDead : Bool} (hfresh : Γ.fresh α)
+    (hne : ∀ γ ∈ Α_c, γ ≠ some α) (h : CyclicCover Γ Α Α_c allowDead) :
+    CyclicCover (Γ.addLive α) Α Α_c allowDead := by
+  intro g hg
+  rcases h g hg with hdead | ⟨γ, hγ, hle, hnd⟩
+  · exact Or.inl ⟨hdead.1, BC.LftDead.addLive_of_ne hfresh (hne _ hg) hdead.2⟩
+  · exact Or.inr ⟨γ, hγ, BC.LftLe.addLive_of_ne hfresh (hne _ hg) hle,
+      fun hd => hnd ((BC.Ctx.Le.addLive_rev α).lftDead hd)⟩
+
 private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α)
@@ -1819,8 +1832,11 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hlA γ hγ)) hlc hc,
               Forgettable.addLive hD hfresh BC.LftSet.empty_ne hlc hc hforget, hf, hs⟩
         | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
-            obtain ⟨hβ, hcompat, hseq, hf, hp, hs⟩ := h
+            obtain ⟨hβ, hcov, hcompat, hseq, hf, hp, hs⟩ := h
             exact ⟨BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hal.2.1) hβ,
+              (CyclicCover.addLive hfresh
+                (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.2.1 γ hγ)) hcov).retarget
+                  (BC.LftSet.filterLe_addLive_retarget hfresh),
               hcompat, (subtypeSequence.addLive hD hfresh (BC.LftSet.filterLe_ne_fresh hfresh)
                 hp hal.2.2.2.2.1 hal.2.2.2.2.2 hseq).retarget_alpha
                   (BC.LftSet.filterLe_addLive_retarget hfresh),
@@ -1937,9 +1953,11 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | cyclicMutLoan vis ℓ Α_c β τ_f τs =>
             exact ⟨fun hvis => BC.LftDead.addLive_of_ne hfresh
                 (BC.LftLiveOpt.ne_fresh hfresh hal.1) (h.1 hvis),
-              subtypeSequence.addLive hD hfresh hΑ h.2.2.1 hal.2.2.1
-                hal.2.2.2 h.2.1,
-              h.2.2.1, h.2.2.2⟩
+              CyclicCover.addLive hfresh
+                (fun γ hγ => BC.LftLiveOpt.ne_fresh hfresh (hal.2.1 γ hγ)) h.2.1,
+              subtypeSequence.addLive hD hfresh hΑ h.2.2.2.1 hal.2.2.1
+                hal.2.2.2 h.2.2.1,
+              h.2.2.2.1, h.2.2.2.2⟩
         | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
             exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
                 (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.2.1,
@@ -2610,8 +2628,6 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      cyclicSetJustified := ?_
-      cyclicSetComplete := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -2694,7 +2710,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     exact ⟨π_b, β, f_b, p, ts_b, hb,
       HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hlb.2.2.2.2.1) ht,
-      transport hwb.2.2.2.1 hlb.2.2.2.1 hll.2.2.2.2.1 hf⟩
+      transport hwb.2.2.2.2.1 hlb.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ Α_c b₀ β f p ts hb
     obtain ⟨π_l, vis, b, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hb
     have hll := h.allLive_read hl
@@ -2704,47 +2720,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     exact ⟨π_l, vis, b, f_l, ts_l, c, hl,
       HasType.addLive h.declsWf hfresh BC.LftSet.empty_ne hwl.2.2.2.1 hll.2.2.2.1
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hlb.2.2.2.2.1) ht,
-      transport hwb.2.2.2.1 hlb.2.2.2.1 hll.2.2.2.2.1 hf⟩
-  · constructor
-    · intro π_l vis ℓ Α_c α_l τ_f τs g hr hg hlive
-      have hgΓ : BC.LftLive Γ g := (h.allLive_read hr).2.1 _ hg
-      obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
-        h.cyclicSetJustified'.1 hr hg hgΓ
-      have hne : (some g : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfresh hgΓ
-      exact ⟨π', ℓ', g', v', P, w, hl, BC.LftLe.addLive_of_ne hfresh hne hle,
-        BC.LftLive.addLive hlive', hp.addLive hfresh (by simpa [Capa.NoLifetime] using hne)⟩
-    · intro π_b ℓ Α_c b₀ β f p ts g hr hg hlive
-      have hgΓ : BC.LftLive Γ g := (h.allLive_read hr).2.2.1 _ hg
-      obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ :=
-        h.cyclicSetJustified'.2 hr hg hgΓ
-      have hne : (some g : Option Lifetime) ≠ some α := BC.LftLiveOpt.ne_fresh hfresh hgΓ
-      exact ⟨π', ℓ', g', v', P, w, hl, BC.LftLe.addLive_of_ne hfresh hne hle,
-        BC.LftLive.addLive hlive', hp.addLive hfresh (by simpa [Capa.NoLifetime] using hne)⟩
-  · have hrev := BC.Ctx.Le.addLive_rev (Γ := Γ) α
-    have hgΓ : ∀ {π' : Path} {ℓ' : LoanId} {g g' : Lifetime} {v' : Value},
-        EnvRead Ω π' (.shrLoan true ℓ' (some g') v') → BC.LftLive (Γ.addLive α) g →
-        BC.LftLe (Γ.addLive α) (some g) (some g') → BC.LftLive Γ g := by
-      intro π' ℓ' g g' v' hl hlive hle
-      rcases Finset.mem_insert.mp hlive with rfl | hg
-      · have heq := BC.LftLe.eq_of_no_outgoing (Γ := Γ.addLive g)
-          (Finset.mem_insert_self g Γ.live) (fun c hc => (hfresh.2.2 c hc).1) hle rfl
-        injection heq with heq
-        subst heq
-        exact (hfresh.1 (h.allLive_read hl).1).elim
-      · exact hg
-    constructor
-    · intro π_l vis ℓ Α_c α_l τ_f τs π' ℓ' g g' v' P w hr hl hlive hle hp
-      have hg := hgΓ hl hlive hle
-      obtain ⟨g'', hm, hle''⟩ :=
-        h.cyclicSetComplete'.1 hr hl hg (hrev.lftLe hle) (hp.mono hrev)
-      exact ⟨g'', hm,
-        BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hg) hle''⟩
-    · intro π_b ℓ Α_c b₀ β f p ts π' ℓ' g g' v' P w hr hl hlive hle hp
-      have hg := hgΓ hl hlive hle
-      obtain ⟨g'', hm, hle''⟩ :=
-        h.cyclicSetComplete'.2 hr hl hg (hrev.lftLe hle) (hp.mono hrev)
-      exact ⟨g'', hm,
-        BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hg) hle''⟩
+      transport hwb.2.2.2.2.1 hlb.2.2.2.1 hll.2.2.2.2.1 hf⟩
   · intro π_b ℓ α₀ τ₀ β τ hborrow
     obtain ⟨π_l, vis, γ, v_l, hloan, hle, hsub⟩ := h.sbToSl hborrow
     have halb := h.allLive_read hborrow

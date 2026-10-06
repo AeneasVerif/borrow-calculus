@@ -185,17 +185,6 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         hloan hborrow hdisj hwLoan hwBorrow hto hlinks
       cmbToCml := Env.resolveReserved_cmbToCml hinv.wellFormed
         hloan hborrow hdisj hwLoan hwBorrow hto hlinks
-      /- TODO(proof): transport `cyclicSetJustified` across the two writes that
-         resolve the reserved cycle (CRL → mutable loan, CRB → mutable borrow).
-         The justifying `PlaceEval … (.deref g)` walks of the *other* cycles may
-         traverse the resolved pair (the CRL/CRB jump becomes an ordinary
-         mutable-borrow jump), and a walk-rerouting lemma for these writes is
-         missing. No rule or invariant change is needed. -/
-      cyclicSetJustified := sorry
-      /- TODO(proof): transport `cyclicSetComplete` across the same two writes;
-         a walk reaching another cycle's anchor may traverse the resolved pair,
-         so it needs the same walk-rerouting lemma. No rule or invariant change. -/
-      cyclicSetComplete := sorry
       rlToRb := hreserved.rlToRb
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb

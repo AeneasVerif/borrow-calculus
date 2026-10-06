@@ -297,8 +297,8 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | op hrv hop => exact hop.zeroLoans hwf hal hc
   | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
-  | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hfresh hw hv
-  | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hfresh hw hv
+  | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv
+  | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv
   | boolNeg hrv hop hview hv
   | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl

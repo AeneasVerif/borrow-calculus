@@ -62,8 +62,8 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hβ : BC.LftDead (Γ.killSet Alpha) β := .leDead hd hb.1
   have hn : (Value.deadMutBorrow none f (latestFuture p ts) none).WellFormed
       D Δ (Γ.killSet Alpha) ∅ true :=
-    ⟨hb.2.1, .empty, hb.2.2.2.1,
-      BC.Value.WellFormed.latestFuture hb.2.2.2.2.1 hb.2.2.2.2.2⟩
+    ⟨hb.2.2.1, .empty, hb.2.2.2.2.1,
+      BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.1 hb.2.2.2.2.2.2⟩
   have he : (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none f (latestFuture p ts) none).Endable D Δ (Γ.killSet Alpha) := by
     intro he
@@ -116,36 +116,24 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hrBorrow
   have hcurrentWf : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
-    /- TODO(sb-change): the retained content is well formed at the stored set
-       `Α_c` (`hwLoan.2.2.2.1`), whereas the replay of
-       `ReorgEnd-CyclicReservedBorrow-MutableReturn` runs at
-       `filterLe (some β₀) Α_c`, which has no live member once `β₀` is dead.
-       A hidden shared loan of the content justified only by a live member of
-       `Α_c` is then well formed at neither index, and no clause of
-       `Env.WellFormed` bounds the live members of `Α_c` by `β₀` (see
-       `cyclicResLoan_set_replay` in `RestoreCyclic.lean`, same gap). The
-       transport lemmas (`transportSubtypeSequenceBackward`,
-       `Value.cut_cyclicResBorrow`) require the source well formed at the
-       replay index. A fix is an invariant conjunct bounding the live members
-       of a reserved cycle's `Α_c` by `β₀` (together with a rule ensuring it),
-       or a rule replaying at `Α_c`.
-       COUNTER-EXAMPLE: `g'` live, `β₀` dead in `Γ.killSet Alpha`;
-         `x ↦ SL true ℓ' (some g') (SB ℓ'' g' τ (some g') τ)`,
-         `y ↦ CRL true ℓ {some g'} β₀ β_l f [] current` with
-         `current = SL false ℓ'' (some g') (CRB ℓ {some g'} β₀ none f p [])`.
-       The walk `x.loan →(deref SB, g' ≤ g') y.loan.loan` justifies `g' ∈ Α_c`
-       (and completeness forces it), the hidden loan `ℓ''` is covered by
-       `g' ∈ Α_c`, and `sbToSl` holds (`g' ≤ g'`). Yet `current` is not well
-       formed at `∅`: its hidden shared loan has the live lifetime `g'` and
-       `∅` has no member. -/
-    sorry
+    /- The retained content is well formed at the stored set `Α_c`. Every member
+       of `Α_c` is dead: by the coverage conjunct of the cyclic reserved borrow it
+       is dead or below a live member of `filterLe (some β₀) _`, and that filter
+       has no live member once `β₀` is dead. -/
+    refine hwLoan.2.2.2.1.change_alpha (fun γ hγ => .inl ?_)
+    cases γ with
+    | none => exact .empty
+    | some g =>
+        rcases hwBorrow.2.1 g hγ with hd | ⟨x, hx, -, hnd⟩
+        · exact hd.2
+        · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
   have hlCut : cut.AllValidLifetimes Γ :=
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.1 hlBorrow.2.2.2.2.2⟩
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
     ⟨BC.Subtype.trans hcut.subtype hcurrent,
-      hwBorrow.2.2.1.retarget_alpha
+      hwBorrow.2.2.2.1.retarget_alpha
         (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht

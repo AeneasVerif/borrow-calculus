@@ -104,10 +104,6 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      cyclicSetJustified := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
-        fun hr => by simpa [Value.loans] using noLoans hr⟩
-      cyclicSetComplete := ⟨fun hr => by simpa [Value.loans] using noLoans hr,
-        fun hr => by simpa [Value.loans] using noLoans hr⟩
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -167,7 +163,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     exact .lit rfl
   · simp [Env.OuterFramesFrozen, conditionalFixtureEnv, Env.outFrames,
       Env.bindings, Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes,
-      Value.AllValidLifetimes]
+      Value.eraseCyclicSets, Value.AllValidLifetimes]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl

@@ -154,6 +154,72 @@ noncomputable def Value.alphaAt (Γ : LftCtx) : BC.LftSet → Value → PathElem
       | none => Α
   | Α, _, _ => Α
 
+/-- The coverage conjunct of the cyclic clauses of `Value.WellFormed` (cyclic mutable
+    loan, cyclic reserved borrow): every member of the stored set `Α_c` is dead (in
+    the permissive mode) or below a live member of the index `Α`. It has exactly the
+    shape of the hidden shared loan's justification, pointwise. -/
+def CyclicCover (Γ : LftCtx) (Α Α_c : BC.LftSet) (allowDead : Bool) : Prop :=
+  ∀ γ, some γ ∈ Α_c →
+    (allowDead ∧ BC.LftDead Γ (some γ)) ∨
+    ∃ x ∈ Α, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x
+
+theorem CyclicCover.mono_allowDead {Γ : LftCtx} {Α Α_c : BC.LftSet}
+    {allowDead allowDead' : Bool} (h : CyclicCover Γ Α Α_c allowDead)
+    (hAD : allowDead = true → allowDead' = true) :
+    CyclicCover Γ Α Α_c allowDead' := by
+  intro γ hγ
+  rcases h γ hγ with hdead | hex
+  · exact Or.inl ⟨hAD hdead.1, hdead.2⟩
+  · exact Or.inr hex
+
+/-- With all members of the stored set live, the deadness disjunct is never used, so
+    the mode is irrelevant. -/
+theorem CyclicCover.of_live {Γ : LftCtx} {Α Α_c : BC.LftSet}
+    {allowDead allowDead' : Bool} (h : CyclicCover Γ Α Α_c allowDead)
+    (hl : ∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) :
+    CyclicCover Γ Α Α_c allowDead' := by
+  intro γ hγ
+  rcases h γ hγ with hdead | hex
+  · exact absurd (hl _ hγ) hdead.2.not_live
+  · exact Or.inr hex
+
+/-- Retargeting the index of a coverage conjunct, as for the hidden shared loan in
+    `Value.WellFormed.change_alpha`. -/
+theorem CyclicCover.retarget {Γ : LftCtx} {Α Α' Α_c : BC.LftSet} {allowDead : Bool}
+    (h : CyclicCover Γ Α Α_c allowDead)
+    (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
+    CyclicCover Γ Α' Α_c allowDead := by
+  intro g hg
+  rcases h g hg with hdead | ⟨γ, hγ, hle, hnd⟩
+  · exact Or.inl hdead
+  · rcases hΑ γ hγ with hdeadγ | ⟨δ, hδ, hle'⟩
+    · exact absurd hdeadγ hnd
+    · exact Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle',
+        fun hdδ => hnd (BC.LftDead.leDead hdδ hle')⟩
+
+/-- Shrinking the stored set of a coverage conjunct. -/
+theorem CyclicCover.subset {Γ : LftCtx} {Α Α_c Α'_c : BC.LftSet} {allowDead : Bool}
+    (h : CyclicCover Γ Α Α_c allowDead) (hsub : Α'_c ⊆ Α_c) :
+    CyclicCover Γ Α Α'_c allowDead :=
+  fun γ hγ => h γ (hsub hγ)
+
+/-- Lifetime-context weakening of a coverage conjunct, as for the hidden shared loan
+    in `Value.WellFormed.mono`. -/
+theorem CyclicCover.mono {Γ Γ' : LftCtx} {Α Α_c : BC.LftSet} {allowDead : Bool}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hDeadBack : allowDead = false →
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (h : CyclicCover Γ Α Α_c allowDead) :
+    CyclicCover Γ' Α Α_c allowDead := by
+  intro g hg
+  rcases h g hg with hdead | ⟨γ, hγ, hle, hnd⟩
+  · exact Or.inl ⟨hdead.1, hΓΓ'.lftDead hdead.2⟩
+  · by_cases hdγ : BC.LftDead Γ' γ
+    · by_cases hAD : allowDead = true
+      · exact Or.inl ⟨hAD, BC.LftDead.leDead hdγ (hΓΓ'.lftLe hle)⟩
+      · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
+    · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
+
 /-- **The permissive mode is weaker.** `allowDead` occurs only positively — it
     guards the deadness disjunct of the hidden shared loan's justification, and
     nowhere else — so strict well-formedness implies permissive
@@ -203,7 +269,8 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
                 exact ⟨hwf.1, hwf.2.1, hwf.2.2.1, hwf.2.2.2.1,
                   hwf.2.2.2.2.1,
                   hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
-        | cyclicMutLoan _ _ _ _ _ _ => exact hwf
+        | cyclicMutLoan _ _ _ _ _ _ =>
+            exact ⟨hwf.1, CyclicCover.mono_allowDead hwf.2.1 (fun _ => rfl), hwf.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ w =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1,
               hwf.2.2.2.1,
@@ -243,7 +310,8 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
             exact ⟨hwf.1, ih hwf.2.1 (by simp at hsize; omega), hwf.2.2⟩
         | cyclicResLoan =>
             exact hwf
-        | cyclicResBorrow => exact hwf
+        | cyclicResBorrow =>
+            exact ⟨hwf.1, CyclicCover.mono_allowDead hwf.2.1 (fun _ => rfl), hwf.2.2⟩
         | deadShrBorrow _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -1091,8 +1159,9 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         | cyclicResLoan =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ', hwf.2.2.2⟩
         | cyclicResBorrow =>
-            exact ⟨hwf.1, hwf.2.1,
-              hwf.2.2.1.retarget_alpha (BC.LftSet.filterLe_retarget hΑ), hwf.2.2.2⟩
+            exact ⟨hwf.1,
+              CyclicCover.retarget hwf.2.1 (BC.LftSet.filterLe_retarget hΑ), hwf.2.2.1,
+              hwf.2.2.2.1.retarget_alpha (BC.LftSet.filterLe_retarget hΑ), hwf.2.2.2.2⟩
         | deadMutBorrow _ _ _ wopt =>
             cases wopt with
             | none => exact hwf
@@ -1102,7 +1171,8 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   ih hwf.2.2.2.2.1 hΑ (by simp_all; omega),
                   hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | cyclicMutLoan _ _ _ _ _ _ =>
-            exact ⟨hwf.1, hwf.2.1.retarget_alpha hΑ', hwf.2.2.1, hwf.2.2.2⟩
+            exact ⟨hwf.1, CyclicCover.retarget hwf.2.1 hΑ,
+              hwf.2.2.1.retarget_alpha hΑ', hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ w => exact hwf
         | virtualMutLoan α₀ α w τ_f τs =>
             refine ⟨ih hwf.1 hΑ (by simp_all; omega), hwf.2.1,
@@ -1720,9 +1790,12 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
               hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1,
-              (hwf.2.2.1.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
-              hwf.2.2.2⟩
+            exact ⟨hΓΓ'.lftLe hwf.1,
+              (CyclicCover.mono hΓΓ' hDeadBack hwf.2.1).retarget
+                (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hwf.2.2.1,
+              (hwf.2.2.2.1.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'),
+              hwf.2.2.2.2⟩
         | deadMutBorrow _ _ _ vopt =>
             cases vopt with
             | none =>
@@ -1735,8 +1808,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                   hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | cyclicMutLoan _ _ _ _ _ _ =>
             exact ⟨fun hvis => hΓΓ'.lftDead (hwf.1 hvis),
-              hwf.2.1.mono hΓΓ',
-              hwf.2.2.1, hwf.2.2.2⟩
+              CyclicCover.mono hΓΓ' hDeadBack hwf.2.1,
+              hwf.2.2.1.mono hΓΓ',
+              hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ v =>
             exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
               hwf.2.2.1.mono hΓΓ',
@@ -2325,8 +2399,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                itself. -/
             have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · rw [heq]; exact hwf.2.2.1
-              · exact hwf.2.2.2 _ hmem
+              · rw [heq]; exact hwf.2.2.2.1
+              · exact hwf.2.2.2.2 _ hmem
             cases vis with
             | false =>
                 simp only [Value.toBC]
@@ -2410,10 +2484,10 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlatest
         | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
             simp only [Value.toBC, BC.Value.WellFormed]
-            refine ⟨hwf.2.1, hwf.2.2.2.1, ?_⟩
+            refine ⟨hwf.2.2.1, hwf.2.2.2.2.1, ?_⟩
             rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
-            · rw [heq]; exact hwf.2.2.2.2.1
-            · exact hwf.2.2.2.2.2 _ hmem
+            · rw [heq]; exact hwf.2.2.2.2.2.1
+            · exact hwf.2.2.2.2.2.2 _ hmem
         | deadShrBorrow α τ v_inner =>
             cases v_inner with
             | none =>
@@ -2535,8 +2609,8 @@ theorem cyclicMutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hmem : τ_view ∈ τ_f :: τs) :
     BC.Value.WellFormed D Δ.toBC τ_view := by
   rcases List.mem_cons.mp hmem with heq | hmem'
-  · rw [heq]; exact h.2.2.1
-  · exact h.2.2.2 _ hmem'
+  · rw [heq]; exact h.2.2.2.1
+  · exact h.2.2.2.2 _ hmem'
 
 /-- Every stored future view of a well-formed virtual mutable loan is a well
     formed BC type. -/
@@ -2714,7 +2788,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                     omega)⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             simp only [Value.BCWellFormed]
-            exact ⟨hwf.2.2.1, hwf.2.2.2⟩
+            exact ⟨hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
             simp only [Value.BCWellFormed]
             exact ⟨hwf.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2,
@@ -2752,7 +2826,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         | cyclicResLoan =>
             exact ⟨hwf.toBC, ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
-            exact ⟨hwf.toBC, hwf.2.2.2⟩
+            exact ⟨hwf.toBC, hwf.2.2.2.2⟩
         | deadShrBorrow α τ inner =>
             cases inner with
             | none => simp only [Value.BCWellFormed]; exact hwf.2

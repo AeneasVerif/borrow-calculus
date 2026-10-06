@@ -343,8 +343,8 @@ mutual
 /-- The drop keeps the lifetimes of the erased view valid: it only removes
     hidden loans, whose lifetimes the erasure ignores anyway. -/
 theorem Value.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
-    ∀ {v : Value}, v.eraseHiddenLoanLifetimes.AllValidLifetimes Γ →
-      v.dropDeadHidden.eraseHiddenLoanLifetimes.AllValidLifetimes Γ
+    ∀ {v : Value}, v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ →
+      v.dropDeadHidden.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ
   | .lit .., h => h
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
@@ -393,8 +393,11 @@ theorem Value.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
       ⟨Value.AllValidLifetimes.erase_dropDeadHidden (v := v) h.1, h.2⟩
 
 theorem Values.AllValidLifetimes.erase_dropDeadHidden {Γ : BC.LftCtx} :
-    ∀ {vs : List Value}, Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes vs) →
-      Values.AllValidLifetimes Γ (Values.eraseHiddenLoanLifetimes (Values.dropDeadHidden vs))
+    ∀ {vs : List Value},
+      Values.AllValidLifetimes Γ
+        (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) →
+      Values.AllValidLifetimes Γ
+        (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes (Values.dropDeadHidden vs)))
   | [], h => h
   | v :: vs, h =>
       ⟨Value.AllValidLifetimes.erase_dropDeadHidden (v := v) h.1,
@@ -565,7 +568,8 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       v.WellFormed D Δ Γ Α true →
       v.dropDeadHidden.WellFormed D Δ Γ Α false
   | .lit .., _, _, h => h
-  | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
+  | .resBorrow .., _, _, h => h
+  | .cyclicResBorrow .., _, hall, h => ⟨h.1, CyclicCover.of_live h.2.1 hall.2.2.1, h.2.2⟩
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, hall, h => by
       refine ⟨h.1, h.2.1, h.2.2.1,
         Value.WellFormed.dropDeadHidden c hall.2.2.2.2.1 h.2.2.2.1,
@@ -584,7 +588,7 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | .mutLoan _ _ _ _ _ _, _, _, h => h
   | .deadMutBorrow _ _ _ none, _, _, h => h
   | .deadMutBorrow _ _ _ (some _), _, _, h => h
-  | .cyclicMutLoan _ _ _ _ _ _, _, _, h => h
+  | .cyclicMutLoan _ _ _ _ _ _, _, hall, h => ⟨h.1, CyclicCover.of_live h.2.1 hall.2.1, h.2.2⟩
   | .cyclicMutBorrow _ _ _ _ _ _, _, _, h => h
   | .shrBorrow _ _ _ _ _, _, _, h => h
   | .deadShrBorrow _ _ none, _, _, h => h

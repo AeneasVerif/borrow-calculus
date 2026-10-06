@@ -47,7 +47,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.2.1.toBC,
             h.2.2.2.2.1.weak hD, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
-      exact ⟨h.2.2.1, strong_sequence_weak hD h.2.1 h.2.2.1⟩
+      exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1⟩
   | cyclicMutBorrow ℓ Α_c α tp tc v =>
       exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.1.toBC,
         h.2.2.2.1.weak hD, h.2.2.2.2.1, h.2.2.2.2.2⟩
@@ -77,10 +77,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
         strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1⟩
   | cyclicResBorrow =>
-      have hlatest := (subtypeSequence.baseToLatest hD h.2.2.2.2.1 h.2.2.1).toCompat
-        hD h.2.2.2.2.1
-      exact ⟨h.2.1.trans hlatest.symm, h.2.2.2.1, h.2.2.2.2.1,
-        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.1⟩
+      have hlatest := (subtypeSequence.baseToLatest hD h.2.2.2.2.2.1 h.2.2.2.1).toCompat
+        hD h.2.2.2.2.2.1
+      exact ⟨h.2.2.1.trans hlatest.symm, h.2.2.2.2.1, h.2.2.2.2.2.1,
+        strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h

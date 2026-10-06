@@ -353,8 +353,8 @@ theorem SharedSubtypeVT.cml_constructor_base
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
-      have hb := (hw.2.1.mem_subtype hm).toShared hD hw.2.2.1
-      refine BC.SharedSubtype.trans hD hw.2.2.1 ?_ hs
+      have hb := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.1
+      refine BC.SharedSubtype.trans hD hw.2.2.2.1 ?_ hs
       exact .mutLoanRight rfl rfl (hb.mono (BC.Ctx.Le.kill_self _ _))
   | mutLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
@@ -462,7 +462,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
-      have hp := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1
+      have hp := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
       exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh

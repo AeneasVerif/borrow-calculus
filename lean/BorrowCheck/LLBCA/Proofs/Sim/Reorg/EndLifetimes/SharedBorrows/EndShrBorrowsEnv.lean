@@ -482,6 +482,40 @@ private theorem Values.eraseHidden_endHardShrBorrows (Ξ : BC.LftCtx) :
         Value.eraseHidden_endHardShrBorrows Ξ v, Values.eraseHidden_endHardShrBorrows Ξ vs]
 end
 
+mutual
+/-- Ending hard shared borrows commutes with erasing stored cyclic sets. -/
+private theorem Value.eraseCyclicSets_endHardShrBorrows (Ξ : BC.LftCtx) :
+    ∀ v : Value, (v.endHardShrBorrows Ξ).eraseCyclicSets =
+      v.eraseCyclicSets.endHardShrBorrows Ξ
+  | .lit .. | .resBorrow .. | .cyclicResBorrow .. | .mutLoan .. | .cyclicMutLoan ..
+  | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ => rfl
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ | .activatedResLoan _ _ _ _ _ c
+  | .activatedResBorrow _ _ _ _ c | .cyclicResLoan _ _ Α_c _ _ _ _ c | .var _ c
+  | .mutBorrow _ _ _ _ c | .deadMutBorrow _ _ _ (some c) | .cyclicMutBorrow _ Α_c _ _ _ c
+  | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .deadShrBorrow _ _ (some c) | .box c
+  | .bot (some c) _ | .ifThenElse _ _ c _ | .shrLoan _ _ _ c => by
+      simp only [Value.endHardShrBorrows, Value.eraseCyclicSets,
+        Value.eraseCyclicSets_endHardShrBorrows Ξ c]
+  | .tuple vs | .adt _ _ _ _ _ vs => by
+      simp only [Value.endHardShrBorrows, Value.eraseCyclicSets,
+        Values.eraseCyclicSets_endHardShrBorrows Ξ vs]
+  | .shrBorrow _ α₀ _ _ _ => by
+      by_cases h : BC.LftLive Ξ α₀
+      · simp only [Value.endHardShrBorrows, Value.eraseCyclicSets, h,
+          not_true_eq_false, if_false]
+      · simp only [Value.endHardShrBorrows, Value.eraseCyclicSets, h,
+          not_false_eq_true, if_true]
+
+private theorem Values.eraseCyclicSets_endHardShrBorrows (Ξ : BC.LftCtx) :
+    ∀ vs : List Value, Values.eraseCyclicSets (Values.endHardShrBorrows Ξ vs) =
+      Values.endHardShrBorrows Ξ (Values.eraseCyclicSets vs)
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.endHardShrBorrows, Values.eraseCyclicSets,
+        Value.eraseCyclicSets_endHardShrBorrows Ξ v,
+        Values.eraseCyclicSets_endHardShrBorrows Ξ vs]
+end
+
 private theorem Value.AllValidLifetimes.endHardShrBorrows
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
     {v : Value}
@@ -1375,8 +1409,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     rw [Env.outFrames_bindings_endHardShrBorrows] at hp
     obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
     subst hpq
-    change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _)
-    rw [Value.eraseHidden_endHardShrBorrows]
+    change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _).eraseCyclicSets
+    rw [Value.eraseHidden_endHardShrBorrows, Value.eraseCyclicSets_endHardShrBorrows]
     exact Value.AllValidLifetimes.endHardShrBorrows (hinv.outerFrozen q hq)
   have hendable :
       Endable D Δ (Γ.killSet Alpha)
@@ -1568,70 +1602,6 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         (Value.endHardShrBorrows_mutBorrowId hid')
     sbToSl := hshared.sbToSl
       hinv.wellFormed hshrLive
-    cyclicSetJustified := by
-      have hjust : ∀ {π_a : Path} {Α₀ : BC.LftSet},
-          (∀ {g : Lifetime}, some g ∈ Α₀ → BC.LftLive (Γ.killSet Alpha) g →
-            ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value)
-              (P : Projs) (w : Value),
-              EnvRead Ω π' (.shrLoan true ℓ' (some g') v') ∧
-              BC.LftLe (Γ.killSet Alpha) (some g) (some g') ∧
-              BC.LftLive (Γ.killSet Alpha) g' ∧
-              PlaceEval (Γ.killSet Alpha) Ω (π' ++ [PathElem.loan]) v' P (.deref g) w
-                π_a) →
-          ∀ {g : Lifetime}, some g ∈ Α₀ → BC.LftLive (Γ.killSet Alpha) g →
-          ∃ (π' : Path) (ℓ' : LoanId) (g' : Lifetime) (v' : Value)
-            (P : Projs) (w : Value),
-            EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π'
-              (.shrLoan true ℓ' (some g') v') ∧
-            BC.LftLe (Γ.killSet Alpha) (some g) (some g') ∧
-            BC.LftLive (Γ.killSet Alpha) g' ∧
-            PlaceEval (Γ.killSet Alpha) (Ω.endHardShrBorrows (Γ.killSet Alpha))
-              (π' ++ [PathElem.loan]) v' P (.deref g) w π_a := by
-        intro π_a Α₀ hsrc g hg hlive
-        obtain ⟨π', ℓ', g', v', P, w, hl, hle, hlive', hp⟩ := hsrc hg hlive
-        exact ⟨π', ℓ', g', _, P, _,
-          by simpa only [Value.endHardShrBorrows] using hl.endHardShrBorrows,
-          hle, hlive', PlaceEval.endHardShrBorrows hp ⟨g, rfl, hlive⟩⟩
-      constructor
-      · intro π_l vis ℓ A α τ_f τs g hloan hg hlive
-        obtain ⟨source, hs, he⟩ := hloan.endHardShrBorrows_inv
-        have hv := Value.endHardShrBorrows_cyclicMutLoan_inv he.symm
-        subst hv
-        exact hjust (fun hg hlive => hinv.wellFormed.cyclicSetJustified.1 hs hg hlive)
-          hg hlive
-      · intro π_b ℓ A β₀ β_b τ_f_b τ_p τ_s_b g hborrow hg hlive
-        obtain ⟨source, hs, he⟩ := hborrow.endHardShrBorrows_inv
-        have hv := Value.endHardShrBorrows_cyclicResBorrow_inv he.symm
-        subst hv
-        exact hjust (fun hg hlive => hinv.wellFormed.cyclicSetJustified.2 hs hg hlive)
-          hg hlive
-    cyclicSetComplete := by
-      have hsrc : ∀ {π' : Path} {ℓ' : LoanId} {g' : Lifetime} {v' : Value}
-          {P : Projs} {k : Capa} {w : Value} {π_a : Path},
-          EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π'
-            (.shrLoan true ℓ' (some g') v') →
-          PlaceEval (Γ.killSet Alpha) (Ω.endHardShrBorrows (Γ.killSet Alpha))
-            (π' ++ [PathElem.loan]) v' P k w π_a →
-          ∃ v₀ w₀, EnvRead Ω π' (.shrLoan true ℓ' (some g') v₀) ∧
-            PlaceEval (Γ.killSet Alpha) Ω (π' ++ [PathElem.loan]) v₀ P k w₀ π_a := by
-        intro π' ℓ' g' v' P k w π_a hsl hp
-        obtain ⟨l₀, hl₀, hle⟩ := hsl.endHardShrBorrows_inv
-        obtain ⟨v₀, rfl, hv₀⟩ := Value.endHardShrBorrows_shrLoan_inv hle.symm
-        obtain ⟨w₀, hw₀⟩ := PlaceEval.endHardShrBorrows_inv hp hv₀
-        exact ⟨v₀, w₀, hl₀, hw₀⟩
-      constructor
-      · intro π_l vis ℓ A α τ_f τs π' ℓ' g g' v' P w hloan hsl hlive hle hp
-        obtain ⟨source, hs, he⟩ := hloan.endHardShrBorrows_inv
-        have hv := Value.endHardShrBorrows_cyclicMutLoan_inv he.symm
-        subst hv
-        obtain ⟨v₀, w₀, hsl₀, hp₀⟩ := hsrc hsl hp
-        exact hinv.wellFormed.cyclicSetComplete.1 hs hsl₀ hlive hle hp₀
-      · intro π_b ℓ A β₀ β_b τ_f_b τ_p τ_s_b π' ℓ' g g' v' P w hborrow hsl hlive hle hp
-        obtain ⟨source, hs, he⟩ := hborrow.endHardShrBorrows_inv
-        have hv := Value.endHardShrBorrows_cyclicResBorrow_inv he.symm
-        subst hv
-        obtain ⟨v₀, w₀, hsl₀, hp₀⟩ := hsrc hsl hp
-        exact hinv.wellFormed.cyclicSetComplete.2 hs hsl₀ hlive hle hp₀
   }
   /- Ending the hard shared borrows maps the bindings pointwise, so it neither
      moves the frame boundary nor moves a cyclic loan or borrow to another

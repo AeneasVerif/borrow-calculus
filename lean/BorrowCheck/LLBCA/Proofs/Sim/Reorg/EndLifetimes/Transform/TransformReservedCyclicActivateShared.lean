@@ -50,6 +50,42 @@ private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β�
   · exact (hnl he.symm).elim
   · exact ⟨R, hread⟩
 
+/-- A write leaves the descent index along its own path unchanged: every node above
+    the written subtree is rebuilt with the same head. -/
+private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {w new out : Value} {P : PathElems} (hwrite : Write w P new out) :
+    Value.alphaAt Γ Α out P = Value.alphaAt Γ Α w P := by
+  induction hwrite generalizing Α with
+  | base hP _ => subst hP; rfl
+  | ifThenElse hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | resLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | activatedResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | activatedResBorrow hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | cyclicResLoan hv hp ho _ ih => subst hv; subst hp; subst ho; exact ih
+  | var hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | derefBox hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | derefMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | deadMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | deadShrBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | cyclicMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | virtualMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | fakeMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | bot hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | shrLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
+  | @fieldTuple _ _ _ vi vi' vs i _ _ hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
+      simp only [Value.alphaAt, hlookup, hset]
+      exact ih
+  | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs i _ _
+      hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
+      simp only [Value.alphaAt, hlookup, hset]
+      exact ih
+
 section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -163,13 +199,16 @@ theorem Env.activateCyclic_wellFormed
       have hseq : subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀)
           (Value.alphaAt Γ ∅ current P))
           p_b ts_b := hseqRB
+      have hwNew := hwCut.read_at hcut.readback
+      rw [Value.alphaAt_write_self hcut] at hwNew
       cases res_b with
-      | false => exact ⟨hβ, hc.symm, hseq, hwf, hwp, hwts⟩
+      | false => exact ⟨hβ, hwNew.2.1, hc.symm, hseq, hwf, hwp, hwts⟩
       | true =>
           refine ⟨BC.Value.WellFormed.resBorrow_iff.mpr
             ⟨hc, BC.Value.WellFormed.latestFuture hwp hwts, hwf⟩,
-            ⟨hβ, hc.symm, hseq, hwf, hwp, hwts⟩, ?_⟩
-          exact .refl (by simp only [Value.toBC])
+            ⟨hβ, ?_, hc.symm, hseq, hwf, hwp, hwts⟩, ?_⟩
+          · exact hwNew.2.1.2.1
+          · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
   have hforgetCut := transportForgettableBackward hD hwCut hto (hforget.toBC hwCurrent)
@@ -257,16 +296,6 @@ theorem Env.activateCyclic_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    /- TODO(proof): transport `cyclicSetJustified` across the cyclic activation
-       write (reserved loan → cyclic pair). Justifying `PlaceEval … (.deref g)`
-       walks may traverse the rewritten loan, and a walk-rerouting lemma for
-       this write is missing. No rule or invariant change is needed. -/
-    cyclicSetJustified := sorry
-    /- TODO(proof): pull `PlaceEval … (.deref g)` walks of the activated
-       environment back across the cyclic activation write (reserved loan →
-       cyclic pair); same missing walk-rerouting lemma as for
-       `cyclicSetJustified`. -/
-    cyclicSetComplete := sorry
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }

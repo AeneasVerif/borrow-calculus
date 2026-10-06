@@ -174,6 +174,9 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hstart := hstate.1.killSet hgroup
             refine ⟨hmetadata.weak_preservation ?_ hno hclosed, hmetadata.closedCycles hclosed⟩
             exact hcleanup.weak_preservation hstart
+        | enlargeCyclicSets he hΓ =>
+            subst hΓ
+            exact Env.ClosedCycles.enlargeCyclicSets he hstate
   exact preserve h hs
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
