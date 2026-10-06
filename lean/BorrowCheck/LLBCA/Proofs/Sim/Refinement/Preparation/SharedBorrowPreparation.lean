@@ -7,84 +7,39 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.PlacePrefixComparison
 
 namespace BorrowCheck.LLBCA
 
-theorem PlaceEval.read_endpoint
-    {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
-    EnvRead Ω π out := by
-  induction hp with
-  | enterReservedLoan hv hk hp ih =>
-      exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
-  | enterActivatedResLoan hv hp ih =>
-      exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))
-  | enterActivatedResBorrow hv hp ih =>
-      exact ih (hr.append (.activatedResBorrow hv rfl (.base rfl rfl)))
-  | cyclicResBorrow hv hP hk hl hp ih =>
-      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-  | base hP hv => cases hv; exact hr
-  | derefBox hv hP hp ih =>
-      exact ih (hr.append (Read.derefBox hv rfl (.base rfl rfl)))
-  | derefMutBorrow hv hP hk hp ih | derefMutBorrowDerefCapa hv hP hk hle hp ih =>
-      exact ih (hr.append (Read.derefMutBorrow hv rfl (.base rfl rfl)))
-  | derefShrBorrow hv hl hP hk hp ih =>
-      exact ih (hl.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-  | enterDeadMutBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadMutBorrow hv rfl (.base rfl rfl)))
-  | enterDeadShrBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadShrBorrow hv rfl (.base rfl rfl)))
-  | enterSharedLoan hv hk hp ih =>
-      exact ih (hr.append (Read.shrLoan hv rfl (.base rfl rfl)))
-  | enterVirtualMutLoan hv hk hp ih =>
-      exact ih (hr.append (Read.virtualMutLoan hv rfl (.base rfl rfl)))
-  | enterFakeMutLoan hv hp ih =>
-      exact ih (hr.append (Read.fakeMutLoan hv rfl (.base rfl rfl)))
-  | cyclicMutLoan hv hb hp ih =>
-      exact ih (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  | enterVirtualBottom hv hp ih =>
-      exact ih (hr.append (Read.bot hv rfl (.base rfl rfl)))
-  | fieldTuple hv hi hP hp ih =>
-      exact ih (hr.append (Read.fieldTuple hv hi rfl (.base rfl rfl)))
-  | fieldAdt hv hi hP hp ih =>
-      exact ih (hr.append (Read.fieldAdt hv hi rfl (.base rfl rfl)))
-
-/-- Continue the ORIGINAL ADT evaluation after the particular prefix supplied
-    by the source invariant. The prefix need not stop at a runtime head. -/
+/-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
+    source invariant. -/
 theorem PlaceEval.shared_link_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    {pre π : Path} {ℓ : LoanId} {P Q : Projs} {α₀ : Lifetime}
+    {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
-    (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
-    (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)
+    (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
+    (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ α₀ initial α current)
       (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
-    ∃ π_l π_p vis β loan child,
+    ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P (.deref α₀) child π_p ∧
-      EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ child initial ∧
-      PlaceEval Γ Ω π_p child Q .immut (.adt T c cons αs τs values) π := by
-  obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hs⟩ := hwf.sbToSl hr
-  have hchild := hpref.read_endpoint (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-  have hfull :
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan (P ++ Q) .immut
+      SharedSubtypeVT D Δ Γ loan initial ∧
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
         (.adt T c cons αs τs values) π := by
-    cases hp with
-    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-    | derefShrBorrow hv hl hP hk hp =>
-        cases hv
-        cases hP
-        cases hwf.slUnique hloan hl
-        cases hloan.det hl
-        exact hp
-    | base hQ hout => cases hQ
-    | derefBox hv hP hp | derefMutBorrow hv hP hk hp
-    | derefMutBorrowDerefCapa hv hP hk hle hp
-    | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
-    | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
-    | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-    | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
-  exact ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hchild, hs,
-    hpref.adt_suffix hwf hfull⟩
+  obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
+  cases hp with
+  | ifThenElse hv => cases hv
+  | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+  | derefShrBorrow hv hl hk hp =>
+      cases hv
+      cases hwf.slUnique hloan hl
+      cases hloan.det hl
+      exact ⟨π_l, vis, β, loan, hloan, hle, hs, hp⟩
+  | base hQ hout => cases hQ
+  | derefBox hv hP hp | derefMutBorrow hv hP hk hp
+  | derefMutBorrowDerefCapa hv hP hk hle hp
+  | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
+  | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
+  | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
+  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
 
 theorem MatchPreparation.read_placeEval
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -110,12 +65,12 @@ theorem MatchPreparation.read_placeEval
     the separate accessible-spine argument. -/
 theorem MatchPreparation.read_sharedBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ initial α current)) :
-    ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ P α₀ initial' α current') ∧
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
+    ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
       BC.SharedSubtype D Δ.toBC Γ current' current := by
   induction h generalizing initial current with
@@ -146,25 +101,25 @@ theorem MatchPreparation.shared_prefix
     (hl : EnvRead Ω π_l (.shrLoan vis ℓ β loan))
     (hp : PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P k child π_p)
     (hr : EnvRead Ω' π_p w) :
-    ∃ loan', EnvRead Ω' π_l (.shrLoan vis ℓ β loan') ∧
+    ∃ vis' loan', EnvRead Ω' π_l (.shrLoan vis' ℓ β loan') ∧
       PlaceEval Γ Ω' (π_l ++ [PathElem.loan]) loan' P k w π_p := by
-  have hi {v w} (h : InitialViews D Δ Γ v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
-      ∃ c, w = .shrLoan vis ℓ β c := by
-    obtain ⟨c, rfl⟩ := he
+  have hi {v w} (h : InitialViews D Δ Γ v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
+      ∃ vis c, w = .shrLoan vis ℓ β c := by
+    obtain ⟨vis, c, rfl⟩ := he
     obtain ⟨c', rfl, hc⟩ := h.invert
-    exact ⟨c', rfl⟩
-  have hc {v w} (h : CyclicRepr D Δ Γ v w) (he : ∃ c, v = .shrLoan vis ℓ β c) :
-      ∃ c, w = .shrLoan vis ℓ β c := by
-    obtain ⟨c, rfl⟩ := he
-    obtain ⟨c', rfl, hc⟩ := h.invert
-    exact ⟨c', rfl⟩
-  obtain ⟨root, hroot, loan', rfl⟩ := h.read_property hi hc hl ⟨loan, rfl⟩
+    exact ⟨vis, c', rfl⟩
+  have hc {v w} (h : CyclicRepr D Δ Γ v w) (he : ∃ vis c, v = .shrLoan vis ℓ β c) :
+      ∃ vis c, w = .shrLoan vis ℓ β c := by
+    obtain ⟨vis, c, rfl⟩ := he
+    obtain ⟨vis', c', rfl, -, hc⟩ := h.invert
+    exact ⟨vis', c', rfl⟩
+  obtain ⟨root, hroot, vis', loan', rfl⟩ := h.read_property hi hc hl ⟨vis, loan, rfl⟩
   have hloan := hroot.append (Read.shrLoan rfl rfl (.base rfl rfl))
   obtain ⟨v', out', hr', hp'⟩ :=
     h.read_placeEval (hl.append (Read.shrLoan rfl rfl (.base rfl rfl))) hp
   cases hloan.det hr'
   cases (hp'.read_endpoint hloan).det hr
-  exact ⟨loan', hroot, hp'⟩
+  exact ⟨vis', loan', hroot, hp'⟩
 
 end BorrowCheck.LLBCA
 

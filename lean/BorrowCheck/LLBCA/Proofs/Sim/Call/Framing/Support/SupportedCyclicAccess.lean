@@ -21,18 +21,17 @@ theorem prepare_shared_constructor_supported
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables, hobs, hi, hbc⟩
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
+    (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
@@ -50,24 +49,19 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   obtain ⟨c, hborrow₁⟩ := hprep.preparation.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
-  have hbounds : w.SnapshotBounds D Δ Γ bases₁ := by
-    cases hwread with
-    | base hlook hread =>
-        exact (hwf₁.snapshot_bounds htable₁ hlook).subread hread
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hl hbounds himage' hs hcf
+    hwread hl htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ β promise current (w.cyclicSnapshot bases₁ true)) :=
+      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := SupportedMatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).preparation.read_cml hr
   have hentry := htable₂ hborrow₂
-  have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre
-      (.cyclicMutLoan vis ℓ α (bases₂ ℓ) (List.replicate s.length (bases₂ ℓ))) :=
-    hr₂.cyclicSnapshot_cml bases₂
+  obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)
-  simpa only [hentry] using hreflect
+  rw [Env.alphaAt_append hborrow₁] at hreflect
+  simpa only [hentry, Value.alphaAt] using hreflect
 
 end BorrowCheck.LLBCA.Call

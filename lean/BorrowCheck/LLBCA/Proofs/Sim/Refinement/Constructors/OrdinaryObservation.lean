@@ -11,13 +11,15 @@ private theorem Value.ObservationHead.accessHead_eq {v : Value} (h : v.Observati
     accessHead v = v := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => rfl
-  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases h
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+      cases h
 
 private theorem Value.ObservationHead.constructorHead {v : Value} (h : v.ObservationHead) :
     v.ConstructorHead := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => exact h
-  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases h
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+      cases h
 
 theorem SubtypeTF.normalize_observation
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {source target : Value}
@@ -34,6 +36,10 @@ theorem SubtypeTF.normalize_observation
       subst he
       rw [ho.accessHead_eq]
       exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
+  | literalValue hs ht | symbolicElim hs ht | symbolicSubtype hs ht hi
+  | ifThenElse hs ht h₀ h₁ | symbolicLeft hs hi =>
+      subst hs
+      exact ⟨.refl rfl, original, .refl rfl⟩
   | mutBorrow hs ht ha hp hc | shrBorrow hs ht ha hc | box hs ht hc
   | tuple hs ht hn hc | adt hs ht hd hnα ha hnτ hc
   | cons hs ht hnτ hc hn hf | consAdt hs ht hd hnα hnτ hc hn he hlen hf
@@ -75,9 +81,9 @@ theorem SubtypeTF.normalize_observation
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw)
         hl.2 hlt (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) ho
       exact ⟨.shrLoanSubsumed rfl rfl hm ha hn, ht, .shrLoanRight rfl rfl hb⟩
-  | resLoanLeft hs hpc hcf hf hi =>
+  | resLoanLeft hs hpc hcf hcs hce hf hi =>
       subst hs
-      rename_i a b p c f
+      rename_i a b p c f e
       have hpos : 0 < sizeOf a := by
         cases a with
         | none => simp
@@ -90,7 +96,9 @@ theorem SubtypeTF.normalize_observation
       | none =>
           obtain rfl := hco.resLoan_empty_observer hl
           have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
-            .resLoanActivate rfl rfl .empty hcf hf
+            .transRule
+              (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hcs (.refl rfl))
+              (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hf)
           have hsw : (Value.mutLoan none f).WellFormed D Δ := Value.WellFormed.mutLoan_iff.mpr hfw
           have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := ⟨trivial, hl.2.2.2.2⟩
           have hforward := hstep.toShared hD hw

@@ -9,20 +9,20 @@ namespace BorrowCheck.LLBCA.Call
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {branches : List (Nat × BC.Block)} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
+    {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
     (hw : ∀ q ∈ Ω.bindings, q.2.WellFormed D f_d.tyVarCtx)
     (ha : BC.EnvAccess Ξ Ω p .immut (.adt T αs τs) π)
     (hd : D.HasTypeDecl T T_d)
-    (hbounds : ∀ br ∈ branches, br.1 < T_d.constructors.length)
-    (hcover : ∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n)
-    (hwrites : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
-      BC.EnvWrite Ω π (.cons T br.1 τs (T_d.fieldTypes br.1 αs τs)) (Ωs k))
-    (hbranches : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
+    (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
+    (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hwrites : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
+      BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
+    (hbranches : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       (∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx) →
       ∃ Out_k, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
-        (BC.Block.subst σ br.2) Out_k ∧
+        (BC.Block.subst σ b) Out_k ∧
         ∀ o ∈ Out_k, SourceOutcome D f_d Γ σ Out o) :
     ∃ Out', BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (.match p (BC.Statement.substCtorBranches σ branches)) Out' ∧
@@ -36,16 +36,16 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     subst U_d
     exact ⟨hl, ht⟩
   have hlen := hparams.2
-  have hstates : ∀ (k : Nat) (br : Nat × BC.Block), branches[k]? = some br →
+  have hstates : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       ∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx := by
-    intro k br hb
-    apply envWrite_wellFormed hD (hwrites k br hb) (envAccess_read ha) hw
+    intro k b hb
+    apply envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
     exact .consAdt rfl rfl hd hparams.1.symm rfl (fun j hj => .refl rfl)
-      (hbounds br (List.mem_of_getElem? hb)) rfl rfl (fun _ _ => .refl rfl)
+      (hbounds k (BC.PartialMap.mem_of_getElem? hb)) rfl rfl (fun _ _ => .refl rfl)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
-      (∀ br : Nat × BC.Block, branches[k]? = some br →
+      (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
-          (BC.Block.subst σ br.2) C) ∧
+          (BC.Block.subst σ b) C) ∧
       ∀ o ∈ C, SourceOutcome D f_d Γ σ Out o := by
     intro k
     cases hk : branches[k]? with
@@ -55,12 +55,12 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
           cases hb
         · intro o ho
           cases ho
-    | some br =>
-        obtain ⟨C, he, hw⟩ := hbranches k br hk (hstates k br hk)
+    | some b =>
+        obtain ⟨C, he, hw⟩ := hbranches k b hk (hstates k b hk)
         refine ⟨C, ?_, hw⟩
-        intro br' hb
+        intro b' hb
         have hb' := Option.some.inj hb
-        subst br'
+        subst b'
         exact he
   choose outs hevals hwitnesses using hchoices
   have ha' := envAccess_subst_lift hm ha
@@ -68,26 +68,23 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
   · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)
       rfl ha' hd ?_ ?_ ?_ ?_ ?_
-    · intro br hb
-      rw [substCtorBranches_eq_map] at hb
-      obtain ⟨br₀, hbr₀, rfl⟩ := List.mem_map.mp hb
-      exact hbounds br₀ hbr₀
+    · intro k hk
+      rw [substCtorBranches_eq_map] at hk
+      exact hbounds k (BC.PartialMap.mem_map.mp hk)
     · intro n hn
-      obtain ⟨br, hb, he⟩ := hcover n hn
-      refine ⟨(br.1, BC.Block.subst σ br.2), ?_, he⟩
       rw [substCtorBranches_eq_map]
-      exact List.mem_map.mpr ⟨br, hb, rfl⟩
-    · intro k br hb
-      rw [substCtorBranches_eq_map, List.getElem?_map] at hb
-      obtain ⟨br₀, hbr₀, rfl⟩ := Option.map_eq_some_iff.mp hb
-      have hwrite := envWrite_subst (σ := σ) (hwrites k br₀ hbr₀)
+      exact BC.PartialMap.mem_map.mpr (hcover n hn)
+    · intro k b hb
+      rw [substCtorBranches_eq_map] at hb
+      obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
+      have hwrite := envWrite_subst (σ := σ) (hwrites k b₀ hb₀)
       simp only [BC.Value.subst] at hwrite
       rwa [fieldTypes_subst hD hd (Nat.le_of_eq hlen)] at hwrite
-    · intro k br hb
-      rw [substCtorBranches_eq_map, List.getElem?_map] at hb
-      obtain ⟨br₀, hbr₀, rfl⟩ := Option.map_eq_some_iff.mp hb
-      exact hevals k br₀ hbr₀
-    · intro k br hb o ho
+    · intro k b hb
+      rw [substCtorBranches_eq_map] at hb
+      obtain ⟨b₀, hb₀, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hb
+      exact hevals k b₀ hb₀
+    · intro k b hb o ho
       exact ⟨k, ho⟩
   · intro o ho
     obtain ⟨k, hk⟩ := ho

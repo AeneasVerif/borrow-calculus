@@ -7,122 +7,194 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-/-- The preparatory subset in which each new cyclic base ordinarily refines
-    the old base at the empty index, and every new suffix entry is that base.
-    The operational representation relation itself requires only shared bounds. -/
-def CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (v w : Value) : Prop :=
-  ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
-    ∃ σ, Read w P (.cyclicMutLoan vis ℓ α σ (List.replicate τs.length σ)) ∧
-      BC.Subtype D Δ.toBC Γ ∅ σ τ_f
+/-- The image facts of a cyclic representation: every cyclic mutable loan and every
+    (cyclic) reserved borrow of the old value has, at the same path of the new value,
+    a node of the same kind whose latest future view lies below the old one at the
+    empty index, and every abstract ADT of the old value has, at the same path, a node
+    whose image lies below the abstract one at the empty index. Being index-free, these
+    facts survive every filter of the BC image. The operational representation
+    relation itself requires only shared bounds. -/
+structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (v w : Value) : Prop where
+  cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) →
+    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
+  crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f p' ts') ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
+  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+    {τs : List BC.Value} {cs : List Value} {d : Value},
+    Read v P (.adt T n false αs τs cs) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs).toBC
 
 theorem CyclicRepr.OrdinaryBases.subread
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w c d : Value} {P : PathElems}
     (h : CyclicRepr.OrdinaryBases D Δ Γ v w)
     (hc : Read v P c) (hd : Read w P d) :
-    CyclicRepr.OrdinaryBases D Δ Γ c d := by
-  intro Q vis ℓ α τ_f τs hr
-  obtain ⟨σ, hs, hb⟩ := h _ _ _ _ _ _ (hc.append hr)
-  obtain ⟨mid, hm, ht⟩ := hs.split
-  have heq := hd.det hm
-  subst mid
-  exact ⟨σ, ht, hb⟩
+    CyclicRepr.OrdinaryBases D Δ Γ c d where
+  cml hr := by
+    obtain ⟨σ, σs, hs, hb⟩ := h.cml (hc.append hr)
+    obtain ⟨mid, hm, ht⟩ := hs.split
+    have heq := hd.det hm
+    subst mid
+    exact ⟨σ, σs, ht, hb⟩
+  rb hr := by
+    obtain ⟨ts', hs, hb⟩ := h.rb (hc.append hr)
+    obtain ⟨mid, hm, ht⟩ := hs.split
+    have heq := hd.det hm
+    subst mid
+    exact ⟨ts', ht, hb⟩
+  crb hr := by
+    obtain ⟨p', ts', hs, hb⟩ := h.crb (hc.append hr)
+    obtain ⟨mid, hm, ht⟩ := hs.split
+    have heq := hd.det hm
+    subst mid
+    exact ⟨p', ts', ht, hb⟩
+  adt hr hd' := h.adt (hc.append hr) (hd.append hd')
 
-private theorem latest_repeat (τ : BC.Value) (n : Nat) :
-    latestFuture τ (List.replicate n τ) = τ := by
-  induction n with
-  | zero => rfl
-  | succ n ih => exact ih
-
-/-- Ordinary decrease for the uniform-base preparatory subset. In particular,
-    lowering a shared borrow's current annotation uses Subtype-SharedBorrow,
-    whose inner premise is shared subtyping, not ordinary subtyping. -/
-theorem CyclicRepr.toBC_subtype
+theorem CyclicRepr.OrdinaryBases.root_cml
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {v w : Value}
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {τ_f σ : BC.Value} {τs σs : List BC.Value}
+    (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
+      (.cyclicMutLoan vis ℓ Α_c α σ σs)) :
+    BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs) := by
+  obtain ⟨σ', σs', hr, hs⟩ := h.cml (.base rfl rfl)
+  have heq := Read.det hr (.base rfl rfl)
+  cases heq
+  exact hs
+
+theorem CyclicRepr.OrdinaryBases.root_rb
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts ts' : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value}
+    (h : CyclicRepr.OrdinaryBases D Δ Γ (.resBorrow res ℓ α₀ α p ts β₀ β f)
+      (.resBorrow res ℓ α₀ α p ts' β₀ β f)) :
+    BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts) := by
+  obtain ⟨ts'', hr, hs⟩ := h.rb (.base rfl rfl)
+  have heq := Read.det hr (.base rfl rfl)
+  cases heq
+  exact hs
+
+theorem CyclicRepr.OrdinaryBases.root_crb
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
+    {f p p' : BC.Value} {ts ts' : List BC.Value}
+    (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
+      (.cyclicResBorrow ℓ Α_c β₀ β f p' ts')) :
+    BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts) := by
+  obtain ⟨p'', ts'', hr, hs⟩ := h.crb (.base rfl rfl)
+  have heq := Read.det hr (.base rfl rfl)
+  cases heq
+  exact hs
+
+/-- Index-free ordinary decrease: the new image lies below the old one at the empty
+    index, hence at every index. The image facts of `CyclicRepr.OrdinaryBases` make
+    every future-view, reserved-borrow and abstract-ADT step index-free. -/
+theorem CyclicRepr.toBC_subtype_empty
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
-    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (hv : v.WellFormed D Δ Γ Α allow)
-    (hw : w.WellFormed D Δ Γ Α allow) :
-    BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
+    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) :
+    BC.Subtype D Δ.toBC Γ ∅ w.toBC v.toBC := by
   cases v with
+  | ifThenElse s b c τ =>
+      obtain ⟨d, τ', rfl, hτ, hr⟩ := h.invert
+      have hb' := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))
+        (.ifThenElse rfl rfl (.base rfl rfl))
+      have hc := hr.toBC_subtype_empty hb'
+      have hτ' : BC.Subtype D Δ.toBC Γ ∅ τ' τ := hτ.elim (fun he => .refl he) id
+      simp only [Value.toBC]
+      cases b with
+      | false => exact .ifThenElse rfl rfl hτ' hc
+      | true => exact .ifThenElse rfl rfl hc hτ'
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       cases res with
       | false =>
           cases vis with
-          | false => exact .refl (by simp only [Value.toBC])
-          | true => exact .refl (by simp only [Value.toBC])
+          | false =>
+              simp only [Value.toBC]
+              exact hx
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan rfl rfl (.refl rfl) hx
       | true =>
-          have hb' := hb.subread (.resLoan rfl rfl (.base rfl rfl))
-            (.resLoan rfl rfl (.base rfl rfl))
-          simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (.refl rfl) (hr.toBC_subtype hb' hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
-  | resBorrow res_b =>
-      obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
-      rcases hts with rfl | rfl
-      · exact .refl rfl
-      · cases res_b with
-        | false =>
-            simp only [Value.toBC, latest_repeat]
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem _ _))
-        | true =>
-            simp only [Value.toBC, latest_repeat]
-            exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem _ _)) (.refl rfl)
-  | cyclicResBorrow ℓ b₀ β f p ts =>
-      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
-      rcases hts with rfl | rfl
-      · cases ts' with
-        | nil =>
-            simp only [Value.toBC, latestFuture]
-            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hp
-        | cons τ ts => exact .refl (by simp only [Value.toBC, latestFuture])
-      · simp only [Value.toBC]
-        have hbase : BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' (List.replicate ts.length p)) p := by
-          cases ts with
-          | nil => exact hp
-          | cons τ ts => simpa only [List.length_cons, List.replicate_succ, latestFuture, latest_repeat] using
-              (BC.Subtype.refl (D := D) (Δ := Δ.toBC) (Γ := Γ) (Α := ∅) (v₀ := p) rfl)
-        exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (.trans hbase (hv.2.2.1.mem_subtype (latestFuture_mem p ts)))
+          have hb' := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
+            (Read.resLoan rfl rfl (.base rfl rfl))
+          have hc := hr.toBC_subtype_empty hb'
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc.of_empty_alpha hx
+  | resBorrow res ℓ a₀ α p ts b₀ β f =>
+      obtain ⟨ts', rfl, -⟩ := h.invert
+      have hl := hb.root_rb
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hl.of_empty_alpha
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl.of_empty_alpha (.refl rfl)
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, -, -⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.root_crb.of_empty_alpha
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
-      rcases hf with rfl | ⟨rfl, rfl⟩
+      rcases hf with rfl | hf
       · exact .refl (by simp only [Value.toBC])
-      · have hb' := hb.subread (.activatedResLoan rfl rfl (.base rfl rfl))
-          (.activatedResLoan rfl rfl (.base rfl rfl))
-        have hchild := hr.toBC_subtype hb' hv.2.2.1 hw.2.2.1
-        have hfuture : BC.Subtype D Δ.toBC Γ Α d.toBC f :=
-          .transRule (.transRule hchild hv.2.2.2)
-            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-        simp only [Value.toBC]
-        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+      · simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf
   | activatedResBorrow =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       simp only [Value.toBC]
-      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp (.refl rfl)
-  | cyclicResLoan vis =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp.of_empty_alpha (.refl rfl)
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       cases vis with
-      | false | true => exact .refl (by simp only [Value.toBC])
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs =>
+      | false =>
+          simp only [Value.toBC]
+          exact hx
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hx
+  | lit l =>
       rw [h.invert]
       exact .refl rfl
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      obtain ⟨τs', rfl, xs, -, hx⟩ := h.invert
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hx
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hx
   | var name c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
-  | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
+  | virtualMutLoan α₀ α c τ_f τs =>
+      obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) hx
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -132,44 +204,52 @@ theorem CyclicRepr.toBC_subtype
       have hb' := hb.subread (Read.derefBox rfl rfl (.base rfl rfl))
         (Read.derefBox rfl rfl (.base rfl rfl))
       simp only [Value.toBC]
-      exact .box rfl rfl (hr.toBC_subtype hb' hv hw)
+      exact .box rfl rfl (hr.toBC_subtype_empty hb')
   | mutBorrow ℓ α₀ α τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hb' := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
         (Read.derefMutBorrow rfl rfl (.base rfl rfl))
+      have hc := hr.toBC_subtype_empty hb'
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (hr.toBC_subtype hb' hv.2.2.1 hw.2.2.1)
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc.of_empty_alpha
   | fakeMutLoan α c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       have hb' := hb.subread (Read.fakeMutLoan rfl rfl (.base rfl rfl))
         (Read.fakeMutLoan rfl rfl (.base rfl rfl))
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) (hr.toBC_subtype hb' hv hw)
+      exact .mutLoan rfl rfl (.refl rfl) (hr.toBC_subtype_empty hb')
   | shrLoan vis ℓ α c =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨vis', d, rfl, hvis, hr⟩ := h.invert
       have hb' := hb.subread (Read.shrLoan rfl rfl (.base rfl rfl))
         (Read.shrLoan rfl rfl (.base rfl rfl))
+      have hc := hr.toBC_subtype_empty hb'
+      cases vis with
+      | false =>
+          have hvis' : vis' = false := by
+            rcases hvis with h | h
+            · exact h
+            · exact h
+          subst hvis'
+          simp only [Value.toBC]
+          exact hc
+      | true =>
+          cases vis' with
+          | false =>
+              simp only [Value.toBC]
+              exact .shrLoanRight rfl rfl hc.of_empty_alpha
+          | true =>
+              simp only [Value.toBC]
+              exact .shrLoan rfl rfl (.refl rfl) hc.of_empty_alpha
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      obtain ⟨σ, σs, rfl, -, -⟩ := h.invert
+      have hl := hb.root_cml
       cases vis with
       | false =>
           simp only [Value.toBC]
-          exact hr.toBC_subtype hb' hv.2 hw.2
+          exact hl
       | true =>
           simp only [Value.toBC]
-          exact .shrLoan rfl rfl (.refl rfl) (hr.toBC_subtype hb' hv.2 hw.2)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
-      obtain ⟨σ, hs, hsub⟩ := hb [] vis ℓ α τ_f τs (.base rfl rfl)
-      have heq := Read.det hs (.base rfl rfl)
-      subst w
-      have hlatest := hv.2.1.mem_subtype (latestFuture_mem τ_f τs)
-      have hsub' : BC.Subtype D Δ.toBC Γ Α σ τ_f :=
-        hsub.mono_alpha (Finset.empty_subset Α)
-      have hs' := BC.Subtype.trans hsub' hlatest
-      cases vis with
-      | false => simpa only [Value.toBC, latest_repeat] using hs'
-      | true =>
-          simpa only [Value.toBC, latest_repeat] using
-            (BC.Subtype.mutLoan rfl rfl (.refl rfl) hs')
+          exact .mutLoan rfl rfl (.refl rfl) hl
   | tuple cs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -183,20 +263,246 @@ theorem CyclicRepr.toBC_subtype
         (Read.fieldTuple rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
       simpa only [List.getElem_map, List.get_eq_getElem] using
-        (hr.forall₂.get hi₀ hi').toBC_subtype hb'
+        (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
+  | adt T c cons αs τs cs =>
+      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      cases cons with
+      | true =>
+          have hflag' : cons' = true := by
+            rcases hflag with ⟨he, _⟩ | ⟨he, _⟩
+            · exact he
+            · cases he
+          subst cons'
+          simp only [Value.toBC]
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hlen]) ?_
+          intro i hi
+          have hi' : i < ds.length := by simpa using hi
+          have hi₀ : i < cs.length := by simpa [hlen] using hi
+          have hb' := hb.subread
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))
+          have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+          simpa only [List.getElem_map, List.get_eq_getElem] using
+            (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
+      | false => exact hb.adt (.base rfl rfl) (.base rfl rfl)
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
+/-- Ordinary decrease at any index: the index-free decrease
+    `CyclicRepr.toBC_subtype_empty`, weakened. -/
+theorem CyclicRepr.toBC_subtype
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {v w : Value}
+    (h : CyclicRepr D Δ Γ v w)
+    (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) :
+    BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC :=
+  (h.toBC_subtype_empty hb).of_empty_alpha
+
+
+/-- Latest future views decrease sharedly when the base and every suffix entry do. -/
+theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {τ' τ : BC.Value} {τs' τs : List BC.Value}
+    (h : BC.SharedSubtype D Δ Γ τ' τ) (hs : List.Forall₂ (BC.SharedSubtype D Δ Γ) τs' τs) :
+    BC.SharedSubtype D Δ Γ (latestFuture τ' τs') (latestFuture τ τs) := by
+  induction hs generalizing τ' τ with
+  | nil => exact h
+  | cons hx _ ih => exact ih hx
+
+/-- Shared decrease for the cyclic representation. Shared subtyping carries no
+    lifetime-set index, so none of the filter-index gaps of the ordinary decrease
+    `CyclicRepr.toBC_subtype` arise, and no uniform-base assumption is needed: CML and
+    reserved-borrow suffixes only need their pointwise shared bounds. This is the form
+    the reflection and observation consumers use. -/
+theorem CyclicRepr.toBC_sharedSubtype
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
+    (hD : D.WellFormed)
+    (h : CyclicRepr D Δ Γ v w)
+    (hv : v.WellFormed D Δ Γ Α allow)
+    (hw : w.WellFormed D Δ Γ Α' allow') :
+    BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
+  cases v with
+  | ifThenElse s b c τ =>
+      obtain ⟨d, τ', rfl, hτ, hr⟩ := h.invert
+      have hc := hr.toBC_sharedSubtype hD hv.1 hw.1
+      have hτ' : BC.SharedSubtype D Δ.toBC Γ τ' τ :=
+        hτ.elim (fun he => .refl he) (fun hτ => hτ.toShared hD hw.2.1)
+      simp only [Value.toBC]
+      cases b with
+      | false => exact .ifThenElse rfl rfl hτ' hc
+      | true => exact .ifThenElse rfl rfl hc hτ'
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      have hlw : (latestFuture f ts').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1
+          hw.2.2.2.2.2.2.2.2.2.2.2
+      have hxs := hx.toShared hD hlw
+      cases res with
+      | false =>
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact hxs
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan rfl rfl (.refl rfl) hxs
+      | true =>
+          have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc hxs
+  | resBorrow res ℓ a₀ α p ts b₀ β f =>
+      obtain ⟨ts', rfl, σs, hviews, xs, -, hx⟩ := h.invert
+      have hlw : (latestFuture p ts').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2
+      have hl := BC.SharedSubtype.transRule (hx.toShared hD hlw)
+        (latestFuture_sharedSubtype (τ := p) (.refl rfl) hviews)
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hl
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
+  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
+      have hp' := hp.toShared hD hw.2.2.2.2.2.1
+      have hlw : (latestFuture p' ts').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (.transRule (hx.toShared hD hlw) (latestFuture_sharedSubtype hp' hviews))
+  | activatedResLoan α p c β f v =>
+      obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
+      rcases hf with rfl | hf
+      · exact .refl (by simp only [Value.toBC])
+      · have hsub : BC.Subtype D Δ.toBC Γ Α (.resLoan α p c β f')
+            (.resLoan α p c β f) :=
+          .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf.of_empty_alpha
+        simp only [Value.toBC]
+        exact hsub.toShared hD hw.2.1
+  | activatedResBorrow α p β f v =>
+      obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
+      have hsub : BC.Subtype D Δ.toBC Γ Α (.resBorrow α p' β f) (.resBorrow α p β f) :=
+        .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp.of_empty_alpha (.refl rfl)
+      simp only [Value.toBC]
+      exact hsub.toShared hD hw.1
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      have hxs := hx.toShared hD
+        (BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2)
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hxs
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hxs
+  | lit l =>
+      rw [h.invert]
+      exact .refl rfl
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      obtain ⟨τs', rfl, xs, -, hx⟩ := h.invert
+      have hxs := hx.toShared hD
+        (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2)
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hxs
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hxs
+  | var name c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      obtain ⟨σ, rfl, hs⟩ := h.invert
+      simp only [Value.toBC]
+      exact .shrBorrow rfl rfl (.refl rfl) hs
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
+  | virtualMutLoan α₀ α c τ_f τs =>
+      obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) (hx.toShared hD
+        (BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2))
+  | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
+  | box c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .box rfl rfl (hr.toBC_sharedSubtype hD hv hw)
+  | mutBorrow ℓ α₀ α τ c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      have hc := hr.toBC_sharedSubtype hD hv.2.2.1 hw.2.2.1
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc
+  | fakeMutLoan α c =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) (hr.toBC_sharedSubtype hD hv hw)
+  | shrLoan vis ℓ α c =>
+      obtain ⟨vis', d, rfl, hvis, hr⟩ := h.invert
+      have hc := hr.toBC_sharedSubtype hD hv.2 hw.2
+      cases vis with
+      | false =>
+          have hvis' : vis' = false := by
+            rcases hvis with h | h
+            · exact h
+            · exact h
+          subst hvis'
+          simp only [Value.toBC]
+          exact hc
+      | true =>
+          cases vis' with
+          | false =>
+              simp only [Value.toBC]
+              exact .shrLoanRight rfl rfl hc
+          | true =>
+              simp only [Value.toBC]
+              exact .shrLoan rfl rfl hc
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      obtain ⟨τ'_f, τ's, rfl, hf, σs, hviews, xs, -, hx⟩ := h.invert
+      have hl := BC.SharedSubtype.transRule
+        (hx.toShared hD (BC.Value.WellFormed.latestFuture hw.2.2.2.1 hw.2.2.2.2))
+        (latestFuture_sharedSubtype hf hviews)
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hl
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hl
+  | tuple cs =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen := hr.forall₂.length_eq
+      simp only [Value.toBC]
+      refine .tuple rfl rfl (by simp [hlen]) ?_
+      intro i hi
+      have hi' : i < ds.length := by simpa using hi
+      have hi₀ : i < cs.length := by omega
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+      simpa only [List.getElem_map, List.get_eq_getElem] using
+        (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
   | adt T c cons αs τs cs =>
       obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
       obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
-          BC.Subtype D Δ.toBC Γ Α ds[i].toBC cs[i].toBC := by
+          BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
         intro i hi hi₀
-        have hb' := hb.subread
-          (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
-          (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
-        exact (hr.forall₂.get hi₀ hi).toBC_subtype hb'
+        exact (hr.forall₂.get hi₀ hi).toBC_sharedSubtype hD
           (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
       cases cons with
       | true =>
@@ -208,7 +514,8 @@ theorem CyclicRepr.toBC_subtype
           simp only [Value.toBC]
           refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hlen]) ?_
           intro i hi
-          simpa only [List.getElem_map] using hsubfields i (by simpa using hi) (by simpa [hlen] using hi)
+          simpa only [List.getElem_map] using
+            hsubfields i (by simpa using hi) (by simpa [hlen] using hi)
       | false =>
           cases cons' with
           | false =>
@@ -237,8 +544,10 @@ theorem CyclicRepr.toBC_subtype
                   intro i hi
                   have hi' : i < ds.length := by simpa using hi
                   have hi₀ : i < cs.length := by omega
+                  have hcw := (Values.WellFormed.get hcs i hi₀).toBC
                   simpa only [List.getElem_map] using
-                    BC.Subtype.trans (hsubfields i hi' hi₀) (htyped trivial i hi₀ (by omega))
+                    BC.SharedSubtype.transRule (hsubfields i hi' hi₀)
+                      ((htyped trivial i hi₀ (by omega)).toShared hD hcw)
 termination_by sizeOf v
 decreasing_by
   all_goals

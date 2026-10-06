@@ -18,10 +18,10 @@ private theorem Values.endHardShrBorrows_eq_map
 inductive DirectShrEnvEnd
     (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
-  | kill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
+  | kill : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
       DirectShrEnvEnd Γ Ω Ω'
@@ -130,9 +130,9 @@ private theorem ShrValueEnd.cyclicMutBorrow
     {source target : Value} (h : ShrValueEnd Γ source target)
     (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value) :
     ShrValueEnd Γ
-      (.cyclicMutBorrow ℓ β τ_p τ_c source)
-      (.cyclicMutBorrow ℓ β τ_p τ_c target) :=
-  h.wrap (fun v => .cyclicMutBorrow ℓ β τ_p τ_c v)
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source)
+      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) :=
+  h.wrap (fun v => .cyclicMutBorrow ℓ Α_c β τ_p τ_c v)
     (fun hread => .cyclicMutBorrow rfl rfl hread)
     (fun hwrite => .cyclicMutBorrow rfl rfl rfl hwrite)
 
@@ -350,14 +350,19 @@ private theorem Value.endHardShrBorrows_steps
         simpa only [Value.endHardShrBorrows] using hv.wrap
           (fun w => Value.activatedResBorrow α p β f w)
           (fun hr => .activatedResBorrow rfl rfl hr) (fun hw => .activatedResBorrow rfl rfl rfl hw)
-    | cyclicResLoan vis ℓ β₀ β f ts c =>
+    | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
         have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
         simpa only [Value.endHardShrBorrows] using hc.wrap
-          (fun w => Value.cyclicResLoan vis ℓ β₀ β f ts w)
+          (fun w => Value.cyclicResLoan vis ℓ Α_c β₀ β f ts w)
           (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
     | lit | mutLoan | cyclicMutLoan =>
         exact .refl
-    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+    | ifThenElse s b inner τ =>
+        have hi := ih (sizeOf inner) (by simp at hsize; omega) inner rfl
+        exact hi.wrap (fun w => .ifThenElse s b w τ)
+          (fun hr => .ifThenElse rfl rfl hr)
+          (fun hw => .ifThenElse rfl rfl rfl hw)
+    | cyclicMutBorrow ℓ Α_c β τ_p τ_c current =>
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
           omega) current rfl).cyclicMutBorrow ℓ β τ_p τ_c
@@ -401,10 +406,10 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) inner rfl).shrLoan vis ℓ α
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · have hstep : DirectShrValueEnd Γ
-              (.shrBorrow ℓ P α₀ τ₀ α τ)
+              (.shrBorrow ℓ α₀ τ₀ α τ)
               (.deadShrBorrow none τ none) :=
             .step (.base rfl rfl) (.base rfl rfl)
               (fun hread hwrite =>

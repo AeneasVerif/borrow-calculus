@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 
 @[expose] public section
 
@@ -100,22 +101,6 @@ theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (coherent_shared_set hi hs))
     (.fieldCons (f := i) rfl (by simp [hi]) rfl rfl ha) hα
 
-private theorem SharedSubtype.liveReserved_under_mutLoan
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {observer : Lifetime}
-    {inner p c f : Value}
-    (hw : inner.WellFormed D Δ) (hl : LftLive Γ observer)
-    (h : SharedSubtype D Δ Γ (.mutLoan α inner) (.resLoan (some observer) p c none f)) :
-    SharedSubtype D Δ Γ inner (.resLoan (some observer) p c none f) := by
-  obtain ⟨a, p', c', b, f', hp, ha, hb, hpromise, hcurrent, hfuture⟩ :=
-    h.resLoan_initial_projection hl
-  cases hp with
-  | refl he => cases he
-  | mutLoan he hd hi =>
-      cases he
-      exact .transRule (hi.toShared hw)
-        (.resLoan rfl rfl ha (.deadLe hb) hpromise hcurrent hfuture)
-  | shrLoan he | resLoan he => cases he
-
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
@@ -139,18 +124,9 @@ private theorem no_live_reserved_empty_future
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
       subst v
-      obtain ⟨a, p', c', b, f', hp, hrest⟩ := hs.resLoan_initial_projection hα
-      cases hp with
-      | refl he => cases he
-      | mutLoan he hd hi =>
-          cases he
-          exact (hd.leDead hl).not_live hv.1
-      | shrLoan he | resLoan he => cases he
+      exact ((hs.live_reserved_mutLoan_dead hα).leDead hl).not_live hv.1
   | resBorrow he ha hb hm hf hs =>
-      obtain ⟨a, p', c', b, f', hp, hrest⟩ := hs.resLoan_initial_projection hα
-      cases hp with
-      | refl he => cases he
-      | mutLoan he | shrLoan he | resLoan he => cases he
+      exact hs.resBorrow_not_live_resLoan hα
   | activatedResLoan he htarget hd hp hc hi =>
       cases htarget
       exact hd.not_live hα
@@ -197,26 +173,28 @@ private theorem no_live_reserved_empty_future
       exact no_live_reserved_empty_future hwf hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
-  | @cyclicMutLoan Γ v target vis ℓ a β future view suffix he hm hs =>
+  | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
       subst v
       obtain ⟨π_b, b, promise, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
-      have hbaseView := (hw.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.1
-      have hviewW := ((hw.2.1.mem_subtype hm).wellFormed_iff hwf.declsWf).mp hw.2.2.1
-      have htarget := hs.liveReserved_under_mutLoan hviewW hα
+      have hbaseView := (hw.2.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.2.1
+      have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
+        .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       have hchildTarget := BC.SharedSubtype.transRule (htyped.toShared hwf.declsWf hchild.toBC)
         (.transRule hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
-      have hid : (Value.cyclicMutLoan vis ℓ a future suffix).toMutOrCyclicLoan = some ℓ := rfl
+      have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
       have hmem : ℓ ∈ Ω.loanSet := hr.loanSet_subset
         (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)
       have hdecr := Env.ZeroReach.card_lt hV hmem hnot
       exact no_live_reserved_empty_future hwf hacyc
         (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hview
-  | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+  | lit he ht => simp only [reduceCtorEq] at ht
+  | symbolicElim he ht | symbolicSubtype he ht
+  | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht

@@ -8,23 +8,27 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 namespace BorrowCheck.LLBCA.Call
 
 theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {bases : LoanId → BC.Value} {hidden : Bool} {v : Value}
-    (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden))
+    {bases : SnapTable} {hidden : Bool} {v : Value} {Α : BC.LftSet}
+    (hD : D.WellFormed) (hb : v.SnapshotBounds D Δ Γ Α bases)
+    (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α))
     (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ₀) :
-    ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden) Q (.var name w) →
+    ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden Α) Q (.var name w) →
       w.Frozen Γ₀ := by
   intro Q name w hr
   obtain ⟨old, hold, hshape⟩ := hrel.read_back hr
   obtain ⟨payload, rfl, hpayload⟩ := hshape.invert_back
-  obtain ⟨hidden', hread⟩ := hold.cyclicSnapshot bases hidden
+  obtain ⟨out, hread, hstar⟩ := hold.cyclicSnapshot bases hidden Α
+  simp only [Value.cyclicSnapshot] at hstar
+  rw [Value.RealizedStar.inv_var hstar] at hread
   have heq := hread.det hr
-  simp only [Value.cyclicSnapshot, Value.var.injEq, true_and] at heq
+  simp only [Value.var.injEq, true_and] at heq
   rw [← heq]
-  exact payload.cyclicSnapshot_frozen bases hidden' (hvars hold)
+  have hpb := (hb.subread hold).subread (Read.var rfl rfl (.base rfl rfl))
+  exact payload.cyclicSnapshot_frozen bases _ _ (hpb.viewsFrozen hD) (hvars hold)
 
-theorem snapshot_bindings_map (bases : LoanId → BC.Value) (Ω : Env) :
+theorem snapshot_bindings_map (bases : SnapTable) (Ω : Env) :
     (Ω.cyclicSnapshot bases).bindings =
-      Ω.bindings.map (fun p => (p.1, p.2.cyclicSnapshot bases false)) := by
+      Ω.bindings.map (fun p => (p.1, p.2.cyclicSnapshot bases false ∅)) := by
   apply List.ext_getElem?
   intro i
   simp only [List.getElem?_map]
@@ -34,14 +38,13 @@ theorem snapshot_bindings_map (bases : LoanId → BC.Value) (Ω : Env) :
 any original context and original opaque payloads throughout a complete pass. -/
 theorem snapshot_binding_provenance
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
-    {bases : LoanId → BC.Value}
+    {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-      {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
+    (htable : Ω.SnapshotTable D Δ Γ bases)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
     List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ)
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
       Ω.bindings (Ω.cyclicSnapshot bases).bindings ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
         Read b.2 Q (.var name w) → w.Frozen Γ₀) := by
@@ -50,8 +53,10 @@ theorem snapshot_binding_provenance
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
-      (∀ Ξ, p.2.AllValidLifetimes Ξ → (p.2.cyclicSnapshot bases false).AllValidLifetimes Ξ) ∧
-      (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
+      (∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        Value.AllValidLifetimes Ξ
+          (p.2.cyclicSnapshot bases false ∅).eraseHiddenLoanLifetimes.eraseCyclicSets) ∧
+      (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false ∅) Q (.var name w) →
         w.Frozen Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
     have hl : Ω.lookup i = some p.2 := by simp [Env.lookup, hi]
@@ -61,9 +66,8 @@ theorem snapshot_binding_provenance
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
     · intro Ξ hvalid
-      exact p.2.cyclicSnapshot_allValid false hvalid
-        (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
-    · exact snapshot_var_frozen hrel (hvars p hp)
+      exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hb hpairs
+    · exact snapshot_var_frozen hwf.declsWf hb hrel (hvars p hp)
   constructor
   · rw [snapshot_bindings_map]
     apply List.forall₂_iff_get.mpr
@@ -78,11 +82,9 @@ theorem snapshot_binding_provenance
 
 theorem cyclic_snapshot_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {bases : LoanId → BC.Value}
+    {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-      {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) :
+    (htable : Ω.SnapshotTable D Δ Γ bases) :
     PreparationSupport Ω (Ω.cyclicSnapshot bases) := by
   refine ⟨fun Γ₀ hvars => (snapshot_binding_provenance hinv htable hvars).2, ?_⟩
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -95,13 +97,11 @@ theorem cyclic_snapshot_support
 
 theorem cyclic_snapshot_root_support
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {bases : LoanId → BC.Value} {i : Nat} {v : Value}
+    {bases : SnapTable} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-      {τp τc : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC)
+    (htable : Ω.SnapshotTable D Δ Γ bases)
     (hl : Ω.lookup i = some v) :
-    PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false)) := by
+    PreparationSupport Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
@@ -113,9 +113,8 @@ theorem cyclic_snapshot_root_support
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_
   · intro Ξ hvalid
-    exact v.cyclicSnapshot_allValid false hvalid
-      (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
+    exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hbound hpairs
   · intro Γ₀ hvars
-    exact snapshot_var_frozen hrel hvars
+    exact snapshot_var_frozen hwf.declsWf hbound hrel hvars
 
 end BorrowCheck.LLBCA.Call

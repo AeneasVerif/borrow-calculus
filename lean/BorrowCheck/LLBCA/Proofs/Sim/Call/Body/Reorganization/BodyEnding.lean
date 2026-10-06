@@ -10,6 +10,11 @@ theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
     ∀ {τ : BC.Value}, τ.AllValidLifetimes Γ → τ.noLifetimeFor Γ := by
   intro τ
   induction τ using BC.Value.induct with
+  | symbolic s l => intro h; simp only [BC.Value.noLifetimeFor]
+  | ifThenElse s left right ihl ihr =>
+      intro h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨ihl h.1, ihr h.2⟩
   | lit l => intro h; simp only [BC.Value.noLifetimeFor]
   | var a => intro h; simp only [BC.Value.noLifetimeFor]
   | tuple τs ih =>
@@ -107,6 +112,16 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     simpa only [BC.endLftArgs, List.map_cons, List.map_nil, List.cons.injEq,
       and_true] using (endLftArgs_subst hdead hlive [α]).symm
   induction h with
+  | symbolic hs ht =>
+      intro ha
+      subst hs; subst ht
+      simp only [BC.Value.subst]
+      exact .symbolic rfl rfl
+  | ifThenElse hs ht hl hr ihl ihr =>
+      intro ha
+      subst hs; subst ht
+      simp only [BC.Value.subst]
+      exact .ifThenElse rfl rfl (ihl ha.1) (ihr ha.2)
   | lit hτ hτ' =>
       intro ha
       subst hτ; subst hτ'

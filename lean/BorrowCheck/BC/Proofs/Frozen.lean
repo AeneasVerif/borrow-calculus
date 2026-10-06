@@ -38,6 +38,8 @@ def Value.AllFrozen (Γ : LftCtx) : Value → Prop
       (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.AllFrozen Γ
   | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.AllFrozen Γ ∧ τ₁.AllFrozen Γ
 
 end BorrowCheck.BC
 

@@ -82,6 +82,15 @@ theorem EndCtx.of_killSet (Γ : LftCtx) (Alpha : Finset Lifetime) :
   ⟨fun h => (h.killSet_mono Alpha).endLifetime,
     fun h => (h.killSet_mono Alpha).endLifetime⟩
 
+/-- Ending lifetimes maps the filter of `Α` into the filter of the ended `Α`,
+    up to lifetimes that became dead. -/
+theorem EndCtx.filterLe {Γ Γ' Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ)
+    {μ : Option Lifetime} {Α : LftSet} :
+    ∀ β ∈ (LftSet.filterLe Γ μ Α).image (endLifetime Ξ),
+      β ∈ LftSet.filterLe Γ' (endLifetime Ξ μ) (Α.image (endLifetime Ξ)) ∨
+        LftDead Γ' β :=
+  LftSet.filterLe_image hctx.lftLe
+
 theorem EndCtx.lftComp {Γ Γ' Ξ : LftCtx}
     (hctx : EndCtx Γ Γ' Ξ) {p : Variance} {α β : Option Lifetime}
     (h : LftComp Γ p α β) :

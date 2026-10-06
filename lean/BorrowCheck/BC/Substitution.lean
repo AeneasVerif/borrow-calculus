@@ -75,6 +75,8 @@ def Value.subst (σ : Subst) : Value → Value
       .cons T n (τs.map (Value.subst σ))
         (υs.map (Value.subst σ))
   | .bot τ => .bot (τ.subst σ)
+  | .symbolic s τ => .symbolic s τ
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
 
 /-- `σ(op)`: apply `σ` inside an operand. Places carry neither lifetimes nor
     types, so they are left untouched. -/
@@ -114,8 +116,8 @@ def Statement.subst (σ : Subst) : Statement → Statement
   | .break n => .break n
   | .continue n => .continue n
   | .nop => .nop
-  | .switch op₀ branches fallback =>
-      .switch (op₀.subst σ) (Statement.substLitBranches σ branches)
+  | .switch p branches fallback =>
+      .switch p (Statement.substLitBranches σ branches)
         (Statement.substFallback σ fallback)
   | .match p branches =>
       .match p (Statement.substCtorBranches σ branches)
@@ -123,17 +125,13 @@ def Statement.subst (σ : Subst) : Statement → Statement
 
 /-- `σ(b⃗)`: apply `σ` inside the branches of a `switch`. -/
 def Statement.substLitBranches (σ : Subst) :
-    List (Literal.Val × List Statement) → List (Literal.Val × List Statement)
-  | [] => []
-  | (lv, b) :: branches =>
-      (lv, Block.subst σ b) :: Statement.substLitBranches σ branches
+    PartialMap Literal.Val (List Statement) → PartialMap Literal.Val (List Statement)
+  | ⟨dom, get⟩ => ⟨dom, fun lv h => Block.subst σ (get lv h)⟩
 
 /-- `σ(b⃗)`: apply `σ` inside the branches of a `match`. -/
 def Statement.substCtorBranches (σ : Subst) :
-    List (Nat × List Statement) → List (Nat × List Statement)
-  | [] => []
-  | (n, b) :: branches =>
-      (n, Block.subst σ b) :: Statement.substCtorBranches σ branches
+    PartialMap Nat (List Statement) → PartialMap Nat (List Statement)
+  | ⟨dom, get⟩ => ⟨dom, fun n h => Block.subst σ (get n h)⟩
 
 /-- `σ(b?)`: apply `σ` inside an optional fallback block. -/
 def Statement.substFallback (σ : Subst) :

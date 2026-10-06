@@ -198,29 +198,30 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Branch -/
   | switchBranch : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {op lv Ω' b_i} {i : Nat}
-      {branches : List (BC.Literal.Val × Block)} {fallback : Option Block},
-      s = .switch op branches fallback →
-      EvalOp D Δ Γ Ω op (.lit lv) Ω' →
-      branches[i]? = some (lv, b_i) →
-      EvalBlock D Δ Γ Ω' n b_i o →
+      {o : Outcome} {p π lv b_i} {q : Option (SymbolId × Bool)}
+      {transparent : Bool}
+      {branches : BC.PartialMap BC.Literal.Val Block} {fallback : Option Block},
+      s = .switch p branches fallback →
+      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
+      branches[lv]? = some b_i →
+      EvalBlock D Δ Γ Ω n b_i o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Fallback -/
   | switchFallback : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {op lv Ω' b_other}
-      {branches : List (BC.Literal.Val × Block)},
-      s = .switch op branches (some b_other) →
-      EvalOp D Δ Γ Ω op (.lit lv) Ω' →
-      (∀ br ∈ branches, br.1 ≠ lv) →
-      EvalBlock D Δ Γ Ω' n b_other o →
+      {o : Outcome} {p π lv b_other} {q : Option (SymbolId × Bool)} {transparent : Bool}
+      {branches : BC.PartialMap BC.Literal.Val Block},
+      s = .switch p branches (some b_other) →
+      Place Γ Ω p .immut (.lit q ⟨transparent, lv⟩) π →
+      lv ∉ branches →
+      EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l} {l : Nat}
-      {branches : List (Nat × Block)},
+      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
+      {branches : BC.PartialMap Nat Block},
       s = .match p branches →
       Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
-      branches[l]? = some (c, b_l) →
+      branches[c]? = some b_l →
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
@@ -268,8 +269,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
       of `@out`. It may first be widened in place to a moveable view.
-      Every remaining binding of the
-      callee frame must then be forgettable, the frame is popped,
+      Before the move, every binding of the callee frame (including `@out`)
+      must be overwritable, as in LLBC. After the move, every remaining binding
+      of the callee frame must be forgettable, the frame is popped,
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
@@ -311,6 +313,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
       Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
+      (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
@@ -355,6 +358,18 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
       EvalStmt D Δ Γ Ω n s o
+  | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
+      {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
+      {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
+      {branches : BC.PartialMap BC.Literal.Val Block} {b_true b_false : Block},
+      stmt = .switch p branches none →
+      branches.dom = {.bool true, .bool false} →
+      branches[BC.Literal.Val.bool true]? = some b_true →
+      branches[BC.Literal.Val.bool false]? = some b_false →
+      BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
+      Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
+      EvalBlock D Δ Γ (Ω.expand s c) n (if c then b_true else b_false) o →
+      EvalStmt D Δ Γ Ω n stmt o
 
 /-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n b ⇓ o`. -/
 @[rules "LLBCα block evaluation rules", "Eval",
@@ -403,6 +418,7 @@ attribute [docRule "Loop-Exit"] EvalStmt.loopExit
 attribute [docRule "Call-OutOfFuel"] EvalStmt.callOutOfFuel
 attribute [docRule "Call-Body-Return"] EvalStmt.callBodyReturn
 attribute [docRule "Call-Body-Stop"] EvalStmt.callBodyStop
+attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit

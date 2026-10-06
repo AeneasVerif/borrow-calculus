@@ -68,7 +68,8 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
   | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc => subst ht; exact fun _ => hd
-  | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs =>
+  | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
@@ -99,7 +100,8 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
       BC.SharedSubtype D Δ Γ σ inner) ∨
     (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
       observe = true ∧ BC.SharedSubtype D Δ Γ current inner ∧
-        ∀ γ, k = .deref γ → BC.LftLe Γ (some γ) observer) := by
+        (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+          ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) observer)) := by
   cases hacc with
   | base hp ht hi => exact Or.inl ⟨hp, ht⟩
   | enterMutableLoan hv hd hp hi hs =>
@@ -115,14 +117,11 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
       rcases hr.1 with hd | ⟨ho, hc, hbound⟩
       · exact (BC.LftDead.iff_not_liveNonempty.mp hd hl).elim
       · refine Or.inr (Or.inr ⟨_, _, _, Nat.lt_succ_self _, hs, hal.2.2.2.1, ho, hc, ?_⟩)
-        intro γ he
-        rw [he] at hk
-        rcases hk with hk | hk | hk | ⟨δ, hd, hle⟩
-        · cases hk
-        · cases hk
-        · cases hk
-        · cases hd
-          exact .trans hle hbound
+        rcases hk with hk | hk | hk | ⟨γ, hk, hγ⟩
+        · exact Or.inl hk
+        · exact Or.inr (Or.inl hk)
+        · exact Or.inr (Or.inr (Or.inl hk))
+        · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, BC.LftLe.trans hγ hbound⟩))
   | derefMutBorrow hv hp hi ha hs | derefSharedBorrow hv hp hi ha hs =>
       subst hv
       exact (hr.not_live hal.1).elim
@@ -136,7 +135,8 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih => subst hv; exact ih hr hal.2
-  | lit hv ho | var hv ho ht | tuple hv ho hn hi ih =>
+  | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
+  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>

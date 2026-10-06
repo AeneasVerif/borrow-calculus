@@ -105,29 +105,29 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
-  | switchBranch : ∀ {Ω Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {op : BC.Operand} {lv : Literal} {b_i : BC.Block} {i : Nat}
-      {branches : List (Literal × BC.Block)} {fallback : Option BC.Block},
-      s = .switch op branches fallback →
-      EvalOp D Ω op (.lit lv) Ω' →
-      branches[i]? = some (lv, b_i) →
-      EvalBlock D Ω' n b_i o →
+  | switchBranch : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {π : Path} {lv : Literal} {b_i : BC.Block}
+      {branches : BC.PartialMap Literal BC.Block} {fallback : Option BC.Block},
+      s = .switch p branches fallback →
+      Place Ω p .immut (.lit lv) π →
+      branches[lv]? = some b_i →
+      EvalBlock D Ω n b_i o →
       EvalStmt D Ω n s o
-  | switchFallback : ∀ {Ω Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {op : BC.Operand} {lv : Literal} {b_other : BC.Block}
-      {branches : List (Literal × BC.Block)},
-      s = .switch op branches (some b_other) →
-      EvalOp D Ω op (.lit lv) Ω' →
-      (∀ br ∈ branches, br.1 ≠ lv) →
-      EvalBlock D Ω' n b_other o →
+  | switchFallback : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {π : Path} {lv : Literal} {b_other : BC.Block}
+      {branches : BC.PartialMap Literal BC.Block},
+      s = .switch p branches (some b_other) →
+      Place Ω p .immut (.lit lv) π →
+      lv ∉ branches →
+      EvalBlock D Ω n b_other o →
       EvalStmt D Ω n s o
-  | «match» : ∀ {Ω Ω₁ : Env} {n c l : Nat} {s : BC.Statement} {o : Outcome}
+  | «match» : ∀ {Ω Ω₁ : Env} {n c : Nat} {s : BC.Statement} {o : Outcome}
       {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}
-      {π : Path} {b_l : BC.Block} {branches : List (Nat × BC.Block)},
+      {π : Path} {b_l : BC.Block} {branches : BC.PartialMap Nat BC.Block},
       s = .match p branches →
       Reorg D Ω Ω₁ →
       Place Ω₁ p .immut (.adt T c τs vs) π →
-      branches[l]? = some (c, b_l) →
+      branches[c]? = some b_l →
       EvalBlock D Ω₁ n b_l o →
       EvalStmt D Ω n s o
   | loopOutOfFuel : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
@@ -156,6 +156,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       s = .call p f αs τs ops → n = n' + 1 →
       CallInit D Ω f αs τs ops b Ω_e →
       EvalBlock D Ω_e n' b (.state .«return» Ω₁) →
+      (∀ bv ∈ Ω₁.curFrame.bindings, Overwritable Ω₁ bv.2) →
       EvalOp D Ω₁ (.move BC.outPlace) v_out Ω₂ →
       Ω₃ = Ω₂.popFrame →
       Place Ω₃ p .mut v_dest π →

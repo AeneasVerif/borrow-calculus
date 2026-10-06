@@ -353,11 +353,11 @@ private theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
     (hc : SubtypeV D Δ Γ p τ_c τ'_c) :
     SubtypeV D Δ Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
-  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov)
-  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra)
+  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha)
+  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha)
   · exact .invariant
-      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1)
-      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2)
+      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1.of_empty_alpha)
+      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha)
 
 private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
@@ -379,12 +379,12 @@ private theorem SubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hc : SubtypeV D Δ Γ p τ_c τ'_c) (hf : SubtypeV D Δ Γ p τ_f τ'_f) :
     SubtypeV D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
-  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov hf.out_cov)
-  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra hf.out_contra)
+  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov.of_empty_alpha hf.out_cov)
+  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra.of_empty_alpha hf.out_contra)
   | invariant =>
       exact .invariant
-        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1 hf.out_inv.1)
-        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2 hf.out_inv.2)
+        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1.of_empty_alpha hf.out_inv.1)
+        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2)
 
 private theorem SharedSubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
@@ -406,11 +406,13 @@ private theorem SubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hp : SubtypeV D Δ Γ p τ_p τ'_p) (hf : SubtypeV D Δ Γ p.reverse τ_f τ'_f) :
     SubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
-  | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov hf.out_contra)
-  | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra hf.out_cov)
+  | covariant =>
+      exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra)
+  | contravariant =>
+      exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra.of_empty_alpha hf.out_cov)
   | invariant =>
-      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1 hf.out_inv.2)
-        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2 hf.out_inv.1)
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2)
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1)
 
 private theorem SharedSubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}

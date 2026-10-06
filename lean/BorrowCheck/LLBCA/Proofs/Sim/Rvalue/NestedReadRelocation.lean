@@ -43,6 +43,9 @@ theorem Write.mutableSpineHead_eq {v w new : Value} {P : PathElems}
   | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi =>
       subst hv; subst hw
       rfl
+  | ifThenElse hv hp hw hi =>
+      subst hv; subst hw
+      rfl
 
 /-- Physical path correspondence for inserting one retained `loan` child.
 The outside alternative excludes the moved region, making it functional. -/
@@ -160,6 +163,7 @@ private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElem
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases ho
   | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases ho
+  | ifThenElse hv hp ho hi => cases ho
 
 private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElems}
     {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
@@ -178,6 +182,7 @@ private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElem
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases hv
   | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases hv
+  | ifThenElse hv hp ho hi => cases hv
 
 theorem MutRead.nest_mutBorrow_read {root out current new : Value}
     {P Q : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
@@ -246,7 +251,7 @@ private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
   | deadShrBorrow hv hp ho | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho => cases ho
+  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
 
 private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -261,7 +266,7 @@ private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv => cases hv
+  | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -337,6 +342,87 @@ theorem Env.NestedPath.functional {i : Nat} {cut : PathElems} {source target tar
   cases hpos
   cases hprojs
   rfl
+
+/-- The source path is not a strict ancestor of the cut `⟨i, cut⟩`. -/
+def Env.NotAboveCut (i : Nat) (cut : PathElems) (source : Path) : Prop :=
+  ¬ (source.pos = i ∧ source.projs <+: cut ∧ source.projs ≠ cut)
+
+theorem Env.NestedPath.injective {i : Nat} {cut : PathElems} {source source' target : Path}
+    (h : Env.NestedPath i cut source target) (h' : Env.NestedPath i cut source' target) :
+    source = source' := by
+  have hpos : source.pos = source'.pos := h.1.trans h'.1.symm
+  have hprojs : source.projs = source'.projs := by
+    by_cases hi : source.pos = i
+    · have hc := h.2.1 hi
+      have hc' := h'.2.1 (hpos ▸ hi)
+      cases hc with
+      | outside hn he =>
+          cases hc' with
+          | outside hn' he' => exact he.symm.trans he'
+          | inside hs ht =>
+              exfalso
+              apply hn
+              rw [← he, ht]
+              exact List.prefix_append _ _
+      | inside hs ht =>
+          cases hc' with
+          | outside hn' he' =>
+              exfalso
+              apply hn'
+              rw [← he', ht]
+              exact List.prefix_append _ _
+          | inside hs' ht' =>
+              have he := List.cons_injective (List.append_cancel_left (ht.symm.trans ht'))
+              subst he
+              exact hs.trans hs'.symm
+    · exact (h.2.2 hi).trans (h'.2.2 (hpos ▸ hi)).symm
+  cases source
+  cases source'
+  cases hpos
+  cases hprojs
+  rfl
+
+theorem Env.NestedPath.append {i : Nat} {cut : PathElems} {source target : Path}
+    (h : Env.NestedPath i cut source target ∧ Env.NotAboveCut i cut source) (e : PathElem) :
+    Env.NestedPath i cut (source ++ [e]) (target ++ [e]) ∧
+      Env.NotAboveCut i cut (source ++ [e]) := by
+  obtain ⟨⟨hpos, hin, hout⟩, hna⟩ := h
+  refine ⟨⟨by simpa using hpos, fun hi => ?_, fun hi => ?_⟩, fun ⟨hi, hp, hne⟩ => ?_⟩
+  · simp only [Path.append_pos, Path.append_projs] at hi ⊢
+    cases hin hi with
+    | outside hn he =>
+        refine .outside (fun hc => ?_) (by rw [he])
+        rcases List.prefix_concat_iff.mp hc with hc | hc
+        · exact hna ⟨hi, hc ▸ List.prefix_append _ _, by
+            intro he'
+            have := congrArg List.length hc
+            rw [he', List.length_append] at this
+            simp at this⟩
+        · exact hn hc
+    | inside hs ht => exact .inside (by rw [hs, List.append_assoc]) (by rw [ht]; simp)
+  · simp only [Path.append_pos, Path.append_projs] at hi ⊢
+    rw [hout hi]
+  · simp only [Path.append_pos, Path.append_projs] at hi hp hne
+    exact hna ⟨hi, (List.prefix_append _ _).trans hp, fun he => by
+      rw [he] at hp
+      have := hp.length_le
+      simp only [List.length_append, List.length_singleton] at this
+      omega⟩
+
+/-- A stable head read in the source is never a strict ancestor of a mutable cut. -/
+theorem Env.NotAboveCut.of_stable {Ω : Env} {i : Nat} {P : PathElems}
+    {root current witness : Value} {π : Path}
+    (hl : Ω.lookup i = some root) (hc : MutRead root P current)
+    (hstable : witness.mutableSpineHead = false) (hr : EnvRead Ω π witness) :
+    Env.NotAboveCut i P π := by
+  rintro ⟨hi, hp, hne⟩
+  cases hr with
+  | base hlook hread =>
+      rw [hi, hl] at hlook
+      cases hlook
+      have hh := hc.ancestor_head hread hp hne
+      rw [hstable] at hh
+      cases hh
 
 theorem EnvWrite.nest_stable_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new witness : Value} {π : Path}
@@ -496,18 +582,21 @@ globally append-preserving function on every physical path. -/
 theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → ∃ ρ, EnvRead Ω' ρ (.shrLoan vis ℓ α v))
-    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {p c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β p c v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicMutBorrow ℓ β p c v))
-    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β p c v) →
+        ∃ ρ, EnvRead Ω' ρ (.cyclicMutBorrow ℓ Α_c β p c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {f : BC.Value} {ts : List BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts v) →
-        ∃ ρ, EnvRead Ω' ρ (.cyclicResLoan vis ℓ β₀ β f ts v))
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β f ts v) →
+        ∃ ρ, EnvRead Ω' ρ (.cyclicResLoan vis ℓ Α_c β₀ β f ts v))
     {π π' : Path} {v out : Value} {P : Projs} {k : Capa}
     (hp : PlaceEval Γ Ω π v P k out π') (pre : Path) :
     ∃ ρ, PlaceEval Γ Ω' pre v P k out ρ := by
   induction hp generalizing pre with
+  | ifThenElse hv hi ih =>
+      obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.ifThenElse])
+      exact ⟨ρ, .ifThenElse hv hr⟩
   | base hP hv => exact ⟨pre, .base hP hv⟩
   | derefBox hv hP hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
@@ -518,10 +607,10 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
   | derefMutBorrowDerefCapa hv hP hk hl hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.deref])
       exact ⟨ρ, .derefMutBorrowDerefCapa hv hP hk hl hr⟩
-  | derefShrBorrow hv hlookup hP hk hi ih =>
+  | derefShrBorrow hv hlookup hk hi ih =>
       obtain ⟨ρ_l, hl⟩ := hloan hlookup
       obtain ⟨ρ, hr⟩ := ih (ρ_l ++ [PathElem.loan])
-      exact ⟨ρ, .derefShrBorrow hv hl hP hk hr⟩
+      exact ⟨ρ, .derefShrBorrow hv hl hk hr⟩
   | enterDeadMutBorrow hv hk hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.bot])
       exact ⟨ρ, .enterDeadMutBorrow hv hk hr⟩

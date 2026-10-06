@@ -24,8 +24,8 @@ inductive Overwritable : Env → Value → Prop where
       v = .box id_box v₀ → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → Overwritable Ω v
-  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
-      v = .shrBorrow ℓ P τ → Overwritable Ω v
+  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .shrBorrow ℓ τ → Overwritable Ω v
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {τ : BC.Value},
       v = .cyclicMutBorrow ℓ τ v₀ → Overwritable Ω v
   | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},

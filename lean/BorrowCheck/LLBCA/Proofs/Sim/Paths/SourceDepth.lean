@@ -10,6 +10,8 @@ namespace BorrowCheck.BC
 theorem Value.sourceDepth_zero_iff (v : Value) :
     v.sourceDepth = some 0 ↔ v.ConstructorHead := by
   cases v with
+  | symbolic | ifThenElse =>
+      simp only [Value.sourceDepth, Value.ConstructorHead, Value.ObservationHead, reduceCtorEq]
   | lit | var | tuple | box | adt | cons | bot =>
       simp only [Value.sourceDepth, Value.ConstructorHead, Value.ObservationHead, reduceCtorEq]
   | mutBorrow a p c | shrBorrow a c =>
@@ -43,6 +45,7 @@ theorem Value.sourceDepth_succ
     ∃ a p c b f, InitialLoanPath Γ v (.resLoan (some a) p c (some b) f) ∧
       c.sourceDepth = some n ∧ (Value.resLoan (some a) p c (some b) f).AllValidLifetimes Γ := by
   cases v with
+  | symbolic | ifThenElse => simp [Value.sourceDepth] at hd
   | mutLoan a c =>
       cases a with
       | some a => simp only [Value.sourceDepth, reduceCtorEq] at hd

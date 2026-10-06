@@ -167,6 +167,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -261,6 +263,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
@@ -284,7 +287,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
         exact (LftCtxWellFormed.not_live_of_dead
           (.leDead hfixed hle) hlive).elim
     | derefBox hsource hP hinner => cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -371,6 +374,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         exact BC.Compat.ofShape htargetWf.toBC hwfσ
           (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -501,6 +506,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
@@ -519,7 +525,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
         cases hsource
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         cases hsource
     | enterDeadMutBorrow hsource hallow hinner => cases hsource
     | enterDeadShrBorrow hsource hallow hinner => cases hsource
@@ -533,39 +539,41 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
 }
 
 private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
+    {Γ : BC.LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hsourceWf :
-      (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
+      (Value.shrBorrow ℓ α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadShrBorrow none τ_b none).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
-        (.shrBorrow ℓ P α₀ τ₀ α τ_b) τ →
+        (.shrBorrow ℓ α₀ τ₀ α τ_b) τ →
       SharedSubtypeVT D Δ Γ'
         (.deadShrBorrow none τ_b none) τ := by
   intro Γ' τ hΓΓ' hview
   have hshape :
       (Value.deadShrBorrow none τ_b none).toBC.shape =
-        (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).toBC.shape := by
+        (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape := by
     simp [Value.toBC, BC.Value.shape]
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (Value.shrBorrow ℓ P α₀ τ₀ α τ_b) σ →
+      CompatType D (Value.shrBorrow ℓ α₀ τ₀ α τ_b) σ →
       CompatType D (Value.deadShrBorrow none τ_b none) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
     have hsourceShape :
-        (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).toBC.shape =
+        (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape =
           σ.shape :=
       hcompat.toShape
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
@@ -635,17 +643,17 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
+    {Γ : BC.LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hsourceWf :
-      (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
+      (Value.shrBorrow ℓ α₀ τ₀ α τ_b).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadShrBorrow none τ_b none).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
-      (.shrBorrow ℓ P α₀ τ₀ α τ_b)
+      (.shrBorrow ℓ α₀ τ₀ α τ_b)
       (.deadShrBorrow none τ_b none) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩
@@ -656,6 +664,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P' δ out hlive hpe
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
     | base hP hout =>
@@ -665,7 +674,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
             fun hview => Value.killShrBorrow_sharedView
               hD hfixed hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
-    | derefShrBorrow hsource hloan hPk hallow hinner =>
+    | derefShrBorrow hsource hloan hallow hinner =>
         injection hsource
         subst_vars
         rcases hallow with himmut | ⟨γ, hk, hle⟩

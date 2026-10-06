@@ -12,7 +12,9 @@ mutual
 theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
-  | lit lv => exact .lit rfl rfl
+  | lit q lv => exact .lit rfl rfl
+  | ifThenElse s b v τ =>
+      exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
   | resLoan =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)
@@ -40,7 +42,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       exact .mutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
   | mutBorrow ℓ α₀ α τ v =>
       exact .mutBorrow rfl (.refl rfl) (EqModComp.refl_weak hw.2.1) rfl
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>
@@ -48,8 +50,8 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
         (fun t ht => (hw.2.2.2 t ht).2) rfl
   | fakeMutLoan α v => exact .fakeMutLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
   | shrLoan vis ℓ α v => exact .shrLoan rfl (EqModComp.refl_weak (v := v) hw) rfl
-  | shrBorrow ℓ P α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
-  | cyclicMutLoan vis ℓ α τ ts =>
+  | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
+  | cyclicMutLoan vis ℓ Α_c α τ ts =>
       exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
   | deadMutBorrow α tp tc ov =>
       cases ov with
@@ -110,6 +112,9 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P old) (hnew : EqModComp D old new) :
     EqModComp D v out := by
   induction h generalizing old with
+  | ifThenElse hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .ifThenElse rfl rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl)
   | resLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)

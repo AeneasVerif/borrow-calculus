@@ -156,6 +156,18 @@ theorem killRel_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx
           simp only [BC.KillRel] at hr
           simp only [BC.Value.WellFormed] at hwa hwb
           exact .bot rfl rfl (BC.Compat.ofShape hwa hwb hr)
+  | symbolic s τ =>
+      match b with
+      | .symbolic t τ' =>
+          obtain ⟨rfl, rfl⟩ := hr
+          exact .symbolic rfl rfl
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      match b with
+      | .ifThenElse t σ₀ σ₁ =>
+          obtain ⟨rfl, h₀, h₁⟩ := hr
+          simp only [BC.Value.WellFormed] at hwa hwb
+          exact .ifThenElse rfl rfl
+            (ih₀ hwa.2.1 hwb.2.1 h₀) (ih₁ hwa.2.2 hwb.2.2 h₁)
 
 end BorrowCheck.LLBCA.FrozenForget
 

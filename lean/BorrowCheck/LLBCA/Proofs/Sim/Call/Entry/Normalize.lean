@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
+public import BorrowCheck.LLBCA.Proofs.Symbols
 
 @[expose] public section
 
@@ -104,6 +105,94 @@ theorem EvalBlock.reorg_prefix {D : BC.DeclCtx} {Δ : TyVarCtx}
   | seqContinue hb hr hs ht => exact .seqContinue hb (hprefix.trans hr) hs ht
   | seqExit hb hr hs ho => exact .seqExit hb (hprefix.trans hr) hs ho
 
+private theorem operandWithSymbols_id (op : BC.Operand) :
+    operandWithSymbols id op = op := by
+  apply BC.Operand.rec
+    (motive_1 := fun op => operandWithSymbols id op = op)
+    (motive_2 := fun ops => ops.map (operandWithSymbols id) = ops)
+    (t := op)
+  case move | copy | lit => intros; simp only [operandWithSymbols]
+  case tuple =>
+    intro ops ih
+    simp only [operandWithSymbols, ih]
+  case cons =>
+    intro T c αs τs ops ih
+    simp only [operandWithSymbols, ih]
+  case nil => rfl
+  case cons =>
+    intro op ops ih ihs
+    simp only [List.map_cons, ih, ihs]
+
+private theorem rvalueWithSymbols_id (rv : BC.Rvalue) :
+    rvalueWithSymbols id rv = rv := by
+  cases rv with
+  | op op | new op | unOp op a | binOp op a b =>
+      simp only [rvalueWithSymbols, operandWithSymbols_id]
+  | mutBorrow | shrBorrow | resBorrow => rfl
+
+mutual
+private theorem statementWithSymbols_id (s : BC.Statement) :
+    statementWithSymbols id s = s := by
+  cases s with
+  | assign p rv => simp only [statementWithSymbols, rvalueWithSymbols_id]
+  | abort | free | «return» | «break» | «continue» | nop =>
+      simp only [statementWithSymbols]
+  | call p f αs τs ops =>
+      have htypes : BC.Value.substSymbols id = id :=
+        funext BC.Value.substSymbols_id
+      have hops : operandWithSymbols id = id := funext operandWithSymbols_id
+      simp only [statementWithSymbols, htypes, hops, List.map_id]
+  | switch p bs fallback =>
+      rw [statementWithSymbols, literalBranchesWithSymbols_id bs,
+        fallbackWithSymbols_id fallback]
+  | «match» p bs =>
+      rw [statementWithSymbols, constructorBranchesWithSymbols_id bs]
+  | loop b => rw [statementWithSymbols, blockWithSymbols_id b]
+termination_by BC.Statement.rank s
+decreasing_by
+  all_goals statement_rank_decreasing
+
+private theorem blockWithSymbols_id (b : BC.Block) :
+    blockWithSymbols id b = b := by
+  cases b with
+  | nil => rfl
+  | cons s b =>
+      rw [blockWithSymbols, statementWithSymbols_id s, blockWithSymbols_id b]
+termination_by BC.Statement.blockRank b
+decreasing_by
+  all_goals statement_rank_decreasing
+
+private theorem literalBranchesWithSymbols_id (bs : BC.PartialMap BC.Literal.Val BC.Block) :
+    literalBranchesWithSymbols id bs = bs := by
+  cases bs with
+  | mk dom get =>
+      rw [literalBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_id (get k h)
+termination_by BC.Statement.litBranchesRank bs
+decreasing_by statement_rank_decreasing
+
+private theorem constructorBranchesWithSymbols_id (bs : BC.PartialMap Nat BC.Block) :
+    constructorBranchesWithSymbols id bs = bs := by
+  cases bs with
+  | mk dom get =>
+      rw [constructorBranchesWithSymbols]
+      congr
+      funext k h
+      exact blockWithSymbols_id (get k h)
+termination_by BC.Statement.ctorBranchesRank bs
+decreasing_by statement_rank_decreasing
+
+private theorem fallbackWithSymbols_id (fallback : Option BC.Block) :
+    fallbackWithSymbols id fallback = fallback := by
+  cases fallback with
+  | none => rfl
+  | some b => rw [fallbackWithSymbols, blockWithSymbols_id b]
+termination_by BC.Statement.fallbackRank fallback
+decreasing_by statement_rank_decreasing
+end
+
 /-- Apply the unchanged body simulation contract only after a legal prefix
     has established its actual source invariant and exact BC input. -/
 theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -114,7 +203,10 @@ theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hbc : BC.EvalBlock D Δ.toBC Γ' Ω'.toBC b Out)
     (hbody : BlockSim D Δ Γ' n Ω' b) :
     ∃ out, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out := by
-  obtain ⟨out, heval, hout⟩ := hbody hinv Out hbc
+  have hbc' : BC.EvalBlock D Δ.toBC Γ' (Ω'.toBCWithSymbols id)
+      (blockWithSymbols id b) Out := by
+    simpa only [Env.toBCWithSymbols_id, blockWithSymbols_id] using hbc
+  obtain ⟨out, heval, hout⟩ := hbody id Function.injective_id hinv Out hbc'
   exact ⟨out, heval.reorg_prefix hprefix, hout⟩
 
 /-- Use the ordinary lower-fuel block contract after a legal call-entry

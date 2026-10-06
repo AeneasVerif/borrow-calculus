@@ -116,12 +116,12 @@ theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem DirectRefine.initial_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hacyc : Ω.BorrowDepAcyclic) (hlook : Ω.lookup i = some v)
-    (hread : Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
+    (hread : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v')
+    (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') : Ω'.BorrowDepAcyclic :=
   (hroot.initialViews hlook (InitialViews.of_write hread hsub hwrite)).borrowDepAcyclic hacyc
 
@@ -130,13 +130,13 @@ theorem DirectRefine.initial_acyclic
 theorem DirectRefine.initial_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
-    (hread : Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
+    (hread : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v')
+    (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -180,13 +180,13 @@ theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
 theorem DirectRefine.current_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
-    (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
+    (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
-    (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ') v')
+    (hwrite : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -319,10 +319,10 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
-    (hsub : Subtype D Δ Γ (Ω.alphaAt π) Ω.loanSet old new)
+    (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
-    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt π))
+    (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
     (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :

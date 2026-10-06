@@ -45,7 +45,7 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     (hclosed : Env.ClosedCycles Ω) (hnc : PathElem.cycle ∉ π.projs)
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs)) : False := by
+    (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) : False := by
   obtain ⟨π_b, β, τ_p, τ_c, v_c, _, hpos, hprefix⟩ := hclosed.1 hread
   exact hnc (hprefix.subset (by simp))
 
@@ -62,7 +62,7 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) : False := by
   rcases h with hhid | hcyc
   · exact hhid.absurd hwf hal
-  · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
+  · obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, -⟩ := hcyc
     exact hclosed.cyclicMutLoan_absurd hnc hread
 
 /-- The *three* hidden-loan alternatives of the `ToBC` inversions, refuted
@@ -115,7 +115,8 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot => simp [Value.ReservedImage] at h
+  | deadShrBorrow | box | adt | bot | ifThenElse =>
+      simp [Value.ReservedImage] at h
 
 /-- **BC `mut` access is matched by LLBCα place evaluation.**
 
@@ -176,14 +177,14 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             (by
               obtain ⟨pos, projs⟩ := pre
               exact hread.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hnc)
-            hwf.2.2.1 hal.2.2.2
+            (by simpa using hwf.2.2.1) hal.2.2.2
             (hlocal.read_without_cycle (.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)) hto_cur
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup,
           .derefMutBorrow rfl rfl hrd⟩
@@ -218,7 +219,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hPi
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · exact (hdead.not_live hal.2.1).elim
@@ -265,7 +266,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         cases ht
         obtain ⟨v', hpe, hto', hup, hrd⟩ := ih hk current (pre ++ [PathElem.loan])
           (hread.append (.resLoan rfl rfl (.base rfl rfl)))
-          (by simpa using hnc) hwf.2.2.2.1 hal.2.2.2.2.1
+          (by simpa using hnc) (by simpa using hwf.2.2.2.1) hal.2.2.2.2.1
           (hlocal.read_without_cycle (.resLoan rfl rfl (.base rfl rfl)) (by simp)) rfl
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup, .resLoan rfl rfl hrd⟩
         simpa [List.append_assoc] using
@@ -291,14 +292,15 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         intros; rename_i he hinner ht
         exact (hidden_absurd_empty hclosed hnc hread hwf hal
           (.inr (.inr ⟨_, _, _, he, hinner⟩))).elim
-      case lit =>
+      case litUntagged | litHidden =>
         intros; rename_i he ht
-        simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+        simp only [reduceCtorEq] at ht
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
         | resBorrowReserved | resBorrowMutable
-        | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
+        | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot
+        | litVisible | ifThenElseTrue | ifThenElseFalse =>
         intros
         simp only [reduceCtorEq] at *
       case resLoanHidden =>

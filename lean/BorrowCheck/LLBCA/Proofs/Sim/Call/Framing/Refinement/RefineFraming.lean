@@ -73,7 +73,7 @@ theorem physical_view_framed
 
 theorem finish_constructor_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
@@ -81,17 +81,17 @@ theorem finish_constructor_frameTransport
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
@@ -118,7 +118,7 @@ theorem finish_constructor_frameTransport
 
 theorem finish_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
@@ -127,17 +127,17 @@ theorem finish_constructor_supported
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC ∧
@@ -170,7 +170,7 @@ theorem refinePlace_frameTransport
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hinv hvars hphysical
-  · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
+  · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hnoVar : PathElem.var ∉ π_b.projs := by
       cases hread with
@@ -183,7 +183,7 @@ theorem refinePlace_frameTransport
         (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
     have hview_w : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
@@ -198,7 +198,7 @@ theorem refinePlace_frameTransport
     obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
     have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
     have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1

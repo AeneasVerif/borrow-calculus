@@ -40,7 +40,7 @@ theorem SharedSubtype.observed_head
         | some α =>
             have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
             exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
-    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
+    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
   · obtain ⟨α, as, ha, _, _⟩ := h.preserves_accessFields kind β bs ht
@@ -82,7 +82,7 @@ theorem SharedSubtype.observation_source
       rcases hv with hv | ⟨kind, β, bs, hv⟩
       · cases hv
       · cases hv
-  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow => trivial
+  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse => trivial
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
@@ -168,6 +168,7 @@ theorem Value.no_opaque_observation
       | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
   cases v with
+  | ifThenElse => trivial
   | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       cases res with
@@ -197,15 +198,15 @@ theorem Value.no_opaque_observation
               | none => cases ho
               | some a => exact hh.not_live hl.1
           | box | tuple | adt | cons => exact hh
-          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
-  | cyclicResLoan vis ℓ b₀ β f ts current =>
+          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1
       | true =>
           simp only [Value.toBC] at hs
           exact (hs.observation_source ho hl).1.not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
-  | shrBorrow ℓ P α₀ τ₀ α τ | cyclicMutLoan vis ℓ α τ_f τs
+  | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ Α_c α τ_f τs
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with
@@ -216,7 +217,7 @@ theorem Value.no_opaque_observation
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl).1.not_live hv.2.1
-  | cyclicMutBorrow ℓ α p c inner =>
+  | cyclicMutBorrow ℓ Α_c α p c inner =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) hw.2.1
   | deadMutBorrow α p c inner =>
@@ -244,7 +245,7 @@ theorem Value.no_opaque_observation
     be rebuilt from any reflected child observation. -/
 theorem Value.preparationChild_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v child : Value} {e : PathElem} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
@@ -252,8 +253,9 @@ theorem Value.preparationChild_image
     (hr : v.preparationChild = some (e, child))
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     BC.SharedSubtype D Δ.toBC Γ child.toBC τ ∧
-      (∀ η, BC.SharedSubtype D Δ.toBC Γ (child.cyclicSnapshot bases true).toBC η →
-        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η) := by
+      (∀ η, BC.SharedSubtype D Δ.toBC Γ
+          (child.cyclicSnapshot bases true (Value.alphaAt bases.ctx Α v [e])).toBC η →
+        BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC η) := by
   unfold Value.preparationChild at hr
   split at hr
   case h_1 =>
@@ -265,7 +267,7 @@ theorem Value.preparationChild_image
           refine ⟨?_, ?_⟩
           · simpa only [Value.toBC] using hs
           · intro η hη
-            simpa only [Value.cyclicSnapshot, Value.toBC] using hη
+            simpa only [Value.cyclicSnapshot, Value.toBC, Value.alphaAt] using hη
       | true =>
           have hi : BC.SharedSubtype D Δ.toBC Γ child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
@@ -273,7 +275,8 @@ theorem Value.preparationChild_image
             (by simpa only [Value.toBC] using hs)
           refine ⟨hc, ?_⟩
           intro η hη
-          simp only [Value.cyclicSnapshot, Value.toBC]
+          simp only [Value.alphaAt, ↓reduceIte] at hη
+          simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
           exact .shrLoanLeft rfl rfl hη
   case h_2 =>
       cases hr

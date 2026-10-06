@@ -23,9 +23,9 @@ def Value.activationMutLoan (vis : Bool) (ℓ : LoanId) (β₀ : Lifetime)
     (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) : Value :=
   (Value.mutLoan (vis && β.isSome) ℓ β₀ (β.getD β₀) τ_f τs).reservedFutureView vis β
 
-def Value.activationCyclicResLoan (vis : Bool) (ℓ : LoanId) (β₀ : Lifetime)
+def Value.activationCyclicResLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime)
     (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) (v_c : Value) : Value :=
-  (Value.cyclicResLoan (vis && β.isSome) ℓ β₀ (β.getD β₀) τ_f τs v_c).reservedFutureView vis β
+  (Value.cyclicResLoan (vis && β.isSome) ℓ Α_c β₀ (β.getD β₀) τ_f τs v_c).reservedFutureView vis β
 
 variable {v : Value} {vis : Bool} {β : Option Lifetime}
   {res : Bool} {α : Option Lifetime} {p c f : BC.Value}
@@ -99,7 +99,7 @@ theorem Read.reservedFutureView_payload {inner v : Value} {P : PathElems}
     simp only [if_pos hwrap]
     rcases hr.single_child
         (Value.single_child_of_equations (e := .loan) (inner := inner)
-          (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
       ⟨hP, he⟩ | ⟨Q, hP, hi⟩
     · exact (hn he.symm).elim
     · exact ⟨Q, hP, hi⟩
@@ -130,7 +130,7 @@ theorem Read.reservedLoanActivation_payload {inner v : Value} {P : PathElems}
   | true =>
       rcases hr.single_child
           (Value.single_child_of_equations (e := .loan) (inner := inner.reservedFutureView vis β)
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
         ⟨hP, he⟩ | ⟨R, hP, hi⟩
       · exact (hn he.symm).elim
       · obtain ⟨Q, hR, hread⟩ := hi.reservedFutureView_payload hf
@@ -157,7 +157,7 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
       | true => simp [activationMutLoan, reservedFutureView, toBC]
 
 @[simp] theorem Value.activationCyclicResLoan_toBC :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).toBC =
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).toBC =
       if vis then BC.Value.mutLoan β (latestFuture τ_f τs) else latestFuture τ_f τs := by
   cases β with
   | none =>
@@ -175,7 +175,7 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
   rfl
 
 @[simp] theorem Value.activationCyclicResLoan_loans :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).loans = ℓ :: v_c.loans := by
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).loans = ℓ :: v_c.loans := by
   rw [activationCyclicResLoan, reservedFutureView_loans]
   rfl
 
@@ -191,7 +191,7 @@ theorem Value.activationCyclicResLoan_weakWellFormed {v_c : Value}
     (hc : v_c.WeakWellFormed D Δ)
     (h : BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).WeakWellFormed D Δ := by
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WeakWellFormed D Δ := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_weakWellFormed]
   exact ⟨hc, h⟩
@@ -203,7 +203,7 @@ theorem Value.activationMutLoan_hardCountIn :
   rw [activationMutLoan, reservedFutureView_hardCountIn, hardCountIn_mutLoan]
 
 theorem Value.activationCyclicResLoan_hardCountIn :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).hardCountIn Γ =
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).hardCountIn Γ =
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
         (if ¬ BC.LftLive Γ (β.getD β₀) then 1 else 0) + v_c.hardCountIn Γ := by
   rw [activationCyclicResLoan, reservedFutureView_hardCountIn, hardCountIn_eq]
@@ -256,11 +256,11 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hc : v_c.WellFormed D Δ Γ ∅ true)
+    (hc : v_c.WellFormed D Δ Γ Α_c true)
     (hforget : Forgettable D Δ Γ ∅ true v_c)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_wellFormed]
   exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis,
@@ -277,13 +277,13 @@ theorem Value.activationMutLoan_allValid
 
 theorem Value.activationCyclicResLoan_allValid {v_c : Value}
     (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β)
-    (hc : v_c.AllValidLifetimes Γ)
+    (hA : ∀ γ ∈ Α_c, BC.LftLiveOpt Γ γ) (hc : v_c.AllValidLifetimes Γ)
     (hf : BC.Value.AllValidLifetimes Γ τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
-    (activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c).AllValidLifetimes Γ := by
+    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).AllValidLifetimes Γ := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_allValid]
-  exact ⟨h₀, activationFuture_live h₀ h, hc, hf, hts⟩
+  exact ⟨h₀, activationFuture_live h₀ h, hA, hc, hf, hts⟩
 
 theorem SharedSubtypeVT.reservedFutureView {v : Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
@@ -311,7 +311,7 @@ theorem SharedSubtypeVT.activationMutLoan
 theorem SharedSubtypeVT.activationCyclicResLoan
     (hβ : BC.LftLe Γ (some β₀) β')
     (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationCyclicResLoan vis ℓ β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
+    SharedSubtypeVT D Δ Γ (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
   unfold Value.activationCyclicResLoan
   exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (.refl rfl)).reservedFutureView
 

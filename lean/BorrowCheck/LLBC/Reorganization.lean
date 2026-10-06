@@ -14,8 +14,8 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
   | trans : ∀ {Ω Ω₁ Ω' : Env},
       Reorg D Ω Ω₁ → Reorg D Ω₁ Ω' → Reorg D Ω Ω'
   | shrBorrow : ∀ {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
-      {P : Projs} {τ : BC.Value},
-      EnvRead Ω π (.shrBorrow ℓ P τ) →
+      {τ : BC.Value},
+      EnvRead Ω π (.shrBorrow ℓ τ) →
       EnvWrite Ω π (.bot (.shrBorrow erasedLifetime τ)) Ω' →
       Reorg D Ω Ω'
   /-- Ending an SL does not require the absence of shared borrows. -/

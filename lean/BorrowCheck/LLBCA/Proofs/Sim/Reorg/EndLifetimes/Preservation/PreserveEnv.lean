@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.NoHardShrBorrow
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 
 @[expose] public section
 
@@ -34,6 +35,12 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
+  | ifThenElse hv hi ih =>
+      subst hv
+      obtain ⟨out', π', he, ht⟩ := ih
+        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl))) hcap
+        (pre' ++ [PathElem.ifThenElse])
+      exact ⟨out', π', .ifThenElse rfl he, ht⟩
   | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih
@@ -88,11 +95,10 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .derefMutBorrowDerefCapa rfl hP hk hle hpe',
         hview⟩
   | @derefShrBorrow π π_out π_inner v v_l out
-      ℓ P_b α₀ τ₀ α β τ vis_b P' P_k capa
-      hv hloan hPk hallow hinner ih =>
+      ℓ α₀ τ₀ α β τ vis_b P' capa
+      hv hloan hallow hinner ih =>
       subst hv
-      obtain ⟨π_l, π_a, vis_l, β₀, v_l₀, v_a,
-          hloan₀, hα₀β₀, hpe₀, hshared⟩ :=
+      obtain ⟨π_l, vis_l, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
         hwf.sbToSl hroot
       have hloan₀' : EnvRead Ω π_l
           (.shrLoan vis_l ℓ β₀ v_l₀) := hloan₀
@@ -120,7 +126,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       obtain ⟨out', π', hout, hview₁⟩ :=
         hloanPlace hmid hcap
       exact ⟨out', π',
-        .derefShrBorrow rfl hloan' rfl hallow hout,
+        .derefShrBorrow rfl hloan' hallow hout,
         fun hwfOut => by
           obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
@@ -166,7 +172,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hview⟩
-  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ α β
+  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ Α_c α β
       τ_p τ_bc τ_f τ_seq P capa
       hv hborrow hinner ih =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
@@ -230,25 +236,20 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
+    ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
       EnvRead Ω' π_b'
-        (.shrBorrow ℓ P α₀ τ₀ α' τ') →
-      ∃ (π_l' π_a' : Path) (vis' : Bool) (β' : Option Lifetime)
-        (v_l' v_a' : Value),
+        (.shrBorrow ℓ α₀ τ₀ α' τ') →
+      ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime)
+        (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        PlaceEval (Γ.killSet Alpha) Ω'
-          (π_l' ++ [PathElem.loan])
-          v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_a' τ₀ := by
-  intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
-  obtain ⟨π_b, α, τ, hborrow, hposBorrow,
-      hbranchesBorrow, hα'α, hττ'⟩ :=
+        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_l' τ₀ := by
+  intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
+  obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
-  obtain ⟨π_l, π_a, vis_l, β, v_l, v_a,
-      hloan, hα₀β, hpe, hshared⟩ :=
+  obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, hshared⟩ :=
     hwf.sbToSl hborrow
   have hα₀Live :
       BC.LftLive (Γ.killSet Alpha) α₀ :=
@@ -256,26 +257,16 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', vis_l', γ, v_l', hloan', hposLoan,
-      hbranchesLoan, hβγ, hloanView, hloanPlace⟩ :=
+  obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
-  have hrootLoan := hloan.append
-    (Read.shrLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-    hpe.retargetEndEnv hwf hnosb h
-      hrootLoan (Or.inr ⟨α₀, rfl⟩)
-      (π_l' ++ [PathElem.loan])
-  obtain ⟨v_a', π_a', hpe', hview₁⟩ :=
-    hloanPlace hmid (Or.inr ⟨α₀, rfl⟩)
-  obtain ⟨ρ_a, hread_a⟩ :=
-    hpe.outputEnvRead hrootLoan
-  obtain ⟨Α_a, hwf_a⟩ := hwf.wellFormed_read hread_a
-  obtain ⟨⟨Α_m, hwf_mid⟩, hshared₀⟩ := hview₀ hwf_a
-  obtain ⟨hwf_a', hshared₁⟩ := hview₁ hwf_mid
-  exact ⟨π_l', π_a', vis_l', γ, v_l', v_a',
-    hloan', .trans hα₀β hβγ,
-    hpe', hshared₁ (hshared₀ hshared)⟩
+  exact ⟨π_l', vis_l', γ, v_l', hloan', .trans hα₀β hβγ,
+    hloanView hshared⟩
 
+/-- A root end-transform preserves well-formedness when its physical symbolic
+    reads and conditional headers originate in the source environment.
+    Symbolic-literal transparency may change; conditional payloads
+    and alternatives may change. These premises exclude the independently
+    refuted literal-to-conflicting-symbol transform without changing EndTransform. -/
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
@@ -284,27 +275,48 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
-  declsWf := hwf.declsWf
-  tyVarsWf := hwf.tyVarsWf
-  bindingsWf := by
-    rw [h.output]
-    exact update_forall
-      (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-      h.get hwf.bindingsWf h.transform.targetWf
-  mlToMb := h.mlToMb hwf
-  mbToMl := h.mbToMl hwf
-  cmlToCmb := h.cmlToCmb hwf
-  cmbToCml := h.cmbToCml hwf
-  rlToRb := h.rlToRb hwf
-  rbToRl := h.rbToRl hwf
-  crlToCrb := h.crlToCrb hwf
-  crbToCrl := h.crbToCrl hwf
-  loanUnique := h.loanUnique hwf
-  borrowUnique := h.borrowUnique hwf
-  sbToSl := h.sbToSl hwf hnosb
-}
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
+      ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
+    (hconditionals : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
+      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) :
+    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+  refine {
+    declsWf := hwf.declsWf
+    tyVarsWf := hwf.tyVarsWf
+    bindingsWf := ?_
+    mlToMb := h.mlToMb hwf
+    mbToMl := h.mbToMl hwf
+    cmlToCmb := h.cmlToCmb hwf
+    cmbToCml := h.cmbToCml hwf
+    rlToRb := h.rlToRb hwf
+    rbToRl := h.rbToRl hwf
+    crlToCrb := h.crlToCrb hwf
+    crbToCrl := h.crbToCrl hwf
+    loanUnique := h.loanUnique hwf
+    borrowUnique := h.borrowUnique hwf
+    sbToSl := h.sbToSl hwf hnosb
+    symbolicAgreement := ?_
+    symbolicConditionalAgreement := ?_
+    conditionalAgreement := ?_ }
+  · intro p hp
+    rw [h.output] at hp
+    rcases Env.mem_bindings_update Ω changed target p hp with hp | ⟨he, old, hm, hl⟩
+    · exact hwf.bindingsWf p hp
+    · rw [he]
+      exact h.transform.targetWf
+  · intro π π' s vis vis' lv lv' hr hr'
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
+    obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := hsymbols hr'
+    exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
+  · intro π π' s vis lv b v τ hr hr'
+    obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
+    obtain ⟨ρ', v₀, τ₀, hs'⟩ := hconditionals hr'
+    exact he.trans (hwf.symbolicConditionalAgreement hs hs')
+  · intro π π' s b b' v v' τ τ' hr hr'
+    obtain ⟨ρ, v₀, τ₀, hs⟩ := hconditionals hr
+    obtain ⟨ρ', v₁, τ₁, hs'⟩ := hconditionals hr'
+    exact hwf.conditionalAgreement hs hs'
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -333,7 +345,7 @@ theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
       changed binder source target)
     (hnosb : Ω.NoHardShrBorrow Γ') :
     Ω'.NoHardShrBorrow Γ' := by
-  intro π ℓ P α₀ τ₀ α τ hread
+  intro π ℓ α₀ τ₀ α τ hread
   obtain ⟨π₀, β, σ, hsource, hpos,
       hbranches, hle, hsub⟩ :=
     h.sharedBorrowOrigin hread

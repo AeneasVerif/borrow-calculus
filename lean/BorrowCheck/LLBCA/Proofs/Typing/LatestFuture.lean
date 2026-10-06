@@ -56,16 +56,6 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-/- The conversion claim fails without the hereditary weak-WF premise below. -/
-private theorem toBC_allLive_counterexample :
-    Value.AllValidLifetimes BC.LftCtx.empty
-      (.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []) ∧
-    ¬ BC.Value.AllValidLifetimes BC.LftCtx.empty
-      (Value.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []).toBC := by
-  simp [Value.AllValidLifetimes, Values.AllValidLifetimes, Value.toBC,
-    BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes, BC.LftLiveOpt,
-    BC.LftLive, BC.LftCtx.empty]
-
 /-- Conversion preserves liveness for structurally well-formed values.
     Weak WF supplies cons/list consistency throughout recursive conversion,
     excluding malformed nested ADTs as well as malformed roots. -/
@@ -78,7 +68,23 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+      | lit q lv =>
+          cases q with
+          | none => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          | some tag =>
+              obtain ⟨s, vis⟩ := tag
+              cases vis with
+              | false => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | ifThenElse s b v τ =>
+          have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hal.2, hv⟩
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
+              exact ⟨hv, hal.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
@@ -108,16 +114,16 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases inner with
           | none => exact ⟨hal.1, hal.2.1, hal.2.2⟩
           | some inner => exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
-      | cyclicMutLoan vis ℓ α τ_f τs =>
-          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
               simp only [Value.toBC]
               exact ⟨hal.1, hfuture⟩
-      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
           simp only [Value.toBC]
-          exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+          exact ⟨hal.1, hal.2.2.1, hal.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC]
           exact ⟨hal.2.1,
@@ -137,7 +143,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC]
               exact ⟨hal.1, hv⟩
-      | shrBorrow ℓ P α₀ τ₀ α τ =>
+      | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC]
           exact ⟨hal.2.2.1, hal.2.2.2⟩
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
@@ -171,8 +177,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | activatedResBorrow =>
           simp only [Value.toBC]
           exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
-      | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
-          have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+          have hfuture :=
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
@@ -180,8 +187,8 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact ⟨hal.2.1, hfuture⟩
       | cyclicResBorrow =>
           simp only [Value.toBC]
-          exact ⟨hal.2.1, hal.2.2.1,
-            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
+          exact ⟨hal.2.1, hal.2.2.2.1,
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2⟩
       | deadShrBorrow α τ inner =>
           simp only [Value.toBC]
           cases inner with

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyNestedCall
 public import BorrowCheck.BC.Proofs.EvalRvalue
+public import BorrowCheck.BC.Proofs.PartialMap
 
 @[expose] public section
 
@@ -32,21 +33,16 @@ theorem substOutcome_state {Γ Ξ' : BC.LftCtx} {σ : BC.Subst}
       simp only [substOutcome, BC.Outcome.state.injEq] at h
       exact ⟨Ξ, Ω, congrArg (fun r => BC.Outcome.state r Ξ Ω) h.1, h.2.1.symm, h.2.2.symm⟩
 
-theorem substLitBranches_eq_map (σ : BC.Subst) (bs : List (BC.Literal.Val × BC.Block)) :
-    BC.Statement.substLitBranches σ bs = bs.map (fun b => (b.1, BC.Block.subst σ b.2)) := by
-  induction bs with
-  | nil => rfl
-  | cons b bs ih =>
-      obtain ⟨lv, block⟩ := b
-      simp only [BC.Statement.substLitBranches, List.map_cons, ih]
+theorem substLitBranches_eq_map (σ : BC.Subst)
+    (bs : BC.PartialMap BC.Literal.Val BC.Block) :
+    BC.Statement.substLitBranches σ bs = bs.map (BC.Block.subst σ) := by
+  cases bs with
+  | mk dom get => rfl
 
-theorem substCtorBranches_eq_map (σ : BC.Subst) (bs : List (Nat × BC.Block)) :
-    BC.Statement.substCtorBranches σ bs = bs.map (fun b => (b.1, BC.Block.subst σ b.2)) := by
-  induction bs with
-  | nil => rfl
-  | cons b bs ih =>
-      obtain ⟨n, block⟩ := b
-      simp only [BC.Statement.substCtorBranches, List.map_cons, ih]
+theorem substCtorBranches_eq_map (σ : BC.Subst) (bs : BC.PartialMap Nat BC.Block) :
+    BC.Statement.substCtorBranches σ bs = bs.map (BC.Block.subst σ) := by
+  cases bs with
+  | mk dom get => rfl
 
 theorem substFallback_eq_map (σ : BC.Subst) (b : Option BC.Block) :
     BC.Statement.substFallback σ b = b.map (BC.Block.subst σ) := by

@@ -1,11 +1,11 @@
 module
 
-public import BorrowCheck.LLBC.Proofs.Sim.StatementCases
-public import BorrowCheck.LLBC.Proofs.Sim.Statement
-public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
-public import BorrowCheck.LLBC.Proofs.Sim.ReorgSuffix
-public import BorrowCheck.LLBC.Proofs.Sim.CodeStatementCases
-
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.StatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.Code.InitializedBody
+public import BorrowCheck.LLBC.Proofs.Sim.Weak.Subtyping.Mutable
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Suffix
+public import BorrowCheck.LLBC.Proofs.Sim.Code.StatementCases
+public import BorrowCheck.LLBC.Proofs.Sim.Statement.SymbolicExpansion
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -54,6 +54,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hop hn hbody ih
     exact CodeStatementCases.switchFallback_case hs hop hn ih
+  case switchSymbolic =>
+    intros
+    rename_i hs hdom htrue hfalse hbc hp hbody ih
+    exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp ih
   case «match» =>
     intros
     rename_i hs hp hb hr hbody ih
@@ -77,7 +81,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
+      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -95,6 +99,13 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
     simp only [BC.Operand.subst] at hmove_l
+    have hframe_l : ∀ bv ∈ Ω_p_l.curFrame.bindings, LLBC.Overwritable Ω_p_l bv.2 := by
+      intro bv hbv
+      have hrel := hEnv_p.curFrame.bindings
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hbv
+      obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hrel
+      exact (hoverFrame _ (List.getElem_mem (hlen ▸ hk))).toLLBC hEnv_p
+        (hget k (hlen ▸ hk) hk).2
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
@@ -116,7 +127,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst ho
     refine ⟨.state .unit (Ω_f_l.pushAnon w_dest), ?_,
       .state rfl rfl (hEnv_f.pushAnon hDest), hsDest.store hpDest hcDest hwDest⟩
-    exact .callBodyReturn rfl hn hinit_l hbody_p hmove_l rfl hp_l
+    exact .callBodyReturn rfl hn hinit_l hbody_p hframe_l hmove_l rfl hp_l
       hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
     intros
@@ -160,6 +171,7 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial
+  case switchSymbolic => intros; trivial
   case «match» => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial

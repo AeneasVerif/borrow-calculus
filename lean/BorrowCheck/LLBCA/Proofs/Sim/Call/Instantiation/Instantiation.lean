@@ -12,6 +12,11 @@ private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
     τ.WellFormed D Δ₀ → τ.WellFormed D Δ₁ := by
   induction τ using BC.Value.induct with
   | lit l => simp
+  | symbolic s l => simp
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [BC.Value.WellFormed] at h ⊢
+      exact ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
   | var a => simp [hnames]
   | tuple vs ih =>
       intro h

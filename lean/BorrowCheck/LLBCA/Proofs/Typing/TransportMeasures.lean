@@ -26,19 +26,21 @@ noncomputable def bcListWork : List BC.Value → Nat
 
 mutual
 noncomputable def Value.transportWork : Value → Nat
-  | .lit lv => 1 + sizeOf lv
+  | .lit none lv => 1 + sizeOf lv
+  | .lit (some (s, _)) lv => 1 + sizeOf s + sizeOf lv
+  | .ifThenElse s b v τ => 1 + sizeOf s + sizeOf b + v.transportWork + sizeOf τ
   | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
   | .mutBorrow _ α₀ α p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.transportWork
   | .deadMutBorrow α p c none => 1 + sizeOf α + sizeOf p + sizeOf c
   | .deadMutBorrow α p c (some v) => 1 + sizeOf α + sizeOf p + sizeOf c + v.transportWork
-  | .cyclicMutLoan _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
-  | .cyclicMutBorrow _ β p c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.transportWork
+  | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
+  | .cyclicMutBorrow _ _ β p c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.transportWork
   | .virtualMutLoan α₀ α v f ts =>
       1 + sizeOf α₀ + sizeOf α + v.transportWork + bcValueWork f + bcListWork ts + ts.length
   | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + sizeOf α + v.transportWork
-  | .shrBorrow _ P α₀ τ₀ α τ => 1 + sizeOf P + sizeOf α₀ + sizeOf τ₀ + sizeOf α + sizeOf τ
+  | .shrBorrow _ α₀ τ₀ α τ => 1 + sizeOf α₀ + sizeOf τ₀ + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ none => 1 + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ (some v) => 1 + sizeOf α + sizeOf τ + v.transportWork
   | .resLoan _ _ α₀ α p v _ β₀ β f ts =>
@@ -51,9 +53,9 @@ noncomputable def Value.transportWork : Value → Nat
       1 + sizeOf α + sizeOf p + sizeOf c + sizeOf β + sizeOf f + v.transportWork
   | .activatedResBorrow α p β f v =>
       1 + sizeOf α + sizeOf p + sizeOf β + sizeOf f + v.transportWork
-  | .cyclicResLoan _ _ β₀ β f ts v =>
+  | .cyclicResLoan _ _ _ β₀ β f ts v =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcListWork ts + v.transportWork
-  | .cyclicResBorrow _ β₀ β f p ts =>
+  | .cyclicResBorrow _ _ β₀ β f p ts =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.transportWork
   | .adt T n _ αs ts vs =>
@@ -70,26 +72,27 @@ mutual
 /-- Proof-only hard-ending classifier. Mandatory reservation lifetimes require
     activation/return; optional activated observers are normalized separately. -/
 def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
+  | .ifThenElse _ _ v _ => v.NoHardPending Alpha
   | .var _ v => v.NoHardPending Alpha
   | .tuple vs => Values.NoHardPending Alpha vs
   | .mutLoan _ _ α₀ α _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ _ _ v => α₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.NoHardPending Alpha
-  | .cyclicMutLoan _ _ α _ _ => α ∉ Alpha.image some
-  | .cyclicMutBorrow _ _ _ _ v => v.NoHardPending Alpha
+  | .cyclicMutLoan _ _ _ α _ _ => α ∉ Alpha.image some
+  | .cyclicMutBorrow _ _ _ _ _ v => v.NoHardPending Alpha
   | .virtualMutLoan α₀ α v _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ v.NoHardPending Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.NoHardPending Alpha
-  | .shrBorrow _ _ α₀ _ _ _ => α₀ ∉ Alpha
+  | .shrBorrow _ α₀ _ _ _ => α₀ ∉ Alpha
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPending Alpha
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
       α₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .resBorrow _ _ α₀ α _ _ β₀ _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ β₀ ∉ Alpha
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPending Alpha
-  | .cyclicResLoan _ _ β₀ β _ _ v => β₀ ∉ Alpha ∧ β ∉ Alpha ∧ v.NoHardPending Alpha
-  | .cyclicResBorrow _ β₀ _ _ _ _ => β₀ ∉ Alpha
+  | .cyclicResLoan _ _ _ β₀ β _ _ v => β₀ ∉ Alpha ∧ β ∉ Alpha ∧ v.NoHardPending Alpha
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ => β₀ ∉ Alpha
   | .box v => v.NoHardPending Alpha
   | .adt _ _ _ _ _ vs => Values.NoHardPending Alpha vs
   | .bot none _ => True
@@ -104,19 +107,20 @@ mutual
 /-- Pending reserved loans reserve the future-head charge at their immutable
     initial lifetime, so changing an observer cannot create termination work. -/
 noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
-  | .lit _ => 0
+  | .lit _ _ => 0
+  | .ifThenElse _ _ v _ => v.hardCount Alpha
   | .var _ v => v.hardCount Alpha
   | .tuple vs => Values.hardCount Alpha vs
   | .mutLoan _ _ α₀ α _ _ => (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0)
   | .mutBorrow _ α₀ _ _ v => (if α₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.hardCount Alpha
-  | .cyclicMutLoan _ _ α _ _ => if α ∈ Alpha.image some then 1 else 0
-  | .cyclicMutBorrow _ _ _ _ v => v.hardCount Alpha
+  | .cyclicMutLoan _ _ _ α _ _ => if α ∈ Alpha.image some then 1 else 0
+  | .cyclicMutBorrow _ _ _ _ _ v => v.hardCount Alpha
   | .virtualMutLoan α₀ α v _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.hardCount Alpha
-  | .shrBorrow _ _ α₀ _ _ _ => if α₀ ∈ Alpha then 1 else 0
+  | .shrBorrow _ α₀ _ _ _ => if α₀ ∈ Alpha then 1 else 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.hardCount Alpha
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
@@ -125,9 +129,9 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0) + (if β₀ ∈ Alpha then 1 else 0)
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.hardCount Alpha
-  | .cyclicResLoan _ _ β₀ β _ _ v =>
+  | .cyclicResLoan _ _ _ β₀ β _ _ v =>
       (if β₀ ∈ Alpha then 1 else 0) + (if β ∈ Alpha then 1 else 0) + v.hardCount Alpha
-  | .cyclicResBorrow _ β₀ _ _ _ _ => if β₀ ∈ Alpha then 1 else 0
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ => if β₀ ∈ Alpha then 1 else 0
   | .box v => v.hardCount Alpha
   | .adt _ _ _ _ _ vs => Values.hardCount Alpha vs
   | .bot none _ => 0
@@ -178,9 +182,9 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
   | h n ih =>
       cases v with
       | lit => simp [Value.hardCount, Value.NoHardPending]
-      | var name w | cyclicMutBorrow ℓ β p c w | fakeMutLoan α w
+      | var name w | cyclicMutBorrow ℓ Α_c β p c w | fakeMutLoan α w
       | shrLoan vis ℓ α w | activatedResLoan α p c β f w
-      | activatedResBorrow α p β f w | box w =>
+      | activatedResBorrow α p β f w | box w | ifThenElse s b w τ =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simpa only [Value.hardCount, Value.NoHardPending] using hw
       | tuple vs =>
@@ -196,7 +200,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, and_assoc]
       | mutBorrow ℓ α₀ α p w | virtualMutLoan α₀ α w f ts
-      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w =>
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, hw, and_assoc]
       | deadMutBorrow α p c ov | deadShrBorrow α τ ov | bot ov τ =>

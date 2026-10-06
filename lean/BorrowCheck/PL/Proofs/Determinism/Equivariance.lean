@@ -314,14 +314,14 @@ theorem EvalStmt.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
           Block.rename_freed]
         rfl
   | nop hs ho => exact EvalStmt.nop hs (by rw [ho]; rfl)
-  | switchBranch hs hop hbr hblock ih =>
-      have hop' := EvalOp.rename σ hop
-      rw [Value.rename_lit] at hop'
-      exact EvalStmt.switchBranch hs hop' hbr ih
-  | switchFallback hs hop hbr hblock ih =>
-      have hop' := EvalOp.rename σ hop
-      rw [Value.rename_lit] at hop'
-      exact EvalStmt.switchFallback hs hop' hbr ih
+  | switchBranch hs hplace hbr hblock ih =>
+      have hp := Place.rename σ hplace
+      rw [Value.rename_lit] at hp
+      exact EvalStmt.switchBranch hs hp hbr ih
+  | switchFallback hs hplace hbr hblock ih =>
+      have hp := Place.rename σ hplace
+      rw [Value.rename_lit] at hp
+      exact EvalStmt.switchFallback hs hp hbr ih
   | «match» hs hplace hbr hblock ih =>
       have hp := Place.rename σ hplace
       rw [Value.rename_adt] at hp
@@ -384,14 +384,14 @@ theorem EvalBlock.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
           Block.rename_freed]
         rfl
   | nop hs ho => exact EvalStmt.nop hs (by rw [ho]; rfl)
-  | switchBranch hs hop hbr hblock ih =>
-      have hop' := EvalOp.rename σ hop
-      rw [Value.rename_lit] at hop'
-      exact EvalStmt.switchBranch hs hop' hbr ih
-  | switchFallback hs hop hbr hblock ih =>
-      have hop' := EvalOp.rename σ hop
-      rw [Value.rename_lit] at hop'
-      exact EvalStmt.switchFallback hs hop' hbr ih
+  | switchBranch hs hplace hbr hblock ih =>
+      have hp := Place.rename σ hplace
+      rw [Value.rename_lit] at hp
+      exact EvalStmt.switchBranch hs hp hbr ih
+  | switchFallback hs hplace hbr hblock ih =>
+      have hp := Place.rename σ hplace
+      rw [Value.rename_lit] at hp
+      exact EvalStmt.switchFallback hs hp hbr ih
   | «match» hs hplace hbr hblock ih =>
       have hp := Place.rename σ hplace
       rw [Value.rename_adt] at hp

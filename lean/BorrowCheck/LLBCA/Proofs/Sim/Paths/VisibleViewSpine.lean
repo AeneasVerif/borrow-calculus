@@ -30,50 +30,51 @@ theorem VisibleViewSpine.toWriteRead
       | box c =>
           cases e with
           | deref => exact .derefBox rfl rfl (ih h)
-          | var | loan | cycle | bot | field => cases h
+          | var | loan | cycle | bot | field | ifThenElse => cases h
       | mutBorrow ℓ a₀ a p c =>
           cases e with
           | deref => exact .derefMutBorrow rfl rfl (ih h)
-          | var | loan | cycle | bot | field => cases h
+          | var | loan | cycle | bot | field | ifThenElse => cases h
       | shrLoan vis ℓ a c =>
           cases e with
           | loan => exact .shrLoan rfl rfl (ih h)
-          | var | deref | cycle | bot | field => cases h
+          | var | deref | cycle | bot | field | ifThenElse => cases h
       | fakeMutLoan a c =>
           cases e with
           | loan => exact .fakeMutLoan rfl rfl (ih h.2)
-          | var | deref | cycle | bot | field => cases h
+          | var | deref | cycle | bot | field | ifThenElse => cases h
       | resLoan res ℓ a₀ a p c vis b₀ b f ts =>
           cases res with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases h
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases h
           | true =>
               cases e with
               | loan => exact .resLoan rfl rfl (ih h)
-              | var | deref | cycle | bot | field => cases h
+              | var | deref | cycle | bot | field | ifThenElse => cases h
       | tuple vs =>
           cases e with
           | field i =>
               obtain ⟨hi, h⟩ := h
               exact .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (ih h)
-          | var | deref | loan | cycle | bot => cases h
+          | var | deref | loan | cycle | bot | ifThenElse => cases h
       | adt T n cons as args vs =>
           cases cons with
           | false =>
               cases e with
-              | var | deref | loan | cycle | bot | field => cases h
+              | var | deref | loan | cycle | bot | field | ifThenElse => cases h
           | true =>
               cases e with
               | field i =>
                   obtain ⟨hi, h⟩ := h
                   exact .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (ih h)
-              | var | deref | loan | cycle | bot => cases h
+              | var | deref | loan | cycle | bot | ifThenElse => cases h
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
-      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
+      | ifThenElse =>
           cases e with
-          | var | deref | loan | cycle | bot | field => cases h
+          | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 
 theorem VisibleViewSpine.read
     {Γ : BC.LftCtx} {v w : Value} {P : PathElems} (h : VisibleViewSpine Γ v P w) :
@@ -84,6 +85,14 @@ theorem WriteRead.cycleFree
     v.CycleFreePath P := by
   induction h with
   | base hp hv => subst hp; trivial
+  | ifThenElse hv hp h ih =>
+      subst hv
+      subst hp
+      refine ⟨trivial, ?_⟩
+      intro c he
+      simp only [Value.childAt, Option.some.injEq] at he
+      subst c
+      exact ih
   | derefBox hv hp h ih | derefMutBorrow hv hp h ih | shrLoan hv hp h ih
   | fakeMutLoan hv hp h ih | resLoan hv hp h ih | activatedResLoan hv hp h ih
   | activatedResBorrow hv hp h ih | virtualBottom hv hp h ih =>

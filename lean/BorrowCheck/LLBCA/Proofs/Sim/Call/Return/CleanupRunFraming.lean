@@ -12,10 +12,15 @@ theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
+    (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
+      {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
+      Write v Q (.shrLoan false ℓ none w) v' → P v')
+    (hstableErase : ∀ {v v' : Value}, P v → v'.eraseCyclicSets = v.eraseCyclicSets →
+      v'.ClosedCycles → P v')
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧
       (∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload) :=
-  h.var_payload_property hclosed hp
+  h.var_payload_property hclosed hp hstable hstableErase
 
 theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -26,7 +31,8 @@ theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ b ∈ Ω'.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀ :=
   binding_var_frozen_iff.mpr
-    (checked_cleanup_payload_property hclosed (binding_var_frozen_iff.mp hvars) h).2
+    (checked_cleanup_payload_property hclosed (binding_var_frozen_iff.mp hvars)
+      Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase h).2
 
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
@@ -48,12 +54,13 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     endHardShrBorrows_payload_property hinv.wellFormed
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
-  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch) hhard
+  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
+    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
   have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
-    (hsimple.checked hihard hshard)
+    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
   have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
@@ -86,7 +93,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp
     rw [Env.outFrames_bindings_dropDeadHidden] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact Value.AllValidLifetimes.dropDeadHidden (hf q hq)
+    exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
     hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩

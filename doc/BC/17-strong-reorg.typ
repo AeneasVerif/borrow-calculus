@@ -113,7 +113,13 @@ $
   &quad #kw("else") \
   &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_p$) and \
   &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_c$) and \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_f$))
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_f$)) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+  $#tsymb($s$, $tau_"lit"$)$) &::= #kw("true") \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+  $#tite($s$, $tau_0$, $tau_1$)$) &::=
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_0$) and \
+  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_1$)
 $
 ]
 
@@ -316,6 +322,21 @@ are dead in $Gamma$.
         quad forall k. quad #jstrongend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+    ) $),
+    $ #nrule(
+      name: [StrongEnd-Symbolic],
+      $$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-IfThenElse],
+      $#jstrongend($cal(D)$, $Gamma$, $tau_0$, $tau'_0$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_1$, $tau'_1$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$,
+        $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
 )

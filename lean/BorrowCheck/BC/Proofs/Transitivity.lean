@@ -70,6 +70,28 @@ def SubtypeV.ForgetComp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Varianc
       ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
         Forgettable D Δ Γ' Α ins a → Forgettable D Δ Γ' Α ins b)
 
+private theorem Forgettable.ifThenElse_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {inside : Bool} {s : SymbolId} {τ₀ τ₁ : Value}
+    (h : Forgettable D Δ Γ Α inside (.ifThenElse s τ₀ τ₁)) :
+    Forgettable D Δ Γ Α inside τ₀ ∧ Forgettable D Δ Γ Α inside τ₁ := by
+  cases h with
+  | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
+  | var he => cases he
+  | box he => cases he
+  | tuple he => cases he
+  | lit he => cases he
+  | mutBorrow he => cases he
+  | shrBorrow he => cases he
+  | mutLoan he => cases he
+  | shrLoan he => cases he
+  | resBorrow he => cases he
+  | resLoan he => cases he
+  | adt he => cases he
+  | cons he => cases he
+  | struct he => cases he
+  | bot he => cases he
+  | symbolic he => cases he
+
 set_option maxHeartbeats 2000000 in
 /-- **Forgettability is preserved backwards along subtyping.**
 
@@ -114,15 +136,28 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Forgettable D Δ Γ' Α' ins b → Forgettable D Δ Γ' Α' ins a)
     (motive_2 := fun Γ q a b _ => SubtypeV.ForgetComp D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hself hb
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h hwa (Ctx.Le.refl Γ) hself hb
+  case literalValue => intros; exact .lit (by assumption)
+  case symbolicElim => intros; exact .symbolic (by assumption)
+  case symbolicSubtype => intros; exact .symbolic (by assumption)
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw Γ' Α' ins hΓ hΑ hb
+      subst he₀; subst he₁
+      rw [Value.WellFormed.ifThenElse_iff] at hw
+      have hparts := hb.ifThenElse_inv
+      exact .ifThenElse rfl (ih₀ hw.2.1 hΓ hΑ hparts.1) (ih₁ hw.2.2 hΓ hΑ hparts.2)
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case resLoan =>
       intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
         ha hb' hα hβ hp hc hf ihp ihc ihf hwa Γ' Α' ins hΓ hΑ hb
@@ -148,10 +183,11 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 subst_vars
                 exact .mutBorrow rfl
                   (.transRule
-                    (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
+                    (.transRule
+                      (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
                       (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hα))))
                     ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-                  (ihc hw.2.2.2.1 hΓ hempty hfg)
+                  (ihc hw.2.2.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
             | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resBorrow =>
@@ -170,10 +206,12 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               subst_vars
               exact .mutBorrow rfl
                 (.transRule
-                  (.transRule ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' β))
+                  (.transRule
+                    (((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' β)).kill_filterLe
+                      hΓ.lftLe)
                     (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hβ))))
                   ((hf.mono hΓ).mono (Ctx.Le.kill_self Γ' β)))
-                (ihp hw.2.1 hΓ hempty hfg)
+                (ihp hw.2.1 hΓ (fun _ _ => Or.inl rfl) hfg)
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case resLoanActivate =>
@@ -221,10 +259,10 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .mutBorrow rfl
             (.transRule
-              (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
+              (.transRule (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-            (ihc hwc hΓ hempty hcurrent)
+            (ihc hwc hΓ (fun _ _ => Or.inl rfl) hcurrent)
       | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
       intro _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ hb

@@ -25,7 +25,7 @@ mutual
     Unlike `AllValidLifetimes`, this deliberately imposes no condition on
     borrows, virtual/fake loans, shared loans, or BC-type annotations. -/
 def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.MutLoansLive Γ
   | .tuple vs => Values.MutLoansLive Γ vs
   | .mutLoan _ _ _ α _ _ => BC.LftLive Γ α
@@ -33,23 +33,24 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.MutLoansLive Γ
   | .virtualMutLoan _ _ v _ _ => v.MutLoansLive Γ
-  | .cyclicMutLoan _ _ _ _ _ => True
-  | .cyclicMutBorrow _ _ _ _ v => v.MutLoansLive Γ
+  | .cyclicMutLoan _ _ _ _ _ _ => True
+  | .cyclicMutBorrow _ _ _ _ _ v => v.MutLoansLive Γ
   | .fakeMutLoan _ v => v.MutLoansLive Γ
   | .shrLoan _ _ _ v => v.MutLoansLive Γ
-  | .shrBorrow _ _ _ _ _ _ => True
+  | .shrBorrow _ _ _ _ _ => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.MutLoansLive Γ
   | .resBorrow _ _ _ _ _ _ _ _ _ => True
   | .activatedResLoan _ _ _ _ _ v => v.MutLoansLive Γ
   | .activatedResBorrow _ _ _ _ v => v.MutLoansLive Γ
-  | .cyclicResLoan _ _ _ _ _ _ v => v.MutLoansLive Γ
-  | .cyclicResBorrow _ _ _ _ _ _ => True
+  | .cyclicResLoan _ _ _ _ _ _ _ v => v.MutLoansLive Γ
+  | .cyclicResBorrow _ _ _ _ _ _ _ => True
   | .box v => v.MutLoansLive Γ
   | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
+  | .ifThenElse _ _ v _ => v.MutLoansLive Γ
 
 def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
   | [] => True
@@ -87,6 +88,10 @@ theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         intro τ hsize h
         cases τ with
         | lit => trivial
+        | symbolic s l => trivial
+        | ifThenElse s τ₀ τ₁ =>
+            exact ⟨ih τ₀ (by simp at hsize; omega) h.1,
+              ih τ₁ (by simp at hsize; omega) h.2⟩
         | var => trivial
         | tuple τs =>
             have listKey : ∀ τs : List BC.Value,
@@ -190,6 +195,9 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         intro v hsize h
         cases v with
         | lit => trivial
+        | ifThenElse s b v τ =>
+            exact ⟨ih v (by simp at hsize; omega) h.1,
+              BC.Value.AllValidLifetimes.monoLive hlive h.2⟩
         | var name v =>
             exact ih v (by
               simp only [Value.var.sizeOf_spec] at hsize
@@ -242,21 +250,21 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                 cases α with
                 | none => trivial
                 | some α => exact hlive α h.1
-        | cyclicMutLoan vis ℓ α τ_f τs =>
-            refine ⟨?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
+        | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+            refine ⟨?_, fun γ hγ => liveOpt_mono hlive (h.2.1 γ hγ),
+              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
               fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive
-                (h.2.2 τ hτ)⟩
+                (h.2.2.2 τ hτ)⟩
             cases α with
             | none => trivial
             | some α => exact hlive α h.1
-        | cyclicMutBorrow ℓ β τ_p τ_c v =>
-            refine ⟨?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
+        | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+            refine ⟨?_, fun γ hγ => liveOpt_mono hlive (h.2.1 γ hγ),
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
+              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2.1,
               ih v (by
                 simp [Value.cyclicMutBorrow.sizeOf_spec] at hsize ⊢
-                omega) h.2.2.2⟩
+                omega) h.2.2.2.2⟩
             cases β with
             | none => trivial
             | some β => exact hlive β h.1
@@ -282,7 +290,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             cases α with
             | none => trivial
             | some α => exact hlive α h.1
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
+        | shrBorrow ℓ α₀ τ₀ α τ =>
             refine ⟨hlive α₀ h.1,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.1, ?_,
               BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2⟩
@@ -334,14 +342,16 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
               ih v_b (by simp at hsize; omega) hv,
               BC.Value.AllValidLifetimes.monoLive hlive hp,
               BC.Value.AllValidLifetimes.monoLive hlive hf⟩
-        | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
-            obtain ⟨hb₀, hb, hc, hf, hs⟩ := h
-            exact ⟨hlive β₀ hb₀, hlive β hb, ih v_c (by simp at hsize; omega) hc,
+        | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+            obtain ⟨hb₀, hb, hA, hc, hf, hs⟩ := h
+            exact ⟨hlive β₀ hb₀, hlive β hb, fun γ hγ => liveOpt_mono hlive (hA γ hγ),
+              ih v_c (by simp at hsize; omega) hc,
               BC.Value.AllValidLifetimes.monoLive hlive hf,
               fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hs τ hτ)⟩
-        | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
-            obtain ⟨hb₀, hb, hf, hp, hs⟩ := h
+        | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
+            obtain ⟨hb₀, hb, hA, hf, hp, hs⟩ := h
             exact ⟨hlive β₀ hb₀, liveOpt_mono hlive hb,
+              fun γ hγ => liveOpt_mono hlive (hA γ hγ),
               BC.Value.AllValidLifetimes.monoLive hlive hf,
               BC.Value.AllValidLifetimes.monoLive hlive hp,
               fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hs τ hτ)⟩

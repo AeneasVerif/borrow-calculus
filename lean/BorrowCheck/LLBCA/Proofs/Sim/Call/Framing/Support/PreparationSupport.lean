@@ -14,7 +14,8 @@ structure PreparationSupport (Ω Ω' : Env) : Prop where
     (∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) →
     ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
   lifetimes : List.Forall₂ (fun p q : Binder × Value =>
-    ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings
+    ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+      q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings
 
 theorem PreparationSupport.refl (Ω : Env) : PreparationSupport Ω Ω :=
   ⟨fun _ h => h, List.forall₂_same.mpr (fun _ _ _ h => h)⟩
@@ -45,7 +46,8 @@ theorem PreparationSupport.caller_frozen {Ω Ω' : Env}
 
 theorem PreparationSupport.update {Ω : Env} {i : Nat} {v w : Value}
     (hl : Ω.lookup i = some v)
-    (hlive : ∀ Ξ, v.AllValidLifetimes Ξ → w.AllValidLifetimes Ξ)
+    (hlive : ∀ Ξ, v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+      w.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
     (hvar : ∀ Γ₀, (∀ {Q name c}, Read v Q (.var name c) → c.Frozen Γ₀) →
       ∀ {Q name c}, Read w Q (.var name c) → c.Frozen Γ₀) :
     PreparationSupport Ω (Ω.update i w) := by

@@ -6,6 +6,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedAccessPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.VisibleCurrentConstruction
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hinv
     exact ⟨Ω_l, hr, hi, he⟩
-  · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
+  · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, -, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -47,7 +48,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.adt T αs τs) (.deref :: Pi_b) :=
       .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
     have hview_w : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
@@ -62,7 +63,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨heq, -⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
     have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
+        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
     have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1

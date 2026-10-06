@@ -8,19 +8,19 @@ namespace BorrowCheck.LLBCA
 
 /-- Prepare the first `n` physical bindings using one fixed SOURCE table.
     Lookup is in the original environment, not the partially prepared one. -/
-def Env.cyclicSnapshotPrefix (bases : LoanId → BC.Value) (Ω : Env) : Nat → Env
+noncomputable def Env.cyclicSnapshotPrefix (bases : SnapTable) (Ω : Env) : Nat → Env
   | 0 => Ω
   | n + 1 =>
       match Ω.bindings[n]? with
       | none => Ω.cyclicSnapshotPrefix bases n
       | some (_, v) =>
-          (Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)
+          (Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)
 
 theorem Env.cyclicSnapshotPrefix_bindings
-    (bases : LoanId → BC.Value) (Ω : Env) (n i : Nat) :
+    (bases : SnapTable) (Ω : Env) (n i : Nat) :
     (Ω.cyclicSnapshotPrefix bases n).bindings[i]? =
       Ω.bindings[i]?.map (fun p =>
-        (p.1, if i < n then p.2.cyclicSnapshot bases false else p.2)) := by
+        (p.1, if i < n then p.2.cyclicSnapshot bases false ∅ else p.2)) := by
   induction n generalizing i with
   | zero =>
       simp only [Env.cyclicSnapshotPrefix, Nat.not_lt_zero, ↓reduceIte]
@@ -54,7 +54,7 @@ theorem Env.cyclicSnapshotPrefix_bindings
             simp only [hiff]
 
 theorem Env.cyclicSnapshotPrefix_frameLength
-    (bases : LoanId → BC.Value) (Ω : Env) (n : Nat) :
+    (bases : SnapTable) (Ω : Env) (n : Nat) :
     (Ω.cyclicSnapshotPrefix bases n).curFrame.bindings.length =
       Ω.curFrame.bindings.length := by
   induction n with
@@ -75,11 +75,9 @@ private theorem closedCycles_of_invariant
     its entire physical value is still the original source value. -/
 theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {bases : LoanId → BC.Value}
+    {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+    (htable : Ω.SnapshotTable D Δ Γ bases)
     (n : Nat) :
     Refine D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshotPrefix bases n) := by
@@ -102,21 +100,19 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           simp only [Option.map_some, Nat.lt_irrefl, ↓reduceIte] at hget'
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
-          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds false
+          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
-              ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)) :=
+              ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)) :=
             .step hstep (.refl rfl)
           exact ⟨href.trans htail, hi'⟩
 
 theorem Env.SimInvariant.cyclicSnapshotPrefix_views
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {bases : LoanId → BC.Value}
+    {Ω : Env} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+    (htable : Ω.SnapshotTable D Δ Γ bases)
     (n : Nat) :
     Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshotPrefix bases n) ∧
       Env.BindingImages Ω (Ω.cyclicSnapshotPrefix bases n) := by
@@ -125,14 +121,14 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
   have each (i : Nat) {b : Binder} {v : Value}
       (hget : Ω.bindings[i]? = some (b, v)) :
-      LLBCA.CyclicRepr D Δ Γ v (v.cyclicSnapshot bases false) ∧
-        (v.cyclicSnapshot bases false).toBC = v.toBC := by
+      LLBCA.CyclicRepr D Δ Γ v (v.cyclicSnapshot bases false ∅) ∧
+        (v.cyclicSnapshot bases false ∅).toBC = v.toBC := by
     have hlook : Ω.lookup i = some v := by
       simp only [Env.lookup, hget, Option.map_some]
     have hv := hΩ.bindingsWf _ (List.mem_of_getElem? hget)
     exact ⟨v.cyclicSnapshot_repr false hΩ.declsWf hv
       (hΩ.snapshot_bounds htable hlook),
-      v.cyclicSnapshot_toBC bases (hclosed.cyclesHidden hlook)⟩
+      v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook)⟩
   constructor
   · intro i
     rw [Env.cyclicSnapshotPrefix_bindings]
@@ -157,14 +153,78 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
         · simp only [Option.map_some, if_neg hi]
           exact .some ⟨rfl, rfl⟩
 
+/-- The visible pass keeps shared-loan visibility along every spine: realization only
+    happens in hidden mode, off the spines. -/
+theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : Value) :
+    CyclicRepr.SpineVis v (v.cyclicSnapshot bases false A) := by
+  have hlist : ∀ (B : BC.LftSet) (vs : List Value),
+      (∀ i (hi : i < vs.length), CyclicRepr.SpineVis vs[i] (vs[i].cyclicSnapshot bases false B)) →
+      ∀ i (h₁ : i < vs.length) (h₂ : i < (Values.cyclicSnapshot bases false B vs).length),
+        CyclicRepr.SpineVis vs[i] (Values.cyclicSnapshot bases false B vs)[i] := by
+    intro B vs hall i h₁ h₂
+    rw [Values.cyclicSnapshot_get bases false B vs i h₁]
+    exact hall i h₁
+  cases v with
+  | box c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases A c
+  | mutBorrow _ α₀ _ _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | shrLoan vis _ α c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis, true_and] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | fakeMutLoan _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases A c
+  | resLoan _ _ α₀ _ _ c =>
+      simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
+        Value.cyclicSnapshot_spineVis bases _ c
+  | tuple vs =>
+      simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
+      refine hlist A vs (fun i hi => ?_)
+      have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      exact Value.cyclicSnapshot_spineVis bases A vs[i]
+  | adt T n cons αs τs vs =>
+      cases cons with
+      | true =>
+          simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis,
+            SnapTable.realizeFields_of_not bases _ (.inl rfl)]
+          refine hlist A vs (fun i hi => ?_)
+          have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          exact Value.cyclicSnapshot_spineVis bases A vs[i]
+      | false => simp only [Value.cyclicSnapshot, Bool.or_false, CyclicRepr.SpineVis]
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+  | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
+  | cyclicResLoan | cyclicResBorrow | ifThenElse =>
+      simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
+termination_by sizeOf v
+decreasing_by
+  all_goals simp_wf
+  all_goals omega
+
+theorem Env.cyclicSnapshotPrefix_spineVis (Ω : Env) (bases : SnapTable) (n : Nat) :
+    Env.SpineVis Ω (Ω.cyclicSnapshotPrefix bases n) := by
+  intro i
+  rw [Env.cyclicSnapshotPrefix_bindings]
+  cases hget : Ω.bindings[i]? with
+  | none => exact .none
+  | some p =>
+      obtain ⟨b, v⟩ := p
+      by_cases hi : i < n
+      · simp only [Option.map_some, if_pos hi]
+        exact .some (Value.cyclicSnapshot_spineVis bases ∅ v)
+      · simp only [Option.map_some, if_neg hi]
+        exact .some (CyclicRepr.SpineVis.refl v)
+
 /-- A complete finite pass through all bindings, including outer frames. -/
-def Env.cyclicSnapshot (bases : LoanId → BC.Value) (Ω : Env) : Env :=
+noncomputable def Env.cyclicSnapshot (bases : SnapTable) (Ω : Env) : Env :=
   Ω.cyclicSnapshotPrefix bases Ω.bindings.length
 
 theorem Env.cyclicSnapshot_bindings
-    (bases : LoanId → BC.Value) (Ω : Env) (i : Nat) :
+    (bases : SnapTable) (Ω : Env) (i : Nat) :
     (Ω.cyclicSnapshot bases).bindings[i]? =
-      Ω.bindings[i]?.map (fun p => (p.1, p.2.cyclicSnapshot bases false)) := by
+      Ω.bindings[i]?.map (fun p => (p.1, p.2.cyclicSnapshot bases false ∅)) := by
   rw [Env.cyclicSnapshot, Env.cyclicSnapshotPrefix_bindings]
   cases hget : Ω.bindings[i]? with
   | none => rfl
@@ -178,10 +238,8 @@ theorem Env.cyclicSnapshot_bindings
 theorem Env.SimInvariant.cyclicSnapshot_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    ∃ bases : LoanId → BC.Value,
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+    ∃ bases : SnapTable,
+      Ω.SnapshotTable D Δ Γ bases ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
       Env.CyclicRepr D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧

@@ -103,19 +103,18 @@ We give the rules for statement evaluation below.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Switch],
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$,
-        $tau_(l i t)$, $Omega'$)
-        quad #pislit($tau_(l i t)$)$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_"lit"$, $pi$)
+        quad #pislit($tau_"lit"$)$,
       $b^?_"other" = emptyset arrow.r.double
-        forall v_(l i t) : tau_(l i t), thin exists i, thin v_(l i t) = l i t_i$,
-      $forall i, thin #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega'$,
+        forall v_(l i t) : tau_"lit", thin exists i, thin v_(l i t) = l i t_i$,
+      $forall i, thin #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $b_i$, $#kw("Out")_i$) and #kw("Out")_i subset.eq #kw("Out")$,
       $forall b_"other", thin b^?_"other" = b_"other" arrow.r.double
-        #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega'$,
+        #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$,
           $b_"other"$, $#kw("Out")_"other"$)
         and #kw("Out")_"other" subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#eswitch($o p$, $| #ov($l i t arrow.r b$)$,
+        $#eswitch($p$, $| #ov($l i t arrow.r b$)$,
           $(| \_ arrow.r b_"other")^?$)$, $#kw("Out")$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -255,6 +254,76 @@ A $#rbreak($0$)$ leaves the loop and becomes an ordinary $#runit$, while an oute
 purpose: it is undefined on $#runit$, which the premises rule out, and on
 $#rcontinue($0$)$, which loops back instead of leaving the loop. Outcomes on
 which it is undefined simply do not contribute to $#kw("Out")'$.
+
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Switch-Symbolic],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tsymb($s$, $#tbool$)$, $pi$)$,
+      $#jevalblock($cal(D)$, $Delta$, $Gamma$,
+        $#pexpand($s$, $#ktrue$, $Omega$)$,
+        $b_"true"$, $#kw("Out")_"true"$)$,
+      $#jevalblock($cal(D)$, $Delta$, $Gamma$,
+        $#pexpand($s$, $#kfalse$, $Omega$)$,
+        $b_"false"$, $#kw("Out")_"false"$)$,
+      $#kw("Out")_"true" union #kw("Out")_"false" subset.eq #kw("Out")$,
+      $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#eswitch($p$, $#ktrue arrow.r b_"true" | #kfalse arrow.r b_"false"$,
+          $$)$, $#kw("Out")$)$,
+    ) $,
+  ),
+  caption: [Statement evaluation: switching over a symbolic value],
+) <fig-statement-eval-symbolic>
+
+The function $#pexpand($s$, $b$, $tau$)$ simplifies the `if then else` types.
+It dives into all the types but the layouts (we lift it to lists pointwise):
+#[
+#show math.equation: set block(breakable: true)
+$
+  #pexpand($s$, $b$, $tau_"lit"$) &::= tau_"lit" \
+  #pexpand($s$, $b$, $a$) &::= a \
+  #pexpand($s$, $b$, $(#ov($tau$))$) &::= (#pexpand($s$, $b$, $#ov($tau$)$)) \
+  #pexpand($s$, $b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+    &::= #tmutb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_c$)$) \
+  #pexpand($s$, $b$, $#tshrb($alpha^?$, $tau$)$)
+    &::= #tshrb($alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #tresb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $beta^?$,
+      $#pexpand($s$, $b$, $tau_f$)$) \
+  #pexpand($s$, $b$, $#tbox($tau$)$) &::= #tbox($#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$)
+    &::= #tadt($Tau$, $#ov($alpha^?$)$, $#pexpand($s$, $b$, $#ov($tau$)$)$) \
+  #pexpand($s$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+    &::= #tcons($Tau$, $n$, $#ov($tau$)$,
+      $#pexpand($s$, $b$, $#ov($upsilon$)$)$) \
+  #pexpand($s$, $b$, $#tmutl($alpha^?$, $tau$)$)
+    &::= #tmutl($alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tshrl($alpha^?$, $tau$)$)
+    &::= #tshrl($alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
+  & quad "where" tau'_x = #pexpand($s$, $b$, $tau_x$) \
+  #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
+    &::= #tsymb($s'$, $tau_"lit"$) \
+  #pexpand($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \
+  & quad #kw("if") thin s = s' thin #kw("then") \
+  & quad quad #kw("if") thin b thin #kw("then") thin
+    #pexpand($s$, $b$, $tau_0$) \
+  & quad quad #kw("else") thin #pexpand($s$, $b$, $tau_1$) \
+  & quad #kw("else") \
+  & quad quad #tite($s'$,
+      $#pexpand($s$, $b$, $tau_0$)$, $#pexpand($s$, $b$, $tau_1$)$) \
+  #pexpand($s$, $b$, $Omega$) &::=
+    [(x, #pexpand($s$, $b$, $tau$)) | (x, tau) in Omega].
+$
+]
+
+#info[We used to also simplify the symbolic values during expansion but this
+was not necessary and led to issues in the proofs.]
 
 == Block evaluation rules
 

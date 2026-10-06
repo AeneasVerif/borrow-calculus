@@ -16,6 +16,7 @@ private theorem read_write_same {v w : Value} {P : PathElems}
     (hr : Read v P w) : Write v P w v := by
   induction hr with
   | base hp hv => exact .base hp hv.symm
+  | ifThenElse hv hp hr ih => exact .ifThenElse hv hp hv ih
   | var hv hp hr ih => exact .var hv hp hv ih
   | derefBox hv hp hr ih => exact .derefBox hv hp hv ih
   | derefMutBorrow hv hp hr ih => exact .derefMutBorrow hv hp hv ih
@@ -55,6 +56,11 @@ private theorem update_same {Ω : Env} {i : Nat} {v : Value}
               | succ i =>
                   exact congrArg (fun Ω : Env => Env.mk (.binding b w :: Ω.elems))
                     (ih (by simpa [Env.lookup] using h))
+
+/-- Writing back the value just read leaves the root unchanged. -/
+theorem Write.same_of_read {v w o : Value} {P : PathElems}
+    (hr : Read v P w) (hw : Write v P w o) : o = v :=
+  Write.det hw (read_write_same hr)
 
 theorem write_same {Ω Ω' : Env} {π : Path} {v : Value}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π v Ω') : Ω' = Ω := by

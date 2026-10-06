@@ -42,7 +42,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simp [Outcome.isUnit]
 
 /-- At call fuel1 a callee's leading loop has zero fuel. The resulting
-    out-of-fuel outcome is transmitted after evaluating typed literal arguments. -/
+    out-of-fuel outcome is transmitted after evaluating typed nontransparent literal arguments. -/
 theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
@@ -55,15 +55,15 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
       f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ ∅ (.lit lv) (τ.substFunDecl f_d αs τs))
+      HasType D Δ Γ ∅ (.lit none ⟨false, lv⟩) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .loop b :: tail) :
     EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω hwf.1 hwf.2.1 hlenα hlenτ
   let υs : Nat → Value := fun k =>
     match ops[k]? with
-    | some (.lit lv) => .lit lv
-    | _ => .lit (.bool false)
+    | some (.lit lv) => .lit none ⟨false, lv⟩
+    | _ => .lit none ⟨false, .bool false⟩
   let Ω_c := FunDecl.envCall f_d σ υs
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)

@@ -85,6 +85,10 @@ def delabLiteralU32 : Delab := do
 def delabLiteralI32 : Delab := do
   pure <| identTerm "i32"
 
+@[app_delab BorrowCheck.BC.Literal.Ty.val]
+def delabLiteralValue : Delab := do
+  delabArg 0
+
 @[app_delab BorrowCheck.BC.Value.lit]
 def delabValueLit : Delab := do
   delabArg 0
@@ -204,21 +208,22 @@ instance : ToString Binder where
 
 -- ── Literal.Ty formatting ──────────────────────────────────────────────────────
 
+def Literal.Val.fmt : Literal.Val → String
+  | .bool b => if b then "true" else "false"
+  | .u32 n => s!"{n}u32"
+  | .i32 n => s!"{n}i32"
+
 def Literal.Ty.fmt : Literal.Ty → String
   | .bool => "bool"
   | .u32 => "u32"
   | .i32 => "i32"
+  | .val lit => lit.fmt
 
 instance : Repr Literal.Ty where
   reprPrec l _ := l.fmt
 
 instance : ToString Literal.Ty where
   toString := Literal.Ty.fmt
-
-def Literal.Val.fmt : Literal.Val → String
-  | .bool b => if b then "true" else "false"
-  | .u32 n => s!"{n}u32"
-  | .i32 n => s!"{n}i32"
 
 instance : Repr Literal.Val where
   reprPrec v _ := v.fmt
@@ -283,6 +288,8 @@ def Value.fmt : Value → String
       let fields := υs.map Value.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"
+  | .symbolic s τ => s!"s{s.id}:{τ.fmt}"
+  | .ifThenElse s τ₀ τ₁ => s!"if s{s.id} then {τ₀.fmt} else {τ₁.fmt}"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v

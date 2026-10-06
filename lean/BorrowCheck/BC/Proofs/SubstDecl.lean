@@ -157,7 +157,11 @@ private theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
     simp only [List.map_map]
     exact List.map_congr_left (fun v hv => ih v hv)
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cSymbolic ?cIfThenElse
+  case cSymbolic => intro s l; simp only [Value.substDecl, Value.substLifetimes]
+  case cIfThenElse =>
+      intro s τ₀ τ₁ ih₀ ih₁
+      simp only [Value.substDecl, Value.substLifetimes, ih₀, ih₁]
   case cResLoan =>
       intro _ _ _ _ _ ihp ihc ihf
       simp only [Value.substDecl, Value.substLifetimes, hopt, ihp, ihc, ihf]
@@ -270,7 +274,12 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
     · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
       exact ih w hw hα
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cSymbolic ?cIfThenElse
+  case cSymbolic => intro s l h; simp [Value.substDecl, Value.lifetimes] at h
+  case cIfThenElse =>
+      intro s τ₀ τ₁ ih₀ ih₁ h
+      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
+      exact h.elim ih₀ ih₁
   case cResLoan =>
       intro _ _ _ _ _ ihp ihc ihf h
       simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
@@ -440,7 +449,12 @@ private theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
     exact List.map_congr_left
       (fun v hv => ih v hv (Values.typeVars_subset_of_mem hsub hv))
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cSymbolic ?cIfThenElse
+  case cSymbolic => intro s l h; simp only [Value.substDecl]
+  case cIfThenElse =>
+      intro s τ₀ τ₁ ih₀ ih₁ h
+      simp only [Value.typeVars, Finset.union_subset_iff] at h
+      simp only [Value.substDecl, ih₀ h.1, ih₁ h.2]
   case cResLoan =>
       intro _ _ _ _ _ ihp ihc ihf hsub
       simp only [Value.typeVars, Finset.union_subset_iff] at hsub
@@ -560,6 +574,8 @@ def Value.ArityOk (D : DeclCtx) : Value → Prop
         T_d.typeVars.length = τs.length ∧
         Values.ArityOk D τs ∧ Values.ArityOk D υs
   | .bot τ => τ.ArityOk D
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.ArityOk D ∧ τ₁.ArityOk D
 
 def Values.ArityOk (D : DeclCtx) : List Value → Prop
   | [] => True
@@ -647,6 +663,11 @@ theorem Value.WellFormed.arityOk {D : DeclCtx} {Δ : TyVarCtx} :
         Values.ArityOk.of_forall (fun w hw => ihτ w hw (hargs w hw)),
         Values.ArityOk.of_forall (fun w hw => ihυ w hw (hfields w hw))⟩
   | bot _ ih => intro h; rw [Value.WellFormed.bot_iff] at h; exact ih h
+  | symbolic s l => intro h; trivial
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      rw [Value.WellFormed.ifThenElse_iff] at h
+      exact ⟨ih₀ h.2.1, ih₁ h.2.2⟩
 
 /-- The arity invariant is closed under instantiation. -/
 private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
@@ -662,7 +683,12 @@ private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
     exact ih v hv (h.mem hv)
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cSymbolic ?cIfThenElse
+  case cSymbolic => intro s l h; simp only [Value.substDecl, Value.ArityOk]
+  case cIfThenElse =>
+      intro s τ₀ τ₁ ih₀ ih₁ h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   case cResLoan =>
       intro _ _ _ _ _ ihp ihc ihf h
       simp only [Value.substDecl, Value.ArityOk] at h ⊢
@@ -769,6 +795,15 @@ private theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : V
   | refl hv => subst hv; exact Iff.rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
+  | literalValue hv₀ hv₁ =>
+      subst hv₀; subst hv₁
+      simp [Literal.Val.toType, Value.ArityOk]
+  | symbolic hv _ ih =>
+      subst hv
+      simpa only [Value.ArityOk] using ih
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
+      subst hv
+      exact ⟨fun h => ih₀.mp h.1, fun h => ⟨ih₀.mpr h, ih₁.mpr h⟩⟩
   | tuple hv₀ hv₁ hlen _ ih =>
       subst hv₀; subst hv₁
       simp only [Value.ArityOk]
@@ -847,6 +882,21 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
   revert ha
   induction h with
   | refl hv => subst hv; intro _; exact .refl rfl
+  | literalValue hv₀ hv₁ =>
+      subst hv₀; subst hv₁
+      intro ha
+      simp only [Value.substDecl, Literal.Val.toType]
+      exact .literalValue rfl rfl
+  | symbolic hv h ih =>
+      subst hv
+      intro ha
+      simp only [Value.substDecl]
+      exact .symbolic rfl (by simpa only [Value.substDecl] using ih ha)
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
+      subst hv
+      intro ha
+      simp only [Value.substDecl]
+      exact .ifThenElse rfl (ih₀ ha.1) (ih₁ ha.2)
   | symm hsym ih => intro ha; exact .symm (ih ((Compat.arityOk_iff hD hsym).mpr ha))
   | trans h₀ h₁ ih₀ ih₁ =>
       intro ha
@@ -945,6 +995,12 @@ theorem Value.WellFormed.substDecl {D : DeclCtx} (hD : D.WellFormed)
   intro τ
   induction τ using Value.induct with
   | lit _ => intro _ _; simp only [Value.substDecl, Value.WellFormed]
+  | symbolic s l => intro h ha; simp [Value.substDecl]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h ha
+      rw [Value.WellFormed.ifThenElse_iff] at h
+      simp only [Value.substDecl, Value.WellFormed.ifThenElse_iff]
+      exact ⟨Compat.substDecl hD h.1 ha.1, ih₀ h.2.1 ha.1, ih₁ h.2.2 ha.2⟩
   | var a =>
       intro hv _
       -- The only interesting case. A *declared* type is well formed at the
@@ -1170,12 +1226,22 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
   refine SharedSubtype.rec
     (motive_1 := fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
     (motive_2 := fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
+  case literalValue =>
+      intros; subst_vars
+      simp [Literal.Val.toType, Value.ArityOk]
+  case symbolicElim => intros; subst_vars; exact Iff.rfl
+  case symbolicSubtype => intros; subst_vars; exact Iff.rfl
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀; subst he₁
+      exact and_congr ih₀ ih₁
   case refl => intro _ _ _ heq; subst heq; exact Iff.rfl
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ hp _ _ ihc ihf
@@ -1339,15 +1405,28 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     (motive_3 := fun _ _ _ v _ => match v with
       | .mutBorrow _ τ_p τ_c => τ_c.ArityOk D ↔ τ_p.ArityOk D
       | _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h
+  case literalValue =>
+      intros; subst_vars
+      simp [Literal.Val.toType, Value.ArityOk]
+  case symbolicElim => intros; subst_vars; exact Iff.rfl
+  case symbolicSubtype => intros; subst_vars; exact Iff.rfl
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀; subst he₁
+      exact and_congr ih₀ ih₁
+  case fSymbolic => intros; subst_vars; trivial
+  case fIfThenElse => intros; subst_vars; trivial
   case refl =>
       intro _ _ _ _ he₀; subst he₀; exact Iff.rfl
   case resLoan =>
@@ -1542,6 +1621,17 @@ theorem Compat.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   | refl hv => subst hv; exact Iff.rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
+  | literalValue hv₀ hv₁ =>
+      subst hv₀; subst hv₁
+      simp [Literal.Val.toType]
+  | symbolic hv h ih =>
+      subst hv
+      simpa only [Value.WellFormed.symbolic_iff, Value.WellFormed.lit_iff] using ih
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
+      subst hv
+      rw [Value.WellFormed.ifThenElse_iff]
+      exact ⟨fun h => ih₀.mp h.2.1,
+        fun h => ⟨h₀.trans h₁.symm, ih₀.mpr h, ih₁.mpr h⟩⟩
   | @tuple _ _ τs τs' hv₀ hv₁ hlen _ ih =>
       subst hv₀; subst hv₁
       simp only [Value.WellFormed.tuple_iff]
@@ -1740,6 +1830,30 @@ for the *target* of a `SharedSubtype-Cons` step needs the compatibility of the
 corresponding fields, i.e. `SharedSubtype.toCompat` at a strict sub-derivation —
 so preservation and `toCompat` are proved by a single recursion. -/
 
+private theorem ifThenElse_wellFormed_compat {D : DeclCtx} {Δ : TyVarCtx}
+    {s : SymbolId} {τ₀ τ₁ τ'₀ τ'₁ : Value}
+    (ih₀ : (τ₀.WellFormed D Δ ↔ τ'₀.WellFormed D Δ) ∧
+      (τ₀.WellFormed D Δ → Compat D τ₀ τ'₀))
+    (ih₁ : (τ₁.WellFormed D Δ ↔ τ'₁.WellFormed D Δ) ∧
+      (τ₁.WellFormed D Δ → Compat D τ₁ τ'₁)) :
+    ((Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
+      (Value.ifThenElse s τ'₀ τ'₁).WellFormed D Δ) ∧
+    ((Value.ifThenElse s τ₀ τ₁).WellFormed D Δ →
+      Compat D (.ifThenElse s τ₀ τ₁) (.ifThenElse s τ'₀ τ'₁)) := by
+  have hw : (Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
+      (Value.ifThenElse s τ'₀ τ'₁).WellFormed D Δ := by
+    simp only [Value.WellFormed.ifThenElse_iff]
+    constructor
+    · intro h
+      exact ⟨(ih₀.2 h.2.1).symm.trans (h.1.trans (ih₁.2 h.2.2)),
+        ih₀.1.mp h.2.1, ih₁.1.mp h.2.2⟩
+    · intro h
+      exact ⟨(ih₀.2 (ih₀.1.mpr h.2.1)).trans
+          (h.1.trans (ih₁.2 (ih₁.1.mpr h.2.2)).symm),
+        ih₀.1.mpr h.2.1, ih₁.1.mpr h.2.2⟩
+  refine ⟨hw, fun h => Compat.ofShape h (hw.mp h) ?_⟩
+  simpa only [Value.shape] using (ih₀.2 (Value.WellFormed.ifThenElse_iff.mp h).2.1).toShape
+
 /-- **Shared subtyping preserves well-formedness, and a shared-subtyping
 derivation between well-formed values is a compatibility.**
 
@@ -1757,12 +1871,29 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     (motive_2 := fun _ _ τ τ' _ =>
       (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
         (τ.WellFormed D Δ → Compat D τ τ'))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
+  case literalValue =>
+      intros; rename_i he₀ he₁
+      have hc : Compat D _ _ := .literalValue he₀ he₁
+      exact ⟨hc.wellFormed_iff hD, fun _ => hc⟩
+  case symbolicElim =>
+      intros; subst_vars
+      exact ⟨by simp, fun _ => .symbolic rfl (.refl rfl)⟩
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih
+      subst he₀; subst he₁
+      exact ⟨by simp, fun _ => .symbolic rfl
+        ((ih.2 (by simp)).trans (Compat.symbolic rfl (.refl rfl)).symm)⟩
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀; subst he₁
+      exact ifThenElse_wellFormed_compat ih₀ ih₁
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ hp _ _ ihc ihf
       subst he₀; subst he₁
@@ -2037,15 +2168,35 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
           (τ_c.WellFormed D Δ ↔ τ_p.WellFormed D Δ) ∧
             (τ_c.WellFormed D Δ → Compat D τ_c τ_p)
       | _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h
+  case literalValue =>
+      intros; rename_i he₀ he₁
+      have hc : Compat D _ _ := .literalValue he₀ he₁
+      exact ⟨hc.wellFormed_iff hD, fun _ => hc⟩
+  case symbolicElim =>
+      intros; subst_vars
+      exact ⟨by simp, fun _ => .symbolic rfl (.refl rfl)⟩
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih
+      subst he₀; subst he₁
+      exact ⟨by simp, fun _ => .symbolic rfl
+        ((ih.2 (by simp)).trans (Compat.symbolic rfl (.refl rfl)).symm)⟩
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      subst he₀; subst he₁
+      exact ifThenElse_wellFormed_compat ih₀ ih₁
+  case fSymbolic => intros; subst_vars; trivial
+  case fIfThenElse => intros; subst_vars; trivial
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ _ _ _ ihp ihc ihf
       subst he₀; subst he₁

@@ -28,7 +28,7 @@ private theorem Read.mutBorrow_root_or_inner
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
-      | field i => simp [Value.childAt] at hchild
+      | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -115,13 +115,14 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ ∅ Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (h : Value.EndTransform D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) Λ source target)
     (τ_p : BC.Value)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ Α true)
@@ -133,10 +134,12 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    /- `subtypeBack` is pinned at `∅`, so the contents' step back holds at BC's
+       filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-          h.subtypeBack
+        BC.Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+          h.subtypeBack.of_empty_alpha
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p
     placeEval := ?_
     mutLoanTargets := ?_
@@ -155,7 +158,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       (by
         intro e' u hc
         cases e' with
@@ -164,7 +167,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         | loan => simp [Value.childAt] at hc
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc)
+        | field i | ifThenElse => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl
@@ -172,6 +175,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | ifThenElse hv hi => cases hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
@@ -195,7 +199,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
           .derefMutBorrowDerefCapa rfl rfl rfl hle hinner',
           hpres⟩
     | derefBox hv hP hinner => cases hv
-    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterDeadMutBorrow hv hallow hinner => cases hv
     | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
@@ -279,7 +283,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
           by simpa using hbranches⟩
       · exact Or.inr hfresh
   · constructor
-    intro Q k P β₀ τ₀ β τ hread
+    intro Q k β₀ τ₀ β τ hread
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q

@@ -9,10 +9,10 @@ namespace BorrowCheck.LLBCA
 def Value.activationEndpoint : Value → Option Value
   | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.resBorrow ..) | v@(.cyclicResBorrow ..) => some v
   | .mutBorrow k a₀ a p c => some (.mutBorrow k a₀ a p (.bot none c.toBC))
-  | .cyclicMutBorrow k a p t c => some (.cyclicMutBorrow k a p t (.bot none c.toBC))
+  | .cyclicMutBorrow k Α_c a p t c => some (.cyclicMutBorrow k Α_c a p t (.bot none c.toBC))
   | .shrLoan vis k a c => some (.shrLoan vis k a (.bot none c.toBC))
   | .resLoan res k a₀ a p c vis b₀ b f ts => some (.resLoan res k a₀ a p (.bot none c.toBC) vis b₀ b f ts)
-  | .cyclicResLoan vis k b₀ b f ts c => some (.cyclicResLoan vis k b₀ b f ts (.bot none c.toBC))
+  | .cyclicResLoan vis k Α_c b₀ b f ts c => some (.cyclicResLoan vis k Α_c b₀ b f ts (.bot none c.toBC))
   | _ => none
 
 theorem Write.activationEndpoint_eq {source target old new : Value} {P : PathElems}
@@ -20,6 +20,7 @@ theorem Write.activationEndpoint_eq {source target old new : Value} {P : PathEle
     (hto : new.toBC = old.toBC) (hn : P ≠ []) :
     target.activationEndpoint = source.activationEndpoint := by
   cases hw with
+  | ifThenElse hs hp ht hi => subst source; subst target; rfl
   | base hp ht => exact (hn hp).elim
   | derefMutBorrow hs hp ht hi | cyclicMutBorrow hs hp ht hi
   | shrLoan hs hp ht hi | resLoan hs hp ht hi | cyclicResLoan hs hp ht hi =>
@@ -38,6 +39,7 @@ theorem Value.activationEndpoint_loanId {v w : Value}
   have project : ∀ v : Value, (v.activationEndpoint.bind Value.loanId) = v.loanId := by
     intro v
     cases v with
+    | ifThenElse => rfl
     | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
     | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
@@ -49,6 +51,7 @@ theorem Value.activationEndpoint_borrowId {v w : Value}
   have project : ∀ v : Value, (v.activationEndpoint.bind Value.mutBorrowId) = v.mutBorrowId := by
     intro v
     cases v with
+    | ifThenElse => rfl
     | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
     | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
@@ -60,6 +63,7 @@ theorem Value.activationEndpoint_mutLoan {v : Value} {vis : Bool} {k : LoanId}
     (he : v.activationEndpoint = (Value.mutLoan vis k a₀ a f ts).activationEndpoint) :
     v = .mutLoan vis k a₀ a f ts := by
   cases v with
+  | ifThenElse => cases he
   | mutLoan => exact Option.some.inj he
   | lit | var | tuple | box | adt | bot | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -71,6 +75,7 @@ theorem Value.activationEndpoint_mutBorrow {v c : Value} {k : LoanId}
     (he : v.activationEndpoint = (Value.mutBorrow k a₀ a p c).activationEndpoint) :
     ∃ c', v = .mutBorrow k a₀ a p c' ∧ c'.toBC = c.toBC := by
   cases v with
+  | ifThenElse => cases he
   | mutBorrow =>
       simp only [activationEndpoint, Option.some.injEq, Value.mutBorrow.injEq,
         Value.bot.injEq, true_and] at he
@@ -83,9 +88,10 @@ theorem Value.activationEndpoint_mutBorrow {v c : Value} {k : LoanId}
 
 theorem Value.activationEndpoint_cyclicMutLoan {v : Value} {vis : Bool} {k : LoanId}
     {a : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (he : v.activationEndpoint = (Value.cyclicMutLoan vis k a f ts).activationEndpoint) :
-    v = .cyclicMutLoan vis k a f ts := by
+    (he : v.activationEndpoint = (Value.cyclicMutLoan vis k Α_c a f ts).activationEndpoint) :
+    v = .cyclicMutLoan vis k Α_c a f ts := by
   cases v with
+  | ifThenElse => cases he
   | cyclicMutLoan => exact Option.some.inj he
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -94,13 +100,14 @@ theorem Value.activationEndpoint_cyclicMutLoan {v : Value} {vis : Bool} {k : Loa
 
 theorem Value.activationEndpoint_cyclicMutBorrow {v c : Value} {k : LoanId}
     {a : Option Lifetime} {p t : BC.Value}
-    (he : v.activationEndpoint = (Value.cyclicMutBorrow k a p t c).activationEndpoint) :
-    ∃ c', v = .cyclicMutBorrow k a p t c' ∧ c'.toBC = c.toBC := by
+    (he : v.activationEndpoint = (Value.cyclicMutBorrow k Α_c a p t c).activationEndpoint) :
+    ∃ c', v = .cyclicMutBorrow k Α_c a p t c' ∧ c'.toBC = c.toBC := by
   cases v with
+  | ifThenElse => cases he
   | cyclicMutBorrow =>
       simp only [activationEndpoint, Option.some.injEq, Value.cyclicMutBorrow.injEq,
         Value.bot.injEq, true_and] at he
-      obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -112,6 +119,7 @@ theorem Value.activationEndpoint_resLoan {v c : Value} {res vis : Bool} {k : Loa
     (he : v.activationEndpoint = (Value.resLoan res k a₀ a p c vis b₀ b f ts).activationEndpoint) :
     ∃ c', v = .resLoan res k a₀ a p c' vis b₀ b f ts ∧ c'.toBC = c.toBC := by
   cases v with
+  | ifThenElse => cases he
   | resLoan =>
       simp only [activationEndpoint, Option.some.injEq, Value.resLoan.injEq,
         Value.bot.injEq, true_and] at he
@@ -127,6 +135,7 @@ theorem Value.activationEndpoint_resBorrow {v : Value} {res_b_i : Bool} {k : Loa
     (he : v.activationEndpoint = (Value.resBorrow res_b_i k a₀ a p ts b₀ b f).activationEndpoint) :
     v = .resBorrow res_b_i k a₀ a p ts b₀ b f := by
   cases v with
+  | ifThenElse => cases he
   | resBorrow => exact Option.some.inj he
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -135,13 +144,14 @@ theorem Value.activationEndpoint_resBorrow {v : Value} {res_b_i : Bool} {k : Loa
 
 theorem Value.activationEndpoint_cyclicResLoan {v c : Value} {vis : Bool} {k : LoanId}
     {b₀ b : Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (he : v.activationEndpoint = (Value.cyclicResLoan vis k b₀ b f ts c).activationEndpoint) :
-    ∃ c', v = .cyclicResLoan vis k b₀ b f ts c' ∧ c'.toBC = c.toBC := by
+    (he : v.activationEndpoint = (Value.cyclicResLoan vis k Α_c b₀ b f ts c).activationEndpoint) :
+    ∃ c', v = .cyclicResLoan vis k Α_c b₀ b f ts c' ∧ c'.toBC = c.toBC := by
   cases v with
+  | ifThenElse => cases he
   | cyclicResLoan =>
       simp only [activationEndpoint, Option.some.injEq, Value.cyclicResLoan.injEq,
         Value.bot.injEq, true_and] at he
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -150,9 +160,10 @@ theorem Value.activationEndpoint_cyclicResLoan {v c : Value} {vis : Bool} {k : L
 
 theorem Value.activationEndpoint_cyclicResBorrow {v : Value} {k : LoanId}
     {b₀ : Lifetime} {b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (he : v.activationEndpoint = (Value.cyclicResBorrow k b₀ b f p ts).activationEndpoint) :
-    v = .cyclicResBorrow k b₀ b f p ts := by
+    (he : v.activationEndpoint = (Value.cyclicResBorrow k Α_c b₀ b f p ts).activationEndpoint) :
+    v = .cyclicResBorrow k Α_c b₀ b f p ts := by
   cases v with
+  | ifThenElse => cases he
   | cyclicResBorrow => exact Option.some.inj he
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow

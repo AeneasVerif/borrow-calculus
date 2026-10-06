@@ -75,6 +75,11 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ n₀ Γ Α v₀ v₁ →
       SubtypeH D Δ n₁ Γ Α v₁ v₂ →
       SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₂
+  /-- Subtype-Literal-Value -/
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) →
+      v₁ = lit.toType →
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} {n_p n_c : Nat},
@@ -82,7 +87,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SubtypeH D Δ n_p Γ ∅ τ'_p τ_p →
-      SubtypeH D Δ n_c Γ ∅ τ_c τ'_c →
+      SubtypeH D Δ n_c Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       SubtypeH D Δ (1 + n_p + n_c) Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -116,7 +121,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       SubtypeH D Δ n_p Γ ∅ τ'_p τ_p →
-      SubtypeH D Δ n_c Γ ∅ τ_c τ'_c →
+      SubtypeH D Δ n_c Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       SubtypeH D Δ n_f Γ Α τ_f τ'_f →
       SubtypeH D Δ (1 + n_p + n_c + n_f) Γ Α v₀ v₁
   | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -125,7 +130,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      SubtypeH D Δ n_p Γ ∅ τ_p τ'_p →
+      SubtypeH D Δ n_p Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       SubtypeH D Δ n_f Γ ∅ τ'_f τ_f →
       SubtypeH D Δ (1 + n_p + n_f) Γ Α v₀ v₁
   | resLoanActivate : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -328,6 +333,28 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
       SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
 
+  /-- Subtype-Symbolic-Elim -/
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .lit τ_lit →
+      SubtypeH D Δ 1 Γ Α v₀ v₁
+  /-- Subtype-SymbolicSubtype -/
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty} {n : Nat},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .symbolic s τ'_lit →
+      SubtypeH D Δ n Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
+  /-- Subtype-IfThenElse -/
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId} {n₀ n₁ : Nat},
+      v₀ = .ifThenElse s τ₀ τ₁ →
+      v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SubtypeH D Δ n₀ Γ Α τ₀ τ'₀ →
+      SubtypeH D Δ n₁ Γ Α τ₁ τ'₁ →
+      SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₁
+
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
     Nat → LftCtx → Variance → Value → Value → Prop where
@@ -381,6 +408,11 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | lit he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | var he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | transRule h₀ h₁ => exact .transRule h₀.toSubtype h₁.toSubtype
+  | literalValue he₀ he₁ => exact .literalValue he₀ he₁
+  | symbolicElim he₀ he₁ => exact .symbolicElim he₀ he₁
+  | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ h.toSubtype
+  | ifThenElse he₀ he₁ h₀ h₁ =>
+      exact .ifThenElse he₀ he₁ h₀.toSubtype h₁.toSubtype
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ hlft hp.toSubtype hc.toSubtype
   | shrBorrow he₀ he₁ hlft hss => exact .shrBorrow he₀ he₁ hlft hss
@@ -454,28 +486,66 @@ that lives at `Γ.kill α` back to the ambient context without paying for it. -/
 
 mutual
 
-/-- Sized subtyping is preserved by context weakening, at the same size. -/
-theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeH D Δ n Γ Α v₀ v₁) :
-    SubtypeH D Δ n Γ' Α v₀ v₁ := by
+/-- Weakening a retargeting condition for `Α` through an `insert`. -/
+private theorem SubtypeH.alpha_insert {Γ : LftCtx} {Α Α' : LftSet} {γ : Option Lifetime}
+    (hΑ : ∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ β) :
+    ∀ β ∈ insert γ Α, β ∈ insert γ Α' ∨ LftDead Γ β := by
+  intro β hβ
+  rcases Finset.mem_insert.mp hβ with rfl | hβ
+  · exact Or.inl (Finset.mem_insert_self _ _)
+  · rcases hΑ β hβ with hmem | hdead
+    · exact Or.inl (Finset.mem_insert_of_mem hmem)
+    · exact Or.inr hdead
+
+/-- Sized subtyping is preserved by context weakening together with a
+    retargeting of `Α` (every member kept or dead), at the same size. -/
+theorem SubtypeH.monoAlpha {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α Α' : LftSet} {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ')
+    (hΑ : ∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ' β) (h : SubtypeH D Δ n Γ Α v₀ v₁) :
+    SubtypeH D Δ n Γ' Α' v₀ v₁ := by
+  have hF : ∀ β ∈ Α, false = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ := by
+    intro β hβ
+    rcases hΑ β hβ with hmem | hdead
+    · exact Or.inr (Or.inr ⟨β, hmem, .refl rfl⟩)
+    · exact Or.inr (Or.inl hdead)
   cases h with
   | lit he₀ he₁ => exact .lit he₀ he₁
   | var he₀ he₁ => exact .var he₀ he₁
-  | transRule h₀ h₁ => exact .transRule (h₀.mono hΓΓ') (h₁.mono hΓΓ')
+  | transRule h₀ h₁ => exact .transRule (h₀.monoAlpha hΓΓ' hΑ) (h₁.monoAlpha hΓΓ' hΑ)
+  | literalValue he₀ he₁ => exact .literalValue he₀ he₁
+  | symbolicElim he₀ he₁ => exact .symbolicElim he₀ he₁
+  | symbolicSubtype he₀ he₁ h => exact .symbolicSubtype he₀ he₁ (h.monoAlpha hΓΓ' hΑ)
+  | ifThenElse he₀ he₁ h₀ h₁ =>
+      exact .ifThenElse he₀ he₁ (h₀.monoAlpha hΓΓ' hΑ) (h₁.monoAlpha hΓΓ' hΑ)
   | mutBorrow he₀ he₁ hlft hp hc =>
-      exact .mutBorrow he₀ he₁ (hΓΓ'.lftLe hlft) (hp.mono hΓΓ') (hc.mono hΓΓ')
+      refine .mutBorrow he₀ he₁ (hΓΓ'.lftLe hlft) (hp.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+        (hc.monoAlpha hΓΓ' ?_)
+      intro β hβ
+      rcases LftSet.filterLe_ctxLe hΓΓ' β hβ with hmem | hdead
+      · exact LftSet.filterLe_change hΑ β hmem
+      · exact Or.inr hdead
   | shrBorrow he₀ he₁ hlft hss =>
       exact .shrBorrow he₀ he₁ (hΓΓ'.lftLe hlft) (hss.mono hΓΓ')
   | mutLoan he₀ he₁ hlft h =>
-      exact .mutLoan he₀ he₁ (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
+      exact .mutLoan he₀ he₁ (hΓΓ'.lftLe hlft) (h.monoAlpha hΓΓ' hΑ)
   | shrLoan he₀ he₁ hlft h =>
-      exact .shrLoan he₀ he₁ (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
+      exact .shrLoan he₀ he₁ (hΓΓ'.lftLe hlft)
+        (h.monoAlpha hΓΓ' (SubtypeH.alpha_insert hΑ))
   | resLoan he₀ he₁ hα hβ hp hc hf =>
-      exact .resLoan he₀ he₁ (hΓΓ'.lftLe hα) (hΓΓ'.lftLe hβ)
-        (hp.mono hΓΓ') (hc.mono hΓΓ') (hf.mono hΓΓ')
+      refine .resLoan he₀ he₁ (hΓΓ'.lftLe hα) (hΓΓ'.lftLe hβ)
+        (hp.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+        (hc.monoAlpha hΓΓ' ?_) (hf.monoAlpha hΓΓ' hΑ)
+      intro β hβ
+      rcases LftSet.filterLe_ctxLe hΓΓ' β hβ with hmem | hdead
+      · exact LftSet.filterLe_change hΑ β hmem
+      · exact Or.inr hdead
   | resBorrow he₀ he₁ hα hβ hp hf =>
-      exact .resBorrow he₀ he₁ (hΓΓ'.lftLe hα) (hΓΓ'.lftLe hβ)
-        (hp.mono hΓΓ') (hf.mono hΓΓ')
+      refine .resBorrow he₀ he₁ (hΓΓ'.lftLe hα) (hΓΓ'.lftLe hβ)
+        (hp.monoAlpha hΓΓ' ?_) (hf.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+      intro β hβ
+      rcases LftSet.filterLe_ctxLe hΓΓ' β hβ with hmem | hdead
+      · exact LftSet.filterLe_change hΑ β hmem
+      · exact Or.inr hdead
   | resLoanActivate he₀ he₁ hd hcf hf =>
       exact .resLoanActivate he₀ he₁ (hΓΓ'.lftDead hd) hcf (hf.mono hΓΓ')
   | resBorrowActivate he₀ he₁ hd =>
@@ -485,23 +555,32 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | resBorrowDeadRight he₀ he₁ hd =>
       exact .resBorrowDeadRight he₀ he₁ (hΓΓ'.lftDead hd)
   | shrLoanSubsumed he₀ he₁ hmem hlft h =>
-      exact .shrLoanSubsumed he₀ he₁ hmem (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
-  | box he₀ he₁ h => exact .box he₀ he₁ (h.mono hΓΓ')
+      rcases hΑ _ hmem with hmem' | hdead
+      · exact .shrLoanSubsumed he₀ he₁ hmem' (hΓΓ'.lftLe hlft) (h.monoAlpha hΓΓ' hΑ)
+      · exact .shrLoanDeadLeft he₀ he₁ (LftDead.leDead hdead (hΓΓ'.lftLe hlft))
+          (h.monoAlpha hΓΓ' hΑ)
+  | box he₀ he₁ h => exact .box he₀ he₁ (h.monoAlpha hΓΓ' hΑ)
   | tuple he₀ he₁ hlen hlenn hs =>
-      exact .tuple he₀ he₁ hlen hlenn (fun i hi => (hs i hi).mono hΓΓ')
-  | bot he₀ he₁ hf hc => exact .bot he₀ he₁ (hf.mono hΓΓ') hc
+      exact .tuple he₀ he₁ hlen hlenn (fun i hi => (hs i hi).monoAlpha hΓΓ' hΑ)
+  | bot he₀ he₁ hf hc => exact .bot he₀ he₁ ((hf.mono hΓΓ').change_alpha hF) hc
   | mutBorrowDeadRight he hdead hf hpc hc =>
-      exact .mutBorrowDeadRight he (hΓΓ'.lftDead hdead) (hf.mono hΓΓ') hpc hc
+      exact .mutBorrowDeadRight he (hΓΓ'.lftDead hdead) ((hf.mono hΓΓ').change_alpha hF) hpc hc
   | shrBorrowDeadRight he hdead hf hc =>
-      exact .shrBorrowDeadRight he (hΓΓ'.lftDead hdead) (hf.mono hΓΓ') hc
+      exact .shrBorrowDeadRight he (hΓΓ'.lftDead hdead) ((hf.mono hΓΓ').change_alpha hF) hc
   | mutLoanDeadLeft he₀ he₁ hdead h =>
-      exact .mutLoanDeadLeft he₀ he₁ (hΓΓ'.lftDead hdead) (h.mono hΓΓ')
+      exact .mutLoanDeadLeft he₀ he₁ (hΓΓ'.lftDead hdead) (h.monoAlpha hΓΓ' hΑ)
   | shrLoanDeadLeft he₀ he₁ hdead h =>
-      exact .shrLoanDeadLeft he₀ he₁ (hΓΓ'.lftDead hdead) (h.mono hΓΓ')
+      exact .shrLoanDeadLeft he₀ he₁ (hΓΓ'.lftDead hdead) (h.monoAlpha hΓΓ' hΑ)
   | mutLoanRight he₀ he₁ h hf =>
-      exact .mutLoanRight he₀ he₁ (h.mono (hΓΓ'.kill _)) (hf.mono hΓΓ')
-  | mutLoanSame he₀ he₁ h => exact .mutLoanSame he₀ he₁ (h.mono hΓΓ')
-  | shrLoanRight he₀ he₁ h => exact .shrLoanRight he₀ he₁ (h.mono hΓΓ')
+      refine .mutLoanRight he₀ he₁ (h.monoAlpha (hΓΓ'.kill _) ?_)
+        (hf.mono hΓΓ').change_alpha_inside
+      intro β hβ
+      rcases hΑ β hβ with hmem | hdead
+      · exact Or.inl hmem
+      · exact Or.inr (hdead.kill_mono _)
+  | mutLoanSame he₀ he₁ h => exact .mutLoanSame he₀ he₁ (h.monoAlpha hΓΓ' hΑ)
+  | shrLoanRight he₀ he₁ h =>
+      exact .shrLoanRight he₀ he₁ (h.monoAlpha hΓΓ' (SubtypeH.alpha_insert hΑ))
   | adt he₀ he₁ hd hlenα hα hlenτ hlenn hτ =>
       exact .adt he₀ he₁ hd hlenα (fun i hi => LftComp.mono hΓΓ' (hα i hi))
         hlenτ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
@@ -509,13 +588,13 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact .adtRefl he₀ he₁ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
   | cons he₀ he₁ hlenτ hcompat hlenυ hlenn hs =>
       exact .cons he₀ he₁ hlenτ hcompat hlenυ hlenn
-        (fun k hk => (hs k hk).mono hΓΓ')
+        (fun k hk => (hs k hk).monoAlpha hΓΓ' hΑ)
   | consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hlenn hs =>
       exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hlenn
-        (fun k hk => (hs k hk).mono hΓΓ')
+        (fun k hk => (hs k hk).monoAlpha hΓΓ' hΑ)
   | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn hs =>
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
-        (fun k hk => (hs k hk).mono hΓΓ')
+        (fun k hk => (hs k hk).monoAlpha hΓΓ' hΑ)
 
 termination_by n
 decreasing_by
@@ -533,13 +612,21 @@ private theorem SubtypeVH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' :
     {q : Variance} {τ τ' : Value} (hΓΓ' : Ctx.Le Γ Γ')
     (h : SubtypeVH D Δ n Γ q τ τ') : SubtypeVH D Δ n Γ' q τ τ' := by
   cases h with
-  | covariant h => exact .covariant (h.mono hΓΓ')
-  | contravariant h => exact .contravariant (h.mono hΓΓ')
-  | invariant h h' => exact .invariant (h.mono hΓΓ') (h'.mono hΓΓ')
+  | covariant h => exact .covariant (h.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+  | contravariant h => exact .contravariant (h.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+  | invariant h h' =>
+      exact .invariant (h.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+        (h'.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
 
 termination_by n
 
 end
+
+/-- Sized subtyping is preserved by context weakening, at the same size. -/
+theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : LftSet} {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeH D Δ n Γ Α v₀ v₁) :
+    SubtypeH D Δ n Γ' Α v₀ v₁ :=
+  h.monoAlpha hΓΓ' (fun _ hβ => Or.inl hβ)
 
 /-! ### Producing an index
 
@@ -609,6 +696,12 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   induction v using Value.induct with
   | lit _ => exact fun _ => ⟨1, .lit rfl rfl⟩
   | var _ => exact fun _ => ⟨1, .var rfl rfl⟩
+  | symbolic s l => exact fun _ => ⟨2, .symbolicSubtype rfl rfl (.lit rfl rfl)⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Α
+      obtain ⟨n₀, h₀⟩ := ih₀ Α
+      obtain ⟨n₁, h₁⟩ := ih₁ Α
+      exact ⟨1 + n₀ + n₁, .ifThenElse rfl rfl h₀ h₁⟩
   | tuple τs ih =>
       intro Α
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
@@ -620,7 +713,7 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       /- The two premises of `Subtype-MutableBorrow` are taken at `∅`: crossing a
          borrow forgets the enclosing target-side shared loans. -/
       obtain ⟨np, hp⟩ := ihp ∅
-      obtain ⟨nc, hc⟩ := ihc ∅
+      obtain ⟨nc, hc⟩ := ihc _
       exact ⟨1 + np + nc, .mutBorrow rfl rfl (LftLe.refl rfl) hp hc⟩
   | shrBorrow _ _ _ =>
       exact fun _ => ⟨1, .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)⟩
@@ -635,12 +728,12 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro Α
       obtain ⟨np, hp⟩ := ihp ∅
-      obtain ⟨nc, hc⟩ := ihc ∅
+      obtain ⟨nc, hc⟩ := ihc _
       obtain ⟨nf, hf⟩ := ihf Α
       exact ⟨_, .resLoan rfl rfl (.refl rfl) (.refl rfl) hp hc hf⟩
   | resBorrow _ _ _ _ ihp ihf =>
       intro Α
-      obtain ⟨np, hp⟩ := ihp ∅
+      obtain ⟨np, hp⟩ := ihp _
       obtain ⟨nf, hf⟩ := ihf ∅
       exact ⟨_, .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp hf⟩
   | box _ ih =>
@@ -679,15 +772,34 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse h
+  case literalValue =>
+      intros; rename_i he₀ he₁
+      exact ⟨1, .literalValue he₀ he₁⟩
+  case symbolicElim =>
+      intros; rename_i he₀ he₁
+      exact ⟨1, .symbolicElim he₀ he₁⟩
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨1 + n, .symbolicSubtype he₀ he₁ hn⟩
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁
+      obtain ⟨n₀, hn₀⟩ := ih₀
+      obtain ⟨n₁, hn₁⟩ := ih₁
+      exact ⟨1 + n₀ + n₁, .ifThenElse he₀ he₁ hn₀ hn₁⟩
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
       intro _ _ _ _ he₀
       subst he₀

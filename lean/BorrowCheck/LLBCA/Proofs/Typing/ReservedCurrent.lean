@@ -26,6 +26,16 @@ private theorem CurrentReservedRoot.backward
     CurrentReservedRoot D Δ Γ observer promise current futureLifetime future source := by
   revert ho
   induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | literalValue hs ht =>
+      subst ht
+      intro ho
+      simp only [Literal.Val.toType, CurrentReservedRoot] at ho
+  | symbolicElim hs ht | symbolicSubtype hs ht =>
+      subst ht
+      exact fun ho => ho.elim
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -91,6 +101,23 @@ theorem SharedSubtype.live_reserved_current
   · exact ho.2
   · exact (hβ hd).elim
 
+theorem SharedSubtype.resBorrow_not_live_resLoan
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a' β' : Option Lifetime} {τ τ' : Value}
+    {a : Lifetime} {b : Option Lifetime} {p c f : Value}
+    (h : SharedSubtype D Δ Γ (.resBorrow a' τ β' τ') (.resLoan (some a) p c b f))
+    (ha : LftLive Γ a) : False :=
+  CurrentReservedRoot.backward h
+    (.inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)
+
+theorem SharedSubtype.live_reserved_mutLoan_dead
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime}
+    {β b : Option Lifetime} {child p c f : Value}
+    (ha : LftLive Γ a)
+    (h : SharedSubtype D Δ Γ (.mutLoan β child) (.resLoan (some a) p c b f)) :
+    LftDead Γ β :=
+  (CurrentReservedRoot.backward h
+    (.inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)).1
+
 theorem SharedSubtype.live_reserved_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
     {α : Lifetime} {β : Option Lifetime}
@@ -100,6 +127,8 @@ theorem SharedSubtype.live_reserved_source
   have ho := CurrentReservedRoot.backward h
     (.inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)
   cases source with
+  | symbolic => exact ho.elim
+  | ifThenElse s a b => exact ho.elim
   | resLoan a p c b f => exact .inl ⟨a, p, c, b, f, rfl⟩
   | mutLoan a c => exact .inr (.inl ⟨a, c, rfl⟩)
   | shrLoan a c => exact .inr (.inr ⟨a, c, rfl⟩)

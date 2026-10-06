@@ -27,7 +27,7 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
       some (.mutBorrow erasedLifetime τ τ)
   | .resLoan _ _ τ | .cyclicResLoan _ τ _ => some τ
   | .shrLoan _ v => v.layout D
-  | .shrBorrow _ _ τ => some (.shrBorrow erasedLifetime τ)
+  | .shrBorrow _ τ => some (.shrBorrow erasedLifetime τ)
   | .box _ v => do
       let τ ← v.layout D
       return .box τ

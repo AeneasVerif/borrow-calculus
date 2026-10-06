@@ -29,6 +29,7 @@ private theorem nonempty_write_var {source new w : Value}
     (hn : P ≠ []) (h : Write source P new (.var name w)) :
     ∃ old, source = .var name old := by
   cases h with
+  | ifThenElse hs hp ht hw => cases ht
   | resLoan hs hp ht hw | cyclicResLoan hs hp ht hw
   | activatedResLoan hs hp ht hw | activatedResBorrow hs hp ht hw => cases ht
   | base hp ht => exact (hn hp).elim
@@ -80,6 +81,7 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
     have hvar : PathElem.var ∈ π.projs := by
       rw [he]
       cases hinner with
+      | ifThenElse hs => cases hs
       | base hp hv => exact (hn hp).elim
       | var hs hp hi =>
           rw [hp]
@@ -138,6 +140,7 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact hΩ
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
+  | literalValue hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop
 

@@ -9,6 +9,24 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem Literal.toBC_compat (D : BC.DeclCtx) (lv : Literal) :
+    BC.Compat D (.lit lv.toBC) (.lit (.val lv.lit)) := by
+  obtain ⟨transparent, lit⟩ := lv
+  cases transparent with
+  | false => exact (BC.Compat.literalValue rfl rfl).symm
+  | true => exact .refl rfl
+
+theorem Value.literal_toBC_compat (D : BC.DeclCtx)
+    (q : Option (SymbolId × Bool)) (lv : Literal) :
+    BC.Compat D (Value.lit q lv).toBC (.lit (.val lv.lit)) := by
+  cases q with
+  | none => simpa only [Value.toBC] using lv.toBC_compat D
+  | some tag =>
+      obtain ⟨s, vis⟩ := tag
+      cases vis with
+      | false => simpa only [Value.toBC] using lv.toBC_compat D
+      | true => exact .symbolic (s := s) (by simp only [Value.toBC]) (lv.toBC_compat D)
+
 /-- Every raw ADT converts to a BC value whose `Shape` is
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
@@ -49,7 +67,7 @@ private theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α :
 private theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} :
-    (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC.shape
+    (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC.shape
       = (latestFuture τ_f τs).shape := by
   cases vis with
   | false => simp only [Value.toBC]
@@ -115,10 +133,30 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     v.toBC.shape = τ.shape := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
+  | lit hv hτ hs =>
       intro hwf
       subst_vars
-      simp only [Value.toBC]
+      rename_i Γ₀ transparent lit τ_lit
+      exact (Value.literal_toBC_compat D none ⟨transparent, lit⟩).toShape.trans hs.toShape
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      rename_i Γ s vis lv τlit
+      cases vis with
+      | false =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+      | true =>
+          simpa only [Value.toBC, BC.Value.shape] using
+            ih (Γwf := Γwf) (Αwf := Αwf) (allowDead := allowDead) trivial
+  | ifThenElseTrue hv hτ hi ht hw ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using ih hwf.1
+  | ifThenElseFalse hv hτ ht hw hi ih =>
+      intro hwf
+      subst_vars
+      simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using ht.toShape
   | var hv hτ hcontains =>
       intro hwf
       subst_vars
@@ -196,14 +234,14 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.mutLoan_toBC_shape]
       exact hlatest.trans htarget
   | cyclicMutLoan hv hmem hshared =>
-      rename_i Γ₀ v₀ τ₀ vis ℓ α β τ_f τ_view τ_seq
+      rename_i Γ₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
       intro hwf
       subst_vars
       have hlatest :
           (latestFuture τ_f τ_seq).shape = τ_view.shape :=
-        (subtypeSequence.mem_shape hwf.2.1
+        (subtypeSequence.mem_shape hwf.2.2.1
           (latestFuture_mem τ_f τ_seq)).symm.trans
-          (subtypeSequence.mem_shape hwf.2.1 hmem)
+          (subtypeSequence.mem_shape hwf.2.2.1 hmem)
       have htarget : τ_view.shape = τ₀.shape := by
         simpa only [BC.Value.shape] using hshared.toShape
       simp only [Value.cyclicMutLoan_toBC_shape]
@@ -235,7 +273,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.resBorrow_toBC_shape]
       exact (congrArg₂ BC.Shape.mutBorrow hf.toShape hc).trans ht
   | cyclicResLoan hv hb hmem hshared =>
-      rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ β₀ β β'
+      rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ Α_c β₀ β β'
       intro hwf
       subst_vars
       have hs := hwf.2.2.1
@@ -248,7 +286,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | cyclicResBorrow hv hτ hb hmem hf hcurrent =>
       intro hwf
       subst_vars
-      have hs := hwf.2.2.1
+      have hs := hwf.2.2.2.1
       have he := hs.latestFuture_shape.trans
         ((subtypeSequence.mem_shape hs hmem).trans hcurrent.toShape)
       simp only [Value.toBC, BC.Value.shape]
@@ -399,10 +437,30 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
     BC.Value.WellFormed D Δ.toBC τ := by
   revert hwf
   induction h generalizing Γwf Αwf allowDead with
-  | lit hv hτ =>
-      intro _
+  | lit hv hτ hs =>
+      intro hwf
       subst_vars
-      simp [BC.Literal.Val.toType]
+      simp only [BC.Value.WellFormed]
+  | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
+      intro hwf
+      subst_vars
+      simp only [BC.Value.WellFormed]
+  | ifThenElseTrue hv hτ hi ht halternative ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have hshape := (hi.toBC_shape hwf.1).symm.trans
+        (hwf.2.2.toShape.trans ht.toShape)
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape hactual halternative hshape, hactual, halternative⟩
+  | ifThenElseFalse hv hτ ht halternative hi ih =>
+      intro hwf
+      subst_vars
+      have hactual := ih hwf.1
+      have hshape := ht.toShape.symm.trans
+        (hwf.2.2.toShape.symm.trans (hi.toBC_shape hwf.1))
+      simp only [BC.Value.WellFormed]
+      exact ⟨BC.Compat.ofShape halternative hactual hshape, halternative, hactual⟩
   | var hv hτ hcontains =>
       intro _
       subst_vars
@@ -497,15 +555,15 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       subst_vars
       have hwview := (by
         rcases List.mem_cons.mp hmem with rfl | hm
-        · exact hwf.2.2.2.2.1
-        · exact hwf.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
-      have hwf' := (BC.Compat.wellFormed_iff hD hf).mp hwf.2.2.2.1
+        · exact hwf.2.2.2.2.2.1
+        · exact hwf.2.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
+      have hwf' := (BC.Compat.wellFormed_iff hD hf).mp hwf.2.2.2.2.1
       have hwc' := (hcurrent.wellFormed_iff hD).mp hwview
       simp only [BC.Value.WellFormed]
       exact ⟨BC.Compat.ofShape hwf' hwc'
-          (hf.toShape.symm.trans (hwf.2.1.toShape.trans
-            (hwf.2.2.1.latestFuture_shape.trans
-              ((subtypeSequence.mem_shape hwf.2.2.1 hmem).trans hcurrent.toShape)))),
+          (hf.toShape.symm.trans (hwf.2.2.1.toShape.trans
+            (hwf.2.2.2.1.latestFuture_shape.trans
+              ((subtypeSequence.mem_shape hwf.2.2.2.1 hmem).trans hcurrent.toShape)))),
         hwf', hwc'⟩
   | activatedResLoan hv hτ hd hp hc hinner ih =>
       intro hwf
@@ -566,8 +624,8 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       refine (hshared.wellFormed_iff hD).mp
         (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
       rcases List.mem_cons.mp hmem with heq | hmem'
-      · rw [heq]; exact hwf.2.2.1
-      · exact hwf.2.2.2 _ hmem'
+      · rw [heq]; exact hwf.2.2.2.1
+      · exact hwf.2.2.2.2 _ hmem'
   | virtualMutLoan hv hα hmem hshared =>
       intro hwf
       subst_vars

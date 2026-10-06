@@ -11,7 +11,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
 @[expose] public section
 

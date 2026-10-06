@@ -14,6 +14,8 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (τ : BC.Value) (h : τ.AllValidLifetimes Γ) : BC.Value.EndLifetimes D Γ τ τ := by
   induction τ using BC.Value.induct with
   | lit l => exact .lit rfl rfl
+  | symbolic s l => exact .symbolic rfl rfl
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => exact .ifThenElse rfl rfl (ih₀ h.1) (ih₁ h.2)
   | var a => exact .var rfl rfl
   | tuple τs ih =>
       exact .tuple rfl rfl rfl
@@ -58,6 +60,9 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (he : Value.EndLifetimes D Γ v w) : Value.EndLifetimes D Γ v v := by
   induction he with
   | lit hs ht => subst_vars; exact .lit rfl rfl
+  | ifThenElse hs ht hc hτ ih =>
+      subst_vars
+      exact .ifThenElse rfl rfl (ih h.1) (bc_ending_refl_of_valid _ h.2)
   | var hs ht hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
@@ -82,12 +87,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
   | cyclicMutLoan hs ht hf hlen hc =>
       subst_vars
-      exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2 _ (List.getElem_mem hi)))
+      exact .cyclicMutLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2 _ (List.getElem_mem hi)))
   | cyclicMutBorrow hs ht hp hc hv ih =>
       subst_vars
-      exact .cyclicMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1)
-        (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+      exact .cyclicMutBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1) (ih h.2.2.2.2)
   | virtualMutLoan hs ht hv hf hlen hc ih =>
       subst_vars
       exact .virtualMutLoan rfl rfl (ih h.2.2.1)
@@ -114,9 +121,10 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2) (ih h.2.2.1)
   | cyclicResBorrow hs ht hp hlen hseq hf =>
       subst_vars
-      exact .cyclicResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
-        (bc_ending_refl_of_valid _ h.2.2.1)
+      exact .cyclicResBorrow rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (bc_ending_refl_of_valid _ h.2.2.2.1)
   | resLoan hs ht hp hc hf hlen hseq ih =>
       subst_vars
       exact .resLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1) (ih h.2.2.2.2.1)
@@ -129,9 +137,10 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (bc_ending_refl_of_valid _ h.2.2.2.2.2) (ih h.2.2.1)
   | cyclicResLoan hs ht hf hlen hseq hc ih =>
       subst_vars
-      exact .cyclicResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
-        (ih h.2.2.1)
+      exact .cyclicResLoan rfl (by rw [BC.LftSet.validIn_eq_self h.2.2.1])
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (ih h.2.2.2.1)
   | deadShrBorrowNone hs ht hc =>
       subst_vars
       exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2)
@@ -156,6 +165,264 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | botSome hs ht hv hc ih =>
       subst_vars
       simp only [Value.AllValidLifetimes] at h
+      exact .botSome rfl rfl (ih h) (.refl rfl)
+
+mutual
+/-- Proof-only: `v` with every stored cyclic set `Α_c` restricted to its
+    lifetimes valid in `Γ`, as lifetime ending does. -/
+noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.LftCtx) : Value → Value
+  | .var a v => .var a (v.restrictCyclicSets Γ)
+  | .tuple vs => .tuple (Values.restrictCyclicSets Γ vs)
+  | .mutBorrow ℓ α₀ α τ_p v => .mutBorrow ℓ α₀ α τ_p (v.restrictCyclicSets Γ)
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow α τ_p τ_c (some (v.restrictCyclicSets Γ))
+  | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      .cyclicMutLoan vis ℓ (BC.LftSet.validIn Γ Α_c) α τ_f τs
+  | .cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+      .cyclicMutBorrow ℓ (BC.LftSet.validIn Γ Α_c) β τ_p τ_c (v.restrictCyclicSets Γ)
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan α₀ α (v.restrictCyclicSets Γ) τ_f τs
+  | .fakeMutLoan α v => .fakeMutLoan α (v.restrictCyclicSets Γ)
+  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (v.restrictCyclicSets Γ)
+  | .deadShrBorrow α τ (some v) => .deadShrBorrow α τ (some (v.restrictCyclicSets Γ))
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow α τ_p β τ_f (v_b.restrictCyclicSets Γ)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
+      .cyclicResBorrow ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ_f τ_p τs
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ α₀ α τ_p (v_c.restrictCyclicSets Γ) vis β₀ β τ_f τs
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      .activatedResLoan α τ_p τ_c β τ_f (v_l.restrictCyclicSets Γ)
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ_f τs (v_c.restrictCyclicSets Γ)
+  | .box v => .box (v.restrictCyclicSets Γ)
+  | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.restrictCyclicSets Γ vs)
+  | .bot (some v) τ => .bot (some (v.restrictCyclicSets Γ)) τ
+  | .ifThenElse s b v τ => .ifThenElse s b (v.restrictCyclicSets Γ) τ
+  | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
+  | v@(.deadMutBorrow _ _ _ none) | v@(.deadShrBorrow _ _ none) | v@(.resBorrow ..)
+  | v@(.bot none _) => v
+
+/-- Pointwise `Value.restrictCyclicSets`. -/
+noncomputable def _root_.BorrowCheck.LLBCA.Values.restrictCyclicSets (Γ : BC.LftCtx) : List Value → List Value
+  | [] => []
+  | v :: vs => v.restrictCyclicSets Γ :: Values.restrictCyclicSets Γ vs
+end
+
+theorem _root_.BorrowCheck.LLBCA.Values.restrictCyclicSets_eq_map (Γ : BC.LftCtx) (vs : List Value) :
+    Values.restrictCyclicSets Γ vs = vs.map (Value.restrictCyclicSets Γ) := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [Values.restrictCyclicSets, List.map_cons, ih]
+
+mutual
+/-- Restricting the stored cyclic sets is invisible once they are erased. -/
+theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx) :
+    ∀ v : Value, (v.restrictCyclicSets Γ).eraseHiddenLoanLifetimes.eraseCyclicSets =
+      v.eraseHiddenLoanLifetimes.eraseCyclicSets
+  | .var _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .tuple vs => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Values.restrictCyclicSets_erased Γ vs]
+  | .mutBorrow _ _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .deadMutBorrow _ _ _ (some v) => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .cyclicMutLoan .. => rfl
+  | .cyclicMutBorrow _ _ _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .fakeMutLoan _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .shrLoan _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .deadShrBorrow _ _ (some v) => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .cyclicResBorrow .. => rfl
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .cyclicResLoan _ _ _ _ _ _ _ v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .box v => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .adt _ _ _ _ _ vs => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Values.restrictCyclicSets_erased Γ vs]
+  | .bot (some v) _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .ifThenElse _ _ v _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
+  | .lit .. => rfl
+  | .mutLoan .. => rfl
+  | .shrBorrow .. => rfl
+  | .deadMutBorrow _ _ _ none => rfl
+  | .deadShrBorrow _ _ none => rfl
+  | .resBorrow .. => rfl
+  | .bot none _ => rfl
+
+theorem _root_.BorrowCheck.LLBCA.Values.restrictCyclicSets_erased (Γ : BC.LftCtx) :
+    ∀ vs : List Value,
+      Values.eraseCyclicSets
+          (Values.eraseHiddenLoanLifetimes (Values.restrictCyclicSets Γ vs)) =
+        Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.restrictCyclicSets, Values.eraseHiddenLoanLifetimes,
+        Values.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v,
+        Values.restrictCyclicSets_erased Γ vs]
+end
+
+private theorem erased_fields {Γ : BC.LftCtx} {vs : List Value}
+    (h : Values.AllValidLifetimes Γ
+      (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)))
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ := by
+  have hfields : Values.AllValidLifetimes Γ
+      (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
+    simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
+      List.map_map, Function.comp_def] using h
+  have hget := Values.AllValidLifetimes.get hfields i (by simpa using hi)
+  simpa only [List.getElem_map] using hget
+
+/-- Variant of `runtime_ending_refl_of_valid` when only the erased view is
+    valid: ending lifetimes may then restrict stored cyclic sets, and the
+    restricted value is a legal ending result. -/
+theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    (v : Value) {w : Value} (h : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
+    (he : Value.EndLifetimes D Γ v w) :
+    Value.EndLifetimes D Γ v (v.restrictCyclicSets Γ) := by
+  induction he with
+  | lit hs ht => subst_vars; exact .lit rfl rfl
+  | ifThenElse hs ht hc hτ ih =>
+      subst_vars
+      exact .ifThenElse rfl rfl (ih h.1) (bc_ending_refl_of_valid _ h.2)
+  | var hs ht hc ih =>
+      subst_vars
+      exact .var rfl rfl (ih h)
+  | tuple hs ht hlen hc ih =>
+      subst_vars
+      refine .tuple rfl rfl (by simp [Values.restrictCyclicSets_eq_map]) ?_
+      intro i hi
+      have hr := ih i hi (erased_fields h i hi)
+      simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
+  | mutLoan hs ht hf hlen hc =>
+      subst_vars
+      exact .mutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2 _ (List.getElem_mem hi)))
+  | mutBorrow hs ht hp hc ih =>
+      subst_vars
+      exact .mutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+  | deadMutBorrowNone hs ht hp hc =>
+      subst_vars
+      exact .deadMutBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2)
+  | deadMutBorrowSome hs ht hp hc hv ih =>
+      subst_vars
+      exact .deadMutBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+  | cyclicMutLoan hs ht hf hlen hc =>
+      subst_vars
+      exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2 _ (List.getElem_mem hi)))
+  | cyclicMutBorrow hs ht hp hc hv ih =>
+      subst_vars
+      exact .cyclicMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1) (ih h.2.2.2.2)
+  | virtualMutLoan hs ht hv hf hlen hc ih =>
+      subst_vars
+      exact .virtualMutLoan rfl rfl (ih h.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
+  | fakeMutLoan hs ht hv ih =>
+      subst_vars
+      exact .fakeMutLoan rfl rfl (ih h.2)
+  | shrLoan hs ht hv ih =>
+      subst_vars
+      exact .shrLoan rfl rfl (ih h.2)
+  | shrBorrow hs ht hi hc =>
+      subst_vars
+      exact .shrBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2)
+  | resBorrow hs ht hp hlen hseq hf =>
+      subst_vars
+      exact .resBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2.1)
+  | activatedResBorrow hs ht hp hf hc ih =>
+      subst_vars
+      exact .activatedResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2) (ih h.2.2.1)
+  | cyclicResBorrow hs ht hp hlen hseq hf =>
+      subst_vars
+      exact .cyclicResBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (bc_ending_refl_of_valid _ h.2.2.2.1)
+  | resLoan hs ht hp hc hf hlen hseq ih =>
+      subst_vars
+      exact .resLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.2.1) (ih h.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2.2.2 _ (List.getElem_mem hi)))
+  | activatedResLoan hs ht hp hc hf hv ih =>
+      subst_vars
+      exact .activatedResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.2.2) (ih h.2.2.1)
+  | cyclicResLoan hs ht hf hlen hseq hc ih =>
+      subst_vars
+      exact .cyclicResLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.2.2.1) rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (ih h.2.2.2.1)
+  | deadShrBorrowNone hs ht hc =>
+      subst_vars
+      exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2)
+  | deadShrBorrowSome hs ht hc hv ih =>
+      subst_vars
+      exact .deadShrBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1) (ih h.2.2)
+  | box hs ht hv ih =>
+      subst_vars
+      exact .box rfl rfl (ih h)
+  | @adt _ _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
+      subst_vars
+      refine .adt (υs' := Values.restrictCyclicSets Γ υs) rfl ?_ rfl
+        (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)))
+        ?_ ?_
+      · rw [BC.endLftArgs_eq_self h.1]
+        rfl
+      · simp [Values.restrictCyclicSets_eq_map]
+      · intro i hi
+        have hr := ih i hi (erased_fields h.2.2 i hi)
+        simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
+  | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
+      subst_vars
+      refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
+        (by simp [Values.restrictCyclicSets_eq_map]) ?_
+      intro i hi
+      have hr := ih i hi (erased_fields h i hi)
+      simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botSome hs ht hv hc ih =>
+      subst_vars
       exact .botSome rfl rfl (ih h) (.refl rfl)
 
 theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

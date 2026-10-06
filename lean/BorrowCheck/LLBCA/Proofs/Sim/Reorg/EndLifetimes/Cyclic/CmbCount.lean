@@ -31,23 +31,24 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 mutual
 /-- The number of old CMB and whole reserved CRB occurrences a value carries. -/
 noncomputable def Value.cmbCount : Value → Nat
-  | .lit _ => 0
+  | .lit _ _ => 0
+  | .ifThenElse _ _ v _ => v.cmbCount
   | .var _ v => v.cmbCount
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ v => v.cmbCount
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.cmbCount
-  | .cyclicMutLoan _ _ _ _ _ => 0
-  | .cyclicMutBorrow _ _ _ _ v => 1 + v.cmbCount
+  | .cyclicMutLoan _ _ _ _ _ _ => 0
+  | .cyclicMutBorrow _ _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
   | .shrLoan _ _ _ v => v.cmbCount
-  | .shrBorrow _ _ _ _ _ _ => 0
+  | .shrBorrow _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
-  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cmbCount
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.cmbCount
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
@@ -123,6 +124,15 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros
+    subst_vars
+    exact Nat.le_refl _
+  case ifThenElse =>
+    intros
+    subst_vars
+    simp only [Value.cmbCount]
+    assumption
   case resLoan =>
     intros
     subst_vars
@@ -284,6 +294,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
 theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
@@ -308,18 +319,19 @@ private noncomputable def Value.cmbCountAt
   | [] => some v.cmbCount
   | e :: P =>
       match v, e with
+      | .ifThenElse _ _ v _, .ifThenElse => v.cmbCountAt P
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
       | .mutBorrow _ _ _ _ v, .deref => v.cmbCountAt P
       | .deadMutBorrow _ _ _ (some v), .bot => v.cmbCountAt P
       | .deadShrBorrow _ _ (some v), .bot => v.cmbCountAt P
-      | .cyclicMutBorrow _ _ _ _ v, .cycle => v.cmbCountAt P
+      | .cyclicMutBorrow _ _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
       | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
-      | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.cmbCountAt P
+      | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
       | .shrLoan _ _ _ v, .loan => v.cmbCountAt P
       | .tuple vs, .field i =>
@@ -350,6 +362,7 @@ private theorem Read.cmbCountAt
       subst hP
       exact ih
   | derefBox hv hP hinner ih
+  | ifThenElse hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
   | deadMutBorrow hv hP hinner ih
   | deadShrBorrow hv hP hinner ih
@@ -418,6 +431,7 @@ private theorem Write.cmbCount_balance
       simp only [Value.cmbCount, Value.cmbCountAt]
       omega
   | derefBox hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
   | deadMutBorrow hv hP hout hinner ih
   | deadShrBorrow hv hP hout hinner ih
@@ -510,10 +524,14 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
-    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
-    (hs : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p :: ts_b) out) :
+    {π_src : Path} {v_src : Value} {P_src : Projs} {Α_b : BC.LftSet}
+    (hsrc : EnvRead Ω π_src v_src)
+    (houter : OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b)
+    (hs : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+      current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
       EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂ ∧
@@ -526,7 +544,7 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hle := hs.cmbCount_le
   simp only [Value.cmbCount] at hbLoan hbBorrow
   exact ⟨Ω₁, Ω₂, hwLoan, hwBorrow,
-    .cyclicResBorrow hloan hborrow hdisj hs hwLoan hwBorrow, by omega⟩
+    .cyclicResBorrow hloan hborrow hdisj hsrc houter hs hwLoan hwBorrow, by omega⟩
 
 end BorrowCheck.LLBCA
 

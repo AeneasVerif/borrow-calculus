@@ -11,14 +11,14 @@ inductive ReservedShell where
   | loan (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (p : BC.Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
       (f : BC.Value) (ts : List BC.Value)
-  | cyclicLoan (vis : Bool) (ℓ : LoanId) (β₀ β : Lifetime)
+  | cyclicLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ β : Lifetime)
       (f : BC.Value) (ts : List BC.Value)
   | activatedLoan (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value)
   | activatedBorrow (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value)
 
 def ReservedShell.wrap : ReservedShell → Value → Value
   | .loan res ℓ α₀ α p vis β₀ β f ts, c => .resLoan res ℓ α₀ α p c vis β₀ β f ts
-  | .cyclicLoan vis ℓ β₀ β f ts, c => .cyclicResLoan vis ℓ β₀ β f ts c
+  | .cyclicLoan vis ℓ Α_c β₀ β f ts, c => .cyclicResLoan vis ℓ Α_c β₀ β f ts c
   | .activatedLoan α p c β f, v => .activatedResLoan α p c β f v
   | .activatedBorrow α p β f, v => .activatedResBorrow α p β f v
 
@@ -51,7 +51,7 @@ theorem Write.reservedShell_ancestor {s : ReservedShell} {source current new : V
   | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
   | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | shrLoan hs hp ht | bot hs hp ht
-  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht =>
+  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases ht
 
@@ -78,7 +78,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
       | loan | cyclicLoan | activatedLoan => cases hs
   | var hs | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
   | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs | bot hs
-  | fieldTuple hs | fieldAdt hs =>
+  | fieldTuple hs | fieldAdt hs | ifThenElse hs =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hs
 
@@ -171,7 +171,9 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
   | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
   | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
-  | resBorrow he | cyclicResBorrow he =>
+  | resBorrow he | cyclicResBorrow he
+  | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
+  | ifThenElseFalse he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
 termination_by Γ' τ _ _ => sizeOf τ
@@ -217,7 +219,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
-    | fieldTuple hv | fieldAdt hv =>
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hv
 

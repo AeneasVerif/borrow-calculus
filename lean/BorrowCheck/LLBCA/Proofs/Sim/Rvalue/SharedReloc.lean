@@ -3,10 +3,10 @@ module
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
-public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPathSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
@@ -253,12 +253,12 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv htoW with
         ⟨k, α₀, current, rfl, htoCurrent⟩ |
-        ⟨inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨inner, rfl⟩ | ⟨ℓ, A, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hncW)
-            ⟨∅, hwfW.2.2.1⟩ halW.2.2.2
+            ⟨_, hwfW.2.2.1⟩ halW.2.2.2
             (hlocalW.child (e := .deref) trivial rfl) htoCurrent
         refine ⟨out, Pi_h ++ (PathElem.deref :: Pi_l), ?_,
           htoOut,
@@ -306,7 +306,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutLoan_inv htoW with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, A, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, htoInner⟩ | hhidden
       · exact (hdead.not_live halW.2.1).elim
@@ -355,7 +355,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih rfl current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
           (hrdW.append (Read.resLoan rfl rfl (.base rfl rfl)))
-          (by simpa using hncW) ⟨∅, hwfW.2.2.2.1⟩ halW.2.2.2.2.1
+          (by simpa using hncW) ⟨_, hwfW.2.2.2.1⟩ halW.2.2.2.2.1
           (hlocalW.child (e := .loan) trivial rfl) hcurrent
       refine ⟨out, Pi_h ++ (PathElem.loan :: Pi_l), ?_, htoOut,
         hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
@@ -699,6 +699,22 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing accessed Λ v_l Α with
+  | ifThenElse hroot hPi hout hinner ih =>
+      subst hroot; subst hPi
+      cases hread with
+      | ifThenElse hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hhead hrest
+          subst hrest
+          have hchild := ih hreadInner hsub hvalid hfresh hfreshValue
+            (by simpa using hnoBot) (by simpa using hnoVar)
+            (hpath.tail rfl) (hsupport.tail rfl) hwfRoot.1 rfl
+          exact .ifThenElse rfl rfl hchild (.refl rfl)
+      | base hp hv => cases hp
+      | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | @resLoan _ _ _ current current' res vis k a₀ b₀ b a p f ts P Q
       hroot hPi hout hwriteInner ih =>
       subst hroot
@@ -723,7 +739,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
             apply hvalid
             simp only [Value.loanSet, Value.loans, List.toFinset_cons, Finset.mem_insert]
             exact Or.inr (by simpa only [Value.loanSet] using hj)
-          have hinnerSub := ih (Α := ∅) hreadInner hsub hvalidInner hfresh hfreshValue
+          have hinnerSub := ih hreadInner hsub hvalidInner hfresh hfreshValue
             (by simpa using hnoBot) (by simpa using hnoVar) (hpath.tail rfl)
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
@@ -795,7 +811,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_mutBorrow]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih (Α := ∅) hreadInner hsub hvalidInner hfresh
+            ih hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)
               (hsupport.tail rfl)
@@ -1073,6 +1089,20 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing Α with
+  | ifThenElse hroot hPi hout hinner ih =>
+      subst hroot; subst hPi
+      cases hread with
+      | ifThenElse hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hhead hrest
+          subst hrest
+          exact ⟨ih hreadInner hwfRoot.1 hwfOut.1
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl, hwfOut.2⟩
+      | base hp hv => cases hp
+      | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv
+      | virtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   | resLoan hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -1254,11 +1284,11 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
-    {k : LoanId} {P : Projs} {α₀ : Lifetime}
+    {k : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
     (hwrite :
       Write source Pi new
-        (.shrBorrow k P α₀ τ₀ α τ))
+        (.shrBorrow k α₀ τ₀ α τ))
     (hPi : Pi ≠ []) :
     False := by
   cases hwrite with
@@ -1307,7 +1337,7 @@ private theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     (hsource : root.SharedBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.SharedBorrowLinked D Δ Γ Ω) :
     out.SharedBorrowLinked D Δ Γ Ω := by
-  intro Q k P α₀ τ₀ α' τ hread
+  intro Q k α₀ τ₀ α' τ hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
     ⟨suffix, hQ, hreadNew⟩ |

@@ -34,6 +34,21 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       exact (hnot.not_dead hdead).elim
   | _ => simp only [reduceCtorEq] at *
 
+private theorem BC.Value.EndLifetimes.conditional_inv
+    {Ξ : BC.LftCtx} {s : SymbolId} {left right target : BC.Value}
+    (h : BC.Value.EndLifetimes D Ξ (.ifThenElse s left right) target) :
+    ∃ left' right', target = .ifThenElse s left' right' ∧
+      BC.Value.EndLifetimes D Ξ left left' ∧
+      BC.Value.EndLifetimes D Ξ right right' := by
+  cases h with
+  | ifThenElse hs ht hl hr =>
+      cases hs
+      exact ⟨_, _, ht, hl, hr⟩
+  | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowLive hs | mutBorrowDead hs
+  | shrBorrowLive hs | shrBorrowDead hs | mutLoanLive hs | mutLoanDead hs
+  | shrLoanLive hs | shrLoanDead hs | resLoan hs | resBorrow hs | box hs | bot hs
+  | symbolic hs => cases hs
+
 private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet}
     {allowDead : Bool}
@@ -48,6 +63,21 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       generalizing v target Α with
   | h n ih =>
     cases v with
+    | ifThenElse s b child τ =>
+        have hsmall : sizeOf child < n := by simp at hsize ⊢; omega
+        cases b with
+        | false =>
+            simp only [Value.toBC] at hend
+            obtain ⟨left, right, ht, hl, hr⟩ := BC.Value.EndLifetimes.conditional_inv hend
+            have hi := ih (sizeOf child) hsmall hvalid.1 hwf.1 hr rfl
+            simp only [Value.endHardShrBorrows, Value.toBC]
+            exact .ifThenElse rfl ht hl hi
+        | true =>
+            simp only [Value.toBC] at hend
+            obtain ⟨left, right, ht, hl, hr⟩ := BC.Value.EndLifetimes.conditional_inv hend
+            have hi := ih (sizeOf child) hsmall hvalid.1 hwf.1 hl rfl
+            simp only [Value.endHardShrBorrows, Value.toBC]
+            exact .ifThenElse rfl ht hi hr
     | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
         simpa only [Value.endHardShrBorrows, Value.toBC] using hend
     | cyclicResLoan vis =>
@@ -71,13 +101,13 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   rfl ha hb hp hc' hf
             | lit | var | tuple | adt | cons | mutBorrowLive | mutBorrowDead
             | shrBorrowLive | shrBorrowDead | mutLoanLive | mutLoanDead
-            | shrLoanLive | shrLoanDead | resBorrow | box | bot =>
+            | shrLoanLive | shrLoanDead | resBorrow | box | bot | symbolic | ifThenElse =>
                 simp_all only [Value.toBC, reduceCtorEq]
     | lit =>
         exact hend
     | cyclicMutLoan =>
         exact hend
-    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+    | cyclicMutBorrow ℓ Α_c β τ_p τ_c current =>
         simpa only [Value.endHardShrBorrows, Value.toBC] using hend
     | var =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
@@ -203,7 +233,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                 BC.endLifetime, hα] using
                 BC.Value.EndLifetimes.shrLoanLive
                   rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendCurrent'
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
+    | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=
             .leDead (hdead α₀ hα₀) hwf.1

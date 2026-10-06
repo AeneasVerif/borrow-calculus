@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorView
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -43,6 +44,14 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     BCValueAllFrozenDeep Γ (ρ.substDecl T_d αs τs) := by
   cases ρ with
   | lit l => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+  | symbolic s l => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+  | ifThenElse s τ₀ τ₁ =>
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep,
+        BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
+      exact ⟨BCValueAllFrozenDeep.substDecl hnone.1
+        (fun a ha => hlft a (Finset.mem_union_left _ ha)) hty,
+        BCValueAllFrozenDeep.substDecl hnone.2
+          (fun a ha => hlft a (Finset.mem_union_right _ ha)) hty⟩
   | var x =>
       cases hi : T_d.typeVars.findIdx? (fun b => b.name = x) with
       | none =>
@@ -134,6 +143,26 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
+/-- The field types of a constructor instantiated at strongly frozen arguments of
+    the declared arity are themselves strongly frozen. -/
+theorem BCValueAllFrozenDeep.fieldTypes
+    {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
+    (hc : c < T_d.constructors.length)
+    (hα : T_d.lifetimes.length = αs.length)
+    (hf : BCValueAllFrozenDeep Γ (.adt T αs τs)) :
+    ∀ υ ∈ T_d.fieldTypes c αs τs, BCValueAllFrozenDeep Γ υ := by
+  simp only [BCValueAllFrozenDeep] at hf
+  intro υ hυ
+  change υ ∈ (T_d.ctor c).fields.map (BC.Value.substDecl T_d αs τs) at hυ
+  obtain ⟨ρ, hρ, rfl⟩ := List.mem_map.mp hυ
+  have hbound := ((hD.consistent hT).1 _ (BC.TypeDecl.ctor_mem hc) _ hρ).1
+  have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
+  exact BCValueAllFrozenDeep.substDecl hnone
+    (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) hα)) hf.2
+
 /-- Constructor fields chosen at the original frozen arguments are themselves
     strongly frozen. Declaration consistency rules out empty or unbound field
     lifetimes; no arbitrary target arguments are substituted. -/
@@ -157,6 +186,66 @@ theorem BCValueAllFrozenDeep.constructor
   have hnone := (hD.consistent hT).2.1 _ (BC.TypeDecl.ctor_mem hc) _ hρ
   exact BCValueAllFrozenDeep.substDecl hnone
     (fun a ha => hf.1 _ (T_d.lftArg_mem (hbound ha) hα)) hf.2
+
+/-- A shared-loan erasure keeps strong frozenness: it only drops shared loans and
+    unfolds single-constructor ADTs at their own arguments. -/
+theorem BCValueAllFrozenDeep.snapErasure
+    {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {F : BC.LftSet} {x x' : BC.Value}
+    (hD : D.WellFormed) (h : BC.SnapErasure D Γ F x x') :
+    BCValueAllFrozenDeep Γ' x → BCValueAllFrozenDeep Γ' x' := by
+  induction h with
+  | refl => exact id
+  | tuple hlen _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      intro y hy
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
+      exact ih k (by omega) (hf _ (List.getElem_mem _))
+  | mutBorrow _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨hf.1, hf.2.1, ih hf.2.2⟩
+  | mutLoan _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨hf.1, ih hf.2⟩
+  | shrLoanKeep _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨hf.1, ih hf.2⟩
+  | shrLoanDrop _ _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf
+      exact ih hf.2
+  | resBorrow _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨hf.1, hf.2.1, ih hf.2.2.1, hf.2.2.2⟩
+  | resLoan _ _ ihc ihf =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨hf.1, hf.2.1, hf.2.2.1, ihc hf.2.2.2.1, ihf hf.2.2.2.2⟩
+  | box _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ih hf
+  | unfold hd hone hlenα hlen _ ih =>
+      intro hf
+      have hfields := BCValueAllFrozenDeep.fieldTypes (c := 0) hD hd (by omega) hlenα.symm hf
+      simp only [BCValueAllFrozenDeep]
+      intro y hy
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
+      exact ih k (by omega) (hfields _ (List.getElem_mem _))
+  | cons hlen _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      intro y hy
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
+      exact ih k (by omega) (hf _ (List.getElem_mem _))
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨ih₀ hf.1, ih₁ hf.2⟩
 
 end BorrowCheck.LLBCA
 

@@ -58,7 +58,7 @@ inductive Value where
   | resLoan : LoanId → Value → BC.Value → Value
   | cyclicResLoan : LoanId → BC.Value → Value → Value
   | shrLoan : LoanId → Value → Value
-  | shrBorrow : LoanId → Projs → BC.Value → Value
+  | shrBorrow : LoanId → BC.Value → Value
   | box : BoxId → Value → Value
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
@@ -69,7 +69,7 @@ mutual
 def Value.loans : Value → List LoanId
   | .lit _ | .bot _ => []
   | .tuple vs | .adt _ _ _ vs => Values.loans vs
-  | .mutLoan ℓ _ | .cyclicMutLoan ℓ _ | .shrBorrow ℓ _ _ => [ℓ]
+  | .mutLoan ℓ _ | .cyclicMutLoan ℓ _ | .shrBorrow ℓ _ => [ℓ]
   | .mutBorrow ℓ v | .cyclicMutBorrow ℓ _ v | .shrLoan ℓ v => ℓ :: v.loans
   | .resBorrow ℓ _ | .cyclicResBorrow ℓ _ => [ℓ]
   | .resLoan ℓ v _ | .cyclicResLoan ℓ _ v => ℓ :: v.loans
@@ -215,7 +215,7 @@ attribute [typst "vcrb" [true, true]] Value.cyclicResBorrow
 attribute [typst "vrl" [true, false, true]] Value.resLoan
 attribute [typst "vcrl" [true, true, false]] Value.cyclicResLoan
 attribute [typst "vsl" [true, false]] Value.shrLoan
-attribute [typst "vsb" [true, false, true]] Value.shrBorrow
+attribute [typst "vsb" [true, true]] Value.shrBorrow
 attribute [typst "vbox" [true, false]] Value.box
 attribute [typst "vadt" [true, true, true, true]] Value.adt
 attribute [typst "vbot" [true] false] Value.bot

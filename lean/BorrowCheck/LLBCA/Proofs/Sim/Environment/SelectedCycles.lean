@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.ClosedCycles.cml_has_cycle {Ω : Env} (hc : Ω.ClosedCycles)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ ts)) : PathElem.cycle ∈ π.projs := by
+    (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ ts)) : PathElem.cycle ∈ π.projs := by
   obtain ⟨π_b, β, tp, tc, v, hb, hp⟩ := hc.1 hr
   exact hp.2.sublist.subset (by simp)
 

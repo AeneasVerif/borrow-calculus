@@ -12,9 +12,8 @@ theorem cyclic_snapshot_refines_framed
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames) :
-    ∃ bases : LoanId → BC.Value,
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τp τc : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τp τc c) → bases ℓ = c.toBC) ∧
+    ∃ bases : SnapTable,
+      Ω.SnapshotTable D Δ Γ bases ∧
       CyclicPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) ∧
       (Ω.cyclicSnapshot bases).outFrames.toBC = Ω.outFrames.toBC ∧

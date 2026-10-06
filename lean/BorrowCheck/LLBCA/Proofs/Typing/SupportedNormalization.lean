@@ -12,6 +12,7 @@ mutual
 theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
   cases v with
+  | ifThenElse s b v τ => exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2⟩
   | lit => trivial
   | var name v =>
       obtain ⟨τ, hl, hw, hc, hv⟩ := h
@@ -97,6 +98,10 @@ private theorem bc_valid_mem {Γ : BC.LftCtx} {vs : List BC.Value}
 theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
     (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
   induction v using BC.Value.induct with
+  | symbolic => simp only [BC.Value.noLifetimeFor]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | lit | var | bot => simp only [BC.Value.noLifetimeFor]
   | tuple vs ih | cons T n ts vs iht ih =>
       simp only [BC.Value.noLifetimeFor]
@@ -128,6 +133,9 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
     {v : Value} (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) :
     v.EndLifetimes D Ξ v := by
   cases v with
+  | ifThenElse s b v τ =>
+      exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.1)
+        (bc_end_self hl.2)
   | lit => exact .lit rfl rfl
   | var name v =>
       obtain ⟨τ, ht, hτ, hc, hv⟩ := hw
@@ -149,11 +157,13 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
           exact .deadMutBorrowSome rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2.1)
             (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2)
   | cyclicMutLoan =>
-      exact .cyclicMutLoan rfl rfl (bc_end_self hl.2.1) rfl
-        (fun i hi => bc_end_self (hl.2.2 _ (List.getElem_mem hi)))
+      exact .cyclicMutLoan rfl (by rw [BC.LftSet.validIn_eq_self hl.2.1])
+        (bc_end_self hl.2.2.1) rfl
+        (fun i hi => bc_end_self (hl.2.2.2 _ (List.getElem_mem hi)))
   | cyclicMutBorrow =>
-      exact .cyclicMutBorrow rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2.1)
-        (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2)
+      exact .cyclicMutBorrow rfl (by rw [BC.LftSet.validIn_eq_self hl.2.1])
+        (bc_end_self hl.2.2.1) (bc_end_self hl.2.2.2.1)
+        (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2.2)
   | virtualMutLoan =>
       exact .virtualMutLoan rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.2.2.1)
         (bc_end_self hl.2.2.2.1) rfl (fun i hi => bc_end_self (hl.2.2.2.2 _ (List.getElem_mem hi)))
@@ -180,12 +190,15 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
       exact .activatedResBorrow rfl rfl (bc_end_self hl.2.2.2.1) (bc_end_self hl.2.2.2.2)
         (Value.EndLifetimes.refl_of_valid hw.2.1 hl.2.2.1)
   | cyclicResLoan =>
-      exact .cyclicResLoan rfl rfl (bc_end_self hl.2.2.2.1) rfl
-        (fun i hi => bc_end_self (hl.2.2.2.2 _ (List.getElem_mem hi)))
-        (Value.EndLifetimes.refl_of_valid hw.1 hl.2.2.1)
+      exact .cyclicResLoan rfl (by rw [BC.LftSet.validIn_eq_self hl.2.2.1])
+        (bc_end_self hl.2.2.2.2.1) rfl
+        (fun i hi => bc_end_self (hl.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (Value.EndLifetimes.refl_of_valid hw.1 hl.2.2.2.1)
   | cyclicResBorrow =>
-      exact .cyclicResBorrow rfl rfl (bc_end_self hl.2.2.2.1) rfl
-        (fun i hi => bc_end_self (hl.2.2.2.2 _ (List.getElem_mem hi))) (bc_end_self hl.2.2.1)
+      exact .cyclicResBorrow rfl (by rw [BC.LftSet.validIn_eq_self hl.2.2.1])
+        (bc_end_self hl.2.2.2.2.1) rfl
+        (fun i hi => bc_end_self (hl.2.2.2.2.2 _ (List.getElem_mem hi)))
+        (bc_end_self hl.2.2.2.1)
   | adt T n cons αs ts vs =>
       cases cons with
       | true =>

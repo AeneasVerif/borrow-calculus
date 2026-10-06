@@ -163,6 +163,11 @@ private theorem allFrozen_iff {Γ : BC.LftCtx} (τ : BC.Value) :
       exact forall_congr' (fun υ => forall_congr' (fun hυ => by
           have hsize := List.sizeOf_lt_of_mem hυ
           exact allFrozen_iff υ))
+  | symbolic s τ_lit =>
+      simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
+  | ifThenElse s τ₀ τ₁ =>
+      simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
+      exact and_congr (allFrozen_iff τ₀) (allFrozen_iff τ₁)
 termination_by sizeOf τ
 decreasing_by
   all_goals
@@ -230,7 +235,8 @@ theorem forget_of_subtypeTransport
       | shrLoanSubsumed | box | tuple | bot | mutBorrowDeadRight | shrBorrowDeadRight
       | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
       | adt | cons | consAdt | adtStruct | resLoan | resBorrow | resLoanActivate
-      | resBorrowActivate | resLoanDeadRight | resBorrowDeadRight | covariant | contravariant | invariant =>
+      | resBorrowActivate | resLoanDeadRight | resBorrowDeadRight | covariant | contravariant | invariant
+      | literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
         intros; trivial
     case var =>
         intros
@@ -323,6 +329,14 @@ theorem forget_of_subtypeTransport
     case bot =>
         intros
         exact .bot (by assumption)
+    case symbolic =>
+        intros
+        exact .symbolic (by assumption)
+    case ifThenElse =>
+        intro K Α inside v τ₀ τ₁ s hv h₀ h₁ ih₀ ih₁ K' hm hΑ hall
+        subst v
+        simp only [BC.Value.AllFrozen] at hall
+        exact .ifThenElse rfl (ih₀ K' hm hΑ hall.1) (ih₁ K' hm hΑ hall.2)
   exact key h Γ_f.frozenOnly (keepFrozen_morphism hle) rfl hfrozen
 
 end BorrowCheck.LLBCA.FrozenForget

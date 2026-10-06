@@ -1,0 +1,230 @@
+module
+
+public import BorrowCheck.BC.Proofs.LayoutEquivalentAccess
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+theorem Write.layoutEquivalent_new {D : DeclCtx} {v new out new' : Value}
+    {P : PathElems} (hw : Write v P new out)
+    (hn : Value.LayoutEquivalent D new' new) :
+    ∃ out', Write v P new' out' ∧ Value.LayoutEquivalent D out' out := by
+  induction hw with
+  | base hp ho =>
+      subst ho
+      exact ⟨_, .base hp rfl, hn⟩
+  | derefBox hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .derefBox hv hp rfl hw', .box rfl ho hr⟩
+  | derefMutBorrow hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .derefMutBorrow hv hp rfl hw', .mutBorrow rfl ho (.refl rfl) hr⟩
+  | derefShrBorrow hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .derefShrBorrow hv hp rfl hw', .shrBorrow rfl ho hr⟩
+  | mutLoan hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .mutLoan hv hp rfl hw', .mutLoan rfl ho hr⟩
+  | shrLoan hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .shrLoan hv hp rfl hw', .shrLoan rfl ho hr⟩
+  | resLoan hv hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .resLoan hv hp rfl hw', .resLoan rfl ho (.refl rfl) hr (.refl rfl)⟩
+  | fieldTuple hv hg hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .fieldTuple hv hg hp rfl hw', .tuple rfl ho (by simp)
+        (.set rfl (fun _ _ => .refl rfl) _ hr)⟩
+  | fieldCons hv hg hp ho hw ih =>
+      obtain ⟨out', hw', hr⟩ := ih hn
+      exact ⟨_, .fieldCons hv hg hp rfl hw', .cons rfl ho rfl (fun _ _ => .refl rfl)
+        (by simp) (.set rfl (fun _ _ => .refl rfl) _ hr)⟩
+
+theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
+    (h : LayoutEquivalent D v w) {P : PathElems} {new new' out : Value}
+    (hn : LayoutEquivalent D new' new) (hwrite : Write w P new out) :
+    ∃ out', Write v P new' out' ∧ LayoutEquivalent D out' out := by
+  induction h generalizing P out with
+  | refl he => subst he; exact hwrite.layoutEquivalent_new hn
+  | tuple hv hw hlen hs ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hp ho =>
+          subst ho
+          exact ⟨_, .base hp rfl, hn⟩
+      | fieldTuple he hg hp ho hw =>
+          cases he
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
+          obtain ⟨out', hw', hr⟩ := ih _ (by omega) (hget ▸ hw)
+          exact ⟨_, .fieldTuple rfl (List.getElem?_eq_getElem (by omega)) hp rfl hw',
+            .tuple rfl ho (by simpa only [List.length_set] using hlen) (.set hlen hs _ hr)⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldCons he => cases he
+  | mutBorrow hv hw hp hc ihp ihc =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefMutBorrow he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ihc hw
+          exact ⟨_, .derefMutBorrow rfl hP rfl hw', .mutBorrow rfl ho hp hr⟩
+      | derefBox he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | shrBorrow hv hw h ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefShrBorrow he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ih hw
+          exact ⟨_, .derefShrBorrow rfl hP rfl hw', .shrBorrow rfl ho hr⟩
+      | derefBox he | derefMutBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | mutLoan hv hw h ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | mutLoan he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ih hw
+          exact ⟨_, .mutLoan rfl hP rfl hw', .mutLoan rfl ho hr⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | shrLoan hv hw h ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | shrLoan he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ih hw
+          exact ⟨_, .shrLoan rfl hP rfl hw', .shrLoan rfl ho hr⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he
+      | mutLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | resBorrow hv hw hp hf ihp ihf =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | resLoan hv hw hp hc hf ihp ihc ihf =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | resLoan he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ihc hw
+          exact ⟨_, .resLoan rfl hP rfl hw', .resLoan rfl ho hp hr hf⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he
+      | mutLoan he | shrLoan he | fieldTuple he | fieldCons he => cases he
+  | box hv hw h ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he hP ho hw =>
+          cases he
+          obtain ⟨out', hw', hr⟩ := ih hw
+          exact ⟨_, .derefBox rfl hP rfl hw', .box rfl ho hr⟩
+      | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | adt hv hw hd hlen hs ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | cons hv hw hlent ht hlen hs ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | fieldCons he hg hP ho hw =>
+          cases he
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
+          obtain ⟨out', hw', hr⟩ := ih _ (by omega) (hget ▸ hw)
+          exact ⟨_, .fieldCons rfl (List.getElem?_eq_getElem (by omega)) hP rfl hw',
+            .cons rfl ho hlent ht (by simpa only [List.length_set] using hlen)
+              (.set hlen hs _ hr)⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he => cases he
+  | bot hv hw hc =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | ifThenElse hv hw ha hb iha ihb =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+
+theorem Env.LayoutEquivalent.update {D : DeclCtx} {Ω Ω' : Env}
+    (h : LayoutEquivalent D Ω Ω') (i : Nat) {v w : Value}
+    (hv : Value.LayoutEquivalent D v w) :
+    LayoutEquivalent D (Ω.update i v) (Ω'.update i w) := by
+  have hlen := h.length_eq
+  by_cases hi : i < Ω.bindings.length
+  · have hi' : i < Ω'.bindings.length := by omega
+    have hp := h.get hi hi'
+    simp only [List.get_eq_getElem] at hp
+    unfold LayoutEquivalent Env.update
+    simp only [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi']
+    apply List.forall₂_of_length_eq_of_get
+    · simpa only [List.length_set] using hlen
+    · intro j hj hj'
+      simp only [List.get_eq_getElem]
+      by_cases he : i = j
+      · subst j
+        simp only [List.getElem_set_self]
+        exact ⟨hp.1, hv⟩
+      · have hj₀ : j < Ω.bindings.length := by simpa only [List.length_set] using hj
+        have hj₁ : j < Ω'.bindings.length := by omega
+        simpa only [List.getElem_set_ne he, List.get_eq_getElem] using h.get hj₀ hj₁
+  · have hi' : ¬ i < Ω'.bindings.length := by omega
+    simpa only [Env.update, List.getElem?_eq_none (Nat.le_of_not_gt hi),
+      List.getElem?_eq_none (Nat.le_of_not_gt hi')] using h
+
+theorem Env.LayoutEquivalent.access {D : DeclCtx} {Ω Ω' : Env}
+    (h : LayoutEquivalent D Ω Ω') {Γ : LftCtx} {p : Place} {k : Capa}
+    {τ : Value} {π : Path} (ha : EnvAccess Γ Ω' p k τ π) :
+    ∃ υ, EnvAccess Γ Ω p k υ π ∧ Value.LayoutEquivalent D υ τ := by
+  cases ha with
+  | base hpos hl ha hπ =>
+      obtain ⟨v, hv, hr⟩ := h.symm.lookup hl
+      obtain ⟨υ, hυ, hτ⟩ := hr.symm.access ha
+      exact ⟨υ, .base ((h.findVarPos _).trans hpos) hv hυ hπ, hτ⟩
+
+theorem Env.LayoutEquivalent.write {D : DeclCtx} {Ω Ω' : Env}
+    (h : LayoutEquivalent D Ω Ω') {π : Path} {new new' : Value} {out : Env}
+    (hn : Value.LayoutEquivalent D new' new) (hw : EnvWrite Ω' π new out) :
+    ∃ out', EnvWrite Ω π new' out' ∧ LayoutEquivalent D out' out := by
+  cases hw with
+  | base hl hw ho =>
+      obtain ⟨v, hv, hr⟩ := h.symm.lookup hl
+      obtain ⟨out', hw', hr'⟩ := hr.symm.write hn hw
+      exact ⟨_, .base hv hw' rfl, ho ▸ h.update π.pos hr'⟩
+
+end BorrowCheck.BC

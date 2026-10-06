@@ -135,9 +135,9 @@ theorem InitialViews.borrowRecognizer
   case h_14 | h_17 =>
       have hid := congrArg (fun p => p.2.1) h.1
       exact .some ⟨hid, h.2⟩
-  case h_1 | h_2 | h_3 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
+  case h_1 | h_2 | h_3 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 | h_18 =>
       exact .none
-  case h_18 =>
+  case h_19 =>
       cases h
       cases v.toBorrowCurrent with
       | none => exact .none
@@ -169,12 +169,12 @@ theorem InitialViews.loanRecognizer
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_15 | h_16 | h_18 =>
       rfl
   case h_14 | h_17 =>
       have hid := congrArg (fun p => p.2.1) h.1
       simpa only [Value.toMutOrCyclicLoan] using congrArg some hid.symm
-  case h_18 =>
+  case h_19 =>
       cases h
       rfl
 

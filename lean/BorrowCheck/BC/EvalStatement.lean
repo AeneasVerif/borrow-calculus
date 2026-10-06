@@ -122,26 +122,25 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch -/
   | switch : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {op τ_lit Ω' branches fallback}
-      {outs : Nat → Set Outcome} {out_other : Set Outcome},
-      s = .switch op branches fallback →
-      EvalOp D Δ Γ Ω op τ_lit Ω' →
+      {p π τ_lit branches fallback}
+      {outs : Literal.Val → Set Outcome} {out_other : Set Outcome},
+      s = .switch p branches fallback →
+      EnvAccess Γ Ω p .immut τ_lit π →
       τ_lit.IsLitType →
       (fallback = none →
-        ∀ lv : Literal.Val, lv.toType = τ_lit →
-          ∃ br ∈ branches, br.1 = lv) →
-      (∀ i br, branches[i]? = some br → EvalBlock D Δ Γ Ω' br.2 (outs i)) →
-      (∀ i br, branches[i]? = some br → outs i ⊆ Out) →
+        ∀ lv : Literal.Val, lv.HasType τ_lit → lv ∈ branches) →
+      (∀ lv b, branches[lv]? = some b → EvalBlock D Δ Γ Ω b (outs lv)) →
+      (∀ lv b, branches[lv]? = some b → outs lv ⊆ Out) →
       (∀ b_other, fallback = some b_other →
-        EvalBlock D Δ Γ Ω' b_other out_other) →
+        EvalBlock D Δ Γ Ω b_other out_other) →
       (∀ b_other, fallback = some b_other → out_other ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match-Cons: select the known constructor's branch without a write. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p π T n τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
+      {p π T n τs υs branches b_l} {Out_l : Set Outcome},
       s = .match p branches →
       EnvAccess Γ Ω p .immut (.cons T n τs υs) π →
-      branches[l]? = some (n, b_l) →
+      branches[n]? = some b_l →
       EvalBlock D Δ Γ Ω b_l Out_l →
       Out_l ⊆ Out →
       EvalStmt D Δ Γ Ω s Out
@@ -152,13 +151,13 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       s = .match p branches →
       EnvAccess Γ Ω p .immut (.adt T αs τs) π →
       D.HasTypeDecl T T_d →
-      (∀ br ∈ branches, br.1 < T_d.constructors.length) →
-      (∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
-      (∀ k br, branches[k]? = some br →
-        EnvWrite Ω π (.cons T br.1 τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
-      (∀ k br, branches[k]? = some br →
-        EvalBlock D Δ Γ (Ωs k) br.2 (outs k)) →
-      (∀ k br, branches[k]? = some br → outs k ⊆ Out) →
+      (∀ k ∈ branches, k < T_d.constructors.length) →
+      (∀ n < T_d.constructors.length, n ∈ branches) →
+      (∀ k b, branches[k]? = some b →
+        EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
+      (∀ k b, branches[k]? = some b →
+        EvalBlock D Δ Γ (Ωs k) b (outs k)) →
+      (∀ k b, branches[k]? = some b → outs k ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Loop -/
   | loop : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {b Γ_f Ω_f Out_b},
@@ -204,6 +203,20 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EnvWrite (Ωs m) π_dest τ_out Ω' →
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/
+  | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
+      {p : Place} {π : Path} {s : SymbolId}
+      {branches : PartialMap Literal.Val Block}
+      {b_true b_false : Block} {Out_true Out_false : Set Outcome},
+      stmt = .switch p branches none →
+      branches.dom = {.bool true, .bool false} →
+      branches[Literal.Val.bool true]? = some b_true →
+      branches[Literal.Val.bool false]? = some b_false →
+      EnvAccess Γ Ω p .immut (.symbolic s .bool) π →
+      EvalBlock D Δ Γ (Ω.expand s true) b_true Out_true →
+      EvalBlock D Δ Γ (Ω.expand s false) b_false Out_false →
+      Out_true ∪ Out_false ⊆ Out →
+      EvalStmt D Δ Γ Ω stmt Out
 
 /-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢ b ⇓ Out`. -/
 @[rules "Block evaluation rules", "Eval",
@@ -272,6 +285,7 @@ attribute [docRule "Match-Cons"] EvalStmt.matchCons
 attribute [docRule "Match-Adt"] EvalStmt.matchAdt
 attribute [docRule "Loop"] EvalStmt.loop
 attribute [docRule "Call"] EvalStmt.call
+attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq"] EvalBlock.seq
 

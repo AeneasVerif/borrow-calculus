@@ -17,6 +17,18 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Forgettable D Δ Γ Α inside w :=
   transportForgettableBackward hD hw₁ he (hf.toBC hw₀)
 
+/-- `forget_image` at `inside = true`, where the index is inert, so the two
+    values may be well formed at arbitrary indices. -/
+private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
+    (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
+    (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁)
+    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
+    Forgettable D Δ Γ Α true w :=
+  (transportForgettableBackward hD hw₁ he
+    (((hf.change_alpha (Α' := Α₀) (fun _ _ => Or.inl rfl)).toBC hw₀).change_alpha
+      (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
+
 mutual
 /-- Remove only strict-mode hidden empty shared wrappers. Bodies whose model
     WF is intrinsically permissive, and fixed CRL bodies, remain untouched. -/
@@ -34,6 +46,7 @@ noncomputable def Value.strictView : Value → Value
   | .box v => .box v.strictView
   | .adt T n cons αs ts vs => .adt T n cons αs ts (Values.strictView vs)
   | .bot (some v) τ => .bot (some v.strictView) τ
+  | .ifThenElse s b v τ => .ifThenElse s b v.strictView τ
   | v => v
 
 noncomputable def Values.strictView : List Value → List Value
@@ -49,6 +62,8 @@ end
 
 @[simp] theorem Value.strictView_toBC (v : Value) : v.strictView.toBC = v.toBC := by
   cases v with
+  | ifThenElse s b v τ =>
+      simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow =>
       simp only [Value.strictView]
@@ -109,6 +124,7 @@ private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
 theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.strictView.AllValidLifetimes Γ := by
   cases v with
+  | ifThenElse s b v τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
   | mutBorrow =>
@@ -183,9 +199,17 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow
-      | shrBorrow | resBorrow | cyclicResBorrow =>
+      | ifThenElse s b v τ =>
+          obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
+          refine ⟨⟨hw', hw.2.1, ?_⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
+          simpa only [CompatType, Value.strictView_toBC] using hw.2.2
+      | lit | var | mutLoan | cyclicMutBorrow
+      | shrBorrow | resBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
+      | cyclicMutLoan =>
+          exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
+      | cyclicResBorrow =>
+          exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | deadMutBorrow α p c ov | deadShrBorrow α p ov =>
           cases ov with
           | none => exact ⟨hw, fun Λ => .refl rfl⟩
@@ -238,9 +262,9 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hhidden : res = false → BC.LftDead Γ α ∧
               HasType D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
-            obtain ⟨hd, ht, hf⟩ := hw.2.2.2.2.2.2.2.1 hv
+            obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
-              forget_image hD hw.2.2.2.1 hc c.strictView_toBC hf⟩
+              forget_image_inside hD hw.2.2.2.1 hc c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1

@@ -15,7 +15,7 @@ theorem Values.zeroLoans_eq_nil_iff {vs : List Value} :
 
 private theorem Value.ClosedCycles.not_cyclicLoan {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : (Value.cyclicMutLoan vis ℓ α τ_f τs).ClosedCycles) : False := by
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).ClosedCycles) : False := by
   obtain ⟨Q, β, τ_p, τ_c, v_c, hr, hp⟩ := h.1 (.base rfl rfl)
   obtain ⟨suffix, heq⟩ := hp
   have hlen := congrArg List.length heq
@@ -52,6 +52,11 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm hwf.2.1 hal.2.2.1
       (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
   case lit => intros; rfl
+  case ifThenElse =>
+    intro s b v τ ih hm hwf hal hc
+    simp only [Value.StructMoveable] at hm
+    exact ih hm hwf.1 hal.1
+      (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
   case box => intros; rfl
   case mutBorrow => intros; rfl
   case cyclicMutBorrow => intros; rfl
@@ -59,7 +64,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutLoan => intros; simp_all only [Value.StructMoveable]
   case virtualMutLoan => intros; simp_all only [Value.StructMoveable]
   case cyclicMutLoan =>
-    intro vis ℓ α τ_f τs hm hwf hal hc
+    intro vis ℓ Α_c α τ_f τs hm hwf hal hc
     exact False.elim hc.not_cyclicLoan
   case var =>
     intro name v ih hm hwf hal hc
@@ -160,6 +165,10 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutBorrow hv
   | shrBorrow hv
   | box hv => subst hv; rfl
+  | ifThenElse hv hm ih =>
+      subst hv
+      exact ih hwf.1 hal.1
+        (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
   | var hv hm ih =>
       subst hv
       exact ih hwf.choose_spec.2.1 hal
@@ -228,8 +237,12 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction h with
   | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
   | lit hv hw
+  | literalValue hv hw
   | shrBorrow hv hw hs hl => subst hw; rfl
+  | symbolicElim hv hw hi ih => subst hw; rfl
+  | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
+  | ifThenElse hv hw hi hcompat hvalid ih => subst hw; exact ih
   | tuple hv hw hlen hfields ih =>
       subst hw
       apply Values.zeroLoans_eq_nil_iff.mpr
@@ -251,7 +264,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction he with
   | move hop hp hm hcompat hw => exact hm.zeroLoans hwf hal hc
   | copy hop hp hcopy hout => exact hcopy.zeroLoans
-  | lit hop hv hout => subst hv; rfl
+  | lit hop hv hout | literalValue hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
       subst hv
       apply Values.zeroLoans_eq_nil_iff.mpr
@@ -284,10 +297,10 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | op hrv hop => exact hop.zeroLoans hwf hal hc
   | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
-  | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hv
-  | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hv
-  | boolNeg hrv hop hv
-  | u32Add hrv hop₁ hop₂ hv
+  | shrBorrowBorrow hrv hc hp hl hlive hge hpe hshared hvalid hfresh hw hv
+  | shrBorrowLoan hrv hc hp hlive hge hpe hshared hvalid hfresh hw hv
+  | boolNeg hrv hop hview hv
+  | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
 
 end BorrowCheck.LLBCA

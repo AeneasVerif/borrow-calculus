@@ -39,19 +39,22 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
     (happend : ∀ (π : Path) (e : PathElem), f (π ++ [e]) = f π ++ [e])
     (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) → EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
-    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
-      EnvRead Ω' (f π) (.cyclicMutBorrow ℓ β τ_p τ_c v))
-    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
+      EnvRead Ω' (f π) (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τs v) →
-      EnvRead Ω' (f π) (.cyclicResLoan vis ℓ β₀ β τ_f τs v))
+      EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
+      EnvRead Ω' (f π) (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω' (f π) v P k v' (f π') := by
   induction h with
   | base hP hv => exact .base hP hv
+  | ifThenElse hv hi ih =>
+      apply PlaceEval.ifThenElse hv
+      simpa only [happend] using ih
   | derefBox hv hP hi ih =>
       apply PlaceEval.derefBox hv hP
       simpa only [happend] using ih
@@ -61,8 +64,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
       apply PlaceEval.derefMutBorrowDerefCapa hv hP hk hle
       simpa only [happend] using ih
-  | derefShrBorrow hv hr hP hk hi ih =>
-      apply PlaceEval.derefShrBorrow hv (hloan hr) hP hk
+  | derefShrBorrow hv hr hk hi ih =>
+      apply PlaceEval.derefShrBorrow hv (hloan hr) hk
       simpa only [happend] using ih
   | enterDeadMutBorrow hv hk hi ih =>
       apply PlaceEval.enterDeadMutBorrow hv hk
@@ -104,13 +107,118 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
       apply PlaceEval.fieldAdt hv hg hP
       simpa only [happend] using ih
 
+/-- Place evaluation transported backwards along a path relation `R old new`
+    compatible with extension: every jump target of the new environment is
+    related to a jump target of the old one. -/
+theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path → Prop)
+    (happend : ∀ {π₀ π : Path} (e : PathElem), R π₀ π → R (π₀ ++ [e]) (π ++ [e]))
+    (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
+      EnvRead Ω' π (.shrLoan vis ℓ α v) →
+      ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.shrLoan vis ℓ α v))
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {v : Value},
+      EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
+      ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hreserved : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value} {v : Value},
+      EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) →
+      ∃ π₀, R π₀ π ∧ EnvRead Ω π₀ (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v))
+    {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω' π v P k v' π') :
+    ∀ {π₀ : Path}, R π₀ π → ∃ π₀', R π₀' π' ∧ PlaceEval Γ Ω π₀ v P k v' π₀' := by
+  induction h with
+  | base hP hv =>
+      intro π₀ hπ
+      exact ⟨π₀, hπ, .base hP hv⟩
+  | ifThenElse hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.ifThenElse) hπ)
+      exact ⟨q, hq, .ifThenElse hv hp⟩
+  | derefBox hv hP hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
+      exact ⟨q, hq, .derefBox hv hP hp⟩
+  | derefMutBorrow hv hP hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
+      exact ⟨q, hq, .derefMutBorrow hv hP hk hp⟩
+  | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.deref) hπ)
+      exact ⟨q, hq, .derefMutBorrowDerefCapa hv hP hk hle hp⟩
+  | derefShrBorrow hv hr hk hi ih =>
+      intro π₀ _
+      obtain ⟨ρ, hρ, hr₀⟩ := hloan hr
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hρ)
+      exact ⟨q, hq, .derefShrBorrow hv hr₀ hk hp⟩
+  | enterDeadMutBorrow hv hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
+      exact ⟨q, hq, .enterDeadMutBorrow hv hk hp⟩
+  | enterDeadShrBorrow hv hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
+      exact ⟨q, hq, .enterDeadShrBorrow hv hk hp⟩
+  | enterSharedLoan hv hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterSharedLoan hv hk hp⟩
+  | enterVirtualMutLoan hv hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterVirtualMutLoan hv hk hp⟩
+  | enterFakeMutLoan hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterFakeMutLoan hv hp⟩
+  | cyclicMutLoan hv hr hi ih =>
+      intro π₀ _
+      obtain ⟨ρ, hρ, hr₀⟩ := hcyclic hr
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.cycle) hρ)
+      exact ⟨q, hq, .cyclicMutLoan hv hr₀ hp⟩
+  | enterReservedLoan hv hk hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterReservedLoan hv hk hp⟩
+  | enterActivatedResLoan hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterActivatedResLoan hv hp⟩
+  | enterActivatedResBorrow hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hπ)
+      exact ⟨q, hq, .enterActivatedResBorrow hv hp⟩
+  | cyclicResBorrow hv hP hk hr hi ih =>
+      intro π₀ _
+      obtain ⟨ρ, hρ, hr₀⟩ := hreserved hr
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.loan) hρ)
+      exact ⟨q, hq, .cyclicResBorrow hv hP hk hr₀ hp⟩
+  | enterVirtualBottom hv hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.bot) hπ)
+      exact ⟨q, hq, .enterVirtualBottom hv hp⟩
+  | fieldTuple hv hg hP hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.field _) hπ)
+      exact ⟨q, hq, .fieldTuple hv hg hP hp⟩
+  | fieldAdt hv hg hP hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.field _) hπ)
+      exact ⟨q, hq, .fieldAdt hv hg hP hp⟩
+
+/-- The shared content read below a visible shared loan. -/
+theorem EnvRead.shrLoan_content {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {v : Value} (h : EnvRead Ω π (.shrLoan vis ℓ α v)) :
+    EnvRead Ω (π ++ [PathElem.loan]) v :=
+  h.append (.shrLoan rfl rfl (.base rfl rfl))
+
 private theorem Env.closedCycles_iff {Ω : Env} :
     Env.ClosedCycles Ω ↔
       ∀ {i : Nat} {v : Value}, Ω.lookup i = some v → v.ClosedCycles := by
   constructor
   · intro h i v hlook
     constructor
-    · intro Q vis ℓ α f ts hr
+    · intro Q vis ℓ Α_c α f ts hr
       obtain ⟨π_b, β, p, c, inner, hb, hpos, hpre⟩ :=
         h.1 (EnvRead.base (π := ⟨i, Q⟩) hlook hr)
       obtain ⟨pos, P⟩ := π_b
@@ -121,7 +229,7 @@ private theorem Env.closedCycles_iff {Ω : Env} :
           have he : _ = v := Option.some.inj (hlook'.symm.trans hlook)
           subst he
           exact ⟨P, β, p, c, inner, hr', hpre⟩
-    · intro Q ℓ β₀ β f p ts hr
+    · intro Q ℓ Α_c β₀ β f p ts hr
       obtain ⟨π_l, vis, β_l, f_l, ts_l, inner, hl, hpos, hpre⟩ :=
         h.2 (EnvRead.base (π := ⟨i, Q⟩) hlook hr)
       obtain ⟨pos, P⟩ := π_l
@@ -134,12 +242,12 @@ private theorem Env.closedCycles_iff {Ω : Env} :
           exact ⟨P, vis, β_l, f_l, ts_l, inner, hr', hpre⟩
   · intro h
     constructor
-    · intro π vis ℓ α f ts hr
+    · intro π vis ℓ Α_c α f ts hr
       cases hr with
       | base hl hi =>
           obtain ⟨P, β, p, c, inner, hb, hpre⟩ := (h hl).1 hi
           exact ⟨⟨π.pos, P⟩, β, p, c, inner, .base hl hb, rfl, hpre⟩
-    · intro π ℓ β₀ β f p ts hr
+    · intro π ℓ Α_c β₀ β f p ts hr
       cases hr with
       | base hl hi =>
           obtain ⟨P, vis, β_l, f_l, ts_l, inner, hlo, hpre⟩ := (h hl).2 hi
@@ -280,6 +388,226 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     (fun hr => (consAnon_envRead_succ (v := v₀)).mpr hr)
     (fun hr => (consAnon_envRead_succ (v := v₀)).mpr hr)
     (fun hr => (consAnon_envRead_succ (v := v₀)).mpr hr)
+
+/-- **Descent coverage along a `deref γ` walk.** Start inside a visible shared
+    loan, with `γ` live, at a place whose descent index
+    `Ω.alphaAt` holds some lifetime `≥ γ`. Every step of a `deref γ` place
+    evaluation keeps that property: syntactic steps either keep the index,
+    insert a visible loan's lifetime, or filter it by a lifetime `≥ γ` (the side
+    condition of the step); a shared-borrow jump lands in its loan, which is
+    either visible (`≥ γ` by `sbToSl`) or hidden and then subsumed by the index
+    (well-formedness); a cyclic jump resets the index to the stored set, which
+    covers `γ` by the hypothesis `hjump` applied to the walk so far. -/
+theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {γ : Lifetime} (hlive : BC.LftLive Γ γ)
+    {π_s : Path} {ℓ_s : LoanId} {g' : Lifetime} {v_s : Value}
+    (hs : EnvRead Ω π_s (.shrLoan true ℓ_s (some g') v_s))
+    (hjump :
+      (∀ {π_a : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+          {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {Q : Projs} {w : Value},
+          EnvRead Ω π_a (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+          PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
+      (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+          {β_b : Option Lifetime} {τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+          {Q : Projs} {w : Value},
+          EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b) →
+          PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
+          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')))
+    {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k w π') (hk : k = .deref γ)
+    (hpre : ∃ Q, PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
+    (hcov : ∃ x ∈ Ω.alphaAt Γ π, BC.LftLe Γ (some γ) x) :
+    ∃ x ∈ Ω.alphaAt Γ π', BC.LftLe Γ (some γ) x := by
+  have hsl : EnvRead Ω (π_s ++ [PathElem.loan]) v_s :=
+    PlaceEval.read_endpoint (Γ := Γ) (P := []) (k := .immut)
+      (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl)) hs
+  have hnotDead : ∀ {x : Option Lifetime}, BC.LftLe Γ (some γ) x → ¬ BC.LftDead Γ x :=
+    fun hx hd => (hd.leDead hx).not_live hlive
+  have hfilter : ∀ {α₀ : Lifetime} {Α : BC.LftSet},
+      BC.LftLe Γ (some γ) (some α₀) → (∃ x ∈ Α, BC.LftLe Γ (some γ) x) →
+      ∃ x ∈ BC.LftSet.filterLe Γ (some α₀) Α, BC.LftLe Γ (some γ) x := by
+    intro α₀ Α hα₀ ⟨x, hx, hγx⟩
+    exact ⟨some γ, BC.LftSet.mem_filterLe.mpr ⟨hlive, hα₀, x, hx, hγx⟩,
+      BC.LftLe.refl rfl⟩
+  induction h with
+  | base hP hv =>
+      exact hcov
+  | ifThenElse hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.ifThenElse rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | derefBox hv hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.derefBox rfl rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | derefMutBorrow hv hP hallow _ ih =>
+      subst hk
+      rcases hallow with hm | hm | hm
+      · cases hm
+      · cases hm
+      · cases hm
+  | derefMutBorrowDerefCapa hv hP hk' hle' _ ih =>
+      subst hv hP hk
+      injection hk' with hγ
+      subst hγ
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.derefMutBorrowDerefCapa rfl rfl rfl hle' (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hfilter hle' hcov
+  | derefShrBorrow hv hread hallow _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.derefShrBorrow rfl hread hallow (.base rfl rfl))⟩ ?_
+      obtain ⟨π_l, vis', β', v_l', hl', hα₀β, -⟩ := hwf.sbToSl hr
+      have hγβ : BC.LftLe Γ (some γ) β' := by
+        rcases hallow with hm | ⟨γ', hγ', hle''⟩
+        · cases hm
+        · injection hγ' with hγ'
+          subst hγ'
+          exact BC.LftLe.trans hle'' hα₀β
+      obtain rfl := hwf.loanUnique hread hl' rfl rfl
+      cases vis' with
+      | true =>
+          cases EnvRead.det hl' hread
+          rw [Env.alphaAt_append hl']
+          exact ⟨_, Finset.mem_insert_self _ _, hγβ⟩
+      | false =>
+          cases EnvRead.det hl' hread
+          rw [Env.alphaAt_append hl']
+          have hwfl := Env.wellFormed_read_at hwf.bindingsWf hl'
+          rcases hwfl.1 rfl with ⟨-, hd⟩ | ⟨x, hx, hβx, -⟩
+          · exact (hnotDead hγβ hd).elim
+          · exact ⟨x, hx, BC.LftLe.trans hγβ hβx⟩
+  | enterDeadMutBorrow hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadMutBorrow rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterDeadShrBorrow hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterDeadShrBorrow rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterSharedLoan hv hne _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterSharedLoan rfl (fun hm => by cases hm) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      obtain ⟨x, hx, hγx⟩ := hcov
+      rename_i vis _ _ _ _ _
+      cases vis with
+      | true => exact ⟨x, Finset.mem_insert_of_mem hx, hγx⟩
+      | false => exact ⟨x, hx, hγx⟩
+  | enterVirtualMutLoan hv hallow _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterVirtualMutLoan rfl (Or.inr ⟨γ, rfl⟩) (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterFakeMutLoan hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterFakeMutLoan rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | cyclicMutLoan hv hborrow _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.cyclicMutLoan rfl hborrow (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hborrow]
+      obtain ⟨g'', hg'', hγg''⟩ := hjump.1 hr hQ
+      exact ⟨some g'', hg'', hγg''⟩
+  | enterVirtualBottom hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterVirtualBottom rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | enterActivatedResBorrow hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterActivatedResBorrow rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | cyclicResBorrow hv hP hk' hloan _ ih =>
+      subst hv hP hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.cyclicResBorrow rfl rfl hk' hloan (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hloan]
+      obtain ⟨g'', hg'', hγg''⟩ := hjump.2 hr hQ
+      exact ⟨some g'', hg'', hγg''⟩
+  | enterReservedLoan hv hk' _ ih =>
+      subst hv hk
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih rfl ⟨_, hQ.then
+        (.enterReservedLoan rfl hk' (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      rcases hk' with hm | hm | hm | ⟨γ', hγ', hle'⟩
+      · cases hm
+      · cases hm
+      · cases hm
+      · injection hγ' with hγ'
+        subst hγ'
+        exact hfilter hle' hcov
+  | enterActivatedResLoan hv _ ih =>
+      subst hv
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.enterActivatedResLoan rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      exact hcov
+  | fieldTuple hv hlookup hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.fieldTuple rfl hlookup rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      simpa only [Value.alphaAt, hlookup] using hcov
+  | fieldAdt hv hlookup hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.fieldAdt rfl hlookup rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      simpa only [Value.alphaAt, hlookup] using hcov
 
 end BorrowCheck.LLBCA
 

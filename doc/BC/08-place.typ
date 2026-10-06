@@ -7,7 +7,7 @@ $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
 We use $kmut$ for mutable accesses (write, move, or mutable borrow): it doesn't allow going below a shared loan or dereferencing a shared borrow.
 Immutable accesses come in two flavours: #kimmut allows going below shared loans and dereferencing shared borrows, while $knoshrderef$ forbids dereferencing shared borrows.
 $#kderef($alpha$)$ permits dereferencing only borrows whose lifetime outlives
-$alpha$.
+$alpha$, and entering only reserved loans whose lifetime outlives $alpha$.
 The place evaluation judgement $#jplaceg($Gamma$, $Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
 In `Place-Base`, $#efindpos($Omega$, $x$)$ is the position of (the first occurrence of) variable $x$ in $Omega$.
 It is defined in terms of an auxiliary _projection evaluation_ judgement $#jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
@@ -15,7 +15,7 @@ accessed type $tau'$ and path projections $Pi$.
 Shared loans are transparent whenever the capability is not #kmut: we can
 silently enter the loan (recording $#ploan$ in $Pi$).
 Live mutable loans block evaluation while dead mutable loans are transparent.
-It is always possible to enter reserved loans.
+Reserved loans can be entered when their lifetime is live.
 Reserved borrows must be activated before being accessible.
 We can only project fields of constructors (we can not access the fields of a folded ADT).
 

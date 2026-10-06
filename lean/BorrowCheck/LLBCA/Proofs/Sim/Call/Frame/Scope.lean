@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.BC.Proofs.StatementRank
 
 @[expose] public section
 
@@ -133,6 +134,14 @@ theorem scope_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
               rw [scope_cons_binding, scope_cons_binding]
               exact congrArg ((binderScope b).toList ++ ·) ih
 
+theorem scope_enlargeCyclicSets (h : EnlargeCyclicSets Γ Ω Ω') :
+    envScope Ω' = envScope Ω :=
+  EnlargeCyclicSets.lift (R := fun Ω Ω' => envScope Ω' = envScope Ω) (fun _ => rfl)
+    (fun h₁ h₂ => h₂.trans h₁)
+    (fun hd => by
+      obtain ⟨_, _, _, _, _, hw₁, hw₂⟩ := hd.writes
+      exact (scope_write hw₂).trans (scope_write hw₁)) h
+
 theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
@@ -154,13 +163,14 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw
   | cyclicResBorrowKeep hr hd hl hw | activatedResLoan hr ha hb hw
   | activatedResBorrow hr ha hb hw => exact scope_write hw
-  | resBorrowActivate hr hb hd hdis hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
+  | resBorrowActivate hr hb hd hdis hsr hos hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | resBorrowCyclic hr hb hd hvb hvbb hw hβ hvis hvl hvFuture hvll he => exact scope_write he
-  | cyclicResBorrow hr hb hdis hs hw₁ hw₂ =>
+  | cyclicResBorrow hr hb hdis hsr hos hs hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | cyclicResBorrowMutReturn hr hb hd hw hs hsrc ho hsf hβ hv he =>
       exact scope_write he
+  | enlargeCyclicSets he => exact scope_enlargeCyclicSets he
 
 theorem scope_reorgEnd (h : ReorgEnd D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
@@ -183,6 +193,10 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
       exact scope_substLifetimes _ _
   | endLifetimes hc he hg hr hn hcy hend =>
       exact (scope_endLifetimes hend).trans (scope_reorgEnd hr)
+  | freshSymbolic hf hp hq hw hg => exact scope_write hw
+  | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
+  | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
+  | enlargeCyclicSets he hg => exact scope_enlargeCyclicSets he
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
@@ -293,6 +307,7 @@ theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω :
   | move hop hp hm hc hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
+  | literalValue hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)
       simpa only [hstart, hend] using hs
@@ -319,10 +334,12 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
   | resBorrow he hp hf ha hb hab hpc hpf hlp hlf hw hv => exact scope_write hw
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
-  | shrBorrowBorrow he hp hr hl hg hpe hs hv ho => rfl
-  | shrBorrowLoan he hp hl hg hpe hs hv ho => rfl
-  | boolNeg he hop hv => exact scope_op hop
-  | u32Add he h₁ h₂ hv => exact (scope_op h₂).trans (scope_op h₁)
+  | shrBorrowBorrow he hc hp hr hl hg hpe hs hv hf hw ho =>
+      exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
+  | shrBorrowLoan he hc hp hl hg hpe hs hv hf hw ho =>
+      exact (scope_write hw).trans (scope_enlargeCyclicSets hc)
+  | boolNeg he hop ht hv => exact scope_op hop
+  | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
 
 private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω)) :
@@ -350,6 +367,23 @@ private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω))
           | succ n =>
               cases h
               exact ⟨.continue (n + 1), rfl⟩
+
+theorem scope_expand (s : SymbolId) (b : Bool) (Ω : Env) :
+    envScope (Ω.expand s b) = envScope Ω := by
+  cases Ω with
+  | mk es =>
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simpa [envScope, Env.expand, elementScope] using
+                congrArg (none :: ·) ih
+          | binding binder v =>
+              change envScope ⟨.binding binder (v.expand s b) ::
+                ((⟨es⟩ : Env).expand s b).elems⟩ = _
+              rw [scope_cons_binding, scope_cons_binding]
+              exact congrArg ((binderScope binder).toList ++ ·) ih
 
 mutual
 
@@ -386,9 +420,15 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rw [he, scope_pushAnon]
       exact scope_write hw
   | switchBranch hs hop hb heval =>
-      exact (scope_block heval hout).trans (scope_op hop)
+      exact scope_block heval hout
   | switchFallback hs hop hb heval =>
-      exact (scope_block heval hout).trans (scope_op hop)
+      exact scope_block heval hout
+  | switchSymbolic hs hdom htrue hfalse hbc hp heval =>
+      split at heval
+      case isTrue hc =>
+          exact (scope_block heval hout).trans (scope_expand _ _ _)
+      case isFalse hc =>
+          exact (scope_block heval hout).trans (scope_expand _ _ _)
   | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
@@ -400,7 +440,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans
@@ -415,21 +455,11 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf
-termination_by (n, sizeOf s)
+termination_by (n, BC.Statement.rank s)
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    first
-      | (apply Prod.Lex.left; omega)
-      | subst hs
-        refine Prod.Lex.right _ ?_
-        first
-          | (have hmem := List.sizeOf_lt_of_mem (List.mem_of_getElem? hb)
-             simp only [BC.Statement.switch.sizeOf_spec, BC.Statement.«match».sizeOf_spec,
-               Prod.mk.sizeOf_spec] at hmem ⊢
-             omega)
-          | (simp only [BC.Statement.switch.sizeOf_spec, Option.some.sizeOf_spec]
-             omega)
+    statement_rank_decreasing
 
 theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)
     (hout : o = .state r Γ' Ω') : envScope Ω' = envScope Ω := by
@@ -443,14 +473,11 @@ theorem scope_block (h : EvalBlock D Δ Γ Ω n b o)
         ((scope_stmt hs rfl).trans (scope_reorg hr))
   | seqExit hb hr hs hunit =>
       exact (scope_stmt hs hout).trans (scope_reorg hr)
-termination_by (n, sizeOf b)
+termination_by (n, BC.Statement.blockRank b)
 decreasing_by
   all_goals
     remove_invImage_assumptions
-    subst hb
-    refine Prod.Lex.right _ ?_
-    simp only [List.cons.sizeOf_spec]
-    omega
+    statement_rank_decreasing
 
 end
 

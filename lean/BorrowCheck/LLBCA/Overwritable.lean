@@ -8,15 +8,15 @@ namespace BorrowCheck.LLBCA
 
 @[typst "llbcNoSharedBorrow" [true, true] false]
 def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
-  ∀ π P α₀ τ₀ α τ, ¬ EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ)
+  ∀ π α₀ τ₀ α τ, ¬ EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)
 
 /-- Structural overwritability follows retained values but stops at concrete
     borrow and box boundaries. It does not inspect lifetimes or stored type views. -/
 @[rules "LLBCα overwritable-value rules", "Overwritable",
   typst "poverwritable" [true, true] false]
 inductive Overwritable : Env → Value → Prop where
-  | lit : ∀ {Ω : Env} {v : Value} {lv : Literal},
-      v = .lit lv → Overwritable Ω v
+  | lit : ∀ {Ω : Env} {v : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
+      v = .lit q lv → Overwritable Ω v
   | var : ∀ {Ω : Env} {v v₀ : Value} {a : String},
       v = .var a v₀ → Overwritable Ω v₀ → Overwritable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
@@ -30,12 +30,12 @@ inductive Overwritable : Env → Value → Prop where
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p v₀ → Overwritable Ω v
-  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ → Overwritable Ω v
-  | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId}
+      v = .shrBorrow ℓ α₀ τ₀ α τ → Overwritable Ω v
+  | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
       {α : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ α τ_p τ_c v₀ → Overwritable Ω v
+      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v₀ → Overwritable Ω v
   | resBorrow : ∀ {Ω : Env} {v : Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value},
@@ -44,10 +44,10 @@ inductive Overwritable : Env → Value → Prop where
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Overwritable Ω v_b → Overwritable Ω v
-  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId}
+  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value}
       {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs → Overwritable Ω v
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs → Overwritable Ω v
   | activatedResLoan : ∀ {Ω : Env} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
@@ -77,6 +77,10 @@ inductive Overwritable : Env → Value → Prop where
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       Ω.NoSharedBorrowFor ℓ → Overwritable Ω v₀ → Overwritable Ω v
+  | ifThenElse : ∀ {Ω : Env} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
+      source = .ifThenElse s b v τ →
+      Overwritable Ω v →
+      Overwritable Ω source
 
 attribute [docRule "Literal"] Overwritable.lit
 attribute [docRule "Var"] Overwritable.var
@@ -99,6 +103,7 @@ attribute [docRule "Bottom-Some"] Overwritable.botSome
 attribute [docRule "VirtualMutableLoan"] Overwritable.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Overwritable.fakeMutLoan
 attribute [docRule "SharedLoan"] Overwritable.shrLoan
+attribute [docRule "IfThenElse"] Overwritable.ifThenElse
 
 end BorrowCheck.LLBCA
 

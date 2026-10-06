@@ -10,7 +10,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.VarianceTransport
+public import BorrowCheck.BC.Proofs.Variance
 
 @[expose] public section
 

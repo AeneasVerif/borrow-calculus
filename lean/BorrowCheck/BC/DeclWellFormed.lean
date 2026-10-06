@@ -33,6 +33,8 @@ def Value.typeVars : Value → Finset String
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅
   | .bot τ => τ.typeVars
+  | .symbolic _ _ => ∅
+  | .ifThenElse _ τ₀ τ₁ => τ₀.typeVars ∪ τ₁.typeVars
 
 /-- Type variables in constructor type arguments and nested operands. -/
 def Operand.typeVars : Operand → Finset String
@@ -55,19 +57,17 @@ def Statement.typeVars : Statement → Finset String
   | .call _ _ _ τs ops =>
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .switch op branches fallback =>
-      op.typeVars ∪ Statement.typeVarsLitBranches branches ∪
+  | .switch _ branches fallback =>
+      Statement.typeVarsLitBranches branches ∪
         Statement.typeVarsFallback fallback
   | .match _ branches => Statement.typeVarsCtorBranches branches
   | .loop b => Block.typeVars b
 
-def Statement.typeVarsLitBranches : List (Literal.Val × List Statement) → Finset String
-  | [] => ∅
-  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsLitBranches branches
+def Statement.typeVarsLitBranches : PartialMap Literal.Val (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
 
-def Statement.typeVarsCtorBranches : List (Nat × List Statement) → Finset String
-  | [] => ∅
-  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsCtorBranches branches
+def Statement.typeVarsCtorBranches : PartialMap Nat (List Statement) → Finset String
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.typeVars (get k.1 k.2)
 
 def Statement.typeVarsFallback : Option (List Statement) → Finset String
   | none => ∅
@@ -76,6 +76,31 @@ def Statement.typeVarsFallback : Option (List Statement) → Finset String
 def Block.typeVars : List Statement → Finset String
   | [] => ∅
   | s :: b => Statement.typeVars s ∪ Block.typeVars b
+end
+
+mutual
+/-- Symbols in source syntax, ignoring constructor operand layout arguments. -/
+def Statement.symbols : Statement → Finset SymbolId
+  | .assign .. | .abort | .free _ | .return | .break _ | .continue _ | .nop => ∅
+  | .call _ _ _ τs _ => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .switch _ branches fallback =>
+      Statement.symbolsLitBranches branches ∪ Statement.symbolsFallback fallback
+  | .match _ branches => Statement.symbolsCtorBranches branches
+  | .loop b => Block.symbols b
+
+def Statement.symbolsLitBranches : PartialMap Literal.Val (List Statement) → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
+
+def Statement.symbolsCtorBranches : PartialMap Nat (List Statement) → Finset SymbolId
+  | ⟨dom, get⟩ => dom.attach.sup fun k => Block.symbols (get k.1 k.2)
+
+def Statement.symbolsFallback : Option (List Statement) → Finset SymbolId
+  | none => ∅
+  | some b => Block.symbols b
+
+def Block.symbols : List Statement → Finset SymbolId
+  | [] => ∅
+  | s :: b => Statement.symbols s ∪ Block.symbols b
 end
 
 /-- No empty lifetime occurs anywhere in a type. -/
@@ -100,6 +125,8 @@ def Value.noEmptyLifetime : Value → Prop
       (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
         (∀ υ ∈ υs, υ.noEmptyLifetime)
   | .bot τ => τ.noEmptyLifetime
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.noEmptyLifetime ∧ τ₁.noEmptyLifetime
 
 /-- The set of lifetimes bound by a type declaration. -/
 def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
@@ -127,7 +154,8 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
-  T_d.forget.length = T_d.typeVars.length
+  T_d.forget.length = T_d.typeVars.length ∧
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
 
@@ -411,7 +439,9 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
   -- so the output type must be one a value can be moved at
   f_d.output.isMoveable D f_d.tyVarCtx ∧
-  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset
+  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset ∧
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
+  Block.symbols f_d.body = ∅
 
 /-- Both endpoints of every constraint of a well-formed function are bound. -/
 @[grind →]

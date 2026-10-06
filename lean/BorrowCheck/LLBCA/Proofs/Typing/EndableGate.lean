@@ -25,10 +25,10 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
       simp only [Value.Endable] at he
       obtain ⟨ht, hf⟩ := ((he.2 trivial).2 hd).mutBorrow_selfBot_current hD hmb
       exact ⟨by simpa only [HasType, BC.LftCtx.kill_eq_of_dead hd] using ht,
-        Forgettable.of_toBC hD hw.2.2.2.1 rfl hf⟩
+        Forgettable.of_toBC_inside hD hw.2.2.2.1 rfl hf⟩
 
 theorem HasType.reservedEndableGate {α : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : c.WellFormed D Δ Γ ∅ true)
+    {Αw : BC.LftSet} (hw : c.WellFormed D Δ Γ Αw true)
     (ht : HasType D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α p c.toBC) (.bot (.mutBorrow α p c.toBC)) :=
   ht.mutBorrow_selfBot (hf.toBC hw)

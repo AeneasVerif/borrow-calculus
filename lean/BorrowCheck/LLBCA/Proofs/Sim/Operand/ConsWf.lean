@@ -35,6 +35,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List
           subst hp
           subst he
           exact Or.inl ⟨rfl, rfl⟩
+      | ifThenElse hv => cases hv
       | var hv hP hinner => cases hv
       | @fieldAdt _ _ vi _ _ _ _ _ vs' i _ Pi hv hlookup hpr hrd =>
           injection hv
@@ -130,6 +131,9 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   induction h generalizing σt with
   | base hP hv =>
       exact ⟨σt, hcorr, .base hP hv⟩
+  | ifThenElse hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .ifThenElse)
+      exact ⟨σt', hcorr', .ifThenElse hv hpe⟩
   | derefBox hv hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σt', hcorr', .derefBox hv hP hpe⟩
@@ -139,11 +143,11 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σt', hcorr', .derefMutBorrowDerefCapa hv hP hk hle hpe⟩
-  | derefShrBorrow hv hread hPk hk _ ih =>
+  | derefShrBorrow hv hread hk _ ih =>
       obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_cons hread
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
       exact ⟨σt', hcorr',
-        .derefShrBorrow hv hread_l hPk hk hpe⟩
+        .derefShrBorrow hv hread_l hk hpe⟩
   | enterDeadMutBorrow hv hk _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterDeadMutBorrow hv hk hpe⟩
@@ -292,7 +296,19 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
-      allLive := ?_ }
+      allLive := ?_
+      symbolicAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.symbolicAgreement hr₀ hr₁
+      symbolicConditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.symbolicConditionalAgreement hr₀ hr₁
+      conditionalAgreement := fun hr hr' => by
+        obtain ⟨π₀, hc₀, hr₀⟩ := envRead_cons_to_stack' hr (by simp)
+        obtain ⟨π₁, hc₁, hr₁⟩ := envRead_cons_to_stack' hr' (by simp)
+        exact hwf.conditionalAgreement hr₀ hr₁ }
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
@@ -315,13 +331,13 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       hwf.mbToMl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
     exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
-  · intro π_l vis ℓ α τ_f τs hread
+  · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
     obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
     exact ⟨π_b', β, τ_p, τ_c, v_c, hEb', htype⟩
-  · intro π_b ℓ β τ_p τ_c v_c hread
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread_s
@@ -345,15 +361,13 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     have heq := hwf.borrowUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
-  · intro π_b ℓ P α₀ τ₀ α τ hread
+  · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
-    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hpe, hsub⟩ :=
+    obtain ⟨π_l, vis, β, v_l, hEl, hle, hsub⟩ :=
       hwf.sbToSl hread_s
-    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
-    obtain ⟨π'', hcorr', hpe'⟩ :=
-      hpe.stack_to_cons (hcorr_l.append .loan)
-    exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hpe', hsub⟩
+    obtain ⟨π_l', -, hEl'⟩ := envRead_stack_to_cons hEl
+    exact ⟨π_l', vis, β, v_l, hEl', hle, hsub⟩
   · intro q hq
     simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

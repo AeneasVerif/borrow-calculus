@@ -22,7 +22,11 @@ public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.Frozen
+public import BorrowCheck.BC.Proofs.Symbols
+public import BorrowCheck.BC.Proofs.StatementRank
+public import BorrowCheck.BC.Proofs.PartialMap
 
 @[expose] public section
 

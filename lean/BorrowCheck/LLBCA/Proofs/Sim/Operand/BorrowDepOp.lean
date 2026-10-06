@@ -36,15 +36,15 @@ open BorrowCheck.BC (LftCtx)
 private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
     v.toBorrowCurrent = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p, v = .mutBorrow ℓ α₀ α τ_p v_c) ∨
-      (∃ β τ_p τ_c, v = .cyclicMutBorrow ℓ β τ_p τ_c v_c) ∨
+      (∃ Α_c β τ_p τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
-      (∃ vis β₀ β f ts, v = .cyclicResLoan vis ℓ β₀ β f ts v_c) := by
+      (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 /-! ### Values that can never be the source of a dependency edge -/
@@ -56,8 +56,8 @@ def Value.NoMutOrCyclicBorrow (v : Value) : Prop :=
   ∀ {Q : PathElems} {w w_c : Value} {ℓ : LoanId},
     Read v Q w → w.toBorrowCurrent ≠ some (ℓ, w_c)
 
-theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
-    (Value.lit lv).NoMutOrCyclicBorrow := by
+theorem Value.NoMutOrCyclicBorrow.lit {q : Option (SymbolId × Bool)} {lv : Literal} :
+    (Value.lit q lv).NoMutOrCyclicBorrow := by
   intro Q w w_c ℓ hread
   cases hread with
   | base hQ hw =>
@@ -65,15 +65,15 @@ theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
   | _ => simp only [reduceCtorEq] at *
 
-/-- `Copy` builds only literals, type-variable wrappers, shared borrows and
-    tuples, so its result contains no mutable borrow and — since there is no
-    `Copy` rule producing one — no cyclic mutable borrow either. -/
+/-- `Copy` builds only literals, type-variable wrappers, shared borrows,
+    tuples and conditional wrappers over copied payloads. Erasing fresh-result
+    metadata or wrappers cannot introduce a mutable or cyclic borrow. -/
 theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
     (hcopy : Copy D Δ Γ v out) : out.NoMutOrCyclicBorrow := by
   induction hcopy with
   | activatedResLoanSkip hv hi ih
   | activatedResBorrowSkip hv hi ih => exact ih
-  | lit hv hout =>
+  | lit hv hout | literalValue hv hout =>
       subst hv
       subst hout
       intro Q w w_c ℓ hread
@@ -125,6 +125,25 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | deadMutBorrowSkip hv _ ih => exact ih
   | deadShrBorrowSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
+  | symbolicElim hv hout hi ih =>
+      subst hout
+      exact Value.NoMutOrCyclicBorrow.lit
+  | ifThenElseSkip hv hi ih => exact ih
+  | ifThenElse hv hout hc hcompat hvalid ih =>
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | ifThenElse he hQ hi =>
+          cases he
+          exact ih hi
+      | var he | derefBox he | derefMutBorrow he | deadMutBorrow he
+      | deadShrBorrow he | cyclicMutBorrow he | virtualMutLoan he
+      | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
+      | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
+          cases he
 
 /-! ### Structural transports of the invariant -/
 
@@ -316,6 +335,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | shrLoan hv _ _ => simp at hv
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv
+  | ifThenElse hv => cases hv
 
 private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
     {Pi : PathElems} {τ_v : BC.Value}
@@ -357,8 +377,8 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @borrow π P v_b v_p w houter hborrow hinner htarget hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p, rfl⟩ | ⟨β, p, c, rfl⟩ |
-            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, rfl⟩
+            ⟨α₀, α, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π
@@ -383,8 +403,8 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @loan π P v_b v_p w houter hborrow hinner hloan hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p, rfl⟩ | ⟨β, p, c, rfl⟩ |
-            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, rfl⟩
+            ⟨α₀, α, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π

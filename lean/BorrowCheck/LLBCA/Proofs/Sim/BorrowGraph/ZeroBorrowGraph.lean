@@ -14,11 +14,12 @@ mutual
 
 /-- A proof-local bound on the zero-distance dependency edges inside a value. -/
 def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+  | .ifThenElse _ _ v _ => v.BorrowBound R
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
   | .mutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
-  | .cyclicMutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
+  | .cyclicMutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
@@ -50,7 +51,7 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
   | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv
       exact ih h.2
-  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih =>
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv
       exact ih h
   | base hP hw => subst hw; exact h
@@ -78,25 +79,26 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
     (hid : v.toBorrowCurrent = some (ℓ, v_c)) :
     v_c.ZeroBound R ℓ := by
   cases v with
+  | ifThenElse => cases hid
   | resLoan | cyclicResLoan =>
       cases hid
       exact h.1
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id α τ_p τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p τ_c current =>
       cases hid
       exact h.1
-  | lit l
+  | lit q l
   | var name v
   | tuple vs
   | box v
   | deadMutBorrow α τ_p τ_c v
   | mutLoan vis id α₀ α τ_f τs
-  | cyclicMutLoan vis id α τ_f τs
+  | cyclicMutLoan vis id Α_c α τ_f τs
   | virtualMutLoan α₀ α v τ_f τs
   | fakeMutLoan α v
   | shrLoan vis id α v
-  | shrBorrow id P α₀ τ₀ α τ
+  | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
   | bot v τ => cases hid
@@ -137,11 +139,14 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
         w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (t := v)
+  case ifThenElse =>
+    intro s b v τ ih h
+    exact ih (fun hr => h (.ifThenElse rfl rfl hr))
   case resLoan =>
     intro res ℓ a₀ α p c vis b₀ β f ts ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.resLoan rfl rfl hr))⟩
   case cyclicResLoan =>
-    intro vis ℓ b₀ β f ts c ih h
+    intro vis ℓ Α_c b₀ β f ts c ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.cyclicResLoan rfl rfl hr))⟩
   case activatedResLoan =>
     intro α p c β f v ih h
@@ -165,7 +170,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.derefMutBorrow rfl rfl hr))⟩
   case cyclicMutBorrow =>
-    intro ℓ α τ_p τ_c v ih h
+    intro ℓ Α_c α τ_p τ_c v ih h
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.cyclicMutBorrow rfl rfl hr))⟩
   case virtualMutLoan =>
@@ -272,7 +277,8 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
     (∀ ℓ, v.ZeroBound R ℓ → out.ZeroBound R ℓ) ∧
       (v.BorrowBound R → out.BorrowBound R) := by
   induction hw with
-  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | ifThenElse hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       exact ih (hr.after_child rfl) hzero hnew
   | resLoan hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
@@ -379,6 +385,13 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
+  case literalValue | symbolicElim | symbolicSubtype =>
+    intros; subst_vars; trivial
+  case ifThenElse =>
+    intros; subst_vars
+    rename_i ih hb
+    exact ih hb
+  case ifThenElse => intros; trivial
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h

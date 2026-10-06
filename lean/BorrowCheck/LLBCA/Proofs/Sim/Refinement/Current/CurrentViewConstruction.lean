@@ -30,16 +30,16 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
 theorem CurrentViewSpine.write_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
     (hD : D.WellFormed)
-    (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hspine : CurrentViewSpine Γ source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hc : BC.Compat D τ' τ)
-    (hnew : (Value.shrBorrow ℓ P α₀ τ₀ α τ').WellFormed D Δ Γ ∅)
-    (hw : Write source Pi (.shrBorrow ℓ P α₀ τ₀ α τ') target)
+    (hnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅)
+    (hw : Write source Pi (.shrBorrow ℓ α₀ τ₀ α τ') target)
     (hsrc : source.WellFormed D Δ Γ Α) :
     target.WellFormed D Δ Γ Α := by
-  generalize heq : Value.shrBorrow ℓ P α₀ τ₀ α τ' = new at hw
+  generalize heq : Value.shrBorrow ℓ α₀ τ₀ α τ' = new at hw
   induction hw generalizing Α with
   | base hPi hout =>
       subst_vars
@@ -102,53 +102,54 @@ theorem CurrentViewSpine.write_wellFormed
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | activatedResBorrow hv hPi hout hw ih | cyclicResLoan hv hPi hout hw ih
   | deadShrBorrow hv hPi hout hw ih | cyclicMutBorrow hv hPi hout hw ih
-  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih =>
+  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih
+  | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 
-theorem Read.shrBorrow_eq {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} {Pi : PathElems} {v : Value}
-    (h : Read (.shrBorrow ℓ P α₀ τ₀ α τ) Pi v) :
-    Pi = [] ∧ v = .shrBorrow ℓ P α₀ τ₀ α τ := by
+    (h : Read (.shrBorrow ℓ α₀ τ₀ α τ) Pi v) :
+    Pi = [] ∧ v = .shrBorrow ℓ α₀ τ₀ α τ := by
   cases Pi with
   | nil => exact ⟨rfl, h.det (.base rfl rfl)⟩
   | cons e Pi =>
       obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
       cases e with
-      | var | deref | loan | cycle | bot | field => cases hc
+      | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
 
 /-- Once preparation has made the existing initial view support the desired
     current view, the actual current write is a checked refinement. The new
     binding's guards are constructed from source linkage and the strict spine. -/
 theorem EnvWrite.currentRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hborrow : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hinitial : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ α τ') Ω') :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwtype := (hcurrent.wellFormed_iff hwf.declsWf).mpr hwold.2.2.2
   have hc := hcurrent.toCompat hwf.declsWf hwtype
-  have hwnew : (Value.shrBorrow ℓ P α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
+  have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype⟩
   have halold := hwf.allLive_of_envRead hborrow
-  have halnew : (Value.shrBorrow ℓ P α₀ τ₀ α τ').AllValidLifetimes Γ :=
+  have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
     ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
-  have hmbnew : (Value.shrBorrow ℓ P α₀ τ₀ α τ').MutBorrowLinked D Δ Γ Ω := by
+  have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ Γ Ω := by
     intro Q k β₀ β τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
-  have hsbnew : (Value.shrBorrow ℓ P α₀ τ₀ α τ').SharedBorrowLinked D Δ Γ Ω := by
-    intro Q k P' β₀ σ₀ β σ hr
+  have hsbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').SharedBorrowLinked D Δ Γ Ω := by
+    intro Q k β₀ σ₀ β σ hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
     exact hwf.sbToSl hborrow
@@ -182,21 +183,21 @@ theorem EnvWrite.currentRefine
     bound and lifetime validity; all output invariant obligations are proved. -/
 theorem EnvWrite.current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hborrow : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ α τ') Ω') :
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive

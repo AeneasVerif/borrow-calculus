@@ -29,9 +29,32 @@ noncomputable def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
 /-- A set of (optional) lifetimes.
 
     Used as the index `Α` of the subtyping judgement, where it records the
-    lifetimes of the *target*-side shared loans enclosing the current position
-    that were traversed without dereferencing a borrow. -/
+    lifetimes of the *target*-side shared loans enclosing the current position.
+    Dereferencing a shared borrow, and the promised types of borrows and
+    reserved borrows, reset it; the current value of a mutable borrow or of a
+    reserved loan, and the reserved type of a reserved borrow (at its borrow
+    lifetime), filter it (`LftSet.filterLe`). -/
 abbrev LftSet := Finset (Option Lifetime)
+
+open Classical in
+/-- `filter_{Γ,α}(Α)`: the live lifetimes shorter than both `α` and a
+    (non-empty) lifetime of `Α`, lifted to optional lifetimes; empty when `α` is
+    empty. The current value of a mutable borrow or reserved loan of lifetime
+    `α`, and the reserved type of a reserved borrow of borrow lifetime `α`, are
+    subtyped under this set. -/
+@[typst "plftfilter" [true, true, true] false]
+noncomputable def LftSet.filterLe (Γ : LftCtx) (α : Option Lifetime) (Α : LftSet) : LftSet :=
+  match α with
+  | none => ∅
+  | some α =>
+      (Γ.live.filter (fun γ => LftLe Γ (some γ) (some α) ∧
+        ∃ β, some β ∈ Α ∧ LftLe Γ (some γ) (some β))).image some
+
+open Classical in
+/-- The members of `Α` that are valid (empty or live) in `Γ`. -/
+@[typst "plftvalidset" [true, true] false]
+noncomputable def LftSet.validIn (Γ : LftCtx) (Α : LftSet) : LftSet :=
+  Α.filter (LftLiveOpt Γ)
 
 /-- `lifetime_comp(Γ, variance, α?, β?)`: compare two optional lifetimes according
     to the variance declared for the corresponding binder of an ADT.
@@ -93,6 +116,11 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ τ₀ τ₁ →
       SharedSubtype D Δ Γ τ₁ τ₂ →
       SharedSubtype D Δ Γ τ₀ τ₂
+  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) →
+      v₁ = lit.toType →
+      SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableBorrow (promise: compatibility; current: shared subtyping) -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
@@ -296,6 +324,24 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
+  | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .lit τ_lit →
+      SharedSubtype D Δ Γ v₀ v₁
+  | symbolicSubtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .symbolic s τ'_lit →
+      SharedSubtype D Δ Γ (.lit τ_lit) (.lit τ'_lit) →
+      SharedSubtype D Δ Γ v₀ v₁
+  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+      {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ →
+      v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SharedSubtype D Δ Γ τ₀ τ'₀ →
+      SharedSubtype D Δ Γ τ₁ τ'₁ →
+      SharedSubtype D Δ Γ v₀ v₁
 
 /-- `shared_subtype(𝒟, Δ, Γ, variance, τ, τ')`: shared subtyping indexed by a
     variance. Invariance is shared *equivalence*. -/
@@ -334,6 +380,11 @@ inductive Subtype :
       Subtype D Δ Γ Α v₀ v₁ →
       Subtype D Δ Γ Α v₁ v₂ →
       Subtype D Δ Γ Α v₀ v₂
+  | literalValue : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) →
+      v₁ = lit.toType →
+      Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
@@ -341,7 +392,7 @@ inductive Subtype :
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →            -- β ≤ α
       Subtype D Δ Γ ∅ τ'_p τ_p →     -- τ'_p ≤ τ_p
-      Subtype D Δ Γ ∅ τ_c τ'_c → -- τ_c ≤ τ'_c
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c → -- τ_c ≤ τ'_c
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow (uses shared subtyping for the inner type) -/
   | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -373,7 +424,7 @@ inductive Subtype :
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      Subtype D Δ Γ ∅ τ_p τ'_p →
+      Subtype D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       Subtype D Δ Γ ∅ τ'_f τ_f →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedBorrow-Activate -/
@@ -398,7 +449,7 @@ inductive Subtype :
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Subtype D Δ Γ ∅ τ'_p τ_p →
-      Subtype D Δ Γ ∅ τ_c τ'_c →
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       Subtype D Δ Γ Α τ_f τ'_f →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedLoan-Activate -/
@@ -562,6 +613,24 @@ inductive Subtype :
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Subtype D Δ Γ Α τf[k] υs[k]) →
       Subtype D Δ Γ Α v₀ v₁
+  | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .lit τ_lit →
+      Subtype D Δ Γ Α v₀ v₁
+  | symbolicSubtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ : Value} {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit →
+      v₁ = .symbolic s τ'_lit →
+      Subtype D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      Subtype D Δ Γ Α v₀ v₁
+  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ →
+      v₁ = .ifThenElse s τ'₀ τ'₁ →
+      Subtype D Δ Γ Α τ₀ τ'₀ →
+      Subtype D Δ Γ Α τ₁ τ'₁ →
+      Subtype D Δ Γ Α v₀ v₁
 
 /-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
     Invariance is type *equivalence*. -/
@@ -703,6 +772,16 @@ inductive Forgettable :
       {v τ : Value},
       v = .bot τ →
       Forgettable D Δ Γ Α inside v
+  | symbolic : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {inside : Bool} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      Forgettable D Δ Γ Α inside v
+  | ifThenElse : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+      {inside : Bool} {v τ₀ τ₁ : Value} {s : SymbolId},
+      v = .ifThenElse s τ₀ τ₁ →
+      Forgettable D Δ Γ Α inside τ₀ →
+      Forgettable D Δ Γ Α inside τ₁ →
+      Forgettable D Δ Γ Α inside v
 
 end
 
@@ -735,6 +814,8 @@ def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
       (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs
   | .cons _ _ _ υs => Values.AllValidLifetimes Γ υs
   | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.AllValidLifetimes Γ ∧ τ₁.AllValidLifetimes Γ
 
 def Values.AllValidLifetimes (Γ : LftCtx) : List Value → Prop
   | [] => True
@@ -755,6 +836,7 @@ attribute [typst "borelse" [true, true] false] Bool.or
 attribute [typst "bandalso" [true, true] false] Bool.and
 attribute [docRule "Refl"] SharedSubtype.refl
 attribute [docRule "Trans"] SharedSubtype.transRule
+attribute [docRule "Literal-Value"] SharedSubtype.literalValue
 attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
 attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow
 attribute [docRule "MutableLoan"] SharedSubtype.mutLoan
@@ -778,11 +860,15 @@ attribute [docRule "Adt"] SharedSubtype.adt
 attribute [docRule "Cons"] SharedSubtype.cons
 attribute [docRule "Cons-Adt"] SharedSubtype.consAdt
 attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
+attribute [docRule "Symbolic-Elim"] SharedSubtype.symbolicElim
+attribute [docRule "SymbolicSubtype"] SharedSubtype.symbolicSubtype
+attribute [docRule "IfThenElse"] SharedSubtype.ifThenElse
 attribute [docRule "Covariant"] SharedSubtypeV.covariant
 attribute [docRule "Contravariant"] SharedSubtypeV.contravariant
 attribute [docRule "Invariant"] SharedSubtypeV.invariant
 attribute [docRule "Refl"] Subtype.refl
 attribute [docRule "Trans"] Subtype.transRule
+attribute [docRule "Literal-Value"] Subtype.literalValue
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "SharedBorrow"] Subtype.shrBorrow
 attribute [docRule "MutableLoan"] Subtype.mutLoan
@@ -808,6 +894,9 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Cons"] Subtype.cons
 attribute [docRule "Cons-Adt"] Subtype.consAdt
 attribute [docRule "Adt-Struct"] Subtype.adtStruct
+attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
+attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
+attribute [docRule "IfThenElse"] Subtype.ifThenElse
 attribute [docRule "Covariant"] SubtypeV.covariant
 attribute [docRule "Contravariant"] SubtypeV.contravariant
 attribute [docRule "Invariant"] SubtypeV.invariant
@@ -825,6 +914,8 @@ attribute [docRule "Adt"] Forgettable.adt
 attribute [docRule "Cons"] Forgettable.cons
 attribute [docRule "Struct"] Forgettable.struct
 attribute [docRule "Bot"] Forgettable.bot
+attribute [docRule "Symbolic"] Forgettable.symbolic
+attribute [docRule "IfThenElse"] Forgettable.ifThenElse
 
 end BorrowCheck.BC
 

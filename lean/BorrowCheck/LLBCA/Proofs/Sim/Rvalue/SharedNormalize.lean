@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 
 @[expose] public section
 
@@ -8,7 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 
 `Place.normalize_sharedBorrow`: a place whose value shared-subtypes a shared
 borrow can be re-evaluated to an actual shared borrow, by entering through the
-loans, bottoms and dead borrows the value may be wrapped in. The
+loans, bottoms, dead borrows, and actual conditional payloads the value may be
+wrapped in. The
 `Place.enter_output_*` lemmas are those entering steps. -/
 
 namespace BorrowCheck.LLBCA
@@ -21,6 +23,7 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
     PlaceEval Γ Ω π v P k out π'' := by
   induction h with
+  | ifThenElse hv hi ih => exact .ifThenElse hv (ih hnext)
   | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
@@ -34,8 +37,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
       exact PlaceEval.derefMutBorrow hv hP hallow (ih hnext)
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       exact PlaceEval.derefMutBorrowDerefCapa hv hP hk hle (ih hnext)
-  | derefShrBorrow hv hread hPk hallow _ ih =>
-      exact PlaceEval.derefShrBorrow hv hread hPk hallow (ih hnext)
+  | derefShrBorrow hv hread hallow _ ih =>
+      exact PlaceEval.derefShrBorrow hv hread hallow (ih hnext)
   | enterDeadMutBorrow hv hallow _ ih =>
       exact PlaceEval.enterDeadMutBorrow hv hallow (ih hnext)
   | enterDeadShrBorrow hv hallow _ ih =>
@@ -69,6 +72,15 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
+
+theorem Place.enter_output_ifThenElse {Ω : Env} {p : BC.Place} {π : Path}
+    {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
+    (h : Place Γ Ω p .immut (.ifThenElse s b v τ) π) :
+    Place Γ Ω p .immut v (π ++ [PathElem.ifThenElse]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact .base hfind hlook
+        (hpe.then_empty (.ifThenElse rfl (.base rfl rfl)))
 
 theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {τ : BC.Value}
@@ -152,8 +164,8 @@ theorem Place.enter_output_cyclicMutLoan {Ω : Env} {p : BC.Place}
     {π π_b : Path} {v_c : Value} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p τ_bc : BC.Value}
     {τ_seq : List BC.Value}
-    (h : Place Γ Ω p .immut (.cyclicMutLoan vis ℓ α τ_f τ_seq) π)
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c)) :
+    (h : Place Γ Ω p .immut (.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq) π)
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_bc v_c)) :
     Place Γ Ω p .immut v_c (π_b ++ [PathElem.cycle]) := by
   cases h with
   | base hfind hlook hpe =>
@@ -170,7 +182,6 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
       exact hpe.envRead_output
         (EnvRead.base (π := ⟨i, []⟩) hlook (Read.base rfl rfl))
 
-
 /-- The measure is `|Ω.loanSet| - |V|`, as in the auxiliary induction behind
     `placeEval_shared_subtype` (see `Proofs/Sim/Rvalue/SharedAccess.lean`);
     this judgement has no BC access to shrink, so it is the *only* component.
@@ -185,16 +196,14 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
     SharedSubtypeVT D Δ Γ v (.shrBorrow β τ) →
     Value.AllValidLifetimes Γ v → BC.LftLive Γ β →
     Env.ZeroReach Ω V v →
-    ∃ ℓ P α₀ τ₀ α τ_b π_b ρ_b π_l π_a vis γ v_l v_a,
-      Place Γ Ω p .immut (.shrBorrow ℓ P α₀ τ₀ α τ_b) π_b ∧
+    ∃ ℓ α₀ τ₀ α τ_b π_b ρ_b π_l vis γ v_l,
+      Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ_b) π_b ∧
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
-      EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
+      EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-        v_l P (.deref β) v_a π_a ∧
-      SharedSubtypeVT D Δ Γ v_a τ := by
+      SharedSubtypeVT D Δ Γ v_l τ := by
   intro m
   induction m using Nat.strong_induction_on with
   | h m decrV =>
@@ -230,23 +239,21 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hpl.enter_output_activatedResBorrow hal.2.2.1 hβlive
         (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
-  | @shrBorrow _ _ _ ℓ P α₀ τ₀ α targetα τ_b τ'
+  | @shrBorrow _ _ _ ℓ α₀ τ₀ α targetα τ_b τ'
       hv hτ hge hinner =>
       subst hv
       injection (htarget.trans hτ)
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
-      obtain ⟨π_l, π_a, vis, γ, v_l, v_a, hEl,
-          hα₀γ, hpe, hrel_a⟩ := hwf.sbToSl hread_b
-      obtain ⟨ρ_a, hread_a⟩ := hpe.envRead_output
+      obtain ⟨π_l, vis, γ, v_l, hEl, hα₀γ, hrel_a⟩ := hwf.sbToSl hread_b
+      obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
-      obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead hread_a
       have hrel_a' :=
         SharedSubtypeVT.trans hwf.declsWf hwf_a
           hrel_a hinner
-      exact ⟨ℓ, P, α₀, τ₀, α, τ_b, π, ρ_b, π_l, π_a,
-        vis, γ, v_l, v_a, hpl, hinner, hge, hread_b, hEl,
-        BC.LftLe.trans hge hα₀γ, hpe.deref_mono hge, hrel_a'⟩
+      exact ⟨ℓ, α₀, τ₀, α, τ_b, π, ρ_b, π_l,
+        vis, γ, v_l, hpl, hinner, hge, hread_b, hEl,
+        BC.LftLe.trans hge hα₀γ, hrel_a'⟩
   | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualBottom hal hβlive
@@ -304,7 +311,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       injection (htarget.trans hτ)
       subst_vars
       exact absurd hβlive hd.not_live
-  | @cyclicMutLoan _ _ _ vis ℓ α β_v τ_f τ_view τ_seq hv hmem hshared =>
+  | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Five of the six `BC.SharedSubtype` shapes that can present a cyclic
          mutable loan as `shrBorrow (some β) τ` are impossible; the sixth,
          `SharedSubtype-MutableLoan-Dead-Left`, forces the
@@ -328,19 +335,19 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
            `Env.BorrowDepAcyclic` pay for it: `ℓ` cannot already be in `V`, so
            `|Ω.loanSet| - |V|` strictly decreases. -/
         have hloanId :
-            (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
           rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
         obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
         obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
           hwf.cmlToCmb hread_l
         have hreadC := hborrow.append
-          (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c)
+          (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
             rfl rfl (Read.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hcmlWf.2.1 hmem hty
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1 hcmlWf.2.2.1 hmem hty
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -355,6 +362,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           (Env.ZeroReach.jump hzr hborrow rfl hloanId)
       · exact absurd (htarget.trans hσ) (by simp)
       · exact absurd (htarget.trans hσ) (by simp)
+  | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
+  | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
+      cases htarget.trans ht
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]
@@ -365,16 +375,14 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.shrBorrow β τ))
     (hal : Value.AllValidLifetimes Γ v) (hβlive : BC.LftLive Γ β) :
-    ∃ ℓ P α₀ τ₀ α τ_b π_b ρ_b π_l π_a vis γ v_l v_a,
-      Place Γ Ω p .immut (.shrBorrow ℓ P α₀ τ₀ α τ_b) π_b ∧
+    ∃ ℓ α₀ τ₀ α τ_b π_b ρ_b π_l vis γ v_l,
+      Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ_b) π_b ∧
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
-      EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
+      EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-        v_l P (.deref β) v_a π_a ∧
-      SharedSubtypeVT D Δ Γ v_a τ :=
+      SharedSubtypeVT D Δ Γ v_l τ :=
   Place.normalize_sharedBorrow_aux Ω.loanSet.card (V := ∅) hwf hacyc
     (Finset.empty_subset _) (by simp) hpl hrel hal hβlive Env.ZeroReach.empty
 

@@ -36,14 +36,17 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
 
 mutual
 /-- Every inspected lifetime in an LLBCα value is concrete and frozen.
     Bottom and unfolded constructor layout annotations are ignored: lifetime
-    ending may replace these annotations by compatible types. -/
+    ending may replace these annotations by compatible types. The lifetimes of
+    hidden shared loans are ignored as well, since BC does not see them. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ => True
+  | .lit _ _ => True
   | .var _ v => v.Frozen Γ
   | .tuple vs => Values.Frozen Γ vs
   | .mutLoan _ _ α₀ α τ_f τs =>
@@ -60,7 +63,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
-  | .cyclicMutLoan _ _ _ _ _ =>
+  | .cyclicMutLoan _ _ _ _ _ _ =>
       /- A cyclic mutable loan is never frozen. This mirrors the *derived* fact
          that a cyclic mutable borrow is never frozen in a well-formed value (its
          retained lifetime is dead, and `LftFrozenOpt Γ none = False`), and it is
@@ -69,7 +72,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
          `old.Frozen → new.Frozen` is otherwise not dischargeable, because
          `Value.Frozen` is not preserved by `Subtype`. -/
       False
-  | .cyclicMutBorrow _ β τ_p τ_c v =>
+  | .cyclicMutBorrow _ _ β τ_p τ_c v =>
       BC.LftFrozenOpt Γ β ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -78,9 +81,10 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .fakeMutLoan α v =>
       BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
-  | .shrLoan _ _ α v =>
-      BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
+  | .shrLoan vis _ α v =>
+      /- Hidden shared loans are invisible to BC: their lifetime is exempt. -/
+      (vis = false ∨ BC.LftFrozenOpt Γ α) ∧ v.Frozen Γ
+  | .shrBorrow _ α₀ τ₀ α τ =>
       α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .deadShrBorrow α τ none =>
@@ -94,7 +98,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .activatedResBorrow α τ_p β τ_f v_b =>
       BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_b.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
-  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+  | .cyclicResBorrow _ _ β₀ β τ_f τ_p τs =>
       β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧
       BCValueAllFrozenDeep Γ τ_f ∧ BCValueAllFrozenDeep Γ τ_p ∧
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
@@ -107,7 +111,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_l.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
       BCValueAllFrozenDeep Γ τ_f
-  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+  | .cyclicResLoan _ _ _ β₀ β τ_f τs v_c =>
       β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .box v => v.Frozen Γ
@@ -118,6 +122,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
+  | .ifThenElse _ _ v τ => v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ
 
 def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
   | [] => True

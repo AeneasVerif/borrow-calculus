@@ -8,7 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 namespace BorrowCheck.LLBCA.Call
 
 /-- Widen and move the actual selected output, retaining its caller tail and
-original payload provenance in the full held endpoint. -/
+original payload provenance in the full held endpoint. The intermediate
+environment `Ω_w`, holding the widened output just before its move, is exposed
+with its invariant so the return check on the callee frame can be discharged. -/
 theorem widen_move_named_root_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
@@ -26,7 +28,9 @@ theorem widen_move_named_root_framed
       Env.SimInvariant D Δ Γ [out] Ω_r ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') ∧ Ω_r.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.SimInvariant D Δ Γ [] Ω_w ∧ Ω_w.lookup i = some out ∧
+      Ω_r = Ω_w.update i (.bot none τ') := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
     widen_named_root_resolved hinv hlookup hsub hvalid
@@ -60,6 +64,6 @@ theorem widen_move_named_root_framed
     (empty_payloads_var_frozen (by simp [varPayloads]))
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
     hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage, hout,
-    consAnon_var_frozen hvout hvbase⟩
+    consAnon_var_frozen hvout hvbase, hinv_w, hl, (Env.update_override).symm⟩
 
 end BorrowCheck.LLBCA.Call

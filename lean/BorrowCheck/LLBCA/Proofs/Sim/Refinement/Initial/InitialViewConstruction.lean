@@ -10,11 +10,11 @@ namespace BorrowCheck.LLBCA
 
 theorem EnvWrite.initialViews_at
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
-    (hread : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hread : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
+    (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     Env.InitialViews D Δ Γ Ω Ω' := by
   cases hw with
   | @base root out hlook hw hΩ =>
@@ -32,17 +32,22 @@ theorem EnvWrite.initialViews_at
 theorem Write.initial_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
     (hD : D.WellFormed)
-    (hread : Read source Pi (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
-    (hw : Write source Pi (.shrBorrow ℓ P α₀ τ'₀ α τ) target)
+    (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
     target.WellFormed D Δ Γ Α allowDead := by
-  generalize heq : Value.shrBorrow ℓ P α₀ τ'₀ α τ = new at hw
+  generalize heq : Value.shrBorrow ℓ α₀ τ'₀ α τ = new at hw
   induction hw generalizing Α allowDead with
+  | ifThenElse hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2⟩
   | base hPi hout =>
       subst_vars
       have heq := hread.det (.base rfl rfl)
@@ -173,15 +178,15 @@ theorem Write.initial_wellFormed
     obligations. -/
 theorem EnvWrite.initialRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hborrow : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
     (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
-    (hlink : (Value.shrBorrow ℓ P α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
+    (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -189,10 +194,10 @@ theorem EnvWrite.initialRefine
   have hwtype := (hsub.wellFormed_iff hwf.declsWf).mpr hold.2.2.1
   have hcurrent := BC.SharedSubtype.trans hwf.declsWf hwtype hsub hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
-      (hal : (Value.shrBorrow ℓ P α₀ τ₀ α τ).AllValidLifetimes Γ') :
-      (Value.shrBorrow ℓ P α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
+      (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
+      (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
     ⟨hal.1, hlive Γ' hal.2.1, hal.2.2⟩
-  have hmbnew : (Value.shrBorrow ℓ P α₀ τ'₀ α τ).MutBorrowLinked D Δ Γ Ω := by
+  have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ Γ Ω := by
     intro Q k β₀ β τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
@@ -204,7 +209,7 @@ theorem EnvWrite.initialRefine
       subst old
       have hmem := List.mem_of_getElem? hget
       have hroot : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
-      have hr : Read root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ) := by
+      have hr : Read root π.projs (.shrBorrow ℓ α₀ τ₀ α τ) := by
         cases hborrow with
         | base hlook' hr =>
             have heq := Option.some.inj (hlook'.symm.trans hlook)
@@ -229,7 +234,8 @@ theorem EnvWrite.initialRefine
           rw [Env.outFrames_bindings]
           rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
         have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-        exact hf.write hw (hnewlive _ (hf.read hr))
+        exact hf.write hw.eraseHidden.eraseCyclicSets
+          (hnewlive _ (hf.read hr.eraseHidden.eraseCyclicSets))
 
 end BorrowCheck.LLBCA
 

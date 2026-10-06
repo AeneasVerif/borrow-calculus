@@ -1,0 +1,450 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSyntax
+public import Mathlib.Data.Fintype.Sum
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceResult
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+/-- Reconcile two checking namespaces on a finite result without moving the
+    caller namespace. Neither injection is assumed surjective. -/
+theorem checking_maps_permutation
+    {ρ ρ' : SymbolId → SymbolId} {F : Finset SymbolId}
+    (hρ : Function.Injective ρ) (hρ' : Function.Injective ρ')
+    (ha : ∀ s, ρ s ∉ F) (ha' : ∀ s, ρ' s ∉ F)
+    (S : Finset SymbolId) :
+    ∃ η : Equiv.Perm SymbolId,
+      (∀ s ∈ S, η (ρ s) = ρ' s) ∧ ∀ s ∈ F, η s = s := by
+  classical
+  let A := Sum {s // s ∈ S} {s // s ∈ F}
+  let f : A → SymbolId := Sum.elim (fun s => ρ s) (fun s => s)
+  let g : A → SymbolId := Sum.elim (fun s => ρ' s) (fun s => s)
+  have hf : Function.Injective f := by
+    intro x y he
+    cases x with
+    | inl x =>
+        cases y with
+        | inl y => exact congrArg Sum.inl (Subtype.ext (hρ he))
+        | inr y =>
+            change ρ x = y at he
+            exact (ha x (he.symm ▸ y.property)).elim
+    | inr x =>
+        cases y with
+        | inl y =>
+            change (x : SymbolId) = ρ y at he
+            exact (ha y (he ▸ x.property)).elim
+        | inr y => exact congrArg Sum.inr (Subtype.ext he)
+  have hg : Function.Injective g := by
+    intro x y he
+    cases x with
+    | inl x =>
+        cases y with
+        | inl y => exact congrArg Sum.inl (Subtype.ext (hρ' he))
+        | inr y =>
+            change ρ' x = y at he
+            exact (ha' x (he.symm ▸ y.property)).elim
+    | inr x =>
+        cases y with
+        | inl y =>
+            change (x : SymbolId) = ρ' y at he
+            exact (ha' y (he ▸ x.property)).elim
+        | inr y => exact congrArg Sum.inr (Subtype.ext he)
+  obtain ⟨η, hη⟩ := Equiv.Perm.exists_extending_pair f g hf hg
+  exact ⟨η, fun s hs => hη (.inl ⟨s, hs⟩), fun s hs => hη (.inr ⟨s, hs⟩)⟩
+
+theorem instantiate_source_value_checking_map
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    (ν ν' ρ ρ' η : SymbolId → SymbolId)
+    (himages : ∀ a ∈ Δ.names,
+      ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
+    (v : BC.Value) (hw : v.WellFormed D Δ)
+    (hm : ∀ s ∈ v.symbols, η (ρ s) = ρ' s) :
+    (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
+      instantiateValueWithSymbols ν' σ (v.substSymbols ρ') := by
+  revert hw hm
+  apply BC.Value.rec
+    (motive_1 := fun v => v.WellFormed D Δ →
+      (∀ s ∈ v.symbols, η (ρ s) = ρ' s) →
+      (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
+        instantiateValueWithSymbols ν' σ (v.substSymbols ρ'))
+    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormed D Δ) →
+      (∀ v ∈ vs, ∀ s ∈ v.symbols, η (ρ s) = ρ' s) →
+      (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
+        (BC.Value.substSymbols η)) =
+        (vs.map (BC.Value.substSymbols ρ')).map (instantiateValueWithSymbols ν' σ))
+    (t := v)
+  case lit =>
+    intro l hw hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols]
+  case var =>
+    intro a hw hm
+    simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
+      himages a (BC.Value.WellFormed.var_iff.mp hw)
+  case tuple =>
+    intro vs ih hw hm
+    simp only [BC.Value.symbols] at hm
+    have hvs := ih (BC.Value.WellFormed.tuple_iff.mp hw) (fun v hv s hs =>
+      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩)))
+    simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
+      congrArg BC.Value.tuple hvs
+  case mutBorrow =>
+    intro α p c ihp ihc hw hm
+    obtain ⟨hc, hp, hcw⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hw
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)),
+      ihc hcw (fun s hs => hm s (Finset.mem_union_right _ hs))]
+  case shrBorrow =>
+    intro α v ih hw hm
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ih (BC.Value.WellFormed.shrBorrow_iff.mp hw) hm]
+  case mutLoan =>
+    intro α v ih hw hm
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ih (BC.Value.WellFormed.mutLoan_iff.mp hw) hm]
+  case shrLoan =>
+    intro α v ih hw hm
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ih (BC.Value.WellFormed.shrLoan_iff.mp hw) hm]
+  case resBorrow =>
+    intro α p β f ihp ihf hw hm
+    obtain ⟨hc, hp, hf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)),
+      ihf hf (fun s hs => hm s (Finset.mem_union_right _ hs))]
+  case resLoan =>
+    intro α p c β f ihp ihc ihf hw hm
+    obtain ⟨hc, hf, hp, hcw, hfw⟩ := BC.Value.WellFormed.resLoan_iff.mp hw
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ihp hp (fun s hs => hm s (Finset.mem_union_left _ (Finset.mem_union_left _ hs))),
+      ihc hcw (fun s hs => hm s (Finset.mem_union_left _ (Finset.mem_union_right _ hs))),
+      ihf hfw (fun s hs => hm s (Finset.mem_union_right _ hs))]
+  case box =>
+    intro v ih hw hm
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ih (BC.Value.WellFormed.box_iff.mp hw) hm]
+  case adt =>
+    intro T αs vs ih hw hm
+    simp only [BC.Value.symbols] at hm
+    have hvs := ih (BC.Value.WellFormed.adt_iff.mp hw).2 (fun v hv s hs =>
+      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩)))
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
+  case cons =>
+    intro T n ts vs iht ihv hw hm
+    simp only [BC.Value.symbols] at hm
+    have hvs := ihv (BC.Value.WellFormed.cons_iff.mp hw).2.2 (fun v hv s hs =>
+      hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩)))
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
+  case bot =>
+    intro v ih hw hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols]
+  case symbolic =>
+    intro s l hw hm
+    have he := hm s (by simp [BC.Value.symbols])
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, he]
+  case ifThenElse =>
+    intro s a b iha ihb hw hm
+    obtain ⟨hc, ha, hb⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+    have he := hm s (by simp [BC.Value.symbols])
+    have hma : ∀ t ∈ a.symbols, η (ρ t) = ρ' t := by
+      intro t ht
+      apply hm t
+      simp only [BC.Value.symbols, Finset.mem_union]
+      exact Or.inl (Or.inr ht)
+    have hmb : ∀ t ∈ b.symbols, η (ρ t) = ρ' t := by
+      intro t ht
+      apply hm t
+      simp only [BC.Value.symbols, Finset.mem_union]
+      exact Or.inr ht
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, he,
+      iha ha hma, ihb hb hmb]
+  case nil =>
+    intro hw hm
+    rfl
+  case cons =>
+    intro v vs ih ihs hw hm
+    simp only [List.map_cons, ih (hw v List.mem_cons_self) (hm v List.mem_cons_self),
+      ihs (fun v' hv' => hw v' (List.mem_cons_of_mem v hv'))
+        (fun v' hv' => hm v' (List.mem_cons_of_mem v hv'))]
+
+theorem instantiate_source_env_checking_map
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    (ν ν' ρ ρ' η : SymbolId → SymbolId)
+    (himages : ∀ a ∈ Δ.names,
+      ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
+    (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
+    (hm : ∀ s ∈ Ω.symbols, η (ρ s) = ρ' s) :
+    (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).substSymbols η =
+      instantiateEnvWithSymbols ν' σ (Ω.substSymbols ρ') := by
+  simp only [instantiateEnvWithSymbols, BC.Env.substSymbols, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  apply congrArg (Prod.mk p.1)
+  apply instantiate_source_value_checking_map σ ν ν' ρ ρ' η himages p.2 (hw p hp)
+  intro s hs
+  exact hm s ((mem_foldl_union (fun p : String × BC.Value => p.2.symbols)
+    Ω.bindings ∅ s).mpr (Or.inr ⟨p, hp, hs⟩))
+
+theorem instantiate_value_conjugate_wellFormed
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
+    (himages : ∀ a ∈ Δ.names,
+      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
+    (v : BC.Value) (hw : v.WellFormed D Δ) :
+    ((v.substSymbols η.symm).subst σ).substSymbols η =
+      instantiateValueWithSymbols ν σ v := by
+  have hidentity (v : BC.Value) :
+      instantiateValueWithSymbols id σ v = v.subst σ := by
+    have hr : (Equiv.refl SymbolId).symm = Equiv.refl SymbolId := rfl
+    simpa only [hr, Equiv.coe_refl, BC.Value.substSymbols_id] using
+      (instantiateValueWithSymbols_conjugate id σ (Equiv.refl SymbolId)
+        (fun _ => rfl) v).symm
+  have he := instantiate_source_value_checking_map σ id ν η.symm id η
+    (fun a ha => by simpa only [BC.Value.substSymbols_id] using himages a ha) v hw
+    (fun s hs => η.apply_symm_apply s)
+  simpa only [hidentity, BC.Value.substSymbols_id] using he
+
+theorem source_env_layout_instantiate
+    {D : BC.DeclCtx} {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env)
+    {ν : SymbolId → SymbolId} (hν : Function.Injective ν) (hD : D.WellFormed)
+    {Ω Ω' : BC.Env} (h : BC.Env.LayoutEquivalent D Ω Ω')
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx) :
+    BC.Env.LayoutEquivalent D (instantiateEnvWithSymbols ν σ Ω)
+      (instantiateEnvWithSymbols ν σ Ω') := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hν (sourceCallerSymbols f_d σ saved)
+  have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν := by
+    apply BC.Value.substSymbols_congr
+    intro s hs
+    apply hη
+    apply Finset.mem_union_right
+    exact (mem_foldl_union (fun a => (σ.applyTy a).symbols)
+      f_d.typeVars ∅ s).mpr (Or.inr ⟨a, ha, hs⟩)
+  unfold BC.Env.LayoutEquivalent instantiateEnvWithSymbols at *
+  generalize Ω.bindings = ps, Ω'.bindings = qs at *
+  induction h with
+  | nil => exact .nil
+  | cons hp hs ih =>
+      have hpw := hw _ (List.mem_cons_self ..)
+      have hqw := hw' _ (List.mem_cons_self ..)
+      have hv := ((hp.2.substSymbols η.symm).subst hD σ
+        (hpw.substSymbols η.symm) (hqw.substSymbols η.symm)).substSymbols η
+      rw [instantiate_value_conjugate_wellFormed σ ν η himages _ hpw,
+        instantiate_value_conjugate_wellFormed σ ν η himages _ hqw] at hv
+      exact .cons ⟨hp.1, hv⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hw' p (List.mem_cons_of_mem _ hp)))
+
+/-- Fix an independently selected recursive checking map at the result
+    boundary, without changing runtime data or its invariant. -/
+theorem SourceResult.recheck
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
+    {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
+    {Out : Set BC.Outcome} {out : Outcome}
+    (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
+    (hρ' : PreparedCheckingMap (imported.image ν₀) S' ρ')
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E Out out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' E Out out := by
+  obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
+  unfold SourceResult
+  simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
+  have hresult : Outcome.NamespaceResult ν₀ imported
+      {o | SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ'
+        (imported.image ν₀) ∅ Out o} out := by
+    cases out with
+    | outOfFuel => trivial
+    | abort =>
+        obtain ⟨o_s, hm, hr, hw⟩ := hn
+        cases o_s with
+        | abort =>
+            refine ⟨.abort, hm, trivial, ?_⟩
+            intro r Ξ Ω he
+            cases he
+        | state r Ξ Ω => cases hr
+    | state r Ξ E' =>
+        obtain ⟨μ, hμ, ha, o_s, hm, hr, hw⟩ := hn
+        cases o_s with
+        | abort => cases hr
+        | state r_s Ξ_s Ω_s =>
+            obtain ⟨hr, hΞ, hΩ⟩ := hr
+            subst r_s
+            subst Ξ
+            obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
+            obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
+              hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbols
+            have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+                ((σ.applyTy a).substSymbols ν₀).substSymbols η =
+                  (σ.applyTy a).substSymbols ν₀ := by
+              calc
+                _ = ((σ.applyTy a).substSymbols ν₀).substSymbols id := by
+                  apply BC.Value.substSymbols_congr
+                  intro s hs
+                  rw [BC.Value.symbols_substSymbols] at hs
+                  obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+                  apply hfixed
+                  apply Finset.mem_image.mpr
+                  refine ⟨t, himport (Finset.mem_union_right _ ?_), rfl⟩
+                  exact (mem_foldl_union (fun a => (σ.applyTy a).symbols)
+                    f_d.typeVars ∅ t).mpr (Or.inr ⟨a, ha, ht⟩)
+                _ = _ := BC.Value.substSymbols_id _
+            have hΩ' := env_layout_substSymbols hΩ η
+            rw [instantiate_source_env_checking_map σ ν₀ ν₀ ρ ρ' η
+              himages Ω_s hws hmap] at hΩ'
+            have hp' : PreparedSourceNamespace (imported.image ν₀) ∅
+                (Ω_s.substSymbols ρ') := by
+              simp only [PreparedSourceNamespace, Finset.union_empty,
+                BC.Env.symbols_substSymbols]
+              apply Finset.disjoint_left.mpr
+              intro s hs hf
+              obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+              exact hρ'.2.2 t hf
+            refine ⟨η ∘ μ, η.injective.comp hμ, ?_, .state r Ξ_s Ω_s,
+              hm, ⟨rfl, rfl, ?_⟩, ?_⟩
+            · intro s hs
+              change η (μ s) = ν₀ s
+              rw [ha s hs]
+              exact hfixed _ (Finset.mem_image.mpr ⟨s, hs, rfl⟩)
+            · simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp] using hΩ'
+            · intro r' Ξ' Ω' he
+              cases he
+              exact ⟨hsig, hws, hp'⟩
+  refine ⟨ρ', hρ', ?_, hresult, hf⟩
+  cases out with
+    | outOfFuel => trivial
+    | abort => exact hresult
+    | state r Ξ E' =>
+        obtain ⟨μ, hm, ha, ho⟩ := hresult
+        exact ⟨hi.1, μ, hm, ho⟩
+
+theorem SourceResult.of_checkingFamily
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
+    {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
+    {Out C : Set BC.Outcome} {out : Outcome}
+    (hD : D.WellFormed) (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
+    (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
+      (fun Ω => Ω.substSymbols ρ₀) Out o)
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E C out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ E Out out := by
+  obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
+  have hcomp : PreparedCheckingMap (imported.image ν₀) ∅ (ρ ∘ ρ₀) := by
+    refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
+    intro s hs
+    exact (Finset.notMem_empty s hs).elim
+  have hfamily : ∀ o, SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+      (imported.image ν₀) ∅ C o →
+      SourceOutcomeWithSymbols D f_d Γ σ ν₀ (ρ ∘ ρ₀)
+        (imported.image ν₀) ∅ Out o := by
+    intro o ho
+    obtain ⟨q, hq, hactual, hqgood⟩ := ho
+    obtain ⟨p, hp, hsource, hpgood, hqw⟩ := hC q hq
+    cases p with
+    | abort =>
+        cases q with
+        | state => cases hsource
+        | abort =>
+            cases o with
+            | state => cases hactual
+            | abort =>
+                refine ⟨.abort, hp, trivial, ?_⟩
+                intro r Ξ Ω he
+                cases he
+    | state r Ξ Ω =>
+        cases q with
+        | abort => cases hsource
+        | state rq Ξq Ωq =>
+            obtain ⟨hr, hΞ, hΩ⟩ := hsource
+            subst rq
+            subst Ξq
+            obtain ⟨hsig, hw⟩ := hpgood r Ξ Ω rfl
+            have hwq := hqw r Ξ Ωq rfl
+            have hrel := source_env_layout_instantiate (σ := σ) saved hν₀ hD
+              (env_layout_substSymbols hΩ ρ)
+              (env_wellFormed_substSymbols ρ hwq)
+              (env_wellFormed_substSymbols ρ (env_wellFormed_substSymbols ρ₀ hw))
+            rw [BC.Env.substSymbols_comp] at hrel
+            cases o with
+            | abort => cases hactual
+            | state ra Ξa Ωa =>
+                obtain ⟨hra, hΞa, hΩa⟩ := hactual
+                refine ⟨.state r Ξ Ω, hp, ⟨hra, hΞa, hΩa.trans hrel⟩, ?_⟩
+                intro r' Ξ' Ω' he
+                cases he
+                refine ⟨hsig, hw, ?_⟩
+                simp only [PreparedSourceNamespace, Finset.union_empty,
+                  BC.Env.symbols_substSymbols]
+                apply Finset.disjoint_left.mpr
+                intro s hs hforbidden
+                obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+                exact hcomp.2.2 t hforbidden
+  unfold SourceResult
+  simp only [Finset.image_empty, Finset.union_empty] at hi hn ⊢
+  refine ⟨ρ ∘ ρ₀, hcomp, outcome_sim_mono hi hfamily, ?_, hf⟩
+  cases out with
+  | outOfFuel => trivial
+  | abort => exact hfamily _ hn
+  | state r Ξ E' =>
+      obtain ⟨μ, hm, ha, ho⟩ := hn
+      exact ⟨μ, hm, ha, hfamily _ ho⟩
+
+theorem SourceResult.sequence_exit
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {E : Env}
+    {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
+    {Out : Set BC.Outcome} {cont : BC.Outcome → Set BC.Outcome} {out : Outcome}
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E Out out)
+    (hn : ¬ out.isUnit)
+    (hc : ∀ o ∈ Out, (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o = {o}) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E
+      {q | ∃ p ∈ Out, q ∈ cont p} out := by
+  obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
+  have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
+      (ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+        (imported.image ν₀) (K.image ν₀) Out o) :
+      SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
+        (imported.image ν₀) (K.image ν₀) {q | ∃ p ∈ Out, q ∈ cont p} o := by
+    obtain ⟨p, hp, hr, hw⟩ := ho
+    have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by
+      intro Ξ Ω he
+      subst p
+      cases o with
+      | abort => cases hr
+      | state r Ξa Ωa =>
+          obtain ⟨hr, hΞ, hΩ⟩ := hr
+          subst r
+          exact hno Ξa Ωa rfl
+    refine ⟨p, ⟨p, hp, ?_⟩, hr, hw⟩
+    rw [hc p hp hnp]
+    exact Set.mem_singleton _
+  refine ⟨ρ, hρ, ?_, ?_, hf⟩
+  · cases out with
+    | outOfFuel => trivial
+    | abort => exact hmap .abort (by intros; intro he; cases he) hi
+    | state r Ξ E' =>
+        obtain ⟨hinv, μ, hm, ho⟩ := hi
+        refine ⟨hinv, μ, hm, hmap _ ?_ ho⟩
+        intro Ξ' Ω' he
+        cases he
+        exact hn ⟨Ξ, E', rfl⟩
+  · cases out with
+    | outOfFuel => trivial
+    | abort => exact hmap .abort (by intros; intro he; cases he) hns
+    | state r Ξ E' =>
+        obtain ⟨μ, hm, ha, ho⟩ := hns
+        refine ⟨μ, hm, ha, hmap _ ?_ ho⟩
+        intro Ξ' Ω' he
+        cases he
+        exact hn ⟨Ξ, E', rfl⟩
+
+end BorrowCheck.LLBCA.Call

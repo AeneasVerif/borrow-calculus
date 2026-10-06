@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicPreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicSharedObservation
 
 @[expose] public section
 
@@ -77,12 +78,10 @@ theorem MatchPreparation.snapshot
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
-    ∃ bases : LoanId → BC.Value,
-      MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) := by
+    ∃ bases : SnapTable,
+      MatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
+      Ω.SnapshotTable D Δ Γ bases ∧
+      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, htable, hstep, hinv', himages, hbc⟩ :=
     hinv.hiddenCyclicSnapshot hlook
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -94,7 +93,8 @@ theorem MatchPreparation.snapshot
     (hΩ.bindingsWf _ (List.mem_of_getElem? hget))
     (hΩ.snapshot_bounds htable hlook)
   exact ⟨bases, .cyclic ⟨.step hstep (.refl rfl), Env.CyclicRepr.update hget hr,
-    himages, Env.curFrame_bindings_length_update _ _ _⟩, htable, hinv'⟩
+    himages, Env.curFrame_bindings_length_update _ _ _,
+    Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅)⟩, htable, hinv'⟩
 
 theorem MatchPreparation.frameLength
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -110,20 +110,19 @@ theorem MatchPreparation.frameLength
 theorem MatchPreparation.snapshot_all
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    ∃ bases : LoanId → BC.Value,
+    ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-        {τ_p τ_c : BC.Value} {c : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
+      Ω.SnapshotTable D Δ Γ bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, htable, hr, hi, hv, himages, hframe, hbc⟩ :=
     hinv.cyclicSnapshot_refines
-  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe⟩, htable, hi⟩
+  exact ⟨bases, .cyclic ⟨hr, hv, himages, hframe, Ω.cyclicSnapshotPrefix_spineVis bases _⟩,
+    htable, hi⟩
 
 theorem MatchPreparation.of_snapshotTables
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {tables : List (LoanId → BC.Value)}
-    (ht : Ω.SnapshotTables tables)
+    {Ω : Env} {tables : List SnapTable}
+    (ht : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshots tables) := by
   induction ht with
@@ -135,7 +134,8 @@ theorem MatchPreparation.of_snapshotTables
       obtain ⟨hr, hi⟩ := hinv.cyclicSnapshotPrefix_refines hs source.bindings.length
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hprep : MatchPreparation D Δ Γ source (source.cyclicSnapshot bases) :=
-        .cyclic ⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _⟩
+        .cyclic ⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _,
+          source.cyclicSnapshotPrefix_spineVis bases _⟩
       exact .trans hprep (ih hi)
 
 /-- Old shared observations survive arbitrary finite mixed preparation, even
@@ -187,10 +187,9 @@ theorem PlaceEval.prepare_shared_constructor
       EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
-    hr.cyclicSnapshots tables, hobs, hi, hbc⟩
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem MatchPreparation.toBC_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -232,16 +231,16 @@ theorem MatchPreparation.place_adt
     current type are literally unchanged. -/
 theorem MatchPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ)) :
-    ∃ η, EnvRead Ω' π (.shrBorrow ℓ P α₀ η α τ) ∧
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ)) :
+    ∃ η, EnvRead Ω' π (.shrBorrow ℓ α₀ η α τ) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ η α τ)) ∧
+        CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ η α τ)) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ₀ := by
   induction h generalizing τ₀ with
   | initial h => exact h.shared_spine hr hs
@@ -263,13 +262,13 @@ theorem MatchPreparation.shared_spine
     original BC image, not merely compatible types or constructor indices. -/
 theorem MatchPreparation.write_current_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
-    {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π new out) :
     ∃ out', EnvWrite Ω' π new out' ∧ out'.toBC = out.toBC := by
   induction h generalizing τ₀ out with
@@ -281,7 +280,7 @@ theorem MatchPreparation.write_current_image
       exact ⟨out', hw', houtputs.toBC_eq hframe⟩
   | cyclic h =>
       obtain ⟨out', hw', houtputs⟩ :=
-        h.views.write_current_image h.images hs hw
+        h.views.write_current_image h.images hs hw h.spineVis
       have hframe : out'.curFrame.bindings.length = out.curFrame.bindings.length :=
         (hw'.curFrame_bindings_length.trans h.frameLength).trans
           hw.curFrame_bindings_length.symm
@@ -298,25 +297,25 @@ theorem MatchPreparation.write_current_image
     exact ORIGINAL chosen BC environment are conclusions. -/
 theorem MatchPreparation.finish_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
-    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
-    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
       BC.SharedSubtype D Δ.toBC Γ η τ' →
-      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by

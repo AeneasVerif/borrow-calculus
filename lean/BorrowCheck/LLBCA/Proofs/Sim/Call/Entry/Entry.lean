@@ -98,7 +98,23 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [← htarget]
     exact List.mem_map.mpr ⟨p, hp, rfl⟩
   obtain ⟨hfwd, hback⟩ := entry_reads hsource htarget hlocalLoans houtLoans
-  have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback
+  have hlocalBottom : ∀ w ∈ locals, ∃ τ, w = .bot none τ := by
+    intro w hw
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hw)
+    exact ⟨p.2.subst σ, rfl⟩
+  have horigin : ∀ {π v}, (∀ τ, v ≠ .bot none τ) → EnvRead target π v →
+      ∃ π₀, EnvRead source π₀ v :=
+    entry_nonbottom_read_origin hsource htarget hlocalBottom ⟨_, rfl⟩
+  have hsymbol : ∀ {π s vis lit}, EnvRead target π (.lit (some (s, vis)) lit) →
+      ∃ π₀, EnvRead source π₀ (.lit (some (s, vis)) lit) := by
+    intro π s vis lit hr
+    exact horigin (fun τ he => by cases he) hr
+  have hconditional : ∀ {π s b v τ}, EnvRead target π (.ifThenElse s b v τ) →
+      ∃ π₀ v₀ τ₀, EnvRead source π₀ (.ifThenElse s b v₀ τ₀) := by
+    intro π s b v τ hr
+    obtain ⟨π₀, hr₀⟩ := horigin (fun τ he => by cases he) hr
+    exact ⟨π₀, v, τ, hr₀⟩
+  have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback hsymbol hconditional
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
@@ -119,7 +135,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro p hp
     exact Value.AllValidLifetimes.monoLive (Γ := Γ.freeze) (Γ' := Γ.freeze.frozenOnly)
       (fun _ ha => Finset.mem_union_left _ ha)
-      (htLive p (Env.mem_bindings_of_mem_outFrames hp))
+      (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
   · rw [Env.consAnonList_nil]
     exact hclosed
 

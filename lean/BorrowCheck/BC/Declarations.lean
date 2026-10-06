@@ -313,6 +313,9 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
         (υs.map (Value.substDecl T_d αs τs))
         (ws.map (Value.substDecl T_d αs τs))
   | .bot τ => .bot (τ.substDecl T_d αs τs)
+  | .symbolic s τ => .symbolic s τ
+  | .ifThenElse s τ₀ τ₁ =>
+      .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
 
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
     under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as

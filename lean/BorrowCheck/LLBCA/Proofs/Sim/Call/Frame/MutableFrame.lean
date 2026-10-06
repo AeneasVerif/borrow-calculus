@@ -16,6 +16,9 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     π'.pos = π.pos := by
   generalize hk : Capa.mut = k at h
   induction h with
+  | ifThenElse hs h ih =>
+      subst_vars
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) rfl
   | base hp hv => rfl
   | derefBox hs hp h ih =>
       subst_vars
@@ -26,7 +29,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       subst_vars
       cases hk
-  | derefShrBorrow hs hloan hp hcap h ih =>
+  | derefShrBorrow hs hloan hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he, hl⟩
       · cases he
@@ -61,13 +64,13 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | enterFakeMutLoan hs h ih =>
       subst_vars
       exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) rfl
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β τ_p τ_bc τ_f τs P k hs hb h ih =>
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τs P k hs hb h ih =>
       subst v
       obtain ⟨π₀, β₀, τ_p₀, τ_c₀, v₀, hb₀, hp⟩ := hc.1 hr
       have he : π_b = π₀ := hw.borrowUnique hb₀ hb rfl rfl
       have hi := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hk
       exact hi.trans ((congrArg Path.pos he).trans hp.1)
-  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
+  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ Α_c β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
       hs hP hcap hl h ih =>
       subst v
       obtain ⟨π₀, vis₀, β_l₀, f₀, ts₀, c₀, hl₀, hp⟩ := hc.2 hr
@@ -120,6 +123,7 @@ theorem move_operand_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
   | move hop hp hm hcompat he => exact mutable_write_outer_bindings hw hc hp he
   | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
+  | literalValue hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop
 

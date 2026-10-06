@@ -11,6 +11,7 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
     (h : WriteRead (.box v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp_all
@@ -28,6 +29,7 @@ private theorem WriteRead.derefMutBorrow_inv
     (h : WriteRead (.mutBorrow ℓ α₀ α τ_p v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -45,6 +47,7 @@ private theorem WriteRead.shrLoan_inv
     (h : WriteRead (.shrLoan vis ℓ α v) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -61,6 +64,7 @@ private theorem WriteRead.fakeMutLoan_inv
     (h : WriteRead (.fakeMutLoan α v) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -78,6 +82,7 @@ private theorem WriteRead.fieldTuple_inv
     (h : WriteRead (.tuple vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -95,6 +100,7 @@ private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
     (h : WriteRead (.resLoan res ℓ α₀ α p v vis β₀ β f ts) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv hp hi =>
       cases hv
       cases hp
@@ -111,6 +117,7 @@ private theorem WriteRead.fieldAdt_inv
     (h : WriteRead (.adt T n cons αs τs vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
   | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -464,15 +471,16 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
       cases res with
       | false =>
           cases e with
-          | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
+          | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
       | true =>
           exact ⟨α, p, c.toBC, β, latestFuture f ts,
             by simpa only [Value.toBC] using hr.1.symm⟩
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       cases e with
-      | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
+      | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot =>
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
+  | ifThenElse =>
       simp [Value.ReservedImage] at hr
 
 private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
@@ -489,7 +497,7 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
     cases hread with
     | base hPi _ => simp at hPi
     | _ => simp only [reduceCtorEq] at *
-  · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
+  · obtain ⟨ℓ, Α_c, α, τ_f, τs, rfl, -⟩ := hcyc
     cases hread with
     | base hPi _ => simp at hPi
     | _ => simp only [reduceCtorEq] at *
@@ -518,7 +526,8 @@ private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c
       | true => simp [Value.toBC] at hto
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | box | adt | bot | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | cyclicResBorrow => simp [Value.ImagePathStep] at hs
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse =>
+      simp [Value.ImagePathStep] at hs
 
 /-- **Peel the leading hidden shared loans off a write.**
 
@@ -617,7 +626,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | fieldTuple hv | fieldAdt hv => cases hv
+      | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
   | base hP hnt hPi =>
       subst hP
       subst hnt
@@ -660,7 +669,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst hchild
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | derefBox hvl hpL hout hwl' =>
           injection hvl with hv
@@ -708,10 +718,11 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutLoan_inv hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · cases hread with
+        | ifThenElse hv => cases hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -722,6 +733,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
+        | ifThenElse hv => cases hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -732,6 +744,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
+        | ifThenElse hv => cases hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
         | base hPi hout => simp at *
         | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
@@ -777,11 +790,12 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
             injection hvl with hℓ hα₀ hα hτ hcur
@@ -824,7 +838,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
       · cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
@@ -841,7 +856,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
            `deref`; only a `cycle` projection can, and BC has none. -/
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | base => simp_all
         | var => simp_all
         | derefBox => simp_all
@@ -886,7 +902,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
-        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+        | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+        | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | shrLoan hvl hpL hout hwl' =>
             injection hvl with hvisEq hℓ hα hv
@@ -947,7 +964,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have htoComponent := htos component hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldAdt h _ _ _ _ => simp at h
       | @fieldTuple _ _ _ vi vi' sourceValues sourceIndex
@@ -1027,7 +1045,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have htoComponent := htos fieldIndex hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
-      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | ifThenElse hv => cases hv
       | var h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
       | @fieldAdt _ _ _ vi vi' _ _ _ _ _ sourceValues sourceIndex

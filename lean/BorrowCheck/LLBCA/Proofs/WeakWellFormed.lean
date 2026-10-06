@@ -36,17 +36,17 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧ BC.Compat D τ_f τ_p
-  cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+  cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-    EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧ CompatType D v_c τ_f
-  cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧ CompatType D v_c τ_f
+  cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_c : Value},
-    EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) →
     ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
-      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧ CompatType D v_c τ_f
   rlRbCompat : ∀ {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
       {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
       {α_l β_b β_l : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
@@ -54,11 +54,11 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     EnvRead Ω π_l (.resLoan res ℓ α_l₀ α_l τ_p_l v_c vis β_l₀ β_l τ_f_l τ_s_l) →
     EnvRead Ω π_b (.resBorrow res_b ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b) →
     BC.Compat D τ_f_l τ_f_b
-  crlCrbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+  crlCrbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
       {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
-    EnvRead Ω π_l (.cyclicResLoan vis ℓ β_l₀ β_l τ_f_l τ_s_l v_c) →
-    EnvRead Ω π_b (.cyclicResBorrow ℓ β_b₀ β_b τ_f_b τ_p τ_s_b) →
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l τ_f_l τ_s_l v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b τ_f_b τ_p τ_s_b) →
     BC.Compat D τ_f_l τ_f_b
 
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -86,6 +86,9 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v u : Value} {P : PathElems} (h : v.WeakWellFormed D Δ) (hr : Read v P u) :
     u.WeakWellFormed D Δ := by
   induction hr with
+  | ifThenElse he hp hr ih =>
+      subst he
+      exact ih h.1
   | base hp he => subst he; exact h
   | var he hp hr ih =>
       subst he
@@ -159,11 +162,23 @@ mutual
 theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.toBC.WellFormed D Δ.toBC := by
   cases v with
-  | lit lv =>
-      cases lv with
-      | bool b => simp [Value.toBC, BC.Literal.Val.toType]
-      | u32 n => simp [Value.toBC, BC.Literal.Val.toType]
-      | i32 n => simp [Value.toBC, BC.Literal.Val.toType]
+  | lit q lv =>
+      cases q with
+      | none => simp [Value.toBC]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases vis with
+          | false => simp [Value.toBC]
+          | true => simp [Value.toBC]
+  | ifThenElse s b v τ =>
+      have hw := Value.WeakWellFormed.toBC h.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed]
+          exact ⟨h.2.2.symm, h.2.1, hw⟩
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed]
+          exact ⟨h.2.2, hw, h.2.1⟩
   | var name v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := h
       simp only [Value.toBC, BC.Value.WellFormed, TyVarCtx.toBC, Set.mem_ofPred_eq,
@@ -175,7 +190,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       intro τ ht
       obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ht
       exact Values.WeakWellFormed.toBC h v hv
-  | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ α τ ts =>
+  | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ Α_c α τ ts =>
       obtain ⟨ht, hs⟩ := h
       have hf := (weak_latestFuture ht hs).1
       cases vis with
@@ -195,7 +210,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           obtain ⟨hc, hv, hw, hp, hcur⟩ := h
           simp only [Value.toBC, BC.Value.WellFormed]
           exact ⟨hc, hp, hcur⟩
-  | cyclicMutBorrow ℓ α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α tp tc v =>
       obtain ⟨hc, hv, hw, hp, hcur⟩ := h
       simp only [Value.toBC, BC.Value.WellFormed]
       exact ⟨hc, hp, hcur⟩
@@ -210,7 +225,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       cases vis with
       | false => simpa only [Value.toBC] using Value.WeakWellFormed.toBC h
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using Value.WeakWellFormed.toBC h
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨hc, hτ₀, hτ⟩ := h
       simpa only [Value.toBC, BC.Value.WellFormed] using hτ
   | deadShrBorrow α τ ov =>
@@ -245,13 +260,13 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simpa only [Value.toBC] using h.1
   | activatedResBorrow α τ_p β τ_f v_b =>
       simpa only [Value.toBC] using h.1
-  | cyclicResLoan vis ℓ β₀ β τ_f ts v_c =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
       obtain ⟨hc, hf, hs⟩ := h
       have hfuture := (weak_latestFuture hf hs).1
       cases vis with
       | false => simpa only [Value.toBC] using hfuture
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p ts =>
       obtain ⟨hfp, hf, hp, hs⟩ := h
       obtain ⟨hcurrent, hpc⟩ := weak_latestFuture hp hs
       simp only [Value.toBC, BC.Value.WellFormed]

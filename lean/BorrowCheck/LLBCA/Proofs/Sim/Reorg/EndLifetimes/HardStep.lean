@@ -22,6 +22,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.shrBorrow none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | shrBorrowDead hsource htarget hmem' hinner =>
@@ -56,6 +57,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutLoan none τ) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutLoanDead hsource htarget hmem' hinner =>
@@ -90,6 +92,7 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
     BC.Value.EndLifetimes D Ξ
       (.mutBorrow none τ_p τ_c) target := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
   | mutBorrowDead hsource htarget hmem' hp hc =>
@@ -140,6 +143,31 @@ theorem path_append_cons (π : Path) (e : PathElem) (Pi : PathElems) :
       show (⟨pos, (projs ++ [e]) ++ Pi⟩ : Path) = ⟨pos, projs ++ (e :: Pi)⟩
       rw [List.append_assoc, List.cons_append, List.nil_append]
 
+/-- Every cyclic mutable borrow has its partner loan, and every cyclic reserved
+    loan its partner borrow, somewhere in `Ω` — the parts of
+    `Env.WellFormed.cmbToCml` and `Env.WellFormed.crlToCrb` that
+    `OuterSharedLoans.cyclicMutLoan` and `OuterSharedLoans.cyclicResBorrow` need
+    to enter a cycle's content at its stored set. -/
+def Env.CmbHasCml (Ω : Env) : Prop :=
+  (∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v_c : Value},
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) →
+    ∃ π_l vis α τ_f τs, EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) ∧
+  (∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {β₀ β_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c) →
+    ∃ π_b β_b τ_b τ_p τs', EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs'))
+
+theorem Env.WellFormed.cmbHasCml {Δ : TyVarCtx} {Γ : BC.LftCtx} {allowDead : Bool}
+    {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead) : Ω.CmbHasCml := by
+  refine ⟨?_, ?_⟩
+  · intro π_b ℓ Α_c β τ_p τ_c v_c hb
+    obtain ⟨π_l, vis, α, τ_f, τs, hl, _⟩ := hwf.cmbToCml hb
+    exact ⟨π_l, vis, α, τ_f, τs, hl⟩
+  · intro π_l vis ℓ Α_c β₀ β_l τ_f τs v_c hl
+    obtain ⟨π_b, β_b, τ_b, τ_p, τs', hb, _⟩ := hwf.crlToCrb hl
+    exact ⟨π_b, β_b, τ_b, τ_p, τs', hb⟩
+
 /-- The value-level step of `Env.outerSharedLoans_alphaAt`: a read is either
     mirrored by an `OuterSharedLoans` walk from the current position, or by one
     restarted at a borrow indirection — where `Value.alphaAt` resets to `∅`, so
@@ -147,30 +175,63 @@ theorem path_append_cons (π : Path) (e : PathElem) (Pi : PathElems) :
     wrapper, in which case everything below is `Frozen`. -/
 theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v r : Value} {P : PathElems}
+    (hcmb : Env.CmbHasCml Ω)
     (hread : Read v P r) :
     ∀ {Α : BC.LftSet} {π : Path}, EnvRead Ω π v →
       v.WellFormed D Δ Γ Α true →
       (∃ P_src : Projs,
-        OuterSharedLoans Ω Α π v P_src (Value.alphaAt Α v P) (π ++ P)) ∨
+        OuterSharedLoans Γ Ω Α π v P_src (Value.alphaAt Γ Α v P) (π ++ P)) ∨
       (∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans Ω ∅ π_src v_src P_src
-          (Value.alphaAt Α v P) (π ++ P)) ∨
-      r.Frozen Γ := by
+        OuterSharedLoans Γ Ω ∅ π_src v_src P_src
+          (Value.alphaAt Γ Α v P) (π ++ P)) ∨
+      (PathElem.var ∈ P ∧ r.Frozen Γ) := by
   induction hread with
-  | resLoan hv hP hi ih | cyclicResLoan hv hP hi ih =>
+  | ifThenElse hv hP hi ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      have hchild := hbase.append (.ifThenElse rfl rfl (.base rfl rfl))
+      rcases ih hchild hwf.1 with ⟨P_src, hwalk⟩ |
+        ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfrozen
+      · refine .inl ⟨P_src, ?_⟩
+        rw [← path_append_cons]
+        exact .ifThenElse rfl hwalk
+      · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        exact hwalk
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfrozen.1, hfrozen.2⟩)
+  | resLoan hv hP hi ih =>
       intro Α π hbase hwf
       subst hv
       subst hP
       have hchild : EnvRead Ω (π ++ [PathElem.loan]) _ :=
         hbase.append (Read.cons_iff.mpr ⟨_, rfl, Read.base rfl rfl⟩)
-      rcases ih (Α := ∅) hchild hwf.2.2.2.1 with
+      rcases ih hchild hwf.2.2.2.1 with
         ⟨P_src, hwalk⟩ | ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfroz
-      · refine .inr (.inl ⟨_, _, P_src, hchild, ?_⟩)
-        simpa only [Value.alphaAt, path_append_cons] using hwalk
+      · refine .inl ⟨P_src, ?_⟩
+        simp only [Value.alphaAt]
+        rw [← path_append_cons]
+        exact .enterResLoan rfl hwalk
       · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         simpa only [Value.alphaAt, path_append_cons] using hwalk
-      · exact .inr (.inr hfroz)
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
+  | cyclicResLoan hv hP hi ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      have hchild : EnvRead Ω (π ++ [PathElem.loan]) _ :=
+        hbase.append (Read.cons_iff.mpr ⟨_, rfl, Read.base rfl rfl⟩)
+      rcases ih hchild hwf.2.2.2.1 with
+        ⟨P_src, hwalk⟩ | ⟨π_src, v_src, P_src, hsrc, hwalk⟩ | hfroz
+      · obtain ⟨π_b, _, _, _, _, hcrb⟩ := hcmb.2 hbase
+        refine Or.inr (Or.inl ⟨π_b, _, BC.Proj.deref :: P_src, hcrb, ?_⟩)
+        simp only [Value.alphaAt]
+        rw [← path_append_cons]
+        exact .cyclicResBorrow rfl rfl hbase hwalk
+      · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        simpa only [Value.alphaAt, path_append_cons] using hwalk
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | activatedResLoan hv hP hi ih =>
       intro Α π hbase hwf
       subst hv
@@ -184,7 +245,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact .inr (.inr hfroz)
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | activatedResBorrow hv hP hi ih =>
       intro Α π hbase hwf
       subst hv
@@ -198,7 +259,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · refine .inr (.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact .inr (.inr hfroz)
+      · exact .inr (.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | base hP _ =>
       intro Α π _ _
       subst hP
@@ -211,7 +272,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hP
       simp only [Value.WellFormed] at hwf
       obtain ⟨_, _, _, _, hfrozen, _, _⟩ := hwf
-      exact Or.inr (Or.inr (hfrozen.read hinner))
+      exact Or.inr (Or.inr ⟨List.mem_cons_self, hfrozen.read hinner⟩)
   | derefBox hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -226,7 +287,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | derefMutBorrow hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -234,16 +295,17 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hwf
       have hchild :=
         hbase.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-      rcases ih (Α := ∅) hchild hwf.2.2.1 with
+      rcases ih hchild hwf.2.2.1 with
         ⟨P_src, hwalk⟩ | hrestart | hfroz
-      · refine Or.inr (Or.inl ⟨_, _, P_src, hchild, ?_⟩)
+      · refine Or.inl ⟨BC.Proj.deref :: P_src, ?_⟩
+        simp only [Value.alphaAt]
         rw [← path_append_cons]
-        exact hwalk
+        exact .derefMutBorrow rfl rfl hwalk
       · obtain ⟨π_src, v_src, P_src, hsrc, hwalk⟩ := hrestart
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | deadMutBorrow hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -259,7 +321,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | deadShrBorrow hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -275,7 +337,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | cyclicMutBorrow hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -283,16 +345,17 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hwf
       have hchild :=
         hbase.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      rcases ih (Α := ∅) hchild hwf.2.2.2.1 with
+      rcases ih hchild hwf.2.2.2.1 with
         ⟨P_src, hwalk⟩ | hrestart | hfroz
-      · refine Or.inr (Or.inl ⟨_, _, P_src, hchild, ?_⟩)
+      · obtain ⟨π_l, _, _, _, _, hloan⟩ := hcmb.1 hbase
+        refine Or.inr (Or.inl ⟨π_l, _, P_src, hloan, ?_⟩)
         rw [← path_append_cons]
-        exact hwalk
+        exact .cyclicMutLoan rfl hbase hwalk
       · obtain ⟨π_src, v_src, P_src, hsrc, hwalk⟩ := hrestart
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | virtualMutLoan hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -308,7 +371,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | fakeMutLoan hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -324,7 +387,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | bot hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -339,7 +402,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | shrLoan hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -354,7 +417,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
         rw [← path_append_cons]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | fieldTuple hv hlookup hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -375,7 +438,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [← path_append_cons]
         simp only [Value.alphaAt, hlookup]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
   | fieldAdt hv hlookup hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -396,7 +459,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [← path_append_cons]
         simp only [Value.alphaAt, hlookup]
         exact hwalk
-      · exact Or.inr (Or.inr hfroz)
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
 
 /-- `Env.alphaAt` is realized by an `OuterSharedLoans` walk: the index the
     well-formedness descent reaches at `π` is the one the walk that never
@@ -407,10 +470,11 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {allowDead : Bool} {Ω : Env}
     (hbindings : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead)
+    (hcmb : Ω.CmbHasCml)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     (∃ (π_src : Path) (v_src : Value) (P_src : Projs),
       EnvRead Ω π_src v_src ∧
-      OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π) π) ∨
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src (Ω.alphaAt Γ π) π) ∨
     v.Frozen Γ := by
   cases hread with
   | @base root hlook hinner =>
@@ -422,7 +486,7 @@ theorem Env.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | mk pos projs =>
             show (⟨pos, [] ++ projs⟩ : Path) = ⟨pos, projs⟩
             rw [List.nil_append]
-      rcases hinner.outerSharedLoans_alphaAt (Α := ∅) (π := ⟨π.pos, []⟩)
+      rcases hinner.outerSharedLoans_alphaAt hcmb (Α := ∅) (π := ⟨π.pos, []⟩)
         hrootRead hrootWf.to_allowDead with ⟨P_src, hwalk⟩ | hrestart | hfroz
       · rw [hpath] at hwalk
         exact Or.inl ⟨⟨π.pos, []⟩, root, P_src, hrootRead, by
@@ -431,7 +495,38 @@ theorem Env.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [hpath] at hwalk
         exact Or.inl ⟨π_src, v_src, P_src, hsrc, by
           simpa only [Env.alphaAt, hlook] using hwalk⟩
-      · exact Or.inr hfroz
+      · exact Or.inr hfroz.2
+
+/-- `Env.outerSharedLoans_alphaAt` off type-variable wrappers: a path that
+    never crosses a `var` projection always has an `OuterSharedLoans` walk. -/
+theorem Env.outerSharedLoans_alphaAt_of_noVar {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {allowDead : Bool} {Ω : Env}
+    (hbindings : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead)
+    (hcmb : Ω.CmbHasCml)
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) (hnoVar : PathElem.var ∉ π.projs) :
+    ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
+      EnvRead Ω π_src v_src ∧
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src (Ω.alphaAt Γ π) π := by
+  cases hread with
+  | @base root hlook hinner =>
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hrootWf := hbindings (b_mem, _) h_mem
+      have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
+      have hpath : (⟨π.pos, []⟩ : Path) ++ π.projs = π := by
+        cases π with
+        | mk pos projs =>
+            show (⟨pos, [] ++ projs⟩ : Path) = ⟨pos, projs⟩
+            rw [List.nil_append]
+      rcases hinner.outerSharedLoans_alphaAt hcmb (Α := ∅) (π := ⟨π.pos, []⟩)
+        hrootRead hrootWf.to_allowDead with ⟨P_src, hwalk⟩ | hrestart | hfroz
+      · rw [hpath] at hwalk
+        exact ⟨⟨π.pos, []⟩, root, P_src, hrootRead, by
+          simpa only [Env.alphaAt, hlook] using hwalk⟩
+      · obtain ⟨π_src, v_src, P_src, hsrc, hwalk⟩ := hrestart
+        rw [hpath] at hwalk
+        exact ⟨π_src, v_src, P_src, hsrc, by
+          simpa only [Env.alphaAt, hlook] using hwalk⟩
+      · exact (hnoVar hfroz.1).elim
 
 /-! ### Local inversion of `Forgettable` at the loan shapes -/
 
@@ -442,6 +537,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
@@ -474,6 +570,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
       Forgettable D Δ Γ Α inside v := by
   cases h with
+  | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
@@ -505,6 +602,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -537,11 +635,11 @@ private theorem Env.ReorgInvariant.end_shrBorrow_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {ℓ : LoanId} {P : Projs}
+    {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω π
-      (.shrBorrow ℓ P α₀ τ₀ α τ))
+      (.shrBorrow ℓ α₀ τ₀ α τ))
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
     ShrBorrowEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨Ω', hwrite⟩ :=
@@ -554,7 +652,7 @@ private theorem Env.ReorgInvariant.end_shrBorrow_dead {Δ : TyVarCtx}
     Env.hardCount_write_balance
       (Γ := Γ.killSet Alpha) hread hwrite
   have holdPos :
-      0 < (Value.shrBorrow ℓ P α₀ τ₀ α τ).hardCountIn (Γ.killSet Alpha) := by
+      0 < (Value.shrBorrow ℓ α₀ τ₀ α τ).hardCountIn (Γ.killSet Alpha) := by
     simp only [Value.hardCountIn_shrBorrow, hα₀.not_live, not_false_eq_true, ↓reduceIte]
     omega
   have hnewZero :
@@ -588,9 +686,9 @@ private theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {ℓ : LoanId} {P : Projs}
+    {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-    (hread : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hread : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hα₀ : α₀ ∈ Alpha) :
     ShrBorrowEndResult D Δ Γ Alpha Ω Ω'_r π :=
   hinv.end_shrBorrow_dead hread (BC.LftCtx.dead_killSet hα₀)
@@ -645,9 +743,9 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π) π := by
+        OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src (Ω.alphaAt (Γ.killSet Alpha) π) π := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
-        hinv.wellFormed.bindingsWf hread with hwalk | hfroz
+        hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hread with hwalk | hfroz
     · exact hwalk
     · simp only [Value.Frozen] at hfroz
       exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfroz.1)).elim
@@ -658,7 +756,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
      here because the initial anchor is target-dead, and the remaining disjunct is
      `Value.WellFormed.change_alpha`'s premise verbatim. -/
   have hforget_r : ∀ {Α' : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt π) Α' inside
+      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
         (Value.virtualMutLoan α₀ α v τ_f τs) →
       BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' inside
         (latestFuture τ_f τs) →
@@ -757,7 +855,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.deadLe .empty)
     have hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
-        ForgetSide Γ Alpha (Ω.alphaAt π) Α' inside
+        ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (Γ.killSet Alpha) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
@@ -855,7 +953,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.refl rfl)
     have hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
-        ForgetSide Γ Alpha (Ω.alphaAt π) Α' inside
+        ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
         Forgettable D Δ (Γ.killSet Alpha) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
@@ -963,7 +1061,7 @@ def MutBorrowCyclicResult
     (π_b : Path) : Prop :=
   ∃ env ℓ τ_p τ_c v_c,
     ReorgEnd D Δ (Γ.killSet Alpha) Ω env ∧
-    EnvRead env π_b (.cyclicMutBorrow ℓ none τ_p τ_c v_c) ∧
+    EnvRead env π_b (.cyclicMutBorrow ℓ ∅ none τ_p τ_c v_c) ∧
     Env.AllValidLifetimes Γ env ∧
     env.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
     BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
@@ -991,7 +1089,7 @@ def CheckedMutBorrowCyclicResult
     (Ω : Env) (Ω'_r : BC.Env) (π_b : Path) : Prop :=
   ∃ env ℓ τ_p τ_c v_c,
     ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω env ∧
-    EnvRead env π_b (.cyclicMutBorrow ℓ none τ_p τ_c v_c) ∧
+    EnvRead env π_b (.cyclicMutBorrow ℓ ∅ none τ_p τ_c v_c) ∧
     Env.AllValidLifetimes Γ env ∧
     env.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
     BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
@@ -1020,18 +1118,18 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
-    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
-    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
+    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) v'_c)
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ ∅ none τ_p τ_c v'_c) Ω₁)
     (hdataInner : EndWriteData D Δ Γ Alpha
       (.mutLoan vis ℓ α₀ α_l τ_f τs)
-      (.cyclicMutLoan vis ℓ α'_l τ_f τs) true)
+      (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) true)
     (hdataOuter : EndWriteData D Δ Γ Alpha
       (.mutBorrow ℓ α₀ α τ_p v)
-      (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) true) :
+      (.cyclicMutBorrow ℓ ∅ none τ_p τ_c v'_c) true) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ true ∧
       Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
   Env.cyclicPairCreated hwf hnosb hbindings hborrow hloan
-    hfixed hfuture hwriteInner hwrite hdataInner hdataOuter
+    hfixed hfuture hwriteInner hwrite hdataInner hdataOuter rfl
 
 private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1046,7 +1144,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (hdichotomy : Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.deref]) π_l)
     (hcyclicFuture : ¬ Path.Disjoint π_l π_b → HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt π_l) v τ_f τs) :
+    (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
     (¬ Path.Disjoint π_l π_b → CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b) := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
@@ -1060,9 +1158,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π_l) π_l := by
+        OuterSharedLoans (Γ.killSet Alpha) Ω ∅ π_src v_src P_src (Ω.alphaAt (Γ.killSet Alpha) π_l) π_l := by
     rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
-        hinv.wellFormed.bindingsWf hloan with hwalk | hfroz
+        hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hloan with hwalk | hfroz
     · exact hwalk
     · simp only [Value.Frozen] at hfroz
       exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfroz.1)).elim
@@ -1113,7 +1211,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hloanWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
     have hborrowWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
     have hborrowValid := hinv.allValid.read hborrow
-    have hvWf : v.WellFormed D Δ (Γ.killSet Alpha) ∅ true := hborrowWf.2.2.1
+    have hvWf : v.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
+      hborrowWf.2.2.1.change_alpha
+        fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
     /- The live/dead split on the loan's current lifetime, identical to the
        `-Kill` branch. -/
     obtain ⟨α'_l, hsplit, hα'valid, hα'le⟩ :
@@ -1131,7 +1231,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           hlive, BC.LftLe.refl rfl⟩
     /- Step 1: rewrite the loan into a cyclic mutable loan *inside* `v`. -/
     obtain ⟨v'_c, hwriteInner⟩ :=
-      read_write_exists hreadInner (.cyclicMutLoan vis ℓ α'_l τ_f τs)
+      read_write_exists hreadInner (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs)
     /- The replacement is *not* well formed at `∅` — its future sequence lives
        at the index the descent into `v` reaches — so the transport form of
        `Value.endWrite_preserves`, which states the obligation at exactly that
@@ -1139,17 +1239,18 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcmlWf : ∀ {Α : BC.LftSet},
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).WellFormed
           D Δ (Γ.killSet Alpha) Α true →
-        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).WellFormed
+        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).WellFormed
           D Δ (Γ.killSet Alpha) Α true := by
       intro Α hold
-      refine ⟨?_, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2⟩
+      refine ⟨?_, fun _ h => absurd h (Finset.notMem_empty _), hold.2.2.1,
+        hold.2.2.2.1, hold.2.2.2.2⟩
       intro hhidden
       exact BC.LftDead.leDead (hold.2.1 hhidden) hα'le
     have hcmlForget : ∀ {Α' : BC.LftSet} {inside : Bool},
         Forgettable D Δ (Γ.killSet Alpha) Α' inside
           (Value.mutLoan vis ℓ α₀ α_l τ_f τs) →
         Forgettable D Δ (Γ.killSet Alpha) Α' inside
-          (Value.cyclicMutLoan vis ℓ α'_l τ_f τs) := by
+          (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
       intro Α' inside hold
       obtain ⟨hbcInner, hallow⟩ :=
         BC.Forgettable.mutLoan_inv (Forgettable.mutLoan_inv hold)
@@ -1159,18 +1260,18 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       · exact Or.inr (BC.LftDead.leDead hdead hα'le)
     have hcmlEnd :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
-        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).Endable D Δ (Γ.killSet Alpha) := by
+        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).Endable D Δ (Γ.killSet Alpha) := by
       intro h
       simpa only [Value.Endable] using h
     have hcmlFrozen :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Frozen (Γ.killSet Alpha) →
-        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).Frozen (Γ.killSet Alpha) := by
+        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).Frozen (Γ.killSet Alpha) := by
       intro hfrozen
       simp only [Value.Frozen] at hfrozen
       exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim
     have hcmlSub :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-          (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).toBC
+          (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).toBC
           (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
       cases vis with
       | true =>
@@ -1195,34 +1296,34 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       · trivial
     have hv'Valid : v'_c.AllValidLifetimes Γ :=
       Value.AllValidLifetimes.write hborrowValid.2.2.2 hwriteInner
-        ⟨hα'Live, hloanValid.2.2.1, hloanValid.2.2.2⟩
+        ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
     /- Step 2: the single environment write that creates the pair. -/
     obtain ⟨Ω₁, hwrite_b⟩ :=
       hborrow.write_exists
-        (new := .cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c)
+        (new := .cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c)
     have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₁ :=
       .mutBorrowCyclic hborrow (hπ_l ▸ hloan)
         hα₀ hsplit hwriteInner hwrite_b
     /- The stored types and the well-formedness of the new value. -/
     have hcmbSub :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-          (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).toBC
+          (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).toBC
           (Value.mutBorrow ℓ α₀ α τ_p v).toBC := by
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hαPending) (.refl rfl)
-        hpres.subtype
+        (hpres.subtype.mono_alpha (Finset.empty_subset _))
     have hcurrentCompat : BC.Compat D v.toBC τ_p := hborrowWf.2.1
     have hretainedCompat : BC.Compat D v'_c.toBC τ_p :=
       BC.Compat.trans (hpres.subtype.toCompat hD hv'Wf.toBC) hcurrentCompat
     have hcmbWf :
-        (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).WellFormed
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=
       ⟨hretainedCompat.symm, .empty,
         BC.Subtype.refl rfl, hv'Wf,
         hborrowWf.2.2.2, hv'Wf.toBC⟩
     have hcmbEnd :
         (Value.mutBorrow ℓ α₀ α τ_p v).Endable D Δ (Γ.killSet Alpha) →
-        (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).Endable
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).Endable
           D Δ (Γ.killSet Alpha) := by
       intro hold
       simp only [Value.Endable, BC.Value.Endable] at hold ⊢
@@ -1242,7 +1343,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p v).Frozen (Γ.killSet Alpha) →
-        (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).Frozen
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).Frozen
           (Γ.killSet Alpha) := by
       intro hfrozen
       simp only [Value.Frozen] at hfrozen
@@ -1252,14 +1353,14 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcmbWfAt : ∀ {Α : BC.LftSet},
         (Value.mutBorrow ℓ α₀ α τ_p v).WellFormed
           D Δ (Γ.killSet Alpha) Α true →
-        (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).WellFormed
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) Α true :=
       fun _ => hcmbWf.of_empty_alpha
     have hcmbForget : ∀ {Α : BC.LftSet} {inside : Bool},
         Forgettable D Δ (Γ.killSet Alpha) Α inside
           (Value.mutBorrow ℓ α₀ α τ_p v) →
         Forgettable D Δ (Γ.killSet Alpha) Α inside
-          (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c) := by
+          (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c) := by
       intro Α inside hf
       exact transportForgettableBackward hD hcmbWf.of_empty_alpha
         rfl
@@ -1272,8 +1373,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hcmbWf (fun hold => hcmbEnd hold) hcmbFrozen hcmbSub
     /- Lifetime validity. -/
     have hcmbValid :
-        (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).AllValidLifetimes Γ :=
-      ⟨trivial, hborrowValid.2.2.1,
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p v'_c.toBC v'_c).AllValidLifetimes Γ :=
+      ⟨trivial, fun _ h => by simp at h, hborrowValid.2.2.1,
         toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid
@@ -1293,7 +1394,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     /- The BC step is the same `End-MutableBorrow` the `-Kill` branch takes. -/
     have hcmlSameEnd : ∀ {target : BC.Value},
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.EndLifetimes D (Γ.killSet Alpha) target →
-        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).toBC.EndLifetimes
+        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).toBC.EndLifetimes
           D (Γ.killSet Alpha) target := by
       intro target hold
       cases vis with
@@ -1319,6 +1420,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             exact BC.Value.EndLifetimes.mutBorrow_none_left hαPending
               (by simpa only [Value.toBC] using hold)
           cases hold' with
+          | symbolic hv | ifThenElse hv => cases hv
           | resLoan hv | resBorrow hv => cases hv
           | mutBorrowDead hsource htarget hmem hp hc =>
               injection hsource with hαx hpx hcx
@@ -1620,7 +1722,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_disjoint_restored_checked {Δ : TyVarCt
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt π_l) v τ_f τs) :
+    (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l := by
   exact (hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
     (.inl hdisj) (fun hn => (hn hdisj).elim) hnosb hrestored).1 hdisj
@@ -1644,7 +1746,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
     (∃ π_l, CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-    hinv.restore_mutBorrow_at_noHard hborrow hfuture hnh
+    hinv.restore_mutBorrow_at_noHard hborrow hα₀ hfuture hnh
   by_cases hdisj : Path.Disjoint π_l π_b
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
@@ -1673,7 +1775,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   by_cases hnh : v.NoHardPendingIn (Γ.killSet Alpha)
   · exact hinv.end_mutBorrow_dead_noHard_checked hborrow hα₀ hfuture hnosb hnh
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-      hinv.restore_mutBorrow_at hborrow hfuture
+      hinv.restore_mutBorrow_at hborrow hα₀ hfuture
     have h := hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
       hdichotomy (fun _ => hfuture hloan) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b

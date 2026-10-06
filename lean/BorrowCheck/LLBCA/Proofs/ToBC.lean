@@ -20,9 +20,14 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
 /-- Case analysis of a total functional equality. Every function equation is
     covered, including folded values with no lifetime list and constructors with
     a present lifetime list. The folded case uses `[]` for an absent list.
+    Untagged, hidden-tagged, and visible-tagged literals retain their exact metadata.
     Recursive images are equalities, not derivations of a separate conversion relation. -/
 theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
-    (lit : ∀ {lv}, v = .lit lv → τ = lv.toType → P)
+    (litUntagged : ∀ {lv}, v = .lit none lv → τ = .lit lv.toBC → P)
+    (litHidden : ∀ {s lv},
+      v = .lit (some (s, false)) lv → τ = .lit lv.toBC → P)
+    (litVisible : ∀ {s lv},
+      v = .lit (some (s, true)) lv → τ = .symbolic s lv.toBC → P)
     (var : ∀ {name inner}, v = .var name inner → τ = .var name → P)
     (tuple : ∀ {vs : List Value} {τs : List BC.Value},
       v = .tuple vs → τ = .tuple τs → (hlen : vs.length = τs.length) →
@@ -46,21 +51,21 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (virtualMutLoan : ∀ {α₀ α inner τ_f τs},
       v = .virtualMutLoan α₀ α inner τ_f τs →
       τ = .mutLoan (some α) (latestFuture τ_f τs) → P)
-    (cyclicMutLoanVisible : ∀ {ℓ α τ_f τs},
-      v = .cyclicMutLoan true ℓ α τ_f τs →
+    (cyclicMutLoanVisible : ∀ {ℓ Α_c α τ_f τs},
+      v = .cyclicMutLoan true ℓ Α_c α τ_f τs →
       τ = .mutLoan α (latestFuture τ_f τs) → P)
-    (cyclicMutLoanHidden : ∀ {ℓ α τ_f τs},
-      v = .cyclicMutLoan false ℓ α τ_f τs → τ = latestFuture τ_f τs → P)
-    (cyclicMutBorrow : ∀ {ℓ α τ_p τ_c inner},
-      v = .cyclicMutBorrow ℓ α τ_p τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
+    (cyclicMutLoanHidden : ∀ {ℓ Α_c α τ_f τs},
+      v = .cyclicMutLoan false ℓ Α_c α τ_f τs → τ = latestFuture τ_f τs → P)
+    (cyclicMutBorrow : ∀ {ℓ Α_c α τ_p τ_c inner},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
     (fakeMutLoan : ∀ {α inner τ_inner},
       v = .fakeMutLoan α inner → inner.toBC = τ_inner → τ = .mutLoan α τ_inner → P)
     (shrLoanVisible : ∀ {ℓ α inner τ_inner},
       v = .shrLoan true ℓ α inner → inner.toBC = τ_inner → τ = .shrLoan α τ_inner → P)
     (shrLoanHidden : ∀ {ℓ α inner τ_inner},
       v = .shrLoan false ℓ α inner → inner.toBC = τ_inner → τ = τ_inner → P)
-    (shrBorrow : ∀ {ℓ Q α₀ τ₀ α τ_inner},
-      v = .shrBorrow ℓ Q α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
+    (shrBorrow : ∀ {ℓ α₀ τ₀ α τ_inner},
+      v = .shrBorrow ℓ α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
     (deadShrBorrow : ∀ {α τ_inner inner},
       v = .deadShrBorrow α τ_inner inner → τ = .shrBorrow α τ_inner → P)
     (resLoanReserved : ∀ {ℓ α₀ α τ_p inner vis β₀ β τ_f τs},
@@ -84,22 +89,35 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (activatedResBorrow : ∀ {α τ_p β τ_f inner},
       v = .activatedResBorrow α τ_p β τ_f inner →
       τ = .resBorrow α τ_p β τ_f → P)
-    (cyclicResLoanVisible : ∀ {ℓ β₀ β τ_f τs inner},
-      v = .cyclicResLoan true ℓ β₀ β τ_f τs inner →
+    (cyclicResLoanVisible : ∀ {ℓ Α_c β₀ β τ_f τs inner},
+      v = .cyclicResLoan true ℓ Α_c β₀ β τ_f τs inner →
       τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
-    (cyclicResLoanHidden : ∀ {ℓ β₀ β τ_f τs inner},
-      v = .cyclicResLoan false ℓ β₀ β τ_f τs inner →
+    (cyclicResLoanHidden : ∀ {ℓ Α_c β₀ β τ_f τs inner},
+      v = .cyclicResLoan false ℓ Α_c β₀ β τ_f τs inner →
       τ = latestFuture τ_f τs → P)
-    (cyclicResBorrow : ∀ {ℓ β₀ β τ_f τ_p τs},
-      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+    (cyclicResBorrow : ∀ {ℓ Α_c β₀ β τ_f τ_p τs},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
       τ = .mutBorrow β τ_f (latestFuture τ_p τs) → P)
     (box : ∀ {inner τ_inner},
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
-      v = .bot inner τ_inner → τ = .bot τ_inner → P) :
+      v = .bot inner τ_inner → τ = .bot τ_inner → P)
+    (ifThenElseTrue : ∀ {s inner τ_inner τ_other},
+      v = .ifThenElse s true inner τ_other → inner.toBC = τ_inner →
+      τ = .ifThenElse s τ_inner τ_other → P)
+    (ifThenElseFalse : ∀ {s inner τ_inner τ_other},
+      v = .ifThenElse s false inner τ_other → inner.toBC = τ_inner →
+      τ = .ifThenElse s τ_other τ_inner → P) :
     P := by
   cases v with
-  | lit lv => exact lit rfl (by simpa only [Value.toBC] using h.symm)
+  | lit s? lv =>
+      cases s? with
+      | none => exact litUntagged rfl (by simpa only [Value.toBC] using h.symm)
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false => exact litHidden rfl (by simpa only [Value.toBC] using h.symm)
+          | true => exact litVisible rfl (by simpa only [Value.toBC] using h.symm)
   | var name inner => exact var rfl (by simpa only [Value.toBC] using h.symm)
   | tuple vs =>
       apply tuple (τs := vs.map Value.toBC) rfl
@@ -114,11 +132,11 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact mutBorrow rfl rfl (by simpa only [Value.toBC] using h.symm)
   | deadMutBorrow α τ_p τ_c inner =>
       exact deadMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       cases vis with
       | false => exact cyclicMutLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact cyclicMutLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
       exact cyclicMutBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | virtualMutLoan α₀ α inner τ_f τs =>
       exact virtualMutLoan rfl (by simpa only [Value.toBC] using h.symm)
@@ -128,7 +146,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       cases vis with
       | false => exact shrLoanHidden rfl rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact shrLoanVisible rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | shrBorrow ℓ Q α₀ τ₀ α τ_inner =>
+  | shrBorrow ℓ α₀ τ₀ α τ_inner =>
       exact shrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | deadShrBorrow α τ_inner inner =>
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
@@ -147,11 +165,11 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact activatedResLoan rfl (by simpa only [Value.toBC] using h.symm)
   | activatedResBorrow α τ_p β τ_f inner =>
       exact activatedResBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
       cases vis with
       | false => exact cyclicResLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact cyclicResLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
       exact cyclicResBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
@@ -167,6 +185,12 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           simpa only [Value.toBC] using h.symm
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
+  | ifThenElse s b inner τ_other =>
+      cases b with
+      | false =>
+          exact ifThenElseFalse rfl rfl (by simpa [Value.toBC] using h.symm)
+      | true =>
+          exact ifThenElseTrue rfl rfl (by simpa [Value.toBC] using h.symm)
 
 /-- Every element of a value list is structurally smaller than the list itself. -/
 theorem Values.getElem_sizeOf_lt (vs : List Value) (i : Nat)
@@ -228,23 +252,43 @@ private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
             exact hp)
           omega
 
+private theorem Literal.toBC_sizeOf_le (lv : Literal) :
+    sizeOf lv.toBC ≤ sizeOf lv := by
+  cases lv with
+  | mk transparent lit =>
+      cases transparent with
+      | false =>
+          cases lit with
+          | bool b => simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+          | u32 n =>
+              simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+              omega
+          | i32 n =>
+              simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Val.ty]
+              omega
+      | true =>
+          simp [Literal.toBC, Literal.mk.sizeOf_spec, BC.Literal.Ty.val.sizeOf_spec]
+
 mutual
 /-- Structural size bound for total conversion. -/
 theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   cases v with
-  | lit lv =>
-      cases lv with
-      | bool b =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
-      | u32 n =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
+  | lit s? lv =>
+      have h := Literal.toBC_sizeOf_le lv
+      cases s? with
+      | none =>
+          simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
           omega
-      | i32 n =>
-          simp [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
-            BC.Literal.Val.toType, BC.Literal.Val.ty]
-          omega
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.lit.sizeOf_spec, BC.Value.symbolic.sizeOf_spec,
+                Option.some.sizeOf_spec, Prod.mk.sizeOf_spec]
+              omega
   | var name inner =>
       simp only [Value.toBC, Value.var.sizeOf_spec, BC.Value.var.sizeOf_spec]
       omega
@@ -269,7 +313,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   | deadMutBorrow α τ_p τ_c inner =>
       simp only [Value.toBC, Value.deadMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
-  | cyclicMutLoan vis ℓ α τ_f τs =>
+  | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have h := latestFuture_sizeOf_le τ_f τs
       cases vis with
       | false =>
@@ -278,7 +322,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           simp only [Value.toBC, Value.cyclicMutLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec]
           omega
-  | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+  | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
       simp only [Value.toBC, Value.cyclicMutBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
       omega
   | virtualMutLoan α₀ α inner τ_f τs =>
@@ -299,7 +343,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       | true =>
           simp only [Value.toBC, Value.shrLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]
           omega
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.toBC, Value.shrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
       omega
   | deadShrBorrow α τ inner =>
@@ -340,7 +384,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       simp only [Value.toBC, Value.activatedResBorrow.sizeOf_spec,
         BC.Value.resBorrow.sizeOf_spec]
       omega
-  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
       have hf := latestFuture_sizeOf_le τ_f τs
       cases vis with
       | false =>
@@ -350,7 +394,7 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           simp only [Value.toBC, Value.cyclicResLoan.sizeOf_spec,
             BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
           omega
-  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
       have hp := latestFuture_sizeOf_le τ_p τs
       simp only [Value.toBC, Value.cyclicResBorrow.sizeOf_spec,
         BC.Value.mutBorrow.sizeOf_spec]
@@ -378,6 +422,15 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
       omega
+  | ifThenElse s b inner τ_other =>
+      have h := Value.toBC_sizeOf_le inner
+      cases b with
+      | false =>
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          omega
+      | true =>
+          simp [Value.toBC, Value.ifThenElse.sizeOf_spec, BC.Value.ifThenElse.sizeOf_spec]
+          omega
 termination_by sizeOf v
 
 theorem Values.toBC_sizeOf_le (vs : List Value) :

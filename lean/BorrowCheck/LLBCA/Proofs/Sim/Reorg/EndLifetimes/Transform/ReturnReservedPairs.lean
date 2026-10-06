@@ -20,17 +20,21 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
   | base hp ht => exact (hn hp).elim
   | resLoan hv hp ht hi =>
       subst_vars
-      exact .some ⟨rfl, .refl rfl, .none⟩
+      exact .some ⟨rfl, .refl rfl, .none, rfl⟩
   | cyclicResLoan hv hp ht hi =>
       subst_vars
       have hread := hr.after_child rfl
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback
-      exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht)⟩
+      exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | deadMutBorrow hv hp ht hi | deadShrBorrow hv hp ht hi | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
   | activatedResLoan hv hp ht hi | activatedResBorrow hv hp ht hi | bot hv hp ht hi
   | fieldTuple hv hg hp ht hi | fieldAdt hv hg hp ht hi =>
+      subst source
+      subst target
+      exact .none
+  | ifThenElse hv hp ht hi =>
       subst source
       subst target
       exact .none
@@ -90,7 +94,7 @@ private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
   hw.reserved_leaf_origin hback hb rfl (by
     intro e
     cases e with
-    | var | deref | loan | cycle | bot | field => rfl) hr hv
+    | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr hv
 
 private theorem EnvWrite.return_target_outside {D Δ Γ old new}
     {Ω Ω' : Env} {p q : Path} {v : Value} {d : ReservedDescriptor}

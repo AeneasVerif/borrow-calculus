@@ -41,6 +41,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       simp only [Value.toBC]
   | derefBox hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) heq
@@ -81,90 +82,92 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}
     {α : Option Lifetime}
     (hcurrent : BC.Compat D τ' τ)
-    (h : CompatType D (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
-    CompatType D (.shrBorrow ℓ P α₀ τ'₀ α τ') σ := by
+    (h : CompatType D (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
+    CompatType D (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
   simp only [CompatType, Value.toBC] at h ⊢
   exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}
     (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ v σ) :
-    ∀ {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
+    ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
       {α : Option Lifetime},
-      v = .shrBorrow ℓ P α₀ τ₀ α τ →
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
       τ'₀.WellFormed D Δ.toBC →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.Compat D τ' τ →
-      SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ τ'₀ α τ') σ := by
+      SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
   induction h with
   | shrBorrow hv hσ hge hs =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq
       exact .shrBorrow rfl hσ hge (BC.SharedSubtype.trans hD hwf hsub hs)
   | @mutLoanRight Γ v σ β σ' hσ h ih =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .mutLoanRight hσ (ih heq hwf (hsub.kill_mono β) hcurrent)
   | shrLoanRight hσ h ih =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .shrLoanRight hσ (ih heq hwf hsub hcurrent)
   | resLoanDeadRight hσ hd hpc hcf h ih =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
   | resBorrowDeadRight hσ h ih =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .resBorrowDeadRight hσ (ih heq hwf hsub hcurrent)
   | bot hσ hc =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
       exact .bot hσ (hc.borrow_views hcurrent)
   | mutBorrowDeadRight hσ hd hc =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
       exact .mutBorrowDeadRight hσ hd (hc.borrow_views hcurrent)
   | shrBorrowDeadRight hσ hd hc =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
       exact .shrBorrowDeadRight hσ hd (hc.borrow_views hcurrent)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadMutBorrowSkip hv | deadShrBorrow hv
   | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
+  | ifThenElseFalse hv =>
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv =>
-      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq
 
 /-- Decreasing a shared borrow's initial view preserves every old shared
     typing, including derivations that enter killed lifetime contexts. -/
 theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf : τ'₀.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
-    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ τ'₀ α τ) σ :=
+    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
+    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ) σ :=
   h.borrow_views_aux hD rfl hwf hsub (.refl rfl)
 
 /-- Current-view refinement leaves the initial view available to shared typing;
     compatibility-only typing rules transport through the refined BC image. -/
 theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' σ : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf₀ : τ₀.WellFormed D Δ.toBC)
     (hwf' : τ'.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
-    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ τ₀ α τ') σ :=
+    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
+    SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ') σ :=
   h.borrow_views_aux hD rfl hwf₀ (.refl rfl) (hsub.toCompat hD hwf')
 
 end BorrowCheck.LLBCA

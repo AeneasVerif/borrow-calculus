@@ -15,6 +15,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   rw [he] at hr
   obtain ⟨mid, hpre, hrest⟩ := hr.split
   cases hrest with
+  | ifThenElse hs hp hi => cases hp
   | base hp hv => cases hp
   | var hs hp hi =>
       subst mid
@@ -49,7 +50,7 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v)) :
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) :
     PathElem.var ∉ π.projs := by
   have hv := Env.wellFormed_read_at hw.bindingsWf hr
   have hd : BC.LftDead Γ β := by
@@ -75,6 +76,11 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     PathElem.var ∉ π'.projs := by
   revert hr hsrc himm hderef
   induction h with
+  | ifThenElse hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | base hp hv => exact fun _ hsrc _ _ => hsrc
   | derefBox hs hp h ih =>
       intro hr hsrc himm hderef
@@ -89,7 +95,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       intro hr hsrc himm hderef
       exact (hderef _ hcap).elim
-  | derefShrBorrow hs hloan hp hcap h ih =>
+  | derefShrBorrow hs hloan hcap h ih =>
       intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he, hl⟩
       · exact (himm he).elim

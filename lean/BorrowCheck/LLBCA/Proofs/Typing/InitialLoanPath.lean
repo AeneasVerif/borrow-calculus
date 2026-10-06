@@ -77,6 +77,16 @@ private theorem FutureObservation.backward
     FutureObservation D Δ Γ future source := by
   revert ho
   induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | literalValue hs ht =>
+      subst ht
+      intro ho
+      simp only [Literal.Val.toType, FutureObservation] at ho
+  | symbolicElim hs ht | symbolicSubtype hs ht =>
+      subst ht
+      exact fun ho => ho.elim
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutLoan hs ht hl hi ih =>
@@ -163,6 +173,8 @@ private theorem FutureObservation.toShared
     (h : FutureObservation D Δ Γ target source) (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source target := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | mutLoan α c =>
       exact .mutLoanDeadLeft rfl rfl h.1
         (FutureObservation.toShared h.2 (Value.WellFormed.mutLoan_iff.mp hw))
@@ -203,6 +215,7 @@ theorem InitialLoanPath.project_observation
     SharedSubtype D Δ Γ projected target := by
   have ht : FutureObservation D Δ Γ target target := by
     cases target with
+    | symbolic | ifThenElse => cases ho
     | box | tuple | adt | cons => exact .refl rfl
     | mutBorrow α p c | shrBorrow α c =>
         cases α with
@@ -244,6 +257,16 @@ private theorem LiveInitialLoan.backward
     LiveInitialLoan D Δ Γ observer promise current future source := by
   revert ho
   induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | literalValue hs ht =>
+      subst ht
+      intro ho
+      simp only [Literal.Val.toType, LiveInitialLoan] at ho
+  | symbolicElim hs ht | symbolicSubtype hs ht =>
+      subst ht
+      exact fun ho => ho.elim
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst ht
+      exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -304,6 +327,8 @@ private theorem LiveInitialLoan.extract
       LftGe Γ α (some observer) ∧ LftDead Γ β ∧ Compat D p promise ∧
       SharedSubtype D Δ Γ c current ∧ SharedSubtype D Δ Γ f future := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | resLoan α p c β f =>
       rcases h with h | ⟨hd, h⟩
       · exact ⟨α, p, c, β, f, .refl rfl, h.2⟩
@@ -336,6 +361,8 @@ private theorem LiveInitialLoan.toShared
     (hw : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ source (.resLoan (some observer) promise current none future) := by
   cases source with
+  | symbolic => exact h.elim
+  | ifThenElse s a b => exact h.elim
   | resLoan α p c β f =>
       rcases h with h | ⟨hd, h⟩
       · exact .resLoan rfl rfl h.2.1 (.deadLe h.2.2.1)

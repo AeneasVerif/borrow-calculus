@@ -112,6 +112,11 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau_2$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Literal-Value],
+      $$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $l i t$, $tau_(l i t)$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
       $tau_"p" ~ tau'_"p" quad cal(D), Delta, Gamma tack.r tau_"c" ssubtype tau'_"c"$,
@@ -132,6 +137,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $cal(D), Delta, Gamma tack.r tau ssubtype tau'$,
       $cal(D), Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-ReservedBorrow],
@@ -298,6 +304,28 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype
         #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
+    ) $),
+    $ #nrule(
+      name: [SharedSubtype-Symbolic-Elim],
+      $$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-SymbolicSubtype],
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$, $tau'_"lit"$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-IfThenElse],
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau'_0$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'_1$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
@@ -341,8 +369,15 @@ p1 = &**p0;
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Subtype-Literal-Value],
+      $$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $l i t$, $tau_(l i t)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad cal(D), Delta, Gamma, emptyset tack.r tau_"p" >= tau'_"p" quad cal(D), Delta, Gamma, emptyset tack.r tau_"c" <= tau'_"c"$,
+      $Gamma tack.r alpha^? >= beta^? quad cal(D), Delta, Gamma, emptyset tack.r tau_"p" >= tau'_"p"$,
+      $cal(D), Delta, Gamma, #plftfilter($Gamma$, $alpha^?$, $Alpha$) tack.r tau_"c" <= tau'_"c"$,
       $cal(D), Delta, Gamma, Alpha tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
     ) $),
     $ #nrule(
@@ -359,7 +394,8 @@ p1 = &**p0;
     $ #nrule(
       name: [Subtype-ReservedBorrow],
       $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
-      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau'_p$)
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$,
+          $tau_p$, $tau'_p$)
         quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
@@ -386,7 +422,8 @@ p1 = &**p0;
       name: [Subtype-ReservedLoan],
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau'_c$)$,
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$,
+          $tau_c$, $tau'_c$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_f$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
@@ -546,9 +583,63 @@ p1 = &**p0;
         <=
         #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Symbolic-Elim],
+      $$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-SymbolicSubtype],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"lit"$, $tau'_"lit"$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-IfThenElse],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'_0$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'_1$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
 ),
   caption: [Subtyping rules (definition)],
 )
+
+Subtype-MutableBorrow, Subtype-ReservedBorrow and Subtype-ReservedLoan use the
+following to update the set of enclosing shared loan lifetimes:
+$
+  #plftfilter($Gamma$, $alpha$, $Alpha$) &::=
+    {gamma | gamma in Gamma.#kw("live") and Gamma tack.r gamma <= alpha
+      and exists beta in Alpha, Gamma tack.r gamma <= beta} \
+  #plftfilter($Gamma$, $emptyset$, $Alpha$) &::= emptyset
+$
+where $alpha$, $beta$ and $gamma$ are non-empty lifetimes (the result is lifted
+to a set of optional lifetimes).
+
+#info[
+Subtyping implies shared subtyping: if
+$#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)$ and $tau$ is
+well-formed, then $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$.
+See #link("../../lean/BorrowCheck/BC/Proofs/ToShared.lean")[`Subtype.toShared`].
+]
+
+#info[
+We used to have the following rule, which eliminates a conditional type, together
+with a similar shared-subtyping rule (`SharedSubtype-IfThenElse-Elim`):
+$ #nrule(
+  name: [Subtype-IfThenElse-Elim],
+  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_0$, $tau'$)
+    quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_1$, $tau'$)$,
+  $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+    $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
+) $
+We dropped both rules: they are not necessary in practice, and they made the
+simulation proofs significantly more complex for technical reasons.
+]
 
 #info[
 Some of the rules that introduce dead borrows on the right
@@ -742,6 +833,21 @@ recursive.
         tsubst($sigma$, dconsfield($T_d$, $0$, $k$)))$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+    ) $),
+    $ #nrule(
+      name: [Forgettable-Symbolic],
+      $$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-IfThenElse],
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_0$)
+        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_1$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tite($s$, $tau_0$, $tau_1$)$)$,
     ) $),),
   caption: [Forgettable rules (definition)],
 )

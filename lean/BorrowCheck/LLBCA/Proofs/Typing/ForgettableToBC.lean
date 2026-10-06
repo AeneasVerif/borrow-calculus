@@ -16,6 +16,7 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ := by
   cases h with
+  | symbolic hv | ifThenElse hv => cases hv
   | var hv => simp at hv
   | box hv => simp at hv
   | tuple hv => simp at hv
@@ -46,6 +47,21 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
     (motive_2 := fun Α inside v _ =>
       ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ Αwf allowDead →
         BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case ifThenElse =>
+      intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
+      subst source
+      have hv := ih Αwf allowDead hwf.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+          exact .ifThenElse rfl hτ hv
+      | true =>
+          simp only [Value.toBC, ↓reduceIte]
+          exact .ifThenElse rfl hv hτ
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -83,10 +99,21 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case activatedResLoanRight => intros; trivial
   case activatedResBorrowRight => intros; trivial
   case lit =>
-      intros
-      subst_vars
-      simp only [Value.toBC]
-      exact .lit rfl
+      intro Α inside source q lv he Αwf allowDead hwf
+      subst source
+      cases q with
+      | none =>
+          simp only [Value.toBC]
+          exact .lit rfl
+      | some tag =>
+          obtain ⟨s, vis⟩ := tag
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact .lit rfl
+          | true =>
+              simp only [Value.toBC]
+              exact .symbolic rfl
   case var =>
       intros
       subst_vars
@@ -131,7 +158,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case cyclicMutLoan =>
       intros
       subst_vars
-      rename_i inside vis ℓ β τ_f τ_seq hbc Αwf allowDead hwf
+      rename_i inside vis ℓ _ β τ_f τ_seq hbc Αwf allowDead hwf
       cases vis with
       | true =>
           /- `toBC`'s visible-CML case: the BC image is the latest future view
@@ -224,7 +251,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i hbc hi ih Αwf allowDead hwf
       simpa only [Value.toBC] using hbc
   case cyclicResLoan =>
-      intro Α inside v current vis ℓ β₀ β f ts hv hbc Αwf allowDead hwf
+      intro Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf
       subst v
       cases vis with
       | true => simpa only [Value.toBC] using hbc
@@ -276,6 +303,19 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hto hforget
+
+/-- At `inside = true` the forgettability index is inert, so the value may be
+    well formed at any index `Α'`. -/
+theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
+    {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α' allowDead)
+    (hto : v.toBC = τ)
+    (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
+    Forgettable D Δ Γ Α true v :=
+  (transportForgettableBackward hD hwf hto
+    (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
 
 end BorrowCheck.LLBCA

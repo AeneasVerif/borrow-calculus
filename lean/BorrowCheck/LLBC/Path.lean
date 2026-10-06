@@ -36,6 +36,8 @@ inductive Capa where
   | mut : Capa
   | immut : Capa
   | noShrDeref : Capa
+  /-- Used by reborrows. -/
+  | deref : Capa
   deriving DecidableEq, Inhabited
 
 /-- Physical reading never follows a shared-borrow or cyclic-loan link. -/
@@ -142,10 +144,10 @@ inductive PlaceEval (Ω : Env) :
       PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k w π' →
       PlaceEval Ω π v P k w π'
   | derefShrBorrow : ∀ {π π_l π' : Path} {v v_l w : Value}
-      {ℓ : LoanId} {τ : BC.Value} {P P_b Q : Projs} {k : Capa},
-      v = .shrBorrow ℓ P_b τ → P = BC.Proj.deref :: Q → k = .immut →
+      {ℓ : LoanId} {τ : BC.Value} {P Q : Projs} {k : Capa},
+      v = .shrBorrow ℓ τ → P = BC.Proj.deref :: Q → (k = .immut ∨ k = .deref) →
       EnvRead Ω π_l (.shrLoan ℓ v_l) →
-      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ Q) k w π' →
+      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l Q k w π' →
       PlaceEval Ω π v P k w π'
   | enterSharedLoan : ∀ {π π' : Path} {v v₀ w : Value} {ℓ : LoanId}
       {P : Projs} {k : Capa},
@@ -191,7 +193,7 @@ inductive Place (Ω : Env) (p : BC.Place) (k : Capa) (v : Value) (π : Path) : P
 
 @[typst "llbcNoSharedBorrow" [true, true] false]
 def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
-  ∀ π P τ, ¬ EnvRead Ω π (.shrBorrow ℓ P τ)
+  ∀ π τ, ¬ EnvRead Ω π (.shrBorrow ℓ τ)
 
 attribute [typst "pderef"] PathElem.deref
 attribute [typst "pfield" [true] false] PathElem.field
@@ -201,6 +203,7 @@ attribute [typst "tpath" [true, true] false] Path.mk
 attribute [typst "kmut"] Capa.mut
 attribute [typst "kimmut"] Capa.immut
 attribute [typst "knoshrderef"] Capa.noShrDeref
+attribute [typst "kderefllbc"] Capa.deref
 
 attribute [docRule "Base"] EnvRead.base
 attribute [docRule "Empty"] Read.base

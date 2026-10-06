@@ -179,7 +179,7 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
         · exact .inl rfl
         · exact .inr (.inl rfl)
         · exact .inr (.inr (.inl rfl))
-        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, hm.le hγ⟩))
+        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, by simpa using hm.le hγ⟩))
   | fieldTuple hv hg hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]

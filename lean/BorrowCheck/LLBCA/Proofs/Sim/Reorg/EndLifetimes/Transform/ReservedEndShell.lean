@@ -6,9 +6,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.SharedRe
 
 namespace BorrowCheck.LLBCA
 
-def ReservedShell.childAlpha (s : ReservedShell) (Α : BC.LftSet) : BC.LftSet :=
+noncomputable def ReservedShell.childAlpha (Γ : BC.LftCtx) (s : ReservedShell)
+    (Α : BC.LftSet) : BC.LftSet :=
   match s with
-  | .loan .. | .cyclicLoan .. => ∅
+  | .loan _ _ α₀ .. => BC.LftSet.filterLe Γ (some α₀) Α
+  | .cyclicLoan _ _ Α_c .. => Α_c
   | .activatedLoan .. | .activatedBorrow .. => Α
 
 private theorem ReservedShell.child (s : ReservedShell) (v : Value) :
@@ -22,7 +24,7 @@ private theorem ReservedShell.child_inv {s : ReservedShell} {v u : Value} {e : P
   | loan | cyclicLoan | activatedLoan | activatedBorrow =>
       cases e with
       | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
-      | var | deref | bot | cycle | field => cases h
+      | var | deref | bot | cycle | field | ifThenElse => cases h
 
 private theorem ReservedShell.read {s : ReservedShell} {v out : Value} {P : PathElems}
     (h : Read v P out) : Read (s.wrap v) (.loan :: P) out :=
@@ -45,7 +47,7 @@ private theorem ReservedShell.notCyclic (s : ReservedShell) (v : Value) :
 
 theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     {s : ReservedShell}
-    (h : Value.EndTransform D Δ Γ (s.childAlpha Α) Λ source target)
+    (h : Value.EndTransform D Δ Γ (s.childAlpha Γ Α) Λ source target)
     (hD : D.WellFormed)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
@@ -78,9 +80,11 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             | false => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
             | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
         | true =>
+            /- `subtypeBack` is pinned at `∅`, which is where BC's `Subtype-ReservedLoan`
+               subtypes the contents. -/
             simpa only [ReservedShell.wrap, Value.toBC] using
-              BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-                h.subtypeBack (.refl rfl)
+              BC.Subtype.resLoan rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl) (.refl rfl)
+                h.subtypeBack.of_empty_alpha (.refl rfl)
     | cyclicLoan vis =>
         cases vis with
         | false | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
@@ -115,7 +119,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
-    | fieldTuple hv | fieldAdt hv =>
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hv
   · constructor
@@ -162,7 +166,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     · exact .inl ⟨.loan :: Q', vis', β, inner', ReservedShell.read hr', by simpa using hb⟩
     · exact .inr hn
   · constructor
-    intro P ℓ projs α₀ τ₀ α τ hr
+    intro P ℓ α₀ τ₀ α τ hr
     obtain ⟨Q, rfl, hi⟩ := ReservedShell.readInner hr (by
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => simp [ReservedShell.wrap])
@@ -170,10 +174,10 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     exact ⟨.loan :: Q', β, σ, ReservedShell.read hr', by simpa using hb, hl, ht⟩
   · cases s with
     | loan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .none⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .none, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | cyclicLoan =>
-        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .some h.toRetainedTransform⟩
+        exact List.Forall₂.cons ⟨rfl, rfl, .refl rfl, .some h.toRetainedTransform, rfl⟩
           (ReservedRecords.relR_prefix h.reservedRecords .loan)
     | activatedLoan | activatedBorrow => exact h.reservedRecords.wrap rfl rfl
   · intro hu P P' vis vis' ℓ α α' inner inner' hr hr'

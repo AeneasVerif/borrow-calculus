@@ -16,16 +16,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hwrite : EnvWrite Ω π new Ω')
     (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
     (htransform :
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
-      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π)
         Ω.loanSet old new)
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
-       caller may assume that the write position's own index `Ω.alphaAt π` and
+       caller may assume that the write position's own index `Ω.alphaAt (Γ.killSet Alpha) π` and
        the index `Α` at which forgettability is asked are reconciled, which is
        what lets it move the replacement's well-formedness across with
        `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
     (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt π) Α inside old →
+      ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α inside new)
     (hback :
@@ -44,8 +44,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
-      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode →
-      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode := by
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode →
+      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) mode := by
     intro mode hm
     have hmt : mode = true := hm rfl
     subst hmt
@@ -86,6 +86,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread
       htransform htargetRootWf
+      hstep.symbolicOrigin hstep.conditionalOrigin
   exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,

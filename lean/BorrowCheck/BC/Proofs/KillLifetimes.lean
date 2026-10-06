@@ -108,6 +108,8 @@ noncomputable def Value.killOutside (Γ' : LftCtx) : Value → Value
   /- A bottom is opaque: `Value.AllValidLifetimes` imposes nothing on the type it
      records, so recursing into it would break `killOutside_eq_self`. -/
   | .bot τ => .bot τ
+  | .symbolic s l => .symbolic s l
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.killOutside Γ') (τ₁.killOutside Γ')
 
 /-- The pointwise action of `killOutside` on a list. -/
 noncomputable abbrev Values.killOutside (Γ' : LftCtx) (τs : List Value) :
@@ -158,6 +160,10 @@ private theorem Value.allLive_killOutside (Γ' : LftCtx) (τ : Value) :
       simp only [Value.killOutside, Value.AllValidLifetimes]
       exact Values.allLive_killOutside Γ' υs
   | .bot _ => simp only [Value.killOutside, Value.AllValidLifetimes]
+  | .symbolic _ _ => simp only [Value.killOutside, Value.AllValidLifetimes]
+  | .ifThenElse s τ₀ τ₁ =>
+      simp only [Value.killOutside, Value.AllValidLifetimes]
+      exact ⟨Value.allLive_killOutside Γ' τ₀, Value.allLive_killOutside Γ' τ₁⟩
 
 private theorem Values.allLive_killOutside (Γ' : LftCtx) (τs : List Value) :
     Values.AllValidLifetimes Γ' (Values.killOutside Γ' τs) := by
@@ -215,6 +221,11 @@ private theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
       simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, Values.killOutside_eq_self h]
   | .bot _ => simp only [Value.killOutside]
+  | .symbolic _ _ => simp only [Value.killOutside]
+  | .ifThenElse s τ₀ τ₁ =>
+      simp only [Value.AllValidLifetimes] at h
+      simp only [Value.killOutside, Value.killOutside_eq_self h.1,
+        Value.killOutside_eq_self h.2]
 
 private theorem Values.killOutside_eq_self {Γ' : LftCtx} {τs : List Value}
     (h : Values.AllValidLifetimes Γ' τs) : Values.killOutside Γ' τs = τs := by
@@ -322,6 +333,8 @@ private theorem Value.shape_killOutside (Γ' : LftCtx) :
       exact List.map_congr_left (fun τ hτ => ih τ hτ)
   | cons _ _ τs υs ihτ ihυ => simp only [Value.killOutside, Value.shape]
   | bot _ _ => simp only [Value.killOutside, Value.shape]
+  | symbolic s l => simp only [Value.killOutside]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.killOutside, Value.shape, ih₀]
 
 /-- `killOutside` commutes with instantiating a declaration's binders **up to
     shape**.
@@ -370,6 +383,8 @@ private theorem Value.shape_substDecl_killOutside {Γ' : LftCtx} {T_d : TypeDecl
       congr 1
       exact List.map_congr_left (fun τ hτ => ihτ τ hτ)
   | bot _ ih => simp only [Value.substDecl, Value.shape, ih]
+  | symbolic s l => simp only [Value.substDecl]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.substDecl, Value.shape, ih₀]
 
 /-- The declared field types commute with `killOutside` up to shape. -/
 private theorem TypeDecl.fieldTypes_shape_killOutside {Γ' : LftCtx}
@@ -407,6 +422,15 @@ theorem Value.wellFormed_killOutside {D : DeclCtx} (hD : D.WellFormed)
       rw [Value.shape_killOutside, Value.shape_killOutside]
       exact h.1.toShape
   | lit _ => intro _; simp only [Value.killOutside, Value.WellFormed]
+  | symbolic s l => intro h; simp [Value.killOutside]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      rw [Value.WellFormed.ifThenElse_iff] at h
+      simp only [Value.killOutside, Value.WellFormed.ifThenElse_iff]
+      refine ⟨?_, ih₀ h.2.1, ih₁ h.2.2⟩
+      apply Compat.ofShape (ih₀ h.2.1) (ih₁ h.2.2)
+      rw [Value.shape_killOutside, Value.shape_killOutside]
+      exact h.1.toShape
   | var a =>
       intro h
       simpa only [Value.killOutside, Value.WellFormed.var_iff] using h
@@ -533,6 +557,9 @@ def KillRel (Γ' : LftCtx) : Value → Value → Prop
       T = U ∧ n = m ∧ as.map Value.shape = bs.map Value.shape ∧
         KillRels Γ' us vs
   | .bot a, .bot b => a.shape = b.shape
+  | .symbolic s l, .symbolic s' l' => s = s' ∧ l = l'
+  | .ifThenElse s a b, .ifThenElse s' c d =>
+      s = s' ∧ KillRel Γ' a c ∧ KillRel Γ' b d
   | _, _ => False
 
 /-- The pointwise extension of `KillRel` to lists. -/
@@ -579,6 +606,10 @@ theorem KillRel.killOutside (Γ' : LftCtx) :
       simp only [Value.killOutside]
       exact ⟨rfl, rfl, rfl, KillRels.killOutside Γ' us⟩
   | .bot _ => by simp only [Value.killOutside]; show _ = _; rfl
+  | .symbolic _ _ => by simp [Value.killOutside, KillRel]
+  | .ifThenElse s a b => by
+      simp only [Value.killOutside]
+      exact ⟨rfl, KillRel.killOutside Γ' a, KillRel.killOutside Γ' b⟩
 
 private theorem KillRels.killOutside (Γ' : LftCtx) :
     ∀ as : List Value, KillRels Γ' as (Values.killOutside Γ' as)
@@ -633,6 +664,9 @@ theorem KillRel.of_allLive {Γ' : LftCtx} :
       simp only [Value.AllValidLifetimes] at h
       exact ⟨rfl, rfl, rfl, KillRels.of_allLive h⟩
   | .bot _ => show _ = _; rfl
+  | .symbolic _ _ => exact ⟨rfl, rfl⟩
+  | .ifThenElse s a b =>
+      exact ⟨rfl, KillRel.of_allLive h.1, KillRel.of_allLive h.2⟩
 
 private theorem KillRels.of_allLive {Γ' : LftCtx} :
     ∀ {as : List Value}, Values.AllValidLifetimes Γ' as → KillRels Γ' as as := by
@@ -701,6 +735,9 @@ theorem KillRel.allLive {Γ' : LftCtx} :
       simp only [KillRel] at h
       exact KillRels.allLive h.2.2.2
   | .bot _, .bot _ => simp only [Value.AllValidLifetimes]
+  | .symbolic _ _, .symbolic _ _ => trivial
+  | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+      exact ⟨KillRel.allLive h.2.1, KillRel.allLive h.2.2⟩
 
 private theorem KillRels.allLive {Γ' : LftCtx} :
     ∀ {as bs : List Value}, KillRels Γ' as bs → Values.AllValidLifetimes Γ' bs := by
@@ -723,6 +760,12 @@ private theorem KillRel.shape {Γ' : LftCtx} :
   | .resBorrow _ _ _ _, .resBorrow _ _ _ _ =>
       simp only [Value.shape, KillRel.shape h.2.2.1, KillRel.shape h.2.2.2]
   | .lit _, .lit _ => simp only [KillRel] at h; subst h; rfl
+  | .symbolic _ _, .symbolic _ _ =>
+      obtain ⟨hs, hl⟩ := h
+      subst hs; subst hl
+      rfl
+  | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+      simpa only [Value.shape] using KillRel.shape h.2.1
   | .var _, .var _ => simp only [KillRel] at h; subst h; rfl
   | .tuple _, .tuple _ =>
       simp only [KillRel] at h
@@ -862,6 +905,10 @@ private theorem KillRel.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
       exact ⟨TypeDecl.bind_lftArg_killOpt α, TypeDecl.bind_lftArg_killOpt β,
         KillRel.substDecl h τ_p, KillRel.substDecl h τ_f⟩
   | .lit _ => simp only [Value.substDecl]; show _ = _; rfl
+  | .symbolic _ _ => simp [Value.substDecl, KillRel]
+  | .ifThenElse s τ₀ τ₁ =>
+      simp only [Value.substDecl]
+      exact ⟨rfl, KillRel.substDecl h τ₀, KillRel.substDecl h τ₁⟩
   | .var a =>
       simp only [Value.substDecl, TypeDecl.tyArg]
       cases hf : T_d.typeVars.findIdx? (fun b => b.name = a) with
@@ -1004,6 +1051,24 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
       KillRel Γ' a a' → KillRel Γ' a b' → SharedSubtype D Δ Γ a' b' := by
   intro a
   induction a using Value.induct with
+  | symbolic s l =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .symbolic _ _, .symbolic _ _ =>
+          obtain ⟨hs₀, hl₀⟩ := hra
+          obtain ⟨hs₁, hl₁⟩ := hrb
+          subst_vars
+          exact .refl rfl
+  | ifThenElse s a b ih₀ ih₁ =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+          obtain ⟨hs₀, ha₀, hb₀⟩ := hra
+          obtain ⟨hs₁, ha₁, hb₁⟩ := hrb
+          subst hs₀; subst hs₁
+          rw [Value.WellFormed.ifThenElse_iff] at hwa hwb
+          exact .ifThenElse rfl rfl
+            (ih₀ hwa.2.1 hwb.2.1 ha₀ ha₁) (ih₁ hwa.2.2 hwb.2.2 hb₀ hb₁)
   | resLoan _ _ _ _ _ _ ihc ihf =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
@@ -1184,6 +1249,24 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
       KillRel Γ' a a' → KillRel Γ' a b' → Subtype D Δ Γ ∅ a' b' := by
   intro a
   induction a using Value.induct with
+  | symbolic s l =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .symbolic _ _, .symbolic _ _ =>
+          obtain ⟨hs₀, hl₀⟩ := hra
+          obtain ⟨hs₁, hl₁⟩ := hrb
+          subst_vars
+          exact .refl rfl
+  | ifThenElse s a b ih₀ ih₁ =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+          obtain ⟨hs₀, ha₀, hb₀⟩ := hra
+          obtain ⟨hs₁, ha₁, hb₁⟩ := hrb
+          subst hs₀; subst hs₁
+          rw [Value.WellFormed.ifThenElse_iff] at hwa hwb
+          exact .ifThenElse rfl rfl
+            (ih₀ hwa.2.1 hwb.2.1 ha₀ ha₁) (ih₁ hwa.2.2 hwb.2.2 hb₀ hb₁)
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
@@ -1194,7 +1277,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           rw [Value.WellFormed.resLoan_iff] at hwa hwb
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
             (ihp hwb.2.2.1 hwa.2.2.1 hp₂ hp₁)
-            (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc₁ hc₂)
+            (Subtype.of_empty_alpha (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc₁ hc₂))
             (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf₁ hf₂)
   | resBorrow _ _ _ _ ihp ihf =>
       intro a' b' hwa hwb hra hrb
@@ -1205,7 +1288,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           subst hα₁; subst hα₂; subst hβ₁; subst hβ₂
           rw [Value.WellFormed.resBorrow_iff] at hwa hwb
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hwa.2.1 hwb.2.1 hp₁ hp₂)
+            (Subtype.of_empty_alpha (ihp hwa.2.1 hwb.2.1 hp₁ hp₂))
             (ihf hwb.2.2 hwa.2.2 hf₂ hf₁)
   | lit _ =>
       intro a' b' _ _ hra hrb
@@ -1245,7 +1328,7 @@ theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
           rw [Value.WellFormed.mutBorrow_iff] at hwa hwb
           exact .mutBorrow rfl rfl (LftLe.refl rfl)
             (ihp hwb.2.1 hwa.2.1 hp₂ hp₁)
-            (ihc hwa.2.2 hwb.2.2 hc₁ hc₂)
+            (Subtype.of_empty_alpha (ihc hwa.2.2 hwb.2.2 hc₁ hc₂))
   | shrBorrow _ _ ih =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
@@ -1393,12 +1476,51 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       ∀ {σ σ' : Value}, τ.WellFormed D Δ → τ'.WellFormed D Δ →
         σ.WellFormed D Δ → σ'.WellFormed D Δ →
         KillRel Γ' τ σ → KillRel Γ' τ' σ' → SharedSubtypeV D Δ Γ q σ σ')
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
+  case literalValue =>
+      intros; rename_i he₀ he₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+      subst he₀; subst he₁
+      match a', b' with
+      | .lit _, .lit _ =>
+          simp only [Literal.Val.toType, KillRel] at hra hrb
+          subst hra; subst hrb
+          exact .literalValue rfl rfl
+  case symbolicElim =>
+      intros; rename_i he₀ he₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+      subst he₀; subst he₁
+      match a', b' with
+      | .symbolic _ _, .lit _ =>
+          obtain ⟨hs, hl⟩ := hra
+          simp only [KillRel] at hrb
+          subst_vars
+          exact .symbolicElim rfl rfl
+  case symbolicSubtype =>
+      intros; rename_i he₀ he₁ h ih hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+      subst he₀; subst he₁
+      match a', b' with
+      | .symbolic _ _, .symbolic _ _ =>
+          obtain ⟨hs₀, hl₀⟩ := hra
+          obtain ⟨hs₁, hl₁⟩ := hrb
+          subst_vars
+          exact .symbolicSubtype rfl rfl h
+  case ifThenElse =>
+      intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+      subst he₀; subst he₁
+      match a', b' with
+      | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+          obtain ⟨hs₀, ha₀, ha₁⟩ := hra
+          obtain ⟨hs₁, hb₀, hb₁⟩ := hrb
+          subst hs₀; subst hs₁
+          rw [Value.WellFormed.ifThenElse_iff] at hwa hwb hwa' hwb'
+          exact .ifThenElse rfl rfl
+            (ih₀ hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 ha₀ hb₀)
+            (ih₁ hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 ha₁ hb₁)
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
@@ -1794,6 +1916,60 @@ set_option hygiene false in
 public meta section
 macro_rules
   | `(tactic| killRelCases) => `(tactic| (
+      case literalValue =>
+          intros; rename_i he₀ he₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁
+          match a', b' with
+          | .lit _, .lit _ =>
+              simp only [Literal.Val.toType, KillRel] at hra hrb
+              subst hra; subst hrb
+              exact .literalValue rfl rfl
+      case symbolicElim =>
+          intros; rename_i he₀ he₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁
+          match a', b' with
+          | .symbolic _ _, .lit _ =>
+              obtain ⟨hs, hl⟩ := hra
+              simp only [KillRel] at hrb
+              subst_vars
+              exact .symbolicElim rfl rfl
+      case symbolicSubtype =>
+          intros; rename_i he₀ he₁ h ih hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁
+          match a', b' with
+          | .symbolic _ _, .symbolic _ _ =>
+              obtain ⟨hs₀, hl₀⟩ := hra
+              obtain ⟨hs₁, hl₁⟩ := hrb
+              subst_vars
+              exact .symbolicSubtype rfl rfl
+                (ih hclosed hlive (by simp) (by simp) (by simp) (by simp) rfl rfl)
+      case ifThenElse =>
+          intros; rename_i he₀ he₁ h₀ h₁ ih₀ ih₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁
+          match a', b' with
+          | .ifThenElse _ _ _, .ifThenElse _ _ _ =>
+              obtain ⟨hs₀, ha₀, ha₁⟩ := hra
+              obtain ⟨hs₁, hb₀, hb₁⟩ := hrb
+              subst hs₀; subst hs₁
+              rw [Value.WellFormed.ifThenElse_iff] at hwa hwb hwa' hwb'
+              exact .ifThenElse rfl rfl
+                (ih₀ hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 ha₀ hb₀)
+                (ih₁ hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 ha₁ hb₁)
+      case fSymbolic =>
+          intros; rename_i he hclosed hlive a' hwa hwa' hra
+          subst he
+          match a' with
+          | .symbolic _ _ => exact .symbolic rfl
+      case fIfThenElse =>
+          intros; rename_i he h₀ h₁ ih₀ ih₁ hclosed hlive a' hwa hwa' hra
+          subst he
+          match a' with
+          | .ifThenElse _ _ _ =>
+              obtain ⟨hs, ha₀, ha₁⟩ := hra
+              rw [Value.WellFormed.ifThenElse_iff] at hwa hwa'
+              exact .ifThenElse rfl
+                (ih₀ hclosed hlive hwa.2.1 hwa'.2.1 ha₀)
+                (ih₁ hclosed hlive hwa.2.2 hwa'.2.2 ha₁)
       case resLoan =>
           intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf hclosed hlive a' b'
             hwa hwb hwa' hwb' hra hrb
@@ -1806,8 +1982,9 @@ macro_rules
               rw [Value.WellFormed.resLoan_iff] at hwa hwb hwa' hwb'
               have hp := ihp hclosed hlive hwb.2.2.1 hwa.2.2.1 hwb'.2.2.1 hwa'.2.2.1 hp₂ hp₁
               have hc := ihc hclosed hlive hwa.2.2.2.1 hwb.2.2.2.1 hwa'.2.2.2.1 hwb'.2.2.2.1 hc₁ hc₂
-              rw [Finset.image_empty] at hp hc
-              exact .resLoan rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp hc
+              rw [Finset.image_empty] at hp
+              exact .resLoan rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp
+                (hc.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed)))
                 (ihf hclosed hlive hwa.2.2.2.2 hwb.2.2.2.2 hwa'.2.2.2.2 hwb'.2.2.2.2 hf₁ hf₂)
       case resBorrow =>
           intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hclosed hlive a' b'
@@ -1821,8 +1998,9 @@ macro_rules
               rw [Value.WellFormed.resBorrow_iff] at hwa hwb hwa' hwb'
               have hp := ihp hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 hp₁ hp₂
               have hf := ihf hclosed hlive hwb.2.2 hwa.2.2 hwb'.2.2 hwa'.2.2 hf₂ hf₁
-              rw [Finset.image_empty] at hp hf
-              exact .resBorrow rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ) hp hf
+              rw [Finset.image_empty] at hf
+              exact .resBorrow rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ)
+                (hp.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed))) hf
       case resLoanActivate =>
           intros; rename_i he₀ he₁ hd hcf _ ih hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁
@@ -1855,7 +2033,7 @@ macro_rules
               exact .transRule (.resBorrowActivate rfl rfl (LftDead.killOutside hclosed hd))
                 (.mutBorrow rfl rfl (.refl rfl)
                   (KillRel.subtypeDiag _ hwb'.2.1 hwa'.2.2 hf₂ hf₁)
-                  (KillRel.subtypeDiag _ hwa'.2.1 hwb'.2.2 hp₁ hp₂))
+                  (KillRel.subtypeDiag _ hwa'.2.1 hwb'.2.2 hp₁ hp₂).of_empty_alpha)
       case resLoanDeadRight =>
           intros; rename_i he₀ he₁ hd hpc hcf hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁
@@ -1884,7 +2062,7 @@ macro_rules
               exact .transRule
                 (.mutBorrow rfl rfl (.refl rfl)
                   (KillRel.subtypeDiag _ hwb'.2.2 hwa'.2.1 hf₂ hf₁)
-                  (KillRel.subtypeDiag _ hwa'.2.2 hwb'.2.1 hp₁ hp₂))
+                  (KillRel.subtypeDiag _ hwa'.2.2 hwb'.2.1 hp₁ hp₂).of_empty_alpha)
                 (.resBorrowDeadRight rfl rfl (LftDead.killOutside hclosed hd))
       case fResLoan =>
           intro Γ Α ins τ α β τ_p τ_c τ_f he _ _ ihc ihf hclosed hlive σ hw hw' hr
@@ -1938,8 +2116,9 @@ macro_rules
                 ihp hclosed hlive hwb.2.1 hwa.2.1 hwb'.2.1 hwa'.2.1 hp₂ hp₁
               have hsc : _ :=
                 ihc hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 hc₁ hc₂
-              rw [Finset.image_empty] at hsp hsc
-              exact .mutBorrow rfl rfl (LftLe.killOutside hclosed hlft) hsp hsc
+              rw [Finset.image_empty] at hsp
+              exact .mutBorrow rfl rfl (LftLe.killOutside hclosed hlft) hsp
+                (hsc.change_alpha (LftSet.filterLe_image (LftLe.killOutside hclosed)))
       case shrBorrow =>
           intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss hclosed hlive a' b'
             hwa hwb hwa' hwb' hra hrb
@@ -2424,14 +2603,16 @@ private theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
       ∀ {σ : Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
         KillRel Γ' τ σ → Forgettable D Δ Γ (Α.image Γ'.killOpt) inside σ)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse
 
   /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need
      not be equal — a bottom payload may be replaced independently on each
@@ -2468,14 +2649,16 @@ private theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
       LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
       ∀ {σ : Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
         KillRel Γ' τ σ → Forgettable D Δ Γ (Α.image Γ'.killOpt) inside σ)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fSymbolic ?fIfThenElse
 
   /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need
      not be equal — a bottom payload may be replaced independently on each

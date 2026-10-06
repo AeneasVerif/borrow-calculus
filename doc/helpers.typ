@@ -82,6 +82,12 @@
 /// int32 literal type
 #let ti32 = kw("i32")
 
+/// Symbolic literal and conditional type; sans-serif distinguishes type syntax.
+#let tsymb(s, t) = $#s : #t$
+#let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
+#let pexpand(s, b, t) = $#kw("expand") (#s, #b, #t)$
+#let symbof(t) = $#kw("symbols") (#t)$
+
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$
 
@@ -365,6 +371,7 @@
 #let kimmut = $#kw("immut")$
 #let knoshrderef = $#kw("no-deref-shared")$
 #let kderef(l) = $#kw("deref") (#l)$
+#let kderefllbc = $#kw("deref")$
 
 // ── Modifiers ───────────────────────────────────────────────────────────────
 #let mcopy = kw("copy")
@@ -404,6 +411,8 @@
 
 /// "dive into a virtual bottom" projection
 #let pbot = $arrow.b_(bot)$
+
+#let pif = $arrow.b_(sans("if"))$
 
 /// "dive into a type-variable wrapper" projection
 #let pvar = $arrow.b_"var"$
@@ -539,7 +548,14 @@
 #let tlit(l) = $#l$
 
 /// Current-frame conversion from LLBCα to BC.
-#let tobc(value) = $#value.#kw("toBC")$
+#let tobc(value, sigma: none) = {
+  if sigma == none {
+    $#value.#kw("toBC")$
+  } else {
+    $#value.#kw("toBC")_#sigma$
+  }
+}
+#let tobcWithSymbols(sigma, value) = tobc(value, sigma: sigma)
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -582,7 +598,15 @@
 
 #let ttuple(ts) = $\(#ts\)$
 
-#let avlit(lv) = $#lv$
+#let avlit(value, ..rest) = {
+  let args = rest.pos()
+  assert(args.len() <= 1, message: "avlit expects a literal or a tag and payload")
+  if args.len() == 0 {
+    $#value$
+  } else {
+    $#kw("Lit") thin #value thin #args.at(0)$
+  }
+}
 
 #let lvbool(b) = $#b$
 
@@ -615,9 +639,9 @@
 
 #let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
 
-#let avcml(vis, l, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #a thin #t_f thin #ts$
+#let avcml(vis, l, aa, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #aa thin #a thin #t_f thin #ts$
 
-#let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
+#let avcmb(l, aa, a, tp, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin \(#tp | #tc\) thin #vc$
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
@@ -627,19 +651,19 @@
 
 #let avarb(a, tp, b, tf, v) = $#kw("ARB") thin #a thin #tp thin #b thin #tf thin #v$
 
-#let avcrl(vis, l, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin (#b0, #b) thin #tf thin #ts thin #vc$
+#let avcrl(vis, l, aa, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin #aa thin (#b0, #b) thin #tf thin #ts thin #vc$
 
-#let avcrb(l, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin (#b0, #b) thin #tf thin #tp thin #ts$
+#let avcrb(l, aa, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin #aa thin (#b0, #b) thin #tf thin #tp thin #ts$
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
-#let avsb(l, p, a0, t0, ..rest) = {
+#let avsb(l, a0, t0, ..rest) = {
   if rest.pos().len() == 0 {
-    $#kw("SB") #l thin #p thin #a0 thin #t0$
+    $#kw("SB") #l thin #a0 thin #t0$
   } else {
     let a = rest.pos().at(0)
     let tc = rest.pos().at(1)
-    $#kw("SB") #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+    $#kw("SB") #l thin #a0 thin #t0 thin #a thin #tc$
   }
 }
 
@@ -648,6 +672,12 @@
 #let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
 
 #let avbox(v) = $#kw("Box") #v$
+
+#let avliteral(transparent, v, symbol: none) = {
+  let tag = if symbol == none { $#kw("none")$ } else { symbol }
+  avlit(tag, $(#transparent, #v)$)
+}
+#let avite(s, b, v, t) = $sans("if") thin #s : #b thin (#v, #t)$
 
 #let avcons(v) = $#kw("Cons") (#v)$
 
@@ -683,7 +713,7 @@
 
 #let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
 
-#let jouterloans(o, a, pi, v, projs, a2, pi2) = $#o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
+#let jouterloans(g, o, a, pi, v, projs, a2, pi2) = $#g, #o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
 
 // ── LLBCα stack frames ──────────────────────────────────────────────────────
 
@@ -739,7 +769,7 @@
 
 #let vcur(l) = $#box[#raw("cur")$(#l)$]$
 
-#let vty(v) = $#box[#raw("type_of")$(#v)$]$
+#let vty(v, t) = $#v : #t$
 
 #let strip_shared_loans_v(v) = $#box[#raw("strip_shared_loans")$(#v)$]$
 
@@ -844,6 +874,9 @@
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
+/// Enlarging the sets stored in cyclic values: Γ ⊢ Ω ≈_cyclic Ω'
+#let jenlargecyc(gamma, omega, omega2) = $#gamma tack.r #omega approx_#kw("cyclic") #omega2$
+
 /// Runtime cleanup checks all premises in the supplied target context Γ.
 #let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
 
@@ -942,6 +975,8 @@
 /// Written as a predicate rather than a turnstile precisely because it is
 /// *not* liveness: the empty lifetime is valid but not live.
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
+#let plftvalidset(g, a) = ${gamma^? in #a | #kw("lft_valid") (#g, gamma^?)}$
+#let plftfilter(g, mu, a) = $#kw("filter")_(#g, #mu) (#a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
@@ -958,7 +993,7 @@
 #let vcrl(l, t, v) = $#kw("CRL") thin #l thin (#t) thin #v$
 #let vcrb(l, t) = $#kw("CRB") thin #l thin (#t)$
 #let vsl(l, v) = $#kw("SL") thin #l thin #v$
-#let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
+#let vsb(l, t) = $#kw("SB") thin #l thin (#t)$
 #let vbox(id_box, v) = $#kw("Box") thin #id_box thin #v$
 #let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
 #let vbot(t) = $bot(#t)$

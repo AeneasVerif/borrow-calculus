@@ -49,11 +49,11 @@ theorem SequenceLinks.cyclicResLoanTarget
     {source target : Value} (h : SequenceLinks D Δ Γ Λ source target)
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {current : Value}
-    (hr : Read source P (.cyclicResLoan vis ℓ β₀ β f ts current)) :
-    ∃ Q vis' β' ts', Read target Q (.cyclicResLoan vis' ℓ β₀ β' f ts' current) := by
+    (hr : Read source P (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
+    ∃ Q vis' β' ts', Read target Q (.cyclicResLoan vis' ℓ Α_c β₀ β' f ts' current) := by
   obtain ⟨Q, out, d, hout, hd, hrel, htrace⟩ :=
     Value.reservedRecords_target h.reservedRecords hr rfl
-  have hk : d.key = (2, ℓ, [β₀], f, some current) := hrel.1.symm
+  have hk : d.key = (2, ℓ, [β₀], f, some current, Α_c) := hrel.1.symm
   rw [d.eq_of_key hk] at hd
   obtain ⟨vis', β', ts', rfl, hβ⟩ := Value.reservedDescriptor_cyclicResLoan hd
   exact ⟨Q, vis', β', ts', hout⟩

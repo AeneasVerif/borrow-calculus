@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ValidityIntersection
 
 @[expose] public section
@@ -54,7 +54,8 @@ private theorem fixed_types_of_related {σ : Lifetime → Lifetime}
     {xs ys : List (Binder × Value)}
     (h : List.Forall₂ (fun p q : Binder × Value =>
       p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-        ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ) xs ys)
+        ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) xs ys)
     (hfixed : ∀ p ∈ xs, p.2.toBC.substLifetimes σ = p.2.toBC) :
     ∀ q ∈ ys, q.2.toBC.substLifetimes σ = q.2.toBC := by
   induction h with
@@ -88,17 +89,18 @@ theorem fixed_types_of_fixed_env {σ : Lifetime → Lifetime} {Ω : Env}
 
 theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
-    (hv : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γ.frozenOnly)
+    (hv : ∀ p ∈ Ω.bindings, Value.FrozenLifetimes Γ p.2)
     (ht : ∀ p ∈ Ω.bindings, p.2.toBC.substLifetimes σ = p.2.toBC) :
     FrameTransport Ω (Ω.substLifetimes σ) := by
   refine ⟨(rename_frames σ Ω).symm, ?_⟩
   rw [rename_bindings]
   have key : ∀ bs : List (Binder × Value),
-      (∀ p ∈ bs, p.2.AllValidLifetimes Γ.frozenOnly) →
+      (∀ p ∈ bs, Value.FrozenLifetimes Γ p.2) →
       (∀ p ∈ bs, p.2.toBC.substLifetimes σ = p.2.toBC) →
       List.Forall₂ (fun p q : Binder × Value =>
         p.1 = q.1 ∧ q.2.toBC = p.2.toBC ∧
-          ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ)
+          ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
         bs (bs.map (fun p => (p.1, p.2.substLifetimes σ))) := by
     intro bs
     induction bs with
@@ -108,8 +110,10 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
         exact .cons ⟨rfl,
           (Value.toBC_renameLifetimes σ _).trans
             (ht p (List.mem_cons_self ..)),
-          fun Ξ hp => rename_preserves_original_validity hfixed
-            (hv p (List.mem_cons_self ..)) hp⟩
+          fun Ξ hp => by
+            rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
+            exact rename_preserves_original_validity hfixed
+              (hv p (List.mem_cons_self ..)) hp⟩
           (ih (fun q hq => hv q (List.mem_cons_of_mem _ hq))
             (fun q hq => ht q (List.mem_cons_of_mem _ hq)))
   exact key Ω.bindings hv ht
@@ -125,8 +129,9 @@ theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsavedFixed : saved.substLifetimes σ = saved) :
     FrameTransport Ω.outFrames (Ω.substLifetimes σ).outFrames := by
   rw [rename_outFrames]
-  exact rename_frameTransport hfixed
+  have hv : ∀ p ∈ Ω.outFrames.bindings, Value.FrozenLifetimes Γ p.2 :=
     hinv.core.outerFrozen
+  exact rename_frameTransport hfixed hv
     (hsaved.fixed_types (fixed_types_of_fixed_env hsavedFixed))
 
 end BorrowCheck.LLBCA.Call

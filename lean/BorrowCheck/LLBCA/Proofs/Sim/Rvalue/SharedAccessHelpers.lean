@@ -34,6 +34,9 @@ theorem PlaceEval.envRead_output {Ω : Env}
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
+  | ifThenElse hv hi ih =>
+      subst hv
+      exact ih (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
   | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
@@ -64,7 +67,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
-  | derefShrBorrow hv hloan hPk hallow _ ih =>
+  | derefShrBorrow hv hloan hallow _ ih =>
       exact ih (hloan.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl)))
   | enterDeadMutBorrow hv hallow _ ih =>
@@ -109,54 +112,6 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl)))
-
-theorem PlaceEval.then {Ω : Env}
-    {π π' π'' : Path} {v v' out : Value}
-    {P Q : Projs} {k : Capa}
-    (h : PlaceEval Γ Ω π v P k v' π')
-    (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
-    PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
-  induction h with
-  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
-  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
-  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
-  | cyclicResBorrow hv hp hc hr hi ih =>
-      exact .cyclicResBorrow hv (by rw [hp]; rfl) hc hr (ih hnext)
-  | base hP hv =>
-      subst hP
-      subst hv
-      simpa using hnext
-  | derefBox hv hP _ ih =>
-      exact .derefBox hv (by rw [hP]; rfl) (ih hnext)
-  | derefMutBorrow hv hP hallow _ ih =>
-      exact .derefMutBorrow hv (by rw [hP]; rfl)
-        hallow (ih hnext)
-  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
-      exact .derefMutBorrowDerefCapa hv
-        (by rw [hP]; rfl) hk hle (ih hnext)
-  | derefShrBorrow hv hloan hPk hallow _ ih =>
-      exact .derefShrBorrow hv hloan
-        (by rw [hPk]; simp [List.append_assoc])
-        hallow (ih hnext)
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv hallow (ih hnext)
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv hallow (ih hnext)
-  | enterSharedLoan hv hk _ ih =>
-      exact .enterSharedLoan hv hk (ih hnext)
-  | enterVirtualMutLoan hv hallow _ ih =>
-      exact .enterVirtualMutLoan hv hallow (ih hnext)
-  | enterFakeMutLoan hv _ ih =>
-      exact .enterFakeMutLoan hv (ih hnext)
-  | cyclicMutLoan hv hborrow _ ih =>
-      exact .cyclicMutLoan hv hborrow (ih hnext)
-  | enterVirtualBottom hv _ ih =>
-      exact .enterVirtualBottom hv (ih hnext)
-  | fieldTuple hv hlookup hP _ ih =>
-      exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
-
-  | fieldAdt hv hlookup hP _ ih =>
-      exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
 
 /-- Proof-only classification of types whose accessible root is blocked.
     Dead loan wrappers propagate the classification to their payload. -/
@@ -238,7 +193,8 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
   | shrBorrowDeadRight hw hd hc =>
       subst hw
       exact fun _ => hd
-  | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv =>
+  | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
+  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv =>
       subst hv
       simp only [sharedAccessBlockedAux, false_implies]
   | covariant hs ih => trivial
@@ -291,6 +247,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
   | shrLoan hs hc ih =>
       subst hs
       exact fun hal hb => ih hal.2 hb
+  | symbolic hs ht | ifThenElse hs ht hc₀ hc₁ ih₀ ih₁ =>
+      subst hs
+      exact fun _ hb => hb
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -510,7 +469,8 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
     | shrBorrow α τ =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
-    | lit | var | tuple | box | adt | cons => simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
+    | lit | var | tuple | box | adt | cons | symbolic | ifThenElse =>
+        simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
 
 /-- A depth-indexed copy of `BC.Access`.
 

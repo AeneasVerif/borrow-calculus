@@ -1,5 +1,7 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
+public import BorrowCheck.LLBCA.Proofs.EraseHidden
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 
@@ -99,7 +101,7 @@ theorem Env.frozenLifetimes_of_envRead_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
       change root' = root at hroot
       subst root'
       exact Value.AllValidLifetimes.read
-        (Env.frozenLifetimes_of_not_curFrame hfrozen hget hout) hinner
+        (Env.frozenLifetimes_of_not_curFrame hfrozen hget hout) hinner.eraseHidden.eraseCyclicSets
 
 /-- **A read of a mutable borrow whose initial lifetime is a concrete member of
     `Α` lands in the current frame.** The borrow mentions `α₀ ∈ Α`, and
@@ -116,8 +118,7 @@ theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
   by_contra hout
   have h :=
     Env.frozenLifetimes_of_envRead_not_curFrame hfrozen hread hout
-  simp only [Value.FrozenLifetimes, Value.AllValidLifetimes,
-    BC.LftLive] at h
+  simp only [Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes] at h
   exact (BC.LftCtx.dead_killSet hα₀).not_live (hgroup.frozen_live h.1)
 
 /-- The mutable-loan counterpart of `Env.lt_curFrame_of_envRead_mutBorrow`. -/
@@ -132,8 +133,7 @@ theorem Env.lt_curFrame_of_envRead_mutLoan {Γ : BC.LftCtx}
   by_contra hout
   have h :=
     Env.frozenLifetimes_of_envRead_not_curFrame hfrozen hread hout
-  simp only [Value.FrozenLifetimes, Value.AllValidLifetimes,
-    BC.LftLive] at h
+  simp only [Value.FrozenLifetimes, Value.eraseHiddenLoanLifetimes] at h
   exact (BC.LftCtx.dead_killSet hα₀).not_live (hgroup.frozen_live h.1)
 
 /-- **A reorganization write inside the current frame cannot disturb the outer

@@ -20,10 +20,17 @@ inductive Shape where
   | box : Shape → Shape
   | adt : String → List Shape → Shape
 
+/-- Singleton literal types have their scalar layout. -/
+def Literal.Ty.shape : Literal.Ty → Literal.Ty
+  | .val lit => lit.ty
+  | ty => ty
+
 /-- Reserved loans have their current layout; reserved borrows have the layout
-    of their eventual mutable-borrow endpoint. -/
+    of their eventual mutable-borrow endpoint. Symbol identities and singleton
+    refinements are erased. A conditional uses its first branch's shape;
+    well-formedness ensures both alternatives have the same layout. -/
 def Value.shape : Value → Shape
-  | .lit l => .lit l
+  | .lit l => .lit l.shape
   | .var name => .var name
   | .tuple τs => .tuple (τs.map Value.shape)
   | .mutBorrow _ p c => .mutBorrow p.shape c.shape
@@ -36,6 +43,8 @@ def Value.shape : Value → Shape
   | .adt T _ τs => .adt T (τs.map Value.shape)
   | .cons T _ τs _ => .adt T (τs.map Value.shape)
   | .bot τ => τ.shape
+  | .symbolic _ l => .lit l.shape
+  | .ifThenElse _ τ₀ _ => τ₀.shape
 
 /-- Compatible values have the same shape, without well-formedness premises. -/
 theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) :
@@ -44,6 +53,14 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
   | refl he => subst he; rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
+  | literalValue he0 he1 =>
+      subst he0
+      subst he1
+      rename_i lit
+      cases lit with
+      | bool b => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
+      | u32 n => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
+      | i32 n => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
   | tuple he0 he1 hlen _ ih =>
       subst he0
       subst he1
@@ -77,6 +94,8 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ihArgs j (by simpa using hj)
+  | symbolic he0 _ ih => subst he0; simpa only [Value.shape] using ih
+  | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Value.shape] using ih₀
 
 end BorrowCheck.BC
 

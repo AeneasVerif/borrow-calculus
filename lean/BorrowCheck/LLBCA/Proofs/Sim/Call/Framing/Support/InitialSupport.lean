@@ -22,6 +22,10 @@ private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
     (h : BCValueAllFrozenDeep Γ τ) : τ.AllValidLifetimes Γ.frozenOnly := by
   induction τ using BC.Value.induct with
+  | symbolic s l => trivial
+  | ifThenElse s left right ihl ihr =>
+      simp only [BCValueAllFrozenDeep] at h
+      exact ⟨ihl h.1, ihr h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at h
       exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1,
@@ -71,6 +75,10 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
     (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.AllValidLifetimes Γ₀.frozenOnly) :
     BCValueAllFrozenDeep Γ₀ τ := by
   induction τ using BC.Value.induct with
+  | symbolic s l => simp only [BCValueAllFrozenDeep]
+  | ifThenElse s left right ihl ihr =>
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨ihl hf.1 hv.1, ihr hf.2 hv.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨frozen_opt_intersection hf.1 hv.1, frozen_opt_intersection hf.2.1 hv.2.1,
@@ -113,15 +121,15 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
 universal validity and frozen guards retained by its real construction. -/
 theorem initial_write_var_frozen
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ₀ τ'₀ τ : BC.Value}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hguard : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀ := by
   apply write_var_frozen hvars hr hw
   · intro Q name w hread
@@ -133,13 +141,14 @@ theorem initial_write_var_frozen
     exact ⟨hold.1, bc_frozen_intersection (hguard hambient.2.1) hvalid, hold.2.2⟩
 
 theorem initial_write_binding_validity
-    {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {P : Projs}
+    {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Value}
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     List.Forall₂ (fun p q : Binder × Value =>
-      ∀ Ξ, p.2.AllValidLifetimes Ξ → q.2.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings := by
+      ∀ Ξ, p.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ →
+        q.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) Ω.bindings Ω'.bindings := by
   cases hw with
   | @base root target hl hw he =>
       subst Ω'
@@ -147,10 +156,13 @@ theorem initial_write_binding_validity
       | @base root' hl' hr =>
           have heq := Option.some.inj (hl'.symm.trans hl)
           subst root'
-          have hlocal (Ξ : BC.LftCtx) (hv : root.AllValidLifetimes Ξ) :
-              target.AllValidLifetimes Ξ := by
-            have hleaf := hv.read hr
-            exact hv.write hw ⟨hleaf.1, hlive Ξ hleaf.2.1, hleaf.2.2⟩
+          have hlocal (Ξ : BC.LftCtx) (hv : root.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ) :
+              target.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ := by
+            have hleaf := hv.read hr.eraseHidden.eraseCyclicSets
+            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hleaf
+            have hw' := hw.eraseHidden.eraseCyclicSets
+            simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at hw'
+            exact hv.write hw' ⟨hleaf.1, hlive Ξ hleaf.2.1, hleaf.2.2⟩
           obtain ⟨⟨b, old⟩, hg, heq⟩ := Option.map_eq_some_iff.mp hl
           change old = root at heq
           subst old
@@ -167,12 +179,12 @@ theorem initial_write_binding_validity
           · simpa [List.getElem_set, Ne.symm heq] using hv
 
 theorem initial_write_support
-    {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {P : Projs}
+    {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Value}
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hfrozen : ∀ Ξ, BCValueAllFrozenDeep Ξ τ₀ → BCValueAllFrozenDeep Ξ τ'₀)
-    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
+    (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     PreparationSupport Ω Ω' := by
   refine ⟨?_, initial_write_binding_validity hlive hr hw⟩
   intro Γ₀ hvars

@@ -84,6 +84,56 @@ theorem entry_reads {Ω Ω' : Env} {locals args rest : List Value} {out : Value}
           exact hlookup
         · exact congrArg (fun j => (⟨j, π.projs⟩ : Path)) hi
 
+private theorem read_bot_none {τ : BC.Value} {P : PathElems} {v : Value}
+    (hr : Read (.bot none τ) P v) : v = .bot none τ := by
+  cases hr with
+  | base hp hv => exact hv
+  | var hv => cases hv
+  | derefBox hv => cases hv
+  | derefMutBorrow hv => cases hv
+  | deadMutBorrow hv => cases hv
+  | cyclicMutBorrow hv => cases hv
+  | deadShrBorrow hv => cases hv
+  | virtualMutLoan hv => cases hv
+  | fakeMutLoan hv => cases hv
+  | bot hv => cases hv
+  | shrLoan hv => cases hv
+  | activatedResBorrow hv => cases hv
+  | resLoan hv => cases hv
+  | activatedResLoan hv => cases hv
+  | cyclicResLoan hv => cases hv
+  | fieldTuple hv => cases hv
+  | fieldAdt hv => cases hv
+  | ifThenElse hv => cases hv
+
+/-- Every non-bottom physical read after inserting local/output bottoms has
+    an unchanged source value. Layout annotations are not physical children. -/
+theorem entry_nonbottom_read_origin {Ω Ω' : Env}
+    {locals args rest : List Value} {out v : Value} {π : Path}
+    (hsource : Ω.bindings.map Prod.snd = args ++ rest)
+    (htarget : Ω'.bindings.map Prod.snd = locals ++ (args ++ out :: rest))
+    (hlocal : ∀ w ∈ locals, ∃ τ, w = .bot none τ)
+    (hout : ∃ τ, out = .bot none τ)
+    (hv : ∀ τ, v ≠ .bot none τ) (hr : EnvRead Ω' π v) :
+    ∃ π₀, EnvRead Ω π₀ v := by
+  cases hr with
+  | @base root hl hread =>
+      have hm : root ∈ locals ++ (args ++ out :: rest) := by
+        rw [← htarget]
+        exact List.mem_of_getElem? ((lookup_values Ω' π.pos).trans hl)
+      have hs : root ∈ args ++ rest := by
+        simp only [List.mem_append, List.mem_cons] at hm
+        rcases hm with hm | hm | rfl | hm
+        · obtain ⟨τ, rfl⟩ := hlocal root hm
+          exact (hv τ (read_bot_none hread)).elim
+        · exact List.mem_append_left _ hm
+        · obtain ⟨τ, rfl⟩ := hout
+          exact (hv τ (read_bot_none hread)).elim
+        · exact List.mem_append_right _ hm
+      rw [← hsource] at hs
+      obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hs
+      exact ⟨⟨i, π.projs⟩, .base ((lookup_values Ω i).symm.trans hi) hread⟩
+
 end BorrowCheck.LLBCA.Call
 
 end

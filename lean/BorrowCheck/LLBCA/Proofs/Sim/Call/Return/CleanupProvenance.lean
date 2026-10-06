@@ -14,7 +14,7 @@ theorem cyclicResBorrow_write_var_frozen {Γ₀ : BC.LftCtx}
     {β : Option Lifetime} {τ_f τ_p : BC.Value} {τ_s : List BC.Value} {current : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀)
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ β₀ β τ_f τ_p τ_s))
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τ_s))
     (hw : EnvWrite Ω π (.mutBorrow ℓ β₀ β τ_f current) Ω')
     (hpayloads : ∀ {P name payload}, Read current P (.var name payload) → payload.Frozen Γ₀)
     (hcurrent : PathElem.var ∈ π.projs → current.Frozen Γ₀) :
@@ -23,6 +23,7 @@ theorem cyclicResBorrow_write_var_frozen {Γ₀ : BC.LftCtx}
   apply write_var_frozen_at hvars hr hw
   · intro P name payload hi
     cases hi with
+    | ifThenElse hv => cases hv
     | base hp hv => cases hv
     | derefMutBorrow hv hp hi => cases hv; exact hpayloads hi
     | var hv | derefBox hv | deadMutBorrow hv | deadShrBorrow hv
@@ -40,8 +41,8 @@ theorem resolve_reserved_var_frozen_of_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀)
     (hparity : Ω.CyclicResPairsUnderVar)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
@@ -51,6 +52,7 @@ theorem resolve_reserved_var_frozen_of_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       Read b.2 P (.var name payload) → payload.Frozen Γ₀ := by
   have hvars₁ := write_var_frozen hvars hl hwl
     (fun hr => by cases hr with
+      | ifThenElse hv => cases hv
       | base hp hv => cases hv
       | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv
@@ -97,8 +99,8 @@ theorem resolve_reserved_var_frozen_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀)
     (hparity : Ω.CyclicResPairsUnderVar)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b current) Ω₂)
@@ -108,7 +110,8 @@ theorem resolve_reserved_var_frozen_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name payload) → payload.Frozen Γ₀) := by
   obtain ⟨hseq, hpres⟩ := subtypedValSequence.frozen_identity
     (Γ := Γ) (Γ₀ := Γ₀) (Λ := Ω.loanSet) hto hviews
-  exact ⟨.cyclicResBorrow hl hb hd hseq hwl hwb,
+  exact ⟨.cyclicResBorrow hl hb hd hb (.base rfl)
+      (hseq.mono_alpha (Finset.empty_subset _)) hwl hwb,
     resolve_reserved_var_frozen_of_current hvars hparity hl hb hd hwl hwb hseq hpres⟩
 
 theorem resolve_reserved_var_frozen_identity_exists {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -118,8 +121,8 @@ theorem resolve_reserved_var_frozen_identity_exists {D : BC.DeclCtx} {Δ : TyVar
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
       Read b.2 P (.var name payload) → payload.Frozen Γ₀)
     (hparity : Ω.CyclicResPairsUnderVar)
-    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
     (hd : π_l.Disjoint π_b)
     (hto : current.toBC = p) (hviews : ∀ τ ∈ ts_b, τ = p) :
     ∃ Ω', DirectReorgEnd D Δ Γ Ω Ω' ∧
@@ -157,8 +160,8 @@ theorem simpleReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
   | tail hprefix hlast ih =>
       obtain ⟨hi, hn, hv⟩ := ih
       have hv' := binding_var_frozen_iff.mpr
-        (Env.var_payload_property_of_lookup (binding_var_frozen_iff.mp hv)
-          (hlast.lookup_varPayloads hi.wellFormed))
+        (hlast.var_payload_property hi.wellFormed Value.Frozen.hiddenShrLoanEnd
+          (binding_var_frozen_iff.mp hv))
       obtain ⟨hi', hn'⟩ := hi.preserve_simple hn hlast
       exact ⟨hi', hn', hv'⟩
 
@@ -186,6 +189,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
     (he : Value.var name w = v.endHardShrBorrows Γ) :
     ∃ inner, v = .var name inner ∧ w = inner.endHardShrBorrows Γ := by
   cases v with
+  | ifThenElse => simp [Value.endHardShrBorrows] at he
   | lit l => simp [Value.endHardShrBorrows] at he
   | var x v =>
       simp only [Value.endHardShrBorrows, Value.var.injEq] at he
@@ -198,12 +202,12 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       cases inner with
       | none => simp [Value.endHardShrBorrows] at he
       | some v => simp [Value.endHardShrBorrows] at he
-  | cyclicMutLoan vis ℓ α τf τs => simp [Value.endHardShrBorrows] at he
-  | cyclicMutBorrow ℓ α τp τc vc => simp [Value.endHardShrBorrows] at he
+  | cyclicMutLoan vis ℓ Α_c α τf τs => simp [Value.endHardShrBorrows] at he
+  | cyclicMutBorrow ℓ Α_c α τp τc vc => simp [Value.endHardShrBorrows] at he
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
   | fakeMutLoan α v => simp [Value.endHardShrBorrows] at he
   | shrLoan vis ℓ α v => simp [Value.endHardShrBorrows] at he
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
+  | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.endHardShrBorrows] at he
       split at he
       case isTrue h => cases he

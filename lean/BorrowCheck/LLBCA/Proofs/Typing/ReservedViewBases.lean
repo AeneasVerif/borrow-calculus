@@ -30,7 +30,8 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
-  | adt he | cons he => cases he
+  | adt he | cons he | symbolicElim he | symbolicSubtype he
+  | ifThenElseTrue he | ifThenElseFalse he => cases he
 
 theorem SharedSubtypeVT.pendingBorrow_initial_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -59,22 +60,23 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
-  | adt he | cons he => cases he
+  | adt he | cons he | symbolicElim he | symbolicSubtype he
+  | ifThenElseTrue he | ifThenElseFalse he => cases he
 
 theorem SharedSubtypeVT.cyclicBorrow_live_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {β₀ γ : Lifetime} {β : Option Lifetime}
     {p f promise current : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ β₀ β f p ts).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).WellFormed D Δ Γ Α allow)
     (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ β₀ β f p ts)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
       (.mutBorrow (some γ) promise current)) :
     BC.SharedSubtype D Δ.toBC Γ p current := by
   cases h with
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he; cases ht
-      exact .transRule ((hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1) hs
+      exact .transRule ((hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1) hs
   | mutBorrowDeadRight he hd hc =>
       cases he
       exact (hd.not_live hγ).elim
@@ -86,7 +88,8 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
-  | adt he | cons he => cases he
+  | adt he | cons he | symbolicElim he | symbolicSubtype he
+  | ifThenElseTrue he | ifThenElseFalse he => cases he
 
 end BorrowCheck.LLBCA
 
