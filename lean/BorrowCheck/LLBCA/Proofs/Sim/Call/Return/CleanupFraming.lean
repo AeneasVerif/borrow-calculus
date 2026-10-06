@@ -36,12 +36,12 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact fun b hb => (closedCycles_outer_bindings hclosed b hb).erased
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
   have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch)
-    Value.Frozen.hiddenShrLoanEnd hhard
+    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
-  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2 Value.Frozen.hiddenShrLoanEnd
-    (hsimple.checked hihard hshard)
+  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosedc⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
   have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic

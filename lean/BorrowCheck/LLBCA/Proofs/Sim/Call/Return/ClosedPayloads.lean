@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteSame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 
 @[expose] public section
 
@@ -140,6 +141,8 @@ theorem DirectReorgEnd.var_payload_property_of_closed
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
       Write v Q (.shrLoan false ℓ none w) v' → P v')
+    (hstableErase : ∀ {v v' : Value}, P v → v'.eraseCyclicSets = v.eraseCyclicSets →
+      v'.ClosedCycles → P v')
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     ∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
@@ -312,19 +315,9 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       rw [Call.sequence_varPayloads hseq] at hm
       exact hl.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
   | enlargeCyclicSets he =>
-      /- TODO(proof): the intermediate states of an `EnlargeCyclicSets` trace
-         need not be well formed (fresh members of a stored set may lack
-         coverage), so the per-write argument above does not apply. Mutable
-         pairs are never under `var` (a cyclic mutable loan is never frozen),
-         so they are harmless; a reserved pair may be stored inside a frozen
-         `var` payload, and then both halves change their stored set. Closing
-         this needs (a) a read correspondence `Ω ↔ Ω'` up to
-         `Value.eraseCyclicSets` along the closure, and (b) a stability
-         hypothesis on `P` for a simultaneous change of the stored set of a
-         closed reserved pair (true for `Value.ClosedCycles` and
-         `Value.Frozen`, the only instances). Proof-built cleanup traces
-         contain no enlarge steps. -/
-      sorry
+      intro hv
+      obtain ⟨payload₀, hv₀, hpe, hc⟩ := he.var_payload_back hwf hclosed hv
+      exact hstableErase (hp hv₀) hpe hc
 
 theorem ReorgEnd.Checked.var_payload_property
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
@@ -333,15 +326,18 @@ theorem ReorgEnd.Checked.var_payload_property
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
-      Write v Q (.shrLoan false ℓ none w) v' → P v') :
+      Write v Q (.shrLoan false ℓ none w) v' → P v')
+    (hstableErase : ∀ {v v' : Value}, P v → v'.eraseCyclicSets = v.eraseCyclicSets →
+      v'.ClosedCycles → P v') :
     (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧
       (∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload) := by
   induction h with
   | refl => exact ⟨hclosed, hp⟩
   | tail hprefix hlast ih =>
       exact ⟨hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.1
-          Value.ClosedCycles.hiddenShrLoanEnd,
-        hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.2 hstable⟩
+          Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc),
+        hlast.2.2.var_payload_property_of_closed hlast.1 hlast.2.1 ih.1 ih.2 hstable
+          hstableErase⟩
 
 end BorrowCheck.LLBCA
 

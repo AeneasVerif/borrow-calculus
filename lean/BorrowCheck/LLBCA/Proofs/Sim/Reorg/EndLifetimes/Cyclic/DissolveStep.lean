@@ -575,7 +575,7 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
       have hpayloads₁ : ∀ {π name payload},
           EnvRead Ω₁ π (.var name payload) → payload.ClosedCycles :=
         (hstep.var_payload_property hpayloads hpayloads
-          Value.ClosedCycles.hiddenShrLoanEnd).1
+          Value.ClosedCycles.hiddenShrLoanEnd (fun _ _ hc => hc)).1
       obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
         ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ hpayloads₁ rfl
       exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
