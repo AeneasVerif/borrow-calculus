@@ -121,4 +121,18 @@ example (D : BC.DeclCtx) (S : State) (π π_b : Path) (v : Value)
     PlaceEval D S π (.ptr π_b τ) [.deref] v π_b :=
   PlaceEval.deref rfl rfl hread hptr hlayout (PlaceEval.base rfl rfl rfl)
 
+example : EvalRv BC.DeclCtx.empty S (.resBorrow ⟨"x", []⟩)
+    (.ptr ⟨bid₀, []⟩ (.mutBorrow none (.lit .bool) (.lit .bool))) S := by
+  have hread : StateRead S ⟨bid₀, []⟩ (.lit (.bool true)) := by
+    refine HeapRead.base rfl ?_ (Read.empty rfl rfl)
+    simp [S, H, Heap.lookup, Heap.update]
+  have hplace : Place BC.DeclCtx.empty S ⟨"x", []⟩
+      (.lit (.bool true)) ⟨bid₀, []⟩ :=
+    Place.base rfl hread (PlaceEval.base rfl rfl rfl)
+  have hlayout : (.lit (.bool true) : Value).HasLayout BC.DeclCtx.empty
+      (.lit .bool) := by
+    simp only [Value.HasLayout, Value.layout]
+    rfl
+  exact EvalRv.resBorrow rfl hplace hlayout rfl rfl rfl
+
 end BorrowCheck.PL.Tests

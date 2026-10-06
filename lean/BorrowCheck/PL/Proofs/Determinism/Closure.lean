@@ -261,6 +261,12 @@ theorem EvalRv.closed {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue} {v : Value}
       refine ⟨hS, Finset.Subset.refl _, ?_⟩
       rw [Value.ids_ptr, Finset.singleton_subset_iff]
       exact (Place.ids_subset hS hplace).2
+  | resBorrow hrv hplace hlayout hτ hv hS' =>
+      subst hS'
+      subst hv
+      refine ⟨hS, Finset.Subset.refl _, ?_⟩
+      rw [Value.ids_ptr, Finset.singleton_subset_iff]
+      exact (Place.ids_subset hS hplace).2
   | shrBorrow hrv hplace hlayout hτ hv hS' =>
       subst hS'
       subst hv

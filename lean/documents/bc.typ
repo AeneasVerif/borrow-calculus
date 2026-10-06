@@ -5062,6 +5062,11 @@
       $#plPlace($D$, $S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
       $#plEvalRv($D$, $S$, $#rshrbrw($p$)$, $#plPtr($π$, $#tshrb($emptyset$, $tau_(p)$)$)$, $S$)$,
     ) $,
+    $ #nrule(
+      name: [Rv-ReservedBorrow],
+      $#plPlace($D$, $S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
+      $#plEvalRv($D$, $S$, $#erbrw($p$)$, $#plPtr($π$, $#tmutb($emptyset$, $tau_(p)$, $tau_(p)$)$)$, $S$)$,
+    ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(

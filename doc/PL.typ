@@ -281,6 +281,10 @@ Rvalues may allocate blocks, so their judgement update the state.
       $#place($S$, $p$, $v$, $pi$)$,
       $tau = #tshrb($#lerased$, $#layout($v$)$)$,
       $#eval($S$, $#ebrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
+    $ #nrule(name: [Rv-ReservedBorrow],
+      $#place($S$, $p$, $v$, $pi$)$,
+      $tau = #tmutb($#lerased$, $#layout($v$)$, $#layout($v$)$)$,
+      $#eval($S$, $#tpbrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
     $ #nrule(name: [Rv-New],
       $#evalop($S$, $o p$, $v$)
         quad id_"block" in.not #dom($#heap($S$)$)$,

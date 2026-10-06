@@ -173,6 +173,12 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
         (τ_p := τ_p) hrv (Place.rename σ hplace)
         (Value.hasLayout_rename hlayout) hτ (Value.rename_ptr σ π τ)
         (by rw [hS'])
+  | @resBorrow S' rv p v v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
+      subst hv
+      exact EvalRv.resBorrow (v_p := v_p.rename σ) (π := π.rename σ) (τ := τ)
+        (τ_p := τ_p) hrv (Place.rename σ hplace)
+        (Value.hasLayout_rename hlayout) hτ (Value.rename_ptr σ π τ)
+        (by rw [hS'])
   | @shrBorrow S' rv p v v_p π τ τ_p hrv hplace hlayout hτ hv hS' =>
       subst hv
       exact EvalRv.shrBorrow (v_p := v_p.rename σ) (π := π.rename σ) (τ := τ)

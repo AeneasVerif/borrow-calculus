@@ -61,6 +61,11 @@ inductive EvalRv (D : BC.DeclCtx) : State → BC.Rvalue → Value → State → 
       rv = .shrBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .shrBorrow none τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
+  | resBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
+      {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
+      rv = .resBorrow p → Place D S p v_p π →
+      v_p.HasLayout D τ_p → τ = .mutBorrow none τ_p τ_p →
+      v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | new : ∀ {S S' : State} {rv : BC.Rvalue} {op : BC.Operand}
       {v v_op : Value} {id_block : BlockId} {π : Path} {τ τ_op : BC.Value},
       rv = .new op → EvalOp D S op v_op →
@@ -88,6 +93,7 @@ attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Operand"] EvalRv.operand
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
 attribute [docRule "SharedBorrow"] EvalRv.shrBorrow
+attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
