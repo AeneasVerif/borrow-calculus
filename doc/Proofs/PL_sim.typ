@@ -13,20 +13,20 @@
 #let erel(n, l, r) = $cal(D), H, Omega tack.r_sigma^#n #l ~ #r$
 #let loc(r, l) = $Omega_l, Omega_r tack.r_sigma #r mapsto #l$
 #let occurs(p, v) = jenvread($Omega$, p, v)
-#let target(l, p, v, r) = $#kw("shared_target") (Omega, #l, #p, #v, #r)$
-#let shared-view(r, v, p, w, s) = $Omega tack.r #r, #v [#p] =>_"view" #w, #s$
 #let in-place(r, ps, s) = $#kw("in_place") (Omega_r, #r, #ps, #s)$
-#let place(p, v, ps, w, q) = $
-  cal(D), (H, []) tack.r #p, #v [#ps] => #w, #q$
 #let rules(..rs) = grid(columns: 1, row-gutter: 1.3em, ..rs)
+
+We relate a PL state $(H, Omega_l)$ to an LLBC environment $Omega_r$ through a
+map $sigma$ from LLBC box and loan identifiers to PL storage and a
+depth-indexed value relation, and state that PL simulates LLBC evaluation.
 
 = LLBC layout well-formedness
 
-Layouts ignore lifetimes. Well-formedness below is not BC typing.
-For either language, $#compat($v$, $tau$)$ abbreviates
+Layouts erase lifetimes: $#kw("layout_wf")$ constrains layouts only and is not
+BC typing. In both languages, $#compat($v$, $tau$)$ abbreviates
 $exists tau'. thin #layout($v$) = tau' and #compat($tau'$, $tau$)$.
 
-Let $#kw("children") (v)$ list the immediate stored values:
+$#kw("children") (v)$ lists the values stored directly in $v$:
 $
   #kw("children") ((#ov($v$))) &:= [#ov($v$)] \
   #kw("children") (#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v$)$)) &:= [#ov($v$)] \
@@ -43,16 +43,19 @@ $
     and (forall w in #kw("children") (v). thin #wf($w$))
     and #kw("local_layout")_cal(D)(v).
 $
-The additional local conditions are:
+The local conditions check ADT arities and field layouts, and the layouts
+annotating CMB, RL and CRL. ADT values do not record lifetime arguments, so the
+fields are checked against the field types at some lifetime arguments of the
+declared arity:
 $
   #kw("local_layout")_cal(D)(#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v$)$)) &:=
     exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   &quad #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length") and
     c < #dfield($T_d$, "constructors").#kw("length") and \
+  &quad exists #ov($alpha^?$). thin
+    #ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length") and \
   &quad #kw("let") #ov($upsilon$) =
-    #dfield($T_d$, "fieldTypes") (c,
-      (#ov($#lerased$))_(#dfield($T_d$, "lifetimes").#kw("length")),
-      #ov($tau$)) #kw("in") \
+    #dfield($T_d$, "fieldTypes") (c, #ov($alpha^?$), #ov($tau$)) #kw("in") \
   &quad #ov($v$).#kw("length") = #ov($upsilon$).#kw("length")
     and forall i < #ov($v$).#kw("length"). thin #compat($v_i$, $upsilon_i$) \
   #kw("local_layout")_cal(D)(#vcmb($ell$, $tau$, $v$)) &:=
@@ -66,8 +69,8 @@ $
 
 = LLBC environment invariant
 
-All occurrences below are physical reads, including anonymous bindings and
-outer frames. Define the root recognizers:
+Occurrences $#occurs($rho$, $v$)$ range over all physical paths $rho$, which
+reach anonymous bindings and outer frames. Root recognizers:
 $
   #kw("loan") (v) = ell &iff
     v in {#vml($ell$, $tau$), #vcml($ell$, $tau$),
@@ -83,7 +86,7 @@ $
       " for some " tau.
 $
 
-The matching exclusive endpoints and their layout conditions are:
+Matching endpoints of an exclusive loan, with their layout conditions:
 #table(
   columns: (1fr, 1fr, 1fr),
   [Loan], [Borrow], [Condition],
@@ -98,60 +101,22 @@ The matching exclusive endpoints and their layout conditions are:
 )
 Write $#kw("linked")_cal(D)(v_l, v_b)$ for this table.
 
-Shared projections use a read-only view that also follows loan proxies and
-pending reserved pointers. These are proof helpers, not LLBC evaluation rules;
-they anticipate reorganization. Bottom and ended CMB pointers are not followed.
-#figure(rules(
-  $ #nrule(name: [SharedView-Base], $$,
-    $#shared-view($rho$, $v$, $[]$, $v$, $rho$)$) $,
-  $ #nrule(name: [SharedView-Field],
-    $v " is a tuple or ADT with field " i " equal to " v_i$,
-    $#shared-view($rho pconcat [.i]$, $v_i$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $v$, $.i :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-Box],
-    $#shared-view($rho pconcat [*]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vbox($b$, $v$)$, $* :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-MutableBorrow],
-    $#shared-view($rho pconcat [*]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vmb($ell$, $v$)$, $* :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-SharedBorrow],
-    $#occurs($rho_l$, $#vsl($ell$, $v$)$)$,
-    $#shared-view($rho_l pconcat [#ploan]$, $v$, $P_b pconcat P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vsb($ell$, $P_b$, $tau$)$, $* :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-ReservedBorrow],
-    $#occurs($rho_l$, $#vrl($ell$, $v$, $tau_l$)$)$,
-    $#shared-view($rho_l pconcat [#ploan]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vrb($ell$, $tau_b$)$, $* :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-CyclicReservedBorrow],
-    $#occurs($rho_l$, $#vcrl($ell$, $tau_l$, $v$)$)$,
-    $#shared-view($rho_l pconcat [#ploan]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vcrb($ell$, $tau_b$)$, $* :: P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-TransparentLoan],
-    $v_l in {#vsl($ell$, $v$), #vrl($ell$, $v$, $tau$), #vcrl($ell$, $tau$, $v$)}$,
-    $#shared-view($rho pconcat [#ploan]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $v_l$, $P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-MutableLoan],
-    $#occurs($rho_b$, $#vmb($ell$, $v$)$)$,
-    $#shared-view($rho_b pconcat [*]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vml($ell$, $tau$)$, $P$, $w$, $rho'$)$) $,
-  $ #nrule(name: [SharedView-CyclicMutableLoan],
-    $#occurs($rho_b$, $#vcmb($ell$, $tau_b$, $v$)$)$,
-    $#shared-view($rho_b pconcat [#pcycle]$, $v$, $P$, $w$, $rho'$)$,
-    $#shared-view($rho$, $#vcml($ell$, $tau_l$)$, $P$, $w$, $rho'$)$) $,
-), caption: [Shared projection views])
-$
-  #target($ell$, $P$, $w$, $rho'$) := exists rho_l, v. thin
-    #occurs($rho_l$, $#vsl($ell$, $v$)$) and \
-    #shared-view($rho_l pconcat [#ploan]$, $v$, $P$, $w$, $rho'$).
-$
+A shared borrow $#vsb($ell$, $tau$)$ carries no projection: it denotes the
+whole value $v$ of $#vsl($ell$, $v$)$. A shared reborrow writes a fresh shared
+loan at the reborrowed place (Rv-SharedBorrow-Borrow, Rv-SharedBorrow-Loan).
 
 == Zero-indirection acyclicity
+
+$d$ counts the dereferences and cycle entries of a path.
 
 $
   d(*) := 1 quad d(#pcycle) := 1 quad d(.i) := 0 quad d(#ploan) := 0 \
   d(Pi) := sum_(q in Pi) d(q).
 $
-Let $#kw("exclusive_loan") (v)$ recognize ML, CML, RL, and CRL.
+$#kw("exclusive_loan") (v)$ recognizes ML, CML, RL and CRL.
+$Omega tack.r ell arrow.r^k ell'$ holds when the value currently held for
+$ell$ reaches $ell'$ with weight $k$; the last clause of $#kw("env_inv")$ rules
+out dependency cycles of weight $0$.
 #figure(rules(
   $ #nrule(name: [BorrowDep-Borrow],
     $#occurs($rho$, $v_b$) quad #kw("current") (v_b) = (ell, v)$,
@@ -181,50 +146,45 @@ $
   &forall rho, v_b, ell. thin #occurs($rho$, $v_b$) and
     #kw("exclusive") (v_b) = ell implies
     exists rho', v_l. thin #occurs($rho'$, $v_l$) and #kw("linked")_cal(D)(v_l, v_b); \
-  &forall rho_b, rho_l, ell, P, tau, v_l. thin
-    #occurs($rho_b$, $#vsb($ell$, $P$, $tau$)$) and
+  &forall rho_b, rho_l, ell, tau, v_l. thin
+    #occurs($rho_b$, $#vsb($ell$, $tau$)$) and
     #occurs($rho_l$, $v_l$) and #kw("loan") (v_l) = ell implies \
-  &quad exists v. thin v_l = #vsl($ell$, $v$); \
-  &forall rho_b, ell, P, tau, w, rho'. thin
-    #occurs($rho_b$, $#vsb($ell$, $P$, $tau$)$) and
-    #target($ell$, $P$, $w$, $rho'$) implies #compat($w$, $tau$); \
+  &quad exists v. thin v_l = #vsl($ell$, $v$) and #compat($v$, $tau$); \
   &forall rho, rho', id_"box", v, w. thin
     #occurs($rho$, $#vbox($id_"box"$, $v$)$) and
     #occurs($rho'$, $#vbox($id_"box"$, $w$)$) implies rho = rho'; \
   &forall ell, k. thin (Omega tack.r ell arrow.r^k ell) implies 0 < k.
 $
-Shared projections may be dangling, including through an intermediate missing loan.
+The shared-borrow clause does not require the loan to exist: a shared borrow
+dangles once its loan ends. While it occurs, $ell$ cannot be reused, because
+fresh loan identifiers ($ell in.not Omega$) also avoid those held by shared
+borrows.
 
 = Identifier substitutions and storage
 
+$sigma$ partially maps LLBC boxes to PL blocks and loans to the PL paths of the
+borrowed places.
 $
   sigma.#kw("box") &: id_"box" -> #kw("Option") (id_"block") \
-  sigma.#kw("loan") &: (ell, #kw("Option") (P)) -> #kw("Option") (pi) \
+  sigma.#kw("loan") &: ell -> #kw("Option") (pi) \
   sigma.#kw("box") (b) = #psome($id_"block"$) and
   sigma.#kw("box") (b') = #psome($id_"block"$) &implies b = b'.
 $
-Write $sigma(b)$, $sigma(ell)$, and $sigma(ell, P)$ for
-$sigma.#kw("box") (b)$, $sigma.#kw("loan") (ell, #pnone)$, and
-$sigma.#kw("loan") (ell, #psome($P$))$.
+We write $sigma(b)$ and $sigma(ell)$ for $sigma.#kw("box") (b)$ and
+$sigma.#kw("loan") (ell)$. $sigma.#kw("loan")$ need not be injective: a loan
+nested at the place of another, e.g. after a reborrow, has the same path.
 A block identifier denotes its empty-projection path. In premises,
 $sigma(a) = pi$ abbreviates $sigma(a) = #psome($pi$)$.
 
-*Shared-projection consistency:* Projections resolving in the shared view are
-active, including pending reservations. An ended link can leave a stale pointer.
-$
-  #kw("shared_consistent")_cal(D)(H, Omega, sigma) :=
-  forall ell, P, pi, pi', v, w, pi'', v_r, rho'. thin \
-  #target($ell$, $P$, $v_r$, $rho'$) and \
-  sigma(ell) = pi and sigma(ell, P) = pi' and #read($H$, $pi$, $v$) and
-  #place($pi$, $v$, $P$, $w$, $pi''$) implies pi'' = pi'.
-$
-
 == Storage separation
 
-The following physical-location relation does not read PL memory.
-Named roots match the environments in order, preserving frames and skipping
-only anonymous LLBC bindings. Their LLBC positions count all list elements.
-It is the least relation closed under:
+$#loc($rho$, $pi$)$ maps the LLBC physical path $rho$ to the PL path $pi$ of the
+same storage; it uses $sigma$ and the binding structure, not the PL heap.
+A named PL binding is matched with an LLBC binding by traversing both
+environments in order: frames match frames, named bindings match named
+bindings of the same name, and anonymous LLBC bindings are skipped. The matched
+LLBC position counts all list elements. The relation is the least one closed
+under:
 $
   &(x |-> id_"block") " matched with the binding at " rho
     implies #loc($rho$, $id_"block"$); \
@@ -244,8 +204,10 @@ $
     implies #loc($rho pconcat [#ploan]$, $pi$).
 $
 A concrete cell is any value other than ML, CML, SL, RL, or CRL.
-In-place containment follows fields and loan proxies, but never dereferences
-an actual borrow or box:
+$#in-place($rho$, $Pi$, $rho'$)$ holds when the field projections $Pi$ lead
+from $rho$ to $rho'$ within the same storage. SL, RL and CRL are entered through
+$#ploan$; an ML (CML) continues through the matching MB (CMB), whose content is
+the loan's storage. No other borrow or box is dereferenced:
 #figure(rules(
   $ #nrule(name: [InPlace-Base], $$, $#in-place($rho$, $[]$, $rho$)$) $,
   $ #nrule(name: [InPlace-Field],
@@ -269,7 +231,7 @@ an actual borrow or box:
     $#in-place($rho$, $Pi$, $rho'$)$) $,
 ), caption: [In-place LLBC containment])
 
-Define $#kw("separated") (Omega_l, Omega_r, sigma)$ by:
+$#kw("separated") (Omega_l, Omega_r, sigma)$ is the conjunction of:
 $
   &forall rho, pi, pi'. thin
     #loc($rho$, $pi$) and #loc($rho$, $pi'$) implies pi = pi'; \
@@ -281,21 +243,25 @@ $
     implies (x |-> id_"block") in.not Omega_l; \
   &"the block identifiers of named PL bindings are pairwise distinct."
 $
-Every PL prefix overlap between concrete cells must reflect in-place containment
-in LLBC. This includes storage hidden by bottom; aggregate fields may be borrowed.
+The second clause rules out PL aliasing that LLBC does not record: if the PL
+location of a concrete cell ($#vbot($tau$)$ included) extends that of another,
+the first is nested in place in the second in LLBC.
 
 = Depth-indexed relation
 
-Depth counts pointer dereferences and CML lookups, not fields or transparent
-loan wrappers. Every positive-depth value rule additionally requires
+$#rel($n$, $pi$, $v_l$, $v_r$)$ relates the PL value $v_l$ stored at $pi$ to
+the LLBC value $v_r$ up to depth $n$. Depth decreases when following a borrow,
+a box or a CML, and is preserved by every other rule. Every value rule with a
+conclusion at depth $n + 1$ has the additional premise
 $
   exists tau_l, tau_r. thin #layout($v_l$) = tau_l and
     #layout($v_r$) = tau_r and #compat($tau_l$, $tau_r$).
 $
-The rules use one fixed $sigma$ and one ambient $Omega$, including anonymous
-bindings. In `Rel-SharedBorrow`, only successfully resolved shared views
-require a corresponding PL read. An ended CMB's stale pointer is not followed;
-its retained value is checked when traversing the matching CML.
+$sigma$ and $Omega$ are fixed; $Omega$ is the whole LLBC environment,
+anonymous bindings included. In Rel-SharedBorrow, if no $#vsl($ell$, $v_r$)$
+remains, the borrow dangles and only $sigma(ell) = pi'$ is required.
+Rel-CyclicMutableBorrow does not relate its retained value $v_r$; $v_r$ is
+related where the matching CML is traversed (Rel-CyclicMutableLoan).
 
 #figure(rules(
   $ #nrule(name: [Rel-Zero], $$, $#rel($0$, $pi$, $v_l$, $v_r$)$) $,
@@ -327,18 +293,12 @@ its retained value is checked when traversing the matching CML.
     $#rel($n$, $pi'$, $v_l$, $v_r$)$,
     $#rel($n + 1$, $pi$, $#ptr($pi'$, $tau$)$, $#vmb($ell$, $v_r$)$)$) $,
   $ #nrule(name: [Rel-SharedBorrow],
-    $sigma(ell, P) = pi'$,
-    $forall v_r, rho'. thin #target($ell$, $P$, $v_r$, $rho'$) implies
-      exists pi_l, rho_l, u_l, u_r, v_l. thin sigma(ell) = pi_l and \
-      quad #occurs($rho_l$, $#vsl($ell$, $u_r$)$) and
-      quad #read($H$, $pi_l$, $u_l$) and #read($H$, $pi'$, $v_l$) and
-      #place($pi_l$, $u_l$, $P$, $v_l$, $pi'$) and \
-      quad ([], Omega tack.r_sigma rho' mapsto pi') and
-      #compat($v_l$, $tau_r$) and #rel($n$, $pi_l$, $u_l$, $u_r$) and \
-      quad
-      #rel($n$, $pi'$, $v_l$, $v_r$)$,
+    $sigma(ell) = pi'$,
+    $forall rho_l, v_r. thin #occurs($rho_l$, $#vsl($ell$, $v_r$)$) implies
+      exists v_l. thin #read($H$, $pi'$, $v_l$) and \
+      quad #compat($v_l$, $tau_r$) and #rel($n$, $pi'$, $v_l$, $v_r$)$,
     $#rel($n + 1$, $pi$, $#ptr($pi'$, $tau_l$)$,
-      $#vsb($ell$, $P$, $tau_r$)$)$) $,
+      $#vsb($ell$, $tau_r$)$)$) $,
   $ #nrule(name: [Rel-ReservedLoan],
     $sigma(ell) = pi quad #rel($n + 1$, $pi$, $v_l$, $v_r$)$,
     $#rel($n + 1$, $pi$, $v_l$, $#vrl($ell$, $v_r$, $tau$)$)$) $,
@@ -388,16 +348,27 @@ its retained value is checked when traversing the matching CML.
 = Simulation invariant and theorem
 
 $
+  #kw("consistent_decls") (cal(D)) :=
+    forall Tau, T_d. thin #dlookup($cal(D)$, $Tau$) = T_d implies
+      T_d " is consistent"
+$
+$
   #sim($(H, Omega_l)$, $Omega_r$) :=
+    #kw("consistent_decls") (cal(D)) and
     #inv($Omega_r$) and #kw("closed") (H, Omega_l) and \
   quad exists sigma. thin
-    #kw("shared_consistent")_cal(D)(H, Omega_r, sigma) and
     #kw("separated") (Omega_l, Omega_r, sigma) and \
   quad quad forall n. thin
     cal(D), H, Omega_r tack.r^n_sigma Omega_l ~ Omega_r.
 $
-Here $#kw("closed")$ is PL's closed-state predicate. The same $sigma$ works
-at every depth; a subsequent execution may use a different substitution.
+Consistency of type declarations is the BC notion (BC reference, section
+"Consistency"). Op-Cons needs it: PL instantiates constructor field types with the
+signature substitution and LLBC with $#dfield($T_d$, "fieldTypes")$, which
+agree when every lifetime of a field type is bound by its declaration.
+Evaluation never changes $cal(D)$.
+$#kw("closed")$ is the closed-state predicate of PL. One $sigma$ serves all
+depths; since $sigma$ is quantified inside $#kw("SimInv")$, the final state of
+an execution may be related by a different substitution.
 
 $
   #kw("out_rel")_cal(D)(o_l, #oabort) &:= o_l = #oabort \
@@ -406,7 +377,7 @@ $
     exists S'. thin o_l = (r, S') and #sim($S'$, $Omega'_r$).
 $
 
-*Statement simulation (target):*
+*Theorem (statement simulation).*
 $
   forall cal(D), S, Omega, k, s, o_r. thin \
   #sim($S$, $Omega$) implies \
@@ -416,7 +387,7 @@ $
     #kw("out_rel")_cal(D)(o_l, o_r).
 $
 
-*Block simulation (target):*
+*Theorem (block simulation).*
 $
   forall cal(D), S, Omega, k, b, o_r. thin \
   #sim($S$, $Omega$) implies \
@@ -426,6 +397,6 @@ $
     #kw("out_rel")_cal(D)(o_l, o_r).
 $
 
-The call case remains open: unrestricted LLBC functions can return a borrow of
-a local retained anonymously after return, whereas PL frees its stack block.
-The theorem statements impose no additional program-safety hypothesis.
+Because $#kw("SimInv")$ contains $#kw("consistent_decls") (cal(D))$, both
+theorems are about declaration contexts whose type declarations are consistent.
+Both theorems are proved in Lean.

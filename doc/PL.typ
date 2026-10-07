@@ -44,7 +44,9 @@
 
 PL operates on the same AST and declaration context $cal(D)$ as BC, but defines a
 different semantics that models borrows as pointers and ignores lifetimes.
-We use BC types purely for layout information.
+We reuse BC types for layout information - we directly reuse the BC types as they
+are used for type declarations, function signatures, and type annotations (in
+function calls for instance).
 As we do not model type sizes (in bytes), we track
 the type of values when evaluating place projections; in particular, we require
 dereferenced values to have the layout expected by the pointer (see `PlaceProj-Deref`).
@@ -53,6 +55,8 @@ because otherwise the field projections (that is the offsets) might dynamically 
 on runtime values: we have to make sure these projections operate over statically
 known types, so that we should in principle be able to compile them down to fixed
 byte offsets after the program is monomorphized.
+Moreover, not modelling type sizes implies that we do not reason about the fact that ADTs
+must have a statically known size: this has to be enforced separately.
 
 *Values, environments, and states:*
 $
