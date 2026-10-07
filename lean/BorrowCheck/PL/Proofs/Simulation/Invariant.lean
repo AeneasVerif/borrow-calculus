@@ -8,11 +8,6 @@ public import BorrowCheck.BC.DeclWellFormed
 
 namespace BorrowCheck.PL.Sim
 
-/-- `consistent_decls(𝒟)`: every type declaration of `𝒟` is consistent in the
-    BC sense. Part of `SimInv` (see `Statement.lean`). -/
-def ConsistentDecls (D : BC.DeclCtx) : Prop :=
-  ∀ T T_d, D.types T = some T_d → T_d.Consistent
-
 /-! # LLBC environment invariant
 
 See `doc/Proofs/PL_sim.typ`, section *LLBC environment invariant*. Every

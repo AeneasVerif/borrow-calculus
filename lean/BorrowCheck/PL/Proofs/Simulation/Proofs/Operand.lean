@@ -327,7 +327,7 @@ theorem VInv.pushLit {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp 
     (fun _ _ _ hr => by cases (read_lit_inv hr).2) (fun _ _ _ hr => by cases (read_lit_inv hr).2)
     (by simp)
 
-theorem EvalOp.simV (hD : ConsistentDecls D)
+theorem EvalOp.simV (hD : D.WellFormed)
     {Ω_a Ω'_a : LLBC.Env} {op : BC.Operand}
     {v : LLBC.Value} (hop : LLBC.EvalOp D Ω_a op v Ω'_a) :
     ∀ {m : Nat} {Hv : Heap} {Ω_p : Env}, VInv D S tmp Hv Ω_p (vEnv tmp m Ω_a) →
@@ -404,7 +404,8 @@ theorem EvalOp.simV (hD : ConsistentDecls D)
       have hmem : T_d.ctor n ∈ T_d.constructors := by
         simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
         exact List.getElem_mem hn
-      have hsupp := (hD T T_d hdecl).1 _ hmem
+      obtain ⟨hcons, -⟩ := hD.1 T T_d hdecl
+      have hsupp := hcons.1 _ hmem
       have hcomp' : ∀ k (hk : k < vs_l.length),
           vs_l[k].Compatible D ((T_d.ctor n).fields[k].subst (TypeDecl.operandSubst T_d αs τs)) := by
         intro k hk
@@ -487,7 +488,7 @@ theorem EvalOp.simV (hD : ConsistentDecls D)
       exact hvn
 
 /-- The operand-list part of `EvalOp.simV`: the results become `n` pending roots. -/
-theorem EvalOps.simV (hD : ConsistentDecls D)
+theorem EvalOps.simV (hD : D.WellFormed)
     {Ω₀ Ω₀' : LLBC.Env} {ops : List BC.Operand} {vs : List LLBC.Value}
     (hops : LLBC.EvalOps D Ω₀ ops vs Ω₀') {m : Nat} {Hv : Heap} {Ω_p : Env}
     (hvi : VInv D S tmp Hv Ω_p (vEnv tmp m Ω₀)) (hx : tmp ∉ opsVars ops) :

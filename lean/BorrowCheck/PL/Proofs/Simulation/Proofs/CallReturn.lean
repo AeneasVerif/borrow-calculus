@@ -120,7 +120,7 @@ theorem modify_append_lt {α : Type} (f : α → α) : ∀ (l₁ l₂ : List α)
         modify_append_lt f l₁ l₂ i (by simpa using h), List.cons_append]
 
 /-- Call-Body-Return after the callee body: move of the output, frame pop, store. -/
-theorem CallReturn.sim (hD : ConsistentDecls D)
+theorem CallReturn.sim (hD : D.WellFormed)
     {S₁ : State} {Ec E : Env} {Ω₁ Ω₂ Ω₄ : LLBC.Env} {p : BC.Place}
     {v_out v_dest : LLBC.Value} {ρ : LLBC.Path}
     (hinv : EnvInv D Ω₁ ∧ S₁.Closed ∧ ∃ σ : IdSubst, Separated S₁.env Ω₁ σ ∧

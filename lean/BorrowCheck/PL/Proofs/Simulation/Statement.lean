@@ -17,11 +17,11 @@ namespace BorrowCheck.PL.Sim
 
 See `doc/Proofs/PL_sim.typ`, section *Simulation invariant and theorem*. -/
 
-/-- `SimInv_𝒟((H, Ω_l), Ω_r)`. `closed` is PL's closed-state predicate
+/-- `SimInv_𝒟((H, Ω_l), Ω_r)`. `wf_decls(𝒟)` is `BC.DeclCtx.WellFormed`; `closed` is PL's closed-state predicate
     `State.Closed`. The same `σ` works at every depth; a subsequent execution
     may use a different substitution. -/
 def SimInv (D : BC.DeclCtx) (S : State) (Ω_r : LLBC.Env) : Prop :=
-  ConsistentDecls D ∧ EnvInv D Ω_r ∧ S.Closed ∧
+  D.WellFormed ∧ EnvInv D Ω_r ∧ S.Closed ∧
     ∃ σ : IdSubst, Separated S.env Ω_r σ ∧
       ∀ n, EnvRel D S.heap Ω_r σ n S.env Ω_r
 

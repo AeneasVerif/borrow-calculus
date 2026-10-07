@@ -54,7 +54,7 @@ theorem VInv.store {S₁ : State} {Ω₁ Ω₂ : LLBC.Env} {p : BC.Place} {tmp :
 
 theorem Assign.sim {S : State} {Ω Ω₁ Ω₂ : LLBC.Env} {n : Nat} {p : BC.Place}
     {rv : BC.Rvalue} {v_rv v_dest : LLBC.Value} {ρ : LLBC.Path}
-    (hD : ConsistentDecls D)
+    (hD : D.WellFormed)
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hrv : LLBC.EvalRv D Ω rv v_rv Ω₁) (hplace : LLBC.Place Ω₁ p .mut v_dest ρ)

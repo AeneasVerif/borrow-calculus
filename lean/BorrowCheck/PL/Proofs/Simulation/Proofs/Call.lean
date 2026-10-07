@@ -50,7 +50,7 @@ theorem updAll_vals {s : Finset BlockId} : ∀ {H : Heap} {χs : List BlockId} {
 theorem CallInit.sim {S : State} {Ω Ω_e : LLBC.Env} {f : String}
     {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b : BC.Block}
-    (hD : ConsistentDecls D)
+    (hD : D.WellFormed)
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hinit : LLBC.CallInit D Ω f αs τs ops b Ω_e) :

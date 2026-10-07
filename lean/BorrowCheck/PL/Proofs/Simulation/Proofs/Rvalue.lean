@@ -60,7 +60,7 @@ theorem shrPlace_sim {S : State} {Ω : LLBC.Env} {σ : IdSubst}
   exact ⟨v_p, π_p, hpl, hloc', hpl.read hx, (hrel' 1).localOK.1,
     PlaceEval.reach hpe hreach hrd, LLBC.PlaceEval.read_at_output hpe hrd⟩
 
-theorem EvalRv.simV (hD : ConsistentDecls D)
+theorem EvalRv.simV (hD : D.WellFormed)
     {S : State} {tmp : String} {Ω Ω₁ : LLBC.Env} {rv : BC.Rvalue} {v : LLBC.Value}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)

@@ -348,24 +348,26 @@ related where the matching CML is traversed (Rel-CyclicMutableLoan).
 = Simulation invariant and theorem
 
 $
-  #kw("consistent_decls") (cal(D)) :=
-    forall Tau, T_d. thin #dlookup($cal(D)$, $Tau$) = T_d implies
-      T_d " is consistent"
+  #kw("wf_decls") (cal(D)) :=
+    (forall Tau, T_d. thin #dlookup($cal(D)$, $Tau$) = T_d implies
+      #pwfdecl($cal(D)$, $T_d$)) and
+    (forall f, f_d. thin #dlookup($cal(D)$, $f$) = f_d implies
+      #pwffundecl($cal(D)$, $f_d$))
 $
 $
   #sim($(H, Omega_l)$, $Omega_r$) :=
-    #kw("consistent_decls") (cal(D)) and
+    #kw("wf_decls") (cal(D)) and
     #inv($Omega_r$) and #kw("closed") (H, Omega_l) and \
   quad exists sigma. thin
     #kw("separated") (Omega_l, Omega_r, sigma) and \
   quad quad forall n. thin
     cal(D), H, Omega_r tack.r^n_sigma Omega_l ~ Omega_r.
 $
-Consistency of type declarations is the BC notion (BC reference, section
-"Consistency"). Op-Cons needs it: PL instantiates constructor field types with the
-signature substitution and LLBC with $#dfield($T_d$, "fieldTypes")$, which
-agree when every lifetime of a field type is bound by its declaration.
-Evaluation never changes $cal(D)$.
+$#kw("wf_decls")$ is BC well-formedness of the declaration context. Op-Cons
+needs it: PL instantiates constructor field types with the signature
+substitution and LLBC with $#dfield($T_d$, "fieldTypes")$, which agree when
+every lifetime of a field type is bound by its declaration (a consequence of
+$#pwfdecl($cal(D)$, $T_d$)$). Evaluation never changes $cal(D)$.
 $#kw("closed")$ is the closed-state predicate of PL. One $sigma$ serves all
 depths; since $sigma$ is quantified inside $#kw("SimInv")$, the final state of
 an execution may be related by a different substitution.
@@ -397,6 +399,6 @@ $
     #kw("out_rel")_cal(D)(o_l, o_r).
 $
 
-Because $#kw("SimInv")$ contains $#kw("consistent_decls") (cal(D))$, both
-theorems are about declaration contexts whose type declarations are consistent.
+Because $#kw("SimInv")$ contains $#kw("wf_decls") (cal(D))$, both theorems are
+about well-formed declaration contexts.
 Both theorems are proved in Lean.
