@@ -16,7 +16,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
       match Q with
       | [] => some (ℓ, τ)
       | _ :: _ => none
-  | .var _ u | .mutBorrow _ _ _ _ u | .cyclicMutBorrow _ Α_c _ _ _ u
+  | .var _ u | .mutBorrow _ _ _ _ _ u | .cyclicMutBorrow _ Α_c _ _ _ u
   | .virtualMutLoan _ _ u _ _ | .fakeMutLoan _ u | .shrLoan _ _ _ u | .box u
   | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u
   | .resLoan _ _ _ _ _ u _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ u
@@ -89,7 +89,7 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
       simp only [mutLoanView] at h
       obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
       exact ⟨.deref :: P, vis, α₀, α, ts, .derefBox rfl rfl hr, hP⟩
-  | mutBorrow k β₀ β tp u =>
+  | mutBorrow k β₀ β tp₀ tp u =>
       simp only [mutLoanView] at h
       obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
       exact ⟨.deref :: P, vis, α₀, α, ts, .derefMutBorrow rfl rfl hr, hP⟩
@@ -213,11 +213,11 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst source; subst target
     simpa only [Value.mutLoanView] using ih Q
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres Q
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ A β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq Q
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case activatedResBorrow =>
@@ -254,7 +254,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     simp only [Value.mutLoanView]
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β tp tp' vc vc' hv hv' hα hp hs ih Q
+    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicMutBorrow =>

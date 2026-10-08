@@ -39,7 +39,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | tuple vs => exact Values.WellFormed.weak (vs := vs) h hD
   | mutLoan vis ℓ α₀ α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1⟩
-  | mutBorrow ℓ α₀ α tp v => exact ⟨h.2.1, h.2.2.1.weak hD, h.2.2.2⟩
+  | mutBorrow ℓ α₀ α tp₀ tp v =>
+      exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
+        BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.2, (h.2.2.1.wellFormed_iff hD).mp h.2.2.2.2⟩
   | deadMutBorrow α tp tc ov =>
       cases ov with
       | none => exact ⟨h.1, h.2.2.1, h.2.2.2⟩
@@ -66,9 +68,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf⟩
   | resBorrow =>
-      obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := h
+      obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := h
       have hlatest := (subtypeSequence.baseToLatest hD hp hs).toCompat hD hp
-      exact ⟨hlatest.trans hc, hp, hf, strong_sequence_weak hD hs hp⟩
+      exact ⟨hlatest.trans hc, hp, hf, BC.Subtype.toCompat hD hpin hf,
+        (hpin.wellFormed_iff hD).mp hf, strong_sequence_weak hD hs hp⟩
   | activatedResLoan =>
       exact ⟨h.2.1, h.2.2.1.weak hD, BC.Subtype.toCompat hD h.2.2.2 h.2.2.1.toBC⟩
   | activatedResBorrow =>
@@ -77,10 +80,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
         strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1⟩
   | cyclicResBorrow =>
-      have hlatest := (subtypeSequence.baseToLatest hD h.2.2.2.2.2.1 h.2.2.2.1).toCompat
-        hD h.2.2.2.2.2.1
-      exact ⟨h.2.2.1.trans hlatest.symm, h.2.2.2.2.1, h.2.2.2.2.2.1,
-        strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1⟩
+      obtain ⟨hβ, hcover, hc, hpin, hs, hf, hp, hts⟩ := h
+      have hlatest := (subtypeSequence.baseToLatest hD hp hs).toCompat hD hp
+      exact ⟨hc.trans hlatest.symm, hf, BC.Subtype.toCompat hD hpin hf,
+        (hpin.wellFormed_iff hD).mp hf, hp, strong_sequence_weak hD hs hp⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
@@ -116,13 +119,13 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨h.declsWf, h.tyVarsWf, hbindings, h.loanUnique, h.borrowUnique,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β₀, β, p, c, hb, hrel⟩ := h.mlToMb hl
-    exact ⟨π_b, β₀, β, p, c, hb,
-      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2).symm⟩
+    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
+    exact ⟨π_b, β₀, β, p₀, p, c, hb,
+      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2.1).symm⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
-      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2).symm⟩
+      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2.1).symm⟩
   · intros; rename_i hl
     obtain ⟨π_b, β, p, c, vc, hb, ht⟩ := h.cmlToCmb hl
     exact ⟨π_b, β, p, c, vc, hb,
@@ -132,14 +135,14 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨π_l, vis, α, f, ts, hl,
       BC.Subtype.toCompat h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
   · intros; rename_i hl hb
-    obtain ⟨π_b, res_b, α, β, p, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
+    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
     cases he
     exact (hf.toCompat h.declsWf (hb.weak_value hbindings).2.2.1).symm
   · intros; rename_i hl hb
-    obtain ⟨π_b, β, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
+    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀

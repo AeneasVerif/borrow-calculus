@@ -132,9 +132,9 @@ section Inversions
 variable {S : PathElems} {cur w w' c c' : Value} {ℓ' : LoanId} {βw : Option Lifetime}
 
 theorem Write.hwrap_mutBorrow_source {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value}
-    (hw : Write (.mutBorrow ℓ α₀ α τ_p c) S (.shrLoan false ℓ' βw cur) w')
-    (hS : S ≠ []) : ∃ c', w' = .mutBorrow ℓ α₀ α τ_p c' := by
+    {τ_p_0 τ_p : BC.Value}
+    (hw : Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) S (.shrLoan false ℓ' βw cur) w')
+    (hS : S ≠ []) : ∃ c', w' = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | derefMutBorrow hv hp hout hi =>
@@ -143,9 +143,9 @@ theorem Write.hwrap_mutBorrow_source {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
   | _ => simp_all
 
 theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.mutBorrow ℓ α₀ α τ_p c'))
-    (hS : S ≠ []) : ∃ c, w = .mutBorrow ℓ α₀ α τ_p c := by
+    {τ_p_0 τ_p : BC.Value}
+    (hw : Write w S (.shrLoan false ℓ' βw cur) (.mutBorrow ℓ α₀ α τ_p_0 τ_p c'))
+    (hS : S ≠ []) : ∃ c, w = .mutBorrow ℓ α₀ α τ_p_0 τ_p c := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | derefMutBorrow hv hp hout hi =>
@@ -758,9 +758,9 @@ theorem Env.hwrap_leaf_forward {π : Path} {w : Value}
     simp [hleaf e] at hc
 
 theorem Env.hwrap_mutBorrow_origin {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {c' : Value}
-    (hr : EnvRead (Ω.update i out) ρ (.mutBorrow ℓ α₀ α τ_p c')) :
-    ∃ π c, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p c) := by
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c' : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) :
+    ∃ π c, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) := by
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, -, hw⟩⟩
   · cases h
@@ -770,9 +770,9 @@ theorem Env.hwrap_mutBorrow_origin {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime}
     exact ⟨π, c, hr₀⟩
 
 theorem Env.hwrap_mutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {c : Value}
-    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p c)) :
-    ∃ ρ c', EnvRead (Ω.update i out) ρ (.mutBorrow ℓ α₀ α τ_p c') := by
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c : Value}
+    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p c)) :
+    ∃ ρ c', EnvRead (Ω.update i out) ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') := by
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, -, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr'⟩
   · obtain ⟨c', rfl⟩ := hw.hwrap_mutBorrow_source hS
@@ -1946,10 +1946,10 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hb, hrel⟩ := hwf.mlToMb hr₀
+    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hb, hrel⟩ := hwf.mlToMb hr₀
     obtain ⟨ρ, c', hb'⟩ := Env.hwrap_mutBorrow_forward hl hcur hwrite hb
-    exact ⟨ρ, α_b₀, α_b, τ_p, c', hb', hrel⟩
-  · intro π_b ℓ α_b₀ α_b τ_p v_cur hr
+    exact ⟨ρ, α_b₀, α_b, τ_p_0, τ_p, c', hb', hrel⟩
+  · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_mutBorrow_origin hl hcur hwrite hr
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hl', hrel⟩ := hwf.mbToMl hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
@@ -1969,11 +1969,11 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨ρ, vis, α, τ_f, τs, hl'', hty.hwrap_congr heq⟩
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_resLoan_origin hl hcur hwrite hr
-    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRb hr₀
+    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRb hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, res_b, α_b, β_b, τ_p_b, τ_f_b, τ_s_b, hb', h₁, h₂⟩
-  · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b τ_s_b hr
+    exact ⟨ρ, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb', h₁, h₂⟩
+  · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b₀ τ_f_b τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hl', h₁, h₂⟩ :=
@@ -1982,11 +1982,11 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨ρ, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, c', hl'', h₁, h₂⟩
   · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀, heq⟩ := Env.hwrap_cyclicResLoan_origin hl hcur hwrite hr
-    obtain ⟨π_b, β_b, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrb hr₀
+    obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrb hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, β_b, τ_f_b, τ_p, τ_s_b, hb', hty.hwrap_congr heq, hsub⟩
-  · intro π_b ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b hr
+    exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', hty.hwrap_congr heq, hsub⟩
+  · intro π_b ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀

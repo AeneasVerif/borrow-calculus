@@ -29,13 +29,13 @@ inductive DirectEnlargeCyclicSets (Γ : LftCtx) (Ω Ω' : Env) : Prop where
   /-- EnlargeCyclicSets-Reserved -/
   | reserved : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
       {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-      {τ_f τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value} {Ω₁ : Env},
+      {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value} {Ω₁ : Env},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
-      EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ'_s) →
+      EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) →
       Α_c ⊆ Α'_c →
       (∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ) →
       EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁ →
-      EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b τ_p τ'_s) Ω' →
+      EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω' →
       DirectEnlargeCyclicSets Γ Ω Ω'
 
 /-- `Γ ⊢ Ω ≈_cyclic Ω'`. As for `ReorgEnd`, the reference states reflexivity and

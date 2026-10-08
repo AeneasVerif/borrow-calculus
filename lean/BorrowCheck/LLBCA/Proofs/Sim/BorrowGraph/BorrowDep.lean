@@ -264,10 +264,10 @@ private theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     re-established. -/
 private theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId} {vis : Bool}
-    {α₀ α_l : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
+    {α₀ α_l : Lifetime} {α : Option Lifetime} {τ_p₀ τ_p τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
-      (.mutBorrow ℓ α₀ α τ_p (.mutLoan vis ℓ α₀ α_l τ_f τs))) :
+      (.mutBorrow ℓ α₀ α τ_p₀ τ_p (.mutLoan vis ℓ α₀ α_l τ_f τs))) :
     False :=
   hacyc.not_self_zero
     (by simpa using BorrowDep.loan (P := []) hread rfl (Read.base rfl rfl) rfl)

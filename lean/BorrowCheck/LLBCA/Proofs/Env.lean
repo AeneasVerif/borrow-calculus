@@ -474,8 +474,8 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
   · exact hℓ
 
 @[simp] theorem Value.loanSet_mutBorrow (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ : BC.Value) (v : Value) :
-    (Value.mutBorrow ℓ α₀ α τ v).loanSet = insert ℓ v.loanSet := by
+    (α : Option Lifetime) (τ₀ τ : BC.Value) (v : Value) :
+    (Value.mutBorrow ℓ α₀ α τ₀ τ v).loanSet = insert ℓ v.loanSet := by
   ext k
   simp [Value.loanSet, Value.loans]
 

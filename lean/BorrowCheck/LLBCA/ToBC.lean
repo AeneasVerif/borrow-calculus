@@ -17,6 +17,8 @@ def Literal.toBC : Literal → BC.Literal.Ty
   | ⟨true, lit⟩ => .val lit
   | ⟨false, lit⟩ => lit.ty
 
+-- The pinned views are named, though unused, so the generated table matches the reference.
+set_option linter.unusedVariables false in
 /-- Total conversion of an LLBC^α value to its BC type. -/
 @[equations "Conversion from LLBCα values to BC types",
   typst "tobc" [false] false]
@@ -28,7 +30,7 @@ def Value.toBC : Value → BC.Value
   | .tuple vs => .tuple (vs.map Value.toBC)
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
-  | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
+  | .mutBorrow _ _ α τ_p_0 τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
@@ -39,12 +41,12 @@ def Value.toBC : Value → BC.Value
   | .shrLoan false _ _ v => v.toBC
   | .shrBorrow _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
-  | .resBorrow true _ _ α τ_p τs _ β τ_f =>
+  | .resBorrow true _ _ α τ_p τs _ β τ_f_0 τ_f =>
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f
-  | .resBorrow false _ _ _ τ_p τs _ β τ_f =>
+  | .resBorrow false _ _ _ τ_p τs _ β τ_f_0 τ_f =>
       .mutBorrow β τ_f (latestFuture τ_p τs)
   | .activatedResBorrow α τ_p β τ_f _ => .resBorrow α τ_p β τ_f
-  | .cyclicResBorrow _ _ _ β τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
+  | .cyclicResBorrow _ _ _ β τ_f_0 τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
   | .resLoan true _ _ α τ_p v_c _ _ β τ_f τs =>
       .resLoan α τ_p v_c.toBC β (latestFuture τ_f τs)
   | .resLoan false _ _ _ _ _ true _ β τ_f τs =>

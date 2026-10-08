@@ -14,8 +14,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .var x c => ∃ d, w = .var x d ∧ InitialViews D Δ Γ c d
     | .tuple cs => ∃ ds, w = .tuple ds ∧ InitialViewsList D Δ Γ cs ds
     | .box c => ∃ d, w = .box d ∧ InitialViews D Δ Γ c d
-    | .mutBorrow ℓ α₀ α τ c =>
-        ∃ d, w = .mutBorrow ℓ α₀ α τ d ∧ InitialViews D Δ Γ c d
+    | .mutBorrow ℓ α₀ α τ₀ τ c =>
+        ∃ d, w = .mutBorrow ℓ α₀ α τ₀ τ d ∧ InitialViews D Δ Γ c d
     | .deadMutBorrow α τ_p τ_c (some c) =>
         ∃ d, w = .deadMutBorrow α τ_p τ_c (some d) ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
@@ -63,7 +63,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | activatedResLoan α p τ β f c | activatedResBorrow α p β f c =>
           exact ⟨_, rfl, InitialViews.refl c⟩
       | lit q l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ Α_c α τ_f τs => rfl
-      | var x c | box c | mutBorrow ℓ α₀ α τ c | cyclicMutBorrow ℓ Α_c α τ_p τ_c c
+      | var x c | box c | mutBorrow ℓ α₀ α τ₀ τ c | cyclicMutBorrow ℓ Α_c α τ_p τ_c c
       | virtualMutLoan α₀ α c τ_f τs | fakeMutLoan α c | shrLoan vis ℓ α c =>
           exact ⟨_, rfl, InitialViews.refl _⟩
       | ifThenElse s b c τ =>
@@ -82,7 +82,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .var x d => ∃ c, v = .var x c ∧ InitialViews D Δ Γ c d
     | .tuple ds => ∃ cs, v = .tuple cs ∧ InitialViewsList D Δ Γ cs ds
     | .box d => ∃ c, v = .box c ∧ InitialViews D Δ Γ c d
-    | .mutBorrow ℓ a₀ α p d => ∃ c, v = .mutBorrow ℓ a₀ α p c ∧ InitialViews D Δ Γ c d
+    | .mutBorrow ℓ a₀ α p₀ p d => ∃ c, v = .mutBorrow ℓ a₀ α p₀ p c ∧ InitialViews D Δ Γ c d
     | .deadMutBorrow α p t (some d) =>
         ∃ c, v = .deadMutBorrow α p t (some c) ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c β p t d =>
@@ -121,7 +121,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       cases h
       cases v with
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => rfl
-      | var x c | box c | mutBorrow ℓ a₀ α p c | cyclicMutBorrow ℓ Α_c α p t c
+      | var x c | box c | mutBorrow ℓ a₀ α p₀ p c | cyclicMutBorrow ℓ Α_c α p t c
       | virtualMutLoan a₀ α c f ts | fakeMutLoan α c | shrLoan vis ℓ α c
       | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ Α_c b₀ β f ts c
       | activatedResLoan α p t β f c | activatedResBorrow α p β f c =>

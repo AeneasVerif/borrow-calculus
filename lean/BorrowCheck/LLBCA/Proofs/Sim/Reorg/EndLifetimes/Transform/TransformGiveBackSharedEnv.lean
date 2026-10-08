@@ -456,13 +456,13 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+    {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
     {allowDead allowDead₁ : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hwf₁ : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ Γ ∅ allowDead₁)
     (hborrow : EnvRead Ω π_b
-      (.mutBorrow ℓ₀ α₀ α_b τ_p source))
+      (.mutBorrow ℓ₀ α₀ α_b τ_p_0 τ_p source))
     (hloan : EnvRead Ω π_l
       (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hdisj : Path.Disjoint π_l π_b)
@@ -473,7 +473,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hborrowTransform :
       Value.SharedTransform D Δ Γ
-        (.mutBorrow ℓ₀ α₀ α_b τ_p source)
+        (.mutBorrow ℓ₀ α₀ α_b τ_p_0 τ_p source)
         (.deadMutBorrow none τ_p τ_c none))
     (hloanTransform :
       Value.SharedTransform D Δ Γ

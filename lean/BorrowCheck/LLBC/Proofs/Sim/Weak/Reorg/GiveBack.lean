@@ -80,10 +80,10 @@ theorem Env.WeakWellFormed.giveBack_extracted
     (BC.Compat.ofShape hretWF.toBC (hs.read hl).toBC hreturnShape)
 
 theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {tp tc : BC.Value} {P : PathElems} {r : Value}
-    (h : Read (.mutBorrow ℓ α₀ α tp (.bot none tc)) P r)
+    {α : Option Lifetime} {tp₀ tp tc : BC.Value} {P : PathElems} {r : Value}
+    (h : Read (.mutBorrow ℓ α₀ α tp₀ tp (.bot none tc)) P r)
     (hp : r.loanId ≠ none ∨ r.mutBorrowId ≠ none) :
-    r = .mutBorrow ℓ α₀ α tp (.bot none tc) := by
+    r = .mutBorrow ℓ α₀ α tp₀ tp (.bot none tc) := by
   cases P with
   | nil => exact h.det (.base rfl rfl)
   | cons e P =>
@@ -118,10 +118,10 @@ theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
 theorem Env.WeakWellFormed.mutBorrow_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
-    {α β : Option Lifetime} {tp tf : BC.Value} {ts : List BC.Value}
+    {α β : Option Lifetime} {tp₀ tp tf : BC.Value} {ts : List BC.Value}
     {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp vc))
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
     (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp vc.toBC none) Ω₁)
@@ -130,7 +130,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
   have hdead : (Value.deadMutBorrow none tp vc.toBC none).WeakWellFormed D Δ :=
-    ⟨hv.1.symm, hv.2.2, hv.2.1.toBC⟩
+    ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBC⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.derefMutBorrow rfl rfl (.base rfl rfl))
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl

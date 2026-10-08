@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 /-- Annotation-insensitive potential; only a real bottom has zero potential. -/
 def Value.operandNodes : Value → Nat
   | .bot none _ => 0
-  | .var _ v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ v
+  | .var _ v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ Α_c _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ Α_c _ _ _ _ v
@@ -31,7 +31,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | var a v => simp [Value.operandNodes] at h
   | tuple vs => simp [Value.operandNodes] at h
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.operandNodes] at h
-  | mutBorrow ℓ α₀ α τ v => simp [Value.operandNodes] at h
+  | mutBorrow ℓ α₀ α τ₀ τ v => simp [Value.operandNodes] at h
   | deadMutBorrow α τ_p τ_c ov =>
       cases ov with
       | none => simp [Value.operandNodes] at h

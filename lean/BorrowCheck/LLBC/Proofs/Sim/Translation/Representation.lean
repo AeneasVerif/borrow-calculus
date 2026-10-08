@@ -31,7 +31,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hv hv' hp hf hs =>
       subst v; subst v'
       obtain ⟨τ, he, hc⟩ := ToLLBC.cases_iff.mp hr
-      exact .cyclicResBorrow rfl (repr_annotation hD hw.2.2.1 hp hc) he
+      exact .cyclicResBorrow rfl (repr_annotation hD hw.2.2.2.2.1 hp hc) he
   | activatedResBorrow hv hv' hp hf he =>
       subst v; subst v'
       exact .activatedResBorrow rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))

@@ -23,7 +23,7 @@ namespace BorrowCheck.LLBCA
 def Value.cycleHead : Value → Option (Nat × LoanId × Option Lifetime × BC.LftSet)
   | .cyclicMutLoan _ ℓ Α_c _ _ _ => some (0, ℓ, none, Α_c)
   | .cyclicMutBorrow ℓ Α_c _ _ _ _ => some (1, ℓ, none, Α_c)
-  | .cyclicResBorrow ℓ Α_c β₀ _ _ _ _ => some (2, ℓ, some β₀, Α_c)
+  | .cyclicResBorrow ℓ Α_c β₀ _ _ _ _ _ => some (2, ℓ, some β₀, Α_c)
   | .cyclicResLoan _ ℓ Α_c β₀ _ _ _ _ => some (3, ℓ, some β₀, Α_c)
   | _ => none
 
@@ -153,14 +153,14 @@ theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
 
 theorem Value.cycleHead_crb {y : Value} {ℓ : LoanId} {β₀ : Lifetime}
     {Α_c : BC.LftSet} (h : y.cycleHead = some (2, ℓ, some β₀, Α_c)) :
-    ∃ β f p ts, y = .cyclicResBorrow ℓ Α_c β₀ β f p ts := by
+    ∃ β f₀ f p ts, y = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts := by
   unfold Value.cycleHead at h
   split at h
   next => simp at h
   next => simp at h
-  next ℓ' Α' β₀' β f p ts =>
+  next ℓ' Α' β₀' β f₀ f p ts =>
     simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
-    exact ⟨β, f, p, ts, by rw [h.1, h.2.1, h.2.2]⟩
+    exact ⟨β, f₀, f, p, ts, by rw [h.1, h.2.1, h.2.2]⟩
   next => simp at h
   next => simp at h
 
@@ -189,9 +189,9 @@ theorem Value.ClosedCycles.write_sameShape {src out ov nv : Value} {P : PathElem
     obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_fwd hr hhead hc hb
     obtain ⟨β', p', c', v', rfl⟩ := Value.cycleHead_cmb hhz
     exact ⟨Q_b, β', p', c', v', hz, hpre⟩
-  · intro Q ℓ Α_c β₀ β f p ts hq
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hq
     obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hq
-    obtain ⟨β', f', p', ts', rfl⟩ := Value.cycleHead_crb hhy
+    obtain ⟨β', f₀', f', p', ts', rfl⟩ := Value.cycleHead_crb hhy
     obtain ⟨Q_l, vis, β_l, τ_l, τs_l, v_c, hl, hpre⟩ := h.2 hy
     obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_fwd hr hhead hc hl
     obtain ⟨vis', β_l', τ_l', τs_l', v', rfl⟩ := Value.cycleHead_crl hhz
@@ -201,11 +201,11 @@ theorem Env.CyclicResPairsUnderVar.write_sameShape {Ω Ω' : Env} {π : Path} {o
     (h : Ω.CyclicResPairsUnderVar) (hr : EnvRead Ω π ov) (hw : EnvWrite Ω π nv Ω')
     (hhead : ov.cycleHead = nv.cycleHead) (hc : ∀ e, ov.childAt e = nv.childAt e) :
     Ω'.CyclicResPairsUnderVar := by
-  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+  intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b₀ τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
   obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hl
   obtain ⟨vis', β', f', ts', v', rfl⟩ := Value.cycleHead_crl hhy
   obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_back hr hhead hc hb
-  obtain ⟨β'', f'', p'', ts'', rfl⟩ := Value.cycleHead_crb hhz
+  obtain ⟨β'', f₀'', f'', p'', ts'', rfl⟩ := Value.cycleHead_crb hhz
   exact h hy hz
 
 theorem shrLoan_sameShape {vis : Bool} {ℓ : LoanId} {α α' : Option Lifetime} {v : Value} :

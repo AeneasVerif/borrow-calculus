@@ -70,8 +70,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v_c → Moveable D Δ Ω v
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → Moveable D Δ Ω v
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {v? : Option Value},
@@ -95,16 +95,16 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_f : BC.Value} {τs : List BC.Value},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f → Moveable D Δ Ω v
+      {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f → Moveable D Δ Ω v
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Moveable D Δ Ω v_b → Moveable D Δ Ω v
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f τ_p : BC.Value} {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs → Moveable D Δ Ω v
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs → Moveable D Δ Ω v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
@@ -377,7 +377,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
-      v = .mutBorrow ℓ α (some β) τ_p v_c →
+      v = .mutBorrow ℓ α (some β) τ_p τ_p v_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value itself is stored in the new shared loan,
       and the shared subtyping is taken directly from it, exactly as in
@@ -444,7 +444,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
-      v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
+      v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
   | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}

@@ -69,9 +69,9 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       exact congrArg succPath (h.1.borrowUnique hs hs' hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
-      obtain ⟨σ, β₀, β, tp, vc, hb, ht⟩ := h.1.mlToMb hs
-      exact ⟨succPath σ, β₀, β, tp, vc, read_succ hb, ht⟩
-    · intro π ℓ α₀ α tp vc hr
+      obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
+      exact ⟨succPath σ, β₀, β, tp₀, tp, vc, read_succ hb, ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
       exact ⟨succPath σ, vis, β₀, β, τ, ts, read_succ hl, ht⟩
@@ -105,10 +105,10 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
     · intro π π' ℓ v v' hr hr' hid hid'
       exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
-      obtain ⟨σ, β₀, β, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
+      obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
       obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
-      exact ⟨σ', β₀, β, tp, vc, hb', ht⟩
-    · intro π ℓ α₀ α tp vc hr
+      exact ⟨σ', β₀, β, tp₀, tp, vc, hb', ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
       exact ⟨σ', vis, β₀, β, τ, ts, hl', ht⟩

@@ -168,12 +168,12 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
     | mutLoan vis ℓ α₀ α τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone.2
-    | mutBorrow ℓ α₀ α τ_p w =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
-          omega) hall.2.2.2 hnone.2.2 rfl
+          omega) hall.2.2.2.2 hnone.2.2 rfl
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none => trivial
@@ -329,10 +329,10 @@ def RestoredSequence
     `ReorgEnd-MutableBorrow-Cyclic` (nested) gets the two alternatives here. -/
 theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     {vis : Bool} {ℓ ℓ_b : LoanId} {α₀ α_l α_b₀ : Lifetime}
-    {α : Option Lifetime} {τ_f τ_p : BC.Value}
+    {α : Option Lifetime} {τ_f τ_p_0 τ_p : BC.Value}
     {τs : List BC.Value} {v_c : Value}
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
-    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ_b α_b₀ α τ_p v_c)) :
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ_b α_b₀ α τ_p_0 τ_p v_c)) :
     Path.Disjoint π_l π_b ∨
       Path.IsPrefix (π_b ++ [PathElem.deref]) π_l := by
   obtain ⟨pos_l, P_l⟩ := π_l
@@ -365,7 +365,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       · -- the loan is reachable from the borrow: the first step is `deref`
         subst hQ
         obtain ⟨w, hw, hinner⟩ := EnvRead.split hloan
-        obtain rfl : w = Value.mutBorrow ℓ_b α_b₀ α τ_p v_c :=
+        obtain rfl : w = Value.mutBorrow ℓ_b α_b₀ α τ_p_0 τ_p v_c :=
           EnvRead.det hw hborrow
         cases Q with
         | nil =>
@@ -392,9 +392,9 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
-      (.mutBorrow ℓ α₀ α τ_p v_c))
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -424,10 +424,10 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     ⟨hcurrent.of_empty_alpha, hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.1.change_alpha
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   have hvalueValid :=
-    (hinv.allValid.read hborrow).2.2.2
+    (hinv.allValid.read hborrow).2.2.2.2
   have hroot :=
     hborrow.append
       (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
@@ -459,9 +459,9 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
-      (.mutBorrow ℓ α₀ α τ_p v_c))
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -578,8 +578,8 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
-    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c))
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -596,7 +596,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   subst α_l₀
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
-    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.1.change_alpha
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) := ⟨(hfuture hloan).of_empty_alpha, hwLoan.2.2.1⟩
@@ -605,7 +605,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
-    (hinv.allValid.read hborrow).2.2.2
+    (hinv.allValid.read hborrow).2.2.2.2
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ

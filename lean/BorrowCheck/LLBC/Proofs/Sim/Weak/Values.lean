@@ -103,8 +103,11 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         ih i hiv (hw.get (List.getElem?_eq_getElem hiv))
   | mutBorrow hv ht hl hp hs ih =>
       subst hv; subst ht
+      obtain ⟨hcv, hwv, hwp, hpin, hwpin⟩ := hw
+      have hwview := (hp.wellFormed_iff hD).mpr hwpin
+      have hcp := hpin.trans (hp.toCompat hD hwview).symm
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl hp (ih hw.2.1)
+      exact .mutBorrow rfl rfl hcp (ih hwv)
   | cyclicMutBorrow hv ht hl hp hs =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -230,14 +233,16 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc =>
       subst ht
       exact compat_view hc
-  | @resBorrow Γ v τ p f f' view ts res ℓ α₀ α β₀ α' β β' hv hl hβ hm hf hs =>
+  | resBorrow hv hle hge hm hc hs =>
+      rename_i Γ v τ p f₀ f f' view ts res ℓ α₀ α β₀ α' β β'
       subst hv
-      obtain ⟨hpf, hp, hwf, hts⟩ := hw
+      obtain ⟨hpf, hp, hwf, hfpin, hwfpin, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
       have hbase := (weak_latestFuture hp hts).2
+      have hwf' := (hc.wellFormed_iff hD).mpr hwfpin
+      have hf := hfpin.trans (hc.toCompat hD hwf').symm
       have hfv := (hbase.symm.trans hpf).trans hf
       have hviewf := hlatest.symm.trans hfv
-      have hwf' := (hf.wellFormed_iff hD).mp hwf
       have hwr : (BC.Value.resBorrow α' view β' f').WellFormed D Δ.toBC :=
         BC.Value.WellFormed.resBorrow_iff.mpr ⟨hviewf, hview, hwf'⟩
       cases res with
@@ -250,10 +255,11 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact (BC.Compat.resBorrow rfl
             (.mutBorrow rfl rfl hf hlatest)).trans
             ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
-  | cyclicResBorrow hv ht hl hm hf hs =>
+  | cyclicResBorrow hv ht hge hm hc hs =>
       subst hv; subst ht
-      obtain ⟨hfp, hwf, hp, hts⟩ := hw
+      obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
+      have hf := hfpin.trans (hc.toCompat hD ((hc.wellFormed_iff hD).mpr hwfpin)).symm
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompat hD hview))
   | activatedResBorrow hv ht hs ih =>

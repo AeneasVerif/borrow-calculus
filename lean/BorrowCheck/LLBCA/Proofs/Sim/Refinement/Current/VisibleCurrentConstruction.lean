@@ -43,7 +43,7 @@ theorem CyclicRepr.of_write
       exact ⟨rfl, ih (hr.after_child rfl) h⟩
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
@@ -100,9 +100,10 @@ theorem VisibleViewSpine.write_wellFormed
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       dsimp only [VisibleViewSpine] at hs
-      have hchild := ih hs hsrc.2.2.1 rfl
+      have hchild := ih hs hsrc.2.2.2.1 rfl
       have hrel := CyclicRepr.of_write hs.read hleaf hw
-      exact ⟨hsrc.1, hrel.compatType hD hsrc.2.2.1 hchild hsrc.2.1, hchild, hsrc.2.2.2⟩
+      exact ⟨hsrc.1, hrel.compatType hD hsrc.2.2.2.1 hchild hsrc.2.1, hsrc.2.2.1, hchild,
+        hsrc.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨hsrc.1, ih hs hsrc.2 rfl⟩
@@ -224,8 +225,8 @@ theorem VisibleViewSpine.write_cyclicPairs
     exact ⟨R, a, p, c, child, hfwd hb (by simp), ht⟩
   · intro Q vis k A b₀ b f ts child hr
     have hr₀ := hback hr (by simp)
-    obtain ⟨R, a, f', p, ts', hb, ht, hf⟩ := hpairs.2 hr₀
-    exact ⟨R, a, f', p, ts', hfwd hb (by simp), ht, hf⟩
+    obtain ⟨R, a, f₀', f', p, ts', hb, ht, hf⟩ := hpairs.2 hr₀
+    exact ⟨R, a, f₀', f', p, ts', hfwd hb (by simp), ht, hf⟩
 
 theorem EnvWrite.visible_currentRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -249,7 +250,7 @@ theorem EnvWrite.visible_currentRefine
   have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
     ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
   have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ Γ Ω := by
-    intro Q k β₀ β τ_p c hr
+    intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
   have hsbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').SharedBorrowLinked D Δ Γ Ω := by

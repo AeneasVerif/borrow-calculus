@@ -248,7 +248,7 @@ theorem SourceConstructorRefines.pullback_mutBorrow
             have hview : SharedSubtype D Δ Γ source (.mutBorrow (some β) f₀ p₀) :=
               .transRule hold (.resBorrowActivate rfl rfl .empty)
             obtain ⟨γ, q, x, hhead, hn, hγ, hq, hx⟩ :=
-              hview.mutBorrow_source_view hD hws hli.2.1
+              hview.mutBorrow_source_view hws hli.2.1
             have heq : some x = some s := by
               simpa only [hhead, Value.borrowCurrent] using
                 (accessHead_borrowCurrent source).trans he
@@ -263,9 +263,9 @@ theorem SourceConstructorRefines.pullback_mutBorrow
               .transRule (.resBorrowActivate rfl rfl .empty)
                 (.mutBorrow rfl rfl hβ hf ht)⟩
   have hrb : ∀ α p β f, initial ≠ .resBorrow α p β f := by simpa only [not_exists] using hrb
-  obtain ⟨α, q, i, rfl, hα, hp, hb⟩ := hbase.mutBorrow_source hD hw hlb.1 hm hsl hrl hrb
-  obtain ⟨β, r, s, he, hn, hβ, hq, hs⟩ := hold.mutBorrow_source_view hD hws hli.1
-  obtain ⟨β', r', s', he', hn', hβ', hq', hs'⟩ := hnew.mutBorrow_source_view hD hws hlb.1
+  obtain ⟨α, q, i, rfl, hα, hp, hb⟩ := hbase.mutBorrow_source hw hlb.1 hm hsl hrl hrb
+  obtain ⟨β, r, s, he, hn, hβ, hq, hs⟩ := hold.mutBorrow_source_view hws hli.1
+  obtain ⟨β', r', s', he', hn', hβ', hq', hs'⟩ := hnew.mutBorrow_source_view hws hlb.1
   obtain ⟨heβ, rfl, rfl⟩ := Value.mutBorrow.inj (he.symm.trans he')
   cases Option.some.inj heβ
   have hslive := Value.accessHead_allLive hls
@@ -778,9 +778,9 @@ private theorem source_pullback_mutBorrow
   have hvl := hwf.allLive_of_envRead hr
   obtain ⟨hpc, hcy, hal, hab, hite⟩ := hstruct.exclusions
   rcases hnew.constructor_source hvw hvl hlt trivial hpc hcy hal hab hite with
-    ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
-    ⟨ℓ, A, β₀, β, future, promise, suffix, rfl⟩
-  · have hread : Read (.mutBorrow ℓ α₀ α promise child) [PathElem.deref] child :=
+    ⟨ℓ, α₀, α, promise₀, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
+    ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, rfl⟩
+  · have hread : Read (.mutBorrow ℓ α₀ α promise₀ promise child) [PathElem.deref] child :=
       .derefMutBorrow rfl rfl (.base rfl rfl)
     obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hlb.1
     by_cases hrb : ∃ α' p' β f, initial = .resBorrow α' p' β f
@@ -799,7 +799,7 @@ private theorem source_pullback_mutBorrow
               exact ⟨_, .resBorrowCurrent hc, .resBorrowDeadRight rfl (.mutBorrow rfl rfl hgeS hpS hs),
                 .transRule (.resBorrowActivate rfl rfl .empty) (.mutBorrow rfl rfl hβ hf ht)⟩
     have hrbI : ∀ α' p' β f, initial ≠ .resBorrow α' p' β f := by simpa only [not_exists] using hrb
-    obtain ⟨a', q, i, rfl, hge, hq, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmI hsI hrI hrbI
+    obtain ⟨a', q, i, rfl, hge, hq, hbi⟩ := hbase.mutBorrow_source hw hlb.1 hmI hsI hrI hrbI
     obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
     obtain ⟨ζ, hc, hs, ht⟩ := ih (hr.append hread)
       (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2 hli.2.2 hlb.2.2 hbi hsI hsT

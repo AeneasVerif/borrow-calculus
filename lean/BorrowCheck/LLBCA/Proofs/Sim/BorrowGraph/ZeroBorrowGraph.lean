@@ -18,7 +18,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
-  | .mutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
+  | .mutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .cyclicMutBorrow ℓ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
   | .box v => v.BorrowBound R
@@ -166,7 +166,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro v ih h
     exact ih (fun hr => h (.derefBox rfl rfl hr))
   case mutBorrow =>
-    intro ℓ α₀ α τ_p v ih h
+    intro ℓ α₀ α τ_p_0 τ_p v ih h
     exact ⟨h (.base rfl rfl) rfl,
       ih (fun hr => h (.derefMutBorrow rfl rfl hr))⟩
   case cyclicMutBorrow =>
@@ -413,7 +413,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb
     exact ih₁ (ih₀ hb)
   case mutBorrow =>
-    intro Α Λ source target ℓ α₀ α β τ_p τ'_p v_c w_c
+    intro Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c w_c
       hsource htarget hge hpromise hinner ih hb
     subst source
     subst target

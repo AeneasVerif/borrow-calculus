@@ -70,7 +70,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have he : π_b = π₀ := hw.borrowUnique hb₀ hb rfl rfl
       have hi := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hk
       exact hi.trans ((congrArg Path.pos he).trans hp.1)
-  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ Α_c β₀ β β_b τ_f τ_b τ_p τs τs' P Q k
+  | @cyclicResBorrow π π_l π' v v_c v' vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' P Q k
       hs hP hcap hl h ih =>
       subst v
       obtain ⟨π₀, vis₀, β_l₀, f₀, ts₀, c₀, hl₀, hp⟩ := hc.2 hr

@@ -48,7 +48,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
   | mutLoan hs ht hf hl hc =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
-  | mutBorrow hs ht hp hc ih =>
+  | mutBorrow hs ht hpin hp hc ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf

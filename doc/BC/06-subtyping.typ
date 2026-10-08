@@ -92,7 +92,7 @@ we have to remember the original lifetime that the borrow and the loan agreed on
 borrow was created. Moreover, we do not check that the current type is a subtype of the
 promised type when ending mutable borrows inside of shared borrows: this contract is
 checked directly on the mutable borrow (not through the _shared view_ the shared borrow
-gives us), hence the reason why we can basically pick any $tau'_"p"$.
+gives us).
 ]
 
 #figure(
@@ -119,7 +119,8 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
-      $tau_"p" ~ tau'_"p" quad cal(D), Delta, Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau'_"p"$, $tau_"p"$)
+        quad cal(D), Delta, Gamma tack.r tau_"c" ssubtype tau'_"c"$,
       $cal(D), Delta, Gamma tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
@@ -143,7 +144,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       name: [SharedSubtype-ReservedBorrow],
       $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_p$, $tau'_p$)
-        quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau'_f$, $tau_f$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
         $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,

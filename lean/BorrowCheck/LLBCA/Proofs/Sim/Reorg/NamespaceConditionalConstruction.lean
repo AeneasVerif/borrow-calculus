@@ -414,9 +414,9 @@ private theorem conditional_env_family_origin {α : Type} (F : α → Value)
             simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
 
 private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : Write (.mutBorrow ℓ a₀ a p c) P new out) (hne : P ≠ []) :
-    ∃ c', out = .mutBorrow ℓ a₀ a p c' := by
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    (hw : Write (.mutBorrow ℓ a₀ a p₀ p c) P new out) (hne : P ≠ []) :
+    ∃ c', out = .mutBorrow ℓ a₀ a p₀ p c' := by
   cases hw with
   | base hp ho => exact (hne hp).elim
   | derefMutBorrow hv hp ho hi =>
@@ -428,9 +428,9 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
   | fieldAdt hv | ifThenElse hv => cases hv
 
 private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : Write old P new (.mutBorrow ℓ a₀ a p c)) (hne : P ≠ []) :
-    ∃ c', old = .mutBorrow ℓ a₀ a p c' := by
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    (hw : Write old P new (.mutBorrow ℓ a₀ a p₀ p c)) (hne : P ≠ []) :
+    ∃ c', old = .mutBorrow ℓ a₀ a p₀ p c' := by
   cases hw with
   | base hp ho => exact (hne hp).elim
   | derefMutBorrow hv hp ho hi =>
@@ -565,14 +565,14 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     · exact ho
     · exact (hne he).elim
   have forwardMb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p : BC.Value} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p c)) :
-      ∃ ρ c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p c') :=
-    conditional_env_family_read (Value.mutBorrow ℓ a₀ a p) hl hc hw
+      {p₀ p : BC.Value} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c)) :
+      ∃ ρ c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c') :=
+    conditional_env_family_read (Value.mutBorrow ℓ a₀ a p₀ p) hl hc hw
       (fun _ hn hw => write_mutBorrow_target hw hn) hr
   have backMb {ρ : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p : BC.Value} {c : Value} (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p c)) :
-      ∃ π c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω π (.mutBorrow ℓ a₀ a p c') := by
-    rcases conditional_env_family_origin (Value.mutBorrow ℓ a₀ a p) hl hc hw
+      {p₀ p : BC.Value} {c : Value} (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c)) :
+      ∃ π c', ConditionalEnvPath cut π ρ ∧ EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c') := by
+    rcases conditional_env_family_origin (Value.mutBorrow ℓ a₀ a p₀ p) hl hc hw
       (fun _ hn hw => write_mutBorrow_source hw hn) hr with ho | ⟨_, he⟩
     · exact ho
     · cases he
@@ -604,9 +604,9 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have backBorrow {ρ : Path} {r : Value} {ℓ : LoanId}
       (hr : EnvRead Ω' ρ r) (hid : r.mutBorrowId = some ℓ) :
       ∃ π r₀, ConditionalEnvPath cut π ρ ∧ EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
-    rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p, c, rfl⟩ |
-      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
-      ⟨A, b₀, b, f, p, ts, rfl⟩
+    rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
+      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · obtain ⟨π, c₀, he, hr⟩ := backMb hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
     · obtain ⟨π, he, hr⟩ := back rfl (by simp) hr; exact ⟨π, _, he, hr, rfl⟩
@@ -671,10 +671,10 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     allLive := ?_ }
   · intro π vis ℓ a₀ a f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', b₀, b, p, c, hr', hrel⟩ := hwf.mlToMb hr₀
+    obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMb hr₀
     obtain ⟨ρ, c', _, hr''⟩ := forwardMb hr'
-    exact ⟨ρ, b₀, b, p, c', hr'', hrel⟩
-  · intro π ℓ a₀ a p c hr
+    exact ⟨ρ, b₀, b, p₀, p, c', hr'', hrel⟩
+  · intro π ℓ a₀ a p₀ p c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backMb hr
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
@@ -691,20 +691,20 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨ρ, vis, a, f, fs, hr'', hty⟩
   · intro π res vis ℓ a₀ b₀ b a p f fs c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backRl hr
-    obtain ⟨π', res', a', b', p', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
+    obtain ⟨π', res', a', b', p', f₀', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
-    exact ⟨ρ, res', a', b', p', f', fs', hr'', hp, hf⟩
-  · intro π res ℓ a₀ a b₀ b p f fs hr
+    exact ⟨ρ, res', a', b', p', f₀', f', fs', hr'', hp, hf⟩
+  · intro π res ℓ a₀ a b₀ b p f₀ f fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ := hwf.rbToRl hr₀
     obtain ⟨ρ, c', _, hr''⟩ := forwardRl hr'
     exact ⟨ρ, res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
   · intro π vis ℓ A b₀ b f fs c hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
-    obtain ⟨π', b', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrb hr₀
+    obtain ⟨π', b', f₀', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrb hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
-    exact ⟨ρ, b', f', p, fs', hr'', hty, hf⟩
-  · intro π ℓ A b₀ b f p fs hr
+    exact ⟨ρ, b', f₀', f', p, fs', hr'', hty, hf⟩
+  · intro π ℓ A b₀ b f₀ f p fs hr
     obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
     obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'

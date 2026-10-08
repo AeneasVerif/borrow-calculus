@@ -19,7 +19,7 @@ noncomputable def Value.pendingCount
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ β then 1 else 0) + v.pendingCount Γ
-  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLive Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
@@ -30,7 +30,7 @@ noncomputable def Value.pendingCount
   | .cyclicResLoan _ _ _ β₀ β _ _ v =>
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
       (if ¬ BC.LftLive Γ β then 1 else 0) + v.pendingCount Γ
-  | .cyclicResBorrow _ _ β₀ β _ _ _ =>
+  | .cyclicResBorrow _ _ β₀ β _ _ _ _ =>
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ β then 1 else 0)
   | .var _ v => v.pendingCount Γ
@@ -38,7 +38,7 @@ noncomputable def Value.pendingCount
   | .mutLoan _ _ α₀ α _ _ =>
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLive Γ α) then 1 else 0)
-  | .mutBorrow _ α₀ α _ v =>
+  | .mutBorrow _ α₀ α _ _ v =>
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
       v.pendingCount Γ
@@ -205,7 +205,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
               hα₀, hα]
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα]
-    | mutBorrow ℓ α₀ α τ_p w =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
@@ -396,7 +396,7 @@ private theorem Value.noLifetimeFor_noHardPending
     | mutLoan =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone
-    | mutBorrow ℓ α₀ α τ_p w =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
         simp only [Value.noLifetimeFor] at hnone
         exact ⟨hnone.1, ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -477,7 +477,7 @@ inductive Value.PendingHead
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | resBorrow :
-      target = .resBorrow res ℓ α₀ α p ts β₀ β f →
+      target = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f →
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | activatedResLoan :
@@ -490,7 +490,7 @@ inductive Value.PendingHead
       target = .cyclicResLoan vis ℓ Α_c β₀ β f ts v →
       ¬ (BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) → PendingHead Γ target
   | cyclicResBorrow :
-      target = .cyclicResBorrow ℓ Α_c β₀ β f p ts →
+      target = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ¬ (BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | mutLoanFixed : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -501,10 +501,10 @@ inductive Value.PendingHead
       target = .mutLoan vis ℓ α₀ α τ_f τs →
       (¬ BC.LftLive Γ α) → PendingHead Γ target
   | mutBorrowFixed :
-      target = .mutBorrow ℓ α₀ α τ_p v →
+      target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
       (¬ BC.LftLive Γ α₀) → PendingHead Γ target
   | mutBorrowCurrent :
-      target = .mutBorrow ℓ α₀ α τ_p v →
+      target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadMutBorrow :
       target = .deadMutBorrow α τ_p τ_c inner →
@@ -542,7 +542,7 @@ inductive Value.PendingHead
 
 def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
-  | .mutBorrow _ _ _ _ v => v.pendingCount Γ = 0
+  | .mutBorrow _ _ _ _ _ v => v.pendingCount Γ = 0
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Γ = 0
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v =>
       v.pendingCount Γ = 0
@@ -675,7 +675,7 @@ private theorem Value.pendingCount_pos_ready_read
           · exact ⟨[], _, .base rfl rfl,
               .mutLoanCurrent rfl hα, trivial⟩
           · simp [Value.pendingCount, hα₀, hα] at hpos
-    | mutBorrow ℓ α₀ α τ_p w =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
         by_cases hw : 0 < w.pendingCount Γ
         · obtain ⟨Q, r, hr, hp, hf⟩ :=
             ih w.depth (by
@@ -883,7 +883,7 @@ private noncomputable def Value.pendingCountAt
       match v, e with
       | .var _ v, .var => v.pendingCountAt Γ P
       | .box v, .deref => v.pendingCountAt Γ P
-      | .mutBorrow _ _ _ _ v, .deref =>
+      | .mutBorrow _ _ _ _ _ v, .deref =>
           v.pendingCountAt Γ P
       | .deadMutBorrow _ _ _ (some v), .bot =>
           v.pendingCountAt Γ P
@@ -1157,7 +1157,7 @@ private noncomputable def Value.hardCountAt
       match v, e with
       | .var _ v, .var => v.hardCountAt Γ P
       | .box v, .deref => v.hardCountAt Γ P
-      | .mutBorrow _ _ _ _ v, .deref =>
+      | .mutBorrow _ _ _ _ _ v, .deref =>
           v.hardCountAt Γ P
       | .deadMutBorrow _ _ _ (some v), .bot =>
           v.hardCountAt Γ P

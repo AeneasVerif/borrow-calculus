@@ -17,7 +17,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hedge : target.BorrowEdge ℓ ℓ') :
     source.BorrowEdge ℓ ℓ' := by
   have htargetUnique : target.MutBorrowUnique := by
-    intro Q Q' k α₀ α'₀ α α' τ_p τ'_p
+    intro Q Q' k α₀ α'₀ α α' τ_p_0 τ'_p_0 τ_p τ'_p
         current current' hread hread'
     obtain ⟨Q₀, β₀, β, σ_p, sourceCurrent,
         hsource, htrace⟩ :=
@@ -39,7 +39,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     exact Read.mutBorrow_paths_eq_of_comparable_trace
       hread hread' hcomparable htraceEq
   cases hedge with
-  | @mutLoan Q R vis α₀ α τ_p current
+  | @mutLoan Q R vis α₀ α τ_p_0 τ_p current
       β₀ β τ_f τs houter hinner =>
       obtain ⟨Q₀, γ₀, γ, σ_p, sourceCurrent,
           hsource, htrace⟩ :=
@@ -56,9 +56,9 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨Α_c, hwfCurrent⟩ := hwfSource.read hsource
       obtain ⟨R₀, vis₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
         hsteps.mutLoanOrigin hD
-          ⟨_, hwfCurrent.2.2.1⟩ hinner
+          ⟨_, hwfCurrent.2.2.2.1⟩ hinner
       exact .mutLoan hsource hsourceInner
-  | @mutBorrow Q R α₀ β₀ α β τ_p τ'_p
+  | @mutBorrow Q R α₀ β₀ α β τ_p_0 τ'_p_0 τ_p τ'_p
       current inner houter hinner =>
       obtain ⟨Q₀, γ₀, γ, σ_p, sourceCurrent,
           hsource, htrace⟩ :=

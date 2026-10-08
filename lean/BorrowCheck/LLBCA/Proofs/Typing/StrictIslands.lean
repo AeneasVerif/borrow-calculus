@@ -12,7 +12,7 @@ mutual
     traversal stops at that retained current. -/
 def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .tuple vs => Values.StrictIslands D Δ Γ vs
-  | .mutBorrow _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
+  | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
@@ -54,8 +54,8 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
-      | mutBorrow ℓ α₀ α p c =>
-          exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.1 rfl
+      | mutBorrow ℓ α₀ α p₀ p c =>
+          exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
       | virtualMutLoan α₀ α c f ts =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.1 rfl
       | fakeMutLoan α c | box c =>

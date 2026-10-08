@@ -106,10 +106,10 @@ theorem Value.Frozen.endHardShrBorrows_eq
             exact listKey vs hfrozen hsize
         | mutLoan => rfl
         | cyclicMutLoan => rfl
-        | mutBorrow _ _ _ _ inner =>
+        | mutBorrow _ _ _ _ _ inner =>
             simp only [Value.endHardShrBorrows]
             congr 1
-            exact ih (by simp_all; omega) hfrozen.2.2.2
+            exact ih (by simp_all; omega) hfrozen.2.2.2.2
         | cyclicMutBorrow _ _ _ _ _ inner =>
             simp only [Value.endHardShrBorrows]
             congr 1
@@ -357,21 +357,21 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
           hcurrent.shared.cyclicMutBorrow ℓ Α_c β τ_p τ_c
             hwf.to_allowDead htargetWf.to_allowDead⟩
-    | mutBorrow ℓ α₀ α τ_p current =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢
-          omega) hwf.2.2.1 rfl
+          omega) hwf.2.2.2.1 rfl
         have hcompat :=
           hcurrent.shared.compatType hD hwf.2.1
         have htargetWf :
-            (Value.mutBorrow ℓ α₀ α τ_p
+            (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
-          ⟨hwf.1, hcompat, hcurrent.wellFormed, hwf.2.2.2⟩
+          ⟨hwf.1, hcompat, hwf.2.2.1, hcurrent.wellFormed, hwf.2.2.2.2⟩
         exact ⟨htargetWf, by
           simpa only [Value.endHardShrBorrows, Value.toBC] using
             BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
               (hcurrent.subtypeBack.mono_alpha (Finset.empty_subset _)),
-          hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p
+          hcurrent.shared.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
             hwf.to_allowDead htargetWf.to_allowDead⟩
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with

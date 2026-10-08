@@ -171,7 +171,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | _ => simp only [reduceCtorEq] at *
-  | @cyclicResBorrow Γ₀ source target f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
+  | @cyclicResBorrow Γ₀ source target f₀ f f' p c' view ts ℓ Α_c b₀ β β' hv ht hb hm hf hc =>
       subst hv; subst ht; subst σ₀
       cases hacc with
       | base hP hτ hPi =>
@@ -184,7 +184,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.2.1 hwb.2.2.2.1 hm hty
+            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.2.2.1 hwb.2.2.2.2.1 hm hty
           have hview' := SharedSubtypeVT.trans hwf.declsWf hwc hview hc
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
@@ -261,7 +261,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @mutBorrow _ _ _ ℓ α₀ α β τ_p τ'_p τ'_c v_c
+  | @mutBorrow _ _ _ ℓ α₀ α β τ_p_0 τ_p τ'_p τ'_c v_c
       hv hσ hge hc hcur _ =>
       subst hv
       subst hσ
@@ -278,7 +278,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
               hwf hacyc hVempty hCardEmpty hinner hcap v_c hcur _ rfl τ'_c rfl
               (pre ++ [PathElem.deref]) _
-              hal.2.2.2 halσ.2.2
+              hal.2.2.2.2 halσ.2.2
               (hread.append
                 (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
               Env.ZeroReach.empty

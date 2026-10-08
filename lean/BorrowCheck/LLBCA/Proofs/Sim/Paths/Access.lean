@@ -177,20 +177,20 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             (by
               obtain ⟨pos, projs⟩ := pre
               exact hread.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hnc)
-            (by simpa using hwf.2.2.1) hal.2.2.2
+            (by simpa using hwf.2.2.2.1) hal.2.2.2.2
             (hlocal.read_without_cycle (.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)) hto_cur
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup,
           .derefMutBorrow rfl rfl hrd⟩
         simpa [List.append_assoc] using
           PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
-            (v := .mutBorrow ℓ α₀ _ _ v_cur)
+            (v := .mutBorrow ℓ α₀ _ τ_p₀ _ v_cur)
             rfl rfl (Or.inl rfl) hpe
       · cases v_inner with
         | none =>

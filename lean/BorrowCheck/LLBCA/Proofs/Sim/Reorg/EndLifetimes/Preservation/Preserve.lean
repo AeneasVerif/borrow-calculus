@@ -79,15 +79,15 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime}
-    {β : Option Lifetime} {τ_p : BC.Value} {v : Value}
-    (h : Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p v)) :
+    {β : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    (h : Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p_0 τ_p v)) :
     BC.Subtype D Δ.toBC (Γ.kill β) ∅ v.toBC τ_p ∧
       Forgettable D Δ Γ ∅ true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv => cases hv
   | mutBorrow htarget hsub hinner =>
-      injection htarget with _ _ hβ hp hv
+      injection htarget with _ _ hβ _ hp hv
       subst hβ
       subst hp
       subst hv
@@ -547,8 +547,8 @@ theorem Value.Frozen.write
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
-      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1,
-        ih hsource.2.2.2 hreadInner hnew⟩
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1,
+        ih hsource.2.2.2.2 hreadInner hnew⟩
   | deadMutBorrow hsourceEq hP htarget hinner ih =>
       subst hsourceEq
       subst hP
@@ -719,7 +719,7 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst child
       simpa only [Value.toBC] using
         BC.Subtype.box rfl rfl (ih hback hreadInner)
-  | @derefMutBorrow source new target ℓ α₀ α τ_p current out P Q
+  | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p current out P Q
       hsource hP htarget hinner ih =>
       intro hread
       subst source
@@ -1069,7 +1069,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           BC.Subtype.box rfl rfl hpres.subtype, ?_⟩
       intro Α' inside _ hf
       exact .box rfl (hpres.forgettable ForgetSide.inside (Forgettable.box_inv hf))
-  | @derefMutBorrow source new target ℓ α₀ α τ_p
+  | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p
       current out P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
         hnewEndable hnewFrozen hnewSubtype
@@ -1081,7 +1081,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
-      have hpres := ih (hidden := true) hsourceWf.2.2.1
+      have hpres := ih (hidden := true) hsourceWf.2.2.2.1
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
       have hsub0 : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ out.toBC current.toBC :=
@@ -1097,10 +1097,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
           hsourceWf.2.1.toShape
       have houtCompat : CompatType D out τ_p :=
-        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape
+        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2.2 hshape
       have houtEndable :
           hidden = false →
-            (Value.mutBorrow ℓ α₀ α τ_p out).Endable
+            (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p out).Endable
               D Δ (Γ.killSet Alpha) := by
         cases hidden with
         | true =>
@@ -1114,14 +1114,14 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             have hsourceEnd := hsourceEndable rfl
             simp only [Value.Endable] at hsourceEnd
             have houtInner : out.Endable D Δ (Γ.killSet Alpha) :=
-              (ih (hidden := false) hsourceWf.2.2.1
+              (ih (hidden := false) hsourceWf.2.2.2.1
                 (fun _ => hsourceEnd.2) hreadInner hnewWf hnewForget
                 hnewEndable hnewFrozen hnewSubtype).endable rfl
             simp only [Value.Endable]
             refine ⟨fun hpending => ?_, houtInner⟩
             exact BC.Subtype.trans hsub0 (hsourceEnd.1 hpending)
       refine
-        ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
+        ⟨⟨hsourceWf.1, houtCompat, hsourceWf.2.2.1, hpres.wellFormed, hsourceWf.2.2.2.2⟩,
           houtEndable, by simpa only [Value.toBC] using hsub, ?_⟩
       intro Α' inside hside hf
       obtain ⟨hsub_cf, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
@@ -2026,7 +2026,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
       .virtualMutLoan rfl rfl hsource,
       by simpa using hbranches, hle, hsub⟩
   · constructor
-    intro Q ℓ γ₀ γ σ_p current hread
+    intro Q ℓ γ₀ γ σ_p₀ σ_p current hread
     obtain ⟨R, rfl, hinner⟩ :=
       hread.virtualMutLoan_inner (by simp)
     obtain ⟨R', δ, σ'_p, current',
@@ -2036,7 +2036,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
       .fakeMutLoan rfl rfl htarget,
       by simpa using htrace, hle, hpromise, hsteps⟩
   · constructor
-    intro Q ℓ γ₀ γ σ_p current hread
+    intro Q ℓ γ₀ γ σ_p₀ σ_p current hread
     obtain ⟨R, rfl, hinner⟩ :=
       hread.fakeMutLoan_inner (by simp)
     obtain ⟨R₀, δ₀, δ, σ'_p, current',
@@ -2080,11 +2080,11 @@ structure Value.MutBorrowEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {v_c : Value},
-    Read source Q (.mutBorrow ℓ α₀ α τ_p v_c) →
+    {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    Read source Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) →
     ∃ (Q' : PathElems) (β : Option Lifetime)
       (τ'_p : BC.Value) (v'_c : Value),
-      Read target Q' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
+      Read target Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' =
         PathElems.borrowTrace Q ∧
       BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p
@@ -2119,27 +2119,27 @@ inductive Value.BorrowEdge
     (v : Value) (source target : LoanId) : Prop where
   | mutLoan : ∀ {Q R : PathElems} {vis : Bool}
       {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p : BC.Value} {current : Value}
+      {τ_p_0 τ_p : BC.Value} {current : Value}
       {α'₀ α' : Lifetime} {τ'_f : BC.Value}
       {τs' : List BC.Value},
-      Read v Q (.mutBorrow source α₀ α τ_p current) →
+      Read v Q (.mutBorrow source α₀ α τ_p_0 τ_p current) →
       Read current R
         (.mutLoan vis target α'₀ α' τ'_f τs') →
       Value.BorrowEdge v source target
   | mutBorrow : ∀ {Q R : PathElems}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ'_p : BC.Value} {current inner : Value},
-      Read v Q (.mutBorrow source α₀ α τ_p current) →
+      {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {current inner : Value},
+      Read v Q (.mutBorrow source α₀ α τ_p_0 τ_p current) →
       Read current R
-        (.mutBorrow target β₀ β τ'_p inner) →
+        (.mutBorrow target β₀ β τ'_p_0 τ'_p inner) →
       Value.BorrowEdge v source target
 
 def Value.MutBorrowUnique (v : Value) : Prop :=
   ∀ {Q Q' : PathElems} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p τ'_p : BC.Value} {current current' : Value},
-    Read v Q (.mutBorrow ℓ α₀ α τ_p current) →
-    Read v Q' (.mutBorrow ℓ α'₀ α' τ'_p current') →
+    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {current current' : Value},
+    Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) →
+    Read v Q' (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p current') →
     Q' = Q
 
 /-- The relation a transport step maintains between the *retained value* of a
@@ -2342,7 +2342,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     borrowEdgeOrigin := ?_
   }
   · constructor
-    intro Q ℓ α₀ α τ_p v_c hread
+    intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     obtain ⟨Q', β, τ'_p, v'_c, htarget,
         htrace, hle, hpromise, hsteps⟩ :=
       (hsub.mutBorrowTargets hD hsourceWf).read hread
@@ -2369,7 +2369,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
               hsteps'.sharedSubtype hD ⟨_, hwf⟩ hview⟩⟩⟩
   · intro huniq ℓ ℓ' hedge
     cases hedge with
-    | @mutLoan Q R vis α₀ α τ_p current
+    | @mutLoan Q R vis α₀ α τ_p_0 τ_p current
         α'₀ α' τ'_f τs' houter hinner =>
         obtain ⟨Q₀, β₀, β, σ_p, sourceCurrent,
             hsource, htrace⟩ :=
@@ -2379,7 +2379,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
             hpromise, hsteps⟩ :=
           (hsub.mutBorrowTargets hD hsourceWf).read hsource
         have htargetUnique : target.MutBorrowUnique := by
-          intro S S' k δ₀ δ'₀ δ δ' ρ_p ρ'_p
+          intro S S' k δ₀ δ'₀ δ δ' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
               w w' hread hread'
           obtain ⟨S₀, ε₀, ε, θ_p, u, hsource₀,
               htrace₀⟩ :=
@@ -2410,9 +2410,9 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         subst_vars
         obtain ⟨Α_c, hwfCurrent⟩ := hsourceWf.read hsource
         obtain ⟨R₀, vis₀, δ₀, δ, θ_f, θs, hinner₀⟩ :=
-          hsteps.mutLoanOrigin hD ⟨_, hwfCurrent.2.2.1⟩ hinner
+          hsteps.mutLoanOrigin hD ⟨_, hwfCurrent.2.2.2.1⟩ hinner
         exact .mutLoan hsource hinner₀
-    | @mutBorrow Q R α₀ β₀ α β τ_p τ'_p
+    | @mutBorrow Q R α₀ β₀ α β τ_p_0 τ'_p_0 τ_p τ'_p
         current inner houter hinner =>
         obtain ⟨Q₀, γ₀, γ, σ_p, sourceCurrent,
             hsource, htrace⟩ :=
@@ -2422,7 +2422,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
             hpromise, hsteps⟩ :=
           (hsub.mutBorrowTargets hD hsourceWf).read hsource
         have htargetUnique : target.MutBorrowUnique := by
-          intro S S' k ε₀ ε'₀ ε ε' ρ_p ρ'_p
+          intro S S' k ε₀ ε'₀ ε ε' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
               w w' hread hread'
           obtain ⟨S₀, ζ₀, ζ, θ_p, u, hsource₀,
               htrace₀⟩ :=
@@ -2731,7 +2731,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
       .deadMutBorrow rfl rfl hsource,
       by simpa using hbranches, hle, hsub⟩
   · constructor
-    intro Q ℓ β₀ β σ_p current hread
+    intro Q ℓ β₀ β σ_p₀ σ_p current hread
     obtain ⟨R, rfl, hinner⟩ :=
       hread.deadMutBorrow_inner (by simp)
     obtain ⟨R', γ, σ'_p, current', htarget,
@@ -2741,7 +2741,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
       .deadMutBorrow rfl rfl htarget,
       by simpa using htrace, hle, hpromise⟩
   · constructor
-    intro Q ℓ β₀ β σ_p current hread
+    intro Q ℓ β₀ β σ_p₀ σ_p current hread
     obtain ⟨R, rfl, hinner⟩ :=
       hread.deadMutBorrow_inner (by simp)
     obtain ⟨R₀, γ₀, γ, σ'_p, current',
@@ -2800,14 +2800,14 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
   · intro huniq ℓ ℓ' hedge
     have hsourceUnique : source.MutBorrowUnique := by
       intro Q Q' k α₀ α'₀ α' α''
-          σ_p σ'_p current current' hread hread'
+          σ_p₀ σ'_p₀ σ_p σ'_p current current' hread hread'
       have hpath :=
         huniq
           (.deadMutBorrow rfl rfl hread)
           (.deadMutBorrow rfl rfl hread')
       injection hpath
     cases hedge with
-    | @mutLoan Q R vis α₀ α' τ'_p current
+    | @mutLoan Q R vis α₀ α' τ'_p₀ τ'_p current
         β₀ β τ_f τs houter hinner =>
         obtain ⟨Q₀, rfl, houterInner⟩ :=
           houter.deadMutBorrow_inner (by simp)
@@ -2815,18 +2815,18 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
             target.BorrowEdge ℓ ℓ' :=
           .mutLoan houterInner hinner
         cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-        | @mutLoan S T vis_s γ₀ γ σ_p sourceCurrent
+        | @mutLoan S T vis_s γ₀ γ σ_p₀ σ_p sourceCurrent
             δ₀ δ σ_f σs hsourceOuter hsourceInner =>
             exact .mutLoan
               (.deadMutBorrow rfl rfl hsourceOuter)
               hsourceInner
-        | @mutBorrow S T γ₀ δ₀ γ δ σ_p θ_p
+        | @mutBorrow S T γ₀ δ₀ γ δ σ_p₀ θ_p₀ σ_p θ_p
             sourceCurrent sourceInner
             hsourceOuter hsourceInner =>
             exact .mutBorrow
               (.deadMutBorrow rfl rfl hsourceOuter)
               hsourceInner
-    | @mutBorrow Q R α₀ β₀ α' β τ'_p σ'_p
+    | @mutBorrow Q R α₀ β₀ α' β τ'_p₀ σ'_p₀ τ'_p σ'_p
         current inner houter hinner =>
         obtain ⟨Q₀, rfl, houterInner⟩ :=
           houter.deadMutBorrow_inner (by simp)
@@ -2834,12 +2834,12 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
             target.BorrowEdge ℓ ℓ' :=
           .mutBorrow houterInner hinner
         cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-        | @mutLoan S T vis_s γ₀ γ σ_p sourceCurrent
+        | @mutLoan S T vis_s γ₀ γ σ_p₀ σ_p sourceCurrent
             δ₀ δ σ_f σs hsourceOuter hsourceInner =>
             exact .mutLoan
               (.deadMutBorrow rfl rfl hsourceOuter)
               hsourceInner
-        | @mutBorrow S T γ₀ δ₀ γ δ σ_p θ_p
+        | @mutBorrow S T γ₀ δ₀ γ δ σ_p₀ θ_p₀ σ_p θ_p
             sourceCurrent sourceInner
             hsourceOuter hsourceInner =>
             exact .mutBorrow
@@ -2982,11 +2982,11 @@ private theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v_c)) :
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (π' : Path) (β : Option Lifetime)
       (τ'_p : BC.Value) (v'_c : Value),
-      EnvRead Ω' π' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
+      EnvRead Ω' π' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs =
         PathElems.borrowTrace π.projs ∧
@@ -3022,11 +3022,11 @@ private theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p v_c)) :
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     ∃ (π₀ : Path) (β₀ : Lifetime)
       (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
-      EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ_p w_c) ∧
+      EnvRead Ω π₀ (.mutBorrow ℓ β₀ β τ_p_0 σ_p w_c) ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs =
         PathElems.borrowTrace π.projs ∧
@@ -3356,11 +3356,11 @@ private theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-      {τ_p τ'_p : BC.Value} {v v' : Value},
-      EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p v) →
-      EnvRead Ω' π' (.mutBorrow ℓ α'₀ α' τ'_p v') →
+      {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v v' : Value},
+      EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
+      EnvRead Ω' π' (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p v') →
       π' = π := by
-  intro π π' ℓ α₀ α'₀ α α' τ_p τ'_p v v'
+  intro π π' ℓ α₀ α'₀ α α' τ_p_0 τ'_p_0 τ_p τ'_p v v'
     hread hread'
   obtain ⟨π₀, β₀, β, σ_p, w, hsource, hpos,
       htrace, hbranches⟩ :=
@@ -3399,23 +3399,23 @@ theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
       EnvRead Ω' π_l'
         (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') →
       ∃ (π_b' : Path) (α_b₀ : Lifetime)
-        (α_b' : Option Lifetime) (τ_p' : BC.Value)
+        (α_b' : Option Lifetime) (τ_p_0' τ_p' : BC.Value)
         (v_c' : Value),
         EnvRead Ω' π_b'
-          (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c') ∧
+          (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c') ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p' := by
   intro π_l' vis' ℓ α_l₀ α_l' τ_f τs' hloan'
   obtain ⟨π_l, vis, α_l, τs, hloan, hposLoan,
       hbranchesLoan, hleLoan, hfuture⟩ :=
     h.mutLoanOrigin hloan'
-  obtain ⟨π_b, α_b₀, α_b, τ_p, v_c,
+  obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_c,
       hborrow, hrelated⟩ :=
     hwf.mlToMb hloan
   obtain ⟨π_b', α_b', τ_p', v_c',
       hborrow', hposBorrow, htraceBorrow,
       hbranchesBorrow, hleBorrow, hpromise⟩ :=
     h.mutBorrowTarget hborrow
-  exact ⟨π_b', α_b₀, α_b', τ_p', v_c', hborrow',
+  exact ⟨π_b', α_b₀, α_b', τ_p_0, τ_p', v_c', hborrow',
     hrelated.1,
     BC.Subtype.trans
       hpromise hrelated.2⟩
@@ -3428,15 +3428,15 @@ theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α_b₀ : Lifetime} {α_b' : Option Lifetime}
-      {τ_p' : BC.Value} {v_c' : Value},
+      {τ_p_0' τ_p' : BC.Value} {v_c' : Value},
       EnvRead Ω' π_b'
-        (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c') →
+        (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c') →
       ∃ (π_l' : Path) (vis' : Bool) (α_l₀ α_l' : Lifetime)
         (τ_f : BC.Value) (τs' : List BC.Value),
         EnvRead Ω' π_l'
           (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p' := by
-  intro π_b' ℓ α_b₀ α_b' τ_p' v_c' hborrow'
+  intro π_b' ℓ α_b₀ α_b' τ_p_0' τ_p' v_c' hborrow'
   obtain ⟨π_b, β₀, β, σ_p, w_c, hborrow,
       hposBorrow, htraceBorrow, hbranchesBorrow⟩ :=
     h.mutBorrowOrigin hborrow'
@@ -3639,25 +3639,28 @@ theorem Env.RootEndTransform.rlToRb {Δ : TyVarCtx}
     {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
-    ∃ π_b res_b α_b β_b p_b f_b ts_b, EnvRead Ω' π_b (.resBorrow res_b ℓ a₀ α_b p_b ts_b b₀ β_b f_b) ∧
+    ∃ π_b res_b α_b β_b p_b f_b₀ f_b ts_b,
+      EnvRead Ω' π_b (.resBorrow res_b ℓ a₀ α_b p_b ts_b b₀ β_b f_b₀ f_b) ∧
       BC.Subtype D Δ.toBC Γ ∅ p p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_l, res₀, vis₀, α₀, p₀, c₀, β₀, ts₀, hl₀, hp₀, hpos, htrace⟩ := hr.resLoan_origin hl
-  obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
-  obtain ⟨π_b, res_b', α_b', ts_b', β_b', f_b', hb', hf', hpos', htrace'⟩ := hr.resBorrow_target hb
-  exact ⟨π_b, res_b', α_b', β_b', p_b, f_b', ts_b', hb', .transRule hp₀ hp, .transRule hf' hf⟩
+  obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b₀, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+  obtain ⟨π_b, res_b', α_b', ts_b', β_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
+    hr.resBorrow_target hb
+  exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule hp₀ hp,
+    .transRule hf' hf⟩
 
 theorem Env.RootEndTransform.rbToRl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {res_b : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value}
-    (hb : EnvRead Ω' π (.resBorrow res_b ℓ a₀ α p ts b₀ β f)) :
+    {p f₀ f : BC.Value} {ts : List BC.Value}
+    (hb : EnvRead Ω' π (.resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f)) :
     ∃ π_l res vis α_l β_l p_l f_l ts_l c, EnvRead Ω' π_l (.resLoan res ℓ a₀ α_l p_l c vis b₀ β_l f_l ts_l) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p ∧ BC.Subtype D Δ.toBC Γ ∅ f f_l := by
   have hr := h.reservedRecordsRel
-  obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
+  obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, g₀, f₀', hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
   obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
   obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
   exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
@@ -3669,25 +3672,26 @@ theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
     {π : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
-    ∃ π_b β_b f_b p ts_b, EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b p ts_b) ∧
+    ∃ π_b β_b f_b₀ f_b p ts_b,
+      EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b₀ f_b p ts_b) ∧
       HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hcur, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
-  obtain ⟨ρ_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
-  obtain ⟨π_b, β_b', ts_b', f_b', hb', hf', hpos', htrace'⟩ := hr.cyclicResBorrow_target hb
-  exact ⟨π_b, β_b', f_b', p, ts_b', hb', hcur.hasType ht, .transRule hf' hf⟩
+  obtain ⟨ρ_b, β_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
+  obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ := hr.cyclicResBorrow_target hb
+  exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', hcur.hasType ht, .transRule hf' hf⟩
 
 theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {f p : BC.Value} {ts : List BC.Value}
-    (hb : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β f p ts)) :
+    {f₀ f p : BC.Value} {ts : List BC.Value}
+    (hb : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) :
     ∃ π_l vis β_l f_l ts_l c, EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l c) ∧
       HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f f_l := by
   have hr := h.reservedRecordsRel
-  obtain ⟨ρ_b, β₀, ts₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
+  obtain ⟨ρ_b, β₀, ts₀, g₀, f₀', hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
   obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
   obtain ⟨π_l, vis', β_l', ts_l', c', hl', hcur, hpos', htrace'⟩ := hr.cyclicResLoan_target hl
   exact ⟨π_l, vis', β_l', f_l, ts_l', c', hl', hcur.hasType ht, .transRule hf₀ hf⟩
@@ -3880,17 +3884,18 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
         PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
     intro π ℓ v hread hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
-      ⟨α₀, α, τ_p, w, rfl⟩ | ⟨A, β, τ_p, τ_c, w, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨α₀, α, τ_p₀, τ_p, w, rfl⟩ | ⟨A, β, τ_p, τ_c, w, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         h.mutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, γ, σ_p, σ_c, w₀, hsource, _, hpos, htrace⟩ :=
         h.cyclicMutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
-    · obtain ⟨π₀, res₀, α₀, ts₀, β₀, f₀, hr, hf, hpos, ht⟩ := hreserved.resBorrow_origin hread
+    · obtain ⟨π₀, res₀, α₀, ts₀, β₀, g₀, f₀, hr, hf, hpos, ht⟩ :=
+        hreserved.resBorrow_origin hread
       exact ⟨π₀, _, hr, rfl, rfl, hpos, ht⟩
-    · obtain ⟨π₀, β₀, ts₀, f₀, hr, hf, hpos, ht⟩ := hreserved.cyclicResBorrow_origin hread
+    · obtain ⟨π₀, β₀, ts₀, g₀, f₀, hr, hf, hpos, ht⟩ := hreserved.cyclicResBorrow_origin hread
       exact ⟨π₀, _, hr, rfl, rfl, hpos, ht⟩
   intro π π' ℓ v v' hread hread' hid hid'
   obtain ⟨π₀, v₀, hsource, hid₀, hkind, hpos, htrace⟩ := pullback hread hid
@@ -3906,27 +3911,27 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
     rw [← htrace, ← htrace']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨A, β, τ_p, τ_c, w, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+    ⟨α₀, α, τ_p₀, τ_p, w, rfl⟩ | ⟨A, β, τ_p, τ_c, w, rfl⟩ |
+    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨A', β', τ'_p, τ'_c, w', rfl⟩
-    | ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨α'₀, α', τ'_p₀, τ'_p, w', rfl⟩ | ⟨A', β', τ'_p, τ'_c, w', rfl⟩
+    | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
     · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
     · exact absurd hsame (by simp [Value.borrowKindIdx])
     · exact absurd hsame (by simp [Value.borrowKindIdx])
     · exact absurd hsame (by simp [Value.borrowKindIdx])
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨A', β', τ'_p, τ'_c, w', rfl⟩
-    | ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨α'₀, α', τ'_p₀, τ'_p, w', rfl⟩ | ⟨A', β', τ'_p, τ'_c, w', rfl⟩
+    | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
     · exact absurd hsame (by simp [Value.borrowKindIdx])
     · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
         htargetPos htargetTrace
     · exact absurd hsame (by simp [Value.borrowKindIdx])
     · exact absurd hsame (by simp [Value.borrowKindIdx])
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
@@ -3934,8 +3939,8 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
     · simp [Value.borrowKindIdx] at hsame
     · simp [Value.borrowKindIdx] at hsame
     · exact hreserved.unique false hwf.borrowUnique hread hread' rfl rfl

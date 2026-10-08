@@ -257,7 +257,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor
-    intro Q ℓ γ₀ γ σ_p current hread
+    intro Q ℓ γ₀ γ σ_p_0 σ_p current hread
     obtain ⟨Q', δ, σ'_p, current', htarget,
         htrace, hle, hpromise, hcurrent⟩ :=
       hwholeLinks.mutBorrowTargets.read hread

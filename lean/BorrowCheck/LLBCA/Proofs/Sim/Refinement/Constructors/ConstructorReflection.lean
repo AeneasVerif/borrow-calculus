@@ -393,9 +393,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
           have hbcwf := hw.toBC
           simp only [Value.toBC] at himage hbcwf
-          obtain ⟨hcurrent, hpromise, hold⟩ :=
-            himage.structural_components hD hbcwf hl
-          have hbase := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
+          have hcurrent := (himage.structural_components hD hbcwf hl).1
+          have hpromise := himage.mutBorrow_promise (fun hd => hd.not_live hl.1)
+          have hbase := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
           simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC]
           exact .mutBorrow rfl rfl hcurrent hpromise
             (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared bases.ctx)
@@ -405,17 +405,18 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutBorrow he ht hge hp hc =>
           subst v
           cases ht
-          rename_i ℓ α₀ current promiseValue child
-          have hread : Read (.mutBorrow ℓ α₀ current promiseValue child) [.deref] child :=
+          rename_i ℓ α₀ current promisePin promiseValue child
+          have hread : Read (.mutBorrow ℓ α₀ current promisePin promiseValue child) [.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
           simp only [Value.toBC] at himage
           have hbcwf := hw.toBC
           simp only [Value.toBC] at hbcwf
-          obtain ⟨hcurrent, hpromise, hchild⟩ := himage.structural_components hD hbcwf hl
+          have hparts := himage.structural_components hD hbcwf hl
+          have hpromise := himage.mutBorrow_promise (fun hd => hd.not_live hl.1)
           simp only [Value.cyclicSnapshot, Value.toBC]
-          exact .mutBorrow rfl rfl hcurrent hpromise
-            (Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.2
-              hl.2.2 (hb.subread hread) hchild hc hcf)
+          exact .mutBorrow rfl rfl hparts.1 hpromise
+            (Value.cyclicSnapshot_constructor_reflection hD hw.2.2.2.1 hv.2.2.2.2
+              hl.2.2 (hb.subread hread) hparts.2.2 hc hcf)
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
@@ -629,7 +630,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 exact himage.resBorrow_nonloan_to_mutBorrow hl.2.1
                   (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
                   (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
-        | resBorrow res_b ℓ a₀ a p ts b₀ b future =>
+        | resBorrow res_b ℓ a₀ a p ts b₀ b future₀ future =>
             have hnew := hs.pendingBorrow_initial_current hD hw hv hnewLive.2.1
             cases res_b with
             | false => exact ((hw.2.2.2.1 rfl).not_live hv.2.1).elim
@@ -640,7 +641,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 exact .resBorrow rfl rfl hα hβ
                   (latestFuture_replicate_shared _
                     ((hb.rb (.base rfl rfl)).1.shared bases.ctx) hnew) hf
-        | cyclicResBorrow ℓ Α_c b₀ b future p ts =>
+        | cyclicResBorrow ℓ Α_c b₀ b future₀ future p ts =>
             have hnew : BC.SharedSubtype D Δ.toBC bases.ctx p new := by
               cases hs with
               | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he

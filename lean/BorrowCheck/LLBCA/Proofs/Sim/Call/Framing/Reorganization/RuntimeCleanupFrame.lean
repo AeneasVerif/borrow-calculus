@@ -103,7 +103,7 @@ theorem Value.closedCycles_eraseHidden {v : Value} (h : v.ClosedCycles) :
     subst hrv
     obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
     exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseHidden, hpre⟩
-  · intro Q ℓ A β₀ β τ_f τ_p τs hr
+  · intro Q ℓ A β₀ β τ_f_0 τ_f τ_p τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
     have hrv := Value.eq_cyclicResBorrow_of_eraseHidden hreq.symm
     subst hrv
@@ -122,7 +122,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.ClosedCycles.eraseCyclicSets {v : Value}
     obtain ⟨-, -, rfl, -⟩ := hreq
     obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
     exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseCyclicSets, hpre⟩
-  · intro Q ℓ A β₀ β τ_f τ_p τs hr
+  · intro Q ℓ A β₀ β τ_f_0 τ_f τ_p τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
     obtain ⟨A', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hreq.symm
     simp only [Value.eraseCyclicSets, Value.cyclicResBorrow.injEq] at hreq
@@ -241,13 +241,13 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b p : BC.Value}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b) :
     π_b.pos < Ω.curFrame.bindings.length := by
   by_contra hout
@@ -384,13 +384,13 @@ theorem _root_.BorrowCheck.LLBCA.Env.CyclicPairsSameFrame.shapeWrite {Ω Ω' : E
     obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cmb hBb
     exact h.1 hvl hvb
   case refine_2 =>
-    intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+    intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b₀ τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
     obtain ⟨vl, hvl, el⟩ := hw.read_headShape_back hr hchildren hnew hl
     obtain ⟨vb, hvb, eb⟩ := hw.read_headShape_back hr hchildren hnew hb
     obtain ⟨Bl, hBl⟩ := hinv el.symm
     obtain ⟨Bb, hBb⟩ := hinv eb.symm
     obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crl hBl
-    obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_crb hBb
+    obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb hBb
     exact h.2 hvl hvb
 
 /-- Enlarging stored cyclic sets only rewrites stored sets: the environment
@@ -414,7 +414,7 @@ theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
         refine (hp.shapeWrite hwb hb (PathElem.forall_of_cases rfl rfl rfl rfl rfl
           (fun _ => rfl) rfl) rfl).shapeWrite hwl hl₁ ?_ rfl
         exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
-  | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
+  | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
       have hb₁ := hwl.enlargeRes_borrow_read hl hb
       refine ⟨(write_hiddenEq hl hwl ?_).trans (write_hiddenEq hb₁ hwb ?_), ?_⟩
       case refine_1 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
@@ -630,9 +630,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           simp only [List.getElem_map] at hget
           exact ih _ (by simp_all; omega) vs[i] hget rfl
       | mutLoan => rfl
-      | mutBorrow ℓ α₀ α τ v =>
-          have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
-          exact congrArg (Value.mutBorrow ℓ α₀ α τ) he
+      | mutBorrow ℓ α₀ α τ₀ τ v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
+          exact congrArg (Value.mutBorrow ℓ α₀ α τ₀ τ) he
       | deadMutBorrow α τp τc inner =>
           cases inner with
           | none => rfl

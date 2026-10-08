@@ -41,9 +41,9 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
   | box : ∀ {c r : Value} {P : PathElems},
       HiddenWrapPath c P r → HiddenWrapPath (.box c) (.deref :: P) r
   | mutBorrow : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p : BC.Value} {c r : Value} {P : PathElems},
+      {τ_p_0 τ_p : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.mutBorrow ℓ α₀ α τ_p c) (.deref :: P) r
+      HiddenWrapPath (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) (.deref :: P) r
   | fakeMutLoan : ∀ {α : Option Lifetime} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.fakeMutLoan α c) (.loan :: P) r
@@ -522,7 +522,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hp
           subst hout
           exact ⟨hwfRoot.1, hwfRoot.2.1.hwrap_congr (hiddenWrap_toBC hinner hw),
-            ih hw hwfRoot.2.2.1 hjust, hwfRoot.2.2.2⟩
+            hwfRoot.2.2.1, ih hw hwfRoot.2.2.2.1 hjust, hwfRoot.2.2.2.2⟩
       | _ => simp only [reduceCtorEq] at *
   | fakeMutLoan hinner ih =>
       cases hwrite with
@@ -684,10 +684,10 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem Write.hiddenWrap_source_mutBorrow
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {current : Value}
-    (hwrite : Write source Pi new (.mutBorrow k α₀ α τ_p current))
+    {τ_p_0 τ_p : BC.Value} {current : Value}
+    (hwrite : Write source Pi new (.mutBorrow k α₀ α τ_p_0 τ_p current))
     (hPi : Pi ≠ []) :
-    ∃ sourceCurrent, source = .mutBorrow k α₀ α τ_p sourceCurrent := by
+    ∃ sourceCurrent, source = .mutBorrow k α₀ α τ_p_0 τ_p sourceCurrent := by
   cases hwrite with
   | base hPi' hout => exact (hPi hPi').elim
   | derefMutBorrow hsource hpath hout hinner =>
@@ -715,7 +715,7 @@ theorem Write.mutBorrowLinked_hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsource : root.MutBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.MutBorrowLinked D Δ Γ Ω) :
     out.MutBorrowLinked D Δ Γ Ω := by
-  intro Q k α₀ α' τ_p current hread
+  intro Q k α₀ α' τ_p_0 τ_p current hread
   rcases write_read_cases hwrite hread with
     ⟨_, hreadSource⟩ |
     ⟨suffix, hQ, hreadNew⟩ |

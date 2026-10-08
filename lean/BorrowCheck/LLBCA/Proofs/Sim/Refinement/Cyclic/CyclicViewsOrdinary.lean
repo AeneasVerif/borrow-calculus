@@ -22,14 +22,14 @@ structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
     ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
   rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
-    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) →
-    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f) ∧
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
+    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
-    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f p' ts') ∧
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
       BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
   adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τs : List BC.Value} {cs : List Value} {d : Value},
@@ -77,9 +77,9 @@ theorem CyclicRepr.OrdinaryBases.root_cml
 theorem CyclicRepr.OrdinaryBases.root_rb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts ts' : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value}
-    (h : CyclicRepr.OrdinaryBases D Δ Γ (.resBorrow res ℓ α₀ α p ts β₀ β f)
-      (.resBorrow res ℓ α₀ α p ts' β₀ β f)) :
+    {ts ts' : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value}
+    (h : CyclicRepr.OrdinaryBases D Δ Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
+      (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f)) :
     BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts) := by
   obtain ⟨ts'', hr, hs⟩ := h.rb (.base rfl rfl)
   have heq := Read.det hr (.base rfl rfl)
@@ -89,9 +89,9 @@ theorem CyclicRepr.OrdinaryBases.root_rb
 theorem CyclicRepr.OrdinaryBases.root_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {f p p' : BC.Value} {ts ts' : List BC.Value}
-    (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
-      (.cyclicResBorrow ℓ Α_c β₀ β f p' ts')) :
+    {f₀ f p p' : BC.Value} {ts ts' : List BC.Value}
+    (h : CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
+      (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts')) :
     BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts) := by
   obtain ⟨p'', ts'', hr, hs⟩ := h.crb (.base rfl rfl)
   have heq := Read.det hr (.base rfl rfl)
@@ -355,10 +355,10 @@ theorem CyclicRepr.toBC_sharedSubtype
           have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
           simp only [Value.toBC]
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc hxs
-  | resBorrow res ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res ℓ a₀ α p ts b₀ β f₀ f =>
       obtain ⟨ts', rfl, σs, hviews, xs, -, hx⟩ := h.invert
       have hlw : (latestFuture p ts').WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2
+        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2
       have hl := BC.SharedSubtype.transRule (hx.toShared hD hlw)
         (latestFuture_sharedSubtype (τ := p) (.refl rfl) hviews)
       cases res with
@@ -368,11 +368,11 @@ theorem CyclicRepr.toBC_sharedSubtype
       | true =>
           simp only [Value.toBC]
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
-  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
-      have hp' := hp.toShared hD hw.2.2.2.2.2.1
+      have hp' := hp.toShared hD hw.2.2.2.2.2.2.1
       have hlw : (latestFuture p' ts').WellFormed D Δ.toBC :=
-        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2
+        BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         (.transRule (hx.toShared hD hlw) (latestFuture_sharedSubtype hp' hviews))
@@ -441,9 +441,9 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .box rfl rfl (hr.toBC_sharedSubtype hD hv hw)
-  | mutBorrow ℓ α₀ α τ c =>
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      have hc := hr.toBC_sharedSubtype hD hv.2.2.1 hw.2.2.1
+      have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc
   | fakeMutLoan α c =>

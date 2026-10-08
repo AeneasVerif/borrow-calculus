@@ -163,7 +163,7 @@ theorem WriteRelated.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current promise promise' : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
-    (hle : LftGe Γ α β) (hc : Compat D promise promise')
+    (hle : LftGe Γ α β) (hc : SharedSubtype D Δ Γ promise' promise)
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.mutBorrow α promise source) (.deref :: Pi)
       (.mutBorrow β promise' current) (.deref :: Pi') := by

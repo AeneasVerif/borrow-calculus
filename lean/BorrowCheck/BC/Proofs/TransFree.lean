@@ -1885,7 +1885,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact SubtypeVTF.resBorrowV (LftComp.of_le hαle (hα i hi))
         (LftComp.of_le hβle (hα j hj))
         (ihp hs hα hτ hτsh hsh hok hw.2.1 ha.1)
-        (ihf hsh hs hα hτ hτsh hsh hok hw.2.2 ha.2)
+        (ihf hs hα hτ hτsh hsh hok hw.2.2 ha.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ
@@ -1926,7 +1926,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       simp only [Value.substDecl, Option.bind_some]
       rw [Value.WellFormed.mutBorrow_iff] at hwfτ
       exact SubtypeVTF.mutBorrowV (LftComp.of_le hle (hα i hi))
-        (ihp hsh hs hα hτ hτsh hsh hok hwfτ.2.1 haτ.1)
+        (ihp hs hα hτ hτsh hsh hok hwfτ.2.1 haτ.1)
         (ihc hs hα hτ hτsh hsh hok hwfτ.2.2 haτ.2)
   | @shrBorrow _ _ _ _ α τ₀ i hi heq hname hle hwf _ =>
       subst heq; subst hname
@@ -2420,7 +2420,7 @@ private theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Var
       injection he
       subst_vars
       rw [Value.WellFormed.resBorrow_iff] at hw
-      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1⟩, ⟨hf rfl, hw.2.2⟩⟩
+      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1⟩, ⟨hf, hw.2.2⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- A reservation guard survives strengthening its promise. -/
@@ -2647,7 +2647,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
             have hw := Value.WellFormed.resBorrow_iff.mp hf.wf
             have hmb : WfDeclTy D false p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
-              ⟨.mutBorrow hj rfl rfl hqβ (fun _ => hgf.variance) hgp.variance,
+              ⟨.mutBorrow hj rfl rfl hqβ hgf.variance hgp.variance,
                 Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf⟩⟩
             constructor
             · intro hp he
@@ -2727,7 +2727,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
             have hw := Value.WellFormed.resBorrow_iff.mp hf.wf
             have hmb : WfDeclTy D false p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
-              ⟨.mutBorrow hj rfl rfl hqβ (fun _ => hgf.variance) hgp.variance,
+              ⟨.mutBorrow hj rfl rfl hqβ hgf.variance hgp.variance,
                 Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf⟩⟩
             constructor
             · intro hp he

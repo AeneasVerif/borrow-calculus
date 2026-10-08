@@ -33,7 +33,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .var name v => 1 + sizeOf name + v.liveTransportWork
   | .tuple vs => 2 + Values.liveTransportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
-  | .mutBorrow _ α₀ α p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.liveTransportWork
+  | .mutBorrow _ α₀ α _ p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.liveTransportWork
   | .deadMutBorrow α p c none => 1 + sizeOf α + sizeOf p + sizeOf c
   | .deadMutBorrow α p c (some v) => 1 + sizeOf α + sizeOf p + sizeOf c + v.liveTransportWork
   | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
@@ -49,7 +49,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .resLoan res _ α₀ α p v _ β₀ β f ts =>
       (if res then 2 + v.liveTransportWork else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ +
         sizeOf β + bcValueWork p + bcValueWork f + bcListWork ts
-  | .resBorrow res _ α₀ α p ts β₀ β f =>
+  | .resBorrow res _ α₀ α p ts β₀ β _ f =>
       (if res then 2 else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + bcListWork ts + bcValueWork f
   | .activatedResLoan α p c β f v =>
@@ -58,7 +58,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
       2 + sizeOf α + bcValueWork (.mutBorrow β f p) + v.liveTransportWork
   | .cyclicResLoan _ _ _ β₀ β f ts v =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcListWork ts + v.liveTransportWork
-  | .cyclicResBorrow _ _ β₀ β f p ts =>
+  | .cyclicResBorrow _ _ β₀ β _ f p ts =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.liveTransportWork
   | .adt T n _ αs ts vs =>
@@ -80,7 +80,7 @@ def Value.resTrueCount : Value → Nat
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ none | .cyclicMutLoan ..
   | .shrBorrow .. | .deadShrBorrow _ _ none | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ => 0
-  | .ifThenElse _ _ v _ | .var _ v | .mutBorrow _ _ _ _ v
+  | .ifThenElse _ _ v _ | .var _ v | .mutBorrow _ _ _ _ _ v
   | .deadMutBorrow _ _ _ (some v) | .cyclicMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .deadShrBorrow _ _ (some v) | .activatedResLoan _ _ _ _ _ v
@@ -429,8 +429,8 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
             omega) (Values.AllValidLifetimes.get hvalid i hi) rfl
       | mutLoan =>
           exact ⟨hvalid.1, hvalid.2.1⟩
-      | mutBorrow ℓ α₀ α p w =>
-          exact ⟨hvalid.1, ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2 rfl⟩
+      | mutBorrow ℓ α₀ α p₀ p w =>
+          exact ⟨hvalid.1, ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.2 rfl⟩
       | deadMutBorrow α p c inner =>
           cases inner with
           | none => trivial
@@ -490,34 +490,34 @@ set_option maxHeartbeats 1000000 in
 theorem materializeReservedBorrowMutable {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {res allowDead : Bool}
     {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β β' : Option Lifetime}
-    {p f p' f' : BC.Value} {ts : List BC.Value}
+    {p f₀ f p' f' : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.resBorrow res ℓ α₀ α p ts β₀ β f).WellFormed D Δ Γ Α allowDead)
-    (hv : (Value.resBorrow res ℓ α₀ α p ts β₀ β f).AllValidLifetimesH Γ' Γh)
+    (hw : (Value.resBorrow res ℓ α₀ α p ts β₀ β f₀ f).WellFormed D Δ Γ Α allowDead)
+    (hv : (Value.resBorrow res ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimesH Γ' Γh)
     (hd : BC.LftDead Γ (some α))
     (hb : BC.LftGe Γ β β')
     (hp : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) Α) (latestFuture p ts) p')
     (hf : BC.Subtype D Δ.toBC Γ ∅ f' f)
     (htarget : BC.Value.AllValidLifetimes Γ' (.mutBorrow β' f' p')) :
-    Subtype D Δ Γ Α Λ (.resBorrow res ℓ α₀ α p ts β₀ β f)
-      (.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f') ∧
-    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f').toBC =
+    Subtype D Δ Γ Α Λ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
+      (.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f') ∧
+    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f').toBC =
       .mutBorrow β' f' p' ∧
-    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f').WellFormed D Δ Γ Α true ∧
-    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f').AllValidLifetimesH Γ' Γh ∧
+    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f').WellFormed D Δ Γ Α true ∧
+    (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f').AllValidLifetimesH Γ' Γh ∧
     (∀ Alpha : Finset Lifetime,
-      (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f').hardCount Alpha =
-        (Value.resBorrow res ℓ α₀ α p ts β₀ β f).hardCount Alpha) := by
+      (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f').hardCount Alpha =
+        (Value.resBorrow res ℓ α₀ α p ts β₀ β f₀ f).hardCount Alpha) := by
   have hs := hw.2.2.2.2.1.snoc hp
-  have hstep : Subtype D Δ Γ Α Λ (.resBorrow res ℓ α₀ α p ts β₀ β f)
-      (.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f') :=
+  have hstep : Subtype D Δ Γ Α Λ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
+      (.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f') :=
     .resBorrow rfl rfl (.refl rfl) hb (List.prefix_append _ _) hs hf (fun _ => hd)
   refine ⟨hstep, ?_, (hw.to_allowDead).subtype hD hstep, ?_, fun _ => rfl⟩
   · simp only [Value.toBC, latestFuture_append_one]
-  · refine ⟨hv.1, hv.2.1, hv.2.2.1, htarget.1, hv.2.2.2.2.1, htarget.2.1, ?_⟩
+  · refine ⟨hv.1, hv.2.1, hv.2.2.1, htarget.1, hv.2.2.2.2.1, hv.2.2.2.2.2.1, htarget.2.1, ?_⟩
     intro τ hτ
     rcases List.mem_append.mp hτ with hτ | hτ
-    · exact hv.2.2.2.2.2.2 τ hτ
+    · exact hv.2.2.2.2.2.2.2 τ hτ
     · exact List.mem_singleton.mp hτ ▸ htarget.2.2
 
 private theorem Literal.singleton_inv {lv : Literal} {lit : BC.Literal.Val}
@@ -1169,7 +1169,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst_vars
                   exact hideReservedLoanStep hD hwf hvalid hallτ' hsubBC
               case resBorrowReserved =>
-                  intro ℓ α₀ a p₀ ts β₀ b f₀ hv he
+                  intro ℓ α₀ a p₀ ts β₀ b fpin f₀ hv he
                   subst hv
                   injection he with ha hp₀ hb hf₀
                   subst ha
@@ -1179,12 +1179,12 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   by_cases hdeadTarget : BC.LftDead Γ α'
                   · have hdeadSource := hdeadTarget.leDead hα
                     have htyped : BC.Subtype D Δ.toBC Γ Α
-                        (Value.resBorrow true ℓ α₀ a p₀ ts β₀ β f).toBC (.mutBorrow β' f' p') :=
+                        (Value.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f).toBC (.mutBorrow β' f' p') :=
                       .transRule (.resBorrowActivate (by simp only [Value.toBC]) rfl hdeadSource)
                         (.mutBorrow rfl rfl hβ hf.toSubtype hp.toSubtype)
                     have hstep : Subtype D Δ Γ Α Λ
-                        (.resBorrow true ℓ α₀ a p₀ ts β₀ β f)
-                        (.activatedResBorrow α' p' β' f' (.resBorrow true ℓ α₀ a p₀ ts β₀ β f)) :=
+                        (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)
+                        (.activatedResBorrow α' p' β' f' (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)) :=
                       .activatedResBorrowRight rfl hdeadTarget htyped
                     refine ⟨_, hstep, by simp only [Value.toBC], hwf.subtype hD hstep, ?_,
                       ⟨hallτ'.1, hallτ'.2.1, hvalid, hallτ'.2.2.1, hallτ'.2.2.2⟩,
@@ -1204,8 +1204,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         hwf.2.2.2.2.1
                         (hp.toSubtype.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.2.1))
                       have hstep : Subtype D Δ Γ Α Λ
-                          (.resBorrow true ℓ α₀ a p₀ ts β₀ β f)
-                          (.resBorrow true ℓ α₀ a' p₀ (ts ++ [p']) β₀ β' f') :=
+                          (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)
+                          (.resBorrow true ℓ α₀ a' p₀ (ts ++ [p']) β₀ β' fpin f') :=
                         .resBorrow rfl rfl hα hβ (List.prefix_append _ _) hseq hf.toSubtype
                           (by simp)
                       refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_,
@@ -1220,10 +1220,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           bcValueWork, BC.Value.resBorrow.sizeOf_spec, Option.some.sizeOf_spec]
                         omega
                       · refine ⟨hvalid.1, hallτ'.1, hvalid.2.2.1, hallτ'.2.1,
-                          hvalid.2.2.2.2.1, hallτ'.2.2.2, ?_⟩
+                          hvalid.2.2.2.2.1, hvalid.2.2.2.2.2.1, hallτ'.2.2.2, ?_⟩
                         intro σ hσ
                         rcases List.mem_append.mp hσ with hσ | hσ
-                        · exact hvalid.2.2.2.2.2.2 σ hσ
+                        · exact hvalid.2.2.2.2.2.2.2 σ hσ
                         · exact List.mem_singleton.mp hσ ▸ hallτ'.2.2.1
               case activatedResBorrow =>
                   intro a p₀ b f₀ inner hv he
@@ -1478,7 +1478,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst_vars
                   exact hideReservedLoanStep hD hwf hvalid hallτ' hsubBC
               case resBorrowReserved =>
-                  intro ℓ α₀ a p₀ ts β₀ b f₀ hv he
+                  intro ℓ α₀ a p₀ ts β₀ b fpin f₀ hv he
                   subst hv
                   injection he with ha hp₀ hb hf₀
                   subst ha
@@ -1486,16 +1486,16 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hb
                   subst hf₀
                   have hfirst : Subtype D Δ Γ Α Λ
-                      (.resBorrow true ℓ α₀ a p₀ ts β₀ β f)
-                      (.resBorrow false ℓ α₀ a p₀ ts β₀ β f) :=
+                      (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)
+                      (.resBorrow false ℓ α₀ a p₀ ts β₀ β fpin f) :=
                     .resBorrow rfl rfl (.refl rfl) (.refl rfl) (List.prefix_refl _)
                       hwf.2.2.2.2.1 (.refl rfl) (fun _ => hdead)
-                  have hsmall : (Value.resBorrow false ℓ α₀ a p₀ ts β₀ β f).liveTransportWork <
-                      (Value.resBorrow true ℓ α₀ a p₀ ts β₀ β f).liveTransportWork := by
+                  have hsmall : (Value.resBorrow false ℓ α₀ a p₀ ts β₀ β fpin f).liveTransportWork <
+                      (Value.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f).liveTransportWork := by
                     simp only [Value.liveTransportWork, Bool.false_eq_true, ↓reduceIte]
                     omega
                   obtain ⟨out, hs, he', hw', hwork, hl', hcount, hrc⟩ :=
-                    ih.1 (v := .resBorrow false ℓ α₀ a p₀ ts β₀ β f)
+                    ih.1 (v := .resBorrow false ℓ α₀ a p₀ ts β₀ β fpin f)
                       hΛ (by simp only [Value.toBC]) (hwf.subtype hD hfirst)
                       hvalid hallτ' hcont (by omega) (by simp only [Value.resTrueCount]; omega)
                   refine ⟨out, Subtype.trans hfirst hs
@@ -1752,7 +1752,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i he
                   cases he
               case resBorrowMutable =>
-                  intro ℓ α₀ a p₀ ts β₀ b f hv he
+                  intro ℓ α₀ a p₀ ts β₀ b fpin f hv he
                   subst hv
                   injection he with ha hp hc
                   subst ha
@@ -1844,7 +1844,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     BC.Value.mutBorrow.sizeOf_spec]
                   omega
               case cyclicResBorrow =>
-                  intro ℓ Α_c β₀ γ τ_f τ_base τs hv htype
+                  intro ℓ Α_c β₀ γ τ_fpin τ_f τ_base τs hv htype
                   subst hv
                   injection htype with hγ hf hc
                   subst hγ
@@ -1853,14 +1853,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hcur0 : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ (some β₀) Α)
                       (latestFuture τ_base τs) τ'_c :=
                     (hcurrent.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)).toSubtype
-                  have hseq := subtypeSequence.append_one hwf.2.2.2.1 hcur0
+                  have hseq := subtypeSequence.append_one hwf.2.2.2.2.1 hcur0
                   have hstep : Subtype D Δ Γ Α Λ
-                      (.cyclicResBorrow ℓ Α_c β₀ α τ_p τ_base τs)
-                      (.cyclicResBorrow ℓ Α_c β₀ β τ'_p τ_base (τs ++ [τ'_c])) :=
+                      (.cyclicResBorrow ℓ Α_c β₀ α τ_fpin τ_p τ_base τs)
+                      (.cyclicResBorrow ℓ Α_c β₀ β τ_fpin τ'_p τ_base (τs ++ [τ'_c])) :=
                     .cyclicResBorrow rfl rfl hα (List.prefix_append _ _)
                       hpromise.toSubtype hseq
                   refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_,
-                    ⟨hvalid.1, hallτ'.1, hvalid.2.2.1, hallτ'.2.1, hvalid.2.2.2.2.1, ?_⟩,
+                    ⟨hvalid.1, hallτ'.1, hvalid.2.2.1, hvalid.2.2.2.1, hallτ'.2.1,
+                      hvalid.2.2.2.2.2.1, ?_⟩,
                     fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
                   · simp only [Value.toBC, latestFuture_append_one]
                   · simp only [Value.liveTransportWork, bcListWork_append_one,
@@ -1868,7 +1869,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     omega
                   · intro σ hσ
                     rcases List.mem_append.mp hσ with hσ | hσ
-                    · exact hvalid.2.2.2.2.2 σ hσ
+                    · exact hvalid.2.2.2.2.2.2 σ hσ
                     · exact List.mem_singleton.mp hσ ▸ hallτ'.2.2
               case mutBorrow =>
                   intros
@@ -1877,7 +1878,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   injection htype
                   subst_vars
                   intro htoInner
-                  rename_i ℓ α₀ α τ_p v_c τ_c
+                  rename_i ℓ α₀ α τ_p_0 τ_p v_c τ_c
                   have hΛInner : v_c.loanSet ⊆ Λ := by
                     intro k hk
                     exact hΛ (by
@@ -1888,7 +1889,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     ih.1 (Λ := insert ℓ Λ)
                       (Finset.Subset.trans hΛInner
                         (Finset.subset_insert ℓ Λ))
-                      htoInner hwf.2.2.1 hvalid.2.2.2 hallτ'.2.2
+                      htoInner hwf.2.2.2.1 hvalid.2.2.2.2 hallτ'.2.2
                       (hcurrent.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)) (by
                         simp only [Value.liveTransportWork, bcValueWork,
                           BC.Value.mutBorrow.sizeOf_spec] at hsize ⊢
@@ -1901,16 +1902,17 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (BC.Compat.trans hcompat
                         (BC.Compat.symm
                           (hpromise.toSubtype.toCompat hD hwfP')))
-                  exact ⟨.mutBorrow ℓ α₀ β τ'_p v',
+                  exact ⟨.mutBorrow ℓ α₀ β τ_p_0 τ'_p v',
                     .mutBorrow rfl rfl hα hpromise.toSubtype hsubV,
                     (by simp only [Value.toBC, hto']),
                     ⟨BC.LftLe.trans hα hwf.1,
-                      (by simpa only [CompatType, hto'] using hcompat'), hwf', hwfP'⟩,
+                      (by simpa only [CompatType, hto'] using hcompat'),
+                      hpromise.toSubtype.trans hwf.2.2.1, hwf', hwfP'⟩,
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.mutBorrow.sizeOf_spec] at hwork' ⊢
                       omega,
-                    ⟨hvalid.1, hallτ'.1, hallτ'.2.1, hvalid'⟩,
+                    ⟨hvalid.1, hallτ'.1, hvalid.2.2.1, hallτ'.2.1, hvalid'⟩,
                     fun Alpha hdead => by
                       have h := hclean' Alpha hdead
                       simp only [Value.hardCount]

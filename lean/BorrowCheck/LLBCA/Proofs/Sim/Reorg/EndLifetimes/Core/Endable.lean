@@ -201,7 +201,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               (BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2)
               (latestFuture_allFrozenDeep hfrozen.2.2.1
                 hfrozen.2.2.2)
-        | mutBorrow _ _ α _ v =>
+        | mutBorrow _ _ α _ _ v =>
             have hpending :
                 ¬ BC.LftDead (Γ.killSet Alpha) α := by
               intro hpending
@@ -210,7 +210,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               | some α => exact hpending.not_live (hgroup.frozen_live hfrozen.2.1)
             simp only [Value.Endable]
             exact ⟨fun hp => absurd hp hpending,
-              ih (by simp_all; omega) hwf.2.2.1 hfrozen.2.2.2⟩
+              ih (by simp_all; omega) hwf.2.2.2.1 hfrozen.2.2.2.2⟩
         | deadMutBorrow _ _ _ inner =>
             /- As for the cyclic case: `Value.Endable` is the BC endability of
                the projection `mut_borrow α τ_p τ_c`, all of whose components
@@ -276,10 +276,11 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               cases α with
               | none => exact hfrozen.2.1.elim
               | some a => exact (hd.not_live (hgroup.frozen_live hfrozen.2.1)).elim
-        | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+        | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
             simp only [Value.Endable]
-            have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
-            have hwfP := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2
+            have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
+            have hwfP := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.1
+              hwf.2.2.2.2.2.2.2.2.2
             refine ⟨BCValueAllFrozenDeep.endable hgroup hwfP hf, ?_⟩
             intro hd
             cases β with
@@ -304,8 +305,8 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.toBC] at hbc
             exact BCValueAllFrozenDeep.endable hgroup hbc
               (by simp only [BCValueAllFrozenDeep]
-                  exact ⟨hfrozen.2.1, hfrozen.2.2.1,
-                    latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩)
+                  exact ⟨hfrozen.2.1, hfrozen.2.2.2.1,
+                    latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2⟩)
         | deadShrBorrow _ _ inner =>
             cases inner with
             | none => simp only [Value.Endable]
@@ -371,13 +372,13 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           cases vis with
           | false => simpa only [Value.Endable, Value.toBC] using hend
           | true => simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
-      | mutBorrow ℓ α₀ α τ_p inner =>
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBC, BC.Value.Endable] at hend
           simp only [Value.Endable]
           refine ⟨hend.1, ?_⟩
           exact ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
-            omega) hwf.2.2.1 hend.2 rfl
+            omega) hwf.2.2.2.1 hend.2 rfl
       | deadMutBorrow α τ_p τ_c inner =>
           simpa only [Value.Endable, Value.toBC] using hend
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
@@ -529,14 +530,14 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.Value.Endable] using hend
-        | mutBorrow ℓ α₀ α τ_p v_c =>
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
             simp only [Value.Endable] at hend
             simp only [Value.toBC, BC.Value.Endable]
             have hinner : BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v_c.toBC :=
               ih (by
                   simp only [Value.mutBorrow.sizeOf_spec] at hsize
                   omega)
-                hwf.2.2.1 hend.2
+                hwf.2.2.2.1 hend.2
             refine ⟨fun hp => ?_, hinner⟩
             exact hend.1 hp
         | deadMutBorrow α τ_p τ_c inner =>

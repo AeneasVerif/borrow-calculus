@@ -244,9 +244,9 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact congrArg boxedHeadPath (h.1.borrowUnique hs hs' hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
-      obtain ⟨σ, β₀, β, tp, vc, hb, ht⟩ := h.1.mlToMb hs
-      exact ⟨boxedHeadPath σ, β₀, β, tp, vc, read_boxed_head hb, ht⟩
-    · intro π ℓ α₀ α tp vc hr
+      obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
+      exact ⟨boxedHeadPath σ, β₀, β, tp₀, tp, vc, read_boxed_head hb, ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
       exact ⟨boxedHeadPath σ, vis, β₀, β, τ, ts, read_boxed_head hl, ht⟩
@@ -287,10 +287,10 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact boxedHeadPath_injective
         (h.1.borrowUnique (read_boxed_head hr) (read_boxed_head hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
-      obtain ⟨ρ, β₀, β, tp, vc, hb, ht⟩ := h.1.mlToMb (read_boxed_head hr)
+      obtain ⟨ρ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_boxed_head hr)
       obtain ⟨ρ', he, hb'⟩ := read_unboxed_head hb (by intro he; cases he)
-      exact ⟨ρ', β₀, β, tp, vc, hb', ht⟩
-    · intro π ℓ α₀ α tp vc hr
+      exact ⟨ρ', β₀, β, tp₀, tp, vc, hb', ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, β₀, β, τ, ts, hl', ht⟩

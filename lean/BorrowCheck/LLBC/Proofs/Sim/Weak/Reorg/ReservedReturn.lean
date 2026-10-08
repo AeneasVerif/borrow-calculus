@@ -23,16 +23,16 @@ private theorem read_avoiding_leaf {Ω Ω' : Env} {π ρ : Path} {old new u : Va
 
 theorem EnvWrite.clear_reservedBorrow_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : EnvWrite Ω π (.deadMutBorrow none f (latestFuture p ts) none) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hwold := hs.read hr
-  have hlatest := weak_latestFuture hwold.2.2.1 hwold.2.2.2
+  have hlatest := weak_latestFuture hwold.2.2.2.2.1 hwold.2.2.2.2.2
   have hwnew : (Value.deadMutBorrow none f (latestFuture p ts) none).WeakWellFormed D Δ :=
     ⟨hwold.1.trans hlatest.2, hwold.2.1, hlatest.1⟩
-  have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).toBC
+  have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC
       (Value.deadMutBorrow none f (latestFuture p ts) none).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -48,7 +48,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     · subst before; exact ⟨u, hs', rfl, rfl⟩
     · exact ⟨before, hs', hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ
         (hs.read hs') hcomp⟩
-  have hforward : ∀ {ρ u}, EnvRead Ω ρ u → u ≠ .cyclicResBorrow ℓ Α_c β₀ β f p ts →
+  have hforward : ∀ {ρ u}, EnvRead Ω ρ u → u ≠ .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ∃ after, EnvRead Ω' ρ after ∧ WeakHeads.loan after = WeakHeads.loan u ∧
         WeakHeads.borrow after = WeakHeads.borrow u := by
     intro ρ u hu hn
@@ -73,19 +73,19 @@ theorem EnvWrite.clear_reservedBorrow_weak
   · intro π vis k a₀ a tf ss hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.mutLoan hl
-    obtain ⟨π_b, b₀, b, tp, vc, hborrow, hc⟩ := hs.mlToMb hs₀
+    obtain ⟨π_b, b₀, b, tp₀, tp, vc, hborrow, hc⟩ := hs.mlToMb hs₀
     obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
-    obtain ⟨d₀, d, tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
-    exact ⟨π_b, d₀, d, tp', vc', hborrow', BC.Compat.ofShape (hv.weak_value hb).1
-      (hborrow'.weak_value hb).2.2 (htf.symm.trans (hc.toShape.trans htp.symm))⟩
-  · intro π k b₀ b tp vc hv
+    obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
+    exact ⟨π_b, d₀, d, tp₀', tp', vc', hborrow', BC.Compat.ofShape (hv.weak_value hb).1
+      (hborrow'.weak_value hb).2.2.1 (htf.symm.trans (hc.toShape.trans htp.symm))⟩
+  · intro π k b₀ b pin tp vc hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
-    obtain ⟨c₀, c, tp₀, vc₀, rfl, htp⟩ := WeakHeads.mutBorrow hb₀
+    obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, htp⟩ := WeakHeads.mutBorrow hb₀
     obtain ⟨π_l, vis, a₀, a, tf, ss, hloan, hc⟩ := hs.mbToMl hs₀
     obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
     obtain ⟨vis', d₀, d, tf', ss', rfl, htf⟩ := WeakHeads.mutLoan hl'
     exact ⟨π_l, vis', d₀, d, tf', ss', hloan', BC.Compat.ofShape (hloan'.weak_value hb).1
-      (hv.weak_value hb).2.2 (htf.trans (hc.toShape.trans htp))⟩
+      (hv.weak_value hb).2.2.1 (htf.trans (hc.toShape.trans htp))⟩
   · intro π vis k A a tf ss hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.cyclicLoan hl
@@ -211,11 +211,11 @@ theorem EnvWrite.unwrap_reservedLoan_weak
 theorem Env.reservedReturn_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b β' : Option Lifetime} {f b p : BC.Value} {ts ps : List BC.Value}
+    {β_b β' : Option Lifetime} {f b₀ b p : BC.Value} {ts ps : List BC.Value}
     {current cut vp vf : Value} {Α_c Α_p Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hl : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current))
-    (hb : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b b p ps))
+    (hb : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b b₀ b p ps))
     (hcut : Write current P (.deadMutBorrow none b (latestFuture p ps) none) cut)
     (hsp : subtypedValSequence D Δ Γ Α_p Ω.loanSet cut (p :: ps) vp)
     (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet vp (f :: ts) vf)

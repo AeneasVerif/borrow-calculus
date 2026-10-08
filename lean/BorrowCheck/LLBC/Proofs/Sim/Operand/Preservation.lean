@@ -29,13 +29,13 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .shrLoan _ _ _ v => v.operandLayout D Δ
   | .tuple vs => .tuple (vs.map (Value.operandLayout D Δ))
   | .mutLoan _ _ _ _ τ _ | .cyclicMutLoan _ _ _ _ τ _ => τ.subst Δ.layoutSubst
-  | .resBorrow _ _ _ _ τ _ _ _ _ | .cyclicResBorrow _ _ _ _ _ τ _ =>
+  | .resBorrow _ _ _ _ τ _ _ _ _ _ | .cyclicResBorrow _ _ _ _ _ _ τ _ =>
       .mutBorrow none (τ.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst)
   | .resLoan _ _ _ _ _ _ _ _ _ τ _ | .cyclicResLoan _ _ _ _ _ τ _ _ =>
       τ.subst Δ.layoutSubst
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v =>
       v.operandLayout D Δ
-  | .mutBorrow _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
+  | .mutBorrow _ _ _ _ _ v => .mutBorrow none (v.operandLayout D Δ) (v.operandLayout D Δ)
   | .cyclicMutBorrow _ _ α τ_p τ_c _ =>
       (BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst
   | .deadMutBorrow α τ_p τ_c none =>
@@ -172,7 +172,7 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       obtain ⟨τ_l, rfl, hc⟩ := he
       simp only [Value.operandLayout]
       exact ⟨τ_l, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], hc.symm⟩
-  | mutBorrow ℓ α₀ α τ v =>
+  | mutBorrow ℓ α₀ α τ_0 τ v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       obtain ⟨τ_l, hl, hc⟩ :=

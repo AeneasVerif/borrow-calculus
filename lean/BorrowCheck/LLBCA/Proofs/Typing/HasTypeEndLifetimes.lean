@@ -189,7 +189,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (hlatest.related hD
               (BC.Value.WellFormed.mutLoan_iff.mp
                 (by simpa only [Value.toBC] using hwf)) hinner).1
-  | mutBorrow hsource hout hp hc ih =>
+  | mutBorrow hsource hout _ hp hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
@@ -289,9 +289,9 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .resLoan rfl rfl (BC.LftLe.fromEnded _) (BC.LftLe.toEnded _)
             (hep.related hD hwf.2.2.1 hp).1 (ih hwf.2.2.2.1 hec).of_empty_alpha
             (hlatest.related hD hwf.2.2.2.2 hef).1
-  | resBorrow hsource hout hp hlen hs hf =>
+  | resBorrow hsource hout hp hlen hs hf₀ hf =>
       subst_vars
-      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
+      rename_i res ℓ α₀ α β₀ β p p' f₀ f₀' f f' ts ts'
       cases res with
       | false =>
           simp only [Value.toBC, BC.Value.WellFormed] at hwf
@@ -340,7 +340,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           obtain ⟨τ_inner, ho, hi⟩ := hbc.mutLoan_inv
           rw [ho]
           exact .mutLoan rfl rfl (BC.LftLe.toEnded _) (hlatest.related hD hwf hi).1
-  | cyclicResBorrow hsource hout hp hlen hs hf =>
+  | cyclicResBorrow hsource hout hp hlen hs _ hf =>
       subst_vars
       simp only [Value.toBC, BC.Value.WellFormed] at hwf
       simp only [Value.toBC] at hbc ⊢

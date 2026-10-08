@@ -16,7 +16,7 @@ theorem MutRead.ancestor_head {root current witness : Value} {P Q : PathElems}
     (hcut : MutRead root P current) (hr : Read root Q witness)
     (hp : Q <+: P) (hne : Q ≠ P) : witness.mutableSpineHead = true := by
   rcases ancestor_descendable hcut hr hp hne with
-    ⟨c, rfl⟩ | ⟨ℓ, a₀, a, p, c, rfl⟩ | ⟨c, t, rfl⟩ | ⟨cs, rfl⟩ |
+    ⟨c, rfl⟩ | ⟨ℓ, a₀, a, p₀, p, c, rfl⟩ | ⟨c, t, rfl⟩ | ⟨cs, rfl⟩ |
     ⟨T, n, cons, as, ts, cs, rfl⟩ | ⟨a, c, rfl⟩ |
     ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
   · rfl
@@ -147,9 +147,9 @@ theorem MutRead.nest_stable_origin_or_new {root out current new witness : Value}
     cases hh
 
 private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : Write source P new (.mutBorrow ℓ a₀ a p c)) (hne : P ≠ []) :
-    ∃ c₀, source = .mutBorrow ℓ a₀ a p c₀ := by
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    (hw : Write source P new (.mutBorrow ℓ a₀ a p₀ p c)) (hne : P ≠ []) :
+    ∃ c₀, source = .mutBorrow ℓ a₀ a p₀ p c₀ := by
   cases hw with
   | base hp ho => exact (hne hp).elim
   | derefMutBorrow hv hp ho hi =>
@@ -166,9 +166,9 @@ private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElem
   | ifThenElse hv hp ho hi => cases ho
 
 private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElems}
-    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p : BC.Value} {c : Value}
-    (hw : Write (.mutBorrow ℓ a₀ a p c) P new target) (hne : P ≠ []) :
-    ∃ c₁, target = .mutBorrow ℓ a₀ a p c₁ := by
+    {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    (hw : Write (.mutBorrow ℓ a₀ a p₀ p c) P new target) (hne : P ≠ []) :
+    ∃ c₁, target = .mutBorrow ℓ a₀ a p₀ p c₁ := by
   cases hw with
   | base hp ho => exact (hne hp).elim
   | derefMutBorrow hv hp ho hi =>
@@ -186,10 +186,10 @@ private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElem
 
 theorem MutRead.nest_mutBorrow_read {root out current new : Value}
     {P Q : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-    {p : BC.Value} {c : Value} (hcut : MutRead root P current)
+    {p₀ p : BC.Value} {c : Value} (hcut : MutRead root P current)
     (hwrite : Write root P new out) (hchild : new.childAt .loan = some current)
-    (hr : Read root Q (.mutBorrow ℓ a₀ a p c)) :
-    ∃ R c', NestedPath P Q R ∧ Read out R (.mutBorrow ℓ a₀ a p c') := by
+    (hr : Read root Q (.mutBorrow ℓ a₀ a p₀ p c)) :
+    ∃ R c', NestedPath P Q R ∧ Read out R (.mutBorrow ℓ a₀ a p₀ p c') := by
   classical
   by_cases hp : P <+: Q
   · obtain ⟨S, rfl⟩ := hp
@@ -212,11 +212,11 @@ theorem MutRead.nest_mutBorrow_read {root out current new : Value}
 
 theorem MutRead.nest_mutBorrow_origin {root out current new : Value}
     {P R : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-    {p : BC.Value} {c : Value} (hcut : MutRead root P current)
+    {p₀ p : BC.Value} {c : Value} (hcut : MutRead root P current)
     (hwrite : Write root P new out) (hchild : new.childAt .loan = some current)
     (honly : ∀ e c, new.childAt e = some c → e = .loan ∧ c = current)
-    (hr : Read out R (.mutBorrow ℓ a₀ a p c)) :
-    ∃ Q c', NestedPath P Q R ∧ Read root Q (.mutBorrow ℓ a₀ a p c') := by
+    (hr : Read out R (.mutBorrow ℓ a₀ a p₀ p c)) :
+    ∃ Q c', NestedPath P Q R ∧ Read root Q (.mutBorrow ℓ a₀ a p₀ p c') := by
   rcases write_read_cases hwrite hr with ⟨hdisj, hold⟩ |
     ⟨S, rfl, hnew⟩ | ⟨S, hp, hS, old, hold, hw⟩
   · exact ⟨R, c, .outside hdisj.1 rfl, hold⟩
@@ -478,11 +478,11 @@ theorem EnvWrite.nest_stable_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
 
 theorem EnvWrite.nest_mutBorrow_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new : Value} {π : Path} {ℓ : LoanId} {a₀ : Lifetime}
-    {a : Option Lifetime} {p : BC.Value} {c : Value}
+    {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
     (hl : Ω.lookup i = some root) (hc : MutRead root P current)
     (hw : EnvWrite Ω ⟨i, P⟩ new Ω') (hchild : new.childAt .loan = some current)
-    (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p c)) :
-    ∃ ρ c', Env.NestedPath i P π ρ ∧ EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p c') := by
+    (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c)) :
+    ∃ ρ c', Env.NestedPath i P π ρ ∧ EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c') := by
   cases hw with
   | @base old out hlook hwrite he =>
       have heq := Option.some.inj (hlook.symm.trans hl)
@@ -501,12 +501,12 @@ theorem EnvWrite.nest_mutBorrow_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
 
 theorem EnvWrite.nest_mutBorrow_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new : Value} {ρ : Path} {ℓ : LoanId} {a₀ : Lifetime}
-    {a : Option Lifetime} {p : BC.Value} {c : Value}
+    {a : Option Lifetime} {p₀ p : BC.Value} {c : Value}
     (hl : Ω.lookup i = some root) (hc : MutRead root P current)
     (hw : EnvWrite Ω ⟨i, P⟩ new Ω') (hchild : new.childAt .loan = some current)
     (honly : ∀ e c, new.childAt e = some c → e = .loan ∧ c = current)
-    (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p c)) :
-    ∃ π c', Env.NestedPath i P π ρ ∧ EnvRead Ω π (.mutBorrow ℓ a₀ a p c') := by
+    (hr : EnvRead Ω' ρ (.mutBorrow ℓ a₀ a p₀ p c)) :
+    ∃ π c', Env.NestedPath i P π ρ ∧ EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c') := by
   cases hw with
   | @base old out hlook hwrite he =>
       have heq := Option.some.inj (hlook.symm.trans hl)

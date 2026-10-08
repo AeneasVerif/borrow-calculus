@@ -405,7 +405,7 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .ifThenElse _ _ v _ => v.ownerZeroKeys
-  | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ v
+  | .mutBorrow ℓ _ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ _ v
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
@@ -459,7 +459,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₁.trans ih₀
   case mutBorrow =>
-    intro Α Λ source target ℓ α₀ α β p p' c c' hs ht ha hp hc ih
+    intro Α Λ source target ℓ α₀ α β p₀ p p' c c' hs ht ha hp hc ih
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case resLoan =>
@@ -549,7 +549,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           obtain ⟨P, w, c, hr, hc, hz⟩ :=
             ih (sizeOf inner) (by simp at hn; omega) (v := inner) h rfl
           exact ⟨.ifThenElse :: P, w, c, .ifThenElse rfl rfl hr, hc, hz⟩
-      | mutBorrow id α₀ α p c =>
+      | mutBorrow id α₀ α p₀ p c =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
           · exact ⟨[], _, c, .base rfl rfl, rfl, rfl⟩
@@ -681,21 +681,21 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
           obtain ⟨Q, w, c, hr₀, hc, hz⟩ := Value.ownerZeroKeys_read hm
           exact ⟨⟨π.pos, Q⟩, w, c, .base hlook₀ hr₀, hc, hz⟩
       | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
-      | mutBorrow id α₀ α τ_p inner =>
+      | mutBorrow id α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hid
           rcases hid with ⟨rfl, rfl⟩
           obtain ⟨Q₀, β₀, β, σ_p, w_c, hread₀, htrace₀⟩ :=
             hsub.mutBorrowOrigin hinner
           obtain ⟨Q', γ, τ'_p, w'_c, hread', htrace', hge, hpromise, hsteps⟩ :=
             (hsub.mutBorrowTargets hD hroot).read hread₀
-          have hanchor : EnvRead Ω' π (.mutBorrow id α₀ α τ_p inner) :=
+          have hanchor : EnvRead Ω' π (.mutBorrow id α₀ α τ_p_0 τ_p inner) :=
             .base hlook hinner
           have htargetRead : EnvRead Ω' ⟨π.pos, Q'⟩
-              (.mutBorrow id β₀ γ τ'_p w'_c) := .base hlook hread'
+              (.mutBorrow id β₀ γ τ_p_0 τ'_p w'_c) := .base hlook hread'
           have hpath := hwf'.borrowUnique hanchor htargetRead rfl rfl
           rw [hpath] at htargetRead
           have hvalue := EnvRead.det htargetRead hanchor
-          have hcur := (Value.mutBorrow.inj hvalue).2.2.2.2
+          have hcur := (Value.mutBorrow.inj hvalue).2.2.2.2.2
           rw [hcur] at hsteps
           exact ⟨⟨π.pos, Q₀⟩, _, w_c, .base hlook₀ hread₀, rfl, hsteps.zeroLoans.symm⟩
       | cyclicMutBorrow id Α_c α τ_p τ_c inner =>

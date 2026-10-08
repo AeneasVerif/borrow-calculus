@@ -168,7 +168,7 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
   | box c =>
       simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
         Value.cyclicSnapshot_spineVis bases A c
-  | mutBorrow _ α₀ _ _ c =>
+  | mutBorrow _ α₀ _ __0 _ c =>
       simpa only [Value.cyclicSnapshot, CyclicRepr.SpineVis] using
         Value.cyclicSnapshot_spineVis bases _ c
   | shrLoan vis _ α c =>

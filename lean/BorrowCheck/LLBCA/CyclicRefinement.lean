@@ -36,10 +36,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .mutLoan vis ℓ α₀ α τ'_f τ'_s →
       EqModComp D v v'
   | mutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p τ'_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p τ'_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       BC.Compat D τ_p τ'_p → EqModComp D v_c v'_c →
-      v' = .mutBorrow ℓ α₀ α τ'_p v'_c →
+      v' = .mutBorrow ℓ α₀ α τ_p_0 τ'_p v'_c →
       EqModComp D v v'
   | deadMutBorrow : ∀ {v v' : Value} {w w' : Option Value}
       {α : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
@@ -88,10 +88,10 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .deadShrBorrow α τ' w' → EqModComp D v v'
   | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-      {β : Option Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value}
+      {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f →
-      v' = .resBorrow res ℓ α₀ α τ'_p τs' β₀ β τ'_f →
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
+      v' = .resBorrow res ℓ α₀ α τ'_p τs' β₀ β τ_f_0 τ'_f →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'
@@ -102,9 +102,9 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       EqModComp D v_b v'_b → EqModComp D v v'
   | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β : Option Lifetime} {τ_f τ'_f τ_p τ'_p : BC.Value} {τs τs' : List BC.Value},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
-      v' = .cyclicResBorrow ℓ Α_c β₀ β τ'_f τ'_p τs' →
+      {β : Option Lifetime} {τ_f_0 τ_f τ'_f τ_p τ'_p : BC.Value} {τs τs' : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
+      v' = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ'_f τ'_p τs' →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'

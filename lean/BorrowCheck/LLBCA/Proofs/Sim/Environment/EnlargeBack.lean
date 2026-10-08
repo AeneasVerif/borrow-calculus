@@ -98,9 +98,9 @@ def Env.CyclicSetsAgree (Ω : Env) : Prop :=
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p τ_c v_c) → Α_l = Α_b) ∧
   (∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
-    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b τ_p τ_s_b) → Α_l = Α_b)
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b)
 
 /-- Loan identifiers designate at most one loan. -/
 def Env.LoansUnique (Ω : Env) : Prop :=
@@ -237,7 +237,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
             obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cml (hl₃' hql' hql).symm
             exact ha.1 hvl hvb
       case refine_2 =>
-        intro q_l q_b vis' ℓ' Α_l Α_b β₀ β₀' β_l β_b τ_f_l τ_f_b τ_p' τ_s_l τ_s_b v_c' hrl hrb
+        intro q_l q_b vis' ℓ' Α_l Α_b β₀ β₀' β_l β_b τ_f_b_0 τ_f_l τ_f_b τ_p' τ_s_l τ_s_b v_c' hrl hrb
         obtain ⟨vl, hvl, -, hl₁', hl₂', hl₃'⟩ := tw _ _ hrl
         obtain ⟨vb, hvb, -, hb₁', hb₂', hb₃'⟩ := tw _ _ hrb
         have hql : q_l ≠ π_b := fun hq => by
@@ -249,9 +249,9 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
           simp [Value.cycleHead] at he
         have hqb' : q_b ≠ π_l := fun hq => by cases hb₂' hq
         obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crl (hl₃' hql hql').symm
-        obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb hqb').symm
+        obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb hqb').symm
         exact ha.2 hvl hvb
-  | @reserved π_l π_b vis ℓ A A' β₀ β β_b τ_f τ_b τ_p τ_s τ'_s v_c Ω₁ hl hb _ _ hwl hwb =>
+  | @reserved π_l π_b vis ℓ A A' β₀ β β_b τ_f τ_b_0 τ_b τ_p τ_s τ'_s v_c Ω₁ hl hb _ _ hwl hwb =>
       have hb₁ := hwl.enlargeRes_borrow_read hl hb
       have tw := @fun q w (hv : EnvRead Ω' q w) => two_writes_back hl hwl hb₁ hwb
         (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -275,7 +275,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
         obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cmb (hb₃' hqb hqb').symm
         exact ha.1 hvl hvb
       case refine_2 =>
-        intro q_l q_b vis' ℓ' Α_l Α_b β₀₁ β₀' β_l β_b' τ_f_l τ_f_b τ_p' τ_s_l τ_s_b v_c' hrl hrb
+        intro q_l q_b vis' ℓ' Α_l Α_b β₀₁ β₀' β_l β_b' τ_f_b_0 τ_f_l τ_f_b τ_p' τ_s_l τ_s_b v_c' hrl hrb
         obtain ⟨vl, hvl, -, hl₁', hl₂', hl₃'⟩ := tw _ _ hrl
         obtain ⟨vb, hvb, -, hb₁', hb₂', hb₃'⟩ := tw _ _ hrb
         by_cases hql : q_l = π_l
@@ -290,7 +290,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
           · have hqb' : q_b ≠ q_l := fun hq => by
               have he := hb₁' hq
               simp [Value.cycleHead] at he
-            obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
+            obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
             exact (hqb (hbu hb hvb rfl rfl)).elim
         · have hql' : q_l ≠ π_b := fun hq => by cases hl₂' hq
           obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crl (hl₃' hql hql').symm
@@ -301,7 +301,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
           · have hqb' : q_b ≠ π_l := fun hq => by
               have he := hb₁' hq
               simp [Value.cycleHead] at he
-            obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
+            obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
             exact ha.2 hvl hvb
 
 theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -316,8 +316,8 @@ theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     cases EnvRead.det hb hb'
     rfl
   case refine_2 =>
-    intro π_l π_b vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
-    obtain ⟨π_b', _, _, _, _, hb', -⟩ := hwf.crlToCrb hl
+    intro π_l π_b vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_b_0 τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+    obtain ⟨π_b', _, _, _, _, _, hb', -⟩ := hwf.crlToCrb hl
     have hπ := hwf.borrowUnique (ℓ := ℓ) hb hb' rfl rfl
     subst hπ
     cases EnvRead.det hb hb'
@@ -363,9 +363,9 @@ theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycle
       Read v' Q_b (.cyclicMutBorrow ℓ Α_b β τ_p τ_c v_c) → Α_l = Α_b)
     (hr : ∀ {Q Q_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
       Read v' Q_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
-      Read v' Q (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b τ_p τ_s_b) → Α_l = Α_b) :
+      Read v' Q (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b) :
     v'.ClosedCycles := by
   have back : ∀ {Q : PathElems} {r : Value}, Read v' Q r →
       ∃ r', Read v Q r' ∧ r.eraseCyclicSets = r'.eraseCyclicSets := by
@@ -393,7 +393,7 @@ theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycle
     subst hA
     exact ⟨Q_b, β, τ_p, τ_c, w', hr₂, hpre⟩
   case refine_2 =>
-    intro Q ℓ A β₀ β τ_f τ_p τs hb
+    intro Q ℓ A β₀ β τ_f₀ τ_f τ_p τs hb
     obtain ⟨r, hr₁, hre⟩ := back hb
     obtain ⟨A', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hre.symm
     obtain ⟨Q_l, vis, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := hc.2 hr₁
@@ -428,7 +428,7 @@ theorem EnlargeCyclicSets.var_payload_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Q Q_b vis ℓ Α_l Α_b α β τ_f τ_p τ_c τs v_c hl hb
     exact hagree.1 (hv.append (.var rfl rfl hl)) (hv.append (.var rfl rfl hb))
   case refine_2 =>
-    intro Q Q_l vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
+    intro Q Q_l vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_b_0 τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
     exact hagree.2 (hv.append (.var rfl rfl hl)) (hv.append (.var rfl rfl hb))
 
 mutual
@@ -446,7 +446,7 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
       exact Values.frozen_eraseCyclicSets vs
   | .adt _ _ _ _ _ vs => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Values.frozen_eraseCyclicSets vs]
-  | .mutBorrow _ _ _ _ w | .deadMutBorrow _ _ _ (some w) | .cyclicMutBorrow _ _ _ _ _ w
+  | .mutBorrow _ _ _ _ _ w | .deadMutBorrow _ _ _ (some w) | .cyclicMutBorrow _ _ _ _ _ w
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w
   | .deadShrBorrow _ _ (some w) | .activatedResBorrow _ _ _ _ w
   | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w

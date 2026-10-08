@@ -352,7 +352,7 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
       subst_vars
       rw [Value.WellFormed.resLoan_iff] at hw
       exact ⟨_, hi, rfl, hαle,
-        ⟨.mutBorrow hi rfl rfl hαle hp hc,
+        ⟨.mutBorrow hi rfl rfl hαle (hp rfl) hc,
           Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩⟩,
         ⟨.mutLoan hj rfl rfl hβle hf, Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2⟩⟩
   | _ => simp only [reduceCtorEq] at *

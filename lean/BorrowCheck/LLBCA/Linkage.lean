@@ -21,8 +21,8 @@ def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ 
 def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
-    {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
-    Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p v_c) →
+    {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧

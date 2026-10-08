@@ -108,8 +108,8 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       WriteRead inner Q out → WriteRead v Pi out
   | derefMutBorrow : ∀ {v current out : Value}
       {Pi Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p current →
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p current →
       Pi = .deref :: Q →
       WriteRead current Q out → WriteRead v Pi out
   | shrLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
@@ -282,7 +282,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .derefBox hv rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
+  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p_0 τ_p P Q k
       hv hP _ _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -564,7 +564,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
+  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p_0 τ_p P Q k
       hv hP _ _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk

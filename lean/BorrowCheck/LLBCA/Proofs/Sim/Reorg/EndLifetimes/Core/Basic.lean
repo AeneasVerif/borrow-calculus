@@ -109,10 +109,10 @@ theorem Env.frozenLifetimes_of_envRead_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
     invariant rules the outer frames out. -/
 theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
-    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
+    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hα₀ : α₀ ∈ Alpha) :
     π.pos < Ω.curFrame.bindings.length := by
   by_contra hout

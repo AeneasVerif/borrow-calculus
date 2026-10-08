@@ -185,8 +185,8 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_p : BC.Value} {τ_s : List BC.Value}
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f τ_p τ_s)) :
+    {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_0 τ_f τ_p τ_s)) :
     BC.Forgettable D Δ.toBC Γ ∅ true τ_p := by
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
@@ -201,8 +201,8 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
       | symbolic hv | ifThenElse hv => cases hv
       | mutBorrow hv hs hc =>
           cases hv
-          have hp := hw.2.2.2.1.baseToLatest hwf.declsWf hw.2.2.2.2.2.1
-          exact (BC.Forgettable.of_subtype hwf.declsWf hw.2.2.2.2.2.1 hp
+          have hp := hw.2.2.2.2.1.baseToLatest hwf.declsWf hw.2.2.2.2.2.2.1
+          exact (BC.Forgettable.of_subtype hwf.declsWf hw.2.2.2.2.2.2.1 hp
             (hc.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
       | var hv | lit hv | tuple hv | mutLoan hv | shrLoan hv | shrBorrow hv | box hv
       | adt hv | cons hv | struct hv | bot hv | resLoan hv | resBorrow hv => cases hv

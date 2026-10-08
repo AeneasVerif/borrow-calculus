@@ -159,7 +159,8 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.1
       exact ⟨⟨hcomp.symm.trans (hw.1.trans hc), hnew,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, .mutBorrow rfl rfl hc hcomp⟩
+        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.1, hc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
+        .mutBorrow rfl rfl hc hcomp⟩
   | @deadMutBorrow v w ov ow α tp tp' tc tc' hv hp hc hr hw' =>
       subst v; subst w
       have hcomp : BC.Compat D (.mutBorrow α tp tc) (.mutBorrow α tp' tc') :=
@@ -220,13 +221,13 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
   | resBorrow hv hw' hp hf hs =>
       subst v; subst w
-      rename_i res_b ℓ α₀ α β₀ β τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i res_b ℓ α₀ α β₀ β τ_p τ'_p τ_f_0 τ_f τ'_f τs τs'
       have hbc := hw.toBC
-      obtain ⟨hpf, hwp, hwf, hts⟩ := hw
+      obtain ⟨hpf, hwp, hwf, hfpin, hwfpin, hts⟩ := hw
       obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
-      have hnew : (Value.resBorrow res_b ℓ α₀ α τ'_p τs' β₀ β τ'_f).WeakWellFormed D Δ :=
+      have hnew : (Value.resBorrow res_b ℓ α₀ α τ'_p τs' β₀ β τ_f_0 τ'_f).WeakWellFormed D Δ :=
         ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
-          (BC.Compat.wellFormed_iff hD hf).mp hwf, hcurrent.2⟩
+          (BC.Compat.wellFormed_iff hD hf).mp hwf, hf.symm.trans hfpin, hwfpin, hcurrent.2⟩
       refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
       cases res_b with
       | false =>
@@ -283,10 +284,10 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
             repr_loan_compat (α := some β) (β := some β) hcomp
   | cyclicResBorrow hv hw' hp hf hs =>
       subst v; subst w
-      obtain ⟨hfp, hwf, hwp, hts⟩ := hw
+      obtain ⟨hfp, hwf, hfpin, hwfpin, hwp, hts⟩ := hw
       obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
       refine ⟨⟨hf.symm.trans (hfp.trans hp),
-        (BC.Compat.wellFormed_iff hD hf).mp hwf, hcurrent⟩, ?_⟩
+        (BC.Compat.wellFormed_iff hD hf).mp hwf, hf.symm.trans hfpin, hwfpin, hcurrent⟩, ?_⟩
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hf hcomp
   | fakeMutLoan hv hr hw' =>

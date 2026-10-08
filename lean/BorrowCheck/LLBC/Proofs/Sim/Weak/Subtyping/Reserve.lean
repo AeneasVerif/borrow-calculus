@@ -69,10 +69,10 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Subtype.transRule ih₀
     simpa [Finset.union_assoc] using h₁
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     exact .resBorrow hv hv' hα hβ hpre hseq hf hres
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ A β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
     exact .cyclicResBorrow hv hv' hβ hpre hf hseq
   case activatedResBorrow =>
     intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
@@ -112,7 +112,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' α β p c f hv hd hpc hcf ht
     exact .activatedResLoanRight hv hd hpc hcf ht
   case mutBorrow =>
-    intro Α Λ v w ℓ α₀ α β tp tp' vc vc' hv hw hα hp hs ih
+    intro Α Λ v w ℓ α₀ α β tp₀ tp tp' vc vc' hv hw hα hp hs ih
     subst v; subst w
     apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih

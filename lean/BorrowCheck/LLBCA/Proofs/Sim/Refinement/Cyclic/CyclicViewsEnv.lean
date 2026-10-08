@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBCA
     only off these spines (inside realized retained payloads). -/
 def CyclicRepr.SpineVis : Value → Value → Prop
   | .box c, .box d => CyclicRepr.SpineVis c d
-  | .mutBorrow _ _ _ _ c, .mutBorrow _ _ _ _ d => CyclicRepr.SpineVis c d
+  | .mutBorrow _ _ _ _ _ c, .mutBorrow _ _ _ _ _ d => CyclicRepr.SpineVis c d
   | .shrLoan vis _ _ c, .shrLoan vis' _ _ d => vis' = vis ∧ CyclicRepr.SpineVis c d
   | .fakeMutLoan _ c, .fakeMutLoan _ d => CyclicRepr.SpineVis c d
   | .resLoan _ _ _ _ _ c _ _ _ _ _, .resLoan _ _ _ _ _ d _ _ _ _ _ =>
@@ -33,7 +33,7 @@ decreasing_by
 theorem CyclicRepr.SpineVis.refl (v : Value) : CyclicRepr.SpineVis v v := by
   cases v with
   | box c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
-  | mutBorrow _ _ _ _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
+  | mutBorrow _ _ _ _ _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
   | shrLoan _ _ _ c =>
       simpa only [CyclicRepr.SpineVis, true_and] using CyclicRepr.SpineVis.refl c
   | fakeMutLoan _ c => simpa only [CyclicRepr.SpineVis] using CyclicRepr.SpineVis.refl c
@@ -217,7 +217,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
   unfold CyclicRepr at h
   split at h
   case h_6 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact .some ⟨rfl, hc⟩
   case h_8 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
@@ -560,7 +560,7 @@ theorem Env.CyclicRepr.closedCycles
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
     exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
-  · intro π ℓ Α_c b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀

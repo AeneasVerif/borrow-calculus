@@ -17,8 +17,8 @@ def Value.ClosedCycles (v : Value) : Prop :=
       Read v Q_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧
       Q_b ++ [PathElem.cycle] <+: Q) ∧
   (∀ {Q : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f τ_p : BC.Value} {τs : List BC.Value},
-    Read v Q (.cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs) →
+      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+    Read v Q (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) →
     ∃ (Q_l : PathElems) (vis : Bool) (β_l : Lifetime) (τ_l : BC.Value)
       (τ_l_s : List BC.Value) (v_c : Value),
       Read v Q_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_l τ_l_s v_c) ∧
@@ -54,7 +54,7 @@ theorem Value.ClosedCycles.of_children {v : Value}
         refine ⟨e :: P, β, p, cty, inner,
           Read.cons_iff.mpr ⟨c, hchild, hb⟩, ?_⟩
         exact List.cons_prefix_cons.mpr ⟨rfl, hpre⟩
-  · intro Q ℓ Α_c β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -85,7 +85,7 @@ theorem Value.ClosedCycles.child {v c : Value} {e : PathElem}
         have he : c' = c := Option.some.inj (hc'.symm.trans hc)
         subst c'
         exact ⟨P, β, p, cty, inner, hb, htail⟩
-  · intro Q ℓ Α_c β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hr
     obtain ⟨P, vis, β_l, f_l, ts_l, inner, hl, hpre⟩ :=
       h.2 (Read.cons_iff.mpr ⟨c, hc, hr⟩)
     cases P with
@@ -108,8 +108,8 @@ private theorem Value.ClosedCycles.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId
   simp at hh
 
 theorem Value.ClosedCycles.cyclicResBorrow_elim {ℓ : LoanId} {β₀ : Lifetime}
-    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
-    (h : (Value.cyclicResBorrow ℓ Α_c β₀ β f p ts).ClosedCycles) : False := by
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    (h : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).ClosedCycles) : False := by
   obtain ⟨P, vis, β_l, f_l, ts_l, inner, hr, hp⟩ := h.2 (.base rfl rfl)
   have hh := hp.length_le
   simp at hh
@@ -151,7 +151,7 @@ private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
             exact ⟨[], β', p', c', inner', .base rfl hw.symm, hpre⟩
         | cons e' P =>
             exact ⟨e' :: P, β, p, c, inner, (hreads e' P _).mp hb, hpre⟩
-  · intro Q ℓ Α_c β₀ β f p ts hr
+  · intro Q ℓ Α_c β₀ β f₀ f p ts hr
     cases Q with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -170,7 +170,7 @@ private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
 
 theorem Value.ClosedCycles.of_noCyclicMutLoan {v : Value}
     (hml : ∀ {Q vis ℓ Α_c α f ts}, ¬ Read v Q (.cyclicMutLoan vis ℓ Α_c α f ts))
-    (hrb : ∀ {Q ℓ Α_c β₀ β f p ts}, ¬ Read v Q (.cyclicResBorrow ℓ Α_c β₀ β f p ts)) :
+    (hrb : ∀ {Q ℓ Α_c β₀ β f₀ f p ts}, ¬ Read v Q (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)) :
     v.ClosedCycles :=
   ⟨fun hr => (hml hr).elim, fun hr => (hrb hr).elim⟩
 
@@ -207,8 +207,8 @@ theorem Value.ClosedCycles.unbox {v : Value} (h : (Value.box v).ClosedCycles) :
     v.ClosedCycles := h.child (e := .deref) trivial rfl
 
 theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {p : BC.Value} {v : Value} (h : v.ClosedCycles) :
-    (Value.mutBorrow ℓ α₀ α p v).ClosedCycles := by
+    {p₀ p : BC.Value} {v : Value} (h : v.ClosedCycles) :
+    (Value.mutBorrow ℓ α₀ α p₀ p v).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
@@ -317,8 +317,8 @@ theorem Value.ClosedCycles.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ 
   | var | deref | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
 theorem Value.ClosedCycles.resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-    {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} :
-    (Value.resBorrow res ℓ α₀ α p ts β₀ β f).ClosedCycles := by
+    {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value} :
+    (Value.resBorrow res ℓ α₀ α p ts β₀ β f₀ f).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with

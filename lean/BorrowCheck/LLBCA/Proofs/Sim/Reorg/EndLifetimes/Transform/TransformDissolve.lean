@@ -325,12 +325,12 @@ private theorem Env.dissolve_mutBorrowOrigin
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
-    {σ_p : BC.Value} {current : Value}
+    {σ_p_0 σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω₂ π
-      (.mutBorrow ℓ γ₀ γ σ_p current)) :
+      (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current)) :
     ∃ π₀ δ₀ δ θ_p sourceCurrent,
       EnvRead Ω π₀
-        (.mutBorrow ℓ δ₀ δ θ_p sourceCurrent) ∧
+        (.mutBorrow ℓ δ₀ δ σ_p_0 θ_p sourceCurrent) ∧
       Env.Dissolved π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -375,12 +375,12 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
-    {σ_p : BC.Value} {current : Value}
+    {σ_p_0 σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω₂ π
-      (.mutBorrow ℓ γ₀ γ σ_p current)) :
+      (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current)) :
     ∃ π₀ δ₀ δ θ_p sourceCurrent,
       EnvRead Ω π₀
-        (.mutBorrow ℓ δ₀ δ θ_p sourceCurrent) ∧
+        (.mutBorrow ℓ δ₀ δ σ_p_0 θ_p sourceCurrent) ∧
       δ₀ = γ₀ ∧
       BC.Subtype D Δ.toBC Γ ∅ σ_p θ_p ∧
       Env.Dissolved π_b π_l π₀ π := by
@@ -395,7 +395,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
   · obtain ⟨R, rfl, hinner⟩ :=
       hnew.givenBack_inner_return (by simp)
     have hsourceUnique : v_c.MutBorrowUnique := by
-      intro Q Q' k δ₀ δ'₀ δ δ' θ_p θ'_p
+      intro Q Q' k δ₀ δ'₀ δ δ' θ_p_0 θ'_p_0 θ_p θ'_p
           w w' hread₀ hread₁
       have hpath :=
         hwf.mbUnique
@@ -692,12 +692,12 @@ private theorem Env.dissolve_mutBorrowTarget
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
     {ℓ : LoanId} {γ₀ : Lifetime} {γ : Option Lifetime}
-    {σ_p : BC.Value} {current : Value}
+    {σ_p_0 σ_p : BC.Value} {current : Value}
     (hread : EnvRead Ω π
-      (.mutBorrow ℓ γ₀ γ σ_p current)) :
+      (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current)) :
     ∃ π' δ σ'_p current',
       EnvRead Ω₂ π'
-        (.mutBorrow ℓ γ₀ δ σ'_p current') ∧
+        (.mutBorrow ℓ γ₀ δ σ_p_0 σ'_p current') ∧
       BC.LftGe Γ γ δ ∧
       BC.Subtype D Δ.toBC Γ ∅ σ'_p σ_p ∧
       Env.Dissolved π_b π_l π π' := by
@@ -1130,11 +1130,11 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
     ∀ {π π' : Path} {ℓ : LoanId}
       {γ₀ γ'₀ : Lifetime} {γ γ' : Option Lifetime}
-      {σ_p σ'_p : BC.Value} {current current' : Value},
-      EnvRead Ω₂ π (.mutBorrow ℓ γ₀ γ σ_p current) →
-      EnvRead Ω₂ π' (.mutBorrow ℓ γ'₀ γ' σ'_p current') →
+      {σ_p_0 σ_p σ'_p_0 σ'_p : BC.Value} {current current' : Value},
+      EnvRead Ω₂ π (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current) →
+      EnvRead Ω₂ π' (.mutBorrow ℓ γ'₀ γ' σ'_p_0 σ'_p current') →
       π' = π := by
-  intro π π' ℓ γ₀ γ'₀ γ γ' σ_p σ'_p current current'
+  intro π π' ℓ γ₀ γ'₀ γ γ' σ_p_0 σ'_p_0 σ_p σ'_p current current'
     hread hread'
   obtain ⟨sourcePath, δ₀, δ, θ_p, sourceCurrent,
       hsource, hfixed, hpromise, hret⟩ :=
@@ -1187,7 +1187,7 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
           subst π
           subst π'
           have hsourceUnique : v_c.MutBorrowUnique := by
-            intro S S' k ε₀ ε'₀ ε ε' ρ_p ρ'_p
+            intro S S' k ε₀ ε'₀ ε ε' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
                 w w' hread₀ hread₁
             have hpath :=
               hwf.mbUnique
@@ -1200,7 +1200,7 @@ private theorem Env.dissolve_mbUnique {allowDead : Bool}
               List.append_cancel_left (as := π_b.projs) hp
             exact List.cons.inj hp' |>.2
           have htargetUnique : v_f.MutBorrowUnique := by
-            intro S S' k ε₀ ε'₀ ε ε' ρ_p ρ'_p
+            intro S S' k ε₀ ε'₀ ε ε' ρ_p_0 ρ'_p_0 ρ_p ρ'_p
                 w w' hread₀ hread₁
             obtain ⟨S₀, ζ₀, ζ, κ_p, u, hsource₀, htrace₀⟩ :=
               hlinks.mutBorrowOrigins.read hread₀
@@ -1362,14 +1362,14 @@ private theorem Value.nonreserved_loan_cases {v : Value} {ℓ : LoanId}
 
 private theorem Value.nonreserved_borrow_cases {v : Value} {ℓ : LoanId}
     (hid : v.mutBorrowId = some ℓ) (hn : v.reservedDescriptor = none) :
-    (∃ a₀ a p w, v = .mutBorrow ℓ a₀ a p w) ∨
+    (∃ a₀ a p₀ p w, v = .mutBorrow ℓ a₀ a p₀ p w) ∨
     (∃ A a p c w, v = .cyclicMutBorrow ℓ A a p c w) := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with h | h | h | h
   · exact .inl h
   · exact .inr h
-  · obtain ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ := h
+  · obtain ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ := h
     cases hn
-  · obtain ⟨A, b₀, b, f, p, ts, rfl⟩ := h
+  · obtain ⟨A, b₀, b, f₀, f, p, ts, rfl⟩ := h
     cases hn
 
 private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
@@ -1458,8 +1458,8 @@ private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
     rw [hv, hn] at hd₀
     cases hd₀
   rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-    ⟨a₀, a, p, c, rfl⟩ | ⟨A, a, p, c, w, rfl⟩ |
-    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨A, b₀, b, f, p, ts, rfl⟩
+    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, w, rfl⟩ |
+    ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · obtain ⟨q', a₀', a', p', c', hw', _⟩ :=
       Env.dissolve_mutBorrowOrigin hb hwb hwl hlinks hr'
     exact (clash hw' rfl rfl).elim
@@ -1629,11 +1629,11 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       EnvRead Ω₂ π v → EnvRead Ω₂ π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
   have hmbOrigin : ∀ {ρ : Path} {ℓ : LoanId} {γ₀ : Lifetime}
-      {γ : Option Lifetime} {σ_p : BC.Value} {current : Value},
-      EnvRead Ω₂ ρ (.mutBorrow ℓ γ₀ γ σ_p current) →
+      {γ : Option Lifetime} {σ_p_0 σ_p : BC.Value} {current : Value},
+      EnvRead Ω₂ ρ (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current) →
       ∃ ρ₀ δ₀ δ θ_p w,
-        EnvRead Ω ρ₀ (.mutBorrow ℓ δ₀ δ θ_p w) := by
-    intro ρ ℓ γ₀ γ σ_p current hread
+        EnvRead Ω ρ₀ (.mutBorrow ℓ δ₀ δ σ_p_0 θ_p w) := by
+    intro ρ ℓ γ₀ γ σ_p_0 σ_p current hread
     obtain ⟨ρ₀, δ₀, δ, θ_p, w, hsource, _⟩ :=
       Env.dissolve_mutBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread
     exact ⟨ρ₀, δ₀, δ, θ_p, w, hsource⟩
@@ -1652,8 +1652,8 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       w.mutBorrowId = some ℓ → w'.mutBorrowId = some ℓ → w.reservedDescriptor ≠ none → ρ' = ρ := by
     intro ρ ρ' w w' hr hr' hi hi' hn
     rcases Value.mutBorrowId_eq_some_iff.mp hi with
-      ⟨a₀, a, p, c, rfl⟩ | ⟨A, a, p, c, w, rfl⟩ |
-      ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨A, b₀, b, f, p, ts, rfl⟩
+      ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, w, rfl⟩ |
+      ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · exact (hn rfl).elim
     · exact (hn rfl).elim
     · exact Env.dissolve_reservedBorrow_compare hwf hborrow hwrite_b hwrite_l hlinks
@@ -1665,9 +1665,9 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
   by_cases hn' : v'.reservedDescriptor = none
   case neg => exact (hreserved hread' hread hid' hid hn').symm
   rcases Value.nonreserved_borrow_cases hid hn with
-    ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨A, γ, σ_p, σ_c, w, rfl⟩
+    ⟨γ₀, γ, σ_p_0, σ_p, w, rfl⟩ | ⟨A, γ, σ_p, σ_c, w, rfl⟩
   · rcases Value.nonreserved_borrow_cases hid' hn' with
-      ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨A', γ', σ'_p, σ'_c, w', rfl⟩
+      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', σ'_p, σ'_c, w', rfl⟩
     · exact Env.dissolve_mbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hread hread'
     · obtain ⟨ρ₀, _, _, _, _, hsource⟩ := hmbOrigin hread
@@ -1678,7 +1678,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
       have hvalue := EnvRead.det hsource hsource'
       simp at hvalue
   · rcases Value.nonreserved_borrow_cases hid' hn' with
-      ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨A', γ', σ'_p, σ'_c, w', rfl⟩
+      ⟨γ'₀, γ', σ'_p_0, σ'_p, w', rfl⟩ | ⟨A', γ', σ'_p, σ'_c, w', rfl⟩
     · obtain ⟨ρ₀, _, _, _, _, hsource⟩ := hcmbOrigin hread
       obtain ⟨ρ₀', _, _, _, _, hsource'⟩ := hmbOrigin hread'
       have hpath := hwf.borrowUnique (ℓ := ℓ) hsource hsource'
@@ -1716,24 +1716,24 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
       {σ_f : BC.Value} {σs : List BC.Value},
       EnvRead Ω₂ π (.mutLoan vis ℓ γ₀ γ σ_f σs) →
       ∃ (π' : Path) (δ₀ : Lifetime)
-        (δ : Option Lifetime) (σ_p : BC.Value)
+        (δ : Option Lifetime) (σ_p_0 σ_p : BC.Value)
         (current : Value),
         EnvRead Ω₂ π'
-          (.mutBorrow ℓ δ₀ δ σ_p current) ∧
+          (.mutBorrow ℓ δ₀ δ σ_p_0 σ_p current) ∧
         relatedMutb D Δ Γ γ₀ δ₀ σ_f σ_p := by
   intro π vis ℓ γ₀ γ σ_f σs htargetLoan
   obtain ⟨sourceLoan, vis_s, γ_s, σs_s, hsourceLoan,
       hlifetime, hfuture, _⟩ :=
     Env.dissolve_mutLoanOrigin hborrow hwrite_b hwrite_l
       hlinks htargetLoan
-  obtain ⟨sourceBorrow, δ₀, δ, σ_p, sourceCurrent,
+  obtain ⟨sourceBorrow, δ₀, δ, σ_p_0, σ_p, sourceCurrent,
       hsourceBorrow, hrelated⟩ :=
     hwf.mlToMb hsourceLoan
   obtain ⟨targetBorrow, δ', σ'_p, targetCurrent,
       htargetBorrow, hleBorrow, hpromise, _⟩ :=
     Env.dissolve_mutBorrowTarget hborrow hloan hdisj
       hwrite_b hwrite_l hlinks hsourceBorrow
-  exact ⟨targetBorrow, δ₀, δ', σ'_p, targetCurrent,
+  exact ⟨targetBorrow, δ₀, δ', σ_p_0, σ'_p, targetCurrent,
     htargetBorrow,
     hrelated.1,
     BC.Subtype.trans hpromise hrelated.2⟩
@@ -1756,13 +1756,13 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
     ∀ {π : Path} {ℓ : LoanId} {γ₀ : Lifetime}
-      {γ : Option Lifetime} {σ_p : BC.Value} {current : Value},
-      EnvRead Ω₂ π (.mutBorrow ℓ γ₀ γ σ_p current) →
+      {γ : Option Lifetime} {σ_p_0 σ_p : BC.Value} {current : Value},
+      EnvRead Ω₂ π (.mutBorrow ℓ γ₀ γ σ_p_0 σ_p current) →
       ∃ (π' : Path) (vis : Bool) (δ₀ δ : Lifetime)
         (σ_f : BC.Value) (σs : List BC.Value),
         EnvRead Ω₂ π' (.mutLoan vis ℓ δ₀ δ σ_f σs) ∧
         relatedMutb D Δ Γ δ₀ γ₀ σ_f σ_p := by
-  intro π ℓ γ₀ γ σ_p current htargetBorrow
+  intro π ℓ γ₀ γ σ_p_0 σ_p current htargetBorrow
   obtain ⟨sourceBorrow, δ₀, δ, θ_p, sourceCurrent,
       hsourceBorrow, hfixedBorrow, hpromise, _⟩ :=
     Env.dissolve_mutBorrowOriginFull hwf hborrow

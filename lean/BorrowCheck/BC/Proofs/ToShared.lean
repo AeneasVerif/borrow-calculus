@@ -68,11 +68,11 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       exact .resLoan rfl rfl hα hβ (hp.toCompat hD hw₁.2.2.1).symm
         (ihc hw₀.2.2.2.1 hw₁.2.2.2.1) (ihf hw₀.2.2.2.2 hw₁.2.2.2.2)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ hf ihp _ hw₀ hw₁
+      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hw₀ hw₁
       subst he₀; subst he₁
       rw [Value.WellFormed.resBorrow_iff] at hw₀ hw₁
       exact .resBorrow rfl rfl hα hβ (ihp hw₀.2.1 hw₁.2.1)
-        (hf.toCompat hD hw₁.2.2).symm
+        (ihf hw₁.2.2 hw₀.2.2)
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hcf _ _ hw _
       subst he₀
@@ -98,11 +98,11 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       have hwm := (hs₀.wellFormed_iff hD).mp hw₀
       exact SharedSubtype.trans hD hw₀ (ih₀ hw₀ hwm) (ih₁ hwm hw₂)
   case mutBorrow =>
-      intros; rename_i he0 he1 hle hp _ _ ihc hw₀ hw₁
+      intros; rename_i he0 he1 hle _ _ ihp ihc hw₀ hw₁
       subst he0; subst he1
       rw [Value.WellFormed.mutBorrow_iff] at hw₀ hw₁
       exact .mutBorrow rfl rfl hle
-        ((hp.toCompat hD hw₁.2.1).symm) (ihc hw₀.2.2 hw₁.2.2)
+        (ihp hw₁.2.1 hw₀.2.1) (ihc hw₀.2.2 hw₁.2.2)
   case shrBorrow =>
       intros; rename_i he0 he1 hle hss _ _
       exact .shrBorrow he0 he1 hle hss

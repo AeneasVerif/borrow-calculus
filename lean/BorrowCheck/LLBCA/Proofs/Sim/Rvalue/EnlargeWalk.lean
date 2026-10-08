@@ -108,10 +108,10 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
 theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {β : Lifetime} (hβ : BC.LftLive Γ β) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ βl : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τ_s v_c))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ'_s))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
     (hcov : ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b),
       BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -124,7 +124,7 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (new := .cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v_c)
   have hb₁ := hwl.enlargeRes_borrow_read hl hb
   obtain ⟨Ω', hwb⟩ := hb₁.write_exists
-    (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b τ_p τ'_s)
+    (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariant
     hl hb hsub hvalid hwl hwb hinv (insert_cover hcov)
   have hd := DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb
@@ -268,7 +268,7 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨u, rfl, hu⟩ := Value.eq_activatedResBorrow_of_eraseCyclicSets he.symm
       exact ih hk hΩ hinv hu.symm (hs.step (.activatedResBorrow .base) (fun _ h => by
         simpa [Value.alphaAt] using h))
-  | @cyclicResBorrow π₀ πl π₂ v₀ v_c₀ v₂ visl ℓ Α_c β₀ βl β_b τ_f τ_b τ_p τs τs' P₀ Q₀ k₀
+  | @cyclicResBorrow π₀ πl π₂ v₀ v_c₀ v₂ visl ℓ Α_c β₀ βl β_b τ_f τ_b_0 τ_b τ_p τs τs' P₀ Q₀ k₀
       hsrc hP hk' hcrl _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc

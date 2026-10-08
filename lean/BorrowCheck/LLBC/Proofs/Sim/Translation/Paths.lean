@@ -13,7 +13,7 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .var _ v, .var :: P => v.pathToLLBC P
   | .ifThenElse _ _ v _, .ifThenElse :: P => v.pathToLLBC P
   | .box v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
-  | .mutBorrow _ _ _ _ v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
+  | .mutBorrow _ _ _ _ _ v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
   | .deadMutBorrow _ _ _ (some v), .bot :: P => v.pathToLLBC P
   | .deadShrBorrow _ _ (some v), .bot :: P => v.pathToLLBC P
   | .cyclicMutBorrow _ _ _ _ _ v, .cycle :: P => (v.pathToLLBC P).map (.cycle :: ·)

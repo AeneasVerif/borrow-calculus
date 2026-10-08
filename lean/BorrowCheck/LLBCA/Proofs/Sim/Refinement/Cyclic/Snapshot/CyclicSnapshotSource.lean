@@ -21,14 +21,14 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     BC.SnapErasure D Γ (Ω.alphaAt Γ π) (bases ℓ) (bases.lview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
   rb : ∀ {π : Path} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
-    EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f) →
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   crb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-    EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
@@ -114,53 +114,54 @@ theorem Env.WellFormed.snapshot_table
   choose lview hlview using chooseL
   have chooseB : ∀ ℓ : LoanId, ∃ e : BC.Value,
       (∀ {π : Path} {res : Bool} {α₀ α : Lifetime} {p : BC.Value}
-        {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
-        EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f) →
+        {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+        EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
           BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) ∧
       (∀ {π : Path} {Α_c : BC.LftSet} {β₀ : Lifetime}
-        {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-        EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+        {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+        EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
           BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) := by
     intro ℓ
-    by_cases hex : ∃ π res α₀ α p ts β₀ β f,
-        EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f)
-    · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f, hr⟩ := hex
+    by_cases hex : ∃ π res α₀ α p ts β₀ β f₀ f,
+        EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
+    · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f₀, f, hr⟩ := hex
       have hv := Env.wellFormed_read_at hwf hr
       obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
-        hD hv.2.2.2.2.2.2.1
+        hD hv.2.2.2.2.2.2.2.1
       refine ⟨e, ?_, ?_⟩
-      · intro π' res' α₀' α' p' ts' β₀' β' f' hr'
+      · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
         have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
         subst π'
         have heq := hr.det hr'
         cases heq
         exact ⟨he, hs⟩
-      · intro π' Α_c' β₀' β' f' p' ts' hr'
+      · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
         have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
         subst π'
         have heq := hr.det hr'
         cases heq
-    · by_cases hex' : ∃ π Α_c β₀ β f p ts, EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
-      · obtain ⟨π, Α_c, β₀, β, f, p, ts, hr⟩ := hex'
+    · by_cases hex' : ∃ π Α_c β₀ β f₀ f p ts,
+        EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
+      · obtain ⟨π, Α_c, β₀, β, f₀, f, p, ts, hr⟩ := hex'
         have hv := Env.wellFormed_read_at hwf hr
-        obtain ⟨e, he, hs⟩ := (hv.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
-          hD hv.2.2.2.2.2.1
+        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
+          hD hv.2.2.2.2.2.2.1
         refine ⟨e, ?_, ?_⟩
-        · intro π' res' α₀' α' p' ts' β₀' β' f' hr'
-          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f', hr'⟩).elim
-        · intro π' Α_c' β₀' β' f' p' ts' hr'
+        · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
+          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim
+        · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
           have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
           subst π'
           have heq := hr.det hr'
           cases heq
           exact ⟨he, hs⟩
       · refine ⟨.tuple [], ?_, ?_⟩
-        · intro π' res' α₀' α' p' ts' β₀' β' f' hr'
-          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f', hr'⟩).elim
-        · intro π' Α_c' β₀' β' f' p' ts' hr'
-          exact (hex' ⟨π', Α_c', β₀', β', f', p', ts', hr'⟩).elim
+        · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
+          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim
+        · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
+          exact (hex' ⟨π', Α_c', β₀', β', f₀', f', p', ts', hr'⟩).elim
   choose bview hbview using chooseB
   obtain ⟨erase, herase, heraseLe⟩ := BC.SnapErasure.exists_oracle hD Δ.toBC Γ
   obtain ⟨realize, hrealize, hrealizeLe⟩ := Value.exists_realize_oracle hD Δ Γ
@@ -289,7 +290,7 @@ theorem Value.cyclicSnapshot_pairs
     obtain ⟨ts', rfl⟩ := hstar.inv_cyclicResLoan
     have heq := hr.det hout
     cases heq
-    obtain ⟨Q, b, fb, p, tsb, hborrow, ht, hf⟩ := hpairs.2 hold
+    obtain ⟨Q, b, fb₀, fb, p, tsb, hborrow, ht, hf⟩ := hpairs.2 hold
     obtain ⟨bout, hborrow', hbstar⟩ := hborrow.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hbstar
     obtain ⟨tsb', rfl, -⟩ := hbstar.inv_cyclicResBorrow
@@ -297,7 +298,7 @@ theorem Value.cyclicSnapshot_pairs
     have hbc := (hb.subread hold).subread_at (Read.cyclicResLoan rfl rfl (.base rfl rfl)) rfl
     have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_subtype_empty
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1
-    exact ⟨Q, b, fb, p, _, hborrow', hdec.trans ht, hf⟩
+    exact ⟨Q, b, fb₀, fb, p, _, hborrow', hdec.trans ht, hf⟩
 
 end BorrowCheck.LLBCA
 

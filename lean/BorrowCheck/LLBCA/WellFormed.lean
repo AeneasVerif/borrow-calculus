@@ -39,9 +39,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .mutBorrow _ α₀ α τ_p v =>
+  | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
       BC.LftLe Γ α (some α₀) ∧
       CompatType D v τ_p ∧
+      -- the current promise stays below the pinned initial one
+      BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
       /- The borrowed value sits behind a borrow indirection, so `Α` is
          filtered, exactly as in `Subtype-MutableBorrow`. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
@@ -121,13 +123,15 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
-  | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
       BC.LftLe Γ β (some β₀) ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
       (res = false → BC.LftDead Γ (some α)) ∧
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
       BC.Compat D (latestFuture τ_p τs) τ_f ∧
+      -- the current future type stays below the pinned initial one
+      BC.Subtype D Δ.toBC Γ ∅ τ_f τ_f_0 ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
@@ -135,7 +139,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WellFormed D Δ Γ Α allowDead ∧
       HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
-  | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
+  | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
       /- Coverage of the stored set, as for the cyclic mutable loan; the CRL
          content is entered by dereferencing this borrow, which requires the
@@ -146,6 +150,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) Α,
           BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x) ∧
       BC.Compat D τ_f (latestFuture τ_p τs) ∧
+      -- the current future type stays below the pinned initial one
+      BC.Subtype D Δ.toBC Γ ∅ τ_f τ_f_0 ∧
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧

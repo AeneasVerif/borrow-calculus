@@ -22,7 +22,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   constructor
   · intro Q vis ℓ A α f ts hr
     exact (hpf.read hr).elim
-  · intro Q ℓ A β₀ β_b f_b p ts_b hb
+  · intro Q ℓ A β₀ β_b f_b₀ f_b p ts_b hb
     have hbr := hvar.append (.var rfl rfl hb)
     obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hbr
     have hparity : Ω.CyclicResPairsUnderVar := hwf.cyclicResPairsUnderVar_of_closed hclosed
@@ -59,10 +59,10 @@ theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hd : π_l.Disjoint π_b) : PathElem.var ∉ π_b.projs := by
   intro hm
   cases hb with
@@ -192,7 +192,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       case isFalse =>
         rw [Call.sequence_varPayloads hseq] at hm
         exact hb.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
-  | @mutBorrowCyclic π Q vis ℓ A α₀ α_l α α'_l p f ts current current' hb hl hd hstatus hw hwb =>
+  | @mutBorrowCyclic π Q vis ℓ A α₀ α_l α α'_l p₀ p f ts current current' hb hl hd hstatus hw hwb =>
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hd hf.1)
       have hi : Read current Q (.mutLoan vis ℓ α₀ α_l f ts) := by
         obtain ⟨root, hroot, hinner⟩ := hl.split
@@ -303,7 +303,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       case isFalse =>
         rw [he] at hm
         exact hprop payload hm
-  | @cyclicResBorrow π_l π_b _ vis ℓ A β₀ β_l β_b f_l f_b p ts_l ts_b current out _ Ω₁ _ _
+  | @cyclicResBorrow π_l π_b _ vis ℓ A β₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b current out _ Ω₁ _ _
       hl hb hd _ _ hseq hwl hwb =>
       have hbno := EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads hwf hclosed hl hb hd
       have hlno : PathElem.var ∉ π_l.projs := fun hm => hbno ((hparity hl hb).mp hm)

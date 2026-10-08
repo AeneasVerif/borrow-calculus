@@ -15,7 +15,7 @@ theorem CyclicRepr.mutBorrowLinked_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v w : Value} (h : CyclicRepr D Δ Γ v w)
     (hm : v.MutBorrowLinked D Δ Γ Ω) : w.MutBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ α₀ α τ_p c hr
+  intro Q ℓ α₀ α τ_p_0 τ_p c hr
   obtain ⟨old, hold, hrel⟩ := h.read_back hr
   obtain ⟨oldChild, rfl, hc⟩ := hrel.invert_back
   exact hm hold
@@ -77,7 +77,7 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {s d : Val
       exact ⟨hs.1, ih hs.2⟩
   | mutBorrow hv hw _ ih =>
       subst hv hw
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, ih hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, ih hs.2.2.2.2⟩
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
       obtain ⟨F, he⟩ := hτ
@@ -102,11 +102,11 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {s d : Val
   | resBorrow hv hw hstep =>
       subst hv hw
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResBorrow hv hw hstep =>
       subst hv hw
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
+        hstep.allValid hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
   | activatedResLoan hv hw hf =>
       subst hv hw
       obtain ⟨F, he⟩ := hf
@@ -325,7 +325,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {s d 
       | true =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes] at hs ⊢
           exact ⟨hs.1, hlatest hst hs.2⟩
-  | @resBorrow v w res ℓ α₀ α β₀ β p f ts ts' hv hw hst =>
+  | @resBorrow v w res ℓ α₀ α β₀ β p f₀ f ts ts' hv hw hst =>
       subst hv hw
       cases res with
       | false =>
@@ -404,7 +404,7 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx
   | mutBorrow hv hw _ ih =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, ih hs.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, ih hs.2.2.2.2⟩
   | ifThenElse hv hw _ hτ ih =>
       subst hv hw
       obtain ⟨F, he⟩ := hτ
@@ -436,12 +436,12 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
-        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2⟩
+        hs.2.2.2.2.2.2.1, hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2.2.2⟩
   | cyclicResBorrow hv hw hstep =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1,
-        hstep.allValid hs.2.2.2.2.1 hs.2.2.2.2.2⟩
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1,
+        hstep.allValid hs.2.2.2.2.2.1 hs.2.2.2.2.2.2⟩
   | activatedResLoan hv hw hf =>
       subst hv hw
       obtain ⟨F, he⟩ := hf
@@ -506,11 +506,11 @@ structure Value.SnapshotLives (Γ : BC.LftCtx) (bases : SnapTable) (v : Value) :
   cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     (bases ℓ).AllValidLifetimes Γ ∧ (bases.lview ℓ).AllValidLifetimes Γ
   rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
-    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) → (bases.bview ℓ).AllValidLifetimes Γ
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) → (bases.bview ℓ).AllValidLifetimes Γ
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) → (bases.bview ℓ).AllValidLifetimes Γ
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) → (bases.bview ℓ).AllValidLifetimes Γ
   erase : ∀ F x y, x.AllValidLifetimes Γ → (bases.erase F x y).AllValidLifetimes Γ
 
 theorem Value.SnapshotLives.subread
@@ -676,9 +676,9 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       simp only [Value.toBC, BC.Value.AllValidLifetimes]
       exact child.cyclicSnapshot_image_allValid_eh _ hal
         (hb.subread (.derefBox rfl rfl (.base rfl rfl)))
-  | mutBorrow ℓ α₀ α p child =>
+  | mutBorrow ℓ α₀ α p₀ p child =>
       simp only [Value.toBC]
-      exact ⟨hal.2.1, hal.2.2.1, child.cyclicSnapshot_image_allValid_eh _ hal.2.2.2
+      exact ⟨hal.2.1, hal.2.2.2.1, child.cyclicSnapshot_image_allValid_eh _ hal.2.2.2.2
         (hb.subread (.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
   | fakeMutLoan α child =>
       simp only [Value.toBC]
@@ -724,8 +724,8 @@ theorem Value.cyclicSnapshot_image_allValid_eh
           simp only [Value.toBC]
           exact ⟨ha, hβ, hp, child.cyclicSnapshot_image_allValid_eh _ hc
             (hb.subread (.resLoan rfl rfl (.base rfl rfl))), hfuture⟩
-  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
-      obtain ⟨ha₀, ha, hb₀, hβ, hp, hf, hs⟩ := hal
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
+      obtain ⟨ha₀, ha, hb₀, hβ, hp, -, hf, hs⟩ := hal
       have hl := BC.Value.AllValidLifetimes.latestFuture hp
         (replicate_allValid (n := ts.length) (hb.rb (.base rfl rfl)))
       cases res_b with
@@ -762,9 +762,9 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       cases vis with
       | false => simpa only [Value.toBC] using hf
       | true => simp only [Value.toBC]; exact ⟨hal.2.1, hf⟩
-  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       simp only [Value.toBC, ↓reduceIte]
-      exact ⟨hal.2.1, hal.2.2.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1
+      exact ⟨hal.2.1, hal.2.2.2.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1
         (replicate_allValid (n := ts.length) (hb.crb (.base rfl rfl)))⟩
   | deadMutBorrow α p c child =>
       cases child with
@@ -832,17 +832,18 @@ theorem Value.cyclicSnapshot_allValid
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid hidden _ hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
-  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       cases hidden with
       | false => exact hal
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-            hal.2.2.2.2.1, hal.2.2.2.2.2.1, replicate_allValid (hb.rb (.base rfl rfl))⟩
-  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+            hal.2.2.2.2.1, hal.2.2.2.2.2.1, hal.2.2.2.2.2.2.1,
+            replicate_allValid (hb.rb (.base rfl rfl))⟩
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       cases hidden with
       | false => exact hal
       | true =>
-          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
@@ -884,8 +885,8 @@ theorem Value.cyclicSnapshot_allValid
   | box c =>
       exact c.cyclicSnapshot_allValid hidden _ hal
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
-  | mutBorrow ℓ α₀ α τ c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid hidden _ hal.2.2.2
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, c.cyclicSnapshot_allValid hidden _ hal.2.2.2.2
         (hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
@@ -977,17 +978,18 @@ theorem Value.cyclicSnapshot_allValid_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
-  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       cases hidden with
       | false => exact hal
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-            hal.2.2.2.2.1, hal.2.2.2.2.2.1, replicate_allValid (hb.rb (.base rfl rfl))⟩
-  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+            hal.2.2.2.2.1, hal.2.2.2.2.2.1, hal.2.2.2.2.2.2.1,
+            replicate_allValid (hb.rb (.base rfl rfl))⟩
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       cases hidden with
       | false => exact hal
       | true =>
-          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
@@ -1029,8 +1031,9 @@ theorem Value.cyclicSnapshot_allValid_ecs
   | box c =>
       exact c.cyclicSnapshot_allValid_ecs hidden _ hal
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
-  | mutBorrow ℓ α₀ α τ c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.2
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
+        c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.2.2
         (hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
@@ -1058,7 +1061,8 @@ theorem Value.cyclicSnapshot_allValid_ecs
       cases c with
       | none => exact hal
       | some c =>
-          exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.2
+          exact ⟨hal.1, hal.2.1, hal.2.2.1,
+            c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.2
             (hb.subread (Read.deadMutBorrow rfl rfl (.base rfl rfl)))⟩
   | deadShrBorrow α τ c =>
       dsimp only
@@ -1128,17 +1132,18 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
-  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       cases hidden with
       | false => exact hal
       | true =>
           exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
-            hal.2.2.2.2.1, hal.2.2.2.2.2.1, replicate_allValid (hb.rb (.base rfl rfl))⟩
-  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+            hal.2.2.2.2.1, hal.2.2.2.2.2.1, hal.2.2.2.2.2.2.1,
+            replicate_allValid (hb.rb (.base rfl rfl))⟩
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       cases hidden with
       | false => exact hal
       | true =>
-          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+          exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
             replicate_allValid (hb.crb (.base rfl rfl))⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
@@ -1180,8 +1185,9 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
   | box c =>
       exact c.cyclicSnapshot_allValid_eh_ecs hidden _ hal
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
-  | mutBorrow ℓ α₀ α τ c =>
-      exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.2
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
+        c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.2.2
         (hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
@@ -1209,7 +1215,8 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       cases c with
       | none => exact hal
       | some c =>
-          exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.2
+          exact ⟨hal.1, hal.2.1, hal.2.2.1,
+            c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.2
             (hb.subread (Read.deadMutBorrow rfl rfl (.base rfl rfl)))⟩
   | deadShrBorrow α τ c =>
       dsimp only
@@ -1282,15 +1289,15 @@ theorem Value.snapshot_lives_of_partners
       exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2.2 rfl
     exact ⟨hbase, (hb.cmlView hr).1.allValidLifetimes Γ' hbase⟩
   rb hr := (hb.rb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.1
-  crb hr := (hb.crb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.1
+  crb hr := (hb.crb hr).1.allValidLifetimes Γ' (hal.read hr).2.2.2.2.2.1
   erase F x y hx := (hb.erase F x y).allValidLifetimes Γ' hx
 
 /-- Only a reserved borrow erases to a reserved borrow. -/
 private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {p : BC.Value} {ts : List BC.Value} {β₀ : Lifetime}
-    {β : Option Lifetime} {f : BC.Value}
-    (h : v.eraseHiddenLoanLifetimes = .resBorrow res ℓ α₀ α p ts β₀ β f) :
-    v = .resBorrow res ℓ α₀ α p ts β₀ β f := by
+    {β : Option Lifetime} {f₀ f : BC.Value}
+    (h : v.eraseHiddenLoanLifetimes = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f) :
+    v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f := by
   match v, h with
   | .resBorrow .., h => exact h
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
@@ -1330,7 +1337,7 @@ theorem Value.cyclicSnapshot_erasedValid
       rb := fun hr => (hbd.rb hr).1.allValidLifetimes Ξ
           (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.1
       crb := fun hr => (hbd.crb hr).1.allValidLifetimes Ξ
-          (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.1
+          (Value.AllValidLifetimes.read hf hr.eraseHidden.eraseCyclicSets).2.2.2.2.2.1
       erase := fun F x y hx => (hbd.erase F x y).allValidLifetimes Ξ hx }
   exact v.cyclicSnapshot_allValid_eh_ecs hidden Α hf hb
 

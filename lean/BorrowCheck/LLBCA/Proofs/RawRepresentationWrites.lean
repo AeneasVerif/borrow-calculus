@@ -20,7 +20,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)
   | resBorrow =>
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (fun t ht => (hw.2.2.2 t ht).2)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2)
   | activatedResLoan =>
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.1)
@@ -32,7 +32,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
         (fun t ht => (hw.2.2 t ht).2) (EqModComp.refl_weak hw.1)
   | cyclicResBorrow =>
       exact .cyclicResBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (fun t ht => (hw.2.2.2 t ht).2)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2)
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       exact .var rfl (EqModComp.refl_weak hv) rfl

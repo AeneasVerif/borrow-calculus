@@ -122,36 +122,36 @@ theorem RootSubtypes.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 theorem RootSubtypes.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ u)) :
-    ∃ π₀ β₀ β σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ w) ∧ BC.Compat D σ τ := by
+    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    ∃ π₀ β₀ β σ₀ σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D σ τ := by
   cases hr with
   | base hl hr =>
       obtain ⟨v, Α, Λ, hv, hΛ, hsub⟩ := h.lookup hl
       have hm : (ℓ, τ.shape) ∈ v.mutBorrowViews := by
         rw [hsub.mutBorrowViews_eq]
         exact hr.mem_mutBorrowViews
-      obtain ⟨P, β₀, β, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
+      obtain ⟨P, β₀, β, σ₀, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hv (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
-      exact ⟨⟨π.pos, P⟩, β₀, β, σ, w, .base hv hread,
-        BC.Compat.ofShape (hw.read hread).2.2 (hw'.read hr).2.2 hshape⟩
+      exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv hread,
+        BC.Compat.ofShape (hw.read hread).2.2.1 (hw'.read hr).2.2.1 hshape⟩
 
 theorem RootSubtypes.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ u)) :
-    ∃ π' β₀ β σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ w) ∧ BC.Compat D τ σ := by
+    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    ∃ π' β₀ β σ₀ σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D τ σ := by
   cases hr with
   | base hl hr =>
       obtain ⟨v', Α, Λ, hv', hΛ, hsub⟩ := h.lookup_source hl
       have hm : (ℓ, τ.shape) ∈ v'.mutBorrowViews := by
         rw [← hsub.mutBorrowViews_eq]
         exact hr.mem_mutBorrowViews
-      obtain ⟨P, β₀, β, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
+      obtain ⟨P, β₀, β, σ₀, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
-      exact ⟨⟨π.pos, P⟩, β₀, β, σ, w, .base hv' hread,
-        BC.Compat.ofShape (hw.read hr).2.2 (hw'.read hread).2.2 hshape.symm⟩
+      exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv' hread,
+        BC.Compat.ofShape (hw.read hr).2.2.1 (hw'.read hread).2.2.1 hshape.symm⟩
 
 private theorem RootSubtypes.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') {π : Path} {v : Value}
@@ -172,13 +172,13 @@ private theorem RootSubtypes.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     ∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some ℓ ∧
       π₀.pos = π.pos ∧ PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩ |
-    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨A, β₀, β, f, p, ts, rfl⟩
+    ⟨α₀, α, tp₀, tp, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩ |
+    ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Α, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
         obtain ⟨P, β₀, β, tp', u', hr', htrace⟩ := hsub.mutBorrowOrigin hr
-        exact ⟨⟨π.pos, P⟩, .mutBorrow ℓ β₀ β tp' u', .base hroot hr',
+        exact ⟨⟨π.pos, P⟩, .mutBorrow ℓ β₀ β tp₀ tp' u', .base hroot hr',
           rfl, rfl, htrace⟩
   · obtain ⟨π₀, β, tp', tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
     exact ⟨π₀, .cyclicMutBorrow ℓ A β tp' tc' u, hr', rfl, hpos, htrace⟩
@@ -248,11 +248,11 @@ theorem RootSubtypes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     h.reservedRecordsRel.weak_crlCrbCompat hs (h.bindings hs)⟩
   · intro π vis ℓ α₀ α tf ts hr
     obtain ⟨π₀, vis₀, γ₀, γ, ts₀, hl, hpos, hbranches⟩ := h.mutLoan_origin hr
-    obtain ⟨π_b, β₀, β, tp, vc, hb, hc⟩ := hs.mlToMb hl
-    obtain ⟨π_b', δ₀, δ, tp', vc', hb', hcomp⟩ := h.mutBorrow_target_compat hs hb
-    exact ⟨π_b', δ₀, δ, tp', vc', hb', hc.trans hcomp⟩
-  · intro π ℓ β₀ β tp vc hr
-    obtain ⟨π₀, γ₀, γ, tp₀, vc₀, hb, hcomp⟩ := h.mutBorrow_origin_compat hs hr
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb hl
+    obtain ⟨π_b', δ₀, δ, tp₀', tp', vc', hb', hcomp⟩ := h.mutBorrow_target_compat hs hb
+    exact ⟨π_b', δ₀, δ, tp₀', tp', vc', hb', hc.trans hcomp⟩
+  · intro π ℓ β₀ β tp₀ tp vc hr
+    obtain ⟨π₀, γ₀, γ, tp₀', tp', vc₀, hb, hcomp⟩ := h.mutBorrow_origin_compat hs hr
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl hb
     obtain ⟨π_l', vis', δ₀, δ, ts', hl'⟩ := h.mutLoan_target hl
     exact ⟨π_l', vis', δ₀, δ, tf, ts', hl', hc.trans hcomp⟩

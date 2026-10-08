@@ -39,8 +39,10 @@ inductive Value where
       sees it as a mutable loan at all; a hidden loan must have a dead current
       lifetime, which confines hidden loans to reorganization. -/
   | mutLoan : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
-  /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
-  | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
+  /-- Mutable borrow `MB ℓ α₀ α? τ_(p,0) (τ_p | v_cur)`: `τ_(p,0)` is the immutable
+      initial promised view agreed with the loan at creation, `τ_p` the current
+      promise. -/
+  | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → Value → Value
   /-- Dead mutable borrow `DMB α? (τ_p | τ_c) v?`. -/
   | deadMutBorrow :
       Option Lifetime → BC.Value → BC.Value → Option Value → Value
@@ -83,15 +85,18 @@ inductive Value where
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   /-- `res` selects the reserved BC view; otherwise BC sees a mutable borrow.
-      The mutable view requires a dead current reservation lifetime. -/
+      The mutable view requires a dead current reservation lifetime. The last
+      two fields are the immutable initial future type `τ_(f,0)` and the
+      current future type `τ_f`. -/
   | resBorrow : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value →
-      Lifetime → Option Lifetime → BC.Value → Value
+      Lifetime → Option Lifetime → BC.Value → BC.Value → Value
   | activatedResBorrow :
       Option Lifetime → BC.Value → Option Lifetime → BC.Value → Value → Value
-  /-- Cyclic reserved borrow `CRB ℓ Α_c (β₀, β?) τ_f τ_p τs`; `Α_c` is the set of
-      lifetimes stored in the cyclic reserved pair. -/
+  /-- Cyclic reserved borrow `CRB ℓ Α_c (β₀, β?) τ_(f,0) τ_f τ_p τs`; `Α_c` is the set
+      of lifetimes stored in the cyclic reserved pair, and `τ_(f,0)` is the
+      immutable initial future type. -/
   | cyclicResBorrow :
-      LoanId → BC.LftSet → Lifetime → Option Lifetime → BC.Value → BC.Value →
+      LoanId → BC.LftSet → Lifetime → Option Lifetime → BC.Value → BC.Value → BC.Value →
         List BC.Value → Value
   /-- `res` selects the reserved BC view; otherwise `vis` selects a mutable
       loan or its bare latest future. Both flags leave the payload in place.
@@ -128,7 +133,7 @@ def Value.loans : Value → List LoanId
   | .var _ v => v.loans
   | .tuple vs => Values.loans vs
   | .mutLoan _ ℓ _ _ _ _ => [ℓ]
-  | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
+  | .mutBorrow ℓ _ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ _ _ none => []
   | .deadMutBorrow _ _ _ (some v) => v.loans
   | .cyclicMutLoan _ ℓ _ _ _ _ => [ℓ]
@@ -139,9 +144,9 @@ def Value.loans : Value → List LoanId
   | .shrBorrow ℓ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
-  | .resBorrow _ ℓ _ _ _ _ _ _ _ => [ℓ]
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ _ => [ℓ]
   | .activatedResBorrow _ _ _ _ v => v.loans
-  | .cyclicResBorrow ℓ _ _ _ _ _ _ => [ℓ]
+  | .cyclicResBorrow ℓ _ _ _ _ _ _ _ => [ℓ]
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ => ℓ :: v.loans
   | .activatedResLoan _ _ _ _ _ v => v.loans
   | .cyclicResLoan _ ℓ _ _ _ _ _ v => ℓ :: v.loans
@@ -180,10 +185,10 @@ def Value.loanId : Value → Option LoanId
     because both would have to designate a loan of their own kind and
     `Value.loanId` is unique. -/
 def Value.mutBorrowId : Value → Option LoanId
-  | .mutBorrow ℓ _ _ _ _ => some ℓ
+  | .mutBorrow ℓ _ _ _ _ _ => some ℓ
   | .cyclicMutBorrow ℓ _ _ _ _ _ => some ℓ
-  | .resBorrow _ ℓ _ _ _ _ _ _ _ => some ℓ
-  | .cyclicResBorrow ℓ _ _ _ _ _ _ => some ℓ
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ _ => some ℓ
+  | .cyclicResBorrow ℓ _ _ _ _ _ _ _ => some ℓ
   | _ => none
 
 /-- The singleton set of an optional lifetime, or the empty set for `none`. -/
@@ -203,8 +208,8 @@ def Value.lifetimes : Value → Finset Lifetime
   | .mutLoan _ _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
-  | .mutBorrow _ α₀ α τ_p v =>
-      {α₀} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪ v.lifetimes
+  | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
+      {α₀} ∪ optionalLifetimeSet α ∪ τ_p_0.lifetimes ∪ τ_p.lifetimes ∪ v.lifetimes
   | .deadMutBorrow α τ_p τ_c none =>
       optionalLifetimeSet α ∪ τ_p.lifetimes ∪ τ_c.lifetimes
   | .deadMutBorrow α τ_p τ_c (some v) =>
@@ -230,14 +235,14 @@ def Value.lifetimes : Value → Finset Lifetime
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes
-  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
-        τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+        τ_f_0.lifetimes ∪ τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .activatedResBorrow α τ_p β τ_f v_b =>
       optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
         τ_p.lifetimes ∪ τ_f.lifetimes ∪ v_b.lifetimes
-  | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
-      lftSetLifetimes Α_c ∪ {β₀} ∪ optionalLifetimeSet β ∪ τ_f.lifetimes ∪ τ_p.lifetimes ∪
+  | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      lftSetLifetimes Α_c ∪ {β₀} ∪ optionalLifetimeSet β ∪ τ_f_0.lifetimes ∪ τ_f.lifetimes ∪ τ_p.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
@@ -265,8 +270,8 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .mutLoan _ _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .mutBorrow _ α₀ α τ_p v =>
-      {α₀} ∪ optionalLifetimeSet α ∪ τ_p.allLifetimes ∪ v.allLifetimes
+  | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
+      {α₀} ∪ optionalLifetimeSet α ∪ τ_p_0.allLifetimes ∪ τ_p.allLifetimes ∪ v.allLifetimes
   | .deadMutBorrow α τ_p τ_c none =>
       optionalLifetimeSet α ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
   | .deadMutBorrow α τ_p τ_c (some v) =>
@@ -292,14 +297,14 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.allLifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.allLifetimes ∪ v.allLifetimes
-  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
-        τ_f.allLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+        τ_f_0.allLifetimes ∪ τ_f.allLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .activatedResBorrow α τ_p β τ_f v_b =>
       optionalLifetimeSet α ∪ optionalLifetimeSet β ∪
         τ_p.allLifetimes ∪ τ_f.allLifetimes ∪ v_b.allLifetimes
-  | .cyclicResBorrow _ Α_c β₀ β τ_f τ_p τs =>
-      lftSetLifetimes Α_c ∪ {β₀} ∪ optionalLifetimeSet β ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
+  | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      lftSetLifetimes Α_c ∪ {β₀} ∪ optionalLifetimeSet β ∪ τ_f_0.allLifetimes ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
@@ -325,7 +330,7 @@ def Value.symbols : Value → Finset SymbolId
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .mutLoan _ _ _ _ τ_f τs | .cyclicMutLoan _ _ _ _ τ_f τs =>
       τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
-  | .mutBorrow _ _ _ τ_p v => τ_p.symbols ∪ v.symbols
+  | .mutBorrow _ _ _ τ_p_0 τ_p v => τ_p_0.symbols ∪ τ_p.symbols ∪ v.symbols
   | .deadMutBorrow _ τ_p τ_c none => τ_p.symbols ∪ τ_c.symbols
   | .deadMutBorrow _ τ_p τ_c (some v) | .cyclicMutBorrow _ _ _ τ_p τ_c v =>
       τ_p.symbols ∪ τ_c.symbols ∪ v.symbols
@@ -334,8 +339,8 @@ def Value.symbols : Value → Finset SymbolId
   | .shrBorrow _ _ τ₀ _ τ => τ₀.symbols ∪ τ.symbols
   | .deadShrBorrow _ τ none => τ.symbols
   | .deadShrBorrow _ τ (some v) => τ.symbols ∪ v.symbols
-  | .resBorrow _ _ _ _ τ_p τs _ _ τ_f | .cyclicResBorrow _ _ _ _ τ_f τ_p τs =>
-      τ_p.symbols ∪ τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .resBorrow _ _ _ _ τ_p τs _ _ τ_f_0 τ_f | .cyclicResBorrow _ _ _ _ τ_f_0 τ_f τ_p τs =>
+      τ_p.symbols ∪ τ_f_0.symbols ∪ τ_f.symbols ∪ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
   | .activatedResBorrow _ τ_p _ τ_f v =>
       τ_p.symbols ∪ τ_f.symbols ∪ v.symbols
   | .resLoan _ _ _ _ τ_p v _ _ _ τ_f τs =>
@@ -359,8 +364,8 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .tuple vs => .tuple (vs.map (Value.substSymbols σ))
   | .mutLoan vis ℓ α₀ α τ_f τs =>
       .mutLoan vis ℓ α₀ α (τ_f.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow ℓ α₀ α (τ_p.substSymbols σ) (v.substSymbols σ)
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ α₀ α (τ_p_0.substSymbols σ) (τ_p.substSymbols σ) (v.substSymbols σ)
   | .deadMutBorrow α τ_p τ_c none =>
       .deadMutBorrow α (τ_p.substSymbols σ) (τ_c.substSymbols σ) none
   | .deadMutBorrow α τ_p τ_c (some v) =>
@@ -380,13 +385,13 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .deadShrBorrow α τ none => .deadShrBorrow α (τ.substSymbols σ) none
   | .deadShrBorrow α τ (some v) =>
       .deadShrBorrow α (τ.substSymbols σ) (some (v.substSymbols σ))
-  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       .resBorrow res ℓ α₀ α (τ_p.substSymbols σ) (τs.map (BC.Value.substSymbols σ))
-        β₀ β (τ_f.substSymbols σ)
+        β₀ β (τ_f_0.substSymbols σ) (τ_f.substSymbols σ)
   | .activatedResBorrow α τ_p β τ_f v =>
       .activatedResBorrow α (τ_p.substSymbols σ) β (τ_f.substSymbols σ) (v.substSymbols σ)
-  | .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
-      .cyclicResBorrow ℓ Α_c β₀ β (τ_f.substSymbols σ) (τ_p.substSymbols σ)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      .cyclicResBorrow ℓ Α_c β₀ β (τ_f_0.substSymbols σ) (τ_f.substSymbols σ) (τ_p.substSymbols σ)
         (τs.map (BC.Value.substSymbols σ))
   | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α (τ_p.substSymbols σ) (v.substSymbols σ)
@@ -414,8 +419,8 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .tuple vs => .tuple (vs.map (expand s b))
   | .mutLoan vis ℓ α₀ α τ_f τs =>
       .mutLoan vis ℓ α₀ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow ℓ α₀ α (τ_p.expand s b) (expand s b v)
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ α₀ α (τ_p_0.expand s b) (τ_p.expand s b) (expand s b v)
   | .deadMutBorrow α τ_p τ_c none =>
       .deadMutBorrow α (τ_p.expand s b) (τ_c.expand s b) none
   | .deadMutBorrow α τ_p τ_c (some v) =>
@@ -435,13 +440,13 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .deadShrBorrow α τ none => .deadShrBorrow α (τ.expand s b) none
   | .deadShrBorrow α τ (some v) =>
       .deadShrBorrow α (τ.expand s b) (some (expand s b v))
-  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       .resBorrow res ℓ α₀ α (τ_p.expand s b) (τs.map (BC.Value.expand s b))
-        β₀ β (τ_f.expand s b)
+        β₀ β (τ_f_0.expand s b) (τ_f.expand s b)
   | .activatedResBorrow α τ_p β τ_f v =>
       .activatedResBorrow α (τ_p.expand s b) β (τ_f.expand s b) (expand s b v)
-  | .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs =>
-      .cyclicResBorrow ℓ Α_c β₀ β (τ_f.expand s b) (τ_p.expand s b)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      .cyclicResBorrow ℓ Α_c β₀ β (τ_f_0.expand s b) (τ_f.expand s b) (τ_p.expand s b)
         (τs.map (BC.Value.expand s b))
   | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
       .resLoan res ℓ α₀ α (τ_p.expand s b) (expand s b v)
@@ -648,7 +653,7 @@ attribute [typst "avlit" [true, true] true] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "avml" [true, true, true, true, true, true]] Value.mutLoan
-attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow
+attribute [typst "avmb" [true, true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true]] Value.deadMutBorrow
 attribute [typst "avcml" [true, true, true, true, true, true]] Value.cyclicMutLoan
 attribute [typst "avcmb" [true, true, true, true, true, true]] Value.cyclicMutBorrow
@@ -657,9 +662,9 @@ attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
-attribute [typst "avrb" [true, true, true, true, true, true, true, true, true]] Value.resBorrow
+attribute [typst "avrb" [true, true, true, true, true, true, true, true, true, true]] Value.resBorrow
 attribute [typst "avarb" [true, true, true, true, true]] Value.activatedResBorrow
-attribute [typst "avcrb" [true, true, true, true, true, true, true]] Value.cyclicResBorrow
+attribute [typst "avcrb" [true, true, true, true, true, true, true, true]] Value.cyclicResBorrow
 attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, true, true]]
   Value.resLoan
 attribute [typst "avarl" [true, true, true, true, true, true]] Value.activatedResLoan

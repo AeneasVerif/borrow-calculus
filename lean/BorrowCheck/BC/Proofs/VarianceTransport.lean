@@ -41,7 +41,7 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
   | tuple heq _ ih => exact fun hpq => .tuple heq (fun i hi => ih i hi hpq)
   | mutBorrow hi heq hname hle _ _ ihp ihc =>
       exact fun hpq => .mutBorrow hi heq hname (Variance.le_trans hpq hle)
-        (fun hs => ihp hs (Variance.reverse_le_reverse hpq)) (ihc hpq)
+        (ihp (Variance.reverse_le_reverse hpq)) (ihc hpq)
   | shrBorrow hi heq hname hle _ ih =>
       exact fun hpq => .shrBorrow hi heq hname (Variance.le_trans hpq hle) (ih hpq)
   | mutLoan hi heq hname hle _ ih =>
@@ -55,7 +55,7 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
       exact fun hpq => .resBorrow hi hj heq hα hβ
         (Variance.le_trans (Variance.reverse_le_reverse hpq) hαle)
         (Variance.le_trans hpq hβle) (ihp hpq)
-        (fun hs => ihf hs (Variance.reverse_le_reverse hpq))
+        (ihf (Variance.reverse_le_reverse hpq))
   | shrLoanRegular hi heq hname hle _ ih =>
       exact fun hpq => .shrLoanRegular hi heq hname
         (Variance.le_trans (Variance.reverse_le_reverse hpq) hle) (ih hpq)
@@ -74,8 +74,7 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
 /-- **`WfVariance` is monotone in the `shared` flag.**  Only the two shared-loan
     rules are flag-sensitive: a `false` derivation ending in
     `WfVariance-SharedLoan-Regular` is reproduced at `true` by
-    `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent. The
-    `mutBorrow` promise premise becomes vacuous at `true`. -/
+    `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent. -/
 private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
     ∀ {τ : Value}, WfVariance D sh p T_d τ → WfVariance D true p T_d τ := by
   intro τ h
@@ -83,16 +82,15 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
   | lit heq => exact .lit heq
   | var hi heq hname hle => exact .var hi heq hname hle
   | tuple heq _ ih => exact .tuple heq ih
-  | mutBorrow hi heq hname hle _ _ _ ihc =>
-      exact .mutBorrow hi heq hname hle (fun hs => absurd hs (by simp)) ihc
+  | mutBorrow hi heq hname hle _ _ ihp ihc =>
+      exact .mutBorrow hi heq hname hle ihp ihc
   | shrBorrow hi heq hname hle _ ih => exact .shrBorrow hi heq hname hle ih
   | mutLoan hi heq hname hle _ ih => exact .mutLoan hi heq hname hle ih
   | resLoan hi hj heq hα hβ hαle hβle _ _ _ _ ihc ihf =>
       exact .resLoan hi hj heq hα hβ hαle hβle
         (fun hs => Bool.noConfusion hs) ihc ihf
-  | resBorrow hi hj heq hα hβ hαle hβle _ _ ihp _ =>
-      exact .resBorrow hi hj heq hα hβ hαle hβle ihp
-        (fun hs => Bool.noConfusion hs)
+  | resBorrow hi hj heq hα hβ hαle hβle _ _ ihp ihf =>
+      exact .resBorrow hi hj heq hα hβ hαle hβle ihp ihf
   | shrLoanRegular _ heq _ _ _ ih => exact .shrLoanShared heq ih
   | shrLoanShared heq _ ih => exact .shrLoanShared heq ih
   | box heq _ ih => exact .box heq ih
@@ -301,19 +299,17 @@ private theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
   | shrLoanShared heq h => injection heq with _ hg; exact hg ▸ h
   | _ => simp only [reduceCtorEq] at *
 
-/-- At `shared = false` the promise type of a mutable borrow *is* checked, at
-    the reversed polarity. `mutBorrow_inv` drops that premise because the
-    shared calculus's borrow promise is a `Compat` and the condition is
-    vacuous there; `Subtype-MutableBorrow` has a real contravariant premise and
-    needs it. -/
-private theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
+/-- The promise type of a mutable borrow is checked at the reversed polarity.
+    `mutBorrow_inv` drops that premise; `Subtype-MutableBorrow` and
+    `SharedSubtype-MutableBorrow` have a real contravariant premise and need it. -/
+private theorem WfVariance.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {gp gc : Value}
-    (h : WfVariance D false p T_d (.mutBorrow α gp gc)) :
-    WfVariance D false p.reverse T_d gp := by
+    (h : WfVariance D shared p T_d (.mutBorrow α gp gc)) :
+    WfVariance D shared p.reverse T_d gp := by
   cases h with
   | mutBorrow _ heq _ _ hprom _ =>
       injection heq with _ hp _
-      exact hp ▸ hprom rfl
+      exact hp ▸ hprom
   | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = false` a shared loan carries the same lifetime condition as a
@@ -378,8 +374,7 @@ theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
   ⟨h.variance.tuple_inv i hi,
     Value.WellFormed.tuple_iff.mp h.wf gs[i] (List.getElem_mem hi)⟩
 
-/-- The promise side of a mutable borrow is not *varianced* at `shared = true`,
-    but it is still well formed — which is all the `Compat` premises need. -/
+/-- The promise side of a mutable borrow is well formed. -/
 private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option Lifetime}
     {gp gc : Value} (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
     gp.WellFormed D T_d.boundTyVarCtx :=
@@ -425,10 +420,10 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle, hg⟩ := h.variance.shrLoanRegular_inv
   exact ⟨i, hi, hα, hle, ⟨hg, Value.WellFormed.shrLoan_iff.mp h.wf⟩⟩
 
-theorem WfDeclTy.mutBorrow_inv_promise {p} {T_d : TypeDecl}
+theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {gp gc : Value}
-    (h : WfDeclTy D false p T_d (.mutBorrow α gp gc)) :
-    WfDeclTy D false p.reverse T_d gp :=
+    (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
+    WfDeclTy D shared p.reverse T_d gp :=
   ⟨h.variance.mutBorrow_inv_promise, h.promise_wf⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
@@ -513,7 +508,7 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
       · exact ihf hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-  | @resBorrow _ _ _ _ _ _ τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp _ =>
+  | @resBorrow _ _ _ _ _ _ τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
       subst heq; subst hαname; subst hβname
       intro hb
       have hiβ : i < βs.length := by omega
@@ -523,13 +518,16 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hiβ,
         List.getElem?_eq_getElem hjβ, Option.getD_some, hβ, hγ]
-      refine .resBorrow hl hm rfl rfl rfl ?_ ?_ ?_ (fun hs => Bool.noConfusion hs)
+      refine .resBorrow hl hm rfl rfl rfl ?_ ?_ ?_ ?_
       · rw [Variance.compose_reverse]
         refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle
         simpa only [TypeDecl.lftVariance_getElem hi] using hαle
       · refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
         simpa only [TypeDecl.lftVariance_getElem hj] using hβle
       · exact ihp hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+      · rw [Variance.compose_reverse]
+        exact ihf hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
   | lit heq =>
       subst heq
@@ -555,14 +553,19 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
         ih i hi' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using
             Values.mem_foldl_allLifetimes (List.getElem_mem hi') ha))
-  | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ _ ihc =>
+  | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ ihp ihc =>
       subst heq; subst hname
       intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .mutBorrow hl rfl rfl ?_ (fun hs => absurd hs (by simp))
+      refine .mutBorrow hl rfl rfl ?_
+        (by
+          rw [Variance.compose_reverse]
+          exact ihp hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+            simpa only [Value.allLifetimes] using
+              Finset.mem_union_left _ (Finset.mem_union_right _ ha))))
         (ihc hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
@@ -727,9 +730,8 @@ private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} 
         simpa only [TypeDecl.lftVariance_getElem hj] using hβle
       · exact ihp hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-      · intro hs
-        rw [Variance.compose_reverse]
-        exact ihf hs hnd hndt hlα hcl hlτ hgl
+      · rw [Variance.compose_reverse]
+        exact ihf hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
   | lit heq =>
       subst heq
@@ -764,12 +766,11 @@ private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} 
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
       refine .mutBorrow hl rfl rfl ?_
-        (fun hs => by
+        (by
           rw [Variance.compose_reverse]
-          exact ihp hs hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          exact ihp hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
             simpa only [Value.allLifetimes] using
-              Finset.mem_union_left _ (Finset.mem_union_right _ ha)))
-        )
+              Finset.mem_union_left _ (Finset.mem_union_right _ ha))))
         (ihc hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'

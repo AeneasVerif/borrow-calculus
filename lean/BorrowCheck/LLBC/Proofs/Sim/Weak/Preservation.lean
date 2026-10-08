@@ -187,15 +187,15 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           hp.read_at_output hw hl rfl (by intro he; cases he)
           (fun hwrite he => (RawRelocation.write_mutLoan_backward hwrite he).elim)
       subst before
-      obtain ⟨ρ_b, β₀, β, tp, vc, hs_b, ht⟩ := hs.1.mlToMb hsource
+      obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hs_b, ht⟩ := hs.1.mlToMb hsource
       obtain ⟨π_b, u, hb, vc', he⟩ :=
-        RawRelocation.forward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp c)
+        RawRelocation.forward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
           hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_mutBorrow_forward
       subst u
-      exact ⟨π_b, β₀, β, tp, vc', hb, ht⟩
-    · intro π_b ℓ β₀ β tp vc hb
+      exact ⟨π_b, β₀, β, tp₀, tp, vc', hb, ht⟩
+    · intro π_b ℓ β₀ β tp₀ tp vc hb
       obtain ⟨ρ_b, before, hrel, hsource, vc₀, he⟩ :=
-        RawRelocation.backward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp c)
+        RawRelocation.backward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
           hp.read_at_output hw hb ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
           RawRelocation.write_mutBorrow_backward
       subst before
@@ -228,7 +228,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hafter := hb.weak_value hb'
       exact ⟨π_l, vis, α, tf, ts, hl, hafter.2.1.trans (hbefore.2.1.symm.trans ht)⟩
     · intro π_l π_b res res_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ α_l β_b β_l
-        p_l p_b f_l f_b ts_l ts_b vc hl hb
+        p_l p_b f_l f_b_0 f_b ts_l ts_b vc hl hb
       obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
         RawRelocation.backward
           (K := fun u => ∃ c, u = .resLoan res ℓ α_l₀ α_l p_l c vis β_l₀ β_l f_l ts_l)
@@ -236,12 +236,12 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           RawRelocation.write_resLoan_backward
       obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=
         RawRelocation.backward
-          (K := fun u => u = .resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b)
+          (K := fun u => u = .resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b_0 f_b)
           hp.read_at_output hw hb rfl (by intro he; cases he)
           (fun hwrite he => (RawRelocation.write_resBorrow_backward hwrite he).elim)
       subst before_l; subst before_b
       exact hs.1.rlRbCompat hl₀ hb₀
-    · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
+    · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b_0 f_b p ts_l ts_b vc hl hb
       obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
         RawRelocation.backward
           (K := fun u => ∃ c, u = .cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l c)
@@ -249,7 +249,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           RawRelocation.write_cyclicResLoan_backward
       obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=
         RawRelocation.backward
-          (K := fun u => u = .cyclicResBorrow ℓ Α_c β_b₀ β_b f_b p ts_b)
+          (K := fun u => u = .cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)
           hp.read_at_output hw hb rfl (by intro he; cases he)
           (fun hwrite he => (RawRelocation.write_cyclicResBorrow_backward hwrite he).elim)
       subst before_l; subst before_b
@@ -419,9 +419,9 @@ private theorem Env.WeakWellFormed.cons_ownerFree
     exact congrArg shiftPath (hs.borrowUnique hs₀ hs₁ hi₀ hi₁)
   · intro π_l vis ℓ α₀ α τ ts hl
     obtain ⟨ρ_l, he, hs_l⟩ := read_added_noId Value.loanId hloan rfl hl
-    obtain ⟨ρ_b, β₀, β, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
-    exact ⟨shiftPath ρ_b, β₀, β, tp, vc, read_added hb, ht⟩
-  · intro π_b ℓ β₀ β tp vc hb
+    obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
+    exact ⟨shiftPath ρ_b, β₀, β, tp₀, tp, vc, read_added hb, ht⟩
+  · intro π_b ℓ β₀ β tp₀ tp vc hb
     obtain ⟨ρ_b, he, hs_b⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b
     exact ⟨shiftPath ρ_l, vis, α₀, α, τ, ts, read_added hl, ht⟩
@@ -499,10 +499,10 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact tupleStackCorr_inj hrel₁ hrel₀
   · intro π_l vis ℓ α₀ α τ ts hl
     obtain ⟨ρ_l, hrel_l, hs_l⟩ := hback hl (by intro he; subst agg; simp [Value.loanId] at hloan)
-    obtain ⟨ρ_b, β₀, β, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
+    obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hb, ht⟩ := hs.mlToMb hs_l
     obtain ⟨π_b, hrel_b, hb'⟩ := OperandPreservation.stack_read_pack_corr hfields hb
-    exact ⟨π_b, β₀, β, tp, vc, hb', ht⟩
-  · intro π_b ℓ β₀ β tp vc hb
+    exact ⟨π_b, β₀, β, tp₀, tp, vc, hb', ht⟩
+  · intro π_b ℓ β₀ β tp₀ tp vc hb
     obtain ⟨ρ_b, hrel_b, hs_b⟩ := hback hb (by intro he; subst agg; simp [Value.mutBorrowId] at hborrow)
     obtain ⟨ρ_l, vis, α₀, α, τ, ts, hl, ht⟩ := hs.mbToMl hs_b
     obtain ⟨π_l, hrel_l, hl'⟩ := OperandPreservation.stack_read_pack_corr hfields hl

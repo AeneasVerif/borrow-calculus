@@ -85,7 +85,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, rfl, rfl, rfl, hs⟩ := h
       simp only [Value.toBC, BC.Value.shape, hs.toShape]
   case h_6 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hc⟩ := h
@@ -219,7 +219,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hv ht hb hm hf hc =>
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
-      have hp := (hbase.toShared hD hw.2.2.2.2.2.1).mono hΓ
+      have hp := (hbase.toShared hD hw.2.2.2.2.2.2.1).mono hΓ
       rcases List.mem_cons.mp hm with he | hm
       · subst he
         exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
@@ -264,7 +264,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hv hσ hge hp hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .mutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+      exact .mutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1)
   | cyclicMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hr⟩ := hrel.invert

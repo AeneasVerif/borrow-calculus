@@ -777,7 +777,7 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
           simp only [Value.substDecl, Option.bind_some]
           exact ⟨_, .mutBorrow he,
-            .mutBorrow rfl rfl hα (hsub ⟨hfp rfl, hw.2.1⟩).out_contra hs⟩
+            .mutBorrow rfl rfl hα (hsub ⟨hfp, hw.2.1⟩).out_contra hs⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @mutLoan F₁ αt τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -850,7 +850,7 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[j]).name) G)
           simp only [Value.substDecl, Option.bind_some]
           exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ hs
-            (hsub ⟨hff rfl, hw.2.2⟩).out_contra⟩
+            (hsub ⟨hff, hw.2.2⟩).out_contra⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
       intro f hf hv F₂ hF G

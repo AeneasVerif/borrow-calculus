@@ -13,10 +13,10 @@ private def InitialBorrowView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Value → Prop
   | .mutBorrow α p c =>
       ¬ LftDead Γ α ∧ LftGe Γ α (some observer) ∧
-        Compat D p future ∧ SharedSubtype D Δ Γ c current
+        SharedSubtype D Δ Γ future p ∧ SharedSubtype D Δ Γ c current
   | .resBorrow α p β f =>
       LftLe Γ α reservation ∧ ¬ LftDead Γ β ∧ LftGe Γ β (some observer) ∧
-        Compat D f future ∧ SharedSubtype D Δ Γ p current
+        SharedSubtype D Δ Γ future f ∧ SharedSubtype D Δ Γ p current
   | .mutLoan α c =>
       LftDead Γ α ∧ InitialBorrowView D Δ Γ reservation observer future current c
   | .shrLoan _ c => InitialBorrowView D Δ Γ reservation observer future current c
@@ -45,14 +45,14 @@ private theorem InitialBorrowView.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | mutBorrow hs ht hl hc hi ih =>
+  | mutBorrow hs ht hl hc hi ihc ih =>
       subst hs; subst ht
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
-        hc.trans ho.2.2.1, .transRule hi ho.2.2.2⟩
-  | resBorrow hs ht hα hβ hp hf ih =>
+        .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
+  | resBorrow hs ht hα hβ hp hf ihp ihf =>
       subst hs; subst ht
       exact fun ho => ⟨.trans hα ho.1, fun hd => ho.2.1 (hd.leDead hβ),
-        .trans ho.2.2.1 hβ, hf.trans ho.2.2.2.1, .transRule hp ho.2.2.2.2⟩
+        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨ho.1.leDead hl, ih ho.2⟩
@@ -192,7 +192,8 @@ theorem SharedSubtype.resBorrow_components
     {α α' β : Option Lifetime} {β' : Lifetime} {p p' f f' : Value}
     (hβ : LftLive Γ β')
     (h : SharedSubtype D Δ Γ (.resBorrow α p β f) (.resBorrow α' p' (some β') f')) :
-    LftLe Γ α α' ∧ LftGe Γ β (some β') ∧ Compat D f f' ∧ SharedSubtype D Δ Γ p p' := by
+    LftLe Γ α α' ∧ LftGe Γ β (some β') ∧ SharedSubtype D Δ Γ f' f ∧
+      SharedSubtype D Δ Γ p p' := by
   have ho := InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩
   exact ⟨ho.1, ho.2.2⟩
@@ -218,7 +219,7 @@ theorem SharedSubtype.resBorrow_nonloan_source
     (hr : ∀ α p c β f, source ≠ .resLoan α p c β f)
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f) :
     ∃ α p c, source = .mutBorrow (some α) p c ∧ LftGe Γ (some α) (some observer) ∧
-      Compat D p future ∧ SharedSubtype D Δ Γ c promise := by
+      SharedSubtype D Δ Γ future p ∧ SharedSubtype D Δ Γ c promise := by
   have ho := InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
   cases source with
@@ -297,7 +298,8 @@ theorem SharedSubtype.mutBorrow_resBorrow_components
     {α reservation : Option Lifetime} {observer : Lifetime} {p c promise future : Value}
     (hl : LftLive Γ observer)
     (h : SharedSubtype D Δ Γ (.mutBorrow α p c) (.resBorrow reservation promise (some observer) future)) :
-    LftGe Γ α (some observer) ∧ Compat D p future ∧ SharedSubtype D Δ Γ c promise :=
+    LftGe Γ α (some observer) ∧ SharedSubtype D Δ Γ future p ∧
+      SharedSubtype D Δ Γ c promise :=
   (InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩).2
 

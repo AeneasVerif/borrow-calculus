@@ -137,14 +137,14 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     obtain ⟨Q', vis', β, ts', hr', hb, hl, hf⟩ := h.mutLoanOrigins.read hi
     exact ⟨.loan :: Q', vis', β, ts', ReservedShell.read hr', by simpa using hb, hl, hf⟩
   · constructor
-    intro P ℓ α₀ α p current hr
+    intro P ℓ α₀ α p₀ p current hr
     obtain ⟨Q, rfl, hi⟩ := ReservedShell.readInner hr (by
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => simp [ReservedShell.wrap])
     obtain ⟨Q', β, p', current', hr', hb, hl, hp⟩ := h.mutBorrowTargets.read hi
     exact ⟨.loan :: Q', β, p', current', ReservedShell.read hr', by simpa using hb, hl, hp⟩
   · constructor
-    intro P ℓ α₀ α p current hr
+    intro P ℓ α₀ α p₀ p current hr
     obtain ⟨Q, rfl, hi⟩ := ReservedShell.readInner hr (by
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => simp [ReservedShell.wrap])
@@ -193,7 +193,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     exact congrArg (List.cons PathElem.loan) (h.sharedLoanUnique hu_source hi hi')
   · intro hu ℓ ℓ' he
     have hu_source : source.MutBorrowUnique := by
-      intro Q Q' k α₀ α₀' α α' p p' current current' hr hr'
+      intro Q Q' k α₀ α₀' α α' p₀ p₀' p p' current current' hr hr'
       exact List.cons.inj (hu (ReservedShell.read hr) (ReservedShell.read hr')) |>.2
     have hinner : target.BorrowEdge ℓ ℓ' := by
       cases he with

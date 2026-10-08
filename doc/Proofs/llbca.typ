@@ -15,7 +15,7 @@ $
     & #avvar($a$, $v$) && "opaque type variable" \
     & (#ov($v$)) && "tuple" \
     & #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
-    & #avmb($ell$, $alpha_0$, $alpha^?$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
+    & #avmb($ell$, $alpha_0$, $alpha^?$, $tau_("promise",0)$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avdmb($alpha^?$, $tau_"promise"$, $tau_"cur"$, $v^?$) && "dead mutable borrow" \
     & #avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $(#ov($tau_f^i$))$) && "cyclic mutable loan" \
     & #avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_"promise"$, $tau_"cur"$, $v_"cur"$) && "cyclic mutable borrow" \
@@ -25,10 +25,10 @@ $
     & #avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$) && "shared borrow" \
     & #avdsb($alpha^?$, $tau$, $v^?$) && "dead shared borrow" \
     & #avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$) && "reserved borrow" \
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$) && "reserved borrow" \
     & #avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)
       && "activated reserved-borrow" \
-    & #avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$) && "cyclic reserved borrow" \
+    & #avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$) && "cyclic reserved borrow" \
     & #avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$) && "reserved loan" \
     & #avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)
@@ -94,7 +94,10 @@ In a mutable loan, $alpha_0$ is the immutable initial lifetime agreed with
 the matching mutable borrow, while $alpha$ is the current loan lifetime.
 The type $tau_f$ is the base future type and $tau_s$ records every subsequent
 future-type view. A mutable borrow stores the same $alpha_0$ and an optional
-current observer lifetime $alpha^?$.
+current observer lifetime $alpha^?$. Its field $tau_(p,0)$ (resp. $tau_(f,0)$
+for reserved borrows) records the promise (resp. future type) at creation and is
+unchanged by subtyping. Well-formed values satisfy $tau_p <= tau_(p,0)$
+(resp. $tau_f <= tau_(f,0)$).
 
 Reserved loans have a component that behaves like a mutable borrow, and a
 component that behaves like a mutable loan: they thus use similar ingredients
@@ -280,7 +283,7 @@ wrappers represent operationally ended borrows.
       name: [Read-MutableBorrow],
       $#jreadty($v_c$, $Pi$, $v'$)$,
       $#jreadty(
-        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$))$,
         $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
@@ -411,9 +414,9 @@ wrappers represent operationally ended borrows.
       name: [Write-MutableBorrow],
       $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
       $#jwritety(
-        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_"cur"$))$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_"cur"$))$,
         $* :: Pi$, $v_n$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'_"cur"$)$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v'_"cur"$)$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
@@ -577,7 +580,7 @@ we forbid looking up variables from outer frames.
         $v_c$, $P$, $k$, $v'$, $pi'$)$,
       $k in {#kmut, #kimmut, #knoshrderef}$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
-        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$))$,
         $* :: P$, $k$, $v'$, $pi'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -587,7 +590,7 @@ we forbid looking up variables from outer frames.
         $#kderef($gamma$)$, $v'$, $pi'$)$,
       $Gamma tack.r gamma <= alpha_0$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
-        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$))$,
         $* :: P$, $#kderef($gamma$)$, $v'$, $pi'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -683,7 +686,7 @@ we forbid looking up variables from outer frames.
       $#jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$,
         $v_c$, $P$, $k$, $v$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$,
         $* :: P$, $k$, $v$, $pi'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
@@ -771,7 +774,7 @@ continues with the set $Alpha_c$ stored in the cyclic pair.
       $#jouterloans($Gamma$, $Omega$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$,
         $pi pconcat [*]$, $v$, $P$, $Alpha'$, $pi'$)$,
       $#jouterloans($Gamma$, $Omega$, $Alpha$, $pi$,
-        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$))$, $* :: P$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$))$, $* :: P$,
         $Alpha'$, $pi'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -817,7 +820,7 @@ continues with the set $Alpha_c$ stored in the cyclic pair.
       $#jouterloans($Gamma$, $Omega$, $Alpha_c$, $pi_l pconcat [ploan]$, $v_c$, $P$,
       $Alpha'$, $pi'$)$,
       $#jouterloans($Gamma$, $Omega$, $Alpha$, $pi$,
-      $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$,
+      $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$,
       $* :: P$, $Alpha'$, $pi'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -915,7 +918,7 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
       $::=$, $ #tmutl($alpha$, $#platest($tau_f$, $tau_s$)$) $,
     $ #tobc($(#avml($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$) $,
       $::=$, $ #platest($tau_f$, $tau_s$) $,
-    $ #tobc($(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$) $,
+    $ #tobc($(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$))$) $,
       $::=$, $ #tmutb($alpha^?$, $tau_p$, $#tobc($v_c$)$) $,
     $ #tobc($(#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$))$) $,
       $::=$, $ #tmutb($alpha^?$, $tau_p$, $tau_c$) $,
@@ -938,14 +941,14 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
     $ #tobc($(#avdsb($alpha^?$, $tau$, $v^?$))$) $,
       $::=$, $ #tshrb($alpha^?$, $tau$) $,
     $ #tobc($(#avrb($#lltrue$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$))$) $,
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$))$) $,
       $::=$, $ #tresb($alpha$, $#platest($tau_p$, $tau_s$)$, $beta^?$, $tau_f$) $,
     $ #tobc($(#avrb($#llfalse$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$))$) $,
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$))$) $,
       $::=$, $ #tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$) $,
     $ #tobc($(#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$))$) $,
       $::=$, $ #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) $,
-    $ #tobc($(#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$))$) $,
+    $ #tobc($(#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$))$) $,
       $::=$, $ #tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$) $,
     $ #tobc($(#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$))$) $,
@@ -1051,9 +1054,10 @@ live in $Gamma$.
     & quad ::= #jlftlive($Gamma$, $alpha_0$) and #jlftlive($Gamma$, $alpha$)
       and #jallvalid($Gamma$, $tau_f$)
       and forall i. #jallvalid($Gamma$, $tau_f^i$)$,
-    $& #jallvalid($Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) \
+    $& #jallvalid($Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
     & quad ::= #jlftlive($Gamma$, $alpha_0$) and #plftvalid($Gamma$, $alpha^?$)
-      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $v_c$)$,
+      and #jallvalid($Gamma$, $tau_(p,0)$) \
+    & quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $v_c$)$,
     $& #jallvalid($Gamma$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$) \
     & quad ::= #plftvalid($Gamma$, $alpha^?$)
       and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)$,
@@ -1089,19 +1093,21 @@ live in $Gamma$.
       and #jallvalid($Gamma$, $v$)$,
     $& #jallvalid($Gamma$,
       $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$)$) \
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) \
     &quad ::= #jlftlive($Gamma$, $alpha_0$) and #jlftlive($Gamma$, $alpha$)
       and #jlftlive($Gamma$, $beta_0$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$)
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_(f,0)$)
+      and #jallvalid($Gamma$, $tau_f$)
       and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
     $& #jallvalid($Gamma$,
       $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$) \
     &quad ::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$)
       and #jallvalid($Gamma$, $v_b$) \
     &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$)$,
-    $& #jallvalid($Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$) \
+    $& #jallvalid($Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) \
     &quad ::= #jlftlive($Gamma$, $beta_0$) and #plftvalid($Gamma$, $beta^?$) and (forall gamma^? in Alpha_c, #plftvalid($Gamma$, $gamma^?$))
-      and #jallvalid($Gamma$, $tau_f$) and #jallvalid($Gamma$, $tau_p$)
+      and #jallvalid($Gamma$, $tau_(f,0)$) and #jallvalid($Gamma$, $tau_f$)
+      and #jallvalid($Gamma$, $tau_p$)
       and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
     $& #jallvalid($Gamma$,
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
@@ -1162,6 +1168,9 @@ Live mutable/shared borrows use their stored initial lifetime/type views.
 Dead mutable/shared borrows use their retained lifetime and exact stored BC
 types, while their optional hidden values provide additional skippable views;
 no rule looks up a matching loan.
+SharedSubtype-CyclicMutableBorrow and SharedSubtype-DeadMutableBorrow compare
+promises by compatibility: these borrows are dead (their lifetime has ended or
+been cleared), so their promise can no longer be exercised.
 
 #[
   #show figure: set block(breakable: true)
@@ -1185,10 +1194,10 @@ no rule looks up a matching loan.
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
       $Gamma tack.r alpha_0 >= beta^?$,
-      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'_p$, $tau_(p,0)$)
         quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $v_c$, $tau'_c$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
@@ -1298,21 +1307,21 @@ no rule looks up a matching loan.
       name: [SharedSubtype-ReservedBorrow],
       $Gamma tack.r alpha_0 <= alpha'^? quad Gamma tack.r beta_0 >= beta'^?$,
       $tau_"&" in tau_p :: tau_s
-        quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'_f$, $tau_(f,0)$)$,
       $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $#tresb($alpha'^?$, $tau_"&"$, $beta'^?$, $tau'_f$)$, $tau$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$, $tau$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$, $tau$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [SharedSubtype-CyclicReservedBorrow],
       $Gamma tack.r beta_0 >= beta'^? quad tau_"&" in tau_p :: tau_s$,
-      $#jcompat($cal(D)$, $tau_f$, $tau'_f$)
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'_f$, $tau_(f,0)$)
         quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau_"&"$, $tau'_c$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
         $#tmutb($beta'^?$, $tau'_f$, $tau'_c$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
@@ -1579,8 +1588,8 @@ $
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$,
           $Lambda union {ell}$, $v_c$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
-        $#avmb($ell$, $alpha_0$, $beta^?$, $tau'_p$, $v'_c$)$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
+        $#avmb($ell$, $alpha_0$, $beta^?$, $tau_(p,0)$, $tau'_p$, $v'_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1700,9 +1709,9 @@ $
       $not #kw("res")' arrow.r.double Gamma tack.r #ldead($alpha'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$,
         $#avrb($#kw("res")'$, $ell$, $alpha_0$, $alpha'$, $tau_p$, $tau'_s$,
-          $beta_0$, $beta'^?$, $tau'_f$)$)$,
+          $beta_0$, $beta'^?$, $tau_(f,0)$, $tau'_f$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1712,8 +1721,8 @@ $
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $tau_p$, $tau'_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta'^?$, $tau'_f$, $tau_p$, $tau'_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta'^?$, $tau_(f,0)$, $tau'_f$, $tau_p$, $tau'_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1969,8 +1978,9 @@ $
   )
 ]
 
-The initial fields $alpha_0$ (mutable loan/borrow/VML) and $tau_0$ (shared
-borrow) are immutable under ordinary subtyping. Dead mutable and shared
+The initial fields $alpha_0$ (mutable loan/borrow/VML), $tau_0$ (shared
+borrow), $tau_(p,0)$ (mutable borrow) and $tau_(f,0)$ (reserved and cyclic
+reserved borrows) are immutable under ordinary subtyping. Dead mutable and shared
 borrows have no immutable initial lifetime, but retain an optional current
 lifetime until the ending phase clears it. Current borrow lifetimes are
 contravariant, current loan lifetimes are covariant, promise types are
@@ -2071,7 +2081,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -2088,7 +2098,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -2145,7 +2155,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $cal(D), #tobc($Delta$), Gamma."kill"(beta^?), emptyset tack.r #tobc($v_c$) <= tau_p
         quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$)$,
+        $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2246,7 +2256,7 @@ $
     $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
       $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
     [$forall upsilon_i in (#ov($upsilon$)), #poverwritable($Omega$, $upsilon_i$)$],
-  [$#poverwritable($Omega$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)$],
+  [$#poverwritable($Omega$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$)$)$],
     [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$],
     [$::=$], [$#kw("true")$],
@@ -2255,13 +2265,13 @@ $
   grid.cell(colspan: 3,
     $#poverwritable($Omega$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$) ::= #kw("true")$),
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) ::= #kw("true")$),
   grid.cell(colspan: 3,
     $#poverwritable($Omega$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
           ::= #poverwritable($Omega$, $v_b$)$),
   grid.cell(colspan: 3,
-    $#poverwritable($Omega$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+    $#poverwritable($Omega$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
           ::= #kw("true")$),
   grid.cell(colspan: 3,
     $#poverwritable($Omega$,
@@ -2492,7 +2502,7 @@ definition.
       name: [Moveable-MutableBorrow],
       $$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-DeadMutableBorrow],
@@ -2525,7 +2535,7 @@ definition.
       $$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-ActivatedReservedBorrow],
@@ -2537,7 +2547,7 @@ definition.
       name: [Moveable-CyclicReservedBorrow],
       $$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-ActivatedReservedLoan],
@@ -2711,7 +2721,7 @@ judgement for both, there is no rule to state here.
       $#jwrite($Omega$, $pi$,
         $#avml($#kw("true")$, $ell$, $alpha$, $alpha$, $tau_p$, $[]$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$,
-        $#avmb($ell$, $alpha$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
+        $#avmb($ell$, $alpha$, $beta$, $tau_p$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2776,7 +2786,7 @@ judgement for both, there is no rule to state here.
         $#avrl($#lltrue$, $ell$, $alpha$, $alpha$, $tau_p$, $v_c$,
           $#lltrue$, $beta$, $beta$, $tau_f$, $[]$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
-        $#avrb($#lltrue$, $ell$, $alpha$, $alpha$, $tau_p$, $[]$, $beta$, $beta$, $tau_f$)$,
+        $#avrb($#lltrue$, $ell$, $alpha$, $alpha$, $tau_p$, $[]$, $beta$, $beta$, $tau_f$, $tau_f$)$,
         $Omega'$)$,
     ) $),
     $ #nrule(
@@ -2881,7 +2891,7 @@ $
     &::= #jlftlive($Gamma$, $alpha_0$) \
     &quad and #jlftlive($Gamma$, $alpha$) \
   #pnolft($Gamma$,
-      $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)
+      $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$)$)
     &::= #jlftlive($Gamma$, $alpha_0$) \
     &quad and #plftvalid($Gamma$, $alpha^?$) \
     &quad and #pnolft($Gamma$, $v$) \
@@ -2922,7 +2932,7 @@ $
     &::= forall k. #pnolft($Gamma$, $upsilon_k$) \
   #pnolft($Gamma$,
       $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$)$)
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)
     &::= #jlftlive($Gamma$, $alpha_0$) \
     &quad and #jlftlive($Gamma$, $alpha$) \
     &quad and #jlftlive($Gamma$, $beta_0$) \
@@ -2932,7 +2942,7 @@ $
     &::= #plftvalid($Gamma$, $alpha^?$) \
     &quad and #plftvalid($Gamma$, $beta^?$) \
     &quad and #pnolft($Gamma$, $v_b$) \
-  #pnolft($Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+  #pnolft($Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
     &::= #jlftlive($Gamma$, $beta_0$) \
     &quad and #plftvalid($Gamma$, $beta^?$) \
   #pnolft($Gamma$,
@@ -3062,13 +3072,14 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     $ #nrule(
       name: [EndValue-ReservedBorrow],
       $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
-        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_(f,0)$, $tau'_(f,0)$)
         quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
       $#jend($cal(D)$, $Gamma$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau'_p$, $tau'_s$,
-          $beta_0$, $beta^?$, $tau'_f$)$)$,
+          $beta_0$, $beta^?$, $tau'_(f,0)$, $tau'_f$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3085,11 +3096,12 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
       name: [EndValue-CyclicReservedBorrow],
       $Alpha'_c = #plftvalidset($Gamma$, $Alpha_c$)$,
       $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
-        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_(f,0)$, $tau'_(f,0)$)
         quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
       $#jend($cal(D)$, $Gamma$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
-        $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta^?$, $tau'_(f,0)$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3151,11 +3163,12 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-MutBorrow],
-      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_(p,0)$, $tau'_(p,0)$)
+        quad #jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)$,
       $#jend($cal(D)$, $Gamma$, $v$, $v'$)$,
       $#jend($cal(D)$, $Gamma$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'$)$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$)$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_(p,0)$, $tau'_p$, $v'$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3254,7 +3267,7 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$
     &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#ov($v$)$)
     &::= forall v_i in (#ov($v$)), #pendablev($cal(D)$, $Delta$, $Gamma$, $v_i$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
     &::= ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
         #box[#phas_type($cal(D)$, $Delta$, $Gamma$,
           $emptyset$, $v_c$, $tau_p$)]) \
@@ -3287,7 +3300,7 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$
     &::= #kw("true") \
   #pendablev($cal(D)$, $Delta$, $Gamma$,
       $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-        $beta_0$, $beta^?$, $tau_f$)$)
+        $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#platest($tau_p$, $tau_s$)$) and \
     &quad ((Gamma tack.r #ldead($beta^?$)) arrow.r.double
@@ -3297,7 +3310,7 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$
       $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)
 $
@@ -3404,14 +3417,14 @@ contents, and changes neither the BC view nor the LLBC view of $Omega$.
       $#jread($Omega$, $pi_l$,
           $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
         quad #jread($Omega$, $pi_b$,
-          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)$,
+          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$)$,
       $Alpha_c subset.eq Alpha'_c
         quad forall gamma^? in Alpha'_c, thin #plftvalid($Gamma$, $gamma^?$)$,
       $#jwrite($Omega$, $pi_l$,
           $#avcrl($#kw("vis")$, $ell$, $Alpha'_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
           $Omega_1$)
         quad #jwrite($Omega_1$, $pi_b$,
-          $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$, $Omega'$)$,
+          $#avcrb($ell$, $Alpha'_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$, $Omega'$)$,
       $#jenlargecyc($Gamma$, $Omega$, $Omega'$)$,
     ) $),
     ),
@@ -3555,8 +3568,8 @@ $
   & quad exists pi_b thin beta^? thin tau_p thin tau_c thin v_c. \
   & quad #jread($Omega$, $pi_b$, $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
     and pi_b pconcat [pcycle] prec.eq pi_l) \
-  & and (forall pi_b thin ell thin Alpha_c thin beta_0 thin beta^? thin tau_f thin tau_p thin tau_s. \
-  & quad #jread($Omega$, $pi_b$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+  & and (forall pi_b thin ell thin Alpha_c thin beta_0 thin beta^? thin tau_(f,0) thin tau_f thin tau_p thin tau_s. \
+  & quad #jread($Omega$, $pi_b$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)
     arrow.r.double \
   & quad exists pi_l thin #kw("vis") thin beta thin tau'_f thin tau'_s thin v_c. \
   & quad #jread($Omega$, $pi_l$,
@@ -3642,18 +3655,18 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-MutableBorrow-Keep],
       $#jread($Omega$, $pi$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
         quad Gamma tack.r #ldead($alpha^?$)
         quad Gamma tack.r alpha_0$,
       $#jwrite($Omega$, $pi$,
-        $#avmb($ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$)$,
+        $#avmb($ell$, $alpha_0$, $emptyset$, $tau_(p,0)$, $tau_p$, $v_c$)$,
         $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [ReorgEnd-MutableBorrow-Kill],
       $#jread($Omega$, $pi_b$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
         quad #jread($Omega$, $pi_l$,
           $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)
         quad #kw("disjoint") (pi_b, pi_l)$,
@@ -3719,7 +3732,7 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-MutableBorrow-Cyclic],
       $#jread($Omega$, $pi_b$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)
         quad #jread($Omega$, $pi_b pconcat [*] pconcat pi_l$,
           $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)$,
       $Gamma tack.r #ldead($alpha_0$)
@@ -3756,11 +3769,11 @@ $emptyset$.
       name: [ReorgEnd-ReservedBorrow-Keep],
       $#jread($Omega$, $pi$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)$,
       $Gamma tack.r #ldead($beta^?$) quad Gamma tack.r beta_0$,
       $#jwrite($Omega$, $pi$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $emptyset$, $tau_f$)$, $Omega'$)$,
+          $beta_0$, $emptyset$, $tau_(f,0)$, $tau_f$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -3770,7 +3783,7 @@ $emptyset$.
           $#kw("vis")$, $beta_0$, $beta_l^?$, $tau_(f,l)$, $tau_(s,l)$)$)$,
       $#jread($Omega$, $pi_b$,
         $#avrb($#kw("res")_b$, $ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
-          $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
+          $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$)$)$,
       $Gamma tack.r #ldead($alpha_0$) quad #kw("disjoint") (pi_l, pi_b)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
@@ -3778,7 +3791,7 @@ $emptyset$.
       $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$,
         $#plftfilter($Gamma$, $beta_0$, $Alpha_b$)$,
         $#loansOf($Omega$)$, $v_c$, $tau_(p,b) :: tau_(s,b)$, $v_p$)$,
-      $v_b = #avmb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b)$, $v_p$)$,
+      $v_b = #avmb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$, $v_p$)$,
       $v'_b = #kw("if") thin #kw("res")_b thin #kw("then")
         thin #avarb($alpha_b$, $#platest($tau_(p,b)$, $tau_(s,b)$)$,
           $beta_b^?$, $tau_(f,b)$, $v_b$)
@@ -3804,9 +3817,9 @@ $emptyset$.
           $#kw("vis")$, $beta_0$, $beta_l^?$, $tau_(f,l)$, $tau_(s,l)$)$)$,
       $#jreadty($v_c$, $Pi_b$,
         $#avrb($#kw("res")_b$, $ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
-          $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
+          $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$)$)$,
       $Gamma tack.r #ldead($alpha_0$)$,
-      $v_b = #avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(f,b)$, $tau_(p,b)$, $tau_(s,b)$)$,
+      $v_b = #avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$, $tau_(p,b)$, $tau_(s,b)$)$,
       $v'_b = #kw("if") thin #kw("res")_b thin #kw("then")
         thin #avarb($alpha_b$, $#platest($tau_(p,b)$, $tau_(s,b)$)$,
           $beta_b^?$, $tau_(f,b)$, $v_b$)
@@ -3831,7 +3844,7 @@ $emptyset$.
       $#jread($Omega$, $pi_l$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
       $#jread($Omega$, $pi_b$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$)
         quad #kw("disjoint") (pi_l, pi_b)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Gamma$, $Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
@@ -3842,7 +3855,7 @@ $emptyset$.
       $#jwrite($Omega$, $pi_l$,
         $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $Omega_1$)$,
       $#jwrite($Omega_1$, $pi_b$,
-        $#avmb($ell$, $beta_0$, $beta_b^?$, $tau_b$, $v_p$)$, $Omega'$)$,
+        $#avmb($ell$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $v_p$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -3850,7 +3863,7 @@ $emptyset$.
       $#jread($Omega$, $pi_l$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta_l$, $tau_f$, $tau_s$, $v_c$)$)$,
       $#jreadty($v_c$, $Pi_b$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(b,0)$, $tau_b$, $tau_p$, $tau'_s$)$)$,
       $Gamma tack.r #ldead($beta_0$)$,
       $#jwritety($v_c$, $Pi_b$,
         $#avdmb($emptyset$, $tau_b$, $#platest($tau_p$, $tau'_s$)$, $#pnone$)$, $v'_c$)$,
@@ -3872,10 +3885,10 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-CyclicReservedBorrow-Keep],
       $#jread($Omega$, $pi$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
       $Gamma tack.r #ldead($beta^?$) quad Gamma tack.r beta_0$,
       $#jwrite($Omega$, $pi$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $emptyset$, $tau_f$, $tau_p$, $tau_s$)$, $Omega'$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $emptyset$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -4024,8 +4037,8 @@ modulo the visibility of their shared loans.
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
         $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
         $#prawcyclicrepr($cal(D)$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$)$)$,
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau'_p$, $v'_c$)$)$,
       ) $,
       $ #nrule(
         name: [EqModComp-DeadMutableBorrow],
@@ -4099,9 +4112,9 @@ modulo the visibility of their shared loans.
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_p$, $tau$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-            $beta_0$, $beta^?$, $tau_f$)$,
+            $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$,
           $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau'_p$, $tau'_s$,
-            $beta_0$, $beta^?$, $tau'_f$)$)$,
+            $beta_0$, $beta^?$, $tau_(f,0)$, $tau'_f$)$)$,
       ) $),
       grid.cell(colspan: 2,
       $ #nrule(
@@ -4119,8 +4132,8 @@ modulo the visibility of their shared loans.
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
           quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_p$, $tau$)$,
-        $#prawcyclicrepr($cal(D)$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
-          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
+        $#prawcyclicrepr($cal(D)$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
+          $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
       ) $),
       grid.cell(colspan: 2,
       $ #nrule(
@@ -4306,8 +4319,8 @@ $
   & #pexpand($s$, $b$, $(#ov($v$))$) ::= (#pexpand($s$, $b$, $#ov($v$)$)) \
   & #pexpand($s$, $b$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) ::= \
   & quad #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_s$)$) \
-  & #pexpand($s$, $b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$) ::= \
-  & quad #avmb($ell$, $alpha_0$, $alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $v$)$) \
+  & #pexpand($s$, $b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v$)$) ::= \
+  & quad #avmb($ell$, $alpha_0$, $alpha^?$, $#pexpand($s$, $b$, $tau_(p,0)$)$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $v$)$) \
   & #pexpand($s$, $b$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) ::= \
   & quad #avdmb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_c$)$, $#pexpand($s$, $b$, $v^?$)$) \
   & #pexpand($s$, $b$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$) ::= \
@@ -4323,12 +4336,12 @@ $
   & quad #avsb($ell$, $alpha_0$, $#pexpand($s$, $b$, $tau_0$)$, $alpha^?$, $#pexpand($s$, $b$, $tau$)$) \
   & #pexpand($s$, $b$, $#avdsb($alpha^?$, $tau$, $v^?$)$) ::= \
   & quad #avdsb($alpha^?$, $#pexpand($s$, $b$, $tau$)$, $#pexpand($s$, $b$, $v^?$)$) \
-  & #pexpand($s$, $b$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_f$)$) ::= \
-  & quad #avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$) \
+  & #pexpand($s$, $b$, $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) ::= \
+  & quad #avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_(f,0)$)$, $#pexpand($s$, $b$, $tau_f$)$) \
   & #pexpand($s$, $b$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$) ::= \
   & quad #avarb($alpha^?$, $#pexpand($s$, $b$, $tau_p$)$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $v$)$) \
-  & #pexpand($s$, $b$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
-  & quad #avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$) \
+  & #pexpand($s$, $b$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) ::= \
+  & quad #avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $#pexpand($s$, $b$, $tau_(f,0)$)$, $#pexpand($s$, $b$, $tau_f$)$, $#pexpand($s$, $b$, $tau_p$)$, $#pexpand($s$, $b$, $tau_s$)$) \
   & #pexpand($s$, $b$, $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$, $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) ::= \
   & quad #kw("RL") thin #kw("res") thin ell thin (alpha_0, alpha^?) thin
     (#pexpand($s$, $b$, $tau_p$) | #pexpand($s$, $b$, $v$)) thin #kw("vis") \

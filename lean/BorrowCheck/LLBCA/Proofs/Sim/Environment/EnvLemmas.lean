@@ -229,7 +229,7 @@ private theorem Env.closedCycles_iff {Ω : Env} :
           have he : _ = v := Option.some.inj (hlook'.symm.trans hlook)
           subst he
           exact ⟨P, β, p, c, inner, hr', hpre⟩
-    · intro Q ℓ Α_c β₀ β f p ts hr
+    · intro Q ℓ Α_c β₀ β f₀ f p ts hr
       obtain ⟨π_l, vis, β_l, f_l, ts_l, inner, hl, hpos, hpre⟩ :=
         h.2 (EnvRead.base (π := ⟨i, Q⟩) hlook hr)
       obtain ⟨pos, P⟩ := π_l
@@ -247,7 +247,7 @@ private theorem Env.closedCycles_iff {Ω : Env} :
       | base hl hi =>
           obtain ⟨P, β, p, c, inner, hb, hpre⟩ := (h hl).1 hi
           exact ⟨⟨π.pos, P⟩, β, p, c, inner, .base hl hb, rfl, hpre⟩
-    · intro π ℓ Α_c β₀ β f p ts hr
+    · intro π ℓ Α_c β₀ β f₀ f p ts hr
       cases hr with
       | base hl hi =>
           obtain ⟨P, vis, β_l, f_l, ts_l, inner, hlo, hpre⟩ := (h hl).2 hi
@@ -410,9 +410,9 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
           ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
       (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-          {β_b : Option Lifetime} {τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
+          {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
           {Q : Projs} {w : Value},
-          EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b τ_p τ_s_b) →
+          EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
           ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')))
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}

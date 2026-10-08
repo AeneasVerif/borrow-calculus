@@ -132,7 +132,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst_vars
       rename_i inside current ℓ β₀ β τ_p hsub hinner ih Αwf allowDead hwf
       simp only [Value.toBC]
-      exact .mutBorrow rfl hsub (ih _ _ hwf.2.2.1)
+      exact .mutBorrow rfl hsub (ih _ _ hwf.2.2.2.1)
   case deadMutBorrow =>
       intros
       subst_vars
@@ -233,7 +233,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           | true => simpa only [Value.toBC] using hfuture
           | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv hfuture
   case resBorrow =>
-      intro Α inside res v ℓ α₀ α β₀ β p f ts hv hbc Αwf allowDead hwf
+      intro Α inside res v ℓ α₀ α β₀ β p f₀ f ts hv hbc Αwf allowDead hwf
       subst v
       cases res with
       | false => simpa only [Value.toBC] using hbc

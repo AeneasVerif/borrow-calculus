@@ -159,7 +159,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
         hend.mutBorrow_inv
       have hc' := ih hc hread₀ hsame
-      rename_i v_n ℓ α₀ α τ_p current current' Pi
+      rename_i v_n ℓ α₀ α τ_p_0 τ_p current current' Pi
       by_cases hα : BC.LftDead Γ α
       · exact .mutBorrowDead rfl
           (by simp [BC.endLifetime, hα]) hα hp hc'
@@ -442,7 +442,7 @@ theorem DirectSimpleEnd.endTarget
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resLoan_observers hold (by simp [BC.endLifetime, hdead]) rfl
   | resBorrowKeep hr hd hl hw =>
-      rename_i π res_b ℓ α₀ α p ts β₀ β f
+      rename_i π res_b ℓ α₀ α p ts β₀ β f₀ f
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold

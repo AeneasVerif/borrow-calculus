@@ -33,11 +33,11 @@ theorem MatchPreparation.read_crl
 theorem MatchPreparation.read_crb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future initial : BC.Value} {suffix : List BC.Value}
+    {future₀ future initial : BC.Value} {suffix : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future initial suffix)) :
-    ∃ initial' suffix', EnvRead Ω' pre (.cyclicResBorrow ℓ Α_c b₀ β future initial' suffix') ∧
+    (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix)) :
+    ∃ initial' suffix', EnvRead Ω' pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial' suffix') ∧
       BC.Subtype D Δ.toBC Γ ∅ initial' initial := by
   induction h generalizing initial suffix with
   | initial h =>
@@ -68,10 +68,10 @@ theorem EnvRead.cyclicSnapshot_crl_current
 theorem PlaceEval.crb_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future initial : BC.Value} {suffix : List BC.Value}
+    {future₀ future initial : BC.Value} {suffix : List BC.Value}
     {T : String} {n : Nat} {cons : Bool} {as : Option (List (Option Lifetime))}
     {args : List BC.Value} {vs : List Value}
-    (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future initial suffix) (.deref :: Q) .immut
+    (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix) (.deref :: Q) .immut
       (.adt T n cons as args vs) π) :
     ∃ π_l vis β_l f ts current,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) ∧
@@ -90,9 +90,9 @@ theorem PlaceEval.crb_step
 theorem Call.SupportedMatchPreparation.finish_reserved_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
-    {future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
+    {future₀ future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future base suffix))
+    (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current))
     (hbase : BC.SharedSubtype D Δ.toBC Γ base initial)
     (hli : initial.AllValidLifetimes Γ)
@@ -102,7 +102,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     (hcf : BC.SourceConstructorRefines D Γ initial η) :
     ∃ Ω₂ base₂ suffix₂,
       Call.SupportedMatchPreparation D Δ Γ Ω Ω₂ ∧
-      EnvRead Ω₂ pre (.cyclicResBorrow ℓ Α_c b₀ β future base₂ suffix₂) ∧
+      EnvRead Ω₂ pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base₂ suffix₂) ∧
       BC.SharedSubtype D Δ.toBC Γ base₂ η := by
   have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
@@ -118,7 +118,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
     .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
       (.transRule (hbase₁.toShared hwf₁.declsWf
-        (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.1) hbase)
+        (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli htable himage hnew hcf
@@ -128,7 +128,8 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   obtain ⟨ts₂, rfl⟩ := hstar.inv_cyclicResLoan
   rw [Env.alphaAt_append hloan₁] at hreflect
   let ζ := (w.cyclicSnapshot bases true Α_c).toBC
-  obtain ⟨Ω₃, hwrite⟩ := hr₂.write_exists (new := .cyclicResBorrow ℓ Α_c b₀ β future ζ suffix₂)
+  obtain ⟨Ω₃, hwrite⟩ :=
+    hr₂.write_exists (new := .cyclicResBorrow ℓ Α_c b₀ β future₀ future ζ suffix₂)
   have hlast := hwrite.rebase_cyclicBase_from_current hi₂ hr₂ hloanSame
   exact ⟨Ω₃, ζ, suffix₂, hprep.trans (hsnap.trans hlast), hwrite.read_written, hreflect⟩
 

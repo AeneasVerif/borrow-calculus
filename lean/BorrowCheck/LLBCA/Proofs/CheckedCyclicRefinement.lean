@@ -49,8 +49,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .box v, .box v' => CyclicRepr D Δ Γ v v'
   | .mutLoan vis ℓ α₀ α τ_f τ_s, .mutLoan vis' ℓ' α'₀ α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
-  | .mutBorrow ℓ α₀ α τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p v' =>
-      ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p_0 τ'_p v' =>
+      ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
   | .deadMutBorrow α τ_p τ_c v, .deadMutBorrow α' τ'_p τ'_c v' =>
       α' = α ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicReprOpt D Δ Γ v v'
   | .cyclicMutBorrow ℓ Α_c β τ_p τ_c v, .cyclicMutBorrow ℓ' Α_c' β' τ'_p τ'_c v' =>
@@ -80,8 +80,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       (res', k, a'₀, α', p', vis', b'₀, β', f') =
         (res, ℓ, a₀, α, p, vis, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ c c'
-  | .resBorrow res ℓ a₀ α p ts b₀ β f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f' =>
-      (res', k, a'₀, α', p', b'₀, β', f') = (res, ℓ, a₀, α, p, b₀, β, f) ∧
+  | .resBorrow res ℓ a₀ α p ts b₀ β f₀ f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f'₀ f' =>
+      (res', k, a'₀, α', p', b'₀, β', f'₀, f') = (res, ℓ, a₀, α, p, b₀, β, f₀, f) ∧
         ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
@@ -92,8 +92,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .cyclicResLoan vis ℓ Α_c b₀ β f ts v, .cyclicResLoan vis' k Α_c' b'₀ β' f' ts' w =>
       (vis', k, Α_c', b'₀, β', f') = (vis, ℓ, Α_c, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ v w
-  | .cyclicResBorrow ℓ Α_c b₀ β f p ts, .cyclicResBorrow k Α_c' b'₀ β' f' p' ts' =>
-      (k, Α_c', b'₀, β', f') = (ℓ, Α_c, b₀, β, f) ∧
+  | .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts, .cyclicResBorrow k Α_c' b'₀ β' f'₀ f' p' ts' =>
+      (k, Α_c', b'₀, β', f'₀, f') = (ℓ, Α_c, b₀, β, f₀, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧
         ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
   | .ifThenElse s b v τ, .ifThenElse s' b' v' τ' =>
@@ -130,8 +130,9 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
-    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b τ_p : BC.Value) (τ_s_b : List BC.Value),
-      Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ_s_b) ∧
+    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
+      (τ_s_b : List BC.Value),
+      Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
 
 end BorrowCheck.LLBCA

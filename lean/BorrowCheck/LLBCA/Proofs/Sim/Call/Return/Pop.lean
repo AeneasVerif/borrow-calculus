@@ -143,9 +143,9 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [he]
     exact hw.bindingsWf q hq
   · intro π vis ℓ α₀ α f fs hr
-    obtain ⟨π', β₀, β, p, v, hr', hrel⟩ := hw.mlToMb (back hr)
-    exact ⟨π', β₀, β, p, v, forward hr', hrel⟩
-  · intro π ℓ α₀ α p v hr
+    obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hw.mlToMb (back hr)
+    exact ⟨π', β₀, β, p₀, p, v, forward hr', hrel⟩
+  · intro π ℓ α₀ α p₀ p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMl (back hr)
     exact ⟨π', vis, β₀, β, f, fs, forward hr', hrel⟩
   · intro π vis ℓ Α_c α f fs hr
@@ -155,15 +155,15 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hw.cmbToCml (back hr)
     exact ⟨π', vis, α, f, fs, forward hr', hty⟩
   · intro π res vis ℓ α₀ β₀ β α p f fs v hr
-    obtain ⟨π', res', α', β', p', f', fs', hr', hp, hf⟩ := hw.rlToRb (back hr)
-    exact ⟨π', res', α', β', p', f', fs', forward hr', hp, hf⟩
-  · intro π res ℓ α₀ α β₀ β p f fs hr
+    obtain ⟨π', res', α', β', p', f₀', f', fs', hr', hp, hf⟩ := hw.rlToRb (back hr)
+    exact ⟨π', res', α', β', p', f₀', f', fs', forward hr', hp, hf⟩
+  · intro π res ℓ α₀ α β₀ β p f₀ f fs hr
     obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ := hw.rbToRl (back hr)
     exact ⟨π', res', vis, α', β', p', f', fs', v, forward hr', hp, hf⟩
   · intro π vis ℓ Α_c β₀ β f fs v hr
-    obtain ⟨π', β', f', p, fs', hr', hty, hf⟩ := hw.crlToCrb (back hr)
-    exact ⟨π', β', f', p, fs', forward hr', hty, hf⟩
-  · intro π ℓ Α_c β₀ β f p fs hr
+    obtain ⟨π', β', f₀', f', p, fs', hr', hty, hf⟩ := hw.crlToCrb (back hr)
+    exact ⟨π', β', f₀', f', p, fs', forward hr', hty, hf⟩
+  · intro π ℓ Α_c β₀ β f₀ f p fs hr
     obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ := hw.crbToCrl (back hr)
     exact ⟨π', vis, β', f', fs', v, forward hr', hty, hf⟩
   · intro π π' ℓ v v' hr hr' hi hi'

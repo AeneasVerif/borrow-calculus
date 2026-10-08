@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 def Value.CyclicBaseShape : Value → Prop
   | .ifThenElse _ _ v _ => v.CyclicBaseShape
   | .cyclicMutLoan _ _ _ _ τ ts => (latestFuture τ ts).shape = τ.shape
-  | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ v
+  | .var _ v | .box v | .mutBorrow _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => v.CyclicBaseShape
@@ -220,11 +220,11 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case refl => intro Α Λ v v' he h; subst v'; exact h
   case transRule => intro Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres h
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres h
     subst v'
     simp only [Value.CyclicBaseShape]
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq h
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq h
     subst v'
     simp only [Value.CyclicBaseShape]
   case activatedResBorrow =>
@@ -269,7 +269,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     simp only [Value.CyclicBaseShape]
     exact h
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β tp tp' vc vc' hv hv' hl hs hp ih h
+    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hl hs hp ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case cyclicMutBorrow =>
     intro Α Λ v v' ℓ Α_c α β tp tc tp' tc' vc hv hv' hl hp hc h

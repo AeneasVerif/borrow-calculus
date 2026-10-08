@@ -121,13 +121,14 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₀ = .lit (.val lit) →
       v₁ = lit.toType →
       SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableBorrow (promise: compatibility; current: shared subtyping) -/
+  /-- SharedSubtype-MutableBorrow (promise: contravariant shared subtyping; current:
+      shared subtyping) -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      Compat D τ_p τ'_p →
+      SharedSubtype D Δ Γ τ'_p τ_p →
       SharedSubtype D Δ Γ τ_c τ'_c →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedBorrow -/
@@ -160,7 +161,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
       SharedSubtype D Δ Γ τ_p τ'_p →
-      Compat D τ_f τ'_f →
+      SharedSubtype D Δ Γ τ'_f τ_f →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-ReservedBorrow-Activate -/
   | resBorrowActivate : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}

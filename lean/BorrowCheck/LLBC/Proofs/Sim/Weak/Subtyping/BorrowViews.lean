@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 mutual
 
 def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
-  | .mutBorrow ℓ _ _ τ v => (ℓ, τ.shape) :: v.mutBorrowViews
+  | .mutBorrow ℓ _ _ _ τ v => (ℓ, τ.shape) :: v.mutBorrowViews
   | .var _ v | .box v | .cyclicMutBorrow _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
@@ -56,8 +56,8 @@ private theorem values_mutBorrowViews_eq {vs ws : List Value}
           simp only [Values.mutBorrowViews, hhead, he]
 
 theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ : BC.Value} {u : Value}
-    (h : Read v P (.mutBorrow ℓ α₀ α τ u)) :
+    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ : BC.Value} {u : Value}
+    (h : Read v P (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     (ℓ, τ.shape) ∈ v.mutBorrowViews := by
   cases h with
   | base hP hv => subst_vars; simp [Value.mutBorrowViews]
@@ -87,92 +87,92 @@ decreasing_by
 
 theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
     (h : (ℓ, s) ∈ v.mutBorrowViews) :
-    ∃ P α₀ α τ u, Read v P (.mutBorrow ℓ α₀ α τ u) ∧ τ.shape = s := by
+    ∃ P α₀ α τ₀ τ u, Read v P (.mutBorrow ℓ α₀ α τ₀ τ u) ∧ τ.shape = s := by
   cases v with
-  | mutBorrow k β₀ β tp u =>
+  | mutBorrow k β₀ β tp₀ tp u =>
       simp only [mutBorrowViews, List.mem_cons, Prod.mk.injEq] at h
       rcases h with ⟨rfl, hs⟩ | h
-      · exact ⟨[], β₀, β, tp, u, .base rfl rfl, hs.symm⟩
-      · obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read h
-        exact ⟨.deref :: P, α₀, α, τ, w, .derefMutBorrow rfl rfl hr, ht⟩
+      · exact ⟨[], β₀, β, tp₀, tp, u, .base rfl rfl, hs.symm⟩
+      · obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read h
+        exact ⟨.deref :: P, α₀, α, τ₀, τ, w, .derefMutBorrow rfl rfl hr, ht⟩
   | var a u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.var :: P, α₀, α, τ, w, .var rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.var :: P, α₀, α, τ₀, τ, w, .var rfl rfl hr, ht⟩
   | ifThenElse s b u other =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.ifThenElse :: P, α₀, α, τ, w, .ifThenElse rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.ifThenElse :: P, α₀, α, τ₀, τ, w, .ifThenElse rfl rfl hr, ht⟩
   | box u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.deref :: P, α₀, α, τ, w, .derefBox rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.deref :: P, α₀, α, τ₀, τ, w, .derefBox rfl rfl hr, ht⟩
   | cyclicMutBorrow k Α_c β tp tc u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.cycle :: P, α₀, α, τ, w, .cyclicMutBorrow rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.cycle :: P, α₀, α, τ₀, τ, w, .cyclicMutBorrow rfl rfl hr, ht⟩
   | virtualMutLoan β₀ β u tf ts =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .virtualMutLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .virtualMutLoan rfl rfl hr, ht⟩
   | fakeMutLoan β u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .fakeMutLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .fakeMutLoan rfl rfl hr, ht⟩
   | activatedResBorrow β p γ f u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .activatedResBorrow rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .activatedResBorrow rfl rfl hr, ht⟩
   | activatedResLoan β p c γ f u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .activatedResLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .activatedResLoan rfl rfl hr, ht⟩
   | resLoan res k β₀ β p u vis γ₀ γ f ts =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .resLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .resLoan rfl rfl hr, ht⟩
   | cyclicResLoan vis k Α_c β₀ β f ts u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .cyclicResLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .cyclicResLoan rfl rfl hr, ht⟩
   | shrLoan vis k β u =>
       simp only [mutBorrowViews] at h
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-      exact ⟨.loan :: P, α₀, α, τ, w, .shrLoan rfl rfl hr, ht⟩
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+      exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .shrLoan rfl rfl hr, ht⟩
   | deadMutBorrow β tp tc ov =>
       cases ov with
       | none => simp [mutBorrowViews] at h
       | some u =>
           simp only [mutBorrowViews] at h
-          obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-          exact ⟨.bot :: P, α₀, α, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
   | deadShrBorrow β tb ov =>
       cases ov with
       | none => simp [mutBorrowViews] at h
       | some u =>
           simp only [mutBorrowViews] at h
-          obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-          exact ⟨.bot :: P, α₀, α, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
   | bot ov tb =>
       cases ov with
       | none => simp [mutBorrowViews] at h
       | some u =>
           simp only [mutBorrowViews] at h
-          obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-          exact ⟨.bot :: P, α₀, α, τ, w, .bot rfl rfl hr, ht⟩
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .bot rfl rfl hr, ht⟩
   | tuple vs =>
       simp only [mutBorrowViews] at h
       obtain ⟨u, hu, hm⟩ := Values.mem_mutBorrowViews.mp h
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read hm
-      exact ⟨.field i :: P, α₀, α, τ, w,
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read hm
+      exact ⟨.field i :: P, α₀, α, τ₀, τ, w,
         .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr, ht⟩
   | adt T n cons αs ts vs =>
       simp only [mutBorrowViews] at h
       obtain ⟨u, hu, hm⟩ := Values.mem_mutBorrowViews.mp h
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
-      obtain ⟨P, α₀, α, τ, w, hr, ht⟩ := mutBorrowViews_read hm
-      exact ⟨.field i :: P, α₀, α, τ, w,
+      obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read hm
+      exact ⟨.field i :: P, α₀, α, τ₀, τ, w,
         .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr, ht⟩
   | lit tag l | mutLoan vis k α₀ α tf ts | cyclicMutLoan vis k Α_c α tf ts
   | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow => simp [mutBorrowViews] at h
@@ -213,11 +213,11 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst source; subst target
     simpa only [Value.mutBorrowViews] using ih
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ A β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
+    intro Α Λ v v' ℓ A β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case activatedResBorrow =>
@@ -254,7 +254,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     simp only [Value.mutBorrowViews]
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β tp tp' vc vc' hv hv' hα hp hs ih
+    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih
     subst v; subst v'
     simp only [Value.mutBorrowViews, hp.toShape, ih]
   case cyclicMutBorrow =>
@@ -376,58 +376,58 @@ theorem EnvSubtype.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ u)) :
-    ∃ π₀ β₀ β σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ w) ∧ BC.Compat D σ τ := by
+    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    ∃ π₀ β₀ β σ₀ σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D σ τ := by
   cases hr with
   | base hl hr =>
       obtain ⟨v, Λ, hv, hΛ, hsub⟩ := h.lookup hl
       have hm : (ℓ, τ.shape) ∈ v.mutBorrowViews := by
         rw [hsub.mutBorrowViews_eq]
         exact hr.mem_mutBorrowViews
-      obtain ⟨P, β₀, β, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
+      obtain ⟨P, β₀, β, σ₀, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hv (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
-      exact ⟨⟨π.pos, P⟩, β₀, β, σ, w, .base hv hread,
-        BC.Compat.ofShape (hw.read hread).2.2 (hw'.read hr).2.2 hshape⟩
+      exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv hread,
+        BC.Compat.ofShape (hw.read hread).2.2.1 (hw'.read hr).2.2.1 hshape⟩
 
 theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ u)) :
-    ∃ π' β₀ β σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ w) ∧ BC.Compat D τ σ := by
+    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    ∃ π' β₀ β σ₀ σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D τ σ := by
   cases hr with
   | base hl hr =>
       obtain ⟨v', Λ, hv', hΛ, hsub⟩ := h.lookup_source hl
       have hm : (ℓ, τ.shape) ∈ v'.mutBorrowViews := by
         rw [← hsub.mutBorrowViews_eq]
         exact hr.mem_mutBorrowViews
-      obtain ⟨P, β₀, β, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
+      obtain ⟨P, β₀, β, σ₀, σ, w, hread, hshape⟩ := Value.mutBorrowViews_read hm
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
-      exact ⟨⟨π.pos, P⟩, β₀, β, σ, w, .base hv' hread,
-        BC.Compat.ofShape (hw.read hr).2.2 (hw'.read hread).2.2 hshape.symm⟩
+      exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv' hread,
+        BC.Compat.ofShape (hw.read hr).2.2.1 (hw'.read hread).2.2.1 hshape.symm⟩
 
 theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hr : EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ∃ π_b β₀ β τ_p v_c,
-      EnvRead Ω' π_b (.mutBorrow ℓ β₀ β τ_p v_c) ∧ BC.Compat D τ_f τ_p := by
+    ∃ π_b β₀ β τ_p_0 τ_p v_c,
+      EnvRead Ω' π_b (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c) ∧ BC.Compat D τ_f τ_p := by
   obtain ⟨π₀, vis₀, γ₀, γ, ts, hl, hpos, hbranches⟩ := h.mutLoan_origin hr
-  obtain ⟨π_b, β₀, β, tp, v, hb, hc⟩ := hs.mlToMb hl
-  obtain ⟨π_b', β'₀, β', tp', v', hb', hcompat⟩ := h.mutBorrow_target_compat hs hb
-  exact ⟨π_b', β'₀, β', tp', v', hb', hc.trans hcompat⟩
+  obtain ⟨π_b, β₀, β, tp₀, tp, v, hb, hc⟩ := hs.mlToMb hl
+  obtain ⟨π_b', β'₀, β', tp₀', tp', v', hb', hcompat⟩ := h.mutBorrow_target_compat hs hb
+  exact ⟨π_b', β'₀, β', tp₀', tp', v', hb', hc.trans hcompat⟩
 
 theorem EnvSubtype.weak_mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p : BC.Value} {v_c : Value}
-    (hr : EnvRead Ω' π (.mutBorrow ℓ β₀ β τ_p v_c)) :
+    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    (hr : EnvRead Ω' π (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c)) :
     ∃ π_l vis α₀ α τ_f τs,
       EnvRead Ω' π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧ BC.Compat D τ_f τ_p := by
-  obtain ⟨π₀, γ₀, γ, tp, v, hb, hcompat⟩ := h.mutBorrow_origin_compat hs hr
+  obtain ⟨π₀, γ₀, γ, tp₀, tp, v, hb, hcompat⟩ := h.mutBorrow_origin_compat hs hr
   obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl hb
   obtain ⟨π_l', vis', α'₀, α', ts', hl', hpos, hbranches⟩ := h.mutLoan_target hl
   exact ⟨π_l', vis', α'₀, α', tf, ts', hl', hc.trans hcompat⟩

@@ -90,8 +90,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden A vs)
   | .box v => .box (v.cyclicSnapshot bases hidden A)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow ℓ α₀ α τ_p
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ α₀ α τ_p_0 τ_p
         (v.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
   | .deadMutBorrow α τ_p τ_c v =>
       .deadMutBorrow α τ_p τ_c (Value.cyclicSnapshotOpt bases hidden A v)
@@ -115,9 +115,9 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
       .resLoan res ℓ α₀ α p
         (c.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
         vis β₀ β f ts
-  | .resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+  | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       .resBorrow res_b ℓ α₀ α p
-        (if hidden then List.replicate ts.length (bases.bview ℓ) else ts) β₀ β f
+        (if hidden then List.replicate ts.length (bases.bview ℓ) else ts) β₀ β f₀ f
   | .activatedResLoan α p c β f v =>
       let w := v.cyclicSnapshot bases hidden A
       .activatedResLoan α p c β (if hidden && β.isNone then bases.erase A w.toBC f else f) w
@@ -131,8 +131,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
         β f w
   | .cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       .cyclicResLoan vis ℓ Α_c β₀ β f ts (c.cyclicSnapshot bases true Α_c)
-  | .cyclicResBorrow ℓ Α_c β₀ β f p ts =>
-      .cyclicResBorrow ℓ Α_c β₀ β f p
+  | .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
+      .cyclicResBorrow ℓ Α_c β₀ β f₀ f p
         (if hidden then List.replicate ts.length (bases.bview ℓ) else ts)
 termination_by v => sizeOf v
 
@@ -163,14 +163,14 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     BC.SnapErasure D Γ (Value.alphaAt Γ Α v P) (bases ℓ) (bases.lview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
   rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
-    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value},
-    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f) →
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value},
-    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f p ts) →
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P)) p
         (bases.bview ℓ) ∧
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)

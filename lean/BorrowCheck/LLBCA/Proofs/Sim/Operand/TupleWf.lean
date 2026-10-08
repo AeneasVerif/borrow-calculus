@@ -401,11 +401,11 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
-    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hrel⟩ :=
+    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hEb, hrel⟩ :=
       hwf.mlToMb hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
-    exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb', hrel⟩
-  · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
+    exact ⟨π_b', α_b₀, α_b, τ_p_0, τ_p, v_cur, hEb', hrel⟩
+  · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hrel⟩ :=

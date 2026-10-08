@@ -476,9 +476,9 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
       exact ⟨hsource.1, (hw.hide_image hr Γ ∅).toCompat hD hc'.toBC |>.trans hsource.2.1,
-        hc', hsource.2.2.2⟩
+        hsource.2.2.1, hc', hsource.2.2.2.2⟩
   | deadMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

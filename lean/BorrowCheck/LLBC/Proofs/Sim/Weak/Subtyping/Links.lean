@@ -15,14 +15,14 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
     {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
-    {β_l α_l β_b : Option Lifetime} {p_l p_b f_l f_b : BC.Value}
+    {β_l α_l β_b : Option Lifetime} {p_l p_b f_l f_b_0 f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {vc : Value}
     (hl : EnvRead Ω' π_l (.resLoan res ℓ α_l₀ α_l p_l vc vis β_l₀ β_l f_l ts_l))
-    (hb : EnvRead Ω' π_b (.resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b)) :
+    (hb : EnvRead Ω' π_b (.resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b_0 f_b)) :
     BC.Compat D f_l f_b := by
   obtain ⟨ρ_l, res₀, vis₀, a₀, p₀, c₀, b₀, ts₀, hl₀, hp, hpos, htrace⟩ :=
     h.resLoan_origin hl
-  obtain ⟨ρ_b, res_b₀, a₁, ts₁, b₁, f₁, hb₀, hf, hpos', htrace'⟩ :=
+  obtain ⟨ρ_b, res_b₀, a₁, ts₁, b₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ :=
     h.resBorrow_origin hb
   have hfb := (hb.weak_value hw).2.2.1
   exact (hs.rlRbCompat hl₀ hb₀).trans (hf.toCompat hs.declsWf hfb).symm
@@ -33,12 +33,12 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
-    {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {vc : Value}
+    {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {vc : Value}
     (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l vc))
-    (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b p ts_b)) :
+    (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)) :
     BC.Compat D f_l f_b := by
   obtain ⟨ρ_l, vis₀, b₀, ts₀, hl₀, hpos, htrace⟩ := h.cyclicResLoan_origin hl
-  obtain ⟨ρ_b, b₁, ts₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
+  obtain ⟨ρ_b, b₁, ts₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
   have hfb := (hb.weak_value hw).2.1
   exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.toCompat hs.declsWf hfb).symm
 
@@ -192,13 +192,13 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         (match v with | .mutBorrow .. => true | _ => false) ∧ π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨Α_c, α, tp, tc, u, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨Α_c, β₀, β, f, p, ts, rfl⟩
+    ⟨α₀, α, tp₀, tp, u, rfl⟩ | ⟨Α_c, α, tp, tc, u, rfl⟩ |
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
         obtain ⟨Q, β₀, β, tp', u', hr', htrace⟩ := hsub.mutBorrowOrigin hr
-        exact ⟨⟨π.pos, Q⟩, .mutBorrow ℓ β₀ β tp' u', .base hroot hr',
+        exact ⟨⟨π.pos, Q⟩, .mutBorrow ℓ β₀ β tp₀ tp' u', .base hroot hr',
           rfl, rfl, rfl, htrace⟩
   · obtain ⟨π₀, β, tp', tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
     exact ⟨π₀, .cyclicMutBorrow ℓ Α_c β tp' tc' u, hr', rfl, rfl, hpos, htrace⟩

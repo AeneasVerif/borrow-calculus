@@ -14,9 +14,9 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 private theorem Read.activationRb_not_prefix {source v : Value} {P Q : PathElems}
-    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (hb : Read source P (.resBorrow res_b ℓ α₀ α p ts β₀ β f))
-    (hr : Read source Q v) (hne : v ≠ .resBorrow res_b ℓ α₀ α p ts β₀ β f) : ¬ P <+: Q := by
+    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
+    (hb : Read source P (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f))
+    (hr : Read source Q v) (hne : v ≠ .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f) : ¬ P <+: Q := by
   rintro ⟨S, rfl⟩
   obtain ⟨root, hroot, hi⟩ := hr.split
   have he := hroot.det hb
@@ -90,16 +90,16 @@ section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-  (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
+  (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
   (hcut : Write current P
     (if res_b then
       .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
-    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) cut)
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) cut)
   (hto : cut.toBC = current.toBC)
   (hwrite : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -108,11 +108,11 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   (hwCut : cut.WellFormed D Δ Γ ∅ true)
   (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ ∅ true)
   (hlocalCut : Value.SharedTransform D Δ Γ
-    (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b)
+    (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
     (if res_b then
       .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
-    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b))
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b))
   (hlocalRoot : Value.SharedTransform D Δ Γ
     (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
     (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -154,13 +154,13 @@ private theorem cyclicActivation_sharedBorrow_origin
       (by intro he; cases he) (by intro he; cases he) (by intro he; cases he)
     rcases hcut.read_cases hi with ⟨hd, ho⟩ | ⟨T, hS, ho⟩ | ⟨T, hP, hn, old, ho, hw⟩
     · exact ⟨π_l ++ (.loan :: S), hloan.append (.resLoan rfl rfl ho)⟩
-    · have hinner : ∃ U, Read (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) U
+    · have hinner : ∃ U, Read (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) U
           (.shrBorrow k a₀ initial b t) := by
         cases res_b with
         | false => exact ⟨T, ho⟩
         | true =>
             rcases ho.single_child (Value.single_child_of_equations (e := .loan)
-                (inner := .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+                (inner := .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
                 (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
               ⟨hT, he⟩ | ⟨U, hT, hi⟩
             · cases he
@@ -189,24 +189,24 @@ theorem Env.activateCyclic_wellFormed
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hwBorrow := hwCurrent.read_at hborrow
   have hlocalCut : Value.SharedTransform D Δ Γ
-      (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b)
+      (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b)
       (if res_b then
         .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
-      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) := by
+          (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+      else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) := by
     apply Value.SharedTransform.activate_resBorrow hD hwBorrow
-    · obtain ⟨hα, hβ, hαβ, hres, hseqRB, hc, hwp, hwf, hwts⟩ := hwBorrow
+    · obtain ⟨hα, hβ, hαβ, hres, hseqRB, hc, hpin, hwp, hwf, hwts⟩ := hwBorrow
       have hseq : subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀)
           (Value.alphaAt Γ ∅ current P))
           p_b ts_b := hseqRB
       have hwNew := hwCut.read_at hcut.readback
       rw [Value.alphaAt_write_self hcut] at hwNew
       cases res_b with
-      | false => exact ⟨hβ, hwNew.2.1, hc.symm, hseq, hwf, hwp, hwts⟩
+      | false => exact ⟨hβ, hwNew.2.1, hc.symm, hpin, hseq, hwf, hwp, hwts⟩
       | true =>
           refine ⟨BC.Value.WellFormed.resBorrow_iff.mpr
             ⟨hc, BC.Value.WellFormed.latestFuture hwp hwts, hwf⟩,
-            ⟨hβ, ?_, hc.symm, hseq, hwf, hwp, hwts⟩, ?_⟩
+            ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
           · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc

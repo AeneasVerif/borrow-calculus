@@ -325,7 +325,7 @@ private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
     source.MutBorrowUnique := by
-  intro Q Q' ℓ α₀ α'₀ α α' τ_p τ'_p
+  intro Q Q' ℓ α₀ α'₀ α α' τ_p_0 τ'_p_0 τ_p τ'_p
       current current' hread hread'
   have hpath :=
     hwf.mbUnique

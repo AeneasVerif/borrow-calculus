@@ -252,13 +252,13 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv htoW with
-        ⟨k, α₀, current, rfl, htoCurrent⟩ |
+        ⟨k, α₀, τ₀, current, rfl, htoCurrent⟩ |
         ⟨inner, rfl⟩ | ⟨ℓ, A, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (by simpa using hncW)
-            ⟨_, hwfW.2.2.1⟩ halW.2.2.2
+            ⟨_, hwfW.2.2.2.1⟩ halW.2.2.2.2
             (hlocalW.child (e := .deref) trivial rfl) htoCurrent
         refine ⟨out, Pi_h ++ (PathElem.deref :: Pi_l), ?_,
           htoOut,
@@ -791,7 +791,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot) rfl)
       | _ => simp_all
-  | @derefMutBorrow _ _ _ k α₀ α' τ_p current
+  | @derefMutBorrow _ _ _ k α₀ α' τ_p_0 τ_p current
       current' _ _ hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -801,7 +801,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           subst_vars
           injection hPi' with _ hrest
           subst hrest
-          rename_i current k α₀ α' τ_p headEq
+          rename_i current k α₀ α' τ_p_0 τ_p headEq
           have hk : k ∈ Λ := by
             exact hvalid (by
               simp [Value.loanSet, Value.loans])
@@ -815,7 +815,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)
               (hsupport.tail rfl)
-              (by simpa only [Value.WellFormed] using hwfRoot.2.2.1) rfl
+              (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
             (BC.LftLe.refl rfl) (BC.Subtype.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
@@ -1042,13 +1042,13 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
 private theorem Write.source_mutBorrow_of_target
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {current : Value}
+    {τ_p_0 τ_p : BC.Value} {current : Value}
     (hwrite :
       Write source Pi new
-        (.mutBorrow k α₀ α τ_p current))
+        (.mutBorrow k α₀ α τ_p_0 τ_p current))
     (hPi : Pi ≠ []) :
     ∃ sourceCurrent,
-      source = .mutBorrow k α₀ α τ_p sourceCurrent := by
+      source = .mutBorrow k α₀ α τ_p_0 τ_p sourceCurrent := by
   cases hwrite with
   | base hPi' hout => exact (hPi hPi').elim
   | derefMutBorrow hsource hpath hout hinner =>
@@ -1180,10 +1180,10 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           injection hPi' with _ hrest
           subst hrest
-          exact ⟨hwfOut.1, hwfOut.2.1,
-            ih hreadInner hwfRoot.2.2.1 hwfOut.2.2.1
+          exact ⟨hwfOut.1, hwfOut.2.1, hwfOut.2.2.1,
+            ih hreadInner hwfRoot.2.2.2.1 hwfOut.2.2.2.1
               (by simpa using hnoBot) (by simpa using hnoVar) rfl,
-            hwfOut.2.2.2⟩
+            hwfOut.2.2.2.2⟩
       | _ => simp_all
   | deadMutBorrow hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
@@ -1305,7 +1305,7 @@ private theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     (hsource : root.MutBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.MutBorrowLinked D Δ Γ Ω) :
     out.MutBorrowLinked D Δ Γ Ω := by
-  intro Q k α₀ α' τ_p current hread
+  intro Q k α₀ α' τ_p_0 τ_p current hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
     ⟨suffix, hQ, hreadNew⟩ |

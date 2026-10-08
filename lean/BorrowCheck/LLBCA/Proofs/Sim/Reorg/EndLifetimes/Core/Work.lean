@@ -151,7 +151,7 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
                 Option.some.sizeOf_spec]
               omega
-      | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+      | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
           have hp := latestFuture_size_le_work p ts
           simp only [bcValueWork] at hp
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec, bcValueWork]
@@ -175,7 +175,7 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork,
                 BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
               omega
-      | mutBorrow ℓ α₀ α τ_p inner =>
+      | mutBorrow ℓ α₀ α τ_p₀ τ_p inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) rfl
@@ -278,7 +278,7 @@ private noncomputable def Value.transportWorkAt
       | .ifThenElse _ _ v _, .ifThenElse => v.transportWorkAt P
       | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
-      | .mutBorrow _ _ _ _ v, .deref => v.transportWorkAt P
+      | .mutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
       | .deadMutBorrow _ _ _ (some v), .bot =>
           v.transportWorkAt P
       | .deadShrBorrow _ _ (some v), .bot =>

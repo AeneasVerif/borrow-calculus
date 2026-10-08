@@ -77,10 +77,10 @@ private theorem Write.clear_mutLoan_origin {source cut : Value} {P Q : PathElems
   · exact (hw.mutLoan_not_ancestor hn).elim
 
 private theorem Write.clear_mutBorrow_origin {source cut : Value} {P Q : PathElems} {p c : BC.Value}
-    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise : BC.Value} {current : Value}
+    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise₀ promise : BC.Value} {current : Value}
     (hw : Write source P (.deadMutBorrow none p c none) cut)
-    (hr : Read cut Q (.mutBorrow k a₀ a promise current)) :
-    ∃ old, Read source Q (.mutBorrow k a₀ a promise old) := by
+    (hr : Read cut Q (.mutBorrow k a₀ a promise₀ promise current)) :
+    ∃ old, Read source Q (.mutBorrow k a₀ a promise₀ promise old) := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
   · exact ⟨current, hs⟩
   · have he := (hs.leaf_exact (by
@@ -92,10 +92,10 @@ private theorem Write.clear_mutBorrow_origin {source cut : Value} {P Q : PathEle
     exact ⟨oldCurrent, hs⟩
 
 private theorem Write.mutBorrow_target_outside {source target new : Value} {P Q : PathElems}
-    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise : BC.Value} {current : Value}
-    (hw : Write source P new target) (hr : Read source Q (.mutBorrow k a₀ a promise current))
+    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise₀ promise : BC.Value} {current : Value}
+    (hw : Write source P new target) (hr : Read source Q (.mutBorrow k a₀ a promise₀ promise current))
     (hn : ¬ P <+: Q) :
-    ∃ next, Read target Q (.mutBorrow k a₀ a promise next) := by
+    ∃ next, Read target Q (.mutBorrow k a₀ a promise₀ promise next) := by
   by_cases hpre : Q <+: P
   · obtain ⟨S, hS⟩ := hpre
     have hne : S ≠ [] := by
@@ -113,21 +113,21 @@ private theorem Write.mutBorrow_target_outside {source target new : Value} {P Q 
   · exact ⟨current, (hw.read_disjoint_value ⟨hn, hpre⟩).mpr hr⟩
 
 private theorem Write.clear_mutBorrow_target {source cut : Value} {P Q : PathElems}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
-    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise : BC.Value} {current : Value}
-    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise₀ promise : BC.Value} {current : Value}
+    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
-    (hr : Read source Q (.mutBorrow k a₀ a promise current)) :
-    ∃ next, Read cut Q (.mutBorrow k a₀ a promise next) := by
+    (hr : Read source Q (.mutBorrow k a₀ a promise₀ promise current)) :
+    ∃ next, Read cut Q (.mutBorrow k a₀ a promise₀ promise next) := by
   apply hw.mutBorrow_target_outside hr
   exact hb.leaf_not_prefix (by
     intro e
     cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hr (by intro he; cases he)
 
 private theorem Write.clear_mutLoan_target {source cut : Value} {P Q : PathElems}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     {vis : Bool} {k : LoanId} {a₀ a : Lifetime} {future : BC.Value} {suffix : List BC.Value}
-    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
+    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
     (hr : Read source Q (.mutLoan vis k a₀ a future suffix)) :
     Read cut Q (.mutLoan vis k a₀ a future suffix) := by
@@ -181,9 +181,9 @@ private theorem Write.clear_cml_origin {source cut : Value} {P Q : PathElems} {p
   · exact (hw.cyclicMutLoan_not_ancestor hn).elim
 
 private theorem Write.clear_cml_target {source cut : Value} {P Q : PathElems}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f p : BC.Value} {ts : List BC.Value}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     {vis : Bool} {k : LoanId} {a : Option Lifetime} {future : BC.Value} {suffix : List BC.Value}
-    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f p ts))
+    (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
     (hr : Read source Q (.cyclicMutLoan vis k Α_m a future suffix)) :
     Read cut Q (.cyclicMutLoan vis k Α_m a future suffix) := by
@@ -395,10 +395,10 @@ section Return
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-  {β_b β'_l : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut returned : Value} {P : PathElems}
   (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-  (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
+  (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
   (hcut : Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut)
   (hlinks : SequenceLinks D Δ Γ Ω.loanSet cut returned)
   (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l returned else returned) Ω')
@@ -427,17 +427,17 @@ theorem Env.returnReserved_mutLoan_origin
 include hloan hcut hlinks hwrite in
 theorem Env.returnReserved_mutBorrow_origin
     {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-    {promise : BC.Value} {value : Value}
-    (hr : EnvRead Ω' π (.mutBorrow k a₀ a promise value)) :
-    ∃ π₀ a₁ b promise₀ value₀,
-      EnvRead Ω π₀ (.mutBorrow k a₁ b promise₀ value₀) ∧
+    {promise₀ promise : BC.Value} {value : Value}
+    (hr : EnvRead Ω' π (.mutBorrow k a₀ a promise₀ promise value)) :
+    ∃ π₀ a₁ b promise' value₀,
+      EnvRead Ω π₀ (.mutBorrow k a₁ b promise₀ promise' value₀) ∧
       π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨π, a₀, a, promise, value, hs, rfl, rfl⟩
   · obtain ⟨R, hr, htrace⟩ := hs.returnPayload (by intro α w he; cases he)
-    obtain ⟨Q₀, a₁, b, promise₀, value₀, hroot, htrace₀⟩ := hlinks.mutBorrowOrigins.read hr
+    obtain ⟨Q₀, a₁, b, promise', value₀, hroot, htrace₀⟩ := hlinks.mutBorrowOrigins.read hr
     obtain ⟨oldCurrent, hs⟩ := hcut.clear_mutBorrow_origin hroot
-    refine ⟨π_l ++ (.loan :: Q₀), a₁, b, promise₀, oldCurrent,
+    refine ⟨π_l ++ (.loan :: Q₀), a₁, b, promise', oldCurrent,
       hloan.append (.cyclicResLoan rfl rfl hs), ?_, ?_⟩
     · rw [hπ]
       rfl
@@ -452,10 +452,10 @@ theorem Env.returnReserved_mutBorrow_origin
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mutBorrow_target
     {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-    {promise : BC.Value} {value : Value}
-    (hr : EnvRead Ω π (.mutBorrow k a₀ a promise value)) :
+    {promise₀ promise : BC.Value} {value : Value}
+    (hr : EnvRead Ω π (.mutBorrow k a₀ a promise₀ promise value)) :
     ∃ π' b promise' value',
-      EnvRead Ω' π' (.mutBorrow k a₀ b promise' value') ∧
+      EnvRead Ω' π' (.mutBorrow k a₀ b promise₀ promise' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
       BC.Subtype D Δ.toBC Γ ∅ promise' promise := by
   by_cases hp : Path.IsPrefix π_l π
@@ -497,27 +497,27 @@ theorem Env.returnReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π : Path} {visible : Bool} {k : LoanId} {a₀ a : Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.mutLoan visible k a₀ a future suffix) →
-      ∃ π_b b₀ b promise value,
-        EnvRead Ω' π_b (.mutBorrow k b₀ b promise value) ∧
+      ∃ π_b b₀ b promise₀ promise value,
+        EnvRead Ω' π_b (.mutBorrow k b₀ b promise₀ promise value) ∧
         relatedMutb D Δ Γ a₀ b₀ future promise := by
   intro π visible k a₀ a future suffix hr
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, hpos, hbranch⟩ :=
     Env.returnReserved_mutLoan_origin hloan hcut hlinks hwrite hr
-  obtain ⟨π_b, b₀, b, promise, value, hb, hfix, htype⟩ := hwf.mlToMb hs
+  obtain ⟨π_b, b₀, b, promise₀, promise, value, hb, hfix, htype⟩ := hwf.mlToMb hs
   obtain ⟨π_b', b', promise', value', hb', hpos', htrace, hbelow⟩ :=
     Env.returnReserved_mutBorrow_target hloan hborrow hcut hlinks hwrite hb
-  exact ⟨π_b', b₀, b', promise', value', hb', hfix, .transRule hbelow htype⟩
+  exact ⟨π_b', b₀, b', promise₀, promise', value', hb', hfix, .transRule hbelow htype⟩
 
 include hloan hborrow hcut hlinks hwrite in
 theorem Env.returnReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π : Path} {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {promise : BC.Value} {value : Value},
-      EnvRead Ω' π (.mutBorrow k a₀ a promise value) →
+      {promise₀ promise : BC.Value} {value : Value},
+      EnvRead Ω' π (.mutBorrow k a₀ a promise₀ promise value) →
       ∃ π_l visible b₀ b future suffix,
         EnvRead Ω' π_l (.mutLoan visible k b₀ b future suffix) ∧
         relatedMutb D Δ Γ b₀ a₀ future promise := by
-  intro π k a₀ a promise value hr
-  obtain ⟨π₀, a₁, b, promise₀, value₀, hs, hpos, htrace⟩ :=
+  intro π k a₀ a promise₀ promise value hr
+  obtain ⟨π₀, a₁, b, promise', value₀, hs, hpos, htrace⟩ :=
     Env.returnReserved_mutBorrow_origin hloan hcut hlinks hwrite hr
   obtain ⟨π₁, b₁, promise₁, value₁, ht, hpos₁, htrace₁, hbelow⟩ :=
     Env.returnReserved_mutBorrow_target hloan hborrow hcut hlinks hwrite hs
@@ -571,7 +571,7 @@ theorem Env.returnReserved_cml_target
 variable
   (hbackCut : BC.Subtype D Δ.toBC Γ ∅
     (Value.deadMutBorrow none f_b (latestFuture p ts_b) none).toBC
-    (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b).toBC)
+    (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC)
   (hbackRoot : BC.Subtype D Δ.toBC Γ ∅
     (if vis then Value.fakeMutLoan β'_l returned else returned).toBC
     (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC)

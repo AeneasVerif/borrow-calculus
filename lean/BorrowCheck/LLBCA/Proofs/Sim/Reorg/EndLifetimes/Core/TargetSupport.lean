@@ -19,7 +19,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .var _ v => v.endingLifetimes hard
   | .tuple vs => Values.endingLifetimes hard vs
   | .mutLoan _ _ α₀ α _ _ => [α₀, α]
-  | .mutBorrow _ α₀ α _ v =>
+  | .mutBorrow _ α₀ α _ _ v =>
       α₀ :: (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .deadMutBorrow α _ _ none => if hard then [] else α.toList
   | .deadMutBorrow α _ _ (some v) =>
@@ -38,12 +38,12 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       [α₀, β₀] ++ (if hard then [β₀] else β.toList ++ α.toList) ++ v.endingLifetimes hard
-  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ _ =>
       [α₀, α, β₀] ++ (if hard then [] else β.toList)
   | .activatedResLoan α _ _ β _ v | .activatedResBorrow α _ β _ v =>
       (if hard then [] else α.toList ++ β.toList) ++ v.endingLifetimes hard
   | .cyclicResLoan _ _ _ β₀ β _ _ v => [β₀, β] ++ v.endingLifetimes hard
-  | .cyclicResBorrow _ _ β₀ β _ _ _ => β₀ :: (if hard then [] else β.toList)
+  | .cyclicResBorrow _ _ β₀ β _ _ _ _ => β₀ :: (if hard then [] else β.toList)
   | .box v => v.endingLifetimes hard
   | .adt _ _ _ _ _ vs => Values.endingLifetimes hard vs
   | .bot none _ => []
@@ -69,7 +69,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .var _ v => v.NoHardPendingIn Γ
   | .tuple vs => Values.NoHardPendingIn Γ vs
   | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
-  | .mutBorrow _ α₀ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
+  | .mutBorrow _ α₀ _ _ _ v => BC.LftLive Γ α₀ ∧ v.NoHardPendingIn Γ
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.NoHardPendingIn Γ
   | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
@@ -83,12 +83,12 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β₀ ∧ v.NoHardPendingIn Γ
-  | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPendingIn Γ
   | .cyclicResLoan _ _ _ β₀ β _ _ v =>
       BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
-  | .cyclicResBorrow _ _ β₀ _ _ _ _ => BC.LftLive Γ β₀
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
   | .box v => v.NoHardPendingIn Γ
   | .adt _ _ _ _ _ vs => Values.NoHardPendingIn Γ vs
   | .bot none _ => True
@@ -153,7 +153,7 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
             omega) vs[i] rfl
       | mutLoan vis ℓ α₀ α τ_f τs =>
           simp [Value.hardCount, Value.endingLifetimes, List.countP_cons, Nat.add_comm]
-      | mutBorrow ℓ α₀ α τ_p w =>
+      | mutBorrow ℓ α₀ α τ_p₀ τ_p w =>
           have hw := ih (sizeOf w) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) w rfl
@@ -325,7 +325,7 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
             omega) vs[i] rfl
       | mutLoan vis ℓ α₀ α τ_f τs =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
-      | mutBorrow ℓ α₀ α τ_p w =>
+      | mutBorrow ℓ α₀ α τ_p₀ τ_p w =>
           have hw := ih (sizeOf w) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) w rfl
@@ -458,7 +458,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .mutLoan _ _ α₀ α _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
           (if ¬ BC.LftLive Γ α then 1 else 0)
-      | .mutBorrow _ α₀ _ _ w =>
+      | .mutBorrow _ α₀ _ _ _ w =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + w.hardCountIn Γ
       | .deadMutBorrow _ _ _ none => 0
       | .deadMutBorrow _ _ _ (some w) => w.hardCountIn Γ
@@ -475,14 +475,14 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .resLoan _ _ α₀ _ _ w _ β₀ _ _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
             (if ¬ BC.LftLive Γ β₀ then 1 else 0) + w.hardCountIn Γ
-      | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
+      | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ α then 1 else 0) +
             (if ¬ BC.LftLive Γ β₀ then 1 else 0)
       | .activatedResLoan _ _ _ _ _ w | .activatedResBorrow _ _ _ _ w => w.hardCountIn Γ
       | .cyclicResLoan _ _ _ β₀ β _ _ w =>
           (if ¬ BC.LftLive Γ β₀ then 1 else 0) + (if ¬ BC.LftLive Γ β then 1 else 0) +
             w.hardCountIn Γ
-      | .cyclicResBorrow _ _ β₀ _ _ _ _ => if ¬ BC.LftLive Γ β₀ then 1 else 0
+      | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => if ¬ BC.LftLive Γ β₀ then 1 else 0
       | .box w => w.hardCountIn Γ
       | .adt _ _ _ _ _ vs => Values.hardCountIn Γ vs
       | .bot none _ => 0
@@ -555,7 +555,7 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_mutBorrow :
-    (Value.mutBorrow ℓ α₀ α τ_p v).hardCountIn Γ =
+    (Value.mutBorrow ℓ α₀ α τ_p₀ τ_p v).hardCountIn Γ =
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) + v.hardCountIn Γ :=
   Value.hardCountIn_eq Γ _
 

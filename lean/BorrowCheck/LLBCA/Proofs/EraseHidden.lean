@@ -161,7 +161,7 @@ theorem Value.eraseHidden_expand :
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .tuple vs => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
-  | .mutBorrow _ _ _ _ v => by
+  | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .deadMutBorrow _ _ _ (some v) => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -227,8 +227,8 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
   | .var _ w, h => Value.AllValidLifetimes.eraseHidden (v := w) h
   | .tuple vs, h => Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h
   | .mutLoan _ _ _ _ _ _, h => h
-  | .mutBorrow _ _ _ _ c, h =>
-      ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2⟩
+  | .mutBorrow _ _ _ _ _ c, h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2.2⟩
   | .deadMutBorrow _ _ _ none, h => h
   | .deadMutBorrow _ _ _ (some w), h =>
       ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.2⟩
@@ -287,7 +287,7 @@ theorem Value.toBC_eraseHidden (v : Value) :
       exact Value.toBC_eraseHidden w
   | .adt _ _ false none _ _ | .adt _ _ false (some _) _ _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
-  | .mutBorrow _ _ _ _ c =>
+  | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
   | .fakeMutLoan _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
@@ -338,7 +338,7 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
       let ⟨τ, h1, h2, h3, h4⟩ := h
       ⟨τ, h1, h2, h3.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h4⟩
   | .tuple vs, h => Values.WeakWellFormed.eraseHidden (vs := vs) h
-  | .mutBorrow _ _ _ _ c, h =>
+  | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.1, h.2.2⟩
   | .deadMutBorrow _ _ _ (some w), h =>
       ⟨h.1, h.2.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h.2.2.1, h.2.2.2⟩
@@ -464,9 +464,9 @@ theorem Value.eq_cyclicMutBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
 
 /-- Only a cyclic reserved borrow erases to a cyclic reserved borrow. -/
 theorem Value.eq_cyclicResBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
-    {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value} {τs : List BC.Value}
-    (h : v.eraseHiddenLoanLifetimes = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs) :
-    v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs := by
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    (h : v.eraseHiddenLoanLifetimes = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs) :
+    v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs := by
   match v, h with
   | .cyclicResBorrow .., h => exact h
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h

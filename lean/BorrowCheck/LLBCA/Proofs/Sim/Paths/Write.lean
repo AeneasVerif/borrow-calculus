@@ -25,8 +25,8 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
 
 private theorem WriteRead.derefMutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {v out : Value} {Pi : PathElems}
-    (h : WriteRead (.mutBorrow ℓ α₀ α τ_p v) (.deref :: Pi) out) :
+    {τ_p_0 τ_p : BC.Value} {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
   | ifThenElse hv => cases hv
@@ -790,7 +790,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
@@ -798,10 +798,11 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | ifThenElse hv => cases hv
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
-            injection hvl with hℓ hα₀ hα hτ hcur
+            injection hvl with hℓ hα₀ hα hτ₀ hτ hcur
             subst hℓ
             subst hα₀
             subst hα
+            subst hτ₀
             subst hτ
             subst hcur
             injection hpL with _ hPi

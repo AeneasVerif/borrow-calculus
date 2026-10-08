@@ -104,15 +104,15 @@ section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-  (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
+  (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
   (hcut : Write current P
     (if res_b then
       .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
-    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) cut)
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) cut)
   (hto : cut.toBC = current.toBC)
   (hwrite : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -122,9 +122,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 private theorem activationCut_image :
     (if res_b then
       Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
-    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b).toBC =
-      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
+        (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
+    else .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b).toBC =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := by
   cases res_b with
   | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
   | true => simp only [↓reduceIte, Value.toBC]
@@ -146,7 +146,7 @@ include hborrow hcut in
 private theorem activationCut_origin {Q : PathElems} {v : Value}
     (hr : Read cut Q v) (hv : v.activationEndpoint ≠ none) :
     (Q = P ++ (if res_b then [PathElem.loan] else []) ∧
-      v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) ∨
+      v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) ∨
     ∃ before, Read current Q before ∧ before.activationEndpoint = v.activationEndpoint ∧ ¬ P <+: Q := by
   rcases hcut.read_cases hr with ⟨hd, hs⟩ | ⟨R, hQ, hs⟩ | ⟨R, hP, hn, old, hs, hw⟩
   · exact .inr ⟨v, hs, rfl, hd.1⟩
@@ -157,7 +157,7 @@ private theorem activationCut_origin {Q : PathElems} {v : Value}
         exact .inl ⟨hQ, he⟩
     | true =>
         rcases hs.single_child (Value.single_child_of_equations (e := .loan)
-            (inner := .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b)
+            (inner := .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b)
             (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
           ⟨hR, he⟩ | ⟨S, hR, hi⟩
         · subst v
@@ -165,7 +165,7 @@ private theorem activationCut_origin {Q : PathElems} {v : Value}
         · obtain ⟨rfl, he⟩ := hi.activationLeaf (by
             intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           exact .inl ⟨by simp only [hQ, hR, ↓reduceIte], he⟩
-  · have hi : Read old R (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) := by
+  · have hi : Read old R (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) := by
       rw [hP] at hborrow
       obtain ⟨root, hroot, hi⟩ := hborrow.split
       have he := hroot.det hs
@@ -180,7 +180,7 @@ private theorem activationCut_origin {Q : PathElems} {v : Value}
 
 include hborrow hcut in
 private theorem activationCut_target {Q : PathElems} {v : Value}
-    (hr : Read current Q v) (hv : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
+    (hr : Read current Q v) (hv : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) :
     ∃ after, Read cut Q after ∧ after.activationEndpoint = v.activationEndpoint := by
   apply hcut.activationEndpoint_outside hborrow activationCut_image hr
   rintro ⟨S, rfl⟩
@@ -201,9 +201,9 @@ include hcut hwrite in
 theorem Env.activateCyclic_ownBorrow :
     EnvRead Ω' (π_l ++ (activationCurrentPrefix res vis β_l ++
       (P ++ (if res_b then [PathElem.loan] else []))))
-      (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) := by
+      (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) := by
   have hb : Read cut (P ++ (if res_b then [PathElem.loan] else []))
-      (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) := by
+      (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) := by
     cases res_b with
     | false => exact hcut.readback.append (.base rfl rfl)
     | true => exact hcut.readback.append (.activatedResBorrow rfl rfl (.base rfl rfl))
@@ -216,7 +216,7 @@ private theorem activationEndpoint_cases {π : Path} {v : Value}
       else reservedFuturePath vis β_l []) ∧
       v = .cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut) ∨
     (π = π_l ++ (activationCurrentPrefix res vis β_l ++ (P ++ (if res_b then [PathElem.loan] else []))) ∧
-      v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) ∨
+      v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) ∨
     (∃ before, EnvRead Ω π before ∧ before.activationEndpoint = v.activationEndpoint ∧
       ¬ Path.IsPrefix π_l π) ∨
     ∃ Q before, π = π_l ++ (activationCurrentPrefix res vis β_l ++ Q) ∧ Read current Q before ∧
@@ -242,7 +242,7 @@ include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_endpoint_origin {π : Path} {v : Value}
     (hr : EnvRead Ω' π v) (hv : v.activationEndpoint ≠ none) :
     v = .cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) f_l ts_l cut ∨
-    v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b ∨
+    v = .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b ∨
     ∃ π₀ before, EnvRead Ω π₀ before ∧ before.activationEndpoint = v.activationEndpoint := by
   rcases activationEndpoint_cases hloan hborrow hcut hto hwrite hr hv with
     ⟨hπ, he⟩ | ⟨hπ, he⟩ | ⟨before, hs, he, hn⟩ | ⟨Q, before, hπ, hs, he, hn⟩
@@ -255,7 +255,7 @@ include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_endpoint_target {π : Path} {v : Value}
     (hr : EnvRead Ω π v)
     (hnl : v ≠ .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
-    (hnb : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
+    (hnb : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) :
     ∃ π' after, EnvRead Ω' π' after ∧ after.activationEndpoint = v.activationEndpoint := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
@@ -328,7 +328,8 @@ theorem Env.activateCyclic_ownerUnique (hwf : Env.WellFormed D Δ Γ Ω true) (s
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k a₀ a f ts}, EnvRead Ω' π (.mutLoan visible k a₀ a f ts) →
-      ∃ π_b b₀ b p c, EnvRead Ω' π_b (.mutBorrow k b₀ b p c) ∧ relatedMutb D Δ Γ a₀ b₀ f p := by
+      ∃ π_b b₀ b p₀ p c, EnvRead Ω' π_b (.mutBorrow k b₀ b p₀ p c) ∧
+        relatedMutb D Δ Γ a₀ b₀ f p := by
   intro π visible k a₀ a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -336,18 +337,18 @@ theorem Env.activateCyclic_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true) :
   · cases he
   · have he := Value.activationEndpoint_mutLoan he
     subst before
-    obtain ⟨π_b, b₀, b, p, c, hb, hrel⟩ := hwf.mlToMb hs
+    obtain ⟨π_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMb hs
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
       (by intro he; cases he) (by intro he; cases he)
     obtain ⟨c', rfl, htype⟩ := Value.activationEndpoint_mutBorrow he
-    exact ⟨π', b₀, b, p, c', ht, hrel⟩
+    exact ⟨π', b₀, b, p₀, p, c', ht, hrel⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
-    ∀ {π k b₀ b p c}, EnvRead Ω' π (.mutBorrow k b₀ b p c) →
+    ∀ {π k b₀ b p₀ p c}, EnvRead Ω' π (.mutBorrow k b₀ b p₀ p c) →
       ∃ π_l visible a₀ a f ts, EnvRead Ω' π_l (.mutLoan visible k a₀ a f ts) ∧
         relatedMutb D Δ Γ a₀ b₀ f p := by
-  intro π k b₀ b p c hr
+  intro π k b₀ b p₀ p c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
   · cases he
@@ -408,7 +409,7 @@ private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
     (hwf : Env.WellFormed D Δ Γ Ω true) (hr : EnvRead Ω' π v) (hi : v.mutBorrowId = some k)
-    (hne : v ≠ .cyclicResBorrow ℓ Α_c β₀ β_b f_b p_b ts_b) : k ≠ ℓ := by
+    (hne : v ≠ .cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p_b ts_b) : k ≠ ℓ := by
   rintro rfl
   have hown := Env.activateCyclic_ownBorrow hcut hwrite
   have he := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false hown hr rfl hi
@@ -428,14 +429,14 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     · cases he
     · cases he
     · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_resLoan he
-      obtain ⟨π_b, res_b₀, a_b, b_b, p', f', ts', hb, hp, hf⟩ := hwf.rlToRb hs
+      obtain ⟨π_b, res_b₀, a_b, b_b, p', f₀', f', ts', hb, hp, hf⟩ := hwf.rlToRb hs
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he)
         (by intro he; exact hne (Value.resBorrow.inj he).2.1)
       have he := Value.activationEndpoint_resBorrow he
       subst after
-      exact ⟨π', res_b₀, a_b, b_b, p', f', ts', ht, hp, hf⟩
-  · intro π res_b₀ k a₀ a b₀ b p f ts hr
+      exact ⟨π', res_b₀, a_b, b_b, p', f₀', f', ts', ht, hp, hf⟩
+  · intro π res_b₀ k a₀ a b₀ b p f₀ f ts hr
     have hne := activation_foreign_borrow hloan hborrow hcut hto hwrite hwf hr rfl (by intro he; cases he)
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
@@ -453,16 +454,17 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
     · cases he
-      exact ⟨_, β_b, f_b, p_b, ts_b, Env.activateCyclic_ownBorrow hcut hwrite, htype, hfuture⟩
+      exact ⟨_, β_b, f_b_0, f_b, p_b, ts_b, Env.activateCyclic_ownBorrow hcut hwrite, htype,
+        hfuture⟩
     · cases he
     · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he
-      obtain ⟨π_b, b_b, f', p, ts', hb, htype₀, hf⟩ := hwf.crlToCrb hs
+      obtain ⟨π_b, b_b, f₀', f', p, ts', hb, htype₀, hf⟩ := hwf.crlToCrb hs
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he) (by intro he; cases he)
       have he := Value.activationEndpoint_cyclicResBorrow he
       subst after
-      exact ⟨π', b_b, f', p, ts', ht, by simpa only [HasType, hc] using htype₀, hf⟩
-  · intro π k A b₀ b f p ts hr
+      exact ⟨π', b_b, f₀', f', p, ts', ht, by simpa only [HasType, hc] using htype₀, hf⟩
+  · intro π k A b₀ b f₀ f p ts hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩
     · cases he

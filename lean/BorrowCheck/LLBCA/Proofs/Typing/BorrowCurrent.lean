@@ -214,10 +214,11 @@ theorem Subtype.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (observer : Lifetime) (promise current : Value) : Value → Prop
   | .mutBorrow α p c =>
-      ¬ LftDead Γ α ∧ LftGe Γ α (some observer) ∧ Compat D p promise ∧ SharedSubtype D Δ Γ c current
+      ¬ LftDead Γ α ∧ LftGe Γ α (some observer) ∧ SharedSubtype D Δ Γ promise p ∧
+        SharedSubtype D Δ Γ c current
   | .resBorrow α p β f =>
       LftDead Γ α ∧ ¬ LftDead Γ β ∧ LftGe Γ β (some observer) ∧
-        Compat D f promise ∧ SharedSubtype D Δ Γ p current
+        SharedSubtype D Δ Γ promise f ∧ SharedSubtype D Δ Γ p current
   | .mutLoan α c => LftDead Γ α ∧ CurrentObservation D Δ Γ observer promise current c
   | .shrLoan _ c => CurrentObservation D Δ Γ observer promise current c
   | .resLoan _ _ _ β f => LftDead Γ β ∧ CurrentObservation D Δ Γ observer promise current f
@@ -243,14 +244,14 @@ private theorem CurrentObservation.backward
       exact fun ho => ho.elim
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
-  | mutBorrow hs ht hl hc hi ih =>
+  | mutBorrow hs ht hl hc hi ihc ih =>
       subst hs; subst ht
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
-        hc.trans ho.2.2.1, .transRule hi ho.2.2.2⟩
-  | resBorrow hs ht hα hβ hp hf ih =>
+        .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
+  | resBorrow hs ht hα hβ hp hf ihp ihf =>
       subst hs; subst ht
       exact fun ho => ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
-        .trans ho.2.2.1 hβ, hf.trans ho.2.2.2.1, .transRule hp ho.2.2.2.2⟩
+        .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
       exact fun ho => ⟨ho.1.leDead hl, ih ho.2⟩
@@ -328,10 +329,24 @@ theorem SharedSubtype.resBorrow_view
     {p f promise current : Value}
     (h : SharedSubtype D Δ Γ (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
     (hγ : LftLive Γ γ) :
-    LftDead Γ α ∧ LftGe Γ β (some γ) ∧ Compat D f promise ∧ SharedSubtype D Δ Γ p current := by
+    LftDead Γ α ∧ LftGe Γ β (some γ) ∧ SharedSubtype D Δ Γ promise f ∧
+      SharedSubtype D Δ Γ p current := by
   have ho := CurrentObservation.backward h
     ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
   exact ⟨ho.1, ho.2.2⟩
+
+/-- A live mutable-borrow view of a mutable borrow: the source lifetime is live
+    and outlives the observer, the view's promise is below the source promise,
+    and the source current is below the view's current. -/
+theorem SharedSubtype.mutBorrow_view
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {γ : Lifetime}
+    {p c promise current : Value}
+    (h : SharedSubtype D Δ Γ (.mutBorrow α p c) (.mutBorrow (some γ) promise current))
+    (hγ : LftLive Γ γ) :
+    ¬ LftDead Γ α ∧ LftGe Γ α (some γ) ∧ SharedSubtype D Δ Γ promise p ∧
+      SharedSubtype D Δ Γ c current :=
+  CurrentObservation.backward h
+    ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
 
 def Value.BorrowReady (Γ : LftCtx) : Value → Prop
   | .mutBorrow α _ _ => ¬ LftDead Γ α

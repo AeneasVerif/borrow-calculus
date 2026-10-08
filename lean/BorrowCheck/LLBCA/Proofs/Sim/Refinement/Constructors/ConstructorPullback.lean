@@ -176,14 +176,15 @@ theorem SharedSubtype.box_source
 
 theorem SharedSubtype.mutBorrow_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hw : source.WellFormed D Δ)
     (hl : LftLive Γ β)
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (hreservedLoan : ∀ α p current β f, source ≠ .resLoan α p current β f)
     (hreservedBorrow : ∀ α p β f, source ≠ .resBorrow α p β f)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise target)) :
     ∃ α p inner, source = .mutBorrow (some α) p inner ∧
-      LftGe Γ (some α) (some β) ∧ Compat D p promise ∧ SharedSubtype D Δ Γ inner target := by
+      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ promise p ∧
+      SharedSubtype D Δ Γ inner target := by
   classical
   have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
   obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [target]
@@ -196,11 +197,7 @@ theorem SharedSubtype.mutBorrow_source
       · simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq,
           Prod.mk.injEq] at ha
         rcases ha with ⟨rfl, rfl⟩
-        have hw' := (h.wellFormed_iff hD).mp hw
-        have hshape := h.toShape
-        simp only [Value.shape, Shape.mutBorrow.injEq] at hshape
-        have hc := Compat.ofShape (Value.WellFormed.mutBorrow_iff.mp hw).2.1
-          (Value.WellFormed.mutBorrow_iff.mp hw').2.1 hshape.1
+        have hc := h.mutBorrow_promise hdβ
         cases α with
         | none => exact (hd .empty).elim
         | some α => exact ⟨α, p, inner, rfl, hge, hc,
@@ -504,9 +501,9 @@ theorem SharedSubtype.constructor_pullback
       exact ⟨_, hc', .transRule hsnorm (.box rfl rfl hs), .box rfl rfl ht⟩
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
-      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmi hsi hri hrbi
-      obtain ⟨b, q, s, heS, hsnorm, hgeS, hpS, hsi⟩ := hold.mutBorrow_source_view hD hws hli.1
-      obtain ⟨b', q', s', heT, _, hgeT, hpT, hst⟩ := hnew.mutBorrow_source_view hD hws hlt.1
+      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hw hlb.1 hmi hsi hri hrbi
+      obtain ⟨b, q, s, heS, hsnorm, hgeS, hpS, hsi⟩ := hold.mutBorrow_source_view hws hli.1
+      obtain ⟨b', q', s', heT, _, hgeT, hpT, hst⟩ := hnew.mutBorrow_source_view hws hlt.1
       obtain ⟨heβ, rfl, rfl⟩ := Value.mutBorrow.inj (heS.symm.trans heT)
       cases Option.some.inj heβ
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -768,10 +765,10 @@ theorem SharedSubtypeVT.constructor_source
     | .box _ => ∃ child, v = .box child
     | .tuple _ => ∃ fields, v = .tuple fields
     | .mutBorrow (some _) _ _ =>
-        (∃ ℓ α₀ α promise child, v = .mutBorrow ℓ α₀ α promise child) ∨
+        (∃ ℓ α₀ α promise₀ promise child, v = .mutBorrow ℓ α₀ α promise₀ promise child) ∨
         (∃ ℓ A α promise current child, v = .cyclicMutBorrow ℓ A α promise current child) ∨
-        (∃ ℓ A β₀ β future promise suffix,
-          v = .cyclicResBorrow ℓ A β₀ β future promise suffix)
+        (∃ ℓ A β₀ β future₀ future promise suffix,
+          v = .cyclicResBorrow ℓ A β₀ β future₀ future promise suffix)
     | .shrBorrow (some _) _ =>
         ∃ ℓ α₀ initial α current, v = .shrBorrow ℓ α₀ initial α current
     | .cons T c _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
@@ -789,10 +786,10 @@ theorem SharedSubtypeVT.constructor_source
   | cons hv ht hlenτ hc hlen hs => cases ht; exact ⟨_, _, _, _, hv⟩
   | mutBorrow hv ht hge hc hs =>
       cases ht
-      rename_i ℓ α₀ α β promise promise' target child
+      rename_i ℓ α₀ α β promise₀ promise promise' target child
       cases β with
       | none => trivial
-      | some β => exact .inl ⟨ℓ, α₀, α, promise, child, hv⟩
+      | some β => exact .inl ⟨ℓ, α₀, α, promise₀, promise, child, hv⟩
   | cyclicMutBorrow hv ht hge hc hs =>
       cases ht
       rename_i ℓ A α β promise current promise' target child
@@ -801,10 +798,10 @@ theorem SharedSubtypeVT.constructor_source
       | some β => exact .inr (.inl ⟨ℓ, A, α, promise, current, child, hv⟩)
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases ht
-      rename_i future future' promise current' view suffix ℓ A β₀ β β'
+      rename_i future₀ future future' promise current' view suffix ℓ A β₀ β β'
       cases β' with
       | none => trivial
-      | some β' => exact .inr (.inr ⟨ℓ, A, β₀, β, future, promise, suffix, hv⟩)
+      | some β' => exact .inr (.inr ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, hv⟩)
   | resLoan hv ha hb hp hc hm hs =>
       subst v
       have hd := hs.constructor_resLoan_dead rfl htl hh
@@ -910,10 +907,12 @@ theorem SharedSubtypeVT.box_components
 
 theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
-    {α : Option Lifetime} {promise p τ : BC.Value} {child : Value}
+    {α : Option Lifetime} {promise₀ promise p τ : BC.Value} {child : Value}
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ child τ := by
+    (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise₀ promise child)
+      (.mutBorrow (some β) p τ)) :
+    BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
+      SharedSubtypeVT D Δ Γ child τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -950,14 +949,14 @@ private theorem SharedSubtypeVT.cmb_components
 
 private theorem SharedSubtypeVT.crb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β₀ β : Lifetime}
-    {α : Option Lifetime} {future promise p τ : BC.Value} {suffix : List BC.Value}
+    {α : Option Lifetime} {future₀ future promise p τ : BC.Value} {suffix : List BC.Value}
     {Α : BC.LftSet} {allow : Bool}
     (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future promise suffix).WellFormed D Δ Γ Α allow)
+    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix).WellFormed D Δ Γ Α allow)
     (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future promise suffix)
+    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix)
       (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some β₀) (some β) ∧ BC.Compat D future p ∧
+    BC.LftGe Γ (some β₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p future₀ ∧
       BC.SharedSubtype D Δ.toBC Γ promise τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
@@ -965,7 +964,7 @@ private theorem SharedSubtypeVT.crb_components
   | cyclicResBorrow hv ht hge hm hc hs =>
       cases hv; cases ht
       exact ⟨hge, hc, .transRule
-        ((hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1) hs⟩
+        ((hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1) hs⟩
   | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
@@ -1348,10 +1347,10 @@ theorem SharedSubtypeVT.constructor_pullback
       exact ⟨_, hc', .box rfl rfl hs, .box rfl rfl ht⟩
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
-      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hD hw hlb.1 hmi hsi hri hrbi
+      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hw hlb.1 hmi hsi hri hrbi
       rcases hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional with
-        ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
-        ⟨ℓ, A, β₀, β, future, promise, suffix, rfl⟩
+        ⟨ℓ, α₀, α, promise₀, promise, child, rfl⟩ | ⟨ℓ, A, α, promise, current, child, rfl⟩ |
+        ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, rfl⟩
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hlt.1
         obtain ⟨ζ, hc, hs, ht⟩ :=

@@ -52,8 +52,8 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ih hsource htarget hnew
   | derefMutBorrow hv hP hout hinner ih =>
       subst_vars
-      exact ⟨htarget.1, htarget.2.1,
-        ih hsource.2.2.1 htarget.2.2.1 hnew, htarget.2.2.2⟩
+      exact ⟨htarget.1, htarget.2.1, htarget.2.2.1,
+        ih hsource.2.2.2.1 htarget.2.2.2.1 hnew, htarget.2.2.2.2⟩
   | virtualMutLoan hv hP hout hinner ih =>
       subst_vars
       exact ⟨ih hsource.1 htarget.1 hnew, htarget.2⟩
@@ -86,10 +86,10 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem Write.mutBorrow_header {source new : Value} {P : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {current : Value}
-    (hwrite : Write source P new (.mutBorrow ℓ α₀ α τ_p current))
+    {τ_p_0 τ_p : BC.Value} {current : Value}
+    (hwrite : Write source P new (.mutBorrow ℓ α₀ α τ_p_0 τ_p current))
     (hP : P ≠ []) :
-    ∃ old, source = .mutBorrow ℓ α₀ α τ_p old := by
+    ∃ old, source = .mutBorrow ℓ α₀ α τ_p_0 τ_p old := by
   cases hwrite with
   | ifThenElse hv hp hout hi => cases hout
   | base hp hout => exact (hP hp).elim
@@ -143,7 +143,7 @@ theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hsource : source.MutBorrowLinked D Δ Γ Ω)
     (hnew : new.MutBorrowLinked D Δ Γ Ω) :
     target.MutBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ α₀ α τ_p current hread
+  intro Q ℓ α₀ α τ_p_0 τ_p current hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
     ⟨suffix, hQ, hreadNew⟩ |
@@ -474,10 +474,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple | fieldAdt | ifThenElse => grind
-  | @derefMutBorrow source inner old P Q ℓ α₀ α τ_p hv hP hr ih =>
+  | @derefMutBorrow source inner old P Q ℓ α₀ α τ_p_0 τ_p hv hP hr ih =>
       subst_vars
       cases hwrite with
-      | @derefMutBorrow v new out ℓ α₀ α τ_p inner inner' projs Pi hv' hp' hout hw =>
+      | @derefMutBorrow v new out ℓ α₀ α τ_p_0 τ_p inner inner' projs Pi hv' hp' hout hw =>
           injection hv'
           injection hp'
           subst_vars
@@ -486,7 +486,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro j hj
             exact hvalid (by simpa only [Value.loanSet_mutBorrow] using
               Finset.mem_insert_of_mem hj)
-          have hs := ih hw hwf.2.2.1 hv hsub hback
+          have hs := ih hw hwf.2.2.2.1 hv hsub hback
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
       | base | var | derefBox | deadMutBorrow | deadShrBorrow

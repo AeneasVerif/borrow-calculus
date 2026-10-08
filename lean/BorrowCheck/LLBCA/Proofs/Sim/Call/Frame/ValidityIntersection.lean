@@ -90,12 +90,13 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
-  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
         live_intersection hΓ.2.2.1 hΞ.2.2.1, opt_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
-        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2 t ht)⟩
+        bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
   | activatedResLoan α p c β f l =>
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         runtime_valid_intersection l hΓ.2.2.1 hΞ.2.2.1,
@@ -113,12 +114,13 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         runtime_valid_intersection c hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2 t ht)⟩
-  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         fun γ hγ => opt_live_intersection (hΓ.2.2.1 γ hγ) (hΞ.2.2.1 γ hγ),
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
-        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2 t ht)⟩
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2 t ht)⟩
   | lit q l => trivial
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
@@ -128,10 +130,11 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
       exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
         fun τ ht => bc_valid_intersection (hΓ.2.2.2 τ ht) (hΞ.2.2.2 τ ht)⟩
-  | mutBorrow ℓ α₀ α τp v =>
+  | mutBorrow ℓ α₀ α τp_0 τp v =>
       exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
-        runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
   | deadMutBorrow α τp τc v =>
       cases v with
       | none => exact ⟨opt_live_intersection hΓ.1 hΞ.1,

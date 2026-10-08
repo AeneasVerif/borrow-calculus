@@ -106,11 +106,11 @@ private theorem ShrValueEnd.mutBorrow
     {Γ : BC.LftCtx}
     {source target : Value} (h : ShrValueEnd Γ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p : BC.Value) :
+    (τ_p_0 τ_p : BC.Value) :
     ShrValueEnd Γ
-      (.mutBorrow ℓ α₀ α τ_p source)
-      (.mutBorrow ℓ α₀ α τ_p target) :=
-  h.wrap (fun v => .mutBorrow ℓ α₀ α τ_p v)
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p source)
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) :=
+  h.wrap (fun v => .mutBorrow ℓ α₀ α τ_p_0 τ_p v)
     (fun hread => .derefMutBorrow rfl rfl hread)
     (fun hwrite => .derefMutBorrow rfl rfl rfl hwrite)
 
@@ -383,10 +383,10 @@ private theorem Value.endHardShrBorrows_steps
           List.nil_append] using
           ShrValueEnd.tuple_map_aux
             (Value.endHardShrBorrows Ξ) [] vs hcomponents
-    | mutBorrow ℓ α₀ α τ_p current =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
-          omega) current rfl).mutBorrow ℓ α₀ α τ_p
+          omega) current rfl).mutBorrow ℓ α₀ α τ_p_0 τ_p
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none => exact .refl

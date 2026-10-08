@@ -689,11 +689,11 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨w₂, hr₂, hc₂, hm₂⟩ := ih₁ hm₁ hr₁ (h₀.weak_compat hD hweak).1
     exact ⟨w₂, hr₂, hc₁.trans hc₂ Finset.subset_union_left, hm₂⟩
   case resBorrow =>
-    intro Α Λ v v' res_b res_b' ℓ α₀ α α' β₀ β β' p f f' ts ts'
+    intro Α Λ v v' res_b res_b' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts'
       hv hv' hα hβ hprefix hseq hf hres hm w hr hweak
     subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
-        (.resBorrow res_b' ℓ α₀ α' p ts' β₀ β' f') :=
+    have hs' : Subtype D Δ Γ Α Λ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
+        (.resBorrow res_b' ℓ α₀ α' p ts' β₀ β' f₀ f') :=
       .resBorrow rfl rfl hα hβ hprefix hseq hf hres
     obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp hr
     apply subtype_result hs' hD hweak hm (.resBorrow rfl hAnn rfl)
@@ -701,11 +701,11 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro e u he
     simp [Value.childAt] at he
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts'
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts'
       hv hv' hβ hprefix hf hseq hm w hr hweak
     subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.cyclicResBorrow ℓ Α_c β₀ β f p ts)
-        (.cyclicResBorrow ℓ Α_c β₀ β' f' p ts') :=
+    have hs' : Subtype D Δ Γ Α Λ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
+        (.cyclicResBorrow ℓ Α_c β₀ β' f₀ f' p ts') :=
       .cyclicResBorrow rfl rfl hβ hprefix hf hseq
     obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp hr
     apply subtype_result hs' hD hweak hm (.cyclicResBorrow rfl hAnn rfl)
@@ -1025,9 +1025,10 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [hlast] at hr' hm'
     exact ⟨w', hr', hc, hm'⟩
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β τ_p τ'_p vi vi' hv hv' hα hp hsub ih hm w hr hweak
+    intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p vi vi' hv hv' hα hp hsub ih hm w hr hweak
     subst v; subst v'
-    have hparent : Subtype D Δ Γ Α Λ (.mutBorrow ℓ α₀ α τ_p vi) (.mutBorrow ℓ α₀ β τ'_p vi') :=
+    have hparent : Subtype D Δ Γ Α Λ (.mutBorrow ℓ α₀ α τ_p_0 τ_p vi)
+        (.mutBorrow ℓ α₀ β τ_p_0 τ'_p vi') :=
       .mutBorrow rfl rfl hα hp hsub
     have hi := hm.read (.derefMutBorrow rfl rfl (.base rfl rfl))
     rw [ToLLBC.cases_iff] at hr
@@ -1038,7 +1039,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hpwf := (hp.wellFormed_compat hD).1.mpr hbc.2.1
     have hpc := hp.toCompat hD hpwf
     have hcurrent := (hsub.weak_compat hD hweak.2.1).2
-    have hrel : ToLLBC D Δ (.mutBorrow ℓ α₀ β τ'_p vi') (.mutBorrow ℓ wi') := .mutBorrow rfl hr' rfl
+    have hrel : ToLLBC D Δ (.mutBorrow ℓ α₀ β τ_p_0 τ'_p vi') (.mutBorrow ℓ wi') := .mutBorrow rfl hr' rfl
     refine ⟨.mutBorrow ℓ wi', hrel, hc.mutBorrow, ?_⟩
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
       hparent hm (.mutBorrow rfl hri rfl) hrel hc.mutBorrow.layout

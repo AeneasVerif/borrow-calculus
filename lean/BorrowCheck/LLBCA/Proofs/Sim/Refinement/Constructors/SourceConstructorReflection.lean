@@ -121,7 +121,7 @@ private theorem source_constructor_reflection_exact
       simp only [Value.alphaAt] at hbound
       simp only [Value.cyclicSnapshot, Value.toBC]
       exact .box rfl rfl hbound
-  | mutBorrow ℓ a₀ α p child =>
+  | mutBorrow ℓ a₀ α p₀ p child =>
       cases α with
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | some a =>
@@ -131,9 +131,9 @@ private theorem source_constructor_reflection_exact
           obtain ⟨current, he, hcurrent⟩ := hmax.borrowCurrent hv.2.1
           simp only [BC.Value.borrowCurrent] at he
           cases Option.some.inj he
-          have hchild := (hcvc.shared hw.2.2.1).trans
-            hwf.declsWf hw.2.2.1 hcurrent
-          have hread : Read (.mutBorrow ℓ a₀ (some a) p child) [PathElem.deref] child :=
+          have hchild := (hcvc.shared hw.2.2.2.1).trans
+            hwf.declsWf hw.2.2.2.1 hcurrent
+          have hread : Read (.mutBorrow ℓ a₀ (some a) p₀ p child) [PathElem.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
           have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
             htable hchild hc
@@ -219,7 +219,7 @@ private theorem source_constructor_reflection_exact
               simp only [Value.alphaAt] at hbound
               simp only [Value.cyclicSnapshot, Value.toBC]
               exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hbound (.refl rfl)
-  | resBorrow res_b ℓ a₀ a p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       cases res_b with
       | false => exact ((hw.2.2.2.1 rfl).not_live hv.2.1).elim
       | true =>
@@ -236,7 +236,7 @@ private theorem source_constructor_reflection_exact
                 (latestFuture_replicate_shared _
                   ((hb.rb (.base rfl rfl)).1.shared bases.ctx) hcurrent)
                 (.refl rfl)
-  | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       cases β with
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | some β =>

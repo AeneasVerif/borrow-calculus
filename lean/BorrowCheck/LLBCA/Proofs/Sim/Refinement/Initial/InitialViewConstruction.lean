@@ -71,8 +71,8 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1,
-        ih hr hsrc.2.2.1 rfl, hsrc.2.2.2⟩
+      exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1, hsrc.2.2.1,
+        ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | deadMutBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -198,7 +198,7 @@ theorem EnvWrite.initialRefine
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
     ⟨hal.1, hlive Γ' hal.2.1, hal.2.2⟩
   have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ Γ Ω := by
-    intro Q k β₀ β τ_p c hr
+    intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
   cases hwrite with

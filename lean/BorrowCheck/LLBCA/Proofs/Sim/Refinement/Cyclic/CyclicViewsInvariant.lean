@@ -34,7 +34,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
         exact ⟨Pb, β, τ_p, τ_c, c, hread, ht⟩
   · intro Pi vis ℓ Α_c b₀ β f ts c hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c) := .base hlook hr
-    obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
+    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
     obtain ⟨π_l, vis', β_l, f_l, ts_l, c', hl', hprefix⟩ := hclosed.2 hb
     have heq : π_l = ⟨i, Pi⟩ := hwf.loanUnique hl hl' rfl rfl
     rw [heq] at hprefix
@@ -45,7 +45,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     | base hblook hread =>
         have heq := Option.some.inj (hlook.symm.trans hblook)
         subst_vars
-        exact ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩
+        exact ⟨Pb, β_b, f_b_0, f_b, p, ts_b, hread, ht, hf⟩
 
 private theorem pairs_envRead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -68,13 +68,14 @@ private theorem pairs_reserved_envRead
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
-    ∃ π_b β_b f_b p ts_b, EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b p ts_b) ∧
+    ∃ π_b β_b f_b_0 f_b p ts_b,
+      EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b_0 f_b p ts_b) ∧
       HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
-      obtain ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
-      exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b, p, ts_b, .base hlook hread, ht, hf⟩
+      obtain ⟨Pb, β_b, f_b_0, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
+      exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b_0, f_b, p, ts_b, .base hlook hread, ht, hf⟩
 
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
@@ -124,11 +125,11 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨τs₀, he, -⟩ := hrel.invert_back
     rw [he] at hl₀
-    obtain ⟨π_b, β₀, β, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
+    obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β₀, β, τ_p, d, hb', hpair⟩
-  · intro π ℓ α₀ α τ_p c hb
+    exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, hb', hpair⟩
+  · intro π ℓ α₀ α τ_p_0 τ_p c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hpair⟩ := hwf.mbToMl hb₀
@@ -151,24 +152,24 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, ts₀, rfl, -, hc⟩ := hrel.invert_back
-    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨ts_b', rfl, hviews⟩ := hborrow.invert
-    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b', hb', hp, hf⟩
-  · intro π res_b ℓ a₀ α b₀ β p f ts hb
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b', hb', hp, hf⟩
+  · intro π res_b ℓ a₀ α b₀ β p f₀ f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨ts₀, rfl, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts', c', hl', hp, hf⟩
-  · intro π ℓ Α_c b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', ts', rfl, -, hc⟩ := hloan.invert
-    obtain ⟨π_b, β_b, f_b, p_b, ts_b, hb', ht', hf'⟩ := pairs_reserved_envRead hpairs hl'
+    obtain ⟨π_b, β_b, f_b_0, f_b, p_b, ts_b, hb', ht', hf'⟩ := pairs_reserved_envRead hpairs hl'
     have heq : π_b = π := hΩ.borrowUnique hwf hb hb' rfl rfl
     subst π_b
     have he := hb.det hb'

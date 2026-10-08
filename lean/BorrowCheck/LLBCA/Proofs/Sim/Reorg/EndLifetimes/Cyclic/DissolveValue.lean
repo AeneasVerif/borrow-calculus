@@ -37,19 +37,19 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .lit q l => .lit q l
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       .resLoan res ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) vis b₀ β f ts
-  | .resBorrow res_b ℓ a₀ α p ts b₀ β f => .resBorrow res_b ℓ a₀ α p ts b₀ β f
+  | .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f => .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f
   | .activatedResLoan α p c β f v =>
       .activatedResLoan α p c β f (Value.dissolveAt ℓ₀ v_f v)
   | .activatedResBorrow α p β f v =>
       .activatedResBorrow α p β f (Value.dissolveAt ℓ₀ v_f v)
   | .cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       .cyclicResLoan vis ℓ Α_c b₀ β f ts (Value.dissolveAt ℓ₀ v_f c)
-  | .cyclicResBorrow ℓ Α_c b₀ β f p ts => .cyclicResBorrow ℓ Α_c b₀ β f p ts
+  | .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts => .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts
   | .var s v => .var s (Value.dissolveAt ℓ₀ v_f v)
   | .tuple vs => .tuple (Values.dissolveAt ℓ₀ v_f vs)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow ℓ α₀ α τ_p (Value.dissolveAt ℓ₀ v_f v)
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ α₀ α τ_p_0 τ_p (Value.dissolveAt ℓ₀ v_f v)
   | .deadMutBorrow α τ_p τ_c none => .deadMutBorrow α τ_p τ_c none
   | .deadMutBorrow α τ_p τ_c (some v) =>
       .deadMutBorrow α τ_p τ_c (some (Value.dissolveAt ℓ₀ v_f v))
@@ -187,7 +187,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
                     hborrow (.fieldTuple rfl
                       (List.getElem?_eq_getElem hi) rfl hread)⟩)
         | mutLoan => rfl
-        | mutBorrow ℓ α₀ α τ_p inner =>
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
             simp only [Value.dissolveAt, Value.mutBorrow.injEq,
               true_and]
             exact ih (by simp at hsize ⊢; omega)
@@ -539,12 +539,12 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                       (List.getElem?_eq_getElem hi) rfl hread)⟩)
               hfrozen
         | mutLoan => exact hfrozen
-        | mutBorrow ℓ α₀ α τ_p inner =>
-            exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1,
-              ih (by simp at hsize ⊢; omega) hwf.2.2.1
+        | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
+            exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1, hfrozen.2.2.2.1,
+              ih (by simp at hsize ⊢; omega) hwf.2.2.2.1
                 (fun hread =>
                   hunique (.derefMutBorrow rfl rfl hread))
-                hfrozen.2.2.2⟩
+                hfrozen.2.2.2.2⟩
         | deadMutBorrow α τ_p τ_c inner =>
             cases inner with
             | none => exact hfrozen
@@ -749,8 +749,8 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
         simpa only [List.getElem_map] using
           ih (sizeOf vs[i]) (by omega) rfl (Values.WellFormed.get hwf i hiSource)
             (fun hr => hunique (.fieldTuple rfl (List.getElem?_eq_getElem hiSource) rfl hr)) Α)
-  | mutBorrow ℓ α₀ α τ_p inner =>
-      have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2.2.1
+  | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
+      have hi := ih (sizeOf inner) (by simp at hsize ⊢; omega) rfl hwf.2.2.2.1
         (fun hr => hunique (.derefMutBorrow rfl rfl hr))
       simp only [Value.dissolveAt, Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hi _)
@@ -942,7 +942,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
             (List.getElem?_eq_getElem hiSource) rfl hread⟩))
         rfl (hcomponents i hiSource)
       simpa only [List.getElem_map] using hstep
-  | @mutBorrow _ _ _ inner ℓ β₀ β τ_p hv hsub hinner =>
+  | @mutBorrow _ _ _ inner ℓ β₀ β τ_p_0 τ_p hv hsub hinner =>
       subst hv
       simp only [Value.dissolveAt]
       have hunique_inner : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l
@@ -952,12 +952,12 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (by
           simp only [Value.mutBorrow.sizeOf_spec] at hsize
           omega)
-        hwf.2.2.1
+        hwf.2.2.2.1
         (hunique_inner) rfl
       refine .mutBorrow rfl ?_ ?_
       · have hres0 : BC.Subtype D Δ.toBC Γ ∅
             (Value.dissolveAt ℓ₀ v_f inner).toBC inner.toBC :=
-          Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.1
+          Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
             hunique_inner.toUnique ∅
         refine BC.Subtype.trans
           (hres0.mono (BC.Ctx.Le.kill_self Γ β)) ?_
@@ -966,7 +966,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega)
-          hwf.2.2.1 hunique_inner (Value.DissolveSide.inside rfl)
+          hwf.2.2.2.1 hunique_inner (Value.DissolveSide.inside rfl)
           rfl hinner
   | @deadMutBorrow _ _ _ β τ_p τ_c inner hv hbc =>
       subst hv
@@ -1278,14 +1278,14 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             simpa only [List.getElem_map] using
               (hresults i hiSource).2)
       | mutLoan vis ℓ α₀ α τ'_f τ's => exact ⟨hwf, .refl rfl⟩
-      | mutBorrow ℓ α₀ α τ_p inner =>
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           have hinner := ihw (sizeOf inner) (by simp at hsize ⊢; omega)
-            hwf.2.2.1
+            hwf.2.2.2.1
             (fun hread => hunique (.derefMutBorrow rfl rfl hread)) rfl
           refine ⟨⟨hwf.1,
-              CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1 hinner.2
+              CompatType.ofSubtypeBack hD hwf.2.2.2.1 hinner.1 hinner.2
                 hwf.2.1,
-              hinner.1, hwf.2.2.2⟩, ?_⟩
+              hwf.2.2.1, hinner.1, hwf.2.2.2.2⟩, ?_⟩
           exact Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
             hunique.toUnique Α
       | deadMutBorrow α τ_p τ_c inner =>
@@ -1682,7 +1682,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
       exact .mutBorrow rfl hτ hle hp
-        (ih hΓΓ' ⟨_, hwf.2.2.1,
+        (ih hΓΓ' ⟨_, hwf.2.2.2.1,
             fun hread => hunique (.derefMutBorrow rfl rfl hread)⟩)
   | cyclicMutBorrow hv hτ hle hp hc =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩

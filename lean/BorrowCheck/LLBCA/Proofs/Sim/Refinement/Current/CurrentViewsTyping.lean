@@ -85,7 +85,7 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hv hσ hge hp hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
-      exact .mutBorrow rfl hσ hge hp (ih hr hsrc.2.2.1 hw.2.2.1)
+      exact .mutBorrow rfl hσ hge hp (ih hr hsrc.2.2.2.1 hw.2.2.2.1)
   | cyclicMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       rw [hrel.invert]

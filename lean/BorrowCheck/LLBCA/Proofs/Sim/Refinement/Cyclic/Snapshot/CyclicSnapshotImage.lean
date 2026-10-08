@@ -70,7 +70,7 @@ theorem Value.cyclicSnapshot_toBC
   | box c =>
       have hc := hh.subread (Read.derefBox rfl rfl (.base rfl rfl)) (by simp)
       simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
-  | mutBorrow ℓ α₀ α τ c =>
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
       have hc := hh.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)
       simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases _ hc]
   | fakeMutLoan α c =>

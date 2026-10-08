@@ -47,12 +47,13 @@ theorem CurrentViewSpine.write_wellFormed
   | derefBox hv hPi hout hw ih =>
       subst_vars
       exact ih hspine hsrc rfl
-  | @derefMutBorrow source new target k β₀ β σ inner inner' Pi Q hv hPi hout hw ih =>
+  | @derefMutBorrow source new target k β₀ β σ₀ σ inner inner' Pi Q hv hPi hout hw ih =>
       subst_vars
       change CurrentViewSpine Γ inner Q _ at hspine
-      have hchild := ih hspine hsrc.2.2.1 rfl
+      have hchild := ih hspine hsrc.2.2.2.1 rfl
       have hrel := CurrentViews.of_write hspine hc hw
-      exact ⟨hsrc.1, hrel.compatType hD hsrc.2.2.1 hchild hsrc.2.1, hchild, hsrc.2.2.2⟩
+      exact ⟨hsrc.1, hrel.compatType hD hsrc.2.2.2.1 hchild hsrc.2.1, hsrc.2.2.1, hchild,
+        hsrc.2.2.2.2⟩
   | shrLoan hv hPi hout hw ih =>
       subst_vars
       exact ⟨hsrc.1, ih hspine hsrc.2 rfl⟩
@@ -145,7 +146,7 @@ theorem EnvWrite.currentRefine
   have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
     ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
   have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ Γ Ω := by
-    intro Q k β₀ β τ_p c hr
+    intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
   have hsbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').SharedBorrowLinked D Δ Γ Ω := by

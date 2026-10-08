@@ -151,7 +151,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         | _ => simp_all [Value.toBC]
     | mutLoan =>
         exact hend
-    | mutBorrow ℓ α₀ α τ_p current =>
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
         have hend' :
             BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (.mutBorrow α τ_p current.toBC) target := by
@@ -161,7 +161,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         have hendCurrent' :=
           ih (sizeOf current) (by
             simp at hsize ⊢
-            omega) hvalid.2.2.2 hwf.2.2.1 hendCurrent rfl
+            omega) hvalid.2.2.2.2 hwf.2.2.2.1 hendCurrent rfl
         by_cases hα : BC.LftDead (Γ.killSet Alpha) α
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using

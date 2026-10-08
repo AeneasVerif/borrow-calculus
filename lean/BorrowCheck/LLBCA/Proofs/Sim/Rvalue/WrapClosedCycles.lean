@@ -169,7 +169,7 @@ theorem Value.ClosedCycles.wrap {root out cur : Value} {P : PathElems}
     · exact ⟨v_c, hrb, NestedPath.snoc_prefix hRb hR hpre⟩
     · obtain ⟨v_c', rfl⟩ := Write.cyclicMutBorrow_source hS hwS
       exact ⟨v_c', hrb, NestedPath.snoc_prefix hRb hR hpre⟩
-  · intro R ℓ' Α_c β₀ β τ_f τ_p τs hr
+  · intro R ℓ' Α_c β₀ β τ_f₀ τ_f τ_p τs hr
     obtain ⟨Q, hQ, hrQ⟩ := Write.wrap_origin hcur hwrite (by simp) hr
     obtain ⟨Q_l, vis_l, β_l, τ_l, τ_l_s, v_c, hl, hpre⟩ := hc.2 hrQ
     obtain ⟨R_l, w', hRl, hrl, hw'⟩ := Write.wrap_forward hcur hwrite hchild hl

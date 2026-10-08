@@ -14,17 +14,17 @@ noncomputable def Value.endHardShrBorrows
   | .lit q lv => .lit q lv
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
-  | .resBorrow res_b ℓ α₀ α p ts β₀ β f => .resBorrow res_b ℓ α₀ α p ts β₀ β f
+  | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f => .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f (v.endHardShrBorrows Γ)
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f (v.endHardShrBorrows Γ)
   | .cyclicResLoan vis ℓ Α_c β₀ β f ts v => .cyclicResLoan vis ℓ Α_c β₀ β f ts (v.endHardShrBorrows Γ)
-  | .cyclicResBorrow ℓ Α_c β₀ β f p ts => .cyclicResBorrow ℓ Α_c β₀ β f p ts
+  | .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts => .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts
   | .var name v => .var name (v.endHardShrBorrows Γ)
   | .tuple vs => .tuple (Values.endHardShrBorrows Γ vs)
   | .mutLoan vis ℓ α₀ α τ_f τs =>
       .mutLoan vis ℓ α₀ α τ_f τs
-  | .mutBorrow ℓ α₀ α τ_p current =>
-      .mutBorrow ℓ α₀ α τ_p
+  | .mutBorrow ℓ α₀ α τ_p₀ τ_p current =>
+      .mutBorrow ℓ α₀ α τ_p₀ τ_p
         (current.endHardShrBorrows Γ)
   | .deadMutBorrow α τ_p τ_c none =>
       .deadMutBorrow α τ_p τ_c none
@@ -127,7 +127,7 @@ def Value.NoHardShrBorrow
   | .var _ v => v.NoHardShrBorrow Γ
   | .tuple vs => Values.NoHardShrBorrow Γ vs
   | .mutLoan .. => True
-  | .mutBorrow _ _ _ _ current =>
+  | .mutBorrow _ _ _ _ _ current =>
       current.NoHardShrBorrow Γ
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some inner) =>
@@ -232,7 +232,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
               exact ⟨hall head (by simp),
                 ihList (fun w hw => hall w (by simp [hw]))⟩
         exact build vs hcomponents
-    | mutBorrow ℓ α₀ α τ_p current
+    | mutBorrow ℓ α₀ α τ_p₀ τ_p current
     | cyclicMutBorrow ℓ Α_c α τ_p τ_c current =>
         exact ih (sizeOf current) (by
           simp at hsize ⊢
@@ -349,7 +349,7 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.var rfl rfl hr))
   | box inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.derefBox rfl rfl hr))
-  | mutBorrow ℓ α₀ α τ inner =>
+  | mutBorrow ℓ α₀ α τ₀ τ inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.derefMutBorrow rfl rfl hr))
   | cyclicMutBorrow ℓ Α_c β p c inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.cyclicMutBorrow rfl rfl hr))

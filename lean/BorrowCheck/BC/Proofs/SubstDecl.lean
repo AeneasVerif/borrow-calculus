@@ -1248,9 +1248,9 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       exact and_congr (Compat.arityOk_iff hD hp) (and_congr ihc ihf)
   case resBorrow =>
-      intros; rename_i he₀ he₁ _ _ _ hf ihp
+      intros; rename_i he₀ he₁ _ _ _ _ ihp ihf
       subst he₀; subst he₁
-      exact and_congr ihp (Compat.arityOk_iff hD hf)
+      exact and_congr ihp ihf.symm
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf
       subst he₀; subst he₁
@@ -1277,10 +1277,10 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       intro _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ hp _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ihp ih
       subst he0; subst he1
       simp only [Value.ArityOk]
-      exact and_congr (Compat.arityOk_iff hD hp) ih
+      exact and_congr ihp.symm ih
   case shrBorrow =>
       intro _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
@@ -1899,10 +1899,10 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       exact resLoan_wellFormed_compat ⟨Compat.wellFormed_iff hD hp, fun _ => hp⟩ ihc ihf
   case resBorrow =>
-      intros; rename_i he₀ he₁ _ _ _ hf ihp
+      intros; rename_i he₀ he₁ _ _ _ _ ihp ihf
       subst he₀; subst he₁
       exact resBorrow_wellFormed_compat hD ihp
-        ⟨Compat.wellFormed_iff hD hf, fun _ => hf⟩
+        ⟨ihf.1.symm, fun hw => (ihf.2 (ihf.1.mpr hw)).symm⟩
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf
       subst he₀; subst he₁
@@ -1939,19 +1939,23 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       intro _ _ _ _ _ _ ih₀ ih₁
       exact ⟨ih₀.1.trans ih₁.1, fun hw => (ih₀.2 hw).trans (ih₁.2 (ih₀.1.mp hw))⟩
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ hp _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ihp ih
       subst he0; subst he1
-      refine ⟨?_, fun hw => .mutBorrow rfl rfl hp
+      have hpc := fun hwp => (ihp.2 (ihp.1.mpr hwp)).symm
+      refine ⟨?_, fun hw => .mutBorrow rfl rfl
+        (hpc (Value.WellFormed.mutBorrow_iff.mp hw).2.1)
         (ih.2 (Value.WellFormed.mutBorrow_iff.mp hw).2.2)⟩
       simp only [Value.WellFormed.mutBorrow_iff]
       constructor
       · intro hw
+        have hp := hpc hw.2.1
         exact ⟨hp.symm.trans (hw.1.trans (ih.2 hw.2.2)),
-          (Compat.wellFormed_iff hD hp).mp hw.2.1, ih.1.mp hw.2.2⟩
+          ihp.1.mpr hw.2.1, ih.1.mp hw.2.2⟩
       · intro hw
+        have hp := hpc (ihp.1.mp hw.2.1)
         have hc : Compat D _ _ := ih.2 (ih.1.mpr hw.2.2)
         exact ⟨hp.trans (hw.1.trans hc.symm),
-          (Compat.wellFormed_iff hD hp).mpr hw.2.1, ih.1.mpr hw.2.2⟩
+          ihp.1.mp hw.2.1, ih.1.mpr hw.2.2⟩
   case shrBorrow =>
       intro _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1

@@ -948,7 +948,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .var _ v => v.cyclicMutLoanCount
   | .tuple vs => Values.cyclicMutLoanCount vs
   | .mutLoan _ _ _ _ _ _ => 0
-  | .mutBorrow _ _ _ _ v => v.cyclicMutLoanCount
+  | .mutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.cyclicMutLoanCount
   | .cyclicMutLoan _ _ _ _ _ _ => 1
@@ -979,7 +979,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
       | .var _ v, .var => v.cyclicMutLoanCountAt P
       | .ifThenElse _ _ v _, .ifThenElse => v.cyclicMutLoanCountAt P
       | .box v, .deref => v.cyclicMutLoanCountAt P
-      | .mutBorrow _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
+      | .mutBorrow _ _ _ _ _ v, .deref => v.cyclicMutLoanCountAt P
       | .deadMutBorrow _ _ _ (some v), .bot => v.cyclicMutLoanCountAt P
       | .deadShrBorrow _ _ (some v), .bot => v.cyclicMutLoanCountAt P
       | .cyclicMutBorrow _ _ _ _ _ v, .cycle => v.cyclicMutLoanCountAt P
@@ -1665,7 +1665,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
             simp only [Value.StructMoveable] at hsm
         | .virtualMutLoan _ _ _ _ _ =>
             simp only [Value.StructMoveable] at hsm
-        | .mutBorrow _ _ _ _ _ => exact .mutBorrow rfl
+        | .mutBorrow _ _ _ _ _ _ => exact .mutBorrow rfl
         | .deadMutBorrow _ _ _ none =>
             exact .deadMutBorrow rfl (by intro w hw; cases hw)
         | .deadMutBorrow α τ_p τ_c (some w) =>
@@ -1782,7 +1782,7 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       subst hv
       simp only [Value.WellFormed] at hwf
       exact ih hk (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
-        (hout.append hr (by simp) (by intros; simp)) (by simpa using hwf.2.2.1)
+        (hout.append hr (by simp) (by intros; simp)) (by simpa using hwf.2.2.2.1)
   | derefMutBorrowDerefCapa _ _ hcapa _ _ =>
       intro hk
       rw [hk] at hcapa

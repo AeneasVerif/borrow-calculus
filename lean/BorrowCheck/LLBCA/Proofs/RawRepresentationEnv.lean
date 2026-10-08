@@ -65,7 +65,7 @@ theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
 /-- The lifetime set stored in a cyclic value, if any. -/
 def Value.cyclicSet? : Value → Option BC.LftSet
   | .cyclicMutLoan _ _ Α_c _ _ _ | .cyclicMutBorrow _ Α_c _ _ _ _
-  | .cyclicResLoan _ _ Α_c _ _ _ _ _ | .cyclicResBorrow _ Α_c _ _ _ _ _ => some Α_c
+  | .cyclicResLoan _ _ Α_c _ _ _ _ _ | .cyclicResBorrow _ Α_c _ _ _ _ _ _ => some Α_c
   | _ => none
 
 /-- Compatible annotation changes keep the stored set of a cyclic value
@@ -124,11 +124,11 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro π vis ℓ α₀ α τ ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
-    obtain ⟨π_b, β₀, β, tp, vc, hb, hc⟩ := hs.mlToMb h₀
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
     obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
     obtain ⟨tp', vc', rfl, htp, hchild⟩ := hRb.invert
-    exact ⟨π_b, β₀, β, tp', vc', hb', htf.symm.trans (hc.trans htp)⟩
-  · intro π ℓ β₀ β tp vc hr
+    exact ⟨π_b, β₀, β, tp₀, tp', vc', hb', htf.symm.trans (hc.trans htp)⟩
+  · intro π ℓ β₀ β tp₀' tp vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     obtain ⟨tp₀, vc₀, rfl, htp, hchild⟩ := hR₀.invert_back
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
@@ -161,13 +161,13 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨π_l, vis, α, tf', ts', hl', hcomp.symm.trans (hc.trans htf)⟩
 
   · intro π_l π_b res res_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ α_l β_b β_l
-      p_l p_b f_l f_b ts_l ts_b vc hl hb
+      p_l p_b f_l f_b₀ f_b ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
     obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR
     obtain ⟨p₀, c₀, f₀, ts₀, rfl, hp, hf, hchild⟩ := hRl.invert_back
     obtain ⟨p₁, ts₁, f₁, rfl, hp', hf'⟩ := hRb.invert_back
     exact hf.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hf')
-  · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
+  · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
     obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR
     have hAl := hRl.cyclicSet?_eq
@@ -194,7 +194,7 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
     obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
-  · intro π ℓ Α_c β₀ β f p ts hr
+  · intro π ℓ Α_c β₀ β f₀' f p ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     have hA₀ := hR₀.cyclicSet?_eq
     obtain ⟨A₀, f₀, p₀, ts₀, rfl, hp, hf⟩ := hR₀.invert_back

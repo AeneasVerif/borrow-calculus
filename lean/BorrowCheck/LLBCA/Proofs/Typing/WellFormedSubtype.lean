@@ -126,18 +126,18 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       (hwf.2.2.subtype hD hinner hwf.1 hinnerWf).compat
         (ht.toCompat hD hwf.2.1)⟩
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
+    intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hsubInner ih Αw hret hwf
     subst v
     subst v'
-    rcases hwf with ⟨hlft, hcompat, hwfInner, hwfP⟩
+    rcases hwf with ⟨hlft, hcompat, hpin, hwfInner, hwfP⟩
     have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
       (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwfP
     have hwfOut := ih _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓΓ' hret) hwfInner
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hlft,
       (hcompat.subtype hD hsubInner hwfInner hwfOut).compat
         (BC.Compat.symm (hpromise.toCompat hD hwfP')),
-      hwfOut, hwfP'⟩
+      (hpromise.mono hΓΓ').trans hpin, hwfOut, hwfP'⟩
   case deadMutBorrow =>
     intro Α Λ v v' α β τ_p τ'_p τ_c τ'_c v_inner
       hv hv' hα hpromise hcurrent Αw hret hwf
@@ -502,19 +502,20 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hres Αw hret hwf
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres Αw
+      hret hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ
-        (.resBorrow res ℓ α₀ α p ts β₀ β f) (.resBorrow res' ℓ α₀ α' p ts' β₀ β' f') :=
+        (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) (.resBorrow res' ℓ α₀ α' p ts' β₀ β' f₀ f') :=
       .resBorrow rfl rfl ha hb hpre hs hf hres
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    have hcurrent := (weak_latestFuture hstatic.2.1 hstatic.2.2.2).2
+    have hcurrent := (weak_latestFuture hstatic.2.1 hstatic.2.2.2.2.2).2
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe ha),
       BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.2.1, hwf.2.2.1,
       fun hr => hΓΓ'.lftDead (hres hr),
       (hs.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget_to hΓΓ' hret),
-      hcurrent.symm.trans hstatic.1, hstatic.2.1, hstatic.2.2.1,
-      fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
+      hcurrent.symm.trans hstatic.1, (hf.mono hΓΓ').trans hwf.2.2.2.2.2.2.1,
+      hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case cyclicResLoan =>
     intro Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs hd Αw hret hwf
     subst v; subst v'
@@ -522,17 +523,18 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       fun hv => hΓΓ'.lftDead (hd hv), (hs.mono hΓΓ').retarget_alpha hret, hwf.2.2.2.1,
       hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hs.wellFormed hD hwf.2.2.2.2.2.1⟩
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs Αw hret hwf
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs Αw hret hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ
-        (.cyclicResBorrow ℓ Α_c β₀ β f p ts) (.cyclicResBorrow ℓ Α_c β₀ β' f' p ts') :=
+        (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) (.cyclicResBorrow ℓ Α_c β₀ β' f₀ f' p ts') :=
       .cyclicResBorrow rfl rfl hb hpre hf hs
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     have himage := hstatic.toBC
     simp only [Value.toBC, BC.Value.WellFormed] at himage
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.1, hwf.2.1, himage.1,
+      (hf.mono hΓΓ').trans hwf.2.2.2.1,
       (hs.mono hΓΓ').retarget_alpha (BC.LftSet.filterLe_ctxLe_retarget_to hΓΓ' hret),
-      hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
+      hstatic.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case activatedResLoan =>
     intro Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs hd hi ht ih Αw hret hwf
     subst v; subst v'

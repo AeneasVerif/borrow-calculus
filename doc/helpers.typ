@@ -628,12 +628,12 @@
 
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$
 
-#let avmb(l, a0, a, tp, ..rest) = {
+#let avmb(l, a0, a, tp0, tp, ..rest) = {
   if rest.pos().len() == 0 {
-    $#kw("MB") #l thin #a0 thin (#a | #tp)$
+    $#kw("MB") #l thin #a0 thin #tp0 thin (#a | #tp)$
   } else {
     let vc = rest.pos().at(0)
-    $#kw("MB") #l thin #a0 thin #a thin (#tp | #vc)$
+    $#kw("MB") #l thin #a0 thin #a thin #tp0 thin (#tp | #vc)$
   }
 }
 
@@ -645,7 +645,7 @@
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
-#let avrb(res, l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #res thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
+#let avrb(res, l, a0, a, tp, ts, b0, b, tf0, tf) = $#kw("RB") thin #res thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf0 thin #tf$
 
 #let avarl(a, tp, tc, b, tf, v) = $#kw("ARL") thin #a thin (#tp | #tc) thin #b thin #tf thin #v$
 
@@ -653,7 +653,7 @@
 
 #let avcrl(vis, l, aa, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin #aa thin (#b0, #b) thin #tf thin #ts thin #vc$
 
-#let avcrb(l, aa, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin #aa thin (#b0, #b) thin #tf thin #tp thin #ts$
+#let avcrb(l, aa, b0, b, tf0, tf, tp, ts) = $#kw("CRB") thin #l thin #aa thin (#b0, #b) thin #tf0 thin #tf thin #tp thin #ts$
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 

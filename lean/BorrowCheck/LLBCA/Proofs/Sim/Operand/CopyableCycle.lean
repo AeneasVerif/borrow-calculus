@@ -245,7 +245,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       intro hcp _ _
       subst hv
       simp [Value.toBC, BC.Value.CopyableD] at hcp
-  | @derefMutBorrow v v' ℓ α₀ α τ_p v_c projs Pi hv hQ _ _ =>
+  | @derefMutBorrow v v' ℓ α₀ α τ_p_0 τ_p v_c projs Pi hv hQ _ _ =>
       intro hcp _ _
       subst hv
       simp [Value.toBC, BC.Value.CopyableD] at hcp

@@ -86,11 +86,11 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   /-- UpdateView-Deref-MutableBorrow: reset the enclosing shared-loan index. -/
   | derefMutBorrow : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_c v'_c : Value} {P Q : Projs}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p τ_n : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p τ_n : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       P = BC.Proj.deref :: Q →
       UpdateView D Δ Γ ∅ Λ v_c Q τ_n v'_c →
-      v' = .mutBorrow ℓ α₀ α τ_p v'_c →
+      v' = .mutBorrow ℓ α₀ α τ_p_0 τ_p v'_c →
       UpdateView D Δ Γ Α Λ v P τ_n v'
   /-- UpdateView-Enter-SharedLoan: only a visible loan extends the index. -/
   | enterShrLoan : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}

@@ -94,21 +94,21 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
   · intro π vis ℓ α₀ α tf ts hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
-    obtain ⟨π_b, β₀, β, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
     obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
       hforward hbr trivial
-    obtain ⟨δ₀, δ, tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨ρ, δ₀, δ, tp', vc', hbr',
-      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2
+    obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+    exact ⟨ρ, δ₀, δ, tp₀', tp', vc', hbr',
+      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
-  · intro π ℓ β₀ β tp vc hr
+  · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
-    obtain ⟨γ₀, γ, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
+    obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
     obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨ρ, vis', δ₀, δ, tf', ts', hl',
-      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2
+      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))

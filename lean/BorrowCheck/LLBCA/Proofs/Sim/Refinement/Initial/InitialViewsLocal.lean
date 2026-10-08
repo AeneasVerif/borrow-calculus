@@ -191,10 +191,10 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       obtain ⟨σ, hσ, hchild, hrest⟩ := hw
       exact ⟨rfl, hr.trans hD hr' hchild⟩
-  | mutBorrow ℓ α₀ α τ c =>
+  | mutBorrow ℓ α₀ α τ₀ τ c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert
-      exact ⟨rfl, hr.trans hD hr' hw.2.2.1⟩
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       obtain ⟨e, rfl, hr'⟩ := h'.invert

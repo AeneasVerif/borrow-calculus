@@ -35,7 +35,7 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
   | v, [], w => v = w
   | .box v, .deref :: Pi, w => CurrentViewSpine Γ v Pi w
-  | .mutBorrow _ _ _ _ v, .deref :: Pi, w => CurrentViewSpine Γ v Pi w
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi, w => CurrentViewSpine Γ v Pi w
   | .shrLoan _ _ _ v, .loan :: Pi, w => CurrentViewSpine Γ v Pi w
   | .fakeMutLoan α v, .loan :: Pi, w =>
       BC.LftDead Γ α ∧ CurrentViewSpine Γ v Pi w

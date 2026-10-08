@@ -329,7 +329,7 @@ private theorem shared_constructorFields
       rename_i xs hw hsource hx
       exact ⟨xs, by simpa only [constructorFields] using hx, fieldsBelow_refl xs⟩
   case resBorrow =>
-      intro Γ v w α α' β β' p p' f f' hs ht ha hb hp hf ih
+      intro Γ v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf
         T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [ht, constructorFields], fieldsBelow_none xs⟩
   case resBorrowActivate | resBorrowDeadRight =>
@@ -349,7 +349,7 @@ private theorem shared_constructorFields
           (shared_constructorFieldsSource h₀ hsource) ys hy
       exact ⟨zs, hz, fieldsBelow_trans hxy hyz⟩
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ih T Td c hD hT hc hw hsource xs hx
+      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelow_none xs⟩
   case shrBorrow =>
       intro Γ v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hsource xs hx
@@ -736,7 +736,7 @@ theorem sharedAdtHead_back
   case refl => intro Γ v w he hh; simpa only [he] using hh
   case transRule => intro Γ v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ih hh
+      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case shrBorrow =>
       intro Γ v w α β a b he₀ he₁ hl hs ih hh

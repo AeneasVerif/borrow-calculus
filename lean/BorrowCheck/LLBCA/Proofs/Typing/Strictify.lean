@@ -34,7 +34,7 @@ mutual
     WF is intrinsically permissive, and fixed CRL bodies, remain untouched. -/
 noncomputable def Value.strictView : Value → Value
   | .tuple vs => .tuple (Values.strictView vs)
-  | .mutBorrow ℓ α₀ α p v => .mutBorrow ℓ α₀ α p v.strictView
+  | .mutBorrow ℓ α₀ α p₀ p v => .mutBorrow ℓ α₀ α p₀ p v.strictView
   | .virtualMutLoan α₀ α v f ts => .virtualMutLoan α₀ α v.strictView f ts
   | .fakeMutLoan α v => .fakeMutLoan α v.strictView
   | .shrLoan false _ none v => v.strictView
@@ -67,7 +67,7 @@ end
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow =>
       simp only [Value.strictView]
-  | mutBorrow ℓ α₀ α p c | virtualMutLoan α₀ α c f ts | fakeMutLoan α c
+  | mutBorrow ℓ α₀ α p₀ p c | virtualMutLoan α₀ α c f ts | fakeMutLoan α c
   | activatedResLoan α p cty β f c | activatedResBorrow α p β f c | box c =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC c]
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -128,7 +128,7 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
   | mutBorrow =>
-      exact ⟨h.1, h.2.1, h.2.2.1, Value.strictView_allLive h.2.2.2⟩
+      exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.strictView_allLive h.2.2.2.2⟩
   | virtualMutLoan =>
       exact ⟨h.1, h.2.1, Value.strictView_allLive h.2.2.1, h.2.2.2⟩
   | fakeMutLoan => exact ⟨h.1, Value.strictView_allLive h.2⟩
@@ -216,10 +216,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | some inner => exact ⟨hw, fun Λ => .refl rfl⟩
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
-      | mutBorrow ℓ α₀ α p c =>
+      | mutBorrow ℓ α₀ α p₀ p c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
-            hw.2.2.1 hl.2.2.2 hi rfl
-          refine ⟨⟨hw.1, ?_, hc, hw.2.2.2⟩, ?_⟩
+            hw.2.2.2.1 hl.2.2.2.2 hi rfl
+          refine ⟨⟨hw.1, ?_, hw.2.2.1, hc, hw.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.1
           · intro Λ
             exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _)

@@ -38,7 +38,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
           | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hβ).elim
           | true => exact Or.inr (Or.inr (Or.inl ⟨β, _, by simpa only [Value.toBC] using h.1.symm⟩))
       | true => exact Or.inl ⟨α, p, c.toBC, some β, _, by simpa only [Value.toBC] using h.1.symm⟩
-  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       cases res_b with
       | false =>
           exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
@@ -52,7 +52,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       cases vis with
       | false => exact ((hwf.2.1 rfl).not_live hal.2.1).elim
       | true => exact Or.inr (Or.inr (Or.inl ⟨β, _, by simpa only [Value.toBC] using h.1.symm⟩))
-  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -237,8 +237,8 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
 
 theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (h : v.toBC = .mutBorrow α τ_p τ_c) :
-    (∃ ℓ α₀ v_cur,
-      v = .mutBorrow ℓ α₀ α τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
+    (∃ ℓ α₀ τ_p₀ v_cur,
+      v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
     (∃ v_inner, v = .deadMutBorrow α τ_p τ_c v_inner) ∨
     (∃ ℓ Α_c v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
@@ -250,9 +250,9 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     rename_i he
     cases he
   case mutBorrow =>
-    intro ℓ α₀ α' promise inner current hv hinner hτ
+    intro ℓ α₀ α' promise₀ promise inner current hv hinner hτ
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
-    exact Or.inl ⟨ℓ, α₀, inner, hv, hinner⟩
+    exact Or.inl ⟨ℓ, α₀, promise₀, inner, hv, hinner⟩
   case deadMutBorrow =>
     intro α' promise current inner hv hτ
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ

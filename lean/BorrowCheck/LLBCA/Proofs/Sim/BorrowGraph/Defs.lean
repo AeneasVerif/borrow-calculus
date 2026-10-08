@@ -45,7 +45,7 @@ def PathElems.derefCount (Pi : PathElems) : Nat :=
     (`Value.toMutOrCyclicBorrow_mutBorrowId`); this refinement additionally
     returns the pointee, which the dependency rules read along. -/
 def Value.toMutOrCyclicBorrow : Value → Option (LoanId × Value)
-  | .mutBorrow ℓ _ _ _ v_c => some (ℓ, v_c)
+  | .mutBorrow ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | .cyclicMutBorrow ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | _ => none
 

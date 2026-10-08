@@ -52,9 +52,12 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     | false | true =>
         simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using latestFuture_symbols_subset f ts
   case mutBorrow =>
-    intro ℓ α₀ α p v ih
+    intro ℓ α₀ α p₀ p v ih
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-    exact Finset.union_subset_union (Finset.Subset.refl _) ih
+    intro s hs
+    rcases Finset.mem_union.mp hs with hp | hv
+    · exact Finset.mem_union_left _ (Finset.mem_union_right _ hp)
+    · exact Finset.mem_union_right _ (ih hv)
   case deadMutBorrow =>
     intro α p c ov ih
     cases ov with
@@ -112,14 +115,15 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
         · intro s hs
           exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ (ih hs)))
   case resBorrow =>
-    intro res ℓ α₀ α p ts β₀ β f
+    intro res ℓ α₀ α p ts β₀ β f₀ f
     have hp : (latestFuture p ts).symbols ⊆
-        p.symbols ∪ f.symbols ∪ ts.foldl (fun acc τ => acc ∪ τ.symbols) ∅ := by
+        p.symbols ∪ f₀.symbols ∪ f.symbols ∪ ts.foldl (fun acc τ => acc ∪ τ.symbols) ∅ := by
       intro s hs
       rcases Finset.mem_union.mp (latestFuture_symbols_subset p ts hs) with hp | ht
-      · exact Finset.mem_union_left _ (Finset.mem_union_left _ hp)
+      · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hp))
       · exact Finset.mem_union_right _ ht
-    have hf : f.symbols ⊆ p.symbols ∪ f.symbols ∪ ts.foldl (fun acc τ => acc ∪ τ.symbols) ∅ :=
+    have hf : f.symbols ⊆
+        p.symbols ∪ f₀.symbols ∪ f.symbols ∪ ts.foldl (fun acc τ => acc ∪ τ.symbols) ∅ :=
       Finset.subset_union_right.trans Finset.subset_union_left
     cases res with
     | false =>
@@ -138,13 +142,13 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     cases vis with
     | false | true => simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using hf
   case cyclicResBorrow =>
-    intro ℓ _ β₀ β f p ts
+    intro ℓ _ β₀ β f₀ f p ts
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
     apply Finset.union_subset
     · exact Finset.subset_union_right.trans Finset.subset_union_left
     · intro s hs
       rcases Finset.mem_union.mp (latestFuture_symbols_subset p ts hs) with hp | ht
-      · exact Finset.mem_union_left _ (Finset.mem_union_left _ hp)
+      · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hp))
       · exact Finset.mem_union_right _ ht
   case adt =>
     intro T n cons αs ts vs ih

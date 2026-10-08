@@ -15,8 +15,8 @@ def InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | .var x v, .var y w => x = y ∧ InitialViews D Δ Γ v w
   | .tuple vs, .tuple ws => InitialViewsList D Δ Γ vs ws
   | .box v, .box w => InitialViews D Δ Γ v w
-  | .mutBorrow ℓ α₀ α τ v, .mutBorrow k β₀ β σ w =>
-      (ℓ, α₀, α, τ) = (k, β₀, β, σ) ∧ InitialViews D Δ Γ v w
+  | .mutBorrow ℓ α₀ α τ₀ τ v, .mutBorrow k β₀ β σ₀ σ w =>
+      (ℓ, α₀, α, τ₀, τ) = (k, β₀, β, σ₀, σ) ∧ InitialViews D Δ Γ v w
   | .deadMutBorrow α τ_p τ_c (some v), .deadMutBorrow β σ_p σ_c (some w) =>
       (α, τ_p, τ_c) = (β, σ_p, σ_c) ∧ InitialViews D Δ Γ v w
   | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v, .cyclicMutBorrow k Α_c' β σ_p σ_c w =>
@@ -73,7 +73,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | var x v => exact ⟨rfl, InitialViews.refl v⟩
   | tuple vs => exact InitialViewsList.refl vs
   | box v => exact InitialViews.refl v
-  | mutBorrow ℓ α₀ α τ v => exact ⟨rfl, InitialViews.refl v⟩
+  | mutBorrow ℓ α₀ α τ₀ τ v => exact ⟨rfl, InitialViews.refl v⟩
   | cyclicMutBorrow ℓ Α_c α τ_p τ_c v => exact ⟨rfl, InitialViews.refl v⟩
   | virtualMutLoan α₀ α v τ_f τs => exact ⟨rfl, InitialViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, InitialViews.refl v⟩
@@ -711,7 +711,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases heq
           rcases hrel with ⟨hh, hc⟩
           cases hh
-          exact .mutBorrow rfl hσ hge hp (ih hc hw.2.2.1)
+          exact .mutBorrow rfl hσ hge hp (ih hc hw.2.2.2.1)
       case h_14 | h_15 | h_16 | h_17 => rename_i heq; cases heq
       case h_18 => rename_i heq; cases heq
       case h_19 =>

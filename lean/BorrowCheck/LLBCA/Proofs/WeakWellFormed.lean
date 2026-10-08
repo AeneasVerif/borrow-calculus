@@ -28,11 +28,11 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) →
     ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
-      (τ_p : BC.Value) (v_c : Value),
-      EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_c) ∧ BC.Compat D τ_f τ_p
+      (τ_p_0 τ_p : BC.Value) (v_c : Value),
+      EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_c) ∧ BC.Compat D τ_f τ_p
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
-      {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
-    EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_c) →
+      {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧ BC.Compat D τ_f τ_p
@@ -49,16 +49,16 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧ CompatType D v_c τ_f
   rlRbCompat : ∀ {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
       {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
-      {α_l β_b β_l : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
+      {α_l β_b β_l : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b_0 τ_f_b : BC.Value}
       {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.resLoan res ℓ α_l₀ α_l τ_p_l v_c vis β_l₀ β_l τ_f_l τ_s_l) →
-    EnvRead Ω π_b (.resBorrow res_b ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b) →
+    EnvRead Ω π_b (.resBorrow res_b ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b_0 τ_f_b) →
     BC.Compat D τ_f_l τ_f_b
   crlCrbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
       {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_l τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l τ_f_l τ_s_l v_c) →
-    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b τ_f_b τ_p τ_s_b) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
     BC.Compat D τ_f_l τ_f_b
 
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -196,8 +196,8 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       cases vis with
       | false => simpa only [Value.toBC] using hf
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using hf
-  | mutBorrow ℓ α₀ α τ v =>
-      obtain ⟨hc, hv, ht⟩ := h
+  | mutBorrow ℓ α₀ α τ₀ τ v =>
+      obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
       simp only [Value.toBC, BC.Value.WellFormed]
       exact ⟨(weak_compat_view hc).symm, ht, Value.WeakWellFormed.toBC hv⟩
   | deadMutBorrow α tp tc ov =>
@@ -246,8 +246,8 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           simp only [Value.toBC, BC.Value.WellFormed]
           exact ⟨(weak_compat_view hcp).symm, hpf.trans hfc, hp,
             Value.WeakWellFormed.toBC hc, hfuture⟩
-  | resBorrow res ℓ α₀ α τ_p ts β₀ β τ_f =>
-      obtain ⟨hpf, hp, hf, hs⟩ := h
+  | resBorrow res ℓ α₀ α τ_p ts β₀ β τ_f_0 τ_f =>
+      obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := h
       obtain ⟨hcurrent, hpc⟩ := weak_latestFuture hp hs
       cases res with
       | false =>
@@ -266,8 +266,8 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       cases vis with
       | false => simpa only [Value.toBC] using hfuture
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
-  | cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p ts =>
-      obtain ⟨hfp, hf, hp, hs⟩ := h
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p ts =>
+      obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := h
       obtain ⟨hcurrent, hpc⟩ := weak_latestFuture hp hs
       simp only [Value.toBC, BC.Value.WellFormed]
       exact ⟨hfp.trans hpc, hf, hcurrent⟩

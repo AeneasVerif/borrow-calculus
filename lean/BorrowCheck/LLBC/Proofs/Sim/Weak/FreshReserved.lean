@@ -9,8 +9,8 @@ namespace BorrowCheck.LLBCA
 theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (hi : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp hi with
-    ⟨α₀, α, p, c, rfl⟩ | ⟨A, α, p, c, v, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨A, β₀, β, f, p, ts, rfl⟩
+    ⟨α₀, α, p₀, p, c, rfl⟩ | ⟨A, α, p, c, v, rfl⟩ |
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -39,14 +39,14 @@ theorem Env.freshReserved_weak
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hpf : BC.Compat D p f)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω') :
-    (Env.consAnon (.resBorrow true ℓ α α p [] β γ f) Ω').WeakWellFormed D Δ Γ := by
+    (Env.consAnon (.resBorrow true ℓ α α p [] β γ f f) Ω').WeakWellFormed D Δ Γ := by
   let loan : Value := .resLoan true ℓ α (some α) p v true β β f []
-  let borrow : Value := .resBorrow true ℓ α α p [] β γ f
+  let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr
   have hp := (hpc.wellFormed_iff hs.declsWf).mpr hv.toBC
   have hf := (hpf.wellFormed_iff hs.declsWf).mp hp
   have hloan : loan.WeakWellFormed D Δ := ⟨hv, hpc.symm, hpf, hp, hf, by simp⟩
-  have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, by simp⟩
+  have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, .refl rfl, hf, by simp⟩
   have hc : BC.Compat D v.toBC loan.toBC := by
     simp only [loan, Value.toBC, latestFuture]
     exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
@@ -176,19 +176,19 @@ theorem Env.freshReserved_weak
   · intro ρ vis k a₀ a tf ss hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, ht⟩ := WeakHeads.mutLoan hl
-    obtain ⟨q_b, b₀, b, tp, vc, hbr, hc⟩ := hs.mlToMb hq
+    obtain ⟨q_b, b₀, b, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb hq
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
-    obtain ⟨d₀, d, tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨q_b', d₀, d, tp', vc', hbr', BC.Compat.ofShape (hu.weak_value hbindings).1
-      (hbr'.weak_value hbindings).2.2 (ht.symm.trans (hc.toShape.trans hp.symm))⟩
-  · intro ρ k b₀ b tp vc hu
+    obtain ⟨d₀, d, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+    exact ⟨q_b', d₀, d, tp₀', tp', vc', hbr', BC.Compat.ofShape (hu.weak_value hbindings).1
+      (hbr'.weak_value hbindings).2.2.1 (ht.symm.trans (hc.toShape.trans hp.symm))⟩
+  · intro ρ k b₀ b pin tp vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
-    obtain ⟨c₀, c, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb
+    obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb
     obtain ⟨q_l, vis, a₀, a, tf, ss, hlr, hc⟩ := hs.mbToMl hq
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d₀, d, tf', ss', rfl, ht⟩ := WeakHeads.mutLoan hl'.symm
     exact ⟨q_l', vis', d₀, d, tf', ss', hlr', BC.Compat.ofShape (hlr'.weak_value hbindings).1
-      (hu.weak_value hbindings).2.2 (ht.trans (hc.toShape.trans hp))⟩
+      (hu.weak_value hbindings).2.2.1 (ht.trans (hc.toShape.trans hp))⟩
   · intro ρ vis k A a tf ss hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, ht⟩ := WeakHeads.cyclicLoan hl
@@ -248,13 +248,13 @@ theorem Env.freshMutable_weak
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α p []) Ω') :
-    (Env.consAnon (.mutBorrow ℓ α β p v) Ω').WeakWellFormed D Δ Γ := by
+    (Env.consAnon (.mutBorrow ℓ α β p p v) Ω').WeakWellFormed D Δ Γ := by
   obtain ⟨Ωres, hres⟩ := hr.write_exists
     (new := .resLoan true ℓ α (some α) p v true α α p [])
   have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hres
-  let rb : Value := .resBorrow true ℓ α α p [] α β p
+  let rb : Value := .resBorrow true ℓ α α p [] α β p p
   let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p [])
-  let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p v)
+  let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p p v)
   obtain ⟨Ωarl, harl⟩ := hr.write_exists (new := arl)
   have hl : EnvRead (Env.consAnon rb Ωres) (shiftPath π)
       (.resLoan true ℓ α (some α) p v true α α p []) := consAnon_envRead_succ.mpr hres.readback
@@ -287,9 +287,9 @@ theorem Env.freshMutable_weak
     (hsActivated.read hloan).2.1
     (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial
   have hborrow : EnvRead (Env.consAnon arb Ω') ⟨0, []⟩ arb := .base rfl (.base rfl rfl)
-  have hwriteBorrow : EnvWrite (Env.consAnon arb Ω') ⟨0, []⟩ (.mutBorrow ℓ α β p v)
-      (Env.consAnon (.mutBorrow ℓ α β p v) Ω') := .base rfl (.base rfl rfl) rfl
-  have hcBorrow : BC.Compat D arb.toBC (Value.mutBorrow ℓ α β p v).toBC := by
+  have hwriteBorrow : EnvWrite (Env.consAnon arb Ω') ⟨0, []⟩ (.mutBorrow ℓ α β p p v)
+      (Env.consAnon (.mutBorrow ℓ α β p p v) Ω') := .base rfl (.base rfl rfl) rfl
+  have hcBorrow : BC.Compat D arb.toBC (Value.mutBorrow ℓ α β p p v).toBC := by
     simp only [arb, Value.toBC]
     exact .resBorrow rfl (.mutBorrow rfl rfl (.refl rfl) hpc)
   exact hwriteBorrow.unwrap_loan_weak hsLoan hborrow hcBorrow (hsLoan.read hborrow).2.1

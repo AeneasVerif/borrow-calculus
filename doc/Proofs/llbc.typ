@@ -167,7 +167,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-MutableBorrow],
       $#toLLBC($v_c$, $w_c$)$,
-      $#toLLBC($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+      $#toLLBC($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$,
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(
@@ -229,7 +229,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       $#jcompat($cal(D)$, $#inst($tau_p$)$, $tau$)$,
       $#toLLBC(
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_f$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$,
         $#vrb($ell$, $tau$)$)$,
     ) $,
     $ #nrule(
@@ -241,7 +241,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-CyclicReservedBorrow],
       $#jcompat($cal(D)$, $#inst($tau_p$)$, $tau$)$,
-      $#toLLBC($#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$, $#vcrb($ell$, $tau$)$)$,
+      $#toLLBC($#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$, $#vcrb($ell$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-ReservedLoan],

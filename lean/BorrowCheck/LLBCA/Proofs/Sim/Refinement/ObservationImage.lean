@@ -84,6 +84,168 @@ theorem SharedSubtype.observation_source
       · cases hv
   | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse => trivial
 
+open Classical in
+/-- The promise slot of a live mutable-borrow view (possibly seen through
+    ended loans), with reserved borrows viewed as their activation. -/
+noncomputable def promiseField (Γ : LftCtx) : Value → Option Value
+  | .mutBorrow α p _ => if LftDead Γ α then none else some p
+  | .resBorrow _ _ β f => if LftDead Γ β then none else some f
+  | .mutLoan α v => if LftDead Γ α then promiseField Γ v else none
+  | .shrLoan _ v => promiseField Γ v
+  | .resLoan _ _ _ β f => if LftDead Γ β then promiseField Γ f else none
+  | _ => none
+
+/-- Promise slots are related contravariantly along shared subtyping. -/
+abbrev PromiseFieldBelow (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (xs ys : Option Value) : Prop :=
+  ∀ q, ys = some q → ∃ p, xs = some p ∧ SharedSubtype D Δ Γ q p
+
+private theorem promiseFieldBelow_none {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {xs ys : Option Value} (he : ys = none) : PromiseFieldBelow D Δ Γ xs ys := by
+  intro q hq
+  rw [he] at hq
+  cases hq
+
+private theorem promiseFieldBelow_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (xs : Option Value) : PromiseFieldBelow D Δ Γ xs xs := by
+  intro q hq
+  exact ⟨q, hq, .refl rfl⟩
+
+theorem SharedSubtype.preserves_promiseField
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
+    (h : SharedSubtype D Δ Γ v w) :
+    PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w) := by
+  classical
+  apply SharedSubtype.rec (t := h)
+    (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
+    (motive_2 := fun _ _ _ _ _ => True)
+  case literalValue =>
+      intro Γ v₀ v₁ lit hv hw
+      exact promiseFieldBelow_none (by simp [hw, Literal.Val.toType, promiseField])
+  case symbolicElim =>
+      intro Γ v₀ v₁ s τ_lit hv hw
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case symbolicSubtype =>
+      intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case ifThenElse =>
+      intro Γ v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hv hw h₀ h₁ ih₀ ih₁
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case resLoan =>
+      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf
+      subst hv; subst hw
+      by_cases hd : LftDead Γ β'
+      · have hd₀ := LftDead.leDead hd hb
+        simpa only [promiseField, if_pos hd, if_pos hd₀] using ihf
+      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+  case resBorrow =>
+      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
+      subst hv; subst hw
+      by_cases hd : LftDead Γ β'
+      · exact promiseFieldBelow_none (by simp only [promiseField, if_pos hd])
+      · have hd₀ : ¬ LftDead Γ β := fun h => hd (LftDead.leDead h hb)
+        intro q hq
+        simp only [promiseField, if_neg hd, Option.some.injEq] at hq
+        subst hq
+        exact ⟨f, by simp only [promiseField, if_neg hd₀], hf⟩
+  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowDeadRight =>
+      intros
+      subst_vars
+      exact promiseFieldBelow_refl _
+  case refl =>
+      intro Γ v w he
+      subst he
+      exact promiseFieldBelow_refl _
+  case transRule =>
+      intro Γ v u w h₀ h₁ ih₀ ih₁ r hr
+      obtain ⟨q, hq, hrq⟩ := ih₁ r hr
+      obtain ⟨p, hp, hqp⟩ := ih₀ q hq
+      exact ⟨p, hp, .transRule hrq hqp⟩
+  case mutBorrow =>
+      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ β
+      · exact promiseFieldBelow_none (by simp only [promiseField, if_pos hd])
+      · have hdα : ¬ LftDead Γ α := fun h => hd (LftDead.leDead h hl)
+        intro q hq
+        simp only [promiseField, if_neg hd, Option.some.injEq] at hq
+        subst hq
+        exact ⟨p, by simp only [promiseField, if_neg hdα], hp⟩
+  case shrBorrow =>
+      intro Γ v w α β a b he₀ he₁ hl hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case mutLoan =>
+      intro Γ v w α β a b he₀ he₁ hl hs ih
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ β
+      · have hdα := LftDead.leDead hd hl
+        simpa only [promiseField, if_pos hd, if_pos hdα] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+  case shrLoan =>
+      intro Γ v w α β a b he₀ he₁ hs ih
+      simpa only [he₀, he₁, promiseField] using ih
+  case box =>
+      intro Γ v w a b he₀ he₁ hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case tuple =>
+      intro Γ v w as bs he₀ he₁ hn hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case bot =>
+      intro Γ v w a b he₀ he₁ hs
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case mutBorrowDeadRight =>
+      intro Γ v w α p a he hd hs
+      exact promiseFieldBelow_none (by simp only [he, promiseField, if_pos hd])
+  case shrBorrowDeadRight =>
+      intro Γ v w α a he hd hs
+      exact promiseFieldBelow_none (by simp only [he, promiseField])
+  case mutLoanDeadLeft =>
+      intro Γ v w α a b he₀ he₁ hd hs ih
+      simpa only [he₀, he₁, promiseField, if_pos hd] using ih
+  case shrLoanLeft =>
+      intro Γ v w α a b he₀ he₁ hs ih
+      simpa only [he₀, he₁, promiseField] using ih
+  case mutLoanRight =>
+      intro Γ v w α a b he₀ he₁ hs ih
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [promiseField, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+  case shrLoanRight =>
+      intro Γ v w α a b he₀ he₁ hs ih
+      simpa only [he₀, he₁, promiseField] using ih
+  case adt =>
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case cons =>
+      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case consAdt =>
+      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case adtStruct =>
+      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
+      exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case covariant => intros; trivial
+  case contravariant => intros; trivial
+  case invariant => intros; trivial
+
+/-- Shared subtyping between live mutable borrows is contravariant in the
+    promise. -/
+theorem SharedSubtype.mutBorrow_promise
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
+    {p q σ τ : Value} (hβ : ¬ LftDead Γ (some β))
+    (h : SharedSubtype D Δ Γ (.mutBorrow α p σ) (.mutBorrow (some β) q τ)) :
+    SharedSubtype D Δ Γ q p := by
+  classical
+  obtain ⟨p', hp', hqp⟩ := h.preserves_promiseField q
+    (by simp only [promiseField, if_neg hβ])
+  by_cases hα : LftDead Γ α
+  · simp only [promiseField, if_pos hα, reduceCtorEq] at hp'
+  · simp only [promiseField, if_neg hα, Option.some.injEq] at hp'
+    subst hp'
+    exact hqp
+
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
 theorem SharedSubtype.structural_components

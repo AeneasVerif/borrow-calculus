@@ -380,31 +380,31 @@ theorem Env.ReservedRecordsRelR.resBorrow_origin {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω' π (.resBorrow res ℓ a₀ α p ts b₀ β f)) :
-    ∃ ρ res₀ α₀ ts₀ β₀ f₀, EnvRead Ω ρ (.resBorrow res₀ ℓ a₀ α₀ p ts₀ b₀ β₀ f₀) ∧
+    {p g f : BC.Value} {ts : List BC.Value}
+    (hr : EnvRead Ω' π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
+    ∃ ρ res₀ α₀ ts₀ β₀ g₀ f₀, EnvRead Ω ρ (.resBorrow res₀ ℓ a₀ α₀ p ts₀ b₀ β₀ g₀ f₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1
   have hnone := Option.rel_none_right hrel.2.2.1
   rw [d.eq_of_stableKey hk, hnone] at hd
-  obtain ⟨r, a, ss, b, rfl⟩ := Value.reservedDescriptor_resBorrow hd
-  exact ⟨ρ, r, a, ss, b, d.contract, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨r, a, ss, b, g', rfl⟩ := Value.reservedDescriptor_resBorrow hd
+  exact ⟨ρ, r, a, ss, b, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resBorrow_target {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {res : Bool} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.resBorrow res ℓ a₀ α p ts b₀ β f)) :
-    ∃ ρ res₁ α₁ ts₁ β₁ f₁, EnvRead Ω' ρ (.resBorrow res₁ ℓ a₀ α₁ p ts₁ b₀ β₁ f₁) ∧
+    {p g f : BC.Value} {ts : List BC.Value}
+    (hr : EnvRead Ω π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
+    ∃ ρ res₁ α₁ ts₁ β₁ g₁ f₁, EnvRead Ω' ρ (.resBorrow res₁ ℓ a₀ α₁ p ts₁ b₀ β₁ g₁ f₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1.symm
   have hnone := Option.rel_none_left hrel.2.2.1
   rw [d.eq_of_stableKey hk, hnone] at hd
-  obtain ⟨r, a, ss, b, rfl⟩ := Value.reservedDescriptor_resBorrow hd
-  exact ⟨ρ, r, a, ss, b, d.contract, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨r, a, ss, b, g', rfl⟩ := Value.reservedDescriptor_resBorrow hd
+  exact ⟨ρ, r, a, ss, b, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResLoan_origin {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -442,33 +442,33 @@ theorem Env.ReservedRecordsRelR.cyclicResBorrow_origin {R : Value → Value → 
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime} {β : Option Lifetime}
-    {f p : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β f p ts)) :
-    ∃ ρ β₀ ts₀ f₀, EnvRead Ω ρ (.cyclicResBorrow ℓ Α_c b₀ β₀ f₀ p ts₀) ∧
+    {g f p : BC.Value} {ts : List BC.Value}
+    (hr : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
+    ∃ ρ β₀ ts₀ g₀ f₀, EnvRead Ω ρ (.cyclicResBorrow ℓ Α_c b₀ β₀ g₀ f₀ p ts₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (3, ℓ, [b₀], p) := hrel.1
   have hcs : d.cycleSet = Α_c := hrel.2.2.2
   have hnone := Option.rel_none_right hrel.2.2.1
   rw [d.eq_of_stableKey hk, hnone, hcs] at hd
-  obtain ⟨b, ss, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd
-  exact ⟨ρ, b, ss, d.contract, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨b, ss, g', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd
+  exact ⟨ρ, b, ss, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.cyclicResBorrow_target {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime} {β : Option Lifetime}
-    {f p : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β f p ts)) :
-    ∃ ρ β₁ ts₁ f₁, EnvRead Ω' ρ (.cyclicResBorrow ℓ Α_c b₀ β₁ f₁ p ts₁) ∧
+    {g f p : BC.Value} {ts : List BC.Value}
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
+    ∃ ρ β₁ ts₁ g₁ f₁, EnvRead Ω' ρ (.cyclicResBorrow ℓ Α_c b₀ β₁ g₁ f₁ p ts₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (3, ℓ, [b₀], p) := hrel.1.symm
   have hcs : d.cycleSet = Α_c := hrel.2.2.2.symm
   have hnone := Option.rel_none_left hrel.2.2.1
   rw [d.eq_of_stableKey hk, hnone, hcs] at hd
-  obtain ⟨b, ss, rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd
-  exact ⟨ρ, b, ss, d.contract, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨b, ss, g', rfl⟩ := Value.reservedDescriptor_cyclicResBorrow hd
+  exact ⟨ρ, b, ss, g', d.contract, hs, hrel.2.1, hp, ht⟩
 
 end BorrowCheck.LLBCA
 

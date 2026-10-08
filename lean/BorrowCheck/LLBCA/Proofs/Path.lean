@@ -887,7 +887,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ _ _ hcur; subst hcur
+        rw [he0] at he0'; injection he0' with _ _ _ _ _ hcur; subst hcur
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -1665,7 +1665,7 @@ environment jump). -/
 def Value.childAt : Value → PathElem → Option Value
   | .var _ v, .var => some v
   | .box t, .deref => some t
-  | .mutBorrow _ _ _ _ c, .deref => some c
+  | .mutBorrow _ _ _ _ _ c, .deref => some c
   | .cyclicMutBorrow _ _ _ _ _ c, .cycle => some c
   | .deadMutBorrow _ _ _ (some v), .bot => some v
   | .deadShrBorrow _ _ (some v), .bot => some v
@@ -2520,9 +2520,9 @@ theorem Read.comparable_of_branches_comparable
 
 private theorem Read.mutBorrow_nonempty_borrowTrace
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {v_c r : Value}
-    (hread : Read (.mutBorrow ℓ α₀ α τ_p v_c) P r)
+    (hread : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) P r)
     (hne : P ≠ []) :
     PathElems.borrowTrace P ≠ [] := by
   cases P with
@@ -2542,9 +2542,9 @@ private theorem Read.mutBorrow_nonempty_borrowTrace
 theorem Read.mutBorrow_paths_eq_of_comparable_trace
     {v : Value} {P Q : PathElems} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p τ'_p : BC.Value} {v_c v'_c : Value}
-    (hread : Read v P (.mutBorrow ℓ α₀ α τ_p v_c))
-    (hread' : Read v Q (.mutBorrow ℓ α'₀ α' τ'_p v'_c))
+    {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value}
+    (hread : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
+    (hread' : Read v Q (.mutBorrow ℓ α'₀ α' τ'_p_0 τ'_p v'_c))
     (hcomparable : P <+: Q ∨ Q <+: P)
     (htrace :
       PathElems.borrowTrace Q =

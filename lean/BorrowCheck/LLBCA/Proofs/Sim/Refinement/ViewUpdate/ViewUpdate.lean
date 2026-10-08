@@ -912,7 +912,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       | base hp ht hPi => cases ht
       | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv | enterSharedLoan hv
       | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
-  | mutBorrow ℓ a₀ a p child =>
+  | mutBorrow ℓ a₀ a p₀ p child =>
       simp only [Value.toBC] at ha hwrite
       cases a with
       | none => exact (ha.not_from_blocked trivial).elim
@@ -921,12 +921,12 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | derefMutBorrow hv hP hPi hk ha =>
               cases hv; subst P; subst Pi
               obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_mutBorrow_inv hwrite
-              have hresult := updateView_of_access hD hw.2.2.1 hl.2.2.2
+              have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2
                 (hclosed.child (e := .deref) trivial rfl) rfl ha hchildWrite
               apply hresult.map .deref (fun hr => .derefMutBorrow rfl rfl hr) (fun hr => hr)
                 (fun hp => .derefMutBorrow rfl rfl (.inr (.inl rfl)) hp) (fun R => rfl)
               intro w hw
-              refine ⟨.mutBorrow ℓ a₀ (some a) p w, ?_, fun hr => .derefMutBorrow rfl rfl rfl hr⟩
+              refine ⟨.mutBorrow ℓ a₀ (some a) p₀ p w, ?_, fun hr => .derefMutBorrow rfl rfl rfl hr⟩
               simp only [Value.toBC, hw]
           | base hp ht hPi => cases ht
           | derefBox hv | derefSharedBorrow hv | enterMutableLoan hv | enterSharedLoan hv

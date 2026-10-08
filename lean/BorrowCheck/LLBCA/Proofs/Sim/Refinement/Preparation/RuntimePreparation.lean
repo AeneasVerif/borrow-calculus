@@ -322,19 +322,19 @@ theorem MatchPreparation.rebuild_sharedTransparent
 theorem MatchPreparation.read_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {promise : BC.Value} {v : Value}
+    {promise₀ promise : BC.Value} {v : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α promise v)) :
-    ∃ w, EnvRead Ω' π (.mutBorrow ℓ α₀ α promise w) := by
+    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α promise₀ promise v)) :
+    ∃ w, EnvRead Ω' π (.mutBorrow ℓ α₀ α promise₀ promise w) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise c) :
-      ∃ c, w = .mutBorrow ℓ α₀ α promise c := by
+      (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise₀ promise c) :
+      ∃ c, w = .mutBorrow ℓ α₀ α promise₀ promise c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨c', rfl, hc⟩ := h.invert
     exact ⟨c', rfl⟩
   have hc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise c) :
-      ∃ c, w = .mutBorrow ℓ α₀ α promise c := by
+      (hp : ∃ c, v = .mutBorrow ℓ α₀ α promise₀ promise c) :
+      ∃ c, w = .mutBorrow ℓ α₀ α promise₀ promise c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨c', rfl, hc⟩ := h.invert
     exact ⟨c', rfl⟩
@@ -343,9 +343,9 @@ theorem MatchPreparation.read_mutBorrow
 
 theorem PlaceEval.mutBorrow_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {promise : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {promise₀ promise : BC.Value}
     {child out : Value} {Q : Projs}
-    (h : PlaceEval Γ Ω pre (.mutBorrow ℓ α₀ α promise child)
+    (h : PlaceEval Γ Ω pre (.mutBorrow ℓ α₀ α promise₀ promise child)
       (.deref :: Q) .immut out π) :
     PlaceEval Γ Ω (pre ++ [PathElem.deref]) child Q .immut out π := by
   cases h with

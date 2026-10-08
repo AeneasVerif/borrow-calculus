@@ -8,10 +8,10 @@ namespace BorrowCheck.LLBCA
 theorem Env.WeakWellFormed.create_cyclic_pair
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_b : Path} {P_l : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α_l : Lifetime} {α β : Option Lifetime} {tp tf : BC.Value} {ts : List BC.Value}
+    {α₀ α_l : Lifetime} {α β : Option Lifetime} {tp₀ tp tf : BC.Value} {ts : List BC.Value}
     {vc vc' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp vc))
+    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: P_l)) (.mutLoan vis ℓ α₀ α_l tf ts))
     (hinner : Write vc P_l (.cyclicMutLoan vis ℓ Α_c β tf ts) vc')
     (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc') Ω') :
@@ -31,8 +31,8 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
   have hnBorrow : (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').WeakWellFormed D Δ :=
-    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2, hv'.toBC⟩
-  have hbShape : (Value.mutBorrow ℓ α₀ α tp vc).toBC.shape =
+    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBC⟩
+  have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =
       (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').toBC.shape := by
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
   have hbCompat := BC.Compat.ofShape hbwf.toBC hnBorrow.toBC hbShape
@@ -54,7 +54,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     Env.cyclicPair_borrowUnique hs.borrowUnique hb hinner hw, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π vis₁ k γ₀ γ sf ss ht
     obtain ⟨π₀, hsLoan, hrel⟩ := Env.cyclicPair_mutLoanOrigin hb hinner hw ht
-    obtain ⟨π_b₀, δ₀, δ, sp, current, hsBorrow, hc⟩ := hs.mlToMb hsLoan
+    obtain ⟨π_b₀, δ₀, δ, sp₀, sp, current, hsBorrow, hc⟩ := hs.mlToMb hsLoan
     have hne : π_b₀ ≠ π_b := by
       intro he
       subst π_b₀
@@ -64,8 +64,8 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         (hs.loanUnique hl hsLoan rfl rfl)
     obtain ⟨π', current', htBorrow, hrel'⟩ :=
       Env.cyclicPair_mutBorrowTarget hb hr hinner hw hsBorrow hne
-    exact ⟨π', δ₀, δ, sp, current', htBorrow, hc⟩
-  · intro π k γ₀ γ sp current ht
+    exact ⟨π', δ₀, δ, sp₀, sp, current', htBorrow, hc⟩
+  · intro π k γ₀ γ sp₀ sp current ht
     obtain ⟨π₀, oldCurrent, hsBorrow, hrel⟩ :=
       Env.cyclicPair_mutBorrowOrigin hb hinner hw ht
     obtain ⟨π_l₀, vis₀, δ₀, δ, sf, ss, hsLoan, hc⟩ := hs.mbToMl hsBorrow
@@ -108,7 +108,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       exact ⟨π', vis₀, δ, sf, ss, htLoan,
         hnewCurrent.trans (holdCurrent.symm.trans hc)⟩
 
-  · intro π_l π_b' res' res_b' vis' k a₀ a₁ a' b₀ b₁ a b' b p p' f f' ts ts' c hl' hb'
+  · intro π_l π_b' res' res_b' vis' k a₀ a₁ a' b₀ b₁ a b' b p p' f f₀' f' ts ts' c hl' hb'
     obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
       (s := .loan res' k a₀ a p vis' b₀ b f ts) hb hinner hw hl'
     obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw
@@ -117,7 +117,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl) hb'
     exact hs.rlRbCompat hl₀ hb₀
-  · intro π_l π_b' vis' k A b₀ b₁ b b' f f' p ts ts' c hl' hb'
+  · intro π_l π_b' vis' k A b₀ b₁ b b' f f₀' f' p ts ts' c hl' hb'
     obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
       (s := .cyclicLoan vis' k A b₀ b f ts) hb hinner hw hl'
     obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw

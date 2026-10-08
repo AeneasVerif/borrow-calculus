@@ -669,7 +669,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | cyclicMutLoan hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
     case mutBorrow =>
-      intro Α Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
+      intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
         hv hv' hα hpromise hsubInner ih
         fuel
       induction fuel
@@ -698,17 +698,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | mutBorrow hsource hτ hge hcompat hinner =>
           injection hsource
           subst_vars
-          refine .mutBorrow rfl rfl hge
-            (BC.Compat.trans
-              (hpromise.toCompat hD
-                ((BC.Subtype.wellFormed_compat hD hpromise).1.mpr
-                  hwf.2.2.2))
-              hcompat)
-            ?_
+          refine .mutBorrow rfl rfl hge hcompat ?_
           exact ih (fuel + 1) Γ' _ (by
             simp only [BC.Value.mutBorrow.sizeOf_spec] at hsize
             omega) hΓΓ' hWfΓ'
-            _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓwf hret) hwf.2.2.1 hinner
+            _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓwf hret) hwf.2.2.2.1 hinner
       | bot hτ hcompat =>
           exact .bot hτ
             (hcompat.subtype_of_le hD hΓwf
@@ -2441,10 +2435,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
           | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
     case resBorrow =>
-      intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hres fuel
+      intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres fuel
       subst v; subst v'
       have hstep : Subtype D Δ Γ Α Λ
-          (.resBorrow res ℓ α₀ α p ts β₀ β f) (.resBorrow res' ℓ α₀ α' p ts' β₀ β' f') :=
+          (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) (.resBorrow res' ℓ α₀ α' p ts' β₀ β' f₀ f') :=
         .resBorrow rfl rfl ha hb hpre hs hf hres
       induction fuel with
       | zero => intro Γ' τ hsize; omega
@@ -2463,10 +2457,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | resBorrow hv ha₀ hb₀ hmem hc hview =>
               cases hv
-              have hfwf := (hf.wellFormed_iff hD).mpr hwf.2.2.2.2.2.2.2.1
               have hmem' := List.mem_cons.mpr (show _ = p ∨ _ ∈ ts' from
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
-              exact .resBorrow rfl ha₀ hb₀ hmem' ((hf.toCompat hD hfwf).trans hc) hview
+              exact .resBorrow rfl ha₀ hb₀ hmem' hc hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutBorrowDeadRight hτ hdead hc =>
               exact .mutBorrowDeadRight hτ hdead (hc.subtype_of_le hD hΓwf hret hstep hwf)
@@ -2534,10 +2527,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | activatedResLoanSkip hv | activatedResBorrowSkip hv | box hv | botBot hv
           | botEnter hv | shrLoanLeft hv | adt hv | cons hv => cases hv
     case cyclicResBorrow =>
-      intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs fuel
+      intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs fuel
       subst v; subst v'
       have hstep : Subtype D Δ Γ Α Λ
-          (.cyclicResBorrow ℓ Α_c β₀ β f p ts) (.cyclicResBorrow ℓ Α_c β₀ β' f' p ts') :=
+          (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) (.cyclicResBorrow ℓ Α_c β₀ β' f₀ f' p ts') :=
         .cyclicResBorrow rfl rfl hb hpre hf hs
       induction fuel with
       | zero => intro Γ' τ hsize; omega
@@ -2556,10 +2549,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | cyclicResBorrow hv hτ hb₀ hmem hc hview =>
               cases hv
-              have hfwf := (hf.wellFormed_iff hD).mpr hwf.2.2.2.2.1
               have hmem' := List.mem_cons.mpr (show _ = p ∨ _ ∈ ts' from
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
-              exact .cyclicResBorrow rfl hτ hb₀ hmem' ((hf.toCompat hD hfwf).trans hc) hview
+              exact .cyclicResBorrow rfl hτ hb₀ hmem' hc hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutBorrowDeadRight hτ hdead hc =>
               exact .mutBorrowDeadRight hτ hdead (hc.subtype_of_le hD hΓwf hret hstep hwf)

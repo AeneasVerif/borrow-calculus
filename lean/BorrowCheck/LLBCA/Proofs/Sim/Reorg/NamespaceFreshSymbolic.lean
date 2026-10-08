@@ -170,9 +170,9 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       trivial
     · exact hwf.bindingsWf p (List.mem_cons_of_mem _ hm)
   · intro π vis ℓ α₀ α f fs hr
-    obtain ⟨π', β₀, β, p, v, hr', hrel⟩ := hwf.mlToMb (back (by simp) hr)
-    exact ⟨π', β₀, β, p, v, forward (by simp) hr', hrel⟩
-  · intro π ℓ α₀ α p v hr
+    obtain ⟨π', β₀, β, p₀, p, v, hr', hrel⟩ := hwf.mlToMb (back (by simp) hr)
+    exact ⟨π', β₀, β, p₀, p, v, forward (by simp) hr', hrel⟩
+  · intro π ℓ α₀ α p₀ p v hr
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hwf.mbToMl (back (by simp) hr)
     exact ⟨π', vis, β₀, β, f, fs, forward (by simp) hr', hrel⟩
   · intro π vis ℓ Α_c α f fs hr
@@ -182,18 +182,18 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hwf.cmbToCml (back (by simp) hr)
     exact ⟨π', vis, α, f, fs, forward (by simp) hr', hty⟩
   · intro π res vis ℓ α₀ β₀ β α p f fs v hr
-    obtain ⟨π', res', α', β', p', f', fs', hr', hp, hf⟩ :=
+    obtain ⟨π', res', α', β', p', f₀', f', fs', hr', hp, hf⟩ :=
       hwf.rlToRb (back (by simp) hr)
-    exact ⟨π', res', α', β', p', f', fs', forward (by simp) hr', hp, hf⟩
-  · intro π res ℓ α₀ α β₀ β p f fs hr
+    exact ⟨π', res', α', β', p', f₀', f', fs', forward (by simp) hr', hp, hf⟩
+  · intro π res ℓ α₀ α β₀ β p f₀ f fs hr
     obtain ⟨π', res', vis, α', β', p', f', fs', v, hr', hp, hf⟩ :=
       hwf.rbToRl (back (by simp) hr)
     exact ⟨π', res', vis, α', β', p', f', fs', v, forward (by simp) hr', hp, hf⟩
   · intro π vis ℓ Α_c β₀ β f fs v hr
-    obtain ⟨π', β', f', p, fs', hr', hty, hf⟩ :=
+    obtain ⟨π', β', f₀', f', p, fs', hr', hty, hf⟩ :=
       hwf.crlToCrb (back (by simp) hr)
-    exact ⟨π', β', f', p, fs', forward (by simp) hr', hty, hf⟩
-  · intro π ℓ Α_c β₀ β f p fs hr
+    exact ⟨π', β', f₀', f', p, fs', forward (by simp) hr', hty, hf⟩
+  · intro π ℓ Α_c β₀ β f₀ f p fs hr
     obtain ⟨π', vis, β', f', fs', v, hr', hty, hf⟩ :=
       hwf.crbToCrl (back (by simp) hr)
     exact ⟨π', vis, β', f', fs', v, forward (by simp) hr', hty, hf⟩
@@ -362,7 +362,7 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
     (hread : Read out Q r) (hne : r ≠ new)
     (hsimple :
       (∀ x, r ≠ .box x) ∧
-      (∀ ℓ α₀ α p c, r ≠ .mutBorrow ℓ α₀ α p c) ∧
+      (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
       (∀ x τ, r ≠ .bot (some x) τ) ∧
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
@@ -383,11 +383,11 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
       exact hS (by simpa using hz)
     have hdesc := ancestor_descendable hr hb hqp hne'
     rcases write_out_descendable hi hS hdesc with
-      ⟨x, he⟩ | ⟨ℓ, a₀, a, p, c, he⟩ | ⟨x, τ, he⟩ |
+      ⟨x, he⟩ | ⟨ℓ, a₀, a, p₀, p, c, he⟩ | ⟨x, τ, he⟩ |
       ⟨vs, he⟩ | ⟨T, n, c, αs, ts, vs, he⟩ | ⟨a, x, he⟩ |
       ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, he⟩
     · exact (hsimple.1 _ he).elim
-    · exact (hsimple.2.1 _ _ _ _ _ he).elim
+    · exact (hsimple.2.1 _ _ _ _ _ _ he).elim
     · exact (hsimple.2.2.1 _ _ he).elim
     · exact (hsimple.2.2.2.1 _ he).elim
     · exact (hsimple.2.2.2.2.1 _ _ _ _ _ _ he).elim
@@ -395,12 +395,12 @@ private theorem Write.mut_leaf_read_back {v out old new r : Value} {P Q : PathEl
     · exact (hsimple.2.2.2.2.2.2 _ _ _ _ _ _ _ _ _ _ he).elim
 
 private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p : BC.Value} {c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p : BC.Value} {c : Value}
     (hw : Write v P new out) (hr : Read v P old)
     (hleaf : ∀ e, new.childAt e = none)
-    (hne : ∀ c, Value.mutBorrow ℓ α₀ α p c ≠ new)
-    (hread : Read out Q (.mutBorrow ℓ α₀ α p c)) :
-    ∃ c₀, Read v Q (.mutBorrow ℓ α₀ α p c₀) := by
+    (hne : ∀ c, Value.mutBorrow ℓ α₀ α p₀ p c ≠ new)
+    (hread : Read out Q (.mutBorrow ℓ α₀ α p₀ p c)) :
+    ∃ c₀, Read v Q (.mutBorrow ℓ α₀ α p₀ p c₀) := by
   rcases hw.leaf_read_origin hr hleaf hread with ⟨he, hv⟩ |
     ⟨before, hb, he | ⟨S, hS, hP, hi⟩⟩
   · exact (hne c hv).elim
@@ -489,7 +489,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have back {π : Path} {r : Value} (hne : r ≠ .lit (some (t, true)) lv)
       (hsimple :
         (∀ x, r ≠ .box x) ∧
-        (∀ ℓ α₀ α p c, r ≠ .mutBorrow ℓ α₀ α p c) ∧
+        (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
         (∀ x τ, r ≠ .bot (some x) τ) ∧
         (∀ vs, r ≠ .tuple vs) ∧
         (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
@@ -503,7 +503,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have forward {π : Path} {r : Value} (hne : r ≠ .lit tag lv)
       (hsimple :
         (∀ x, r ≠ .box x) ∧
-        (∀ ℓ α₀ α p c, r ≠ .mutBorrow ℓ α₀ α p c) ∧
+        (∀ ℓ α₀ α p₀ p c, r ≠ .mutBorrow ℓ α₀ α p₀ p c) ∧
         (∀ x τ, r ≠ .bot (some x) τ) ∧
         (∀ vs, r ≠ .tuple vs) ∧
         (∀ T n c αs ts vs, r ≠ .adt T n c αs ts vs) ∧
@@ -515,15 +515,15 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         h hne hsimple⟩) (a := ()) hr
     exact hu
   have backMb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p : BC.Value} {c : Value} (hr : EnvRead (Ω.update i out) π (.mutBorrow ℓ a₀ a p c)) :
-      ∃ c₀, EnvRead Ω π (.mutBorrow ℓ a₀ a p c₀) :=
-    update_read_family (F := Value.mutBorrow ℓ a₀ a p) hl
+      {p₀ p : BC.Value} {c : Value} (hr : EnvRead (Ω.update i out) π (.mutBorrow ℓ a₀ a p₀ p c)) :
+      ∃ c₀, EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c₀) :=
+    update_read_family (F := Value.mutBorrow ℓ a₀ a p₀ p) hl
       (fun h => hw.leaf_mutBorrow_back hm.toRead
         (by intro e; simp [Value.childAt]) (by intro c; simp) h) hr
   have forwardMb {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime}
-      {p : BC.Value} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p c)) :
-      ∃ c', EnvRead (Ω.update i out) π (.mutBorrow ℓ a₀ a p c') :=
-    update_read_family_forward (F := Value.mutBorrow ℓ a₀ a p) hl
+      {p₀ p : BC.Value} {c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ a₀ a p₀ p c)) :
+      ∃ c', EnvRead (Ω.update i out) π (.mutBorrow ℓ a₀ a p₀ p c') :=
+    update_read_family_forward (F := Value.mutBorrow ℓ a₀ a p₀ p) hl
       (fun h => hb.leaf_mutBorrow_back hm'.toRead
         (by intro e; simp [Value.childAt]) (by intro c; simp) h) hr
   have backRl {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
@@ -555,9 +555,9 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have backBorrow {π : Path} {r : Value} {ℓ : LoanId}
       (hr : EnvRead (Ω.update i out) π r) (hid : r.mutBorrowId = some ℓ) :
       ∃ r₀, EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
-    rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p, c, rfl⟩ |
-      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f, rfl⟩ |
-      ⟨A, b₀, b, f, p, ts, rfl⟩
+    rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
+      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
+      ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · obtain ⟨c₀, hr₀⟩ := backMb hr
       exact ⟨_, hr₀, rfl⟩
     · exact ⟨_, back (by simp) (by simp) hr, rfl⟩
@@ -605,10 +605,10 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     conditionalAgreement := ?_
     allLive := ?_ }
   · intro π vis ℓ a₀ a f fs hr
-    obtain ⟨π', b₀, b, p, c, hr', hrel⟩ := hwf.mlToMb (back (by simp) (by simp) hr)
+    obtain ⟨π', b₀, b, p₀, p, c, hr', hrel⟩ := hwf.mlToMb (back (by simp) (by simp) hr)
     obtain ⟨c', hr''⟩ := forwardMb hr'
-    exact ⟨π', b₀, b, p, c', hr'', hrel⟩
-  · intro π ℓ a₀ a p c hr
+    exact ⟨π', b₀, b, p₀, p, c', hr'', hrel⟩
+  · intro π ℓ a₀ a p₀ p c hr
     obtain ⟨c₀, hr₀⟩ := backMb hr
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     exact ⟨π', vis, b₀, b, f, fs, forward (by simp) (by simp) hr', hrel⟩
@@ -620,18 +620,18 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, a, f, fs, forward (by simp) (by simp) hr', hty⟩
   · intro π res vis ℓ a₀ b₀ b a p f fs c hr
     obtain ⟨c₀, hr₀⟩ := backRl hr
-    obtain ⟨π', res', a', b', p', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
-    exact ⟨π', res', a', b', p', f', fs', forward (by simp) (by simp) hr', hp, hf⟩
-  · intro π res ℓ a₀ a b₀ b p f fs hr
+    obtain ⟨π', res', a', b', p', f₀', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
+    exact ⟨π', res', a', b', p', f₀', f', fs', forward (by simp) (by simp) hr', hp, hf⟩
+  · intro π res ℓ a₀ a b₀ b p f₀ f fs hr
     obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ :=
       hwf.rbToRl (back (by simp) (by simp) hr)
     obtain ⟨c', hr''⟩ := forwardRl hr'
     exact ⟨π', res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
   · intro π vis ℓ Α_c b₀ b f fs c hr
-    obtain ⟨π', b', f', p, fs', hr', hty, hf⟩ :=
+    obtain ⟨π', b', f₀', f', p, fs', hr', hty, hf⟩ :=
       hwf.crlToCrb (back (by simp) (by simp) hr)
-    exact ⟨π', b', f', p, fs', forward (by simp) (by simp) hr', hty, hf⟩
-  · intro π ℓ Α_c b₀ b f p fs hr
+    exact ⟨π', b', f₀', f', p, fs', forward (by simp) (by simp) hr', hty, hf⟩
+  · intro π ℓ Α_c b₀ b f₀ f p fs hr
     obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ :=
       hwf.crbToCrl (back (by simp) (by simp) hr)
     exact ⟨π', vis, b', f', fs', c, forward (by simp) (by simp) hr', hty, hf⟩
@@ -1201,7 +1201,7 @@ private theorem namespaceRegression_invariant :
     · simp [BC.DeclCtx.WellFormed, BC.DeclCtx.empty, BC.DeclCtx.HasTypeDecl, BC.DeclCtx.HasFunDecl]
     · intro π vis ℓ a₀ a f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ a₀ a p c hr
+    · intro π ℓ a₀ a p₀ p c hr
       simpa [Value.loans] using noLoans hr
     · intro π vis ℓ Α_c a f fs hr
       simpa [Value.loans] using noLoans hr
@@ -1209,11 +1209,11 @@ private theorem namespaceRegression_invariant :
       simpa [Value.loans] using noLoans hr
     · intro π res vis ℓ a₀ b₀ b a p f fs c hr
       simpa [Value.loans] using noLoans hr
-    · intro π res ℓ a₀ a b₀ b p f fs hr
+    · intro π res ℓ a₀ a b₀ b p f₀ f fs hr
       simpa [Value.loans] using noLoans hr
     · intro π vis ℓ Α_c b₀ b f fs c hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ Α_c b₀ b f p fs hr
+    · intro π ℓ Α_c b₀ b f₀ f p fs hr
       simpa [Value.loans] using noLoans hr
     · intro π π' ℓ v v' hr hr' hi hi'
       rcases namespaceRegression_read hr with rfl | rfl | rfl | rfl

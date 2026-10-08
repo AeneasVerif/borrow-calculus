@@ -130,7 +130,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     | true =>
         simp only [Value.expand, Value.toBC, BC.Value.expand, latestFuture_map]
   case mutBorrow =>
-    intro ℓ α₀ α p v ih h
+    intro ℓ α₀ α p₀ p v ih h
     simp only [Value.expand, Value.toBC, BC.Value.expand,
       ih (fun hr => h (.derefMutBorrow rfl rfl hr))]
   case virtualMutLoan =>
@@ -147,7 +147,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
     | false => simp only [Value.expand, Value.toBC, hv]
     | true => simp only [Value.expand, Value.toBC, BC.Value.expand, hv]
   case resBorrow =>
-    intro res ℓ α₀ α p ts β₀ β f _
+    intro res ℓ α₀ α p ts β₀ β f₀ f _
     cases res with
     | false => simp only [Value.expand, Value.toBC, BC.Value.expand, latestFuture_map]
     | true => simp only [Value.expand, Value.toBC, BC.Value.expand, latestFuture_map]
@@ -332,9 +332,10 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
     exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b f h.2.2.1,
       forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expand s b τ) h.2.2.2⟩
   case mutBorrow =>
-    intro ℓ α₀ α p v ih h
+    intro ℓ α₀ α p₀ p v ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
-    exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b p h.2.2.1, ih h.2.2.2⟩
+    exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b p₀ h.2.2.1,
+      BCValueAllFrozenDeep.expand s b p h.2.2.2.1, ih h.2.2.2.2⟩
   case deadMutBorrow =>
     intro α p c ov ih h
     cases ov with
@@ -382,23 +383,25 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
         simp only [Value.expand, Value.Frozen] at h ⊢
         exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ h.2.1, ih v rfl h.2.2⟩
   case resBorrow =>
-    intro res ℓ α₀ α p ts β₀ β f h
+    intro res ℓ α₀ α p ts β₀ β f₀ f h
     simp only [Value.expand, Value.Frozen] at h ⊢
     exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
       BCValueAllFrozenDeep.expand s b p h.2.2.2.2.1,
-      BCValueAllFrozenDeep.expand s b f h.2.2.2.2.2.1,
-      forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expand s b τ) h.2.2.2.2.2.2⟩
+      BCValueAllFrozenDeep.expand s b f₀ h.2.2.2.2.2.1,
+      BCValueAllFrozenDeep.expand s b f h.2.2.2.2.2.2.1,
+      forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expand s b τ) h.2.2.2.2.2.2.2⟩
   case activatedResBorrow =>
     intro α p β f v ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, BCValueAllFrozenDeep.expand s b p h.2.2.2.1,
       BCValueAllFrozenDeep.expand s b f h.2.2.2.2⟩
   case cyclicResBorrow =>
-    intro ℓ _ β₀ β f p ts h
+    intro ℓ _ β₀ β f₀ f p ts h
     simp only [Value.expand, Value.Frozen] at h ⊢
-    exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b f h.2.2.1,
-      BCValueAllFrozenDeep.expand s b p h.2.2.2.1,
-      forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expand s b τ) h.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b f₀ h.2.2.1,
+      BCValueAllFrozenDeep.expand s b f h.2.2.2.1,
+      BCValueAllFrozenDeep.expand s b p h.2.2.2.2.1,
+      forall_mem_map_of (fun τ _ => BCValueAllFrozenDeep.expand s b τ) h.2.2.2.2.2⟩
   case resLoan =>
     intro res ℓ α₀ α p v vis β₀ β f ts ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
@@ -485,9 +488,9 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, h.2.1, hτ f h.2.2.1, hτs ts h.2.2.2⟩
   case mutBorrow =>
-    intro ℓ α₀ α p v ih h
+    intro ℓ α₀ α p₀ p v ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, hτ p h.2.2.1, ih h.2.2.2⟩
+    exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, ih h.2.2.2.2⟩
   case deadMutBorrow =>
     intro α p c ov ih h
     cases ov with
@@ -531,18 +534,19 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
         simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
         exact ⟨h.1, hτ τ h.2.1, ih v rfl h.2.2⟩
   case resBorrow =>
-    intro res ℓ α₀ α p ts β₀ β f h
+    intro res ℓ α₀ α p ts β₀ β f₀ f h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hτ p h.2.2.2.2.1, hτ f h.2.2.2.2.2.1,
-      hτs ts h.2.2.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hτ p h.2.2.2.2.1, hτ f₀ h.2.2.2.2.2.1,
+      hτ f h.2.2.2.2.2.2.1, hτs ts h.2.2.2.2.2.2.2⟩
   case activatedResBorrow =>
     intro α p β f v ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, h.2.1, ih h.2.2.1, hτ p h.2.2.2.1, hτ f h.2.2.2.2⟩
   case cyclicResBorrow =>
-    intro ℓ _ β₀ β f p ts h
+    intro ℓ _ β₀ β f₀ f p ts h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, h.2.2.1, hτ f h.2.2.2.1, hτ p h.2.2.2.2.1, hτs ts h.2.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, h.2.2.1, hτ f₀ h.2.2.2.1, hτ f h.2.2.2.2.1, hτ p h.2.2.2.2.2.1,
+      hτs ts h.2.2.2.2.2.2⟩
   case resLoan =>
     intro res ℓ α₀ α p v vis β₀ β f ts ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢

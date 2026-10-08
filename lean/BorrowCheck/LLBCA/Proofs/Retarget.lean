@@ -113,7 +113,7 @@ theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.MutBorrowLinked D Δ Γ Ω := by
-  intro Q ℓ α_b₀ α_b τ_p v_c hr
+  intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
     h.mbToMl (hread.append hr)
   exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩

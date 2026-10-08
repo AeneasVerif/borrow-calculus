@@ -83,11 +83,11 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     have heq := hrel.loan_eq rfl (fun _ => rfl)
     subst old
-    obtain ⟨π_b, β₀, β, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
+    obtain ⟨π_b, β₀, β, τ_p_0, τ_p, c, hb, hpair⟩ := hwf.mlToMb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β₀, β, τ_p, d, hb', hpair⟩
-  · intro π ℓ α₀ α τ_p c hb
+    exact ⟨π_b, β₀, β, τ_p_0, τ_p, d, hb', hpair⟩
+  · intro π ℓ α₀ α τ_p_0 τ_p c hb
     cases hb with
     | base hlook hr =>
         obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
@@ -115,14 +115,14 @@ theorem Env.InitialViews.wellFormed
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
-    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     have heq := hborrow.invert
     subst borrow
-    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
-  · intro π res_b ℓ a₀ α b₀ β p f ts hb
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb', hp, hf⟩
+  · intro π res_b ℓ a₀ α b₀ β p f₀ f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    have heq : old = .resBorrow res_b ℓ a₀ α p ts b₀ β f := hrel.invert_back
+    have heq : old = .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f := hrel.invert_back
     subst old
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
@@ -131,14 +131,14 @@ theorem Env.InitialViews.wellFormed
   · intro π vis ℓ Α_c b₀ β f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
-    obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
+    obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     have heq := hborrow.invert
     subst borrow
-    exact ⟨π_b, β_b, f_b, p, ts_b, hb', hc.hasType ht, hf⟩
-  · intro π ℓ Α_c b₀ β f p ts hb
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', hc.hasType ht, hf⟩
+  · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f p ts := hrel.invert_back
+    have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := hrel.invert_back
     subst old
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
@@ -168,9 +168,9 @@ theorem Env.InitialViews.closedCycles
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
     exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
-  · intro π ℓ Α_c b₀ β f p ts hb
+  · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f p ts := hrel.invert_back
+    have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := hrel.invert_back
     subst old
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl

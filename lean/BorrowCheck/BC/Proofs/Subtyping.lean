@@ -516,7 +516,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     exact ihf x hx
   case resBorrow =>
     intros
-    rename_i he₁ _ _ _ _ _ x hx
+    rename_i he₁ _ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case resLoanActivate =>
@@ -549,7 +549,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     intro _ _ _ _ _ _ ih₀ ih₁ x hx
     exact ih₀ x (ih₁ x hx)
   case mutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case shrBorrow =>
@@ -953,10 +953,10 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       simpa only [Value.shape] using ihc
   case resBorrow =>
       intros
-      rename_i he₀ he₁ _ _ _ hf ihp
+      rename_i he₀ he₁ _ _ _ _ ihp ihf
       subst he₀
       subst he₁
-      simp only [Value.shape, hf.toShape, ihp]
+      simp only [Value.shape, ihp, ihf]
   case resLoanActivate =>
       intros
       rename_i he₀ he₁ _ _ hcf
@@ -984,9 +984,9 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       intro _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ hp _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ ihp ihc
       subst he0; subst he1
-      simp only [Value.shape, hp.toShape, ih]
+      simp only [Value.shape, ihp, ihc]
   case shrBorrow =>
       intro _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1
@@ -1495,8 +1495,8 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
       intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf _ hΓ
       exact .resLoan he₀ he₁ (hΓ.lftLe hα) (hΓ.lftLe hβ) hp (ihc _ hΓ) (ihf _ hΓ)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ hf ihp _ hΓ
-      exact .resBorrow he₀ he₁ (hΓ.lftLe hα) (hΓ.lftLe hβ) (ihp _ hΓ) hf
+      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf _ hΓ
+      exact .resBorrow he₀ he₁ (hΓ.lftLe hα) (hΓ.lftLe hβ) (ihp _ hΓ) (ihf _ hΓ)
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf _ hΓ
       exact .resLoanActivate he₀ he₁ (hΓ.lftDead hd) hpc hcf
@@ -1513,8 +1513,8 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
       intros; rename_i ih₀ ih₁ _ hΓ
       exact .transRule (ih₀ _ hΓ) (ih₁ _ hΓ)
   case mutBorrow =>
-      intros; rename_i he0 he1 hle hc _ ih _ hΓ
-      exact SharedSubtype.mutBorrow he0 he1 (hΓ.lftLe hle) hc (ih _ hΓ)
+      intros; rename_i he0 he1 hle _ _ ihp ihc _ hΓ
+      exact SharedSubtype.mutBorrow he0 he1 (hΓ.lftLe hle) (ihp _ hΓ) (ihc _ hΓ)
   case shrBorrow =>
       intros; rename_i he0 he1 hlt _ ih _ hΓ
       exact SharedSubtype.shrBorrow he0 he1 (hΓ.lftLe hlt) (ih _ hΓ)

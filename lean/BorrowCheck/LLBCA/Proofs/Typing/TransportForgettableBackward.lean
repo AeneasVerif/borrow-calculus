@@ -109,7 +109,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               exact forgettableOfHiddenMutLoan hwf rfl rfl hforget
           | true =>
               exact .mutLoan rfl (by simpa only [Value.toBC] using hforget)
-      | mutBorrow ℓ α₀ α τ_p inner =>
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBC] at hforget
           cases hforget
           case mutBorrow hsub hinner he =>
@@ -118,7 +118,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- at `inside = true` the index is inert: run the IH at the content's WF index
               have hc := ih (sizeOf inner) (by
                 simp only [Value.mutBorrow.sizeOf_spec] at hsize
-                omega) hwf.2.2.1 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
+                omega) hwf.2.2.2.1 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
               exact hc.change_alpha (fun _ _ => Or.inl rfl)
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction

@@ -421,7 +421,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     writeExists_of_place hpl
       (.mutLoan true ℓ α α τ_p [])
   let target :=
-    Value.mutBorrow ℓ α (some β) τ_p v_c
+    Value.mutBorrow ℓ α (some β) τ_p τ_p v_c
   refine ⟨Ω', target,
     EvalRv.mutBorrow rfl hpl (by simpa only [hto] using hcompat) hwfτ
       hβ hαβ hfresh hwrite rfl,
@@ -472,20 +472,20 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hfresh : Ω.FreshLoan ℓ := by
     simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfreshSet
   let loan := Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []
-  let target := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f
+  let target := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f
   have hloanWf : loan.WellFormed D Δ Γ ∅ := by
     simp only [loan, Value.WellFormed]
     exact ⟨.refl rfl, .refl rfl, hab, (by simpa using hc), hpc'.symm, hpf,
       trivial, (by intro he; cases he), (by intro he; cases he), hwp, hwfF, by simp⟩
   have htargetWf : target.WellFormed D Δ Γ ∅ := by
     simp only [target, Value.WellFormed, latestFuture]
-    exact ⟨.refl rfl, .refl rfl, hab, (by simp), trivial, hpf, hwp, hwfF, by simp⟩
+    exact ⟨.refl rfl, .refl rfl, hab, (by simp), trivial, hpf, .refl rfl, hwp, hwfF, by simp⟩
   have hloanLive : loan.AllValidLifetimes Γ := by
     simp only [loan, Value.AllValidLifetimes]
     exact ⟨hα, hα, hβ, hβ, hal, halp, half, by simp⟩
   have htargetLive : target.AllValidLifetimes Γ := by
     simp only [target, Value.AllValidLifetimes]
-    exact ⟨hα, hα, hβ, hβ, halp, half, by simp⟩
+    exact ⟨hα, hα, hβ, hβ, halp, half, half, by simp⟩
   obtain ⟨Ω', hwrite⟩ := writeExists_of_place hpl loan
   obtain ⟨root, hlook⟩ : ∃ root, Ω.lookup i_l = some root := by
     cases hpl.read_at_output with

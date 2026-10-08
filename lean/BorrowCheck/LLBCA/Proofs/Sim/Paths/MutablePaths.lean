@@ -15,8 +15,8 @@ inductive MutRead : Value → PathElems → Value → Prop where
       v = .box v₀ → P = .deref :: Q →
       MutRead v₀ Q v' → MutRead v P v'
   | derefMutBorrow : ∀ {v v_c v' : Value} {P Q : PathElems}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v_c → P = .deref :: Q →
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → P = .deref :: Q →
       MutRead v_c Q v' → MutRead v P v'
   | fakeMutLoan : ∀ {v v₀ v' : Value} {P Q : PathElems} {α : Option Lifetime},
       v = .fakeMutLoan α v₀ → P = .loan :: Q →

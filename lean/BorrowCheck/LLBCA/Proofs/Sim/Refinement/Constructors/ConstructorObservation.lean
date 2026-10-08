@@ -421,8 +421,8 @@ theorem SharedSubtypeVT.cml_constructor_base
       cases he
 
 def Value.reservedViewBase : Value → Option BC.Value
-  | .resBorrow _ _ α₀ _ p _ β₀ _ f => some (.resBorrow (some α₀) p (some β₀) f)
-  | .cyclicResBorrow _ _ β₀ _ f p _ => some (.mutBorrow (some β₀) f p)
+  | .resBorrow _ _ α₀ _ p _ β₀ _ f₀ _ => some (.resBorrow (some α₀) p (some β₀) f₀)
+  | .cyclicResBorrow _ _ β₀ _ f₀ _ p _ => some (.mutBorrow (some β₀) f₀ p)
   | _ => none
 
 theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -456,13 +456,13 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       subst hv
       cases Option.some.inj he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.1
       exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
   | cyclicResBorrow hv ht hβ hm hf hs =>
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
-      have hp := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
       exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
@@ -800,7 +800,7 @@ private theorem SharedSubtype.accessReady_back
   case resLoanActivate | resLoanDeadRight =>
       intros; subst_vars; assumption
   case resBorrow =>
-      intros; rename_i hv hw hα hβ _ _ _ hh
+      intros; rename_i hv hw hα hβ _ _ _ _ hh
       subst hv; subst hw
       exact ⟨hh.1, .leDead hh.2.1 hα, fun hd => hh.2.2 (.leDead hd hβ)⟩
   case resBorrowActivate =>
@@ -812,7 +812,7 @@ private theorem SharedSubtype.accessReady_back
       subst hv; subst hw
       exact ⟨hh.1, hh.2.2⟩
   case mutBorrow =>
-      intros; rename_i hv hw hl _ _ _ hh
+      intros; rename_i hv hw hl _ _ _ _ hh
       subst hv; subst hw
       exact ⟨hh.1, fun hd => hh.2 (.leDead hd hl)⟩
   case shrBorrow =>
@@ -928,6 +928,23 @@ decreasing_by
     simp_wf
     omega
 
+private theorem accessHead_promiseField {Γ : LftCtx} {v : Value} {kind : Nat}
+    (hr : accessReady kind Γ v) :
+    promiseField Γ (accessHead v) = promiseField Γ v := by
+  classical
+  cases v with
+  | mutLoan α v =>
+      simpa only [accessHead, promiseField, if_pos hr.1] using accessHead_promiseField hr.2
+  | shrLoan α v =>
+      exact accessHead_promiseField (v := v) hr
+  | resLoan α p c β f =>
+      simpa only [accessHead, promiseField, if_pos hr.1] using accessHead_promiseField hr.2
+  | resBorrow α p β f =>
+      simp only [accessHead, promiseField]
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
+  | symbolic | ifThenElse => rfl
+termination_by sizeOf v
+
 private def AccessHeadForm (Γ : LftCtx) (kind : Nat) (v : Value) : Prop :=
   match kind with
   | 0 => ∃ c, v = .box c
@@ -1016,11 +1033,13 @@ theorem SharedSubtype.tuple_source_view
 
 theorem SharedSubtype.mutBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
+    (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise target)) :
     ∃ α p c, accessHead source = .mutBorrow (some α) p c ∧
       SharedSubtype D Δ Γ source (.mutBorrow (some α) p c) ∧
-      LftGe Γ (some α) (some β) ∧ Compat D p promise ∧ SharedSubtype D Δ Γ c target := by
+      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ promise p ∧
+      SharedSubtype D Δ Γ c target := by
+  classical
   have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
   have hr := h.accessReady_back 2 ⟨rfl, hdβ⟩
   obtain ⟨α, p, c, he, hlα⟩ := accessHead_form hr
@@ -1033,12 +1052,12 @@ theorem SharedSubtype.mutBorrow_source_view
   have hb : accessFields 2 Γ (.mutBorrow (some β) promise target) = some (some β, [target]) := by
     simp only [accessFields, ↓reduceIte, if_neg hdβ]
   obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
-  have hwn := Value.WellFormed.mutBorrow_iff.mp ((hn.wellFormed_iff hD).mp hw)
-  have hwt := Value.WellFormed.mutBorrow_iff.mp ((h.wellFormed_iff hD).mp hw)
-  have hshape : p.shape = promise.shape ∧ c.shape = target.shape := by
-    simpa only [Value.shape, Shape.mutBorrow.injEq] using hn.toShape.symm.trans h.toShape
-  exact ⟨α, p, c, he, hn, hge, Compat.ofShape hwn.2.1 hwt.2.1 hshape.1,
-    hfields.get (i := 0) (by simp) (by simp)⟩
+  obtain ⟨p₀, hp₀, hpromise⟩ := h.preserves_promiseField promise
+    (by simp only [promiseField, if_neg hdβ])
+  rw [← accessHead_promiseField hr, he] at hp₀
+  simp only [promiseField, if_neg hdα, Option.some.injEq] at hp₀
+  subst hp₀
+  exact ⟨α, p, c, he, hn, hge, hpromise, hfields.get (i := 0) (by simp) (by simp)⟩
 
 theorem SharedSubtype.shrBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}

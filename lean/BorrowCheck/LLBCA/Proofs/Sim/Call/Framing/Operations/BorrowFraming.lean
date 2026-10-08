@@ -157,7 +157,7 @@ theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}
         (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets])).trans
         (erasedEq_write_frameTransport (hwb.enlargeMut_loan_read hb hl) hwl hbc
           (by simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]))
-  | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
+  | @reserved π_l π_b vis _ _ _ _ _ _ _ _ _ _ _ _ _ _ hl hb _ _ hwl hwb =>
       have hbc : ∀ {ℓ A A' β₀ β τ_f τs v},
           (Value.cyclicResLoan vis ℓ A' β₀ β τ_f τs v).toBC =
             (Value.cyclicResLoan vis ℓ A β₀ β τ_f τs v).toBC := by

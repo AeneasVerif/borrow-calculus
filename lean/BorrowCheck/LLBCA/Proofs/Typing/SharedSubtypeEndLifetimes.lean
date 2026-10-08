@@ -165,7 +165,7 @@ private theorem Value.EndLifetimes.toBCShape
       | true =>
           simp only [Value.toBC, BC.Value.shape]
           exact latestFuture_shape_end hf hlen hs
-  | mutBorrow hsource hout hp hc ih =>
+  | mutBorrow hsource hout _ hp hc ih =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm ih
@@ -201,9 +201,9 @@ private theorem Value.EndLifetimes.toBCShape
           | false => simpa only [Value.toBC] using latestFuture_shape_end hf hlen hs
           | true => simpa only [Value.toBC, BC.Value.shape] using latestFuture_shape_end hf hlen hs
       | true => simpa only [Value.toBC, BC.Value.shape] using ih
-  | resBorrow hsource hout hp hlen hs hf =>
+  | resBorrow hsource hout hp hlen hs hf₀ hf =>
       subst_vars
-      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
+      rename_i res ℓ α₀ α β₀ β p p' f₀ f₀' f f' ts ts'
       cases res with
       | false =>
           simp only [Value.toBC, BC.Value.shape]
@@ -224,7 +224,7 @@ private theorem Value.EndLifetimes.toBCShape
       cases vis with
       | false => simpa only [Value.toBC] using latestFuture_shape_end hf hlen hs
       | true => simpa only [Value.toBC, BC.Value.shape] using latestFuture_shape_end hf hlen hs
-  | cyclicResBorrow hsource hout hp hlen hs hf =>
+  | cyclicResBorrow hsource hout hp hlen hs _ hf =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hf.shape.symm (latestFuture_shape_end hp hlen hs)
@@ -733,7 +733,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hendv with
-      | mutBorrow hsource hout hendp hendc =>
+      | mutBorrow hsource hout hendp₀ _ hendc =>
         injection hsource
         subst_vars
         obtain ⟨τ'''_p, τ'_c, houtT, hendp', hendc'⟩ :=
@@ -741,7 +741,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         rw [houtT]
         exact .mutBorrow rfl rfl
           (hctx.lftLeLeft hα)
-          (hpromise.endLifetimes hD hwfv.2.1 hendp hendp')
+          (hpromise.endLifetimes hD hctx.endCtx
+            (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
           (ih hctx hwfv.2.2 hendc hendc'
             (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2)
       | _ => simp only [reduceCtorEq] at *
@@ -850,16 +851,17 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       intro v' τ' hendv hend hwfτ
       subst hv
       cases hendv with
-      | resBorrow hv ho hep hlen hes hef =>
+      | resBorrow hv ho hep hlen hes hef₀ _ =>
           cases hv
           subst ho
           obtain ⟨view', hmem', heview⟩ := ended_view hep hlen hes hmem
           obtain ⟨f', hef'⟩ := BC.Value.existsEndLifetimes (D := D) Ξ _
-          have hbc := hshared.endLifetimes hD hctx.endCtx
-            ((hshared.wellFormed_iff hD).mpr hwfτ)
+          have hwres := (hshared.wellFormed_iff hD).mpr hwfτ
+          have hbc := hshared.endLifetimes hD hctx.endCtx hwres
             (BC.Value.EndLifetimes.resBorrow rfl rfl rfl rfl heview hef') hend
           exact .resBorrow rfl (hctx.lftLeRight ha) (hctx.lftLeLeft hb) hmem'
-            (hf.endLifetimes hD hwfv.2.2.1 hef hef') hbc
+            (hf.endLifetimes hD hctx.endCtx
+              (BC.Value.WellFormed.resBorrow_iff.mp hwres).2.2 hef' hef₀) hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
       | ifThenElse hv
       | deadMutBorrowSome hv | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
@@ -891,7 +893,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨f', c', ho, hef', hec'⟩ := hend.mutBorrow_inv
       rw [ho]
       cases hendv with
-      | cyclicResBorrow hv hov hep hlen hes hef =>
+      | cyclicResBorrow hv hov hep hlen hes hef₀ _ =>
           cases hv
           subst hov
           obtain ⟨view', hmem', heview⟩ := ended_view hep hlen hes hmem
@@ -900,7 +902,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             · exact hwfv.2.2.1
             · exact hwfv.2.2.2 _ hm
           exact .cyclicResBorrow rfl rfl (hctx.lftLeLeft hb) hmem'
-            (hf.endLifetimes hD hwfv.2.1 hef hef')
+            (hf.endLifetimes hD hctx.endCtx
+              (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hef' hef₀)
             (hcurrent.endLifetimes hD hctx.endCtx hwview heview hec')
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrowNone hv
       | ifThenElse hv

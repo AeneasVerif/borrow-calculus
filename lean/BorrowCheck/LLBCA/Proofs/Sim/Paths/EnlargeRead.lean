@@ -110,11 +110,11 @@ theorem EnvWrite.enlargeMut_loan_read {Ω Ω₁ : Env} {π_b π_l : Path} {vis :
     after the first write. -/
 theorem EnvWrite.enlargeRes_borrow_read {Ω Ω₁ : Env} {π_l π_b : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
-    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ'_s))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
     (hw : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁) :
-    EnvRead Ω₁ π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τ'_s) :=
+    EnvRead Ω₁ π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) :=
   hw.read_leaf_fwd hl
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) hb
     (hb.ne_of_ne hl (by simp))

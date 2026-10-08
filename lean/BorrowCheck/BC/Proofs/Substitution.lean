@@ -309,11 +309,11 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       exact .resLoan rfl rfl (hΓ.1 hα) (hΓ.1 hβ) (Compat.substDecl hD hp h₀.1)
         (ihc Δ' Γ hΓ h₀.2.1 h₁.2.1) (ihf Δ' Γ hΓ h₀.2.2 h₁.2.2)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ hf ihp Δ' Γ hΓ h₀ h₁
+      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf Δ' Γ hΓ h₀ h₁
       subst he₀; subst he₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       exact .resBorrow rfl rfl (hΓ.1 hα) (hΓ.1 hβ)
-        (ihp Δ' Γ hΓ h₀.1 h₁.1) (Compat.substDecl hD hf h₀.2)
+        (ihp Δ' Γ hΓ h₀.1 h₁.1) (ihf Δ' Γ hΓ h₁.2 h₀.2)
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf Δ' Γ hΓ h₀ h₁
       subst he₀; subst he₁
@@ -346,10 +346,10 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       have hm : wₘ.ArityOk D := (hwrap.arityOk_iff hD).mp h₀
       exact .transRule (ih₀ Δ' Γ hΓ h₀ hm) (ih₁ Δ' Γ hΓ hm h₂)
   case mutBorrow =>
-      intros; rename_i hv₀ hv₁ hge hcp _ ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i hv₀ hv₁ hge _ _ ihp ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-      exact .mutBorrow rfl rfl (hΓ.1 hge) (Compat.substDecl hD hcp h₀.1)
+      exact .mutBorrow rfl rfl (hΓ.1 hge) (ihp Δ' Γ hΓ h₁.1 h₀.1)
         (ih Δ' Γ hΓ h₀.2 h₁.2)
   case shrBorrow =>
       intros; rename_i hv₀ hv₁ hge _ ih Δ' Γ hΓ h₀ h₁

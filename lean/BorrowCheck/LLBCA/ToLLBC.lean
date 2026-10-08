@@ -36,8 +36,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .mutLoan ℓ τ →
       ToLLBC D Δ v w
   | mutBorrow : ∀ {v v_c : Value} {w w_c : LLBC.Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       ToLLBC D Δ v_c w_c →
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w
@@ -95,8 +95,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       v = .deadShrBorrow α τ (some v₀) → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | resBorrow : ∀ {v : Value} {w : LLBC.Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_f τ : BC.Value} {τs : List BC.Value},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f →
+      {τ_p τ_f_0 τ_f τ : BC.Value} {τs : List BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
       w = .resBorrow ℓ τ → ToLLBC D Δ v w
   | activatedResBorrow : ∀ {v v_b : Value} {w : LLBC.Value}
@@ -105,8 +105,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       ToLLBC D Δ v_b w → ToLLBC D Δ v w
   | cyclicResBorrow : ∀ {v : Value} {w : LLBC.Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f τ_p τ : BC.Value} {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs →
+      {τ_f_0 τ_f τ_p τ : BC.Value} {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
       w = .cyclicResBorrow ℓ τ → ToLLBC D Δ v w
   | resLoan : ∀ {v v_c : Value} {w w_c : LLBC.Value}

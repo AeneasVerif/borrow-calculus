@@ -71,7 +71,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         simp only [Value.toBC, latestFuture]
         exact (BC.Compat.mutLoan rfl hcompat).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
-      exact ⟨hcompat.symm, hvc, htp⟩
+      exact ⟨hcompat.symm, hvc, htp, .refl rfl, htp⟩
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       rename_i p vc tp tf π ℓ α β
       subst hv
@@ -84,7 +84,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         simp only [Value.toBC, latestFuture]
         exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
-      exact ⟨hpf, htp, htf, by simp⟩
+      exact ⟨hpf, htp, htf, .refl rfl, htf, by simp⟩
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       rename_i p va τ π ℓ α β
       subst hv

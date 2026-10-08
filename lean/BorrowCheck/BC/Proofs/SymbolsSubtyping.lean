@@ -503,11 +503,11 @@ theorem SharedSubtype.substSymbols_of_compat
       simp only [Literal.Val.toType, Value.substSymbols]
       exact .literalValue rfl rfl
   case mutBorrow =>
-    intro Γ v w α β p p' c c' he₀ he₁ hl hp hc ih hw hw'
+    intro Γ v w α β p p' c c' he₀ he₁ hl _ _ ihp ih hw hw'
     subst he₀; subst he₁
     simp only [Value.WellFormed] at hw hw'
     simp only [Value.substSymbols]
-    exact .mutBorrow rfl rfl hl (namespace_compat hρ hw.2.1 hw'.2.1 hp)
+    exact .mutBorrow rfl rfl hl (ihp hw'.2.1 hw.2.1)
       (ih hw.2.2 hw'.2.2)
   case shrBorrow =>
     intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw'
@@ -528,12 +528,12 @@ theorem SharedSubtype.substSymbols_of_compat
     simp only [Value.substSymbols]
     exact .shrLoan rfl rfl (ih hw hw')
   case resBorrow =>
-    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ih hw hw'
+    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ _ _ ih ihf hw hw'
     subst he₀; subst he₁
     simp only [Value.WellFormed] at hw hw'
     simp only [Value.substSymbols]
     exact .resBorrow rfl rfl hl₀ hl₁ (ih hw.2.1 hw'.2.1)
-      (namespace_compat hρ hw.2.2 hw'.2.2 hf)
+      (ihf hw'.2.2 hw.2.2)
   case resBorrowActivate =>
     intro Γ v w α β p f he₀ he₁ hd hw hw'
     subst he₀; subst he₁

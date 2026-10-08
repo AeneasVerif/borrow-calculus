@@ -9,8 +9,8 @@ namespace BorrowCheck.LLBCA
 
 @[simp] theorem Value.resBorrow_toBC_shape (res : Bool) (ℓ : LoanId)
     (α₀ α : Lifetime) (τ_p : BC.Value) (τs : List BC.Value)
-    (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value) :
-    (Value.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f).toBC.shape =
+    (β₀ : Lifetime) (β : Option Lifetime) (τ_f_0 τ_f : BC.Value) :
+    (Value.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f).toBC.shape =
       .mutBorrow τ_f.shape (latestFuture τ_p τs).shape := by
   cases res with
   | false => simp only [Value.toBC, BC.Value.shape]
@@ -157,12 +157,12 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
     | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih hw
+    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih hw
     subst v; subst v'
     obtain ⟨hc', hcc⟩ := ih hw.2.1
-    have hwp := (hp.wellFormed_iff hD).mpr hw.2.2
+    have hwp := (hp.wellFormed_iff hD).mpr hw.2.2.1
     have hpc := (hp.toCompat hD hwp).symm
-    exact ⟨⟨hcc.symm.trans (hw.1.trans hpc), hc', hwp⟩,
+    exact ⟨⟨hcc.symm.trans (hw.1.trans hpc), hc', hwp, hpc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hpc hcc⟩
   case cyclicMutBorrow =>
     intro Α Λ v v' ℓ Α_c α β p c p' c' inner hv hv' ha hp hc hw
@@ -238,14 +238,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((resLoan_shape hw).trans (hpc.toShape.trans (resLoan_shape hn).symm))⟩
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hres hw
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs hf hres hw
     subst v; subst v'
     have hwf := (hf.wellFormed_iff hD).mpr hw.2.2.1
     have hfc := (hf.toCompat hD hwf).symm
     have hts := sequence_weak hD hs hw.2.1
-    have hn : (Value.resBorrow res' ℓ α₀ α' p ts' β₀ β' f').WeakWellFormed D Δ :=
-      ⟨hw.1.trans hfc, hw.2.1, hwf, hts⟩
-    have hc := (weak_latestFuture hw.2.1 hw.2.2.2).2.symm.trans
+    have hn : (Value.resBorrow res' ℓ α₀ α' p ts' β₀ β' f₀ f').WeakWellFormed D Δ :=
+      ⟨hw.1.trans hfc, hw.2.1, hwf, hfc.symm.trans hw.2.2.2.1, hw.2.2.2.2.1, hts⟩
+    have hc := (weak_latestFuture hw.2.1 hw.2.2.2.2.2).2.symm.trans
       (weak_latestFuture hw.2.1 hts).2
     refine ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC ?_⟩
     simp only [Value.resBorrow_toBC_shape]
@@ -258,14 +258,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((cyclicResLoan_shape hw).trans (cyclicResLoan_shape hn).symm)⟩
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ Α_c β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs hw
+    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs hw
     subst v; subst v'
     have hwf := (hf.wellFormed_iff hD).mpr hw.2.1
     have hfc := (hf.toCompat hD hwf).symm
-    have hts := sequence_weak hD hs hw.2.2.1
-    have hc := (weak_latestFuture hw.2.2.1 hw.2.2.2).2.symm.trans
-      (weak_latestFuture hw.2.2.1 hts).2
-    exact ⟨⟨hfc.symm.trans hw.1, hwf, hw.2.2.1, hts⟩,
+    have hts := sequence_weak hD hs hw.2.2.2.2.1
+    have hc := (weak_latestFuture hw.2.2.2.2.1 hw.2.2.2.2.2).2.symm.trans
+      (weak_latestFuture hw.2.2.2.2.1 hts).2
+    exact ⟨⟨hfc.symm.trans hw.1, hwf, hfc.symm.trans hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hts⟩,
       by simpa only [Value.toBC] using BC.Compat.mutBorrow rfl rfl hfc hc⟩
   case activatedResLoan =>
     intro Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs hd hi ht ih hw

@@ -18,7 +18,7 @@ def varPayloads : Value → List Value
   | .var _ v => v :: varPayloads v
   | .tuple vs => vs.flatMap varPayloads
   | .mutLoan _ _ _ _ _ _ => []
-  | .mutBorrow _ _ _ _ v => varPayloads v
+  | .mutBorrow _ _ _ _ _ v => varPayloads v
   | .deadMutBorrow _ _ _ none => []
   | .deadMutBorrow _ _ _ (some v) => varPayloads v
   | .cyclicMutLoan _ _ _ _ _ _ => []
@@ -232,7 +232,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       have hg : vs[i]? = some v := (List.getElem?_eq_getElem hi).trans (congrArg some he)
       exact ⟨name, .field i :: P, .fieldTuple rfl hg rfl hr⟩
   | mutLoan vis ℓ α₀ α τ_f τs => simp only [varPayloads, List.not_mem_nil] at h
-  | mutBorrow ℓ α₀ α τ_p v =>
+  | mutBorrow ℓ α₀ α τ_p₀ τ_p v =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .deref :: P, .derefMutBorrow rfl rfl hr⟩

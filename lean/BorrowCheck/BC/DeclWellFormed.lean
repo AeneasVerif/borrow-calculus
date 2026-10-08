@@ -197,7 +197,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       τ = .mutBorrow (some α) τ_p τ_c →
       (T_d.lifetimes[i]).name = α →
       p ≤ (T_d.lifetimes[i]).variance →
-      (shared = false → WfVariance D shared p.reverse T_d τ_p) →
+      WfVariance D shared p.reverse T_d τ_p →
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedBorrow -/
@@ -226,7 +226,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       p.reverse ≤ (T_d.lifetimes[i]).variance →
       p ≤ (T_d.lifetimes[j]).variance →
       WfVariance D shared p T_d τ_p →
-      (shared = false → WfVariance D shared p.reverse T_d τ_f) →
+      WfVariance D shared p.reverse T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedLoan -/
   | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Lifetime}

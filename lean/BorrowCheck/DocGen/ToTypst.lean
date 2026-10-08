@@ -89,7 +89,9 @@ private def translateNameAux (n : Name) (sharedSubscript : Bool) : String := Id.
     if sharedSubscript && sub == ['s'] &&
         (unprimedBase == ['α'] || unprimedBase == ['τ']) then
       return s!"{renderRun base}_(\"&\")"
-    return s!"{renderRun base}_({renderRun sub})"
+    -- Inner underscores separate subscript parts: `τ_f_b_0` renders as `tau_(f,b,0)`.
+    let subParts := ((String.ofList sub).splitOn "_").map (renderRun ·.toList)
+    return s!"{renderRun base}_({",".intercalate subParts})"
   let subChars := (cs.reverse.takeWhile (fun c => (subDigit? c).isSome)).reverse
   if !subChars.isEmpty then
     let base := cs.take (cs.length - subChars.length)
@@ -104,6 +106,13 @@ def translateName (n : Name) : String :=
 #guard translateNameAux (.mkSimple "τ_s") false = "tau_(s)"
 #guard translateName (.mkSimple "τ_s") = "tau_(\"&\")"
 #guard translateNameAux (.mkSimple "τ'_s") false = "tau'_(s)"
+#guard translateName (.mkSimple "τ_p_0") = "tau_(p,0)"
+#guard translateName (.mkSimple "τ_f_0") = "tau_(f,0)"
+#guard translateName (.mkSimple "τ'_p_0") = "tau'_(p,0)"
+#guard translateName (.mkSimple "τ_f_b_0") = "tau_(f,b,0)"
+#guard translateName (.mkSimple "τ_f_b") = "tau_(f,b)"
+#guard translateName (.mkSimple "τ_s_l") = "tau_(s,l)"
+#guard translateName (.mkSimple "τ_seq") = "tau_(\"seq\")"
 
 /-- The explicit-argument subset of `args`, according to the binder info of `fn`. -/
 def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do

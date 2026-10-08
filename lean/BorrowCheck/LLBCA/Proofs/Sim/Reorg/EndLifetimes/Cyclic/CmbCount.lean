@@ -36,7 +36,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .var _ v => v.cmbCount
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
-  | .mutBorrow _ _ _ _ v => v.cmbCount
+  | .mutBorrow _ _ _ _ _ v => v.cmbCount
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.cmbCount
   | .cyclicMutLoan _ _ _ _ _ _ => 0
@@ -322,7 +322,7 @@ private noncomputable def Value.cmbCountAt
       | .ifThenElse _ _ v _, .ifThenElse => v.cmbCountAt P
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
-      | .mutBorrow _ _ _ _ v, .deref => v.cmbCountAt P
+      | .mutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
       | .deadMutBorrow _ _ _ (some v), .bot => v.cmbCountAt P
       | .deadShrBorrow _ _ (some v), .bot => v.cmbCountAt P
       | .cyclicMutBorrow _ _ _ _ _ v, .cycle => v.cmbCountAt P
@@ -522,10 +522,10 @@ theorem Env.cmbCount_write_balance
     sequence. Only the legal step and its strict count decrease are claimed. -/
 theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
-    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current out : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b p ts_b))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
     {π_src : Path} {v_src : Value} {P_src : Projs} {Α_b : BC.LftSet}
     (hsrc : EnvRead Ω π_src v_src)
@@ -534,11 +534,11 @@ theorem Env.cyclicResBorrow_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       current (p :: ts_b) out) :
     ∃ Ω₁ Ω₂,
       EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁ ∧
-      EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂ ∧
+      EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b out) Ω₂ ∧
       DirectReorgEnd D Δ Γ Ω Ω₂ ∧ Ω₂.cmbCount < Ω.cmbCount := by
   obtain ⟨Ω₁, hwLoan⟩ := hloan.write_exists (new := .mutLoan vis ℓ β₀ β_l f_l ts_l)
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
-  obtain ⟨Ω₂, hwBorrow⟩ := hrBorrow.write_exists (new := .mutBorrow ℓ β₀ β_b f_b out)
+  obtain ⟨Ω₂, hwBorrow⟩ := hrBorrow.write_exists (new := .mutBorrow ℓ β₀ β_b f_b_0 f_b out)
   have hbLoan := Env.cmbCount_write_balance hloan hwLoan
   have hbBorrow := Env.cmbCount_write_balance hrBorrow hwBorrow
   have hle := hs.cmbCount_le

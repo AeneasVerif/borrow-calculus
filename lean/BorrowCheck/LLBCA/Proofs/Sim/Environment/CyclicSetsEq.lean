@@ -239,11 +239,11 @@ theorem Value.eq_ifThenElse_of_eraseCyclicSets {v : Value} {s : SymbolId} {b : B
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_mutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {c : Value}
-    (h : v.eraseCyclicSets = .mutBorrow ℓ α₀ α τ_p c) :
-    ∃ u, v = .mutBorrow ℓ α₀ α τ_p u ∧ u.eraseCyclicSets = c := by
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c : Value}
+    (h : v.eraseCyclicSets = .mutBorrow ℓ α₀ α τ_p_0 τ_p c) :
+    ∃ u, v = .mutBorrow ℓ α₀ α τ_p_0 τ_p u ∧ u.eraseCyclicSets = c := by
   match v, h with
-  | .mutBorrow _ _ _ _ u, h =>
+  | .mutBorrow _ _ _ _ _ u, h =>
       simp only [Value.eraseCyclicSets, Value.mutBorrow.injEq] at h
       exact ⟨u, by simp only [h], by simp only [h]⟩
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .cyclicMutLoan .., h
@@ -643,7 +643,7 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .tuple vs => by
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
-  | .mutBorrow _ _ _ _ v => by
+  | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .deadMutBorrow _ _ _ (some v) => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]

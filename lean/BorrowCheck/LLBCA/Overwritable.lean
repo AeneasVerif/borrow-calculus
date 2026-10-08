@@ -28,8 +28,8 @@ inductive Overwritable : Env → Value → Prop where
       v = .adt Τ n cons αs? τs υs →
       (∀ υ ∈ υs, Overwritable Ω υ) → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p v₀ → Overwritable Ω v
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v₀ → Overwritable Ω v
   | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ α₀ τ₀ α τ → Overwritable Ω v
@@ -37,17 +37,17 @@ inductive Overwritable : Env → Value → Prop where
       {α : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v₀ → Overwritable Ω v
   | resBorrow : ∀ {Ω : Env} {v : Value} {res : Bool} {ℓ : LoanId}
-      {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f : BC.Value}
+      {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
       {τs : List BC.Value},
-      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f → Overwritable Ω v
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f → Overwritable Ω v
   | activatedResBorrow : ∀ {Ω : Env} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Overwritable Ω v_b → Overwritable Ω v
   | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β₀ : Lifetime} {β : Option Lifetime} {τ_f τ_p : BC.Value}
+      {β₀ : Lifetime} {β : Option Lifetime} {τ_f_0 τ_f τ_p : BC.Value}
       {τs : List BC.Value},
-      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f τ_p τs → Overwritable Ω v
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs → Overwritable Ω v
   | activatedResLoan : ∀ {Ω : Env} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →

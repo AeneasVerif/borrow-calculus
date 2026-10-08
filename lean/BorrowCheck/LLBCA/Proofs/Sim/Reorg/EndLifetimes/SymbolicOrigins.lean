@@ -17,7 +17,7 @@ private def Value.returnObservations : Value → List ReturnObservation
   | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
   | .ifThenElse s b child _ => .conditional s b :: child.returnObservations
   | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.returnObservations
-  | .var _ child | .box child | .mutBorrow _ _ _ _ child
+  | .var _ child | .box child | .mutBorrow _ _ _ _ _ child
   | .cyclicMutBorrow _ _ _ _ _ child | .virtualMutLoan _ _ child _ _
   | .fakeMutLoan _ child | .shrLoan _ _ _ child | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
@@ -91,7 +91,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           exact returnObservation_prepend (e := .var) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
-      | box child | mutBorrow k a₀ α p child =>
+      | box child | mutBorrow k a₀ α p₀ p child =>
           exact returnObservation_prepend (e := .deref) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)

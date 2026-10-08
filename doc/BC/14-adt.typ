@@ -194,8 +194,7 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     $ #nrule(
       name: [WfVariance-MutBorrow],
       $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad p <= #kw("variance")$,
-      $#kw("shared") = #kw("false") arrow.r.double
-        #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_c$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
         $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
@@ -218,8 +217,7 @@ a shared borrow, and the variance $p$ is the current *polarity*.
         quad #dat($T_d$, "lifetimes", $j$) = beta^(q_b)$,
       $#vreverse($p$) <= q_a quad p <= q_b$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_p$)$,
-      $#kw("shared") = #kw("false") arrow.r.double
-        #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
         $#tresb($alpha$, $tau_p$, $beta$, $tau_f$)$)$,
     ) $,

@@ -130,38 +130,38 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
 
 private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
     {current : Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hto : current.toBC = τ_c)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p current).WellFormed D Δ Γ Α true)
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
-        (.mutBorrow ℓ α₀ α τ_p current) τ →
+        (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) τ →
       SharedSubtypeVT D Δ Γ'
         (.deadMutBorrow none τ_p τ_c none) τ := by
   intro Γ' τ hΓΓ' hview
   have hshape :
       (Value.deadMutBorrow none τ_p τ_c none).toBC.shape =
-        (Value.mutBorrow ℓ α₀ α τ_p current).toBC.shape := by
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape := by
     simp only [Value.toBC]
     rw [hto]
     simp [BC.Value.shape]
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
-        (Value.mutBorrow ℓ α₀ α τ_p current) σ →
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current) σ →
       CompatType D
         (Value.deadMutBorrow none τ_p τ_c none) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
     have hsourceShape :
-        (Value.mutBorrow ℓ α₀ α τ_p current).toBC.shape =
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape =
           σ.shape :=
       hcompat.toShape
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
@@ -239,17 +239,17 @@ termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
     {current : Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hto : current.toBC = τ_c)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p current).WellFormed D Δ Γ Α true)
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ
-      (.mutBorrow ℓ α₀ α τ_p current)
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p current)
       (.deadMutBorrow none τ_p τ_c none) := {
   sourceWf := ⟨Α, hsourceWf⟩
   targetWf := ⟨Α, htargetWf⟩

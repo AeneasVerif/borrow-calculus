@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 def VisibleViewSpine (Γ : BC.LftCtx) : Value → PathElems → Value → Prop
   | source, [], leaf => source = leaf
   | .box c, .deref :: P, leaf => VisibleViewSpine Γ c P leaf
-  | .mutBorrow _ _ _ _ c, .deref :: P, leaf => VisibleViewSpine Γ c P leaf
+  | .mutBorrow _ _ _ _ _ c, .deref :: P, leaf => VisibleViewSpine Γ c P leaf
   | .shrLoan _ _ _ c, .loan :: P, leaf => VisibleViewSpine Γ c P leaf
   | .fakeMutLoan a c, .loan :: P, leaf => BC.LftDead Γ a ∧ VisibleViewSpine Γ c P leaf
   | .resLoan true _ _ _ _ c _ _ _ _ _, .loan :: P, leaf => VisibleViewSpine Γ c P leaf

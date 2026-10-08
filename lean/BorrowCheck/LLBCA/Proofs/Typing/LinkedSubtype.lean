@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Value → Prop
-  | .mutBorrow ℓ α₀ _ p _ =>
+  | .mutBorrow ℓ α₀ _ _ p _ =>
       ∃ π vis α_l₀ α_l f ts, EnvRead Ω π (.mutLoan vis ℓ α_l₀ α_l f ts) ∧
         relatedMutb D Δ Γ α_l₀ α₀ f p
   | .shrBorrow ℓ α₀ τ₀ _ _ =>
@@ -84,10 +84,10 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .ifThenElse) rfl)
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β p p' c c' hv hv' ha hp hi ih h
+    intro Α Λ v v' ℓ α₀ α β p₀ p p' c c' hv hv' ha hp hi ih h
     subst v; subst v'
     have hc : c'.ReadProperty (rootLinked D Δ Γ Ω) := ih (h.child (e := .deref) rfl)
-    have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p c) := h.root
+    have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
     obtain ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, hpf⟩ := hroot
     apply child_unary (e := .deref)
     · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule hp hpf⟩

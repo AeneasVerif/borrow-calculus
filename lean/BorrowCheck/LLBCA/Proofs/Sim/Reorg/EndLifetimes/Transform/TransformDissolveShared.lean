@@ -195,7 +195,7 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
             (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
           exact (List.cons_eq_cons.mp this).2)
       simp [Value.dissolveAt, hstep]
-  | @derefMutBorrow v v_n out ℓ α₀ α τ_p v_cur v'_cur projs Pi
+  | @derefMutBorrow v v_n out ℓ α₀ α τ_p_0 τ_p v_cur v'_cur projs Pi
       hv hprojs hout hinner ih =>
       subst hv
       subst hprojs

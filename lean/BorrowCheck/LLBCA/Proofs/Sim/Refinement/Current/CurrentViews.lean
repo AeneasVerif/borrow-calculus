@@ -15,8 +15,8 @@ mutual
 def CurrentViews (D : BC.DeclCtx) (Γ_s : BC.LftCtx) : Value → Value → Prop
   | .tuple vs, .tuple ws => CurrentViewsList D Γ_s vs ws
   | .box v, .box w => CurrentViews D Γ_s v w
-  | .mutBorrow ℓ α₀ α τ v, .mutBorrow k β₀ β σ w =>
-      (ℓ, α₀, α, τ) = (k, β₀, β, σ) ∧ CurrentViews D Γ_s v w
+  | .mutBorrow ℓ α₀ α τ₀ τ v, .mutBorrow k β₀ β σ₀ σ w =>
+      (ℓ, α₀, α, τ₀, τ) = (k, β₀, β, σ₀, σ) ∧ CurrentViews D Γ_s v w
   | .fakeMutLoan α v, .fakeMutLoan β w =>
       α = β ∧ ((BC.LftDead Γ_s α ∧ CurrentViews D Γ_s v w) ∨ v = w)
   | .shrLoan vis ℓ α v, .shrLoan vis' k β w =>
@@ -41,7 +41,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow => rfl
   | tuple vs => exact CurrentViewsList.refl vs
   | box v => exact CurrentViews.refl v
-  | mutBorrow ℓ α₀ α τ v | shrLoan vis ℓ α v =>
+  | mutBorrow ℓ α₀ α τ₀ τ v | shrLoan vis ℓ α v =>
       exact ⟨rfl, CurrentViews.refl v⟩
   | fakeMutLoan α v => exact ⟨rfl, Or.inr rfl⟩
   | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨rfl, .refl rfl⟩
@@ -291,8 +291,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     match v with
     | .tuple cs => ∃ ds, w = .tuple ds ∧ CurrentViewsList D Γ_s cs ds
     | .box c => ∃ d, w = .box d ∧ CurrentViews D Γ_s c d
-    | .mutBorrow ℓ α₀ α τ c =>
-        ∃ d, w = .mutBorrow ℓ α₀ α τ d ∧ CurrentViews D Γ_s c d
+    | .mutBorrow ℓ α₀ α τ₀ τ c =>
+        ∃ d, w = .mutBorrow ℓ α₀ α τ₀ τ d ∧ CurrentViews D Γ_s c d
     | .fakeMutLoan α c =>
         ∃ d, w = .fakeMutLoan α d ∧ CurrentViews D Γ_s c d
     | .shrLoan vis ℓ α c =>
@@ -321,7 +321,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       cases v with
       | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow => rfl
       | tuple vs => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
-      | box v | mutBorrow ℓ α₀ α τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
+      | box v | mutBorrow ℓ α₀ α τ₀ τ v | fakeMutLoan α v | shrLoan vis ℓ α v =>
           exact ⟨_, rfl, CurrentViews.refl v⟩
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
       | adt T n cons αs τs vs =>

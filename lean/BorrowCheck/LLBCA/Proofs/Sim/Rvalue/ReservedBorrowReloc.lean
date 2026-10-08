@@ -38,8 +38,8 @@ private theorem Value.loanId_mem_loanSet {v : Value} {ℓ : LoanId}
 private theorem Value.borrowId_mem_loanSet {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨a₀, a, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
-    ⟨_, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨A, b₀, b, f, p, ts, rfl⟩
+    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+    ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -69,14 +69,14 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwrite : EnvWrite Ω ⟨i, P⟩
       (.resLoan true ℓ α (some α) τ_p current true β β τ_f []) Ω')
     (hloanWf : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).WellFormed D Δ Γ ∅)
-    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f).WellFormed D Δ Γ ∅)
+    (hborrowWf : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f).WellFormed D Δ Γ ∅)
     (hloanLive : (Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []).AllValidLifetimes Γ)
-    (hborrowLive : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f).AllValidLifetimes Γ)
+    (hborrowLive : (Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f).AllValidLifetimes Γ)
     (hfresh : ℓ ∉ Ω.loanSet) (hnoBot : PathElem.bot ∉ P) (hpath : root.UnfoldedPath P) :
     Env.WellFormedAndLive D Δ Γ
-      (Env.consAnon (.resBorrow true ℓ α α τ_p [] β (some β) τ_f) Ω') := by
+      (Env.consAnon (.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f) Ω') := by
   let loan := Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []
-  let borrow := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f
+  let borrow := Value.resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f
   have hchild : loan.childAt .loan = some current := rfl
   have honly : ∀ e c, loan.childAt e = some c → e = .loan ∧ c = current := by
     intro e c he
@@ -99,9 +99,9 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π v hr hs
     obtain ⟨ρ, hρ, hr'⟩ := hwrite.nest_stable_read hlook hcut hchild hs hr
     exact ⟨⟨ρ.pos + 1, ρ.projs⟩, consAnon_envRead_succ.mpr hr'⟩
-  have borrowForward : ∀ {π k a₀ a p c}, EnvRead Ω π (.mutBorrow k a₀ a p c) →
-      ∃ ρ c', EnvRead (Env.consAnon borrow Ω') ρ (.mutBorrow k a₀ a p c') := by
-    intro π k a₀ a p c hr
+  have borrowForward : ∀ {π k a₀ a p₀ p c}, EnvRead Ω π (.mutBorrow k a₀ a p₀ p c) →
+      ∃ ρ c', EnvRead (Env.consAnon borrow Ω') ρ (.mutBorrow k a₀ a p₀ p c') := by
+    intro π k a₀ a p₀ p c hr
     obtain ⟨ρ, c', hρ, hr'⟩ := hwrite.nest_mutBorrow_read hlook hcut hchild hr
     exact ⟨⟨ρ.pos + 1, ρ.projs⟩, c', consAnon_envRead_succ.mpr hr'⟩
   have reservedForward : ∀ {π res vis k a₀ a p c b₀ b f ts},
@@ -122,8 +122,8 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ π v₀, Env.NestedPath i P π ρ ∧ EnvRead Ω π v₀ ∧ v₀.mutBorrowId = some k := by
     intro ρ v k hr hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
-      ⟨a₀, a, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
-      ⟨_, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨A, b₀, b, f, p, ts, rfl⟩
+      ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+      ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · obtain ⟨π, c', hπ, hv⟩ := hwrite.nest_mutBorrow_origin hlook hcut hchild honly hr
       exact ⟨π, _, hπ, hv, rfl⟩
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hr with ⟨π, hπ, hv⟩ | ⟨he, hv⟩
@@ -249,10 +249,10 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
             hget hwf.bindingsWf hout entry hmem
   · intro π vis k a₀ a f ts hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-    obtain ⟨q_b, b₀, b, p, c, hb, hrel⟩ := hwf.mlToMb hq
+    obtain ⟨q_b, b₀, b, p₀, p, c, hb, hrel⟩ := hwf.mlToMb hq
     obtain ⟨ρ, c', hρ⟩ := borrowForward hb
-    exact ⟨ρ, b₀, b, p, c', hρ, hrel⟩
-  · intro π k a₀ a p c hr
+    exact ⟨ρ, b₀, b, p₀, p, c', hρ, hrel⟩
+  · intro π k a₀ a p₀ p c hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · simp [borrow] at hv
     · obtain ⟨q₀, c₀, hq₀, hb⟩ := hwrite.nest_mutBorrow_origin hlook hcut hchild honly hq
@@ -274,17 +274,17 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     · simp [borrow] at hv
     · rcases hwrite.nest_resLoan_origin hlook hcut honly hq with
         ⟨q₀, c₀, hq₀, hl⟩ | ⟨he, hv⟩
-      · obtain ⟨q_b, res_b, ab, bb, pb, fb, tsb, hb, hp, hf⟩ := hwf.rlToRb hl
+      · obtain ⟨q_b, res_b, ab, bb, pb, fb₀, fb, tsb, hb, hp, hf⟩ := hwf.rlToRb hl
         obtain ⟨ρ, hρ⟩ := stableForward hb rfl
-        exact ⟨ρ, res_b, ab, bb, pb, fb, tsb, hρ, hp, hf⟩
+        exact ⟨ρ, res_b, ab, bb, pb, fb₀, fb, tsb, hρ, hp, hf⟩
       · simp only [Value.resLoan.injEq] at hv
         rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-        exact ⟨⟨0, []⟩, true, _, _, _, _, [],
+        exact ⟨⟨0, []⟩, true, _, _, _, _, _, [],
           .base rfl (.base rfl rfl), .refl rfl, .refl rfl⟩
-  · intro π res_b k a₀ a b₀ b p f ts hr
+  · intro π res_b k a₀ a b₀ b p f₀ f ts hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · simp only [borrow, Value.resBorrow.injEq] at hv
-      rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨⟨i + 1, P⟩, true, true, _, _, _, _, [], current,
         consAnon_envRead_succ.mpr hnewread, .refl rfl, .refl rfl⟩
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hq with
@@ -295,10 +295,10 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp at hv
   · intro π vis k A b₀ b f ts c hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-    obtain ⟨q_b, bb, fb, p, tsb, hb, ht, hf⟩ := hwf.crlToCrb hq
+    obtain ⟨q_b, bb, fb₀, fb, p, tsb, hb, ht, hf⟩ := hwf.crlToCrb hq
     obtain ⟨ρ, hρ⟩ := stableForward hb rfl
-    exact ⟨ρ, bb, fb, p, tsb, hρ, ht, hf⟩
-  · intro π k A b₀ b f p ts hr
+    exact ⟨ρ, bb, fb₀, fb, p, tsb, hρ, ht, hf⟩
+  · intro π k A b₀ b f₀ f p ts hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
     obtain ⟨q_l, vis, bl, fl, tsl, c, hl, ht, hf⟩ := hwf.crbToCrl hq
     obtain ⟨ρ, hρ⟩ := stableForward hl rfl

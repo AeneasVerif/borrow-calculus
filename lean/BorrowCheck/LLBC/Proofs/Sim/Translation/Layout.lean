@@ -197,11 +197,11 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC, BC.Value.subst]
             exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
-  | mutBorrow ℓ α₀ α τ_p v =>
+  | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w_c, rfl, he⟩ := he
       simp only [Value.WellFormed] at hw
-      obtain ⟨hle, ht, hwv, hτ⟩ := hw
+      obtain ⟨hle, ht, -, hwv, hτ⟩ := hw
       obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
       have hp := compatType_layout_compat hD hwv ht
       simp only [LLBC.Value.HasLayout] at hl
@@ -244,9 +244,9 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
       · simpa only [Value.toBC] using hAnn.symm
-  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, hβ, hαβ, hres, hs, hpf, hp, hf, hts⟩ := hw
+      obtain ⟨hle, hβ, hαβ, hres, hs, hpf, -, hp, hf, hts⟩ := hw
       have hc := sequence_layout_compat hD hp hs
       have hpf' := (Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hpf.symm).symm
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
@@ -260,9 +260,9 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC, BC.Value.subst]
           exact (BC.Compat.resBorrow rfl
             (.mutBorrow rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
-  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, -, hfp, hs, hf, hp, hts⟩ := hw
+      obtain ⟨hle, -, hfp, -, hs, hf, hp, hts⟩ := hw
       have hc := sequence_layout_compat hD hp hs
       have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
@@ -548,7 +548,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC, BC.Value.subst]
             exact (BC.Compat.mutLoan rfl hc.symm).symm
-  | mutBorrow ℓ α₀ α τ v =>
+  | mutBorrow ℓ α₀ α τ_0 τ v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w_c, rfl, he⟩ := he
       obtain ⟨ht, hwv, hτ⟩ := hw
@@ -579,9 +579,9 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
       · simpa only [Value.toBC] using hAnn.symm
-  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hpf, hp, hf, hs⟩ := hw
+      obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := hw
       have hc := weak_sequence_layout hD hp hs
       have hpf' := Call.compat_subst (σ := Δ.layoutSubst) hD hp.arityOk hpf
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
@@ -595,9 +595,9 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC, BC.Value.subst]
           exact (BC.Compat.resBorrow rfl
             (.mutBorrow rfl rfl (hpf'.symm.trans hAnn) (hc.symm.trans hAnn))).symm
-  | cyclicResBorrow ℓ Α_c β₀ β f p ts =>
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hfp, hf, hp, hs⟩ := hw
+      obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := hw
       have hc := weak_sequence_layout hD hp hs
       have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,

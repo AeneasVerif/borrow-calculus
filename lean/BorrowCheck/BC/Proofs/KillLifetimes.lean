@@ -1081,7 +1081,7 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
             (Compat.ofShape hwa.2.2.1 hwb.2.2.1 (hp₁.shape.symm.trans hp₂.shape))
             (ihc hwa.2.2.2.1 hwb.2.2.2.1 hc₁ hc₂)
             (ihf hwa.2.2.2.2 hwb.2.2.2.2 hf₁ hf₂)
-  | resBorrow _ _ _ _ ihp _ =>
+  | resBorrow _ _ _ _ ihp ihf =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
       | .resBorrow _ _ _ _, .resBorrow _ _ _ _ =>
@@ -1091,7 +1091,7 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
           rw [Value.WellFormed.resBorrow_iff] at hwa hwb
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
             (ihp hwa.2.1 hwb.2.1 hp₁ hp₂)
-            (Compat.ofShape hwa.2.2 hwb.2.2 (hf₁.shape.symm.trans hf₂.shape))
+            (ihf hwb.2.2 hwa.2.2 hf₂ hf₁)
   | lit _ =>
       intro a' b' _ _ hra hrb
       match a', b' with
@@ -1119,7 +1119,7 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
           exact ih τs[i] (List.getElem_mem hi₀)
             (hwa _ (List.getElem_mem hi)) (hwb _ (List.getElem_mem hi'))
             (hra.get i hi₀ hi) (hrb.get i hi₀ hi')
-  | mutBorrow _ _ _ _ ihc =>
+  | mutBorrow _ _ _ ihp ihc =>
       intro a' b' hwa hwb hra hrb
       match a', b' with
       | .mutBorrow _ _ _, .mutBorrow _ _ _ =>
@@ -1129,7 +1129,7 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
           subst hl₁; subst hl₂
           rw [Value.WellFormed.mutBorrow_iff] at hwa hwb
           exact .mutBorrow rfl rfl (LftLe.refl rfl)
-            (Compat.ofShape hwa.2.1 hwb.2.1 (hp₁.shape.symm.trans hp₂.shape))
+            (ihp hwb.2.1 hwa.2.1 hp₂ hp₁)
             (ihc hwa.2.2 hwb.2.2 hc₁ hc₂)
   | shrBorrow _ _ ih =>
       intro a' b' hwa hwb hra hrb
@@ -1536,7 +1536,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
             (ihc hclosed hlive hwa.2.2.2.1 hwb.2.2.2.1 hwa'.2.2.2.1 hwb'.2.2.2.1 hc₁ hc₂)
             (ihf hclosed hlive hwa.2.2.2.2 hwb.2.2.2.2 hwa'.2.2.2.2 hwb'.2.2.2.2 hf₁ hf₂)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ _ hf ihp hclosed hlive a' b'
+      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
       subst he₀; subst he₁
       match a', b' with
@@ -1547,7 +1547,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           rw [Value.WellFormed.resBorrow_iff] at hwa hwb hwa' hwb'
           exact .resBorrow rfl rfl (LftLe.killOutside hclosed hα) (LftLe.killOutside hclosed hβ)
             (ihp hclosed hlive hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 hp₁ hp₂)
-            (Compat.killRel hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 hf₁ hf₂ hf)
+            (ihf hclosed hlive hwb.2.2 hwa.2.2 hwb'.2.2 hwa'.2.2 hf₂ hf₁)
   case resLoanActivate =>
       intros; rename_i he₀ he₁ hd hpc hcf hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
       subst he₀; subst he₁
@@ -1574,7 +1574,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           rw [Value.WellFormed.mutBorrow_iff] at hwb'
           exact .transRule (.resBorrowActivate rfl rfl (LftDead.killOutside hclosed hd))
             (.mutBorrow rfl rfl (.refl rfl)
-              (Compat.ofShape hwa'.2.2 hwb'.2.1 (hf₁.shape.symm.trans hf₂.shape))
+              (KillRel.sharedSubtypeDiag _ hwb'.2.1 hwa'.2.2 hf₂ hf₁)
               (KillRel.sharedSubtypeDiag _ hwa'.2.1 hwb'.2.2 hp₁ hp₂))
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
@@ -1602,7 +1602,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           rw [Value.WellFormed.resBorrow_iff] at hwb'
           exact .transRule
             (.mutBorrow rfl rfl (.refl rfl)
-              (Compat.ofShape hwa'.2.1 hwb'.2.2 (hf₁.shape.symm.trans hf₂.shape))
+              (KillRel.sharedSubtypeDiag _ hwb'.2.2 hwa'.2.1 hf₂ hf₁)
               (KillRel.sharedSubtypeDiag _ hwa'.2.2 hwb'.2.1 hp₁ hp₂))
             (.resBorrowDeadRight rfl rfl (LftDead.killOutside hclosed hd))
   case refl =>
@@ -1618,7 +1618,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         (ih₀ hclosed hlive hwa hwm hwa' hwm' hra hrm)
         (ih₁ hclosed hlive hwm hwb hwm' hwb' hrm hrb)
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlft hcp _ ih hclosed hlive a' b'
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ih hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
       subst he₀; subst he₁
       match a', b' with
@@ -1629,7 +1629,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           subst hl₁; subst hl₂
           rw [Value.WellFormed.mutBorrow_iff] at hwa hwb hwa' hwb'
           exact .mutBorrow rfl rfl (LftLe.killOutside hclosed hlft)
-            (Compat.killRel hwa.2.1 hwb.2.1 hwa'.2.1 hwb'.2.1 hp₁ hp₂ hcp)
+            (ihp hclosed hlive hwb.2.1 hwa.2.1 hwb'.2.1 hwa'.2.1 hp₂ hp₁)
             (ih hclosed hlive hwa.2.2 hwb.2.2 hwa'.2.2 hwb'.2.2 hc₁ hc₂)
   case shrBorrow =>
       intro _ _ _ _ _ _ _ he₀ he₁ hlft _ ih hclosed hlive a' b'

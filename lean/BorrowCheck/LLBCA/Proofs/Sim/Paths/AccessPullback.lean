@@ -94,7 +94,7 @@ theorem SharedSubtype.preserves_accessFields
         simpa only [accessFields, if_pos hd, if_pos hd₀] using ihf kind
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd])
   case resBorrow =>
-      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih kind
+      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf kind
       subst hv; subst hw
       by_cases hk : kind = 2
       · subst kind
@@ -116,7 +116,7 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v u w h₀ h₁ ih₀ ih₁ kind
       exact accessFieldsBelow_trans (ih₀ kind) (ih₁ kind)
   case mutBorrow =>
-      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ih kind
+      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 2
       · subst kind
@@ -268,7 +268,7 @@ private theorem InitialAccess.mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {σ current target promise promise' : Value} {α : Lifetime} {β : Option Lifetime}
     {Q : Projs} {Pi_current : PathElems}
-    (hle : LftGe Γ (some α) β) (hc : Compat D promise promise')
+    (hle : LftGe Γ (some α) β) (hc : SharedSubtype D Δ Γ promise' promise)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ (.mutBorrow (some α) promise σ) (.mutBorrow β promise' current)
       (.deref :: Q) (.deref :: Pi_current) target := by
@@ -577,14 +577,14 @@ private theorem tuple_source_without_loans
 
 private theorem mutBorrow_source_without_loans
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value} {β : Lifetime}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hw : source.WellFormed D Δ)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise current))
     (hl : LftLive Γ β)
     (hm : ∀ α c, source ≠ .mutLoan α c) (hs : ∀ α c, source ≠ .shrLoan α c)
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f)
     (hr : ∀ α p c β f, source = .resLoan α p c β f → ¬ LftDead Γ β) :
     ∃ α p c, source = .mutBorrow (some α) p c ∧ LftGe Γ (some α) (some β) ∧
-      Compat D p promise ∧ SharedSubtype D Δ Γ c current := by
+      SharedSubtype D Δ Γ promise p ∧ SharedSubtype D Δ Γ c current := by
   have hn : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
   obtain ⟨a, fs, he, ha, hf⟩ := h.preserves_accessFields 2 (some β) [current]
     (by simp only [accessFields, ↓reduceIte, if_neg hn])
@@ -597,12 +597,7 @@ private theorem mutBorrow_source_without_loans
         | some α =>
             simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at he
             obtain ⟨rfl, rfl⟩ := he
-            have hwt := (h.wellFormed_iff hD).mp hw
-            have hshape : p.shape = promise.shape ∧ c.shape = current.shape := by
-              simpa only [Value.shape, Shape.mutBorrow.injEq] using h.toShape
-            exact ⟨α, p, c, rfl, ha,
-              Compat.ofShape (Value.WellFormed.mutBorrow_iff.mp hw).2.1
-                (Value.WellFormed.mutBorrow_iff.mp hwt).2.1 hshape.1,
+            exact ⟨α, p, c, rfl, ha, (SharedSubtype.mutBorrow_view h hl).2.2.1,
               hf.get (i := 0) (by simp) (by simp)⟩
   | mutLoan α c => exact (hm α c rfl).elim
   | shrLoan α c => exact (hs α c rfl).elim
@@ -742,7 +737,7 @@ private theorem initial_access_fuel
   | derefMutBorrow hv hQ hPi hk ha =>
       subst current; subst Q; subst Pi
       obtain ⟨α, p, c, rfl, hα, hp, hc⟩ :=
-        mutBorrow_source_without_loans hD hw hs hl.1 hm hsl hb hr
+        mutBorrow_source_without_loans hw hs hl.1 hm hsl hb hr
       exact (initial_access_fuel hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2
         hls.2.2 (hco.mutBorrow hls) hl.2.2 hc ha).mutBorrow hα hp
   | derefSharedBorrow hv hQ hPi hk ha =>

@@ -168,7 +168,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1),
     hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
-  · intro Q ℓ α₀ α τ_p v_c hread
+  · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
         injection hv

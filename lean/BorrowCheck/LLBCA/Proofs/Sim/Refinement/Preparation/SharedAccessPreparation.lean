@@ -200,13 +200,13 @@ private theorem conditional_access_not_adt
 private theorem _root_.BorrowCheck.BC.SharedSubtype.mutBorrow_live_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {β : Lifetime} {promise promise' σ τ : BC.Value}
-    (hD : D.WellFormed) (hw : (BC.Value.mutBorrow α promise σ).WellFormed D Δ)
+    (hw : (BC.Value.mutBorrow α promise σ).WellFormed D Δ)
     (hl : BC.LftLive Γ β)
     (h : BC.SharedSubtype D Δ Γ (.mutBorrow α promise σ) (.mutBorrow (some β) promise' τ)) :
-    BC.LftGe Γ α (some β) ∧ BC.Compat D promise promise' ∧
+    BC.LftGe Γ α (some β) ∧ BC.SharedSubtype D Δ Γ promise' promise ∧
       BC.SharedSubtype D Δ Γ σ τ := by
   obtain ⟨a, p, inner, he, hg, hc, hs⟩ :=
-    h.mutBorrow_source hD hw hl (by intros; simp) (by intros; simp)
+    h.mutBorrow_source hw hl (by intros; simp) (by intros; simp)
       (by intros; simp) (by intros; simp)
   cases he
   exact ⟨hg, hc, hs⟩
@@ -861,7 +861,7 @@ private theorem shared_access_preparation_fuel_supported
             have he := hsub.toShape
             simp only [BC.Value.shape, reduceCtorEq] at he
         | mutBorrow α promise inner =>
-            obtain ⟨hge, hcompat, hsinner⟩ := hsub.mutBorrow_live_inv hwf.declsWf hw hl.1
+            obtain ⟨hge, hpromiseInv, hsinner⟩ := hsub.mutBorrow_live_inv hw hl.1
             cases α with
             | none => exact (hge.not_le_none hl.1).elim
             | some a =>
@@ -888,7 +888,7 @@ private theorem shared_access_preparation_fuel_supported
                     refine ⟨Ω₁, _, .mutBorrow (some a) promise η, hprep, hrroot,
                       .mutBorrow rfl rfl hle hpromise hv₁,
                       .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb,
-                      .mutBorrow rfl rfl hge hcompat ht,
+                      .mutBorrow rfl rfl hge hpromiseInv ht,
                       fun Γ' h => ⟨h.1, h.2.1, hv Γ' h.2.2⟩, ?_, hctor'⟩
                     intro Γ' h
                     simp only [BCValueAllFrozenDeep] at h ⊢
@@ -958,8 +958,8 @@ private theorem shared_access_preparation_fuel_supported
                     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
                     have hwchild := Env.wellFormed_read_at hwf.bindingsWf hrchild
                     have hbase := BC.SharedSubtype.transRule
-                      ((hlocal.2.2.2.1.mem_subtype hm).toShared hwf.declsWf
-                        hlocal.2.2.2.2.2.1) hs
+                      ((hlocal.2.2.2.2.1.mem_subtype hm).toShared hwf.declsWf
+                        hlocal.2.2.2.2.2.2.1) hs
                     have hvchild := (hwf.sharedSubtype_refl hrchild rfl).trans hwf.declsWf hwchild
                       (.transRule (htyped.toShared hwf.declsWf hwchild.toBC) hbase)
                     obtain ⟨nextFuel, hnextFuel⟩ :=
@@ -973,7 +973,7 @@ private theorem shared_access_preparation_fuel_supported
                     refine ⟨Ω₂, _, .mutBorrow (some a) promise η, hprep₂, hr₂,
                       .cyclicResBorrow rfl rfl hborrowLife List.mem_cons_self hfutureCompat hbase₂,
                       .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb,
-                      .mutBorrow rfl rfl hge hcompat htarget,
+                      .mutBorrow rfl rfl hge hpromiseInv htarget,
                       fun Ξ h => ⟨h.1, h.2.1, hv Ξ h.2.2⟩, ?_, .mutBorrow hctor⟩
                     intro Ξ h
                     simp only [BCValueAllFrozenDeep] at h ⊢
@@ -1041,7 +1041,7 @@ private theorem shared_access_preparation_fuel_supported
             exact ⟨h.1, hf Γ' h.2⟩
         | resLoan α promise current β future =>
             obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
-              hsub.mutBorrow_source_view hwf.declsWf hw hl.1
+              hsub.mutBorrow_source_view hw hl.1
             have hsmall := BC.Value.accessHead_size_lt_resLoan
               (α := α) (p := promise) (c := current) (β := β) (f := future)
             rw [he] at hsmall
@@ -1061,7 +1061,7 @@ private theorem shared_access_preparation_fuel_supported
             exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
         | resBorrow α promise β future =>
             obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
-              hsub.mutBorrow_source_view hwf.declsWf hw hl.1
+              hsub.mutBorrow_source_view hw hl.1
             have hsmall := BC.Value.accessHead_size_le (.resBorrow α promise β future)
             rw [he] at hsmall
             simp at hsmall
@@ -1098,7 +1098,7 @@ private theorem shared_access_preparation_fuel_supported
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | tuple fields | box inner | shrBorrow α inner
         | adt U βs τs | cons U n τs fields | bot inner =>
-            obtain ⟨_, _, _, he, _⟩ := hsub.mutBorrow_source hwf.declsWf hw hl.1
+            obtain ⟨_, _, _, he, _⟩ := hsub.mutBorrow_source hw hl.1
               (by intros; simp) (by intros; simp)
               (by intros; simp) (by intros; simp)
             cases he

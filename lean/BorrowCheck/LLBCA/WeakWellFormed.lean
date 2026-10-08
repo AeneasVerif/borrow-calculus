@@ -22,9 +22,10 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .mutLoan _ _ _ _ τ_f τs =>
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
-  | .mutBorrow _ _ _ τ_p v =>
+  | .mutBorrow _ _ _ τ_p_0 τ_p v =>
       CompatType D v τ_p ∧ v.WeakWellFormed D Δ ∧
-      BC.Value.WellFormed D Δ.toBC τ_p
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      BC.Compat D τ_p τ_p_0 ∧ BC.Value.WellFormed D Δ.toBC τ_p_0
   | .deadMutBorrow _ τ_p τ_c none =>
       BC.Compat D τ_p τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
@@ -52,17 +53,19 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .deadShrBorrow α τ (some v) =>
       CompatType D v (.shrBorrow α τ) ∧ v.WeakWellFormed D Δ ∧
       BC.Value.WellFormed D Δ.toBC τ
-  | .resBorrow _ _ _ _ τ_p τs _ _ τ_f =>
+  | .resBorrow _ _ _ _ τ_p τs _ _ τ_f_0 τ_f =>
       BC.Compat D τ_p τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
+      BC.Compat D τ_f τ_f_0 ∧ BC.Value.WellFormed D Δ.toBC τ_f_0 ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_p τ
   | .activatedResBorrow α τ_p β τ_f v_b =>
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WeakWellFormed D Δ ∧ CompatType D v_b (.mutBorrow β τ_f τ_p)
-  | .cyclicResBorrow _ _ _ _ τ_f τ_p τs =>
+  | .cyclicResBorrow _ _ _ _ τ_f_0 τ_f τ_p τs =>
       BC.Compat D τ_f τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
+      BC.Compat D τ_f τ_f_0 ∧ BC.Value.WellFormed D Δ.toBC τ_f_0 ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_p τ
   | .resLoan _ _ _ _ τ_p v_c _ _ _ τ_f τs =>

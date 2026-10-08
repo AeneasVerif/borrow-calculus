@@ -92,8 +92,8 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v₀ Pi v' →
       Read v projs v'
   | derefMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {projs Pi : PathElems},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value} {projs Pi : PathElems},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
@@ -213,11 +213,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v₀ Pi v_n out' →
       Write v projs v_n out
   | derefMutBorrow : ∀ {v v_n out : Value} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value} {v_cur v'_cur : Value}
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_cur v'_cur : Value}
       {projs Pi : PathElems},
-      v = .mutBorrow ℓ α₀ α τ_p v_cur →
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_cur →
       projs = .deref :: Pi →
-      out = .mutBorrow ℓ α₀ α τ_p v'_cur →
+      out = .mutBorrow ℓ α₀ α τ_p_0 τ_p v'_cur →
       Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
   | deadMutBorrow : ∀ {v v_n out v_inner out' : Value}
@@ -359,17 +359,17 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-MutableBorrow -/
   | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {P Q : Projs} {k : Capa},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       P = Proj.deref :: Q →
       (k = .mut ∨ k = .immut ∨ k = .noShrDeref) →
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | derefMutBorrowDerefCapa : ∀ {π π' : Path}
       {v v_c v' : Value} {ℓ : LoanId} {α₀ γ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value} {P Q : Projs} {k : Capa},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {P Q : Projs} {k : Capa},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       P = Proj.deref :: Q →
       k = .deref γ →
       BC.LftLe Γ γ α₀ →
@@ -448,8 +448,8 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   | cyclicResBorrow : ∀ {π π_l π' : Path} {v v_c v' : Value}
       {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-      {τ_f τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs} {k : Capa},
-      v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs' →
+      {τ_f τ_b_0 τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs} {k : Capa},
+      v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs' →
       P = Proj.deref :: Q →
       (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
         ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) (some β₀)) →
@@ -533,9 +533,9 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.deref]) v₀ Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | derefMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
       {P Q : Projs},
-      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       P = Proj.deref :: Q →
       OuterSharedLoans Γ Ω (BC.LftSet.filterLe Γ (some α₀) Α)
         (π ++ [PathElem.deref]) v_c Q Α' π' →
@@ -565,8 +565,8 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | cyclicResBorrow : ∀ {Α Α' Α_c : BC.LftSet} {π π_l π' : Path} {v v_c : Value}
       {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {β_b : Option Lifetime}
-      {τ_f τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs},
-      v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b τ_p τs' →
+      {τ_f τ_b_0 τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs},
+      v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs' →
       P = Proj.deref :: Q →
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) →
       OuterSharedLoans Γ Ω Α_c (π_l ++ [PathElem.loan]) v_c Q Α' π' →

@@ -56,9 +56,9 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π π' ℓ v v' hr hr' hid hid'
     exact h.borrowUnique (hr.same_lookups hback) (hr'.same_lookups hback) hid hid'
   · intro π vis ℓ α₀ α τ ts hr
-    obtain ⟨π_b, β₀, β, tp, vc, hb, hc⟩ := h.mlToMb (hr.same_lookups hback)
-    exact ⟨π_b, β₀, β, tp, vc, hb.same_lookups he, hc⟩
-  · intro π ℓ β₀ β tp vc hr
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := h.mlToMb (hr.same_lookups hback)
+    exact ⟨π_b, β₀, β, tp₀, tp, vc, hb.same_lookups he, hc⟩
+  · intro π ℓ β₀ β tp₀ tp vc hr
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := h.mbToMl (hr.same_lookups hback)
     exact ⟨π_l, vis, α₀, α, tf, ts, hl.same_lookups he, hc⟩
   · intro π vis ℓ A α τ ts hr
