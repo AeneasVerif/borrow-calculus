@@ -166,12 +166,6 @@ theorem SharedSubtype.preserves_accessFields
   case bot =>
       intro Γ v w a b he₀ he₁ hs kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
-  case mutBorrowDeadRight =>
-      intro Γ v w α p a he hd hs kind
-      exact accessFieldsBelow_none (by simp only [he, accessFields, if_pos hd, ite_self])
-  case shrBorrowDeadRight =>
-      intro Γ v w α a he hd hs kind
-      exact accessFieldsBelow_none (by simp only [he, accessFields, if_pos hd, ite_self])
   case mutLoanDeadLeft =>
       intro Γ v w α a b he₀ he₁ hd hs ih kind
       simpa only [he₀, he₁, accessFields, if_pos hd] using ih kind

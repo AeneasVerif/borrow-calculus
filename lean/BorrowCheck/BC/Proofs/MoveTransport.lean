@@ -197,10 +197,6 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | bot he _ hf _ =>
             subst he
             exact Or.inr hf
-        | mutBorrowDeadRight _ _ hf _ _ =>
-            exact Or.inr hf
-        | shrBorrowDeadRight _ _ hf _ =>
-            exact Or.inr hf
         | mutLoanRight he heτ hsub _ =>
             subst he; subst heτ
             simp only [Value.isMoveable] at hmv
@@ -267,10 +263,6 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               ⟨μs[i], .refl rfl, Values.isMoveable_get hmv i hi⟩
         | bot he _ hf _ =>
             subst he
-            exact Or.inl hf
-        | mutBorrowDeadRight _ _ hf _ _ =>
-            exact Or.inl hf
-        | shrBorrowDeadRight _ _ hf _ =>
             exact Or.inl hf
         | tuple he₀ he₁ hlen hfields =>
             injection he₀ with heμ
@@ -345,10 +337,6 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
-        | mutBorrowDeadRight _ _ hf _ _ =>
-            exact Or.inl hf
-        | shrBorrowDeadRight _ _ hf _ =>
-            exact Or.inl hf
         | mutLoan he₀ he₁ hlft hsub =>
             injection he₀ with heα heτ
             subst heα; subst heτ; subst he₁
@@ -415,8 +403,6 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he ht hf hc =>
             subst he
             exact Or.inl hf
-        | mutBorrowDeadRight ht hd hf hc hs => exact Or.inl hf
-        | shrBorrowDeadRight ht hd hf hs => exact Or.inl hf
         | resLoan he ht ha hb hp hc hf =>
             injection he
             subst_vars
@@ -521,10 +507,6 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | bot he _ hf _ =>
             subst he
             exact Or.inl hf
-        | mutBorrowDeadRight _ _ hf _ _ =>
-            exact Or.inl hf
-        | shrBorrowDeadRight _ _ hf _ =>
-            exact Or.inl hf
         | shrLoan he₀ he₁ hlft hsub =>
             injection he₀ with heα heτ
             subst heα; subst heτ; subst he₁
@@ -613,10 +595,6 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
               Or.inl ⟨μs[k], .refl rfl, Values.isMoveable_get hmv k hk⟩
         | bot he _ hf _ =>
             subst he
-            exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
-        | mutBorrowDeadRight _ _ hf _ _ =>
-            exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
-        | shrBorrowDeadRight _ _ hf _ =>
             exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
         | cons he₀ he₁ _ _ hlenυ hfields =>
             injection he₀ with _ _ _ heμ

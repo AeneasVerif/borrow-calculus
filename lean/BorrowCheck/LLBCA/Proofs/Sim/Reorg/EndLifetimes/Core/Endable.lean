@@ -149,10 +149,10 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
         cases v with
         | lit =>
             simp only [Value.Endable]
-        | ifThenElse s b inner τ =>
+        | ifThenElse s b inner τ_i_0 τ =>
             simp only [Value.Endable]
             exact ⟨ih (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
-              hwf.1 hfrozen.1, BCValueAllFrozenDeep.endable hgroup hwf.2.1 hfrozen.2⟩
+              hwf.1 hfrozen.1, BCValueAllFrozenDeep.endable hgroup hwf.2.1 hfrozen.2.2⟩
         | var name v =>
             simp only [Value.WellFormed] at hwf
             obtain ⟨_, _, hwfInner, _, _⟩ := hwf
@@ -211,7 +211,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.Endable]
             exact ⟨fun hp => absurd hp hpending,
               ih (by simp_all; omega) hwf.2.2.2.1 hfrozen.2.2.2.2⟩
-        | deadMutBorrow _ _ _ inner =>
+        | deadMutBorrow _ _ _ _ _ =>
             /- As for the cyclic case: `Value.Endable` is the BC endability of
                the projection `mut_borrow α τ_p τ_c`, all of whose components
                are frozen. -/
@@ -219,22 +219,20 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             refine BCValueAllFrozenDeep.endable hgroup
               (BC.Value.WellFormed.mutBorrow_iff.mpr (deadMutBorrow_wf_inv hwf)) ?_
             simp only [BCValueAllFrozenDeep]
-            cases inner with
-            | none => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
-            | some _ => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+            exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2⟩
         | cyclicMutLoan _ _ _ _ τ_f τs =>
             -- `Value.Frozen` of a cyclic mutable loan is `False`.
             exact hfrozen.elim
-        | cyclicMutBorrow _ _ β τ_p τ_c v =>
+        | cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c v =>
             /- `Value.Endable` of a cyclic mutable borrow is the BC endability
                of its projection `mut_borrow β τ_p τ_c`, and all three of its
                components are frozen. -/
             simp only [Value.Endable]
             refine BCValueAllFrozenDeep.endable hgroup
               (BC.Value.WellFormed.mutBorrow_iff.mpr
-                ⟨hwf.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩) ?_
+                ⟨hwf.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2.1⟩) ?_
             simp only [BCValueAllFrozenDeep]
-            exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+            exact ⟨hfrozen.1, hfrozen.2.2.1, hfrozen.2.2.2.2.1⟩
         | virtualMutLoan _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
@@ -307,10 +305,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               (by simp only [BCValueAllFrozenDeep]
                   exact ⟨hfrozen.2.1, hfrozen.2.2.2.1,
                     latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2⟩)
-        | deadShrBorrow _ _ inner =>
-            cases inner with
-            | none => simp only [Value.Endable]
-            | some _ => simp only [Value.Endable]
+        | deadShrBorrow _ _ _ => simp only [Value.Endable]
         | box v =>
             simp only [Value.Endable]
             change v.WellFormed D Δ Γwf Α allowDead at hwf
@@ -340,7 +335,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
   | h n ih =>
       cases v with
       | lit => simp only [Value.Endable]
-      | ifThenElse s b inner τ =>
+      | ifThenElse s b inner τ_i_0 τ =>
           simp only [Value.Endable]
           have hsz : sizeOf inner < n := by
             simp only [Value.ifThenElse.sizeOf_spec] at hsize
@@ -379,13 +374,13 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           exact ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) hwf.2.2.2.1 hend.2 rfl
-      | deadMutBorrow α τ_p τ_c inner =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           simpa only [Value.Endable, Value.toBC] using hend
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false => simpa only [Value.Endable, Value.toBC] using hend
           | true => simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
-      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simpa only [Value.Endable, Value.toBC] using hend
       | virtualMutLoan α₀ α inner τ_f τs =>
           simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
@@ -431,10 +426,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
           cases vis with
           | false => simpa only [Value.toBC, Value.Endable] using hend
           | true => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
-      | deadShrBorrow α τ inner =>
-          cases inner with
-          | none => simp only [Value.Endable]
-          | some inner => simp only [Value.Endable]
+      | deadShrBorrow α τ₀ τ => simp only [Value.Endable]
       | box inner =>
           simp only [Value.Endable]
           simp only [Value.toBC, BC.Value.Endable] at hend
@@ -501,7 +493,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 cases vis with
                 | false => simp only [Value.toBC, BC.Value.Endable]
                 | true => simp only [Value.toBC, BC.Value.Endable]
-        | ifThenElse s b inner τ =>
+        | ifThenElse s b inner τ_i_0 τ =>
             simp only [Value.Endable] at hend
             have hi := ih (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
               hwf.1 hend.1
@@ -540,14 +532,14 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 hwf.2.2.2.1 hend.2
             refine ⟨fun hp => ?_, hinner⟩
             exact hend.1 hp
-        | deadMutBorrow α τ_p τ_c inner =>
+        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
             simpa only [Value.toBC, Value.Endable] using hend
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             simp only [Value.Endable] at hend
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.Value.Endable] using hend
-        | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+        | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
             simpa only [Value.toBC, Value.Endable] using hend
         | virtualMutLoan α₀ α w τ_f τs =>
             simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
@@ -599,7 +591,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             cases vis with
             | false => simpa only [Value.toBC, Value.Endable] using hend
             | true => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
-        | deadShrBorrow α τ inner =>
+        | deadShrBorrow α τ₀ τ =>
             simp [Value.toBC, BC.Value.Endable]
         | box w =>
             simp only [Value.Endable] at hend

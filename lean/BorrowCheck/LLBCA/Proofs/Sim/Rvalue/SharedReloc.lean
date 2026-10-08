@@ -253,7 +253,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have htoW := hpeel.toBC hto
       rcases toBC_mutBorrow_inv htoW with
         ⟨k, α₀, τ₀, current, rfl, htoCurrent⟩ |
-        ⟨inner, rfl⟩ | ⟨ℓ, A, v_c, rfl⟩ | hhidden
+        ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
             (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
@@ -821,10 +821,6 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
-  | deadMutBorrow hroot hPi hout hwriteInner ih =>
-      exact (hnoBot (by rw [hPi]; simp)).elim
-  | deadShrBorrow hroot hPi hout hwriteInner ih =>
-      exact (hnoBot (by rw [hPi]; simp)).elim
   | virtualMutLoan hroot hPi hout hwriteInner ih =>
       cases hread with
       | base _ hv => simp_all
@@ -1185,10 +1181,6 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
               (by simpa using hnoBot) (by simpa using hnoVar) rfl,
             hwfOut.2.2.2.2⟩
       | _ => simp_all
-  | deadMutBorrow hroot hPi hout hwriteInner ih =>
-      exact (hnoBot (by rw [hPi]; simp)).elim
-  | deadShrBorrow hroot hPi hout hwriteInner ih =>
-      exact (hnoBot (by rw [hPi]; simp)).elim
   | virtualMutLoan hroot hPi hout hwriteInner ih =>
       cases hread with
       | base _ hv => simp_all

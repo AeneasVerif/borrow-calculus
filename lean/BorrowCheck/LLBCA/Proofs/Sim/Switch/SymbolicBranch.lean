@@ -27,7 +27,7 @@ theorem Env.WellFormed.guardsAgree_of_tag {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     {ρ : Path} {s : SymbolId} {vis transparent c : Bool}
     (hr : EnvRead Ω ρ (.lit (some (s, vis)) ⟨transparent, .bool c⟩)) :
     Ω.GuardsAgree s c := by
-  intro π b w τ hite
+  intro π b w τ_i_0 τ hite
   have h := hwf.symbolicConditionalAgreement hr hite
   simp only [BC.Literal.Val.bool.injEq] at h
   exact h.symm

@@ -65,8 +65,6 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
   | var hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | derefBox hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | derefMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | deadMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
-  | deadShrBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | cyclicMutBorrow hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | virtualMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
   | fakeMutLoan hv hP hout _ ih => subst hv; subst hP; subst hout; exact ih
@@ -169,7 +167,7 @@ private theorem cyclicActivation_sharedBorrow_origin
       cases hi with
       | ifThenElse hv => cases hv
       | base hp hv => cases hv
-      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+      | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | bot hv | fieldTuple hv | fieldAdt hv => cases hv
@@ -267,11 +265,11 @@ theorem Env.activateCyclic_wellFormed
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
     obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
     exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
-  have hcondOrigin {ρ s b child other} (hr : EnvRead Ω' ρ (.ifThenElse s b child other)) :
-      ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+  have hcondOrigin {ρ s b child pin other} (hr : EnvRead Ω' ρ (.ifThenElse s b child pin other)) :
+      ∃ ρ₀ child₀ pin₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ pin₀ other₀) := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
-    obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
-    exact ⟨ρ₀, child₀, other₀, hs⟩
+    obtain ⟨child₀, pin₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+    exact ⟨ρ₀, child₀, pin₀, other₀, hs⟩
   refine {
     declsWf := hD
     tyVarsWf := hwf.tyVarsWf
@@ -282,11 +280,11 @@ theorem Env.activateCyclic_wellFormed
       exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
     symbolicConditionalAgreement := fun hr hr' => by
       obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
-      obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+      obtain ⟨ρ', child, pin, other, hs'⟩ := hcondOrigin hr'
       exact he.trans (hwf.symbolicConditionalAgreement hs hs')
     conditionalAgreement := fun hr hr' => by
-      obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
-      obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+      obtain ⟨ρ, child, pin, other, hs⟩ := hcondOrigin hr
+      obtain ⟨ρ', child', pin', other', hs'⟩ := hcondOrigin hr'
       exact hwf.conditionalAgreement hs hs'
     mlToMb := Env.activateCyclic_mlToMb hloan hborrow hcut hto hwrite hwf
     mbToMl := Env.activateCyclic_mbToMl hloan hborrow hcut hto hwrite hwf

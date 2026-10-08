@@ -201,8 +201,6 @@ theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : R
   | derefBox he0 hp _ ih => subst he0; subst hp; exact Read.derefBox rfl rfl (ih h₁)
   | derefMutBorrow he0 hp _ ih => subst he0; subst hp; exact Read.derefMutBorrow rfl rfl (ih h₁)
   | cyclicMutBorrow he0 hp _ ih => subst he0; subst hp; exact Read.cyclicMutBorrow rfl rfl (ih h₁)
-  | deadMutBorrow he0 hp _ ih => subst he0; subst hp; exact Read.deadMutBorrow rfl rfl (ih h₁)
-  | deadShrBorrow he0 hp _ ih => subst he0; subst hp; exact Read.deadShrBorrow rfl rfl (ih h₁)
   | virtualMutLoan he0 hp _ ih =>
       subst he0; subst hp; exact Read.virtualMutLoan rfl rfl (ih h₁)
   | fakeMutLoan he0 hp _ ih =>
@@ -254,14 +252,6 @@ theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ 
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
           exact ⟨v₁, Read.cyclicMutBorrow he0 rfl h1, h2⟩
-      | deadMutBorrow he0 hp hr =>
-          injection hp with he hQ; subst he; subst hQ
-          obtain ⟨v₁, h1, h2⟩ := ih hr
-          exact ⟨v₁, Read.deadMutBorrow he0 rfl h1, h2⟩
-      | deadShrBorrow he0 hp hr =>
-          injection hp with he hQ; subst he; subst hQ
-          obtain ⟨v₁, h1, h2⟩ := ih hr
-          exact ⟨v₁, Read.deadShrBorrow he0 rfl h1, h2⟩
       | virtualMutLoan he0 hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
@@ -331,7 +321,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           exact .ifThenElse rfl rfl rfl (ih hw₁ hw)
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
-      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | virtualMutLoan he | fakeMutLoan he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
@@ -343,8 +333,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan _ hp' _ _ => simp at hp'
       | fakeMutLoan _ hp' _ _ => simp at hp'
       | bot _ hp' _ _ => simp at hp'
@@ -366,8 +354,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox he0' _ _ _ => simp at he0'
       | derefMutBorrow he0' _ _ _ => simp at he0'
       | cyclicMutBorrow he0' _ _ _ => simp at he0'
-      | deadMutBorrow he0' _ _ _ => simp at he0'
-      | deadShrBorrow he0' _ _ _ => simp at he0'
       | virtualMutLoan he0' _ _ _ => simp at he0'
       | fakeMutLoan he0' _ _ _ => simp at he0'
       | bot he0' _ _ _ => simp at he0'
@@ -387,8 +373,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           exact Write.derefBox rfl rfl rfl (ih hw₁ hw₀')
       | derefMutBorrow he0' _ _ _ => simp at he0'
       | cyclicMutBorrow he0' _ _ _ => simp at he0'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan he0' _ _ _ => simp at he0'
       | fakeMutLoan he0' _ _ _ => simp at he0'
       | bot _ hp' _ _ => simp at hp'
@@ -408,8 +392,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection he0' with hl hα hpr hcur; injection hp' with _ hP; subst_vars
           exact Write.derefMutBorrow rfl rfl rfl (ih hw₁ hw₀')
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan _ hp' _ _ => simp at hp'
       | fakeMutLoan _ hp' _ _ => simp at hp'
       | bot _ hp' _ _ => simp at hp'
@@ -429,56 +411,10 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | cyclicMutBorrow he0' hp' ho hw₀' =>
           injection he0' with hl hpr hcur; injection hp' with _ hP; subst_vars
           exact Write.cyclicMutBorrow rfl rfl rfl (ih hw₁ hw₀')
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan _ hp' _ _ => simp at hp'
       | fakeMutLoan _ hp' _ _ => simp at hp'
       | bot _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
-      | fieldTuple _ _ hp' _ _ => simp at hp'
-      | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
-      | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
-  | deadMutBorrow he0 hp _ ih =>
-      subst he0; subst hp
-      cases hw₀ with
-      | ifThenElse _ hp' _ _ => simp at hp'
-      | base hp' _ => simp at hp'
-      | var he0' _ _ _ => simp at he0'
-      | derefBox _ hp' _ _ => simp at hp'
-      | derefMutBorrow _ hp' _ _ => simp at hp'
-      | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow he0' hp' _ hw₀' =>
-          injection he0' with hα hτp hτc hv; injection hv with hinner
-          injection hp' with _ hP; subst_vars
-          exact Write.deadMutBorrow rfl rfl rfl (ih hw₁ hw₀')
-      | deadShrBorrow he0' _ _ _ => simp at he0'
-      | virtualMutLoan he0' _ _ _ => simp at he0'
-      | fakeMutLoan he0' _ _ _ => simp at he0'
-      | bot he0' _ _ _ => simp at he0'
-      | shrLoan he0' _ _ _ => simp at he0'
-      | fieldTuple _ _ hp' _ _ => simp at hp'
-      | fieldAdt _ _ hp' _ _ => simp at hp'
-      | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
-      | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => simp at he0'
-  | deadShrBorrow he0 hp _ ih =>
-      subst he0; subst hp
-      cases hw₀ with
-      | ifThenElse _ hp' _ _ => simp at hp'
-      | base hp' _ => simp at hp'
-      | var he0' _ _ _ => simp at he0'
-      | derefBox _ hp' _ _ => simp at hp'
-      | derefMutBorrow _ hp' _ _ => simp at hp'
-      | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow he0' _ _ _ => simp at he0'
-      | deadShrBorrow he0' hp' _ hw₀' =>
-          injection he0' with hα hτ hv; injection hv with hinner
-          injection hp' with _ hP; subst_vars
-          exact Write.deadShrBorrow rfl rfl rfl (ih hw₁ hw₀')
-      | virtualMutLoan he0' _ _ _ => simp at he0'
-      | fakeMutLoan he0' _ _ _ => simp at he0'
-      | bot he0' _ _ _ => simp at he0'
-      | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
       | fieldAdt _ _ hp' _ _ => simp at hp'
       | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
@@ -492,8 +428,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan he0' hp' ho hw₀' =>
           injection he0' with hα hv hτ; injection hp' with _ hP; subst_vars
           exact Write.virtualMutLoan rfl rfl rfl (ih hw₁ hw₀')
@@ -513,8 +447,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan he0' _ _ _ => simp at he0'
       | fakeMutLoan he0' hp' ho hw₀' =>
           injection he0' with hα hv; injection hp' with _ hP; subst_vars
@@ -534,8 +466,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow he0' _ _ _ => simp at he0'
-      | deadShrBorrow he0' _ _ _ => simp at he0'
       | virtualMutLoan he0' _ _ _ => simp at he0'
       | fakeMutLoan he0' _ _ _ => simp at he0'
       | bot he0' hp' ho hw₀' =>
@@ -556,8 +486,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow he0' _ _ _ => simp at he0'
-      | deadShrBorrow he0' _ _ _ => simp at he0'
       | virtualMutLoan he0' _ _ _ => simp at he0'
       | fakeMutLoan he0' _ _ _ => simp at he0'
       | bot he0' _ _ _ => simp at he0'
@@ -579,7 +507,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.resLoan rfl rfl rfl (ih hw₁ hw₀')
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-      | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+      | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
       | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
@@ -595,7 +523,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.activatedResLoan rfl rfl rfl (ih hw₁ hw₀')
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-      | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+      | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
       | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
@@ -611,7 +539,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.activatedResBorrow rfl rfl rfl (ih hw₁ hw₀')
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-      | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+      | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
       | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | cyclicResLoan hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
@@ -627,7 +555,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.cyclicResLoan rfl rfl rfl (ih hw₁ hw₀')
       | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-      | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+      | cyclicMutBorrow hv _ _ _
       | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
       | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _
       | bot hv _ _ _ | shrLoan hv _ _ _
@@ -642,8 +570,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan _ hp' _ _ => simp at hp'
       | fakeMutLoan _ hp' _ _ => simp at hp'
       | bot _ hp' _ _ => simp at hp'
@@ -671,8 +597,6 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | cyclicMutBorrow _ hp' _ _ => simp at hp'
-      | deadMutBorrow _ hp' _ _ => simp at hp'
-      | deadShrBorrow _ hp' _ _ => simp at hp'
       | virtualMutLoan _ hp' _ _ => simp at hp'
       | fakeMutLoan _ hp' _ _ => simp at hp'
       | bot _ hp' _ _ => simp at hp'
@@ -720,16 +644,6 @@ theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
           exact ⟨v₁, v₁', Read.cyclicMutBorrow he0 rfl hread, hw1, Write.cyclicMutBorrow he0 rfl ho hw0⟩
-      | deadMutBorrow he0 hp ho hw =>
-          injection hp with he hQ; subst he; subst hQ
-          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
-          exact ⟨v₁, v₁', Read.deadMutBorrow he0 rfl hread, hw1,
-            Write.deadMutBorrow he0 rfl ho hw0⟩
-      | deadShrBorrow he0 hp ho hw =>
-          injection hp with he hQ; subst he; subst hQ
-          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
-          exact ⟨v₁, v₁', Read.deadShrBorrow he0 rfl hread, hw1,
-            Write.deadShrBorrow he0 rfl ho hw0⟩
       | virtualMutLoan he0 hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
@@ -813,7 +727,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
           exact ih hr'
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
-      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | virtualMutLoan he | fakeMutLoan he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp he =>
@@ -825,8 +739,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -849,8 +761,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -870,8 +780,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         exact ih hread'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -891,8 +799,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -909,57 +815,13 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | cyclicMutBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ _ _ _ hcur; subst hcur
+        rw [he0] at he0'; injection he0' with _ _ _ _ _ _ _ hcur; subst hcur
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
-    | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
-    | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-  | deadMutBorrow he0 hp _ ih =>
-    cases h' with
-    | ifThenElse _ hp' _ => simp_all
-    | base hp' _ => rw [hp] at hp'; simp at hp'
-    | var he0' _ _ => rw [he0] at he0'; simp at he0'
-    | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
-    | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ _ hv; injection hv with hinner; subst hinner
-        rw [hp] at hp'; injection hp' with _ hP; subst hP
-        exact ih hread'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-    | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-    | bot he0' _ _ => rw [he0] at he0'; simp at he0'
-    | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-    | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ | activatedResLoan he0' _ _
-    | activatedResBorrow he0' _ _ | cyclicResLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-  | deadShrBorrow he0 hp _ ih =>
-    cases h' with
-    | ifThenElse _ hp' _ => simp_all
-    | base hp' _ => rw [hp] at hp'; simp at hp'
-    | var he0' _ _ => rw [he0] at he0'; simp at he0'
-    | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
-    | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | cyclicMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ hv; injection hv with hinner; subst hinner
-        rw [hp] at hp'; injection hp' with _ hP; subst hP
-        exact ih hread'
-    | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-    | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
-    | bot he0' _ _ => rw [he0] at he0'; simp at he0'
-    | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
     | resLoan he0' _ _ | activatedResLoan he0' _ _
@@ -972,8 +834,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' hp' hread' =>
         rw [he0] at he0'; injection he0' with _ _ ht _ _; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
@@ -993,8 +853,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' hp' hread' =>
         rw [he0] at he0'; injection he0' with _ ht; subst ht
@@ -1014,8 +872,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' hp' hread' =>
@@ -1035,8 +891,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -1059,7 +913,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hr
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
-    | cyclicMutBorrow hv _ _ | deadMutBorrow hv _ _ | deadShrBorrow hv _ _
+    | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
     | activatedResLoan hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
     | bot hv _ _ | shrLoan hv _ _
@@ -1075,7 +929,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hr
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
-    | cyclicMutBorrow hv _ _ | deadMutBorrow hv _ _ | deadShrBorrow hv _ _
+    | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
     | resLoan hv _ _ | activatedResBorrow hv _ _ | cyclicResLoan hv _ _
     | bot hv _ _ | shrLoan hv _ _
@@ -1091,7 +945,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hr
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
-    | cyclicMutBorrow hv _ _ | deadMutBorrow hv _ _ | deadShrBorrow hv _ _
+    | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
     | resLoan hv _ _ | activatedResLoan hv _ _ | cyclicResLoan hv _ _
     | bot hv _ _ | shrLoan hv _ _
@@ -1107,7 +961,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hr
     | var hv _ _ | derefBox hv _ _ | derefMutBorrow hv _ _
-    | cyclicMutBorrow hv _ _ | deadMutBorrow hv _ _ | deadShrBorrow hv _ _
+    | cyclicMutBorrow hv _ _
     | virtualMutLoan hv _ _ | fakeMutLoan hv _ _
     | resLoan hv _ _ | activatedResLoan hv _ _ | activatedResBorrow hv _ _
     | bot hv _ _ | shrLoan hv _ _
@@ -1120,8 +974,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -1149,8 +1001,6 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -1184,7 +1034,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
           rw [ih hw']
       | base hp _ => simp at hp
       | var he | derefBox he | derefMutBorrow he | cyclicMutBorrow he
-      | deadMutBorrow he | deadShrBorrow he | virtualMutLoan he | fakeMutLoan he
+      | virtualMutLoan he | fakeMutLoan he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he
       | bot he | shrLoan he | fieldTuple he | fieldAdt he => cases he
   | base hp ho =>
@@ -1196,8 +1046,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1221,8 +1069,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | cyclicMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1243,8 +1089,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst ho'; rw [ih hw']
     | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | cyclicMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1265,8 +1109,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         injection he0' with hl hα hpr hcur; injection hp' with _ hP
         subst_vars; rw [ih hw']
     | cyclicMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1287,58 +1129,10 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hl hpr hcur; injection hp' with _ hP
         subst_vars; rw [ih hw']
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
-    | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-  | deadMutBorrow he0 hp ho _ ih =>
-    subst ho
-    cases h' with
-    | ifThenElse _ hp' _ _ => simp_all
-    | base hp' _ => rw [hp] at hp'; simp at hp'
-    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | cyclicMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' hp' ho' hw' =>
-        rw [he0] at he0'; rw [hp] at hp'
-        injection he0' with hα hτp hτc hv; injection hv with hinner
-        injection hp' with _ hP
-        subst_vars; rw [ih hw']
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
-    | activatedResBorrow he0' _ _ _ | cyclicResLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-  | deadShrBorrow he0 hp ho _ ih =>
-    subst ho
-    cases h' with
-    | ifThenElse _ hp' _ _ => simp_all
-    | base hp' _ => rw [hp] at hp'; simp at hp'
-    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | cyclicMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' hp' ho' hw' =>
-        rw [he0] at he0'; rw [hp] at hp'
-        injection he0' with hα hτ hv; injection hv with hinner
-        injection hp' with _ hP
-        subst_vars; rw [ih hw']
-    | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | resLoan he0' _ _ _ | activatedResLoan he0' _ _ _
@@ -1352,8 +1146,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα hv hτ; injection hp' with _ hP
@@ -1374,8 +1166,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
@@ -1396,8 +1186,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' hp' ho' hw' =>
@@ -1419,8 +1207,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
-    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -1443,7 +1229,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-    | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+    | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
     | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
@@ -1459,7 +1245,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-    | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+    | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
     | resLoan hv _ _ _ | activatedResBorrow hv _ _ _ | cyclicResLoan hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
@@ -1475,7 +1261,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-    | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+    | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
     | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | cyclicResLoan hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
@@ -1491,7 +1277,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
     | var hv _ _ _ | derefBox hv _ _ _ | derefMutBorrow hv _ _ _
-    | cyclicMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
+    | cyclicMutBorrow hv _ _ _
     | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _
     | resLoan hv _ _ _ | activatedResLoan hv _ _ _ | activatedResBorrow hv _ _ _
     | bot hv _ _ _ | shrLoan hv _ _ _
@@ -1505,8 +1291,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1535,8 +1319,6 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | cyclicMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
-    | deadShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -1589,8 +1371,6 @@ theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt ou
   | derefBox _ hp ho _ ih => subst ho; exact Read.derefBox rfl hp ih
   | derefMutBorrow _ hp ho _ ih => subst ho; exact Read.derefMutBorrow rfl hp ih
   | cyclicMutBorrow _ hp ho _ ih => subst ho; exact Read.cyclicMutBorrow rfl hp ih
-  | deadMutBorrow _ hp ho _ ih => subst ho; exact Read.deadMutBorrow rfl hp ih
-  | deadShrBorrow _ hp ho _ ih => subst ho; exact Read.deadShrBorrow rfl hp ih
   | virtualMutLoan _ hp ho _ ih => subst ho; exact Read.virtualMutLoan rfl hp ih
   | fakeMutLoan _ hp ho _ ih => subst ho; exact Read.fakeMutLoan rfl hp ih
   | resLoan _ hp ho _ ih => subst ho; exact Read.resLoan rfl hp ih
@@ -1666,9 +1446,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .var _ v, .var => some v
   | .box t, .deref => some t
   | .mutBorrow _ _ _ _ _ c, .deref => some c
-  | .cyclicMutBorrow _ _ _ _ _ c, .cycle => some c
-  | .deadMutBorrow _ _ _ (some v), .bot => some v
-  | .deadShrBorrow _ _ (some v), .bot => some v
+  | .cyclicMutBorrow _ _ _ _ _ _ _ c, .cycle => some c
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .fakeMutLoan _ v, .loan => some v
   | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => some v
@@ -1679,7 +1457,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
   | .adt _ _ _ _ _ υs, .field f => υs[f]?
-  | .ifThenElse _ _ v _, .ifThenElse => some v
+  | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
 /-- `v.UnfoldedPath Pi`: following the path elements `Pi` from `v`, no `field`
@@ -1756,8 +1534,6 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
   | derefBox hv hP hout _ ih
   | derefMutBorrow hv hP hout _ ih
   | cyclicMutBorrow hv hP hout _ ih
-  | deadMutBorrow hv hP hout _ ih
-  | deadShrBorrow hv hP hout _ ih
   | virtualMutLoan hv hP hout _ ih
   | fakeMutLoan hv hP hout _ ih
   | resLoan hv hP hout _ ih
@@ -1830,8 +1606,6 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | derefBox he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | derefMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | cyclicMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | deadMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | deadShrBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | virtualMutLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | fakeMutLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | resLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
@@ -1856,7 +1630,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     cases e with
     | ifThenElse =>
         cases v with
-        | ifThenElse s b inner τ =>
+        | ifThenElse s b inner τ_i_0 τ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
             exact .ifThenElse rfl rfl hr
@@ -1958,18 +1732,8 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
             | some _ =>
                 simp only [Value.childAt, Option.some.injEq] at hc; subst hc
                 exact Read.bot rfl rfl hr
-        | deadMutBorrow _ _ _ v =>
-            cases v with
-            | none => simp [Value.childAt] at hc
-            | some _ =>
-                simp only [Value.childAt, Option.some.injEq] at hc; subst hc
-                exact Read.deadMutBorrow rfl rfl hr
-        | deadShrBorrow _ _ v =>
-            cases v with
-            | none => simp [Value.childAt] at hc
-            | some _ =>
-                simp only [Value.childAt, Option.some.injEq] at hc; subst hc
-                exact Read.deadShrBorrow rfl rfl hr
+        | deadMutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
+        | deadShrBorrow _ _ _ => simp [Value.childAt] at hc
         | lit _ _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
@@ -2341,44 +2105,6 @@ theorem Read.comparable_of_branches_comparable
               subst child
               exact PathElems.comparable_cons (ih hread hbranches)
           | field _ => simp [Value.childAt] at hchild
-  | deadMutBorrow hvalue hpath hinner ih =>
-      subst hvalue
-      subst hpath
-      cases Q with
-      | nil => exact Or.inr List.nil_prefix
-      | cons e Q =>
-          rw [Read.cons_iff] at hQ
-          obtain ⟨child, hchild, hread⟩ := hQ
-          cases e with
-          | ifThenElse => simp [Value.childAt] at hchild
-          | var => simp [Value.childAt] at hchild
-          | deref => simp [Value.childAt] at hchild
-          | loan => simp [Value.childAt] at hchild
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at hchild
-              subst child
-              exact PathElems.comparable_cons (ih hread hbranches)
-          | cycle => simp [Value.childAt] at hchild
-          | field _ => simp [Value.childAt] at hchild
-  | deadShrBorrow hvalue hpath hinner ih =>
-      subst hvalue
-      subst hpath
-      cases Q with
-      | nil => exact Or.inr List.nil_prefix
-      | cons e Q =>
-          rw [Read.cons_iff] at hQ
-          obtain ⟨child, hchild, hread⟩ := hQ
-          cases e with
-          | ifThenElse => simp [Value.childAt] at hchild
-          | var => simp [Value.childAt] at hchild
-          | deref => simp [Value.childAt] at hchild
-          | loan => simp [Value.childAt] at hchild
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at hchild
-              subst child
-              exact PathElems.comparable_cons (ih hread hbranches)
-          | cycle => simp [Value.childAt] at hchild
-          | field _ => simp [Value.childAt] at hchild
   | virtualMutLoan hvalue hpath hinner ih =>
       subst hvalue
       subst hpath
@@ -2677,38 +2403,6 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | field _ => simp [Value.childAt]
-  | deadMutBorrow he0 hp ho hw' ih =>
-      subst he0; subst hp; subst ho
-      cases π' with
-      | nil => exact absurd List.nil_prefix hd.2
-      | cons e' P' =>
-          rw [Read.cons_iff, Read.cons_iff]
-          cases e' with
-          | ifThenElse => simp [Value.childAt]
-          | var => simp [Value.childAt]
-          | bot =>
-              have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
-          | loan => simp [Value.childAt]
-          | deref => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
-          | field _ => simp [Value.childAt]
-  | deadShrBorrow he0 hp ho hw' ih =>
-      subst he0; subst hp; subst ho
-      cases π' with
-      | nil => exact absurd List.nil_prefix hd.2
-      | cons e' P' =>
-          rw [Read.cons_iff, Read.cons_iff]
-          cases e' with
-          | ifThenElse => simp [Value.childAt]
-          | var => simp [Value.childAt]
-          | bot =>
-              have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
-          | loan => simp [Value.childAt]
-          | deref => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
-          | field _ => simp [Value.childAt]
   | virtualMutLoan he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
       cases π' with
@@ -2908,10 +2602,6 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΓ'.lftLe hle⟩
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv hallow ih
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv hallow ih
   | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow ih
@@ -2966,10 +2656,6 @@ theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΓ' h hle⟩
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv hallow (ih hΓΓ')
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv hallow (ih hΓΓ')
   | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk (ih hΓΓ')
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow (ih hΓΓ')
@@ -3030,10 +2716,6 @@ private theorem PlaceEval.deref_mono_aux
         subst e
         exact .derefShrBorrow hv hread
           (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
   | enterVirtualMutLoan hv hallow _ ih =>
@@ -3095,10 +2777,6 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
   | derefShrBorrow hv hread hallow _ ih =>
       exact .derefShrBorrow hv hread (Or.inl rfl) (ih hk)
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv (Or.inl rfl) (ih hk)
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv (Or.inl rfl) (ih hk)
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by decide) (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>
@@ -3147,14 +2825,6 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       intro ℓ hℓ
       simp only [Value.loans, List.mem_cons]
       exact Or.inr (ih ℓ hℓ)
-  | deadMutBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | deadShrBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
   | cyclicMutBorrow he0 _ _ ih =>
       subst he0
       intro ℓ hℓ
@@ -3219,10 +2889,6 @@ theorem PlaceEval.read_endpoint
       exact ih (hr.append (Read.derefMutBorrow hv rfl (.base rfl rfl)))
   | derefShrBorrow hv hl hk hp ih =>
       exact ih (hl.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-  | enterDeadMutBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadMutBorrow hv rfl (.base rfl rfl)))
-  | enterDeadShrBorrow hv hk hp ih =>
-      exact ih (hr.append (Read.deadShrBorrow hv rfl (.base rfl rfl)))
   | enterSharedLoan hv hk hp ih =>
       exact ih (hr.append (Read.shrLoan hv rfl (.base rfl rfl)))
   | enterVirtualMutLoan hv hk hp ih =>
@@ -3266,10 +2932,6 @@ theorem PlaceEval.then {Γ : BC.LftCtx} {Ω : Env}
         (by rw [hP]; rfl) hk hle (ih hnext)
   | derefShrBorrow hv hloan hallow _ ih =>
       exact .derefShrBorrow hv hloan hallow (ih hnext)
-  | enterDeadMutBorrow hv hallow _ ih =>
-      exact .enterDeadMutBorrow hv hallow (ih hnext)
-  | enterDeadShrBorrow hv hallow _ ih =>
-      exact .enterDeadShrBorrow hv hallow (ih hnext)
   | enterSharedLoan hv hk _ ih =>
       exact .enterSharedLoan hv hk (ih hnext)
   | enterVirtualMutLoan hv hallow _ ih =>

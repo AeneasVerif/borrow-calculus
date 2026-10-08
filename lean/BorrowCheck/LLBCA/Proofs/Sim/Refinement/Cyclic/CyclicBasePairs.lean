@@ -163,7 +163,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
   have hsourcePairs := hwf.toWellFormed
   have htargetPairs :
       (∀ {π_l vis k Α_c α f ts}, EnvRead Ω' π_l (.cyclicMutLoan vis k Α_c α f ts) →
-        ∃ π_b β p c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p c child) ∧ HasType D Δ Γ ∅ child f) ∧
+        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasType D Δ Γ ∅ child f) ∧
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
@@ -183,14 +183,14 @@ theorem EnvWrite.rebase_cyclicBase_pairs
         · obtain ⟨S, hpath, hS, v, hv, hw⟩ := habove
           exact (hw.cyclicMutLoan_not_ancestor hS).elim
       obtain ⟨rfl, rfl⟩ := hunchanged
-      obtain ⟨π_b, β, p, c, child, hborrow, ht⟩ := hsourcePairs.cmlToCmb hloan₀
+      obtain ⟨π_b, β, p₀, p, c₀, c, child, hborrow, ht⟩ := hsourcePairs.cmlToCmb hloan₀
       obtain ⟨borrow, hborrow', hborrowRel⟩ := hrel.read hborrow
       obtain ⟨child', rfl, hchild⟩ := hborrowRel.invert
       have hread := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hread' := hborrow'.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread
       cases hout.det hread'
-      exact ⟨π_b, β, p, c, child', hborrow', .trans (hback ∅) ht⟩
+      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', .trans (hback ∅) ht⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
       obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back
@@ -219,8 +219,8 @@ theorem EnvWrite.rebase_cyclicBase_pairs
   constructor
   · intro Pi vis k A α f ts hloan
     have hloan' : EnvRead Ω' ⟨i, Pi⟩ (.cyclicMutLoan vis k A α f ts) := .base hlook hloan
-    obtain ⟨π_b, β, p, c, child, hborrow, ht⟩ := htargetPairs.1 hloan'
-    obtain ⟨π_b', β', p', c', child', hborrow', hprefix⟩ := hclosed'.1 hloan'
+    obtain ⟨π_b, β, p₀, p, c₀, c, child, hborrow, ht⟩ := htargetPairs.1 hloan'
+    obtain ⟨π_b', β', p₀', p', c₀', c', child', hborrow', hprefix⟩ := hclosed'.1 hloan'
     have hpath := hrel.borrowUnique hsourcePairs hborrow hborrow' rfl rfl
     subst π_b'
     have hpos : π_b.pos = i := hprefix.1
@@ -228,7 +228,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
     | base hlook' hb =>
         rw [hpos, hlook] at hlook'
         cases hlook'
-        exact ⟨_, β, p, c, child, hb, ht⟩
+        exact ⟨_, β, p₀, p, c₀, c, child, hb, ht⟩
   · intro Pi vis k A c₀ β_l f ts current hloan
     have hloan' : EnvRead Ω' ⟨i, Pi⟩ (.cyclicResLoan vis k A c₀ β_l f ts current) := .base hlook hloan
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hborrow, ht, hf⟩ := htargetPairs.2 hloan'

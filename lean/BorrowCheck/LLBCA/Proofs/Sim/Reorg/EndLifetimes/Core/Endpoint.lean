@@ -37,12 +37,6 @@ private theorem Write.read_source
   | derefMutBorrow hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .derefMutBorrow hv hP hread⟩
-  | deadMutBorrow hv hP hout hinner ih =>
-      obtain ⟨old, hread⟩ := ih
-      exact ⟨old, .deadMutBorrow hv hP hread⟩
-  | deadShrBorrow hv hP hout hinner ih =>
-      obtain ⟨old, hread⟩ := ih
-      exact ⟨old, .deadShrBorrow hv hP hread⟩
   | cyclicMutBorrow hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .cyclicMutBorrow hv hP hread⟩
@@ -78,7 +72,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       new.toBC.EndLifetimes D Γ target) :
     out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
-  | @ifThenElse source new out inner inner' s b τ P Q hv hp ho hi ih =>
+  | @ifThenElse source new out inner inner' s b τ_i_0 τ P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases b with
       | false =>
@@ -165,12 +159,6 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           (by simp [BC.endLifetime, hα]) hα hp hc'
       · exact .mutBorrowLive rfl
           (by simp [BC.endLifetime, hα]) (BC.LftLiveNonempty.of_not_dead hα) hp hc'
-  | deadMutBorrow hv hP hout hinner ih =>
-      subst_vars
-      simpa only [Value.toBC] using hend
-  | deadShrBorrow hv hP hout hinner ih =>
-      subst_vars
-      simpa only [Value.toBC] using hend
   | cyclicMutBorrow hv hP hout hinner ih =>
       /- The retained value is hidden from BC, exactly as a dead mutable
          borrow's is, so the BC image does not move. -/

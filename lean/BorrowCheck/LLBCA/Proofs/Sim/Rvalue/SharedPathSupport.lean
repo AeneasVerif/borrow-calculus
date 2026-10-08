@@ -167,7 +167,7 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simp [Value.toBC] at he
           | true => simp [Value.toBC] at he
-  | ifThenElse s b v τ =>
+  | ifThenElse s b v τ_i_0 τ =>
       cases b with
       | false | true => simp [Value.toBC] at he
   | resBorrow res =>
@@ -207,16 +207,6 @@ theorem PlaceEval.noShrDeref_writeRead
   | derefShrBorrow hv hr ha hi ih =>
       subst hk
       rcases ha with he | ⟨β, he, hl⟩
-      · cases he
-      · cases he
-  | enterDeadMutBorrow hv ha hi ih =>
-      subst hk
-      rcases ha with he | ⟨β, he⟩
-      · cases he
-      · cases he
-  | enterDeadShrBorrow hv ha hi ih =>
-      subst hk
-      rcases ha with he | ⟨β, he⟩
       · cases he
       · cases he
   | enterVirtualMutLoan hv ha hi ih =>

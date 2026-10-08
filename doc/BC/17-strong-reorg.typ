@@ -11,31 +11,55 @@ This section states the rules for literals, tuples, ADTs, constructor
 applications, mutable and shared borrows, mutable and shared loans, boxes, and
 bottom, as well as reserved loans and borrows.
 
-*Definition ($#box[#raw("polarity_ok")]$):*
-$#ppolarityok($#kw("variance")$, $p$, $q$)$ gives the polarities $q$ at which a
-$#kw("variance")$ position sitting inside a $p$ position has to be checked. A
-polarity belongs to ${+, -}$, with $overline(+) = -$ and $overline(-) = +$.
+*Definition ($#box[#raw("has_dead_borrow")]$):*
+$#phasdeadborrow($Gamma$, $tau$)$ holds when $tau$ may use a lifetime dead in
+$Gamma$, through a borrow or as an ADT lifetime argument (ADTs are opaque, so
+we conservatively treat their lifetime arguments as if they were used by a
+borrow). We ignore lifetimes used in loans (we can eliminate loans), and thus
+the activation lifetime $alpha^?$ of a reserved borrow (ending it activates the borrow)
+and the lifetimes of a reserved loan.
+#[
+  #show math.equation: set block(breakable: true)
 $
-  #ppolarityok($#vcovar$, $p$, $q$) &::= q = p \
-  #ppolarityok($#vcontra$, $p$, $q$) &::= q = overline(p) \
-  #ppolarityok($#vinv$, $p$, $q$) &::= #kw("true")
+& #phasdeadborrow($Gamma$, $tau_"lit"$) ::= #kw("false") \
+& #phasdeadborrow($Gamma$, $a$) ::= #kw("false") \
+& #phasdeadborrow($Gamma$, $(#ov($tau_i$))$) ::= exists i. thin #phasdeadborrow($Gamma$, $tau_i$) \
+& #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) ::= \
+& quad quad (exists i. thin Gamma tack.r #ldead($alpha^?_i$))
+  or (exists j. thin #phasdeadborrow($Gamma$, $tau_j$)) \
+& #phasdeadborrow($Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) ::=
+  exists k. thin #phasdeadborrow($Gamma$, $upsilon_k$) \
+& #phasdeadborrow($Gamma$, $#tbox($tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
+& #phasdeadborrow($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
+& quad quad (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($Gamma$, $tau_p$)
+  or #phasdeadborrow($Gamma$, $tau_c$) \
+& #phasdeadborrow($Gamma$, $#tshrb($alpha^?$, $tau$)$) ::=
+  (Gamma tack.r #ldead($alpha^?$)) or #phasdeadborrow($Gamma$, $tau$) \
+& #phasdeadborrow($Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
+& #phasdeadborrow($Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
+& #phasdeadborrow($Gamma$, $#tbot($tau$)$) ::= #kw("false") \
+& #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
+& quad quad (Gamma tack.r #ldead($beta^?$)) or #phasdeadborrow($Gamma$, $tau_p$)
+  or #phasdeadborrow($Gamma$, $tau_f$) \
+& #phasdeadborrow($Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) ::= \
+& quad quad #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then")
+    thin #phasdeadborrow($Gamma$, $tau_f$) \
+& quad quad #kw("else") thin #phasdeadborrow($Gamma$, $tau_p$) or #phasdeadborrow($Gamma$, $tau_c$)
+    or #phasdeadborrow($Gamma$, $tau_f$) \
+& #phasdeadborrow($Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("false") \
+& #phasdeadborrow($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::=
+  #phasdeadborrow($Gamma$, $tau_0$) or #phasdeadborrow($Gamma$, $tau_1$)
 $
-An invariant position must therefore be checked at *both* polarities. This
-predicate is used by $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$)$
-below, and nowhere else.
+]
 
 *Definition ($#box[#raw("strong_endable")]$):*
-Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$,
-$#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$)$ tracks the polarity of the
-current position. The initial polarity is positive. Entering the promised
-type of a mutable borrow reverses the polarity; all other recursive positions
-preserve it. Reserved loans reverse it in $tau_p$, while reserved borrows
-reverse it in $tau_f$.
-The polarity $p$ belongs to ${+, -}$, with
-$overline(+)= -$ and $overline(-)= +$.
+Strong ending replaces with $bot$ every outermost borrow or ADT that may use a
+dead lifetime (in short: whenever we need to end an inner borrow, we "forget"
+the outer borrow) --- we require such a value to be forgettable.
+It also eliminates dead loans and activated reserved borrows and loans.
 
 #info[
-We recurse into live shared borrows only because we need to check that, for nested
+We recurse into shared borrows that are not eliminated only because we need to check that, for nested
 reserved borrows and loans, the activation lifetime is no longer than the mutable
 borrow/loan lifetime: $Gamma tack.r alpha^? <= beta^?$. The problem is that with
 the way the system is currently defined, we can not end the inner lifetime of
@@ -44,86 +68,59 @@ resorting to the $emptyset$ lifetime (the goal of strong-ending is to design a
 type system that doesn't use $emptyset$).
 ]
 
-#todo[It would be interesting to find a way of split reserved borrows/loans into two different
+#todo[It would be interesting to find a way of splitting reserved borrows/loans into two different
 components: that would simplify the formalism and make it more flexible.]
 
-A mutable borrow that is being ended is replaced by a $bot$, so nothing below
-it is ever used and the recursion stops there. What is required instead is that
-the borrow be forgettable in $Gamma$ --- which is exactly what makes
-the regularly ended borrow a subtype of that $bot$. The requirement is imposed
-only at positive polarity: at negative polarity the goal is
-$bot <= #tmutb($emptyset$, $tau'_p$, $tau'_c$)$, which
-#box[Subtype-MutableBorrow-Dead-Right] discharges without it, since $bot$ is
-forgettable, $emptyset$ is dead, and both compatibility premises follow from
-well-formedness.
 #[
   #show math.equation: set block(breakable: true)
 $
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_"lit"$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $a$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $(#ov($tau_i$))$) &::=
-  forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_i$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
-  & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-  & quad (forall j, q. thin
-      #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
-  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $q$, $tau_j$)) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $upsilon_k$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbox($tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
-  & quad (p = + arrow.r.double
-      #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
-        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
-  & #kw("else") \
-  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_p$) and \
-  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_c$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
-  #jlftlive($Gamma$, $alpha^?$) arrow.r.double
-    #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbot($tau$)$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) &::= \
-  &quad (Gamma tack.r alpha^? <= beta^?) and \
-  &quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-    $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
-  &quad #kw("else") \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_p$) and \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_f$)) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) &::= \
-  &quad (Gamma tack.r alpha^? <= beta^?) and \
-  &quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
-  &quad (p = + arrow.r.double
-    #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
-      $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) and \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-    $#tmutl($beta^?$, $tau_f$)$) \
-  &quad #kw("else") \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_p$) and \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_c$) and \
-  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_f$)) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tsymb($s$, $tau_"lit"$)$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tite($s$, $tau_0$, $tau_1$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_0$) and \
-  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_1$)
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$) ::= #kw("true") \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $a$) ::= #kw("true") \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$) ::= forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_i$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) \
+& quad quad #kw("else") \
+& quad quad quad forall j. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_j$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) ::= \
+& quad quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
+& quad quad #kw("else") \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_c$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tshrb($alpha^?$, $tau$)$) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tshrb($alpha^?$, $tau$)$) \
+& quad quad #kw("else") \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) ::= #kw("true") \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
+& quad quad (Gamma tack.r alpha^? <= beta^?) and \
+& quad quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
+& quad quad #kw("else if") thin #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) \
+& quad quad #kw("else") \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) ::= \
+& quad quad (Gamma tack.r alpha^? <= beta^?) and \
+& quad quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) and \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_f$)$) \
+& quad quad #kw("else") \
+& quad quad quad not #phasdeadborrow($Gamma$, $tau_p$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_p$) and \
+& quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_c$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("true") \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::= \
+& quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_0$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_1$)
 $
 ]
 
-#todo[
+#info[
 The goal of strong-endability is to build a type system on top of BC that
 does not use optional lifetimes (the $emptyset$ lifetime is not very intuitive).
 For mutable/shared borrows/loans it is rather straightforward: endability requires borrows to be forgettable
@@ -158,29 +155,35 @@ let p = &mut x;
 // (the problem is the promised type)!
 ```
 
-There are several possibilities:
-- allow $emptyset$ only in the ADT lifetime parameters. Then, when unfolding the ADT
-  we would not simply substitute the lifetime in the expanded constructors, but would
-  also immediately eliminate the borrows/loans with $emptyset$ (the invariant is that
-  $emptyset$ can only be used as an ADT lifetime parameter).
-- make the rules even stronger so that we can always eliminate ADTs with empty lifetimes.
-  A possibility is to force ending all borrows that have dead, inner lifetimes (in other words:
-  outer borrows do not survive inner borrows). It would be a bit of a shame, though.
-- something else entirely?
+A natural solution would be to allow $emptyset$ only in the ADT lifetime
+parameters. Then, modulo some stricter well-formedness constraints and
+stronger typing rules that would enforce the invariant that whenever
+an ADT value is in the context, then all its inner borrows are forgettable,
+when unfolding the ADT we would not simply substitute the
+lifetime in the expanded constructors, but would also immediately eliminate the
+borrows/loans with $emptyset$ (the invariant is that $emptyset$ can only be used
+as an ADT lifetime parameter). Making this work requires the
+#link(<info-dead-right>)[Dead-Right rules] to eliminate the dead borrows of
+that appear in contravariant positions (e.g., in promised types),
+but these rules are unsound once we add function pointers.
+
+We thus resort to a more conservative solution: whenever an inner borrow needs
+to end, we "forget" the outer borrow (in a sense we end it, though we don't
+need to actually end its lifetime).
 ]
 
-We lift positive strong endability pointwise to environments:
+We lift strong endability pointwise to environments:
 $
 #pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
 forall (x, tau) in Omega,
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $+$, $tau$).
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$).
 $
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
 Unlike regular ending, the strong-ending judgement
 $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$ additionally removes loans and
-replaces borrows with $bot$ when their lifetimes
-are dead in $Gamma$.
+replaces with $bot$ the outermost borrows and ADTs that may contain a borrow
+using a lifetime dead in $Gamma$.
 
 #figure(
   grid(
@@ -204,14 +207,14 @@ are dead in $Gamma$.
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Dead],
-      $Gamma tack.r #ldead($alpha^?$)$,
+      $#phasdeadborrow($Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
       $#jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Live],
-      $#jlftlive($Gamma$, $alpha^?$)$,
+      $not #phasdeadborrow($Gamma$, $#tshrb($alpha^?$, $tau$)$)$,
       $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
@@ -243,8 +246,17 @@ are dead in $Gamma$.
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [StrongEnd-ReservedBorrow-Dead],
+      $#jlftlive($Gamma$, $alpha^?$)
+        quad #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $#tbot($tau_b$)$)$,
+    ) $,
+    $ #nrule(
       name: [StrongEnd-ReservedBorrow-Live],
-      $#jlftlive($Gamma$, $alpha^?$)$,
+      $#jlftlive($Gamma$, $alpha^?$)
+        quad not #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
       $#jstrongend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jstrongend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
       $#jstrongend($cal(D)$, $Gamma$,
@@ -280,6 +292,7 @@ are dead in $Gamma$.
       $#jcompat($cal(D)$, $tau$, $tau'$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Tuple],
@@ -289,7 +302,7 @@ are dead in $Gamma$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Dead],
-      $Gamma tack.r #ldead($alpha^?$)
+      $#phasdeadborrow($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
         quad #jcompat($cal(D)$, $tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tbot($tau_b$)$)$,
@@ -297,7 +310,7 @@ are dead in $Gamma$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Live],
-      $#jlftlive($Gamma$, $alpha^?$)
+      $not #phasdeadborrow($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
         quad #jstrongend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jstrongend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
@@ -305,14 +318,19 @@ are dead in $Gamma$.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [StrongEnd-Adt-Dead],
+      $#phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
+        quad #jcompat($cal(D)$, $tau_b$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+        $#tbot($tau_b$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [StrongEnd-Adt],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i
+      $not #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
         quad forall j. quad #jstrongend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
-        $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
+        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau'$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -342,11 +360,11 @@ are dead in $Gamma$.
 )
 
 #info[
-Rules StrongEnd-ReservedBorrow-Live and StrongEnd-ReservedLoan-Live would be
+Rule StrongEnd-ReservedLoan-Live would be
 equivalent if we added the premise that $beta^?$ is live, as this is implied by
 the strong-endability predicate (that requires $alpha^? <= beta^?$). We
 deliberately omit this premise to make it clear that the
-StrongEnd-ReservedBorrow-... and StrongEnd-ReservedLoan-... rules cover all the
+StrongEnd-ReservedLoan-... rules cover all the
 cases.
 ]
 

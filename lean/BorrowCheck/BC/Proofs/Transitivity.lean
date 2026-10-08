@@ -140,7 +140,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -341,12 +341,6 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ hΓ hΑ _
       subst ha
       exact ((hforget.mono hΓ).change_indices).change_alpha hΑ
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ _ _ hsource _ _ _ _ _ _ _ hΓ hΑ _
-      exact ((hsource.mono hΓ).change_indices).change_alpha hΑ
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ _ hsource _ _ _ _ _ _ hΓ hΑ _
-      exact ((hsource.mono hΓ).change_indices).change_alpha hΑ
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ ha hb' hdead _ ih hwa _ _ ins hΓ hΑ hb
       subst ha; subst hb'

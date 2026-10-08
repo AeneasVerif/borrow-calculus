@@ -57,13 +57,13 @@ def Value.reservedRecords : Value → List ReservedRecord
       ([], ⟨2, ℓ, [b₀], f, some c, Α_c, f⟩) :: ReservedRecords.prefix .loan c.reservedRecords
   | .cyclicResBorrow ℓ Α_c b₀ _ _ f p _ => [([], ⟨3, ℓ, [b₀], p, none, Α_c, f⟩)]
   | .var _ c => ReservedRecords.prefix .var c.reservedRecords
-  | .ifThenElse _ _ c _ => ReservedRecords.prefix .ifThenElse c.reservedRecords
+  | .ifThenElse _ _ c _ _ => ReservedRecords.prefix .ifThenElse c.reservedRecords
   | .box c | .mutBorrow _ _ _ _ _ c => ReservedRecords.prefix .deref c.reservedRecords
-  | .cyclicMutBorrow _ _ _ _ _ c => ReservedRecords.prefix .cycle c.reservedRecords
+  | .cyclicMutBorrow _ _ _ _ _ _ _ c => ReservedRecords.prefix .cycle c.reservedRecords
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
       ReservedRecords.prefix .loan c.reservedRecords
-  | .deadMutBorrow _ _ _ (some c) | .deadShrBorrow _ _ (some c) | .bot (some c) _ =>
+  | .bot (some c) _ =>
       ReservedRecords.prefix .bot c.reservedRecords
   | .tuple vs | .adt _ _ _ _ _ vs => Values.reservedRecords 0 vs
   | _ => []
@@ -195,19 +195,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case cyclicMutBorrow =>
     intros; subst_vars
     exact ReservedRecords.refl _
-  case deadMutBorrow =>
-    intro Α Λ source target α β p p' c c' inner hs ht ha hp hc
-    subst hs; subst ht
-    cases inner with
-    | none => exact .nil
-    | some v => exact ReservedRecords.refl _
-  case deadShrBorrow =>
-    intro Α Λ source target α β τ τ' inner hs ht ha htau
-    subst hs; subst ht
-    cases inner with
-    | none => exact .nil
-    | some v => exact ReservedRecords.refl _
-  case mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty =>
+  case deadMutBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | shrBorrow | botBotEmpty =>
     intros; subst_vars; exact .nil
   case virtualMutLoan | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow =>
     intros; subst_vars
@@ -230,9 +218,6 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     intros; subst_vars
     apply ReservedRecords.prefix_both
     assumption
-  case mutBorrowDeadRight | shrBorrowDeadRight =>
-    intros; subst_vars
-    exact ReservedRecords.prefix_right (ReservedRecords.refl _) (e := .bot) rfl
   case virtualMutLoanRight | fakeMutLoanRight | shrLoanRight =>
     intros; subst_vars
     apply ReservedRecords.prefix_right (e := .loan) (he := rfl)
@@ -312,7 +297,7 @@ theorem Read.reservedRecords_mem {v w : Value} {P : PathElems} {d : ReservedDesc
       subst hv; subst hp
       exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_, ih hd, rfl⟩)
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
-  | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | cyclicMutBorrow hv hp hi ih
+  | cyclicMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | shrLoan hv hp hi ih
   | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih
   | ifThenElse hv hp hi ih =>
@@ -373,7 +358,7 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
       | var x c =>
           exact ReservedRecords.prefix_read (fun hr => .var rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | ifThenElse s b c τ =>
+      | ifThenElse s b c τ_i_0 τ =>
           exact ReservedRecords.prefix_read (fun hr => .ifThenElse rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | box c =>
@@ -382,7 +367,7 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
       | mutBorrow ℓ a₀ α p₀ p c =>
           exact ReservedRecords.prefix_read (fun hr => .derefMutBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | cyclicMutBorrow ℓ Α_c α p t c =>
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 t c =>
           exact ReservedRecords.prefix_read (fun hr => .cyclicMutBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | virtualMutLoan a₀ α c f ts =>
@@ -400,18 +385,8 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
       | activatedResBorrow α p β f c =>
           exact ReservedRecords.prefix_read (fun hr => .activatedResBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | deadMutBorrow α p t inner =>
-          cases inner with
-          | none => cases hm
-          | some c =>
-              exact ReservedRecords.prefix_read (fun hr => .deadMutBorrow rfl rfl hr)
-                (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
-      | deadShrBorrow α t inner =>
-          cases inner with
-          | none => cases hm
-          | some c =>
-              exact ReservedRecords.prefix_read (fun hr => .deadShrBorrow rfl rfl hr)
-                (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
+      | deadMutBorrow α τ_p_0 p τ_c_0 t => cases hm
+      | deadShrBorrow α τ₀ t => cases hm
       | bot inner t =>
           cases inner with
           | none => cases hm
@@ -488,7 +463,7 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     exact .cons (by intro r hr; cases hr) .nil
   case lit | mutLoan | cyclicMutLoan | shrBorrow => intros; exact .nil
   case ifThenElse =>
-    intro s b c τ ih
+    intro s b c τ_i_0 τ ih
     exact ih.prefix .ifThenElse
   case var =>
     intro x c ih
@@ -500,7 +475,7 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     intro ℓ a₀ α p₀ p c ih
     exact ih.prefix .deref
   case cyclicMutBorrow =>
-    intro ℓ _ α p t c ih
+    intro ℓ _ α p₀ p t₀ t c ih
     exact ih.prefix .cycle
   case virtualMutLoan =>
     intro a₀ α c f ts ih
@@ -518,15 +493,11 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     intro α p β f c ih
     exact ih.prefix .loan
   case deadMutBorrow =>
-    intro α p t ov ih
-    cases ov with
-    | none => exact .nil
-    | some c => exact (ih c rfl).prefix .bot
+    intro α p₀ p t₀ t
+    exact .nil
   case deadShrBorrow =>
-    intro α t ov ih
-    cases ov with
-    | none => exact .nil
-    | some c => exact (ih c rfl).prefix .bot
+    intro α t₀ t
+    exact .nil
   case bot =>
     intro ov t ih
     cases ov with

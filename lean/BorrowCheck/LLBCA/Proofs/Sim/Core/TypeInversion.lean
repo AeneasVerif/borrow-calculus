@@ -239,8 +239,8 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (h : v.toBC = .mutBorrow α τ_p τ_c) :
     (∃ ℓ α₀ τ_p₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
-    (∃ v_inner, v = .deadMutBorrow α τ_p τ_c v_inner) ∨
-    (∃ ℓ Α_c v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c) ∨
+    (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
+    (∃ ℓ Α_c τ_p_0 τ_c_0 v_c, v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
     v.HiddenMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) := by
@@ -254,13 +254,13 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
     exact Or.inl ⟨ℓ, α₀, promise₀, inner, hv, hinner⟩
   case deadMutBorrow =>
-    intro α' promise current inner hv hτ
+    intro α' promise₀ promise current₀ current hv hτ
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
-    exact Or.inr (Or.inl ⟨inner, hv⟩)
+    exact Or.inr (Or.inl ⟨promise₀, current₀, hv⟩)
   case cyclicMutBorrow =>
-    intro ℓ Α_c α' promise current inner hv hτ
+    intro ℓ Α_c α' promise₀ promise current₀ current inner hv hτ
     obtain ⟨rfl, rfl, rfl⟩ := BC.Value.mutBorrow.inj hτ
-    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, inner, hv⟩))
+    exact Or.inr (Or.inr (Or.inl ⟨ℓ, Α_c, promise₀, current₀, inner, hv⟩))
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)))
@@ -381,7 +381,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_b : BC.Value} (h : v.toBC = .shrBorrow α τ_b) :
     (∃ ℓ α₀ τ₀, v = .shrBorrow ℓ α₀ τ₀ α τ_b) ∨
-    (∃ v_inner, v = .deadShrBorrow α τ_b v_inner) ∨
+    (∃ τ_b_0, v = .deadShrBorrow α τ_b_0 τ_b) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) := by
@@ -395,9 +395,9 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     obtain ⟨rfl, rfl⟩ := BC.Value.shrBorrow.inj hτ
     exact Or.inl ⟨ℓ, α₀, τ₀, hv⟩
   case deadShrBorrow =>
-    intro α' image inner hv hτ
+    intro α' image₀ image hv hτ
     obtain ⟨rfl, rfl⟩ := BC.Value.shrBorrow.inj hτ
-    exact Or.inr (Or.inl ⟨inner, hv⟩)
+    exact Or.inr (Or.inl ⟨image₀, hv⟩)
   case mutLoanHidden =>
     intro ℓ α₀ α' τ_f τs hv hτ
     exact Or.inr (Or.inr (Or.inl ⟨ℓ, α₀, α', τ_f, τs, hv, hτ.symm⟩))

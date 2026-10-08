@@ -23,7 +23,7 @@ theorem Env.ClosedCycles.cyclesHidden
     {Ω : Env} {i : Nat} {v : Value}
     (h : Ω.ClosedCycles) (hlook : Ω.lookup i = some v) : v.CyclesHidden := by
   intro P vis ℓ Α_c α τ_f τs hr
-  obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ :=
+  obtain ⟨π_b, β, _, τ_p, _, τ_c, c, hc, hp⟩ :=
     h.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   exact hp.2.subset (by simp)
 
@@ -43,7 +43,7 @@ theorem Value.cyclicSnapshot_toBC
     (bases : SnapTable) (A : BC.LftSet) (v : Value) (hh : v.CyclesHidden) :
     (v.cyclicSnapshot bases false A).toBC = v.toBC := by
   cases v with
-  | ifThenElse s b child τ =>
+  | ifThenElse s b child τ_i_0 τ =>
       have hc := hh.subread (.ifThenElse rfl rfl (.base rfl rfl)) (by simp)
       simp only [Value.cyclicSnapshot, Value.toBC, child.cyclicSnapshot_toBC bases _ hc]
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -63,7 +63,7 @@ theorem Value.cyclicSnapshot_toBC
       | false => simp only [Value.cyclicSnapshot, Value.toBC]
       | true => simp only [Value.cyclicSnapshot, Value.toBC]
   | lit q l | var name c | mutLoan vis ℓ α₀ α τ_f τs
-  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c | virtualMutLoan α₀ α c τ_f τs
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, if_false]
@@ -143,7 +143,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
     have hr' : EnvRead (Env.consAnonList [] Ω) ⟨i, P⟩
         (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := by
       simpa only [Env.consAnonList_nil] using EnvRead.base (π := ⟨i, P⟩) hlook hr
-    obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ := hinv.closedCycles.1 hr'
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, hp⟩ := hinv.closedCycles.1 hr'
     exact hp.2.subset (by simp)
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq

@@ -14,21 +14,19 @@ def varPayloads : Value → List Value
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ _ => []
-  | .ifThenElse _ _ v _ => varPayloads v
+  | .ifThenElse _ _ v _ _ => varPayloads v
   | .var _ v => v :: varPayloads v
   | .tuple vs => vs.flatMap varPayloads
   | .mutLoan _ _ _ _ _ _ => []
   | .mutBorrow _ _ _ _ _ v => varPayloads v
-  | .deadMutBorrow _ _ _ none => []
-  | .deadMutBorrow _ _ _ (some v) => varPayloads v
+  | .deadMutBorrow _ _ _ _ _ => []
   | .cyclicMutLoan _ _ _ _ _ _ => []
-  | .cyclicMutBorrow _ _ _ _ _ v => varPayloads v
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => varPayloads v
   | .virtualMutLoan _ _ v _ _ => varPayloads v
   | .fakeMutLoan _ v => varPayloads v
   | .shrLoan _ _ _ v => varPayloads v
   | .shrBorrow _ _ _ _ _ => []
-  | .deadShrBorrow _ _ none => []
-  | .deadShrBorrow _ _ (some v) => varPayloads v
+  | .deadShrBorrow _ _ _ => []
   | .box v => varPayloads v
   | .adt _ _ _ _ _ vs => vs.flatMap varPayloads
   | .bot none _ => []
@@ -52,8 +50,6 @@ theorem read_var_mem_payloads {v w : Value} {P : PathElems} {name : String}
       exact List.mem_cons_of_mem _ (ih rfl)
   | derefBox hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
   | derefMutBorrow hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
-  | deadMutBorrow hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
-  | deadShrBorrow hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
   | cyclicMutBorrow hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
   | virtualMutLoan hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
   | fakeMutLoan hs hp hr ih => subst_vars; simpa only [varPayloads] using ih rfl
@@ -113,21 +109,9 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [varPayloads]
   case mutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
   case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]
-  case deadMutBorrow =>
-    intros
-    subst_vars
-    rename_i vi hl hp hc
-    cases vi with
-    | none => simp only [varPayloads]
-    | some v => simp only [varPayloads]
+  case deadMutBorrow => intros; subst_vars; simp only [varPayloads]
   case shrBorrow => intros; subst_vars; simp only [varPayloads]
-  case deadShrBorrow =>
-    intros
-    subst_vars
-    rename_i vi hl hc
-    cases vi with
-    | none => simp only [varPayloads]
-    | some v => simp only [varPayloads]
+  case deadShrBorrow => intros; subst_vars; simp only [varPayloads]
   case mutLoan => intros; subst_vars; simp only [varPayloads]
   case cyclicMutLoan => intros; subst_vars; simp only [varPayloads]
   case virtualMutLoan => intros; subst_vars; simp only [varPayloads]; assumption
@@ -167,8 +151,6 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case bot => intros; subst_vars; simp only [varPayloads]; assumption
   case botBotEmpty => intros; subst_vars; simp only [varPayloads]
   case botBotValue => intros; subst_vars; simp only [varPayloads]; assumption
-  case mutBorrowDeadRight => intros; subst_vars; simp only [varPayloads]
-  case shrBorrowDeadRight => intros; subst_vars; simp only [varPayloads]
   case virtualMutLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
   case fakeMutLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
   case shrLoanRight => intros; subst_vars; simp only [varPayloads]; assumption
@@ -196,7 +178,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
   cases v with
-  | ifThenElse s b v τ =>
+  | ifThenElse s b v τ_i_0 τ =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .ifThenElse :: P, .ifThenElse rfl rfl hr⟩
@@ -236,15 +218,9 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .deref :: P, .derefMutBorrow rfl rfl hr⟩
-  | deadMutBorrow α τ_p τ_c v =>
-      cases v with
-      | none => simp only [varPayloads, List.not_mem_nil] at h
-      | some v =>
-          simp only [varPayloads] at h
-          obtain ⟨name, P, hr⟩ := mem_payloads_read v h
-          exact ⟨name, .bot :: P, .deadMutBorrow rfl rfl hr⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp only [varPayloads, List.not_mem_nil] at h
   | cyclicMutLoan vis ℓ Α_c α τ_f τs => simp only [varPayloads, List.not_mem_nil] at h
-  | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .cycle :: P, .cyclicMutBorrow rfl rfl hr⟩
@@ -261,13 +237,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .loan :: P, .shrLoan rfl rfl hr⟩
   | shrBorrow ℓ α₀ τ₀ α τ => simp only [varPayloads, List.not_mem_nil] at h
-  | deadShrBorrow α τ v =>
-      cases v with
-      | none => simp only [varPayloads, List.not_mem_nil] at h
-      | some v =>
-          simp only [varPayloads] at h
-          obtain ⟨name, P, hr⟩ := mem_payloads_read v h
-          exact ⟨name, .bot :: P, .deadShrBorrow rfl rfl hr⟩
+  | deadShrBorrow α τ₀ τ => simp only [varPayloads, List.not_mem_nil] at h
   | box v =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h

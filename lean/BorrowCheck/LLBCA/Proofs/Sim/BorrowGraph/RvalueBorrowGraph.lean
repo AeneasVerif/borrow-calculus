@@ -38,12 +38,6 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
   | derefShrBorrow hv hloan hk hp ih =>
       exact ih (hloan.append (.shrLoan rfl rfl (.base rfl rfl)))
-  | enterDeadMutBorrow hv hk hp ih =>
-      subst hv
-      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
-  | enterDeadShrBorrow hv hk hp ih =>
-      subst hv
-      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | enterSharedLoan hv hk hp ih =>
       subst hv
       exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl)))

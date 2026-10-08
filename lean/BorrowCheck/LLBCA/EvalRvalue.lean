@@ -74,14 +74,12 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → Moveable D Δ Ω v
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ_p τ_c : BC.Value} {v? : Option Value},
-      v = .deadMutBorrow α τ_p τ_c v? →
-      (∀ w, v? = some w → Moveable D Δ Ω w) →
-      Moveable D Δ Ω v
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Moveable D Δ Ω v
   /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c → Moveable D Δ Ω v
+      {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -89,10 +87,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .shrBorrow ℓ α₀ τ₀ α τ → Moveable D Δ Ω v
   /-- Moveable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ : BC.Value} {v? : Option Value},
-      v = .deadShrBorrow α τ v? →
-      (∀ w, v? = some w → Moveable D Δ Ω w) →
-      Moveable D Δ Ω v
+      {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ → Moveable D Δ Ω v
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
@@ -135,12 +131,12 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
       {v v_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {β_b : Option Lifetime}
-      {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {π_l π_b : Path},
+      {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {π_l π_b : Path},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       α = none →
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       EnvWrite Ω π_l (.bot none τ_f) Ω' →
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p τ_c v_c) →
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c) →
       Moveable D Δ Ω' v_c →
       Moveable D Δ Ω v
   /-- Moveable-SharedLoan -/
@@ -152,8 +148,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
-      source = .ifThenElse s b v τ →
+      {source v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
       Moveable D Δ Ω v →
       Moveable D Δ Ω source
 
@@ -218,14 +214,6 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
       Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | deadMutBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
-      {α : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p τ_c (some v_inner) →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
-  | deadShrBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
-      {α : Option Lifetime} {τ : BC.Value},
-      v = .deadShrBorrow α τ (some v_inner) →
-      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | activatedResBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
@@ -244,14 +232,14 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ (.lit none v_lit) (.lit none v'_lit) →
       Copy D Δ Γ v v'
   | ifThenElseSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {source v v' : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
-      source = .ifThenElse s b v τ →
+      {source v v' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
       Copy D Δ Γ v v' →
       Copy D Δ Γ source v'
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {source target v v' : Value} {s : SymbolId} {b : Bool} {τ τ' : BC.Value},
-      source = .ifThenElse s b v τ →
-      target = .ifThenElse s b v' τ' →
+      {source target v v' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ τ' : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
+      target = .ifThenElse s b v' τ' τ' →
       Copy D Δ Γ v v' →
       BC.Compat D τ τ' →
       BC.Value.AllValidLifetimes Γ τ' →
@@ -499,8 +487,6 @@ attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
-attribute [docRule "DeadMutableBorrow-Skip"] Copy.deadMutBorrowSkip
-attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip

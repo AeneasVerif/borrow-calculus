@@ -14,14 +14,13 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
   match v with
   | .cyclicMutLoan _ ℓ _ _ _ _ =>
       ∃ next : Fin fuel,
-        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise current : BC.Value}
+        ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value}
           {child : Value},
-          EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise current child) →
+          EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
   | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
-  | .deadMutBorrow _ _ _ (some child) | .deadShrBorrow _ _ (some child)
   | .bot (some child) _ => Value.PreparationFuel Ω fuel child
   | _ => True
 termination_by (fuel, sizeOf v)
@@ -36,11 +35,11 @@ theorem Value.PreparationFuel.child
     child.PreparationFuel Ω fuel := by
   unfold Value.preparationChild at he
   split at he
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
+  case h_1 | h_2 | h_3 | h_4 =>
       cases he
       rw [Value.PreparationFuel] at h
       exact h
-  case h_7 => cases he
+  case h_5 => cases he
 
 theorem Value.PreparationFuel.sharedChild
     {Ω : Env} {fuel : Nat} {v child : Value} {e : PathElem}
@@ -81,7 +80,6 @@ theorem PlaceEval.preparationFuel
       subst he
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]
-  | enterDeadMutBorrow he hk hp ih | enterDeadShrBorrow he hk hp ih
   | enterReservedLoan he hk hp ih
   | enterSharedLoan he hk hp ih | enterVirtualMutLoan he hk hp ih
   | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih
@@ -97,7 +95,7 @@ theorem PlaceEval.preparationFuel
       refine ⟨fuel + 1, ?_⟩
       rw [Value.PreparationFuel]
       refine ⟨⟨fuel, Nat.lt_succ_self fuel⟩, ?_⟩
-      intro π' A β promise current child hborrow'
+      intro π' A β promise₀ promise current₀ current child hborrow'
       have hpath := hwf.borrowUnique hborrow hborrow' rfl rfl
       cases hpath
       cases hborrow.det hborrow'

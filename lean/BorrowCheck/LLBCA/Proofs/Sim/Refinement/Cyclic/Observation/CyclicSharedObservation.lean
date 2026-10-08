@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 private def Value.placeTransparentChild : Value → Option Value
   | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
-  | .deadMutBorrow _ _ _ v | .deadShrBorrow _ _ v | .bot v _ => v
+  | .bot v _ => v
   | _ => none
 
 private theorem SharedSubtypeVT.adt_transparent
@@ -23,7 +23,7 @@ private theorem SharedSubtypeVT.adt_transparent
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
-  | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
+  | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
   | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
       subst hv
@@ -36,8 +36,7 @@ private theorem SharedSubtypeVT.adt_transparent
       exact (hn hs.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
-  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight =>
+  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
@@ -57,10 +56,10 @@ private theorem SharedSubtypeVT.cml_adt_future
       cases hv
       exact ⟨_, hm, hs.mutLoan_adt_inv.2⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
+  | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-  | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+  | shrLoanLeft | mutLoanRight | shrLoanRight =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -79,12 +78,12 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | resLoan hv ha hb hp hc hm hs =>
       cases hv
       exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
-  | var | lit | tuple | box | mutBorrow | deadMutBorrow | deadMutBorrowSkip | shrBorrow
-  | deadShrBorrow | deadShrBorrowSkip | mutLoan | cyclicMutBorrow | cyclicMutLoan
+  | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
+  | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | botBot | botEnter | shrLoanLeft | adt | cons | resBorrow | cyclicResLoan | cyclicResBorrow
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
+  | bot | mutLoanRight | shrLoanRight
   | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
@@ -108,13 +107,13 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
       cases hs with
-      | var | lit | tuple | box | mutBorrow | deadMutBorrow | deadMutBorrowSkip | shrBorrow
-      | deadShrBorrow | deadShrBorrowSkip | mutLoan | cyclicMutBorrow | cyclicMutLoan
+      | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
+      | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
       | botBot | botEnter | shrLoanLeft | adt | cons | resLoan | resBorrow | cyclicResLoan
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
-      | activatedResBorrowSkip | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight
-      | shrBorrowDeadRight | resLoanDeadRight | resBorrowDeadRight | symbolicElim
+      | activatedResBorrowSkip | bot | mutLoanRight | shrLoanRight
+      | resLoanDeadRight | resBorrowDeadRight | symbolicElim
       | symbolicSubtype | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs
@@ -159,26 +158,6 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | derefShrBorrow hv hloan hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       cases hn
-  | enterDeadMutBorrow hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
-      subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
-      obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
-        (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))) hT hs'
-      obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadMutBorrow tables
-      have hc := (hroot.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))).det hw
-      subst hc
-      exact ⟨tables, _, ht, hroot, .deadMutBorrowSkip rfl hobs⟩
-  | enterDeadShrBorrow hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
-      subst hv
-      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
-      obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
-        (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))) hT hs'
-      obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadShrBorrow tables
-      have hc := (hroot.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))).det hw
-      subst hc
-      exact ⟨tables, _, ht, hroot, .deadShrBorrowSkip rfl hobs⟩
   | enterVirtualBottom hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
@@ -219,7 +198,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hc := (hroot.append (Read.fakeMutLoan rfl rfl (.base rfl rfl))).det hw
       subst hc
       exact ⟨tables, _, ht, hroot, .fakeMutLoanSkip rfl hobs⟩
-  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p τ_c τ_f τs P k
+  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hT hs
       subst source

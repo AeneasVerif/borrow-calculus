@@ -146,14 +146,6 @@ private theorem FutureObservation.backward
       subst ht
       intro ho
       exact ho.elim
-  | mutBorrowDeadRight ht hd hc =>
-      subst ht
-      intro ho
-      exact (ho.1 hd).elim
-  | shrBorrowDeadRight ht hd hc =>
-      subst ht
-      intro ho
-      exact (ho.1 hd).elim
   | adt hs ht hT hlenα hα hlenτ hτ ih =>
       subst hs; subst ht
       exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτ) ho
@@ -310,10 +302,6 @@ private theorem LiveInitialLoan.backward
   | resBorrowActivate hs ht | resBorrowDeadRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
   | adtStruct hs ht | bot hs ht =>
-      subst ht
-      intro ho
-      exact ho.elim
-  | mutBorrowDeadRight ht | shrBorrowDeadRight ht =>
       subst ht
       intro ho
       exact ho.elim

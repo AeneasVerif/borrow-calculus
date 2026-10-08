@@ -207,20 +207,6 @@ gives us).
       $cal(D), Delta, Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-MutableBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
-      $#jcompat($cal(D)$, $tau_0$,
-          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $cal(D), Delta, Gamma tack.r tau_0 ssubtype
-        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $cal(D), Delta, Gamma tack.r tau_0 ssubtype #tshrb($alpha^?$, $tau$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad cal(D), Delta, Gamma tack.r tau ssubtype tau'$,
       $cal(D), Delta, Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype tau'$,
@@ -475,23 +461,6 @@ p1 = &**p0;
       $cal(D), Delta, Gamma, Alpha tack.r tau <= #tbot($tau_b$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
-      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
-      $#jcompat($cal(D)$, $tau_p$, $tau_c$)$,
-      $#jcompat($cal(D)$, $tau_0$,
-          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $cal(D), Delta, Gamma, Alpha tack.r tau_0 <=
-        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-SharedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
-      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
-      $#jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $cal(D), Delta, Gamma, Alpha tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad cal(D), Delta, Gamma, Alpha tack.r tau <= tau'$,
       $cal(D), Delta, Gamma, Alpha tack.r #tmutl($alpha^?$, $tau$) <= tau'$,
@@ -643,15 +612,62 @@ simulation proofs significantly more complex for technical reasons.
 ]
 
 #info[
-Some of the rules that introduce dead borrows on the right
-(`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`):
-we need them to replace dead borrows with $bot$ in _promised_ types:
+We used to have the following rules (`Subtype-MutableBorrow-Dead-Right`,
+`Subtype-SharedBorrow-Dead-Right`), together with their shared-subtyping
+versions (`SharedSubtype-MutableBorrow-Dead-Right`,
+`SharedSubtype-SharedBorrow-Dead-Right`):
+$ #nrule(
+  name: [Subtype-MutableBorrow-Dead-Right],
+  $Gamma tack.r #ldead($alpha^?$)$,
+  $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
+  $#jcompat($cal(D)$, $tau_p$, $tau_c$)$,
+  $#jcompat($cal(D)$, $tau_0$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+  $cal(D), Delta, Gamma, Alpha tack.r tau_0 <= #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+) $
+$ #nrule(
+  name: [Subtype-SharedBorrow-Dead-Right],
+  $Gamma tack.r #ldead($alpha^?$)$,
+  $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau_0$)$,
+  $#jcompat($cal(D)$, $tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+  $cal(D), Delta, Gamma, Alpha tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
+) $
+We needed them to replace dead borrows with $bot$ in _promised_ types
+in strong-endability (so that we could get rid of the $emptyset$ lifetime):
 subtyping in promised types is indeed contravariant, meaning we have to go
 from the right to the left.
-We need the rules to introduce dead reserved loans and borrows
-(`Subtype-ReservedBorrow-Dead-Right`, `Subtype-ReservedLoan-Dead-Right`)
-for the same reason.
-]
+
+We removed them because they are incompatible with function pointers.
+Example:
+
+```rust
+fn f<'a>(p : &'a mut &'a u32, x : &'a u32) { *p = x }
+
+let h : fn(&'a mut &'a u32, &'a u32) = f<'a>;
+end('a);
+// h -> fn(&'empty mut &'empty u32, &'empty u32)
+//
+// Importantly, the borrow inside the mutable borrow is stuck at lifetime
+// empty (because mutable borrows are invariant) and it must stay so:
+// in particular we must preserve the fact that the shared borrow `x` must
+// outlive the lifetime of the inner borrow of `p` (otherwise `*p = x`
+// is not legal).
+//
+// But if we allow subtyping `&empty mut` as `bot` and back, we can,
+// leveraging the contravariance of function inputs, forget that fact
+// and subtype h to (where 'b is some live lifetime):
+// h -> fn(&'empty mut &'empty u32, &'empty u32)
+//   <= fn(bot(&'empty mut &'empty u32), &'empty u32)
+//   <= fn(&'c mut &'b u32, &'d u32)
+//
+// And now we've lost the link between `p` and `x`: we can now trigger a
+// use after free by calling h.
+```
+
+We keep the rules introducing dead reserved loans and borrows
+(`Subtype-ReservedBorrow-Dead-Right`, `Subtype-ReservedLoan-Dead-Right`), which
+serve the same purpose for promised types: they relate types with identical
+components, so the issue above does not arise.
+] <info-dead-right>
 
 #info[
 `Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-Right` used to be

@@ -1229,7 +1229,7 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
@@ -1310,12 +1310,6 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       intro _ _ _ _ _ he0 he1 hc
       subst he0; subst he1
       simpa only [Value.ArityOk] using Compat.arityOk_iff hD hc
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he1 _ hc
-      subst he1; exact Compat.arityOk_iff hD hc
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he1 _ hc
-      subst he1; exact Compat.arityOk_iff hD hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
@@ -1409,7 +1403,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -1502,12 +1496,6 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       intro _ _ _ _ _ _ he0 he1 _ hc _
       subst he0; subst he1
       simpa only [Value.ArityOk] using (Compat.arityOk_iff hD hc).symm
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ he1 _ _ _ hc _
-      subst he1; exact Compat.arityOk_iff hD hc
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ _ he1 _ _ hc _
-      subst he1; exact Compat.arityOk_iff hD hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
@@ -1874,7 +1862,7 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
@@ -1997,14 +1985,6 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       subst he0; subst he1
       exact ⟨by simpa only [Value.WellFormed.bot_iff] using Compat.wellFormed_iff hD hc,
         fun _ => (Compat.bot rfl hc.symm).symm⟩
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he1 _ hc
-      subst he1
-      exact ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he1 _ hc
-      subst he1
-      exact ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1
@@ -2176,7 +2156,7 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -2317,14 +2297,6 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       exact ⟨by simpa only [Value.WellFormed.bot_iff]
           using (Compat.wellFormed_iff hD hc).symm,
         fun _ => (Compat.bot rfl hc).symm⟩
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ he1 _ _ _ hc _
-      subst he1
-      exact ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ _ he1 _ _ hc _
-      subst he1
-      exact ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he0 he1 _ _ ih
       subst he0; subst he1

@@ -193,12 +193,6 @@ theorem SharedSubtype.preserves_promiseField
   case bot =>
       intro Γ v w a b he₀ he₁ hs
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
-  case mutBorrowDeadRight =>
-      intro Γ v w α p a he hd hs
-      exact promiseFieldBelow_none (by simp only [he, promiseField, if_pos hd])
-  case shrBorrowDeadRight =>
-      intro Γ v w α a he hd hs
-      exact promiseFieldBelow_none (by simp only [he, promiseField])
   case mutLoanDeadLeft =>
       intro Γ v w α a b he₀ he₁ hd hs ih
       simpa only [he₀, he₁, promiseField, if_pos hd] using ih
@@ -379,25 +373,15 @@ theorem Value.no_opaque_observation
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl).1.not_live hv.2.1
-  | cyclicMutBorrow ℓ Α_c α p c inner =>
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c inner =>
       simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl) hw.2.1
-  | deadMutBorrow α p c inner =>
-      cases inner with
-      | none =>
-          simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl) hw.2.1
-      | some child =>
-          simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl) hw.2.1
-  | deadShrBorrow α τ inner =>
-      cases inner with
-      | none =>
-          simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl) hw.1
-      | some child =>
-          simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl) hw.1
+  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+      simp only [Value.toBC] at hs
+      exact (hs.observation_source ho hl) hw.2.1
+  | deadShrBorrow α τ₀ τ =>
+      simp only [Value.toBC] at hs
+      exact (hs.observation_source ho hl) hw.1
   | bot inner τ =>
       simp only [Value.toBC] at hs
       exact hs.observation_source ho hl
@@ -456,16 +440,8 @@ theorem Value.preparationChild_image
   case h_4 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact ((hs.observation_source ho hl) hw.2.1).elim
-  case h_5 =>
-      cases hr
-      simp only [Value.toBC] at hs
-      exact ((hs.observation_source ho hl) hw.1).elim
-  case h_6 =>
-      cases hr
-      simp only [Value.toBC] at hs
       exact (hs.observation_source ho hl).elim
-  case h_7 => cases hr
+  case h_5 => cases hr
 
 end BorrowCheck.LLBCA
 

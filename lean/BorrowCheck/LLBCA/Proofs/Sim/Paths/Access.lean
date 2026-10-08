@@ -46,7 +46,7 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) : False := by
-  obtain ⟨π_b, β, τ_p, τ_c, v_c, _, hpos, hprefix⟩ := hclosed.1 hread
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, _, hpos, hprefix⟩ := hclosed.1 hread
   exact hnc (hprefix.subset (by simp))
 
 /-- The hidden-loan alternatives of the `ToBC` inversions, refuted together: a
@@ -177,7 +177,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             (by
@@ -192,11 +192,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
             (v := .mutBorrow ℓ α₀ _ τ_p₀ _ v_cur)
             rfl rfl (Or.inl rfl) hpe
-      · cases v_inner with
-        | none =>
-            exact (hwf.2.1.not_live hal.1).elim
-        | some v_inner =>
-            exact (hwf.2.1.not_live hal.1).elim
+      · exact (hwf.2.1.not_live hal.1).elim
       · /- A cyclic mutable borrow is a *dead* borrow, so it is refuted exactly
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/

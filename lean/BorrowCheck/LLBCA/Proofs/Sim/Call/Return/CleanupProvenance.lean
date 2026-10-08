@@ -26,7 +26,7 @@ theorem cyclicResBorrow_write_var_frozen {Γ₀ : BC.LftCtx}
     | ifThenElse hv => cases hv
     | base hp hv => cases hv
     | derefMutBorrow hv hp hi => cases hv; exact hpayloads hi
-    | var hv | derefBox hv | deadMutBorrow hv | deadShrBorrow hv
+    | var hv | derefBox hv
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
     | bot hv | fieldTuple hv | fieldAdt hv => cases hv
@@ -54,7 +54,7 @@ theorem resolve_reserved_var_frozen_of_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun hr => by cases hr with
       | ifThenElse hv => cases hv
       | base hp hv => cases hv
-      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+      | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv
       | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | bot hv
       | fieldTuple hv | fieldAdt hv => cases hv)
@@ -198,12 +198,9 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
   | tuple vs => simp [Value.endHardShrBorrows] at he
   | mutLoan vis ℓ α₀ α τf τs => simp [Value.endHardShrBorrows] at he
   | mutBorrow ℓ α₀ α τp₀ τp vc => simp [Value.endHardShrBorrows] at he
-  | deadMutBorrow α τp τc inner =>
-      cases inner with
-      | none => simp [Value.endHardShrBorrows] at he
-      | some v => simp [Value.endHardShrBorrows] at he
+  | deadMutBorrow α τ_p_0 τp τ_c_0 τc => simp [Value.endHardShrBorrows] at he
   | cyclicMutLoan vis ℓ Α_c α τf τs => simp [Value.endHardShrBorrows] at he
-  | cyclicMutBorrow ℓ Α_c α τp τc vc => simp [Value.endHardShrBorrows] at he
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τp τ_c_0 τc vc => simp [Value.endHardShrBorrows] at he
   | virtualMutLoan α₀ α v τf τs => simp [Value.endHardShrBorrows] at he
   | fakeMutLoan α v => simp [Value.endHardShrBorrows] at he
   | shrLoan vis ℓ α v => simp [Value.endHardShrBorrows] at he
@@ -212,10 +209,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       split at he
       case isTrue h => cases he
       case isFalse h => cases he
-  | deadShrBorrow α τ inner =>
-      cases inner with
-      | none => simp [Value.endHardShrBorrows] at he
-      | some v => simp [Value.endHardShrBorrows] at he
+  | deadShrBorrow α τ₀ τ => simp [Value.endHardShrBorrows] at he
   | box v => simp [Value.endHardShrBorrows] at he
   | adt T n cons αs τs vs => simp [Value.endHardShrBorrows] at he
   | bot inner τ =>

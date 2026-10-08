@@ -22,7 +22,7 @@ namespace BorrowCheck.LLBCA
     original lifetime, and the stored cyclic set. Non-cyclic values have no key. -/
 def Value.cycleHead : Value → Option (Nat × LoanId × Option Lifetime × BC.LftSet)
   | .cyclicMutLoan _ ℓ Α_c _ _ _ => some (0, ℓ, none, Α_c)
-  | .cyclicMutBorrow ℓ Α_c _ _ _ _ => some (1, ℓ, none, Α_c)
+  | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ _ => some (1, ℓ, none, Α_c)
   | .cyclicResBorrow ℓ Α_c β₀ _ _ _ _ _ => some (2, ℓ, some β₀, Α_c)
   | .cyclicResLoan _ ℓ Α_c β₀ _ _ _ _ => some (3, ℓ, some β₀, Α_c)
   | _ => none
@@ -31,8 +31,8 @@ theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
     (h : Write v P n out) (hP : P ≠ []) : v.cycleHead = out.cycleHead := by
   cases h with
   | base hp _ => exact (hP hp).elim
-  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _ | deadMutBorrow hv _ ho _
-  | cyclicMutBorrow hv _ ho _ | deadShrBorrow hv _ ho _ | virtualMutLoan hv _ ho _
+  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _
+  | cyclicMutBorrow hv _ ho _ | virtualMutLoan hv _ ho _
   | fakeMutLoan hv _ ho _ | bot hv _ ho _ | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
   | resLoan hv _ ho _ | activatedResLoan hv _ ho _ | cyclicResLoan hv _ ho _
   | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | ifThenElse hv _ ho _ =>
@@ -140,13 +140,13 @@ theorem Value.cycleHead_cml {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
 
 theorem Value.cycleHead_cmb {y : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
     (h : y.cycleHead = some (1, ℓ, none, Α_c)) :
-    ∃ β p c v, y = .cyclicMutBorrow ℓ Α_c β p c v := by
+    ∃ β p₀ p c₀ c v, y = .cyclicMutBorrow ℓ Α_c β p₀ p c₀ c v := by
   unfold Value.cycleHead at h
   split at h
   next => simp at h
-  next ℓ' Α' β p c v =>
+  next ℓ' Α' β p₀ p c₀ c v =>
     simp only [Option.some.injEq, Prod.mk.injEq, true_and] at h
-    exact ⟨β, p, c, v, by rw [h.1, h.2]⟩
+    exact ⟨β, p₀, p, c₀, c, v, by rw [h.1, h.2]⟩
   next => simp at h
   next => simp at h
   next => simp at h
@@ -185,10 +185,10 @@ theorem Value.ClosedCycles.write_sameShape {src out ov nv : Value} {P : PathElem
   · intro Q vis ℓ Α_c α f ts hq
     obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hq
     obtain ⟨vis', α', f', ts', rfl⟩ := Value.cycleHead_cml hhy
-    obtain ⟨Q_b, β, p, c, v_c, hb, hpre⟩ := h.1 hy
+    obtain ⟨Q_b, β, p₀, p, c₀, c, v_c, hb, hpre⟩ := h.1 hy
     obtain ⟨z, hz, hhz⟩ := hw.sameShape_read_fwd hr hhead hc hb
-    obtain ⟨β', p', c', v', rfl⟩ := Value.cycleHead_cmb hhz
-    exact ⟨Q_b, β', p', c', v', hz, hpre⟩
+    obtain ⟨β', p'₀, p', c'₀, c', v', rfl⟩ := Value.cycleHead_cmb hhz
+    exact ⟨Q_b, β', p'₀, p', c'₀, c', v', hz, hpre⟩
   · intro Q ℓ Α_c β₀ β f₀ f p ts hq
     obtain ⟨y, hy, hhy⟩ := hw.sameShape_read_back hr hhead hc hq
     obtain ⟨β', f₀', f', p', ts', rfl⟩ := Value.cycleHead_crb hhy
@@ -269,8 +269,8 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
       cases hv
       cases hp
       exact ⟨_, ho, hi⟩
-  | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
-  | deadShrBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+  | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 

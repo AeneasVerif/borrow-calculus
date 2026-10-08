@@ -88,10 +88,10 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       simp only [Value.toBC, BC.Value.shape, CyclicRepr.toBC_shape hc]
   case h_7 =>
-      obtain ⟨rfl, rfl, rfl, hc⟩ := h
-      simp only [Value.toBC]
+      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      rfl
   case h_8 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
       simp only [Value.toBC]
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, hx, hc⟩ := h
@@ -103,8 +103,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨-, rfl, rfl, hc⟩ := h
       simp only [shrLoan_shape, CyclicRepr.toBC_shape hc]
   case h_13 =>
-      obtain ⟨rfl, rfl, hc⟩ := h
-      simp only [Value.toBC]
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      rfl
   case h_14 =>
       obtain ⟨rfl, hc⟩ := h
       simp only [Value.toBC]
@@ -144,8 +144,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       rw [ViewExt.shape hx]
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
   case h_23 =>
-      obtain ⟨rfl, rfl, hτ, hc⟩ := h
-      have hτs : _ := hτ.elim (fun h => congrArg BC.Value.shape h) (fun h => h.toShape)
+      obtain ⟨rfl, rfl, rfl, ⟨F, hF⟩, hc⟩ := h
+      have hτs : _ := ((hF.sound (Δ := Δ.toBC)).toShape).symm
       simp only [Value.toBC]
       split
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
@@ -273,11 +273,6 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       exact .deadMutBorrow rfl hσ hge hp hc
-  | deadMutBorrowSkip hv hs ih =>
-      rw [hv] at hrel hsrc
-      obtain ⟨opt, rfl, hr⟩ := hrel.invert
-      obtain ⟨c, rfl, hr⟩ := hr.some
-      exact .deadMutBorrowSkip rfl (ih hΓ hr hsrc.2.2.2.2.1 hw.2.2.2.2.1)
   | shrBorrow hv hσ hge hs =>
       rw [hv] at hrel
       obtain ⟨τ', rfl, hcurrent⟩ := hrel.invert
@@ -286,11 +281,6 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       exact .deadShrBorrow rfl hσ hge hs
-  | deadShrBorrowSkip hv hs ih =>
-      rw [hv] at hrel hsrc
-      obtain ⟨opt, rfl, hr⟩ := hrel.invert
-      obtain ⟨c, rfl, hr⟩ := hr.some
-      exact .deadShrBorrowSkip rfl (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1)
   | mutLoan hv hge hmem hs =>
       rw [hv] at hrel
       obtain ⟨τs', rfl, hx⟩ := hrel.invert
@@ -368,10 +358,6 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutLoanRight hσ hs ih =>
       exact .mutLoanRight hσ (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hrel hsrc hw)
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hΓ hrel hsrc hw)
-  | mutBorrowDeadRight hσ hd hc =>
-      exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
-  | shrBorrowDeadRight hσ hd hc =>
-      exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -380,20 +366,14 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hc hs hwb ih =>
+  | ifThenElseTrue hv ht hs hi ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨d, τ', rfl, hτ, hr⟩ := hrel.invert
-      refine .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) ?_ hwb
-      rcases hτ with rfl | hτ
-      · exact hs
-      · exact (hτ.toCompat hD hw.2.1).trans hs
-  | ifThenElseFalse hv ht hs hwb hc ih =>
+      obtain ⟨d, τ', rfl, -, hr⟩ := hrel.invert
+      exact .ifThenElseTrue rfl ht (ih hΓ hr hsrc.1 hw.1) hi
+  | ifThenElseFalse hv ht hi hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨d, τ', rfl, hτ, hr⟩ := hrel.invert
-      refine .ifThenElseFalse rfl ht ?_ hwb (ih hΓ hr hsrc.1 hw.1)
-      rcases hτ with rfl | hτ
-      · exact hs
-      · exact (hτ.toCompat hD hw.2.1).trans hs
+      obtain ⟨d, τ', rfl, -, hr⟩ := hrel.invert
+      exact .ifThenElseFalse rfl ht hi (ih hΓ hr hsrc.1 hw.1)
 
 end BorrowCheck.LLBCA
 

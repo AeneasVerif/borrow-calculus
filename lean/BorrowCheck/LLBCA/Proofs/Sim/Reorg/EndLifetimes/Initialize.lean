@@ -98,10 +98,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel.mono hΓΓ'⟩
   · intro π_l vis ℓ Α_c α τ_f τs hread
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty⟩ :=
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty⟩ :=
       h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
@@ -192,8 +192,8 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   have hsame : Env.CyclicPairsSameFrame Ω := by
     constructor
-    · intro π_l π_b vis ℓ Α_l Α_b α β p c f ts v hloan hborrow
-      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
+    · intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c ts v hloan hborrow
+      obtain ⟨π_b₀, _, _, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
       have hpath : π_b₀ = π_b := hwf.toWellFormed.cmbUnique hborrow hborrow₀
       have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
       rw [hpos]

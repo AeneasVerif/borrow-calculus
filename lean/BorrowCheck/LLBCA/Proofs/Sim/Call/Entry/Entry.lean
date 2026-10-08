@@ -109,11 +109,11 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ∃ π₀, EnvRead source π₀ (.lit (some (s, vis)) lit) := by
     intro π s vis lit hr
     exact horigin (fun τ he => by cases he) hr
-  have hconditional : ∀ {π s b v τ}, EnvRead target π (.ifThenElse s b v τ) →
-      ∃ π₀ v₀ τ₀, EnvRead source π₀ (.ifThenElse s b v₀ τ₀) := by
-    intro π s b v τ hr
+  have hconditional : ∀ {π s b v τ_i_0 τ}, EnvRead target π (.ifThenElse s b v τ_i_0 τ) →
+      ∃ π₀ v₀ τ₀_i_0 τ₀, EnvRead source π₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀) := by
+    intro π s b v τ_i_0 τ hr
     obtain ⟨π₀, hr₀⟩ := horigin (fun τ he => by cases he) hr
-    exact ⟨π₀, v, τ, hr₀⟩
+    exact ⟨π₀, v, τ_i_0, τ, hr₀⟩
   have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback hsymbol hconditional
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback

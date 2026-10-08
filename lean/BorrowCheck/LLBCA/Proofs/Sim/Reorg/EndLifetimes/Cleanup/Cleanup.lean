@@ -57,12 +57,6 @@ private theorem Value.NoHardPendingIn.read
   | derefMutBorrow hv hP hinner ih =>
       subst hv
       exact ih h.2
-  | deadMutBorrow hv hP hinner ih =>
-      subst hv
-      exact ih h
-  | deadShrBorrow hv hP hinner ih =>
-      subst hv
-      exact ih h
   | cyclicMutBorrow hv hP hinner ih =>
       subst hv
       exact ih h
@@ -137,14 +131,6 @@ private theorem Value.NoHardPendingIn.write
       subst hv
       subst hout
       exact ⟨h.1, ih h.2 hnew⟩
-  | deadMutBorrow hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      exact ih h hnew
-  | deadShrBorrow hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      exact ih h hnew
   | cyclicMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -307,7 +293,7 @@ private theorem Write.pendingFutureValid_root {v v' new : Value} {Q : PathElems}
   | base hq' hv' => exact (hq hq').elim
   | resLoan hs hp ht hi => subst hs; subst ht; exact hv
   | var hs hp ht hi | derefBox hs hp ht hi | derefMutBorrow hs hp ht hi
-  | deadMutBorrow hs hp ht hi | deadShrBorrow hs hp ht hi | cyclicMutBorrow hs hp ht hi
+  | cyclicMutBorrow hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | activatedResLoan hs hp ht hi | cyclicResLoan hs hp ht hi
   | bot hs hp ht hi | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi
@@ -361,16 +347,16 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       EnvWrite Ω π (.activatedResBorrow (BC.endLifetime Γ α) p
         (BC.endLifetime Γ β) f v) Ω' → DirectSimpleEnd Γ Ω Ω'
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
-      {τ_p τ_c : BC.Value} {inner : Option Value},
-      EnvRead Ω π (.deadMutBorrow α τ_p τ_c inner) →
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) →
       (¬ BC.LftLiveOpt Γ α) →
-      EnvWrite Ω π (.deadMutBorrow none τ_p τ_c inner) Ω' →
+      EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
-      {τ : BC.Value} {inner : Option Value},
-      EnvRead Ω π (.deadShrBorrow α τ inner) →
+      {τ₀ τ : BC.Value},
+      EnvRead Ω π (.deadShrBorrow α τ₀ τ) →
       (¬ BC.LftLiveOpt Γ α) →
-      EnvWrite Ω π (.deadShrBorrow none τ inner) Ω' →
+      EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -400,10 +386,10 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
   /-- A cyclic mutable borrow is a dead borrow, so — exactly like
       `deadMutBorrow` — its retained lifetime may simply be dropped to `∅`. -/
   | cyclicMutBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) →
+      {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) →
       (¬ BC.LftLiveOpt Γ β) →
-      EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none τ_p τ_c v) Ω' →
+      EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime}
       {v : Value},
@@ -445,23 +431,12 @@ theorem DirectSimpleEnd.pendingFuturesValid (h : DirectSimpleEnd Γ Ω Ω')
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
   | deadMutBorrow hr hd hw =>
       rename_i π α p c inner
-      cases inner with
-      | none =>
-          exact hw.pendingFuturesValid hr hh
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
-      | some v =>
-          exact hw.pendingFuturesValid hr hh
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
+      exact hw.pendingFuturesValid hr hh
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
   | deadShrBorrow hr hd hw =>
       rename_i π α τ inner
-      cases inner with
-      | none =>
-          exact hw.pendingFuturesValid hr hh
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
-      | some v =>
-          exact hw.pendingFuturesValid hr hh
-            (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
-
+      exact hw.pendingFuturesValid hr hh
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
 theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
@@ -509,23 +484,18 @@ theorem DirectSimpleEnd.allValid
       apply hw.allValid hall hr
       exact ⟨endLifetime_valid hs.1, endLifetime_valid hs.2.1, hs.2.2⟩
   | deadMutBorrow hread hmem hwrite =>
-      rename_i π α τ_p τ_c inner
+      rename_i π α τ_p_0 τ_p τ_c_0 τ_c
       have hold := hall.read hread
       have hnew :
-          (Value.deadMutBorrow none τ_p τ_c inner).AllValidLifetimes Γ' := by
-        cases inner with
-        | none => exact ⟨trivial, hold.2.1, hold.2.2⟩
-        | some v =>
-            exact ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
+          (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ' :=
+        ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | deadShrBorrow hread hmem hwrite =>
-      rename_i π α τ inner
+      rename_i π α τ₀ τ
       have hold := hall.read hread
       have hnew :
-          (Value.deadShrBorrow none τ inner).AllValidLifetimes Γ' := by
-        cases inner with
-        | none => exact ⟨trivial, hold.2⟩
-        | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
+          (Value.deadShrBorrow none τ₀ τ).AllValidLifetimes Γ' :=
+        ⟨trivial, hold.2.1, hold.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
@@ -542,10 +512,10 @@ theorem DirectSimpleEnd.allValid
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutBorrowKeep hread hmem hwrite =>
-      rename_i π ℓ Α_c β τ_p τ_c v
+      rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v
       have hold := hall.read hread
       have hnew :
-          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v).AllValidLifetimes Γ' :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
@@ -592,15 +562,11 @@ theorem DirectSimpleEnd.outerFramesFrozen
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       refine hfrozen.envWrite hread hwrite (fun hold => ?_)
-      cases inner with
-      | none => exact ⟨trivial, hold.2.1, hold.2.2⟩
-      | some v => exact ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
+      exact ⟨trivial, hold.2.1, hold.2.2⟩
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ inner
       refine hfrozen.envWrite hread hwrite (fun hold => ?_)
-      cases inner with
-      | none => exact ⟨trivial, hold.2⟩
-      | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
+      exact ⟨trivial, hold.2⟩
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
       exact hfrozen.envWrite hread hwrite
@@ -648,16 +614,12 @@ private theorem DirectSimpleEnd.hardCount_le
       rename_i π α τ_p τ_c inner
       have hbalance :=
         Env.hardCount_write_balance (Γ := Γ') hread hwrite
-      cases inner with
-      | none => simp at hbalance; omega
-      | some w => simp at hbalance; omega
+      simp at hbalance; omega
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ inner
       have hbalance :=
         Env.hardCount_write_balance (Γ := Γ') hread hwrite
-      cases inner with
-      | none => simp at hbalance; omega
-      | some w => simp at hbalance; omega
+      simp at hbalance; omega
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       have hbalance :=
         Env.hardCount_write_balance (Γ := Γ') hread hwrite
@@ -849,24 +811,18 @@ private theorem Env.simpleEndStep
                 hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
               omega)⟩
   | deadMutBorrow hr hα =>
-      rename_i α τ_p τ_c inner
+      rename_i α τ_p_0 τ_p τ_c_0 τ_c
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
         hread.write_exists
-          (new := .deadMutBorrow none τ_p τ_c inner)
+          (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)
       have hnewValid :
-          (Value.deadMutBorrow none τ_p τ_c inner).AllValidLifetimes Γ := by
-        cases inner with
-        | none => exact ⟨trivial, hvalid.2.1, hvalid.2.2⟩
-        | some v =>
-            exact ⟨trivial, hvalid.2.1,
-              hvalid.2.2.1, hvalid.2.2.2⟩
+          (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
+        ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2⟩
       have hnewHard :
-          (Value.deadMutBorrow none τ_p τ_c inner).NoHardPendingIn (Γ.killSet Alpha) :=
+          (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn (Γ.killSet Alpha) :=
         by
-          cases inner with
-          | none => exact hnoHard
-          | some v => exact hnoHard
+          exact hnoHard
       exact ⟨Ω', .deadMutBorrow hread hα hwrite,
         hwrite.allValid hall hread hnewValid,
         hwrite.allNoHard hhard hread hnewHard,
@@ -876,15 +832,9 @@ private theorem Env.simpleEndStep
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
               change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
-              cases inner with
-              | none =>
-                  simp only [Value.pendingCount, BC.LftLiveOpt,
-                    hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
-                  omega
-              | some v =>
-                  simp only [Value.pendingCount, BC.LftLiveOpt,
-                    hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
-                  omega)⟩
+              simp only [Value.pendingCount, BC.LftLiveOpt,
+                hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
+              omega)⟩
   | cyclicMutLoan hr hα =>
       subst hr
       exact (hα hnoHard).elim
@@ -892,16 +842,16 @@ private theorem Env.simpleEndStep
       /- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
          borrow, so its retained lifetime may simply be dropped to `∅`, exactly
          as `ReorgEnd-DeadMutableBorrow` does. -/
-      rename_i ℓ Α_c β τ_p τ_c v_c
+      rename_i ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
         hread.write_exists
-          (new := .cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c)
+          (new := .cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c)
       have hnewValid :
-          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c).AllValidLifetimes Γ :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).AllValidLifetimes Γ :=
         ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
       have hnewHard :
-          (Value.cyclicMutBorrow ℓ Α_c none τ_p τ_c v_c).NoHardPendingIn (Γ.killSet Alpha) :=
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).NoHardPendingIn (Γ.killSet Alpha) :=
         hnoHard
       exact ⟨Ω', .cyclicMutBorrowKeep hread hα hwrite,
         hwrite.allValid hall hread hnewValid,
@@ -1000,21 +950,17 @@ private theorem Env.simpleEndStep
                 hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
               omega)⟩
   | deadShrBorrow hr hα =>
-      rename_i α τ inner
+      rename_i α τ₀ τ
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
         hread.write_exists
-          (new := .deadShrBorrow none τ inner)
+          (new := .deadShrBorrow none τ₀ τ)
       have hnewValid :
-          (Value.deadShrBorrow none τ inner).AllValidLifetimes Γ := by
-        cases inner with
-        | none => exact ⟨trivial, hvalid.2⟩
-        | some v => exact ⟨trivial, hvalid.2.1, hvalid.2.2⟩
+          (Value.deadShrBorrow none τ₀ τ).AllValidLifetimes Γ :=
+        ⟨trivial, hvalid.2.1, hvalid.2.2⟩
       have hnewHard :
-          (Value.deadShrBorrow none τ inner).NoHardPendingIn (Γ.killSet Alpha) := by
-        cases inner with
-        | none => exact hnoHard
-        | some v => exact hnoHard
+          (Value.deadShrBorrow none τ₀ τ).NoHardPendingIn (Γ.killSet Alpha) := by
+        exact hnoHard
       exact ⟨Ω', .deadShrBorrow hread hα hwrite,
         hwrite.allValid hall hread hnewValid,
         hwrite.allNoHard hhard hread hnewHard,
@@ -1024,15 +970,9 @@ private theorem Env.simpleEndStep
           | none => simp [BC.LftLiveOpt] at hα
           | some α =>
               change ¬ BC.LftLive (Γ.killSet Alpha) α at hα
-              cases inner with
-              | none =>
-                  simp only [Value.pendingCount, BC.LftLiveOpt,
-                    hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
-                  omega
-              | some v =>
-                  simp only [Value.pendingCount, BC.LftLiveOpt,
-                    hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
-                  omega)⟩
+              simp only [Value.pendingCount, BC.LftLiveOpt,
+                hα, ↓reduceIte, not_true_eq_false, not_false_eq_true]
+              omega)⟩
 
 theorem Env.simpleEndRun
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

@@ -232,7 +232,7 @@ theorem forget_of_subtypeTransport
         ∀ K', LftMorphism (keepFrozen Γ) Γ₀ K' → Α = ∅ → τ.AllFrozen Γ →
           BC.Forgettable D BC.TyVarCtx.empty K' ∅ inside τ)
     case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
-      | shrLoanSubsumed | box | tuple | bot | mutBorrowDeadRight | shrBorrowDeadRight
+      | shrLoanSubsumed | box | tuple | bot
       | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
       | adt | cons | consAdt | adtStruct | resLoan | resBorrow | resLoanActivate
       | resBorrowActivate | resLoanDeadRight | resBorrowDeadRight | covariant | contravariant | invariant

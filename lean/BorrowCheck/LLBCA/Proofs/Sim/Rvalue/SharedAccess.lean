@@ -514,9 +514,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       subst σ₀
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread
-      obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
+      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
       have hreadC := hborrow.append
-        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
+        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
@@ -796,70 +796,6 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | mutBorrowDeadRight hσ hd hcompat =>
-      subst hσ
-      subst σ₀
-      cases hacc with
-      | base hP hτ hPi =>
-          subst hP
-          subst hτ
-          subst hPi
-          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
-      | derefMutBorrow hv hP hPi hallow hinner =>
-          injection hv with hα hτp hτc
-          subst_vars
-          exact (hd.not_live halσ.1).elim
-      | _ =>
-          clear decr
-          simp only [reduceCtorEq] at *
-  | shrBorrowDeadRight hσ hd hcompat =>
-      subst hσ
-      subst σ₀
-      cases hacc with
-      | base hP hτ hPi =>
-          subst hP
-          subst hτ
-          subst hPi
-          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
-      | derefSharedBorrow hv hP hPi hallow hinner =>
-          injection hv with hα hτ
-          subst_vars
-          exact (hd.not_live halσ.1).elim
-      | _ =>
-          clear decr
-          simp only [reduceCtorEq] at *
-  | deadMutBorrowSkip hv hinner ih =>
-      subst hv
-      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih hwf _ hσ₀
-          (pre ++ [PathElem.bot]) _
-          hal.2.2.2 halσ
-          (hread.append
-            (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
-          (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl)
-          hacc hinner
-      have hallow : k' = .immut ∨ ∃ δ, k' = .deref δ := by
-        cases hcap with
-        | immut hk hk' => exact Or.inl hk'
-        | deref δ hk hk' => exact Or.inr ⟨δ, hk'⟩
-      exact ⟨v_a, π', .enterDeadMutBorrow rfl hallow hpe,
-        hrel, hal_a⟩
-  | deadShrBorrowSkip hv hinner ih =>
-      subst hv
-      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih hwf _ hσ₀
-          (pre ++ [PathElem.bot]) _
-          hal.2.2 halσ
-          (hread.append
-            (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
-          (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl)
-          hacc hinner
-      have hallow : k' = .immut ∨ ∃ δ, k' = .deref δ := by
-        cases hcap with
-        | immut hk hk' => exact Or.inl hk'
-        | deref δ hk hk' => exact Or.inr ⟨δ, hk'⟩
-      exact ⟨v_a, π', .enterDeadShrBorrow rfl hallow hpe,
-        hrel, hal_a⟩
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=

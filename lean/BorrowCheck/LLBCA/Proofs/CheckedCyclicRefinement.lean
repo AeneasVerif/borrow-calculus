@@ -8,6 +8,7 @@ module
 
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.BC.Proofs.SnapErase
 
 @[expose] public section
 
@@ -30,7 +31,8 @@ mutual
     initial support for new SB currents and validity of the new ordinary chain.
     An activated loan may synchronize its future annotation with a smaller one
     (an erasure of the prepared payload's actual BC image, or of the old future).
-    Activated-borrow promises and conditional alternatives decrease ordinarily.
+    Activated-borrow promises decrease ordinarily; the other alternative of a
+    conditional is erased (`SnapErasure`), keeping its pinned initial view.
     A cyclic reserved borrow's base may decrease ordinarily, and pending/cyclic
     reserved-borrow suffixes may lower sharedly. Every future-view sequence may be
     extended at its end by views lowering its latest one (`ViewExt`), and a visible
@@ -51,10 +53,12 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v, .mutBorrow ℓ' α'₀ α' τ'_p_0 τ'_p v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ CyclicRepr D Δ Γ v v'
-  | .deadMutBorrow α τ_p τ_c v, .deadMutBorrow α' τ'_p τ'_c v' =>
-      α' = α ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicReprOpt D Δ Γ v v'
-  | .cyclicMutBorrow ℓ Α_c β τ_p τ_c v, .cyclicMutBorrow ℓ' Α_c' β' τ'_p τ'_c v' =>
-      ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c, .deadMutBorrow α' τ'_p_0 τ'_p τ'_c_0 τ'_c =>
+      α' = α ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧ τ'_c = τ_c
+  | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v,
+      .cyclicMutBorrow ℓ' Α_c' β' τ'_p_0 τ'_p τ'_c_0 τ'_c v' =>
+      ℓ' = ℓ ∧ Α_c' = Α_c ∧ β' = β ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c_0 = τ_c_0 ∧
+        τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
   | .virtualMutLoan α₀ α v τ_f τ_s, .virtualMutLoan α'₀ α' v' τ'_f τ'_s =>
       α'₀ = α₀ ∧ α' = α ∧ τ'_f = τ_f ∧ ViewExt D Δ Γ τ_f τ_s τ'_s ∧ CyclicRepr D Δ Γ v v'
   | .fakeMutLoan α v, .fakeMutLoan α' v' =>
@@ -64,8 +68,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ' τ
-  | .deadShrBorrow α τ v, .deadShrBorrow α' τ' v' =>
-      α' = α ∧ τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
+  | .deadShrBorrow α τ₀ τ, .deadShrBorrow α' τ'₀ τ' =>
+      α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
@@ -96,8 +100,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       (k, Α_c', b'₀, β', f'₀, f') = (ℓ, Α_c, b₀, β, f₀, f) ∧
         BC.Subtype D Δ.toBC Γ ∅ p' p ∧
         ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
-  | .ifThenElse s b v τ, .ifThenElse s' b' v' τ' =>
-      s' = s ∧ b' = b ∧ (τ' = τ ∨ BC.Subtype D Δ.toBC Γ ∅ τ' τ) ∧ CyclicRepr D Δ Γ v v'
+  | .ifThenElse s b v τ_i_0 τ, .ifThenElse s' b' v' τ'_i_0 τ' =>
+      s' = s ∧ b' = b ∧ τ'_i_0 = τ_i_0 ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
+        CyclicRepr D Δ Γ v v'
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/
@@ -124,8 +129,8 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value},
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
-    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
-      Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧
+    ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
+      Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},

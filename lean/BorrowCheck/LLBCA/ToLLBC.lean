@@ -41,16 +41,11 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       ToLLBC D Δ v_c w_c →
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w
-  | deadMutBorrowNone : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
-      {τ_p τ_c τ : BC.Value},
-      v = .deadMutBorrow α τ_p τ_c none →
+  | deadMutBorrow : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c τ : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ →
       w = .bot τ →
-      ToLLBC D Δ v w
-  | deadMutBorrowSome : ∀ {v v₀ : Value} {w : LLBC.Value} {α : Option Lifetime}
-      {τ_p τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p τ_c (some v₀) →
-      ToLLBC D Δ v₀ w →
       ToLLBC D Δ v w
   | cyclicMutLoan : ∀ {v : Value} {w : LLBC.Value} {vis : Bool} {ℓ : LoanId}
       {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f τ : BC.Value} {τ_s : List BC.Value},
@@ -59,8 +54,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       w = .cyclicMutLoan ℓ τ →
       ToLLBC D Δ v w
   | cyclicMutBorrow : ∀ {v v_c : Value} {w w_c : LLBC.Value} {ℓ : LoanId}
-      {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p τ_c τ : BC.Value},
-      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v_c →
+      {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       BC.Compat D ((BC.Value.mutBorrow α τ_p τ_c).subst Δ.layoutSubst) τ →
       ToLLBC D Δ v_c w_c →
       w = .cyclicMutBorrow ℓ τ w_c →
@@ -84,15 +79,12 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       BC.Compat D (τ.subst Δ.layoutSubst) τ' →
       w = .shrBorrow ℓ τ' →
       ToLLBC D Δ v w
-  | deadShrBorrowNone : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
-      {τ τ' : BC.Value},
-      v = .deadShrBorrow α τ none →
+  | deadShrBorrow : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
+      {τ₀ τ τ' : BC.Value},
+      v = .deadShrBorrow α τ₀ τ →
       BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst) τ' →
       w = .bot τ' →
       ToLLBC D Δ v w
-  | deadShrBorrowSome : ∀ {v v₀ : Value} {w : LLBC.Value} {α : Option Lifetime}
-      {τ : BC.Value},
-      v = .deadShrBorrow α τ (some v₀) → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | resBorrow : ∀ {v : Value} {w : LLBC.Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f_0 τ_f τ : BC.Value} {τs : List BC.Value},
@@ -147,8 +139,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
   | botSome : ∀ {v v₀ : Value} {w : LLBC.Value} {τ : BC.Value},
       v = .bot (some v₀) τ → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | ifThenElse : ∀ {source v : Value} {w : LLBC.Value}
-      {s : SymbolId} {b : Bool} {τ : BC.Value},
-      source = .ifThenElse s b v τ →
+      {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
       ToLLBC D Δ v w →
       ToLLBC D Δ source w
 
@@ -190,16 +182,14 @@ attribute [docRule "Var"] ToLLBC.var
 attribute [docRule "Tuple"] ToLLBC.tuple
 attribute [docRule "MutableLoan"] ToLLBC.mutLoan
 attribute [docRule "MutableBorrow"] ToLLBC.mutBorrow
-attribute [docRule "DeadMutableBorrow-None"] ToLLBC.deadMutBorrowNone
-attribute [docRule "DeadMutableBorrow-Some"] ToLLBC.deadMutBorrowSome
+attribute [docRule "DeadMutableBorrow"] ToLLBC.deadMutBorrow
 attribute [docRule "CyclicMutableLoan"] ToLLBC.cyclicMutLoan
 attribute [docRule "CyclicMutableBorrow"] ToLLBC.cyclicMutBorrow
 attribute [docRule "VirtualMutableLoan"] ToLLBC.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] ToLLBC.fakeMutLoan
 attribute [docRule "SharedLoan"] ToLLBC.shrLoan
 attribute [docRule "SharedBorrow"] ToLLBC.shrBorrow
-attribute [docRule "DeadSharedBorrow-None"] ToLLBC.deadShrBorrowNone
-attribute [docRule "DeadSharedBorrow-Some"] ToLLBC.deadShrBorrowSome
+attribute [docRule "DeadSharedBorrow"] ToLLBC.deadShrBorrow
 attribute [docRule "ReservedBorrow"] ToLLBC.resBorrow
 attribute [docRule "ActivatedReservedBorrow"] ToLLBC.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] ToLLBC.cyclicResBorrow

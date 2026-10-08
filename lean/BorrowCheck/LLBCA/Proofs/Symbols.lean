@@ -59,16 +59,17 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     · exact Finset.mem_union_left _ (Finset.mem_union_right _ hp)
     · exact Finset.mem_union_right _ (ih hv)
   case deadMutBorrow =>
-    intro α p c ov ih
-    cases ov with
-    | none => simp only [Value.toBC, Value.symbols, BC.Value.symbols, Finset.Subset.refl]
-    | some v =>
-        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-        exact Finset.subset_union_left
+    intros
+    simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+    intro u hu
+    simp only [Finset.mem_union] at hu ⊢
+    tauto
   case cyclicMutBorrow =>
     intros
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-    exact Finset.subset_union_left
+    intro u hu
+    simp only [Finset.mem_union] at hu ⊢
+    tauto
   case virtualMutLoan =>
     intro α₀ α v f ts ih
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
@@ -89,12 +90,9 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
     simp only [Value.toBC, Value.symbols, BC.Value.symbols]
     exact Finset.subset_union_right
   case deadShrBorrow =>
-    intro α τ ov ih
-    cases ov with
-    | none => simp only [Value.toBC, Value.symbols, BC.Value.symbols, Finset.Subset.refl]
-    | some v =>
-        simp only [Value.toBC, Value.symbols, BC.Value.symbols]
-        exact Finset.subset_union_left
+    intros
+    simp only [Value.toBC, Value.symbols, BC.Value.symbols]
+    exact Finset.subset_union_right
   case resLoan =>
     intro res ℓ α₀ α p v vis β₀ β f ts ih
     have hfuture : (latestFuture f ts).symbols ⊆
@@ -160,20 +158,20 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
             simp only [Value.toBC, Value.symbols, BC.Value.symbols, Bool.false_eq_true, ↓reduceIte]
             exact Finset.subset_union_left
   case ifThenElse =>
-    intro s b v τ ih
+    intro s b v τ_i_0 τ ih
     cases b with
     | true =>
         simp only [Value.toBC, ↓reduceIte, Value.symbols, BC.Value.symbols]
-        exact Finset.union_subset_union
-          (Finset.union_subset_union (Finset.Subset.refl _) ih) (Finset.Subset.refl _)
+        intro u hu
+        have hv := @ih u
+        simp only [Finset.mem_union] at hu hv ⊢
+        tauto
     | false =>
         simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, Value.symbols, BC.Value.symbols]
         intro u hu
-        rcases Finset.mem_union.mp hu with h | h
-        · rcases Finset.mem_union.mp h with h | h
-          · exact Finset.mem_union_left _ (Finset.mem_union_left _ h)
-          · exact Finset.mem_union_right _ h
-        · exact Finset.mem_union_left _ (Finset.mem_union_right _ (ih h))
+        have hv := @ih u
+        simp only [Finset.mem_union] at hu hv ⊢
+        tauto
   case nil => simp only [List.map_nil, List.foldl_nil, Finset.Subset.refl]
   case cons =>
     intro v vs ih iht

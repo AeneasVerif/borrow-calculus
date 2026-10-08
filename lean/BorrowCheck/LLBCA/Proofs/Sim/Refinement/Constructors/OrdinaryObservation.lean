@@ -53,18 +53,6 @@ theorem SubtypeTF.normalize_observation
   | bot hs ht hf hc | mutLoanRight hs ht hi hf | mutLoanSame hs ht hi | shrLoanRight hs ht hi =>
       subst ht
       cases ho
-  | mutBorrowDeadRight ht hd hf hp hc =>
-      subst ht
-      rename_i a p c
-      cases a with
-      | none => cases ho
-      | some a => exact (hd.not_live hlt.1).elim
-  | shrBorrowDeadRight ht hd hf hc =>
-      subst ht
-      rename_i a c
-      cases a with
-      | none => cases ho
-      | some a => exact (hd.not_live hlt.1).elim
   | mutLoanDeadLeft hs ht hd hi =>
       subst hs; subst ht
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.mutLoan_iff.mp hw)

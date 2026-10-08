@@ -12,7 +12,8 @@ mutual
 theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
   cases v with
-  | ifThenElse s b v τ => exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2⟩
+  | ifThenElse s b v τ_i_0 τ =>
+      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩
   | lit => trivial
   | var name v =>
       obtain ⟨τ, hl, hw, hc, hv⟩ := h
@@ -22,19 +23,14 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
       exact Value.WeakWellFormed.bcWellFormed (v := v) h
   | mutLoan | cyclicMutLoan => exact ⟨h.1, fun t ht => (h.2 t ht).1⟩
   | mutBorrow => exact ⟨h.1, h.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.1⟩
-  | deadMutBorrow α p c inner =>
-      cases inner with
-      | none => exact h
-      | some v => exact ⟨h.1, h.2.2.2.1, h.2.2.2.2, Value.WeakWellFormed.bcWellFormed h.2.2.1⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.2.2⟩
   | cyclicMutBorrow =>
-      exact ⟨h.1, h.2.2.2.1, h.2.2.2.2, Value.WeakWellFormed.bcWellFormed h.2.2.1⟩
+      exact ⟨h.1, h.2.2.2.1, h.2.2.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.2.1,
+        h.2.2.2.2.2.2.2.2⟩
   | virtualMutLoan =>
       exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.2.1, fun t ht => (h.2.2.2 t ht).1⟩
   | shrBorrow => exact ⟨h.2.1, h.2.2⟩
-  | deadShrBorrow α p inner =>
-      cases inner with
-      | none => exact h
-      | some v => exact ⟨h.2.2, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+  | deadShrBorrow α τ₀ p => exact ⟨h.1, h.2.2⟩
   | resLoan =>
       exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
         h.2.2.2.1, h.2.2.2.2.1, fun t ht => (h.2.2.2.2.2 t ht).1⟩
@@ -134,9 +130,9 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
     {v : Value} (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) :
     v.EndLifetimes D Ξ v := by
   cases v with
-  | ifThenElse s b v τ =>
+  | ifThenElse s b v τ_i_0 τ =>
       exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.1)
-        (bc_end_self hl.2)
+        (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | lit => exact .lit rfl rfl
   | var name v =>
       obtain ⟨τ, ht, hτ, hc, hv⟩ := hw
@@ -151,32 +147,25 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
   | mutBorrow =>
       exact .mutBorrow rfl rfl (bc_end_self hl.2.2.1) (bc_end_self hl.2.2.2.1)
         (Value.EndLifetimes.refl_of_valid hw.2.1 hl.2.2.2.2)
-  | deadMutBorrow α p c inner =>
-      cases inner with
-      | none => exact .deadMutBorrowNone rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2)
-      | some v =>
-          exact .deadMutBorrowSome rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2.1)
-            (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2)
+  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+      exact .deadMutBorrow rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2.1)
+        (bc_end_self hl.2.2.2.1) (bc_end_self hl.2.2.2.2)
   | cyclicMutLoan =>
       exact .cyclicMutLoan rfl (by rw [BC.LftSet.validIn_eq_self hl.2.1])
         (bc_end_self hl.2.2.1) rfl
         (fun i hi => bc_end_self (hl.2.2.2 _ (List.getElem_mem hi)))
   | cyclicMutBorrow =>
       exact .cyclicMutBorrow rfl (by rw [BC.LftSet.validIn_eq_self hl.2.1])
-        (bc_end_self hl.2.2.1) (bc_end_self hl.2.2.2.1)
-        (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2.2)
+        (bc_end_self hl.2.2.1) (bc_end_self hl.2.2.2.1) (bc_end_self hl.2.2.2.2.1)
+        (bc_end_self hl.2.2.2.2.2.1)
+        (Value.EndLifetimes.refl_of_valid hw.2.2.1 hl.2.2.2.2.2.2)
   | virtualMutLoan =>
       exact .virtualMutLoan rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.2.2.1)
         (bc_end_self hl.2.2.2.1) rfl (fun i hi => bc_end_self (hl.2.2.2.2 _ (List.getElem_mem hi)))
   | fakeMutLoan => exact .fakeMutLoan rfl rfl (Value.EndLifetimes.refl_of_valid hw hl.2)
   | shrLoan => exact .shrLoan rfl rfl (Value.EndLifetimes.refl_of_valid hw hl.2)
   | shrBorrow => exact .shrBorrow rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2.2)
-  | deadShrBorrow α p inner =>
-      cases inner with
-      | none => exact .deadShrBorrowNone rfl rfl (bc_end_self hl.2)
-      | some v =>
-          exact .deadShrBorrowSome rfl rfl (bc_end_self hl.2.1)
-            (Value.EndLifetimes.refl_of_valid hw.2.1 hl.2.2)
+  | deadShrBorrow α τ₀ p => exact .deadShrBorrow rfl rfl (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | resLoan =>
       exact .resLoan rfl rfl (bc_end_self hl.2.2.2.2.2.1)
         (Value.EndLifetimes.refl_of_valid hw.1 hl.2.2.2.2.1) (bc_end_self hl.2.2.2.2.2.2.1) rfl

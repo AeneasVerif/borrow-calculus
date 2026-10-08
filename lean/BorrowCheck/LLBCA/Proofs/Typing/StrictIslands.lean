@@ -18,7 +18,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
-  | .ifThenElse _ _ v _ => v.StrictIslands D Δ Γ
+  | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
   | _ => True
 
 def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
@@ -50,7 +50,7 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | ifThenElse s b v τ =>
+      | ifThenElse s b v τ_i_0 τ =>
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
@@ -108,7 +108,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rename_i ih h
     exact ih h
   case cyclicMutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow | mutLoan
-  | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty | mutBorrowDeadRight | shrBorrowDeadRight =>
+  | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty =>
     intros
     subst_vars
     trivial

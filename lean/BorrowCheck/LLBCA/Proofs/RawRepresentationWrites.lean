@@ -13,7 +13,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
   | lit q lv => exact .lit rfl rfl
-  | ifThenElse s b v τ =>
+  | ifThenElse s b v τ_i_0 τ =>
       exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
   | resLoan =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
@@ -42,7 +42,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       exact .mutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
   | mutBorrow ℓ α₀ α τ v =>
       exact .mutBorrow rfl (.refl rfl) (EqModComp.refl_weak hw.2.1) rfl
-  | cyclicMutBorrow ℓ Α_c α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>
@@ -53,18 +53,8 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (.refl rfl) (.refl rfl) rfl
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       exact .cyclicMutLoan rfl (.refl rfl) (fun t ht => (hw.2 t ht).2) rfl
-  | deadMutBorrow α tp tc ov =>
-      cases ov with
-      | none => exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) (.none rfl rfl) rfl
-      | some v =>
-          exact .deadMutBorrow rfl (.refl rfl) (.refl rfl)
-            (.some rfl (EqModComp.refl_weak hw.2.2.1) rfl) rfl
-  | deadShrBorrow α τ ov =>
-      cases ov with
-      | none => exact .deadShrBorrow rfl (.refl rfl) (.none rfl rfl) rfl
-      | some v =>
-          exact .deadShrBorrow rfl (.refl rfl)
-            (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc => exact .deadMutBorrow rfl (.refl rfl) (.refl rfl) rfl
+  | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl (.refl rfl) rfl
   | bot ov τ =>
       cases ov with
       | none => exact .bot rfl (.refl rfl) (.none rfl rfl) rfl
@@ -150,14 +140,6 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hP; subst hout
       exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl)
         (ih hw.2.2.1 (hr.after_child rfl) hnew) rfl
-  | deadMutBorrow hv hP hout h ih =>
-      subst hv; subst hP; subst hout
-      exact .deadMutBorrow rfl (.refl rfl) (.refl rfl)
-        (.some rfl (ih hw.2.2.1 (hr.after_child rfl) hnew) rfl) rfl
-  | deadShrBorrow hv hP hout h ih =>
-      subst hv; subst hP; subst hout
-      exact .deadShrBorrow rfl (.refl rfl)
-        (.some rfl (ih hw.2.1 (hr.after_child rfl) hnew) rfl) rfl
   | virtualMutLoan hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .virtualMutLoan rfl (ih hw.1 (hr.after_child rfl) hnew) (.refl rfl)

@@ -133,16 +133,6 @@ private theorem no_live_reserved_empty_future
   | resLoanDeadRight htarget hd hp hf hi =>
       cases htarget
       exact hd.not_live hα
-  | deadMutBorrowSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
-        (hz.elem (.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
-  | deadShrBorrowSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
-        (hz.elem (.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
   | virtualMutLoanSkip he hi =>
       subst v
       exact no_live_reserved_empty_future hwf hacyc hV
@@ -175,7 +165,7 @@ private theorem no_live_reserved_empty_future
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
   | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
       subst v
-      obtain ⟨π_b, b, promise, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
+      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
       have hbaseView := (hw.2.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.2.1
@@ -199,8 +189,7 @@ private theorem no_live_reserved_empty_future
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
-  | resBorrowDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
-  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
+  | resBorrowDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
   all_goals

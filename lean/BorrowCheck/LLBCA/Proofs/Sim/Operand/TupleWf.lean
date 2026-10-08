@@ -144,8 +144,6 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
           exact (consAnonList_envRead_get hj).2 (hrev ▸ hrd)
       | derefBox hv _ _ => simp at hv
       | derefMutBorrow hv _ _ => simp at hv
-      | deadMutBorrow hv _ _ => simp at hv
-      | deadShrBorrow hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ => simp at hv
       | virtualMutLoan hv _ _ => simp at hv
       | fakeMutLoan hv _ _ => simp at hv
@@ -233,12 +231,6 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
       exact ⟨σt', hcorr',
         .derefShrBorrow hv hread_l hk hpe⟩
-  | enterDeadMutBorrow hv hk _ ih =>
-      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
-      exact ⟨σt', hcorr', .enterDeadMutBorrow hv hk hpe⟩
-  | enterDeadShrBorrow hv hk _ ih =>
-      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
-      exact ⟨σt', hcorr', .enterDeadShrBorrow hv hk hpe⟩
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterSharedLoan hv hk hpe⟩
@@ -415,10 +407,10 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread_s
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
-    exact ⟨π_b', β, τ_p, τ_c, v_c, hEb', htype⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hread
+    exact ⟨π_b', β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hEb', htype⟩
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread_s

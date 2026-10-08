@@ -16,7 +16,7 @@ theorem Read.cyclicResBorrow_eq
     P = [] ∧ v = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
-  | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -27,8 +27,8 @@ theorem Write.cyclicResBorrow_no_child
     (h : Write source P new (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) (hn : P ≠ []) : False := by
   cases h with
   | base hp hv => exact hn hp
-  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | deadMutBorrow hv hp ho
-  | deadShrBorrow hv hp ho | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
+  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | cyclicResLoan hv hp ho
   | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho | ifThenElse hv hp ho => cases ho
@@ -59,7 +59,7 @@ theorem Write.refine_cyclicBase_repr
   induction hwrite with
   | ifThenElse hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, .inl rfl, ih (hread.after_child rfl) rfl⟩
+      exact ⟨rfl, rfl, rfl, ⟨∅, .refl⟩, ih (hread.after_child rfl) rfl⟩
   | base hp hout =>
       subst_vars
       have he := hread.det (.base rfl rfl)
@@ -79,16 +79,10 @@ theorem Write.refine_cyclicBase_repr
       exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hread.after_child rfl) rfl⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
-  | deadMutBorrow hv hp hout hw ih =>
-      subst_vars
-      exact ⟨rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨.inl rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
-  | deadShrBorrow hv hp hout hw ih =>
-      subst_vars
-      exact ⟨rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | resLoan hv hp hout hw ih | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ViewExt.refl, ih (hread.after_child rfl) rfl⟩
@@ -298,19 +292,6 @@ theorem Write.rebase_cyclicBase_forgettable
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv => cases hv
-  | deadMutBorrow hv hp hout hw ih =>
-      subst_vars
-      cases hf with
-      | ifThenElse hv => cases hv
-      | deadMutBorrow hv ht => cases hv; exact .deadMutBorrow rfl ht
-      | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
-      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
-      | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
-  | deadShrBorrow hv hp hout hw ih =>
-      subst_vars
-      exact .deadShrBorrow rfl
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -508,16 +489,6 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
       exact ⟨hsource.1, (hb ∅).toCompat hD hc'.toBC |>.trans hsource.2.1,
         hsource.2.2.1, hc', hsource.2.2.2.2⟩
-  | deadMutBorrow hv hp hout hw ih =>
-      subst_vars
-      have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
-      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.2.1 rfl
-      have hf' := Forgettable.of_toBC hD hc' rfl
-        (BC.Forgettable.of_subtype hD hc'.toBC (hb Α)
-          (hsource.2.2.2.1.toBC hsource.2.2.2.2.1))
-      exact ⟨hsource.1, hsource.2.1, .trans (hb Α) hsource.2.2.1,
-        hf', hc', hsource.2.2.2.2.2⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -567,16 +538,6 @@ theorem Write.rebase_cyclicBase_wellFormed
       subst_vars
       exact ⟨hsource.1,
         ih (hread.after_child rfl) (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2 rfl⟩
-  | deadShrBorrow hv hp hout hw ih =>
-      subst_vars
-      have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
-      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
-      have hf' := Forgettable.of_toBC hD hc' rfl
-        (BC.Forgettable.of_subtype hD hc'.toBC (hb Α)
-          (hsource.2.2.1.toBC hsource.2.2.2.1))
-      exact ⟨hsource.1, (hb Α).toCompat hD hc'.toBC |>.trans hsource.2.1,
-        hf', hc', hsource.2.2.2.2⟩
   | bot hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -632,7 +593,8 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hr := hread.after_child rfl
       have hb := hw.rebase_cyclicBase_image hr hs
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
-      exact ⟨hc', hsource.2.1, (hb Α).toCompat hD hc'.toBC |>.trans hsource.2.2⟩
+      exact ⟨hc', hsource.2.1, (hb Α).toCompat hD hc'.toBC |>.trans hsource.2.2.1,
+        hsource.2.2.2⟩
 
 theorem Write.refine_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -664,7 +626,7 @@ theorem Write.toBC_eq_of_same
       have h := hr.det (.base rfl rfl)
       rw [← h]
       exact heq
-  | var hv hp ho hi ih | deadMutBorrow hv hp ho hi ih | deadShrBorrow hv hp ho hi ih
+  | var hv hp ho hi ih
   | cyclicMutBorrow hv hp ho hi ih | activatedResLoan hv hp ho hi ih
   | activatedResBorrow hv hp ho hi ih =>
       subst_vars

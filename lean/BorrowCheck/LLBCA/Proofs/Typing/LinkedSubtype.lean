@@ -103,29 +103,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadMutBorrow =>
-    intro Α Λ v v' α β p p' c c' inner hv hv' ha hp hc h
-    subst v; subst v'
-    apply h.map_children
-    · trivial
-    · intro e
-      cases inner with
-      | none => cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-      | some inner => cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadShrBorrow =>
-    intro Α Λ v v' α β τ τ' inner hv hv' ha hc h
-    subst v; subst v'
-    apply h.map_children
-    · trivial
-    · intro e
-      cases inner with
-      | none => cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-      | some inner => cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case cyclicMutBorrow | cyclicResLoan =>
+  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | cyclicResLoan =>
     intros
     subst_vars
     rename_i h
@@ -245,15 +223,6 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih (h.child (e := .bot) rfl)
-  case mutBorrowDeadRight | shrBorrowDeadRight =>
-    intros
-    subst_vars
-    rename_i ihf h
-    apply child_unary (e := .bot) trivial
-    · intro e
-      cases e with
-      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-    · exact h
   case virtualMutLoanRight =>
     intros
     subst_vars

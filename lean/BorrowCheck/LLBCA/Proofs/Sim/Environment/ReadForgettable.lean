@@ -73,16 +73,6 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
-  | deadMutBorrow hv hp hi ih =>
-      subst_vars
-      obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
-      exact ih (henv.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
-        (hlocal.2.2.2.1.inside_empty hwf.declsWf hlocal.2.2.2.2.1)
-  | deadShrBorrow hv hp hi ih =>
-      subst_vars
-      obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
-      exact ih (henv.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
-        (hlocal.2.2.1.inside_empty hwf.declsWf hlocal.2.2.2.1)
   | cyclicMutBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv

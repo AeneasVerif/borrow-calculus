@@ -467,7 +467,7 @@ private theorem Forgettable.substDecl_endable_equiv
     ?refl ?transRule ?literalValue ?subMutBorrow ?shrBorrow ?subMutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
-    ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
+    ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
     ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -559,8 +559,6 @@ private theorem Forgettable.substDecl_endable_equiv
   case box => intros; trivial
   case tuple => intros; trivial
   case bot => intros; trivial
-  case mutBorrowDeadRight => intros; trivial
-  case shrBorrowDeadRight => intros; trivial
   case mutLoanDeadLeft => intros; trivial
   case shrLoanDeadLeft => intros; trivial
   case mutLoanRight => intros; trivial

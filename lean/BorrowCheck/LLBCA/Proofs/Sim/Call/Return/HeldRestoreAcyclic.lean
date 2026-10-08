@@ -66,9 +66,9 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hsymbol : ∀ {π s visible lit}, EnvRead target π (.lit (some (s, visible)) lit) →
       ∃ π₀, EnvRead (Env.consAnon v Ω) π₀ (.lit (some (s, visible)) lit) :=
     fun hr => ⟨_, read_lookup_eq (fun i => (he i).symm) hr⟩
-  have hconditional : ∀ {π s b w τ}, EnvRead target π (.ifThenElse s b w τ) →
-      ∃ π₀ w₀ τ₀, EnvRead (Env.consAnon v Ω) π₀ (.ifThenElse s b w₀ τ₀) :=
-    fun hr => ⟨_, _, _, read_lookup_eq (fun i => (he i).symm) hr⟩
+  have hconditional : ∀ {π s b w τ_i_0 τ}, EnvRead target π (.ifThenElse s b w τ_i_0 τ) →
+      ∃ π₀ w₀ τ₀_i_0 τ₀, EnvRead (Env.consAnon v Ω) π₀ (.ifThenElse s b w₀ τ₀_i_0 τ₀) :=
+    fun hr => ⟨_, _, _, _, read_lookup_eq (fun i => (he i).symm) hr⟩
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
     ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,

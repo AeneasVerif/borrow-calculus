@@ -83,8 +83,8 @@ theorem PlaceEval.crb_step
       exact ⟨_, _, _, _, _, _, hl, hp⟩
   | base hQ hv => cases hQ
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv | enterDeadMutBorrow hv
-  | enterDeadShrBorrow hv | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
+  | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
+  | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 theorem Call.SupportedMatchPreparation.finish_reserved_current

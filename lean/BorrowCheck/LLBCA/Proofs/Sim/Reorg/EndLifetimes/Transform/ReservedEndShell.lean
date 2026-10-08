@@ -117,7 +117,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             exact ⟨out', π', .enterActivatedResBorrow rfl hp', hr⟩
         | loan | cyclicLoan | activatedLoan => cases hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
-    | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
+    | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
         cases s with

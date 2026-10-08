@@ -19,6 +19,7 @@ private theorem conditional_leaf_read {v w : Value} {P : PathElems}
 private def conditionalFixtureHead (b wrapped : Bool) : Value :=
   if wrapped then
     .ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool)
+      (.symbolic ⟨3⟩ .bool)
   else .lit (some (⟨0⟩, true)) ⟨true, .bool b⟩
 
 private def conditionalFixtureEnv (b wrapped : Bool) : Env := ⟨[
@@ -39,7 +40,8 @@ private theorem conditionalFixture_read {b wrapped : Bool} {π : Path} {v : Valu
     v = .lit (some (⟨0⟩, true)) ⟨true, .bool b⟩ ∨
       v = .lit (some (⟨1⟩, true)) ⟨false, .bool b⟩ ∨
       v = .lit (some (⟨2⟩, true)) ⟨false, .bool b⟩ ∨
-      v = .ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool) := by
+      v = .ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool)
+      (.symbolic ⟨3⟩ .bool) := by
   cases hr with
   | base hl hi =>
       obtain ⟨binder, hm⟩ := Env.mem_bindings_of_lookup hl
@@ -75,8 +77,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases he; rfl
     · cases he; rfl
     · cases he
-  have conditionBit {π : Path} {s : SymbolId} {b' : Bool} {v : Value} {τ : BC.Value}
-      (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.ifThenElse s b' v τ)) : b' = b := by
+  have conditionBit {π : Path} {s : SymbolId} {b' : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+      (hr : EnvRead (conditionalFixtureEnv b wrapped) π (.ifThenElse s b' v τ_i_0 τ)) : b' = b := by
     rcases conditionalFixture_read hr with he | he | he | he
     · cases he
     · cases he
@@ -89,7 +91,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     | true =>
         refine ⟨trivial, ?_, ?_⟩
         · simp
-        · simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
+        · refine ⟨?_, .refl rfl, by simp⟩
+          simpa only [CompatType, Value.toBC, Literal.toBC] using conditionalFixture_compat b
   have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b wrapped) := by
     refine {
@@ -125,7 +128,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       simpa [Value.loans] using noLoans hr
     · intro π vis ℓ A a f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ A b p c v hr
+    · intro π ℓ A b p₀ p c₀ c v hr
       simpa [Value.loans] using noLoans hr
     · intro π res vis ℓ a₀ b₀ b a p f fs c hr
       simpa [Value.loans] using noLoans hr
@@ -243,7 +246,8 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       ⟨"x", []⟩ k (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) ⟨0, []⟩ := by
     exact .base rfl rfl (.base rfl rfl)
   have hwrite : EnvWrite (conditionalFixtureEnv b false) ⟨0, []⟩
-      (.ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool))
+      (.ifThenElse ⟨0⟩ b (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩) (.symbolic ⟨3⟩ .bool)
+      (.symbolic ⟨3⟩ .bool))
       (conditionalFixtureEnv b true) := .base rfl (.base rfl rfl) rfl
   have hcomp : BC.Compat BC.DeclCtx.empty
       (Value.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩).toBC (.symbolic ⟨3⟩ .bool) := by
@@ -291,10 +295,10 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
 /-- A conditional-root place evaluation either stops at the wrapper or
     evaluates its actual payload at the physical conditional child path. -/
 theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
-    {π π' : Path} {s : SymbolId} {b : Bool} {v out : Value} {τ : BC.Value}
+    {π π' : Path} {s : SymbolId} {b : Bool} {v out : Value} {τ_i_0 τ : BC.Value}
     {P : Projs} {k : Capa}
-    (h : PlaceEval Γ Ω π (.ifThenElse s b v τ) P k out π') :
-    (P = [] ∧ out = .ifThenElse s b v τ ∧ π' = π) ∨
+    (h : PlaceEval Γ Ω π (.ifThenElse s b v τ_i_0 τ) P k out π') :
+    (P = [] ∧ out = .ifThenElse s b v τ_i_0 τ ∧ π' = π) ∨
       PlaceEval Γ Ω (π ++ [PathElem.ifThenElse]) v P k out π' := by
   cases h with
   | ifThenElse hv hi =>
@@ -303,7 +307,7 @@ theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
       exact Or.inr hi
   | base hp hv => exact Or.inl ⟨hp, hv, rfl⟩
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
+  | enterSharedLoan hv
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
   | enterVirtualBottom hv | enterActivatedResBorrow hv | cyclicResBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv

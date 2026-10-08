@@ -19,8 +19,8 @@ theorem Env.WellFormed.cyclicPairs_of_closed
   constructor
   · intro Pi vis ℓ Α_c α τ_f τs hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
-    obtain ⟨π_b, β, τ_p, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl
-    obtain ⟨π_c, β', τ_p', τ_c', c', hc, hprefix⟩ := hclosed.1 hl
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl
+    obtain ⟨π_c, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hc, hprefix⟩ := hclosed.1 hl
     have heq : π_c = π_b := hwf.borrowUnique hb hc rfl rfl
     subst π_c
     have hpos : π_b.pos = i := hprefix.1
@@ -31,7 +31,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     | base hblook hread =>
         have heq := Option.some.inj (hlook.symm.trans hblook)
         subst_vars
-        exact ⟨Pb, β, τ_p, τ_c, c, hread, ht⟩
+        exact ⟨Pb, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, ht⟩
   · intro Pi vis ℓ Α_c b₀ β f ts c hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicResLoan vis ℓ Α_c b₀ β f ts c) := .base hlook hr
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl
@@ -53,14 +53,14 @@ private theorem pairs_envRead
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (c : Value),
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧
+    ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (c : Value),
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
       HasType D Δ Γ ∅ c τ_f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
-      obtain ⟨Pb, β, τ_p, τ_c, c, hread, ht⟩ := (hpairs (b, _) hb).1 hr
-      exact ⟨⟨π_l.pos, Pb⟩, β, τ_p, τ_c, c, .base hlook hread, ht⟩
+      obtain ⟨Pb, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, ht⟩ := (hpairs (b, _) hb).1 hr
+      exact ⟨⟨π_l.pos, Pb⟩, β, τ_p_0, τ_p, τ_c_0, τ_c, c, .base hlook hread, ht⟩
 
 private theorem pairs_reserved_envRead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -137,13 +137,13 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     obtain ⟨τs', he, -⟩ := hloan.invert
     rw [he] at hl'
     exact ⟨π_l, vis, β₀, β, τ_f, τs', hl', hpair⟩
-  · intro π ℓ Α_c β τ_p τ_c c hb
+  · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.invert_back
     obtain ⟨π_l, vis, α, τ_f, τs, hl, htOld⟩ := hwf.cmbToCml hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨σ_f, σs, rfl, hbase, hseq⟩ := hloan.invert
-    obtain ⟨π_b, β', τ_p', τ_c', c', hb', ht⟩ := pairs_envRead hpairs hl'
+    obtain ⟨π_b, β', τ_p_0', τ_p', τ_c_0', τ_c', c', hb', ht⟩ := pairs_envRead hpairs hl'
     have heq : π_b = π := hΩ.borrowUnique hwf hb hb' rfl rfl
     subst π_b
     have hvalue := hb.det hb'

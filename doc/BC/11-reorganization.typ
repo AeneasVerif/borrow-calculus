@@ -264,20 +264,11 @@ the whole ADT is forgettable.
 The constraints are a bit strong for the purpose of simplicity: it is possible
 to be more precise that than.
 
-The ADT case relies on the following auxiliary predicates:
+The ADT case relies on the following auxiliary predicate:
 $
 #padtlftpending($Gamma$, $#ov($alpha^?$)$) ::=
   exists i < #ov($alpha^?$).#kw("length"). thin
   Gamma tack.r #ldead($alpha^?_i$)
-$
-
-$
-&#padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
-&quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad quad #padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double \
-&quad quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),
-  thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
 
 We lift endability pointwise to environments:

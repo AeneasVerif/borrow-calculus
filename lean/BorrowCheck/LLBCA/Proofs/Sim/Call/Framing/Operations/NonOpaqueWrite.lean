@@ -43,8 +43,6 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
       | var hv hp ht hw => simp [hp]
       | derefBox hv hp ht hw => cases ht
       | derefMutBorrow hv hp ht hw => cases ht
-      | deadMutBorrow hv hp ht hw => cases ht
-      | deadShrBorrow hv hp ht hw => cases ht
       | cyclicMutBorrow hv hp ht hw => cases ht
       | virtualMutLoan hv hp ht hw => cases ht
       | fakeMutLoan hv hp ht hw => cases ht

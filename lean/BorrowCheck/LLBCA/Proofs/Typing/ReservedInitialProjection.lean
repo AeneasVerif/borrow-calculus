@@ -88,15 +88,8 @@ private theorem InitialBorrowView.backward
   | shrLoanRight hs ht hi ih =>
       subst hs; subst ht
       exact ih
-  | mutBorrowDeadRight ht hd hc =>
-      subst ht
-      exact fun ho => (ho.1 hd).elim
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
   | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc =>
-      subst ht
-      intro ho
-      exact ho.elim
-  | shrBorrowDeadRight ht hd hc =>
       subst ht
       intro ho
       exact ho.elim

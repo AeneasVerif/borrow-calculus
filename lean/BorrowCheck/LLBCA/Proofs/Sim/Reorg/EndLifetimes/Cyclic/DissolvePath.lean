@@ -41,9 +41,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     identifiers of the two values are unrelated, so it is a pure path fact. -/
 theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     {vis : Bool} {ℓ ℓ_b : LoanId} {α β : Option Lifetime}
-    {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ_b Α_c β τ_p τ_c v_c)) :
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ_b Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
     Path.Disjoint π_l π_b ∨
       Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l := by
   obtain ⟨pos_l, P_l⟩ := π_l
@@ -63,7 +63,7 @@ theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       · -- the loan is reachable from the borrow: the first step is `cycle`
         subst hQ
         obtain ⟨w, hw, hinner⟩ := EnvRead.split hloan
-        obtain rfl : w = Value.cyclicMutBorrow ℓ_b Α_c β τ_p τ_c v_c :=
+        obtain rfl : w = Value.cyclicMutBorrow ℓ_b Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c :=
           EnvRead.det hw hborrow
         cases Q with
         | nil =>
@@ -138,10 +138,10 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
-      (α β : Option Lifetime) (τ_f τ_p τ_c : BC.Value)
+      (α β : Option Lifetime) (τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
       (τs : List BC.Value) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∧
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
       HasType D Δ Γ ∅ v_c τ_f ∧
       Path.Disjoint π_b π_l) ∨
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
@@ -153,7 +153,7 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
       Path.Disjoint π_l π_b) := by
   have hcases : (¬ (∀ {π_l vis ℓ Α_c α f ts},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α f ts) →
-      ∃ π_b β p c current, EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β p c current) ∧
+      ∃ π_b β p₀ p c₀ c current, EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β p₀ p c₀ c current) ∧
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l)) ∨
     (¬ (∀ {π_b ℓ Α_c β₀ β f₀ f p ts},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
@@ -168,24 +168,24 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
         ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime)
           (τ_f : BC.Value) (τs : List BC.Value),
           EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-          ∀ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+          ∀ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
             (v_c : Value),
-            EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) →
+            EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
             ¬ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l := by
       by_contra hcon
       refine hold ?_
       intro π_l vis ℓ A α τ_f τs hread
       by_contra hno
       exact hcon ⟨π_l, vis, ℓ, A, α, τ_f, τs, hread, by
-        intro π_b β τ_p τ_c v_c hb hp
-        exact hno ⟨π_b, β, τ_p, τ_c, v_c, hb, hp⟩⟩
+        intro π_b β τ_p_0 τ_p τ_c_0 τ_c v_c hb hp
+        exact hno ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hp⟩⟩
     obtain ⟨π_l, vis, ℓ, A, α, τ_f, τs, hloan, hnoinside⟩ := hwitness
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
     rcases EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow with
       hdisj | hinside
-    · exact ⟨π_l, π_b, vis, ℓ, A, α, β, τ_f, τ_p, τ_c, τs, v_c,
+    · exact ⟨π_l, π_b, vis, ℓ, A, α, β, τ_f, τ_p_0, τ_p, τ_c_0, τ_c, τs, v_c,
         hloan, hborrow, htype, ⟨hdisj.2, hdisj.1⟩⟩
-    · exact absurd hinside (hnoinside π_b β τ_p τ_c v_c hborrow)
+    · exact absurd hinside (hnoinside π_b β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow)
   case inr =>
     apply Or.inr
     by_contra hn

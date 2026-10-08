@@ -154,10 +154,10 @@ theorem Write.hwrap_mutBorrow_target {ℓ : LoanId} {α₀ : Lifetime} {α : Opt
   | _ => simp_all
 
 theorem Write.hwrap_cyclicMutBorrow_source {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value}
-    (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) S (.shrLoan false ℓ' βw cur) w')
-    (hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) S cur) (hS : S ≠ []) :
-    ∃ c', w' = .cyclicMutBorrow ℓ Α_c β τ_p τ_c c' ∧ c'.toBC = c.toBC := by
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S (.shrLoan false ℓ' βw cur) w')
+    (hr : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) S cur) (hS : S ≠ []) :
+    ∃ c', w' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c' ∧ c'.toBC = c.toBC := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
@@ -167,10 +167,10 @@ theorem Write.hwrap_cyclicMutBorrow_source {ℓ : LoanId} {β : Option Lifetime}
   | _ => simp_all
 
 theorem Write.hwrap_cyclicMutBorrow_target {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c'))
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
+    (hw : Write w S (.shrLoan false ℓ' βw cur) (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c'))
     (hr : Read w S cur) (hS : S ≠ []) :
-    ∃ c, w = .cyclicMutBorrow ℓ Α_c β τ_p τ_c c ∧ c'.toBC = c.toBC := by
+    ∃ c, w = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ c'.toBC = c.toBC := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
@@ -255,9 +255,9 @@ theorem Write.hwrap_shrLoan_target {vis : Bool} {ℓ : LoanId} {α : Option Life
       exact ⟨_, _, rfl, hr.after_child rfl, hi⟩
   | _ => simp_all
 
-theorem Write.hwrap_ifThenElse_target {s : SymbolId} {b : Bool} {τ : BC.Value}
-    (hw : Write w S (.shrLoan false ℓ' βw cur) (.ifThenElse s b c' τ))
-    (hS : S ≠ []) : ∃ c, w = .ifThenElse s b c τ := by
+theorem Write.hwrap_ifThenElse_target {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value}
+    (hw : Write w S (.shrLoan false ℓ' βw cur) (.ifThenElse s b c' τ_i_0 τ))
+    (hS : S ≠ []) : ∃ c, w = .ifThenElse s b c τ_i_0 τ := by
   cases hw with
   | base hS' _ => exact (hS hS').elim
   | ifThenElse hv hp hout hi =>
@@ -341,19 +341,6 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | deadMutBorrow hv' hp hout hi =>
-          cases hv'
-          exact .deadMutBorrow hout hτ hge hcompat hsub
-      | _ => simp_all
-  | deadMutBorrowSkip hv hin ih =>
-      intro S v' hS hr hw
-      subst hv
-      cases hw with
-      | base hS' _ => exact (hS hS').elim
-      | deadMutBorrow hv' hp hout hi =>
-          cases hv'
-          subst hp
-          exact .deadMutBorrowSkip hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
   | shrBorrow hv =>
       intro S v' hS hr hw
@@ -366,19 +353,6 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | deadShrBorrow hv' hp hout hi =>
-          cases hv'
-          exact .deadShrBorrow hout hτ hge hsub
-      | _ => simp_all
-  | deadShrBorrowSkip hv hin ih =>
-      intro S v' hS hr hw
-      subst hv
-      cases hw with
-      | base hS' _ => exact (hS hS').elim
-      | deadShrBorrow hv' hp hout hi =>
-          cases hv'
-          subst hp
-          exact .deadShrBorrowSkip hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
   | mutLoan hv =>
       intro S v' hS hr hw
@@ -590,14 +564,6 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
   | shrLoanRight hτ _ ih =>
       intro S v' hS hr hw
       exact .shrLoanRight hτ (ih hS hr hw)
-  | mutBorrowDeadRight hτ hdead hc =>
-      intro S v' hS hr hw
-      refine .mutBorrowDeadRight hτ hdead ?_
-      simpa only [CompatType, hwrap_toBC hr hw] using hc
-  | shrBorrowDeadRight hτ hdead hc =>
-      intro S v' hS hr hw
-      refine .shrBorrowDeadRight hτ hdead ?_
-      simpa only [CompatType, hwrap_toBC hr hw] using hc
   | adt hv hτ hD hlenα hlenτ hcompτ hn hf hlen hall ih =>
       intro S v' hS hr hw
       subst hv
@@ -653,7 +619,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       cases hw with
       | base hS' _ => exact (hS hS').elim
       | _ => simp_all
-  | ifThenElseTrue hv hτ hin hc hwfτ ih =>
+  | ifThenElseTrue hv hτ hin hpin ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -661,9 +627,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       | ifThenElse hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .ifThenElseTrue hout hτ (hwrap_combine hin ih (hr.after_child rfl) hi) hc hwfτ
+          exact .ifThenElseTrue hout hτ (hwrap_combine hin ih (hr.after_child rfl) hi) hpin
       | _ => simp_all
-  | ifThenElseFalse hv hτ hc hwfτ hin ih =>
+  | ifThenElseFalse hv hτ hpin hin ih =>
       intro S v' hS hr hw
       subst hv
       cases hw with
@@ -671,7 +637,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       | ifThenElse hv' hp hout hi =>
           cases hv'
           subst hp
-          exact .ifThenElseFalse hout hτ hc hwfτ (hwrap_combine hin ih (hr.after_child rfl) hi)
+          exact .ifThenElseFalse hout hτ hpin (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
 
 /-- Shared subtyping is insensitive to a hidden shared loan wrapped anywhere
@@ -779,9 +745,9 @@ theorem Env.hwrap_mutBorrow_forward {π : Path} {ℓ : LoanId} {α₀ : Lifetime
     exact ⟨ρ, c', hr'⟩
 
 theorem Env.hwrap_cyclicMutBorrow_origin {ρ : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {c' : Value}
-    (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c')) :
-    ∃ π c, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧ c'.toBC = c.toBC := by
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c' : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c')) :
+    ∃ π c, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧ c'.toBC = c.toBC := by
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, -, hr₀, h | ⟨S, hS, hrS, hw⟩⟩
   · cases h
@@ -791,9 +757,9 @@ theorem Env.hwrap_cyclicMutBorrow_origin {ρ : Path} {ℓ : LoanId} {β : Option
     exact ⟨π, c, hr₀, heq⟩
 
 theorem Env.hwrap_cyclicMutBorrow_forward {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {c : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c)) :
-    ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c') ∧
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value}
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c)) :
+    ∃ ρ c', EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c') ∧
       c'.toBC = c.toBC := by
   obtain ⟨ρ, w', -, hr', rfl | ⟨S, hS, hrS, hw⟩⟩ := Env.hwrap_forward hl hcur hwrite hr
   · exact ⟨ρ, c, hr', rfl⟩
@@ -856,9 +822,9 @@ theorem Env.hwrap_shrLoan_forward {π : Path} {vis : Bool} {ℓ : LoanId}
     exact ⟨ρ, c', hr', .inr ⟨S', hrc, hwc⟩⟩
 
 theorem Env.hwrap_ifThenElse_origin {ρ : Path} {s : SymbolId} {b : Bool}
-    {τ : BC.Value} {c' : Value}
-    (hr : EnvRead (Ω.update i out) ρ (.ifThenElse s b c' τ)) :
-    ∃ π c, Env.NestedPath i P π ρ ∧ EnvRead Ω π (.ifThenElse s b c τ) := by
+    {τ_i_0 τ : BC.Value} {c' : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.ifThenElse s b c' τ_i_0 τ)) :
+    ∃ π c, Env.NestedPath i P π ρ ∧ EnvRead Ω π (.ifThenElse s b c τ_i_0 τ) := by
   rcases Env.hwrap_origin hl hcur hwrite hr with
     ⟨-, h⟩ | ⟨π, w₀, hπ, hr₀, h | ⟨S, hS, -, hw⟩⟩
   · cases h
@@ -1002,11 +968,11 @@ theorem HwCorr.shrLoan_fwd {Ω₁ : Env} {π ρ : Path} {vis : Bool} {ℓ : Loan
       | _ => contradiction
 
 theorem HwCorr.cmb_fwd {Ω₁ : Env} {π ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β : Option Lifetime} {τ_p τ_c : BC.Value} {vc u₁ : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vc u₁ : Value}
     (hc : HwCorr i P cur (.shrLoan false ℓ' βw cur) π
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc) ρ u₁)
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc) ρ u₁)
     (hr : EnvRead Ω₁ ρ u₁) :
-    ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc₁) ∧
+    ∃ ρ'' vc₁, EnvRead Ω₁ ρ'' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc₁) ∧
       HwCorr i P cur (.shrLoan false ℓ' βw cur) (π ++ [PathElem.cycle]) vc
         (ρ'' ++ [PathElem.cycle]) vc₁ := by
   cases hc with
@@ -1159,9 +1125,9 @@ theorem Env.hwrap_shrLoan_back {ρ : Path} {vis : Bool} {ℓ : LoanId} {β : Opt
       | _ => contradiction
 
 theorem Env.hwrap_cmb_back {ρ : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β : Option Lifetime} {τ_p τ_c : BC.Value} {vc₁ : Value}
-    (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc₁)) :
-    ∃ σ vc, EnvRead Ω σ (.cyclicMutBorrow ℓ Α_c β τ_p τ_c vc) ∧
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vc₁ : Value}
+    (hr : EnvRead (Ω.update i out) ρ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc₁)) :
+    ∃ σ vc, EnvRead Ω σ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c vc) ∧
       HwCorr i P cur (.shrLoan false ℓ' βw cur) (σ ++ [PathElem.cycle]) vc (ρ ++ [PathElem.cycle]) vc₁ := by
   obtain ⟨σ, u, hc, hr₀⟩ := Env.hwrap_corr_back hl hcur hwrite hr
   cases hc with
@@ -1303,36 +1269,6 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
             subst h3
             obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
             exact ⟨w₁, ρ_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
-        | base h1 _ => exact (hS h1).elim
-        | _ => simp only [reduceCtorEq] at *
-  | enterDeadMutBorrow hv hk' _ ih =>
-      intro hk ρ v₁ hc
-      subst hv
-      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
-      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
-        exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
-      · subst hπ
-        cases hw with
-        | deadMutBorrow h1 h2 h3 hw' =>
-            cases h1
-            subst h3
-            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
-            exact ⟨w₁, ρ_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
-        | base h1 _ => exact (hS h1).elim
-        | _ => simp only [reduceCtorEq] at *
-  | enterDeadShrBorrow hv hk' _ ih =>
-      intro hk ρ v₁ hc
-      subst hv
-      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
-      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
-        exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
-      · subst hπ
-        cases hw with
-        | deadShrBorrow h1 h2 h3 hw' =>
-            cases h1
-            subst h3
-            obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h2 hr rfl hw')
-            exact ⟨w₁, ρ_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
         | base h1 _ => exact (hS h1).elim
         | _ => simp only [reduceCtorEq] at *
   | enterSharedLoan hv hk' _ ih =>
@@ -1632,46 +1568,6 @@ theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Valu
               exact ⟨w, π_e, hne, .derefMutBorrowDerefCapa rfl hP hk' hle hp⟩
           | base h1 _ => exact (hS h1).elim
           | _ => simp only [reduceCtorEq] at *
-  | enterDeadMutBorrow hv hk' _ ih =>
-      intro π v hc hrd
-      subst hv
-      cases hc with
-      | same hn hna =>
-          obtain ⟨w, π_e, hne, hp⟩ :=
-            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
-          exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
-      | atCut _ _ _ h => cases h
-      | above hπ hρ hS hPeq hw hr =>
-          subst hπ hρ
-          cases hw with
-          | deadMutBorrow h1 h2 h3 hw' =>
-              subst h1
-              cases h3
-              obtain ⟨w, π_e, hne, hp⟩ :=
-                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
-              exact ⟨w, π_e, hne, .enterDeadMutBorrow rfl hk' hp⟩
-          | base h1 _ => exact (hS h1).elim
-          | _ => simp only [reduceCtorEq] at *
-  | enterDeadShrBorrow hv hk' _ ih =>
-      intro π v hc hrd
-      subst hv
-      cases hc with
-      | same hn hna =>
-          obtain ⟨w, π_e, hne, hp⟩ :=
-            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd rfl)
-          exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
-      | atCut _ _ _ h => cases h
-      | above hπ hρ hS hPeq hw hr =>
-          subst hπ hρ
-          cases hw with
-          | deadShrBorrow h1 h2 h3 hw' =>
-              subst h1
-              cases h3
-              obtain ⟨w, π_e, hne, hp⟩ :=
-                ih (HwCorr.above_child hPeq h2 hr rfl hw') (EnvRead.hw_child hrd rfl)
-              exact ⟨w, π_e, hne, .enterDeadShrBorrow rfl hk' hp⟩
-          | base h1 _ => exact (hS h1).elim
-          | _ => simp only [reduceCtorEq] at *
   | enterSharedLoan hv hk' _ ih =>
       intro π v hc hrd
       subst hv
@@ -1958,10 +1854,10 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
     obtain ⟨ρ, c', hb', heq⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite hb
-    exact ⟨ρ, β, τ_p, τ_c, c', hb', hty.hwrap_congr heq⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hr
+    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty.hwrap_congr heq⟩
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π, c, hr₀, heq⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite hr
     obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCml hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
@@ -2046,12 +1942,12 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨π₀', -, hr₀'⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr'
       (fun e => by cases e with | _ => rfl)
     exact hwf.symbolicAgreement hr₀ hr₀'
-  · intro π π' s v_lit vis b v τ hr hr'
+  · intro π π' s v_lit vis b v τ_i_0 τ hr hr'
     obtain ⟨π₀, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π₀', c, -, hr₀'⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr'
     exact hwf.symbolicConditionalAgreement hr₀ hr₀'
-  · intro π π' s b b' v v' τ τ' hr hr'
+  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
     obtain ⟨π₀, c, -, hr₀⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr
     obtain ⟨π₀', c', -, hr₀'⟩ := Env.hwrap_ifThenElse_origin hl hcur hwrite hr'
     exact hwf.conditionalAgreement hr₀ hr₀'

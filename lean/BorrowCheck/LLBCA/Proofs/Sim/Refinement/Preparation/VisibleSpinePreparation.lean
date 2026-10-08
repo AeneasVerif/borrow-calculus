@@ -262,7 +262,7 @@ theorem CyclicRepr.visible_spine_image
           have hsv' := hsv i hi hi'
           rw [hv] at hc hs himage hsv'
           exact ih hc hs hs' himage hsv'
-  | var hv hp hr ih | deadMutBorrow hv hp hr ih | deadShrBorrow hv hp hr ih
+  | var hv hp hr ih
   | cyclicMutBorrow hv hp hr ih | virtualMutLoan hv hp hr ih | bot hv hp hr ih
   | activatedResLoan hv hp hr ih | activatedResBorrow hv hp hr ih | cyclicResLoan hv hp hr ih =>
       subst_vars
@@ -373,7 +373,7 @@ theorem CyclicRepr.write_visible_image
             (CyclicRepr.SpineVis.of_lookup hsv hget hchild)
           refine ⟨_, .fieldAdt rfl hchild rfl rfl hw', ?_⟩
           simp only [Value.toBC, List.map_set, hmap, heq']
-  | var hv hp hout hw ih | deadMutBorrow hv hp hout hw ih | deadShrBorrow hv hp hout hw ih
+  | var hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih | bot hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs

@@ -46,7 +46,7 @@ noncomputable def Value.strictView : Value → Value
   | .box v => .box v.strictView
   | .adt T n cons αs ts vs => .adt T n cons αs ts (Values.strictView vs)
   | .bot (some v) τ => .bot (some v.strictView) τ
-  | .ifThenElse s b v τ => .ifThenElse s b v.strictView τ
+  | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.strictView τ_i_0 τ
   | v => v
 
 noncomputable def Values.strictView : List Value → List Value
@@ -62,7 +62,7 @@ end
 
 @[simp] theorem Value.strictView_toBC (v : Value) : v.strictView.toBC = v.toBC := by
   cases v with
-  | ifThenElse s b v τ =>
+  | ifThenElse s b v τ_i_0 τ =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow =>
@@ -124,7 +124,7 @@ private theorem Values.allLive_map {Γ : BC.LftCtx} {vs : List Value}
 theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.strictView.AllValidLifetimes Γ := by
   cases v with
-  | ifThenElse s b v τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
+  | ifThenElse s b v τ_i_0 τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
   | mutBorrow =>
@@ -199,10 +199,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
       cases v with
-      | ifThenElse s b v τ =>
+      | ifThenElse s b v τ_i_0 τ =>
           obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
-          refine ⟨⟨hw', hw.2.1, ?_⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
-          simpa only [CompatType, Value.strictView_toBC] using hw.2.2
+          refine ⟨⟨hw', hw.2.1, ?_, hw.2.2.2⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
+          simpa only [CompatType, Value.strictView_toBC] using hw.2.2.1
       | lit | var | mutLoan | cyclicMutBorrow
       | shrBorrow | resBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
@@ -210,10 +210,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | cyclicResBorrow =>
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
-      | deadMutBorrow α p c ov | deadShrBorrow α p ov =>
-          cases ov with
-          | none => exact ⟨hw, fun Λ => .refl rfl⟩
-          | some inner => exact ⟨hw, fun Λ => .refl rfl⟩
+      | deadMutBorrow | deadShrBorrow =>
+          exact ⟨hw, fun Λ => .refl rfl⟩
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>

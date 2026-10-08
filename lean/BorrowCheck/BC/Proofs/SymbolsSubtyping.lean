@@ -477,7 +477,7 @@ theorem SharedSubtype.substSymbols_of_compat
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h hw hw'
@@ -589,18 +589,6 @@ theorem SharedSubtype.substSymbols_of_compat
     subst he₀; subst he₁
     simp only [Value.substSymbols]
     exact .bot rfl rfl ((hρ hw).symm.trans hc)
-  case mutBorrowDeadRight =>
-    intro Γ v w α p c he hd hc hw hw'
-    subst he
-    have hc' := namespace_compat hρ hw hw' hc
-    simp only [Value.substSymbols] at hc' ⊢
-    exact .mutBorrowDeadRight rfl hd hc'
-  case shrBorrowDeadRight =>
-    intro Γ v w α τ he hd hc hw hw'
-    subst he
-    have hc' := namespace_compat hρ hw hw' hc
-    simp only [Value.substSymbols] at hc' ⊢
-    exact .shrBorrowDeadRight rfl hd hc'
   case mutLoanDeadLeft =>
     intro Γ v w α τ τ' he₀ he₁ hd ht ih hw hw'
     subst he₀; subst he₁
@@ -733,7 +721,7 @@ theorem Subtype.substSymbols_of_compat
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
-    ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
+    ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
     ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype
     ?ifThenElse ?covariant ?contravariant ?invariant
@@ -856,20 +844,6 @@ theorem Subtype.substSymbols_of_compat
     subst he₀; subst he₁
     simp only [Value.substSymbols]
     exact .bot rfl rfl (ih hw) (hc.trans (hρ hw))
-  case mutBorrowDeadRight =>
-    intro Γ Α v w α p c he hd hf hpc hc ih hw hw'
-    subst he
-    have hc' := namespace_compat hρ hw hw' hc
-    have hwbc := Value.WellFormed.mutBorrow_iff.mp hw'
-    simp only [Value.substSymbols] at hc' ⊢
-    exact .mutBorrowDeadRight rfl hd (ih hw)
-      (namespace_compat hρ hwbc.2.1 hwbc.2.2 hpc) hc'
-  case shrBorrowDeadRight =>
-    intro Γ Α v w α τ he hd hf hc ih hw hw'
-    subst he
-    have hc' := namespace_compat hρ hw hw' hc
-    simp only [Value.substSymbols] at hc' ⊢
-    exact .shrBorrowDeadRight rfl hd (ih hw) hc'
   case mutLoanDeadLeft =>
     intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw'
     subst he₀; subst he₁

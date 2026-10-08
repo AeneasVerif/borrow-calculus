@@ -134,7 +134,7 @@ theorem CyclicRepr.currentViewSpine
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
-      | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p τ_c v
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ =>
           cases e with
@@ -162,10 +162,10 @@ theorem CyclicRepr.spine_image
   | base hP hv =>
       subst_vars
       exact heq
-  | var hv hP hr ih | deadMutBorrow hv hP hr ih
+  | var hv hP hr ih
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
-  | deadShrBorrow hv hP hr ih | cyclicMutBorrow hv hP hr ih
+  | cyclicMutBorrow hv hP hr ih
   | virtualMutLoan hv hP hr ih | bot hv hP hr ih =>
       subst_vars
       cases hs
@@ -257,8 +257,6 @@ theorem CyclicRepr.write_current_image
   | cyclicResLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
-  | deadMutBorrow hv hP hout hinner ih
-  | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih =>

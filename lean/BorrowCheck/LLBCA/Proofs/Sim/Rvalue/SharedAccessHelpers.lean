@@ -70,14 +70,6 @@ theorem PlaceEval.envRead_output {Ω : Env}
   | derefShrBorrow hv hloan hallow _ ih =>
       exact ih (hloan.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl)))
-  | enterDeadMutBorrow hv hallow _ ih =>
-      subst hv
-      exact ih (hread.append
-        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
-  | enterDeadShrBorrow hv hallow _ ih =>
-      subst hv
-      exact ih (hread.append
-        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
   | enterSharedLoan hv _ _ ih =>
       subst hv
       exact ih (hread.append
@@ -187,12 +179,6 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
   | bot hv hw hc =>
       subst hw
       exact fun _ => trivial
-  | mutBorrowDeadRight hw hd hc =>
-      subst hw
-      exact fun _ => hd
-  | shrBorrowDeadRight hw hd hc =>
-      subst hw
-      exact fun _ => hd
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
   | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv =>
       subst hv

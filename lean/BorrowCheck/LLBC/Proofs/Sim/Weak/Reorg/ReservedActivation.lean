@@ -175,16 +175,16 @@ theorem Env.activateReserved_identity_weak
       · subst v
         exact (hforeignB rfl).elim
       · exact ⟨π_l ++ (.loan :: S), v, hloan.append (.resLoan rfl rfl hv), rfl, rfl⟩
-  have htargetCmb : ∀ {π k b p c body Α_c}, EnvRead Ω π (.cyclicMutBorrow k Α_c b p c body) →
-      ∃ ρ b' p' c' body', EnvRead Ω₂ ρ (.cyclicMutBorrow k Α_c b' p' c' body') ∧
+  have htargetCmb : ∀ {π k b p₀ p c₀ c body Α_c}, EnvRead Ω π (.cyclicMutBorrow k Α_c b p₀ p c₀ c body) →
+      ∃ ρ b' p'₀ p' c'₀ c' body', EnvRead Ω₂ ρ (.cyclicMutBorrow k Α_c b' p'₀ p' c'₀ c' body') ∧
         BC.Compat D body'.toBC body.toBC := by
-    intro π k b p c body Α_c hr
+    intro π k b p₀ p c₀ c body Α_c hr
     by_cases hp : Path.IsPrefix π_l π
     · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
         hloan hr hp
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         (by intro he; cases he)
-      exact ⟨_, b, p, c, body, Env.activateReserved_returned_read hwBorrow hi, .refl rfl⟩
+      exact ⟨_, b, p₀, p, c₀, c, body, Env.activateReserved_returned_read hwBorrow hi, .refl rfl⟩
     · obtain ⟨middle, hm, hlm, hbm⟩ := hwLoan.weak_heads_outside
         hs.declsWf hs.tyVarsWf hb₁ hloan hrootCompat hr hp
       have hn : ¬ π_b.IsPrefix π := by
@@ -195,8 +195,9 @@ theorem Env.activateReserved_identity_weak
         cases hbm
       obtain ⟨last, ht, hlt, hbt⟩ := hwBorrow.weak_heads_outside
         hs.declsWf hs.tyVarsWf hb₂ hborrow₁ hborrowCompat hm hn
-      obtain ⟨b', p', c', body', rfl, hshape⟩ := WeakHeads.cyclicBorrow (hbm.trans hbt).symm
-      exact ⟨π, b', p', c', body', ht,
+      obtain ⟨b', p'₀, p', c'₀, c', body', rfl, hshape⟩ :=
+        WeakHeads.cyclicBorrow (hbm.trans hbt).symm
+      exact ⟨π, b', p'₀, p', c'₀, c', body', ht,
         BC.Compat.ofShape (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC hshape⟩
   refine ⟨hs.declsWf, hs.tyVarsWf, hb₂,
     Env.activateReserved_loanUnique_of_unique hloan hdisj hlinks hwLoan hwBorrow hs.loanUnique hshared,
@@ -227,13 +228,13 @@ theorem Env.activateReserved_identity_weak
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
-    obtain ⟨ρ, b, p, c, body, hb, hc⟩ := hs.cmlToCmb ho
-    obtain ⟨ρ', b', p', c', body', hb', ht⟩ := htargetCmb hb
-    exact ⟨ρ', b', p', c', body', hb', ht.trans hc⟩
-  · intro π k A b p c body hr
+    obtain ⟨ρ, b, p₀, p, c₀, c, body, hb, hc⟩ := hs.cmlToCmb ho
+    obtain ⟨ρ', b', p'₀, p', c'₀, c', body', hb', ht⟩ := htargetCmb hb
+    exact ⟨ρ', b', p'₀, p', c'₀, c', body', hb', ht.trans hc⟩
+  · intro π k A b p₀ p c₀ c body hr
     obtain ⟨π₀, before, ho, hlo, hbo⟩ := hback hr
       (by simp [WeakHeads.borrow]) (by simp [WeakHeads.loan]) (by simp [WeakHeads.borrow])
-    obtain ⟨b₀, p₀, c₀, body₀, rfl, hshape⟩ := WeakHeads.cyclicBorrow hbo
+    obtain ⟨b₀, sp₀, sp, sc₀, sc, body₀, rfl, hshape⟩ := WeakHeads.cyclicBorrow hbo
     obtain ⟨ρ, visible, a, future, suffix, hl, hc⟩ := hs.cmbToCml ho
     obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
       Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl

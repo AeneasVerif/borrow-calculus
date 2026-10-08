@@ -81,10 +81,8 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
     header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
     (`AdtLftForgettable.of_direct`).
 
-    Regular endability uses this witness-based condition through whole-ADT
-    forgettability. Strong endability instead retains `AdtLftOk`
-    (`BC/Reorganization.lean`), which states constraint entailment directly at
-    the supplied arguments. -/
+    Regular and strong endability use this witness-based condition through
+    whole-ADT forgettability. -/
 @[typst "padtlftforgettable" [true, true, true, true] false]
 def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
@@ -223,20 +221,6 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₀ = τ →
       v₁ = .bot τ_p →
       Compat D τ τ_p →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ_p τ_c : Value},
-      v₁ = .mutBorrow α τ_p τ_c →
-      LftDead Γ α →
-      Compat D v₀ (.mutBorrow α τ_p τ_c) →
-      SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ : Value},
-      v₁ = .shrBorrow α τ →
-      LftDead Γ α →
-      Compat D v₀ (.shrBorrow α τ) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -500,23 +484,6 @@ inductive Subtype :
       v₁ = .bot τ_b →
       Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
-      Subtype D Δ Γ Α v₀ v₁
-  /-- Subtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ_p τ_c : Value},
-      v₁ = .mutBorrow α τ_p τ_c →
-      LftDead Γ α →
-      Forgettable D Δ Γ Α false v₀ →
-      Compat D τ_p τ_c →
-      Compat D v₀ (.mutBorrow α τ_p τ_c) →
-      Subtype D Δ Γ Α v₀ v₁
-  /-- Subtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ : Value},
-      v₁ = .shrBorrow α τ →
-      LftDead Γ α →
-      Forgettable D Δ Γ Α false v₀ →
-      Compat D v₀ (.shrBorrow α τ) →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -851,8 +818,6 @@ attribute [docRule "ReservedLoan-Dead-Right"] SharedSubtype.resLoanDeadRight
 attribute [docRule "Box"] SharedSubtype.box
 attribute [docRule "Tuple"] SharedSubtype.tuple
 attribute [docRule "Bot"] SharedSubtype.bot
-attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtype.mutBorrowDeadRight
-attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"] SharedSubtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"] SharedSubtype.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtype.mutLoanRight
@@ -884,8 +849,6 @@ attribute [docRule "SharedLoan-Subsumed"] Subtype.shrLoanSubsumed
 attribute [docRule "Box"] Subtype.box
 attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Bot"] Subtype.bot
-attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
-attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"] Subtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
 attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight

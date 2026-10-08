@@ -26,7 +26,7 @@ private theorem pointer_loans_nonempty {v : Value}
     | none => exact (h hi).elim
     | some ℓ =>
         rcases Value.mutBorrowId_eq_some_iff.mp hi with
-          ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩
+          ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, _, tp, _, tc, u, rfl⟩
           | ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
         · simp [Value.loans]
         · simp [Value.loans]

@@ -49,7 +49,7 @@ theorem Write.reservedShell_ancestor {s : ReservedShell} {source current new : V
       | activatedBorrow => cases ht; exact ⟨_, hs⟩
       | loan | cyclicLoan | activatedLoan => cases ht
   | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
-  | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht
+  | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | shrLoan hs hp ht | bot hs hp ht
   | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
       cases s with
@@ -76,7 +76,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
       cases s with
       | activatedBorrow => cases hs; exact ⟨_, _, hp, ht, hi⟩
       | loan | cyclicLoan | activatedLoan => cases hs
-  | var hs | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
+  | var hs | derefBox hs | derefMutBorrow hs
   | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs | bot hs
   | fieldTuple hs | fieldAdt hs | ifThenElse hs =>
       cases s with
@@ -149,8 +149,6 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
           exact .activatedResBorrowSkip rfl (h.sharedView hΓ hi)
       | loan | cyclicLoan | activatedLoan => cases he
   | bot hτ hcomp => exact .bot hτ (hc hcomp)
-  | mutBorrowDeadRight hτ hd hcomp => exact .mutBorrowDeadRight hτ hd (hc hcomp)
-  | shrBorrowDeadRight hτ hd hcomp => exact .shrBorrowDeadRight hτ hd (hc hcomp)
   | mutLoanRight hτ hi =>
       exact .mutLoanRight hτ (s.sharedView hD h hs ht
         (hΓ.trans (BC.Ctx.Le.kill_self Γ' _)) hi)
@@ -167,7 +165,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       subst hτ
       exact .resBorrowDeadRight rfl (s.sharedView hD h hs ht hΓ hi)
   | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he
-  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | shrBorrow he | deadShrBorrow he
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
   | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
   | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
@@ -217,7 +215,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
             exact ⟨out', π', .enterActivatedResBorrow rfl he', hp⟩
         | loan | cyclicLoan | activatedLoan => cases hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
-    | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv
+    | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
         cases s with

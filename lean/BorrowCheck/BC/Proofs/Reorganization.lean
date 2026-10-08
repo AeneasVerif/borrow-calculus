@@ -812,7 +812,7 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
         (hc.trans (.symm (.resLoan rfl
           (hp.symm.trans (hr.1.trans hc))
           (hc.symm.trans ((hr.1.symm.trans hr.2.1).trans hf)) (.refl rfl))))
-  | resBorrowLive he he' _ _ _ ihp ihf =>
+  | resBorrowLive he he' _ _ _ _ ihp ihf =>
       subst he; subst he'
       have hr := Value.WellFormed.resBorrow_iff.mp hw
       exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf hr.2.2) (ihp hr.2.1)).trans
@@ -836,10 +836,16 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
   | box he he' _ ih =>
       subst he; subst he'
       exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw))
-  | @adt _ _ T αs τs τs' he he' hlen _ ih =>
+  | @adt _ _ T αs τs τs' he he' _ hlen _ ih =>
       subst he; subst he'
-      exact .adt rfl rfl (by simp [endLftArgs]) hlen (fun j hj =>
+      exact .adt rfl rfl rfl hlen (fun j hj =>
         ih j hj ((Value.WellFormed.adt_iff.mp hw).2 τs[j] (List.getElem_mem hj)))
+  | adtDead he he' _ hc =>
+      subst he; subst he'
+      exact (Compat.bot rfl hc).symm
+  | resBorrowDead he he' _ _ hc =>
+      subst he; subst he'
+      exact (Compat.bot rfl hc).symm
   | @cons _ _ T n τs τs' υs υs' he he' hlenτ hτ hlenυ _ ihυ =>
       subst he; subst he'
       have hfields := (Value.WellFormed.cons_iff.mp hw).2.2

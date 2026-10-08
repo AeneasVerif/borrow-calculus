@@ -31,16 +31,16 @@ def Value.toBC : Value → BC.Value
   | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p_0 τ_p v_c => .mutBorrow α τ_p v_c.toBC
-  | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p τ_c
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
-  | .cyclicMutBorrow _ _ β τ_p τ_c _ => .mutBorrow β τ_p τ_c
+  | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan true _ α v => .shrLoan α v.toBC
   | .shrLoan false _ _ v => v.toBC
   | .shrBorrow _ _ _ α τ => .shrBorrow α τ
-  | .deadShrBorrow α τ _ => .shrBorrow α τ
+  | .deadShrBorrow α τ₀ τ => .shrBorrow α τ
   | .resBorrow true _ _ α τ_p τs _ β τ_f_0 τ_f =>
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f
   | .resBorrow false _ _ _ τ_p τs _ β τ_f_0 τ_f =>
@@ -62,8 +62,51 @@ def Value.toBC : Value → BC.Value
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
-  | .ifThenElse s b v τ =>
+  | .ifThenElse s b v τ_i_0 τ =>
       if b then .ifThenElse s v.toBC τ else .ifThenElse s τ v.toBC
+
+-- The current views are named, though unused, so the generated table matches the reference.
+set_option linter.unusedVariables false in
+/-- `sharedCore(v)`: the BC type giving the shared view of `v` fixed when its
+    borrows were created. Borrows use their initial lifetime and pinned
+    initial views, loans their initial lifetime and base future type, and
+    wrappers that are invisible to BC are transparent. Literals keep their
+    actual value, and the inactive branch of a conditional value uses its
+    pinned initial view.
+
+    See `doc/Proofs/llbca.typ` (§ Shared core view). -/
+@[equations "Shared core view of LLBCα values",
+  typst "psharedcore" [true] false]
+def Value.sharedCore : Value → BC.Value
+  | .lit none lv => .lit (.val lv.lit)
+  | .lit (some (s, vis)) lv => .symbolic s (.val lv.lit)
+  | .var a v => .var a
+  | .tuple vs => .tuple (vs.map Value.sharedCore)
+  | .box v => .box v.sharedCore
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 v_c.sharedCore
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p_0 τ_c_0
+  | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
+  | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
+  | .deadShrBorrow α τ₀ τ => .shrBorrow α τ₀
+  | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan (some α₀) τ_f
+  | .cyclicMutLoan vis ℓ Α_c α τ_f τs => τ_f
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+      .resBorrow (some α₀) τ_p (some β₀) τ_f_0
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => .mutBorrow (some β₀) τ_f_0 τ_p
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan (some α₀) τ_p v_c.sharedCore (some β₀) τ_f
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c => .mutLoan (some β₀) τ_f
+  | .virtualMutLoan α₀ α v τ_f τs => v.sharedCore
+  | .fakeMutLoan α v => v.sharedCore
+  | .shrLoan vis ℓ α v => v.sharedCore
+  | .activatedResBorrow α τ_p β τ_f v => v.sharedCore
+  | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore
+  | .adt T n cons αs τs υs => .cons T n τs (υs.map Value.sharedCore)
+  | .bot none τ => .bot τ
+  | .bot (some v) τ => v.sharedCore
+  | .ifThenElse s b v τ_i_0 τ =>
+      if b then .ifThenElse s v.sharedCore τ_i_0 else .ifThenElse s τ_i_0 v.sharedCore
+termination_by v => sizeOf v
 
 /-- Convert using the symbolic namespace chosen by the simulation. -/
 @[typst "tobcWithSymbols" [true, false] false]

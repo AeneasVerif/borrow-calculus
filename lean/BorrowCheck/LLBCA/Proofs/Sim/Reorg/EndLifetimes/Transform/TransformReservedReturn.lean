@@ -64,9 +64,9 @@ private theorem Read.leaf_not_prefix {source leaf out : Value} {P Q : PathElems}
   subst v
   exact hne (hi.leaf_exact hleaf).2
 
-private theorem Write.clear_mutLoan_origin {source cut : Value} {P Q : PathElems} {p c : BC.Value}
+private theorem Write.clear_mutLoan_origin {source cut : Value} {P Q : PathElems} {p₀ p c₀ c : BC.Value}
     {vis : Bool} {k : LoanId} {a₀ a : Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (hw : Write source P (.deadMutBorrow none p c none) cut)
+    (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
     (hr : Read cut Q (.mutLoan vis k a₀ a f ts)) : Read source Q (.mutLoan vis k a₀ a f ts) := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
   · exact hs
@@ -76,9 +76,9 @@ private theorem Write.clear_mutLoan_origin {source cut : Value} {P Q : PathElems
     cases he
   · exact (hw.mutLoan_not_ancestor hn).elim
 
-private theorem Write.clear_mutBorrow_origin {source cut : Value} {P Q : PathElems} {p c : BC.Value}
+private theorem Write.clear_mutBorrow_origin {source cut : Value} {P Q : PathElems} {p₀ p c₀ c : BC.Value}
     {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise₀ promise : BC.Value} {current : Value}
-    (hw : Write source P (.deadMutBorrow none p c none) cut)
+    (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
     (hr : Read cut Q (.mutBorrow k a₀ a promise₀ promise current)) :
     ∃ old, Read source Q (.mutBorrow k a₀ a promise₀ promise old) := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
@@ -116,7 +116,7 @@ private theorem Write.clear_mutBorrow_target {source cut : Value} {P Q : PathEle
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     {k : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {promise₀ promise : BC.Value} {current : Value}
     (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
-    (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
+    (hw : Write source P (.deadMutBorrow none f₀ f p (latestFuture p ts)) cut)
     (hr : Read source Q (.mutBorrow k a₀ a promise₀ promise current)) :
     ∃ next, Read cut Q (.mutBorrow k a₀ a promise₀ promise next) := by
   apply hw.mutBorrow_target_outside hr
@@ -128,7 +128,7 @@ private theorem Write.clear_mutLoan_target {source cut : Value} {P Q : PathElems
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     {vis : Bool} {k : LoanId} {a₀ a : Lifetime} {future : BC.Value} {suffix : List BC.Value}
     (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
-    (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
+    (hw : Write source P (.deadMutBorrow none f₀ f p (latestFuture p ts)) cut)
     (hr : Read source Q (.mutLoan vis k a₀ a future suffix)) :
     Read cut Q (.mutLoan vis k a₀ a future suffix) := by
   have hnp := hb.leaf_not_prefix (by
@@ -168,9 +168,9 @@ private theorem EnvRead.below_cyclicResLoan {Ω : Env} {π_l π : Path}
           exact ⟨Q, rfl, hr⟩
       | var | deref | cycle | bot | field | ifThenElse => cases hc
 
-private theorem Write.clear_cml_origin {source cut : Value} {P Q : PathElems} {p c : BC.Value}
+private theorem Write.clear_cml_origin {source cut : Value} {P Q : PathElems} {p₀ p c₀ c : BC.Value}
     {vis : Bool} {k : LoanId} {a : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
-    (hw : Write source P (.deadMutBorrow none p c none) cut)
+    (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
     (hr : Read cut Q (.cyclicMutLoan vis k Α_m a f ts)) : Read source Q (.cyclicMutLoan vis k Α_m a f ts) := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, old, hs, hw⟩
   · exact hs
@@ -184,7 +184,7 @@ private theorem Write.clear_cml_target {source cut : Value} {P Q : PathElems}
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     {vis : Bool} {k : LoanId} {a : Option Lifetime} {future : BC.Value} {suffix : List BC.Value}
     (hb : Read source P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
-    (hw : Write source P (.deadMutBorrow none f (latestFuture p ts) none) cut)
+    (hw : Write source P (.deadMutBorrow none f₀ f p (latestFuture p ts)) cut)
     (hr : Read source Q (.cyclicMutLoan vis k Α_m a future suffix)) :
     Read cut Q (.cyclicMutLoan vis k Α_m a future suffix) := by
   have hnp := hb.leaf_not_prefix (by
@@ -196,12 +196,12 @@ private theorem Write.clear_cml_target {source cut : Value} {P Q : PathElems}
   exact (hw.read_disjoint_value ⟨hnp, hnq⟩).mpr hr
 
 private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {source cut old : Value} {P Q : PathElems} {p c : BC.Value}
-    {k : LoanId} {a : Option Lifetime} {promise currentType : BC.Value} {current : Value}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p c none : Value).toBC old.toBC)
-    (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p c none) cut)
-    (hr : Read cut Q (.cyclicMutBorrow k Α_m a promise currentType current)) :
-    ∃ before, Read source Q (.cyclicMutBorrow k Α_m a promise currentType before) ∧
+    {source cut old : Value} {P Q : PathElems} {p₀ p c₀ c : BC.Value}
+    {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
+    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
+    (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
+    (hr : Read cut Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current)) :
+    ∃ before, Read source Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType before) ∧
       Value.HasTypeTransport D Δ Γ before current := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
   · exact ⟨current, hs, fun ht => ht⟩
@@ -221,11 +221,11 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 
 private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target old new : Value} {P Q : PathElems}
-    {k : LoanId} {a : Option Lifetime} {promise currentType : BC.Value} {current : Value}
+    {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : Read source P old) (hw : Write source P new target)
-    (hr : Read source Q (.cyclicMutBorrow k Α_m a promise currentType current)) (hn : ¬ P <+: Q) :
-    ∃ next, Read target Q (.cyclicMutBorrow k Α_m a promise currentType next) ∧
+    (hr : Read source Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current)) (hn : ¬ P <+: Q) :
+    ∃ next, Read target Q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType next) ∧
       Value.HasTypeTransport D Δ Γ current next := by
   by_cases hpre : Q <+: P
   · obtain ⟨S, hS⟩ := hpre
@@ -250,11 +250,12 @@ private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 
 private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p q : Path} {old new : Value}
-    {k : LoanId} {a : Option Lifetime} {promise currentType : BC.Value} {current : Value}
+    {k : LoanId} {a : Option Lifetime} {promise₀ promise currentType₀ currentType : BC.Value} {current : Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
     (hold : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
-    (hr : EnvRead Ω q (.cyclicMutBorrow k Α_m a promise currentType current)) (hn : ¬ Path.IsPrefix p q) :
-    ∃ next, EnvRead Ω' q (.cyclicMutBorrow k Α_m a promise currentType next) ∧
+    (hr : EnvRead Ω q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType current))
+    (hn : ¬ Path.IsPrefix p q) :
+    ∃ next, EnvRead Ω' q (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType next) ∧
       Value.HasTypeTransport D Δ Γ current next := by
   by_cases hpre : Path.IsPrefix q p
   · obtain ⟨S, hS⟩ := hpre.2
@@ -311,8 +312,8 @@ private theorem return_types_target {D Δ Γ} {a : ReservedDescriptor} {b : Opti
 
 private theorem Write.clear_reserved_origin {D Δ Γ source cut old P Q p c v}
     {d : ReservedDescriptor}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p c none : Value).toBC old.toBC)
-    (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p c none) cut)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
+    (hold : Read source P old) (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut)
     (hr : Read cut Q v) (hv : v.reservedDescriptor = some d) :
     ∃ v₀ d₀, Read source Q v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
@@ -364,8 +365,8 @@ private theorem Write.reserved_target_outside {D Δ Γ source target old new P Q
   · exact ⟨v, d, (hw.read_disjoint_value ⟨hn, hpre⟩).mpr hr, hv, return_descriptor_refl d⟩
 
 private theorem Write.clear_ownedBorrow_origin {source cut : Value} {P Q : PathElems}
-    {p c : BC.Value} {v : Value} {k : LoanId}
-    (hw : Write source P (.deadMutBorrow none p c none) cut) (hr : Read cut Q v)
+    {p₀ p c₀ c : BC.Value} {v : Value} {k : LoanId}
+    (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut) (hr : Read cut Q v)
     (hid : v.mutBorrowId = some k) :
     ∃ w, Read source Q w ∧ w.mutBorrowId = some k := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
@@ -378,8 +379,8 @@ private theorem Write.clear_ownedBorrow_origin {source cut : Value} {P Q : PathE
   · exact ⟨root, hs, (hw.ownedBorrowId_eq_of_nonempty hn).trans hid⟩
 
 private theorem Write.clear_ownedLoan_origin {source cut : Value} {P Q : PathElems}
-    {p c : BC.Value} {v : Value} {k : LoanId}
-    (hw : Write source P (.deadMutBorrow none p c none) cut) (hr : Read cut Q v)
+    {p₀ p c₀ c : BC.Value} {v : Value} {k : LoanId}
+    (hw : Write source P (.deadMutBorrow none p₀ p c₀ c) cut) (hr : Read cut Q v)
     (hid : v.loanId = some k) :
     ∃ w, Read source Q w ∧ w.loanId = some k := by
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, hQ, hs⟩ | ⟨S, hP, hn, root, hs, hw⟩
@@ -399,7 +400,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   {current cut returned : Value} {P : PathElems}
   (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
   (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-  (hcut : Write current P (.deadMutBorrow none f_b (latestFuture p ts_b) none) cut)
+  (hcut : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut)
   (hlinks : SequenceLinks D Δ Γ Ω.loanSet cut returned)
   (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l returned else returned) Ω')
 
@@ -570,7 +571,7 @@ theorem Env.returnReserved_cml_target
 
 variable
   (hbackCut : BC.Subtype D Δ.toBC Γ ∅
-    (Value.deadMutBorrow none f_b (latestFuture p ts_b) none).toBC
+    (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)).toBC
     (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC)
   (hbackRoot : BC.Subtype D Δ.toBC Γ ∅
     (if vis then Value.fakeMutLoan β'_l returned else returned).toBC
@@ -578,18 +579,20 @@ variable
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmb_origin
-    {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime} {promise currentType : BC.Value} {value : Value}
-    (hr : EnvRead Ω' π (.cyclicMutBorrow k Α_m a promise currentType value)) :
-    ∃ π₀ b promise₀ currentType₀ value₀,
-      EnvRead Ω π₀ (.cyclicMutBorrow k Α_m b promise₀ currentType₀ value₀) ∧
+    {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
+    {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
+    (hr : EnvRead Ω' π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value)) :
+    ∃ π₀ b promise'₀ promise' currentType'₀ currentType' value₀,
+      EnvRead Ω π₀ (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value₀) ∧
       π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace ∧
       Value.HasTypeTransport D Δ Γ value₀ value := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ | ⟨Q, hπ, hn, old, hs, hw⟩
-  · exact ⟨π, a, promise, currentType, value, hs, rfl, rfl, fun ht => ht⟩
+  · exact ⟨π, a, promise₀, promise, currentType₀, currentType, value, hs, rfl, rfl, fun ht => ht⟩
   · obtain ⟨R, hr, htrace⟩ := hs.returnPayload (by intro α w he; cases he)
-    obtain ⟨Q₀, b, promise₀, currentType₀, hroot, htrace₀⟩ := hlinks.cyclicLinks.borrowOrigin hr
+    obtain ⟨Q₀, b, promise'₀, promise', currentType'₀, currentType', hroot, htrace₀⟩ :=
+      hlinks.cyclicLinks.borrowOrigin hr
     obtain ⟨before, hs, htypes⟩ := hcut.clear_cmb_origin hbackCut hborrow hroot
-    refine ⟨π_l ++ (.loan :: Q₀), b, promise₀, currentType₀, before,
+    refine ⟨π_l ++ (.loan :: Q₀), b, promise'₀, promise', currentType'₀, currentType', before,
       hloan.append (.cyclicResLoan rfl rfl hs), ?_, ?_, htypes⟩
     · rw [hπ]
       rfl
@@ -605,14 +608,16 @@ theorem Env.returnReserved_cmb_origin
       subst mid
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hbackRoot
-    exact ⟨π, a, promise, currentType, before, hs, rfl, rfl, fun ht => .transRule hsub ht⟩
+    exact ⟨π, a, promise₀, promise, currentType₀, currentType, before, hs, rfl, rfl,
+      fun ht => .transRule hsub ht⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmb_target
-    {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime} {promise currentType : BC.Value} {value : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_m a promise currentType value)) :
-    ∃ π' b promise' currentType' value',
-      EnvRead Ω' π' (.cyclicMutBorrow k Α_m b promise' currentType' value') ∧
+    {π : Path} {Α_m : BC.LftSet} {k : LoanId} {a : Option Lifetime}
+    {promise₀ promise currentType₀ currentType : BC.Value} {value : Value}
+    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_m a promise₀ promise currentType₀ currentType value)) :
+    ∃ π' b promise'₀ promise' currentType'₀ currentType' value',
+      EnvRead Ω' π' (.cyclicMutBorrow k Α_m b promise'₀ promise' currentType'₀ currentType' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
       Value.HasTypeTransport D Δ Γ value value' := by
   by_cases hp : Path.IsPrefix π_l π
@@ -621,8 +626,9 @@ theorem Env.returnReserved_cmb_target
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       hi (by intro he; cases he)
     obtain ⟨cutCurrent, hcutRead, htypes⟩ := hcut.cmb_target_outside hbackCut hborrow hi hn
-    obtain ⟨R, b, promise', currentType', htarget, htrace⟩ := hlinks.cyclicLinks.borrowTarget hcutRead
-    refine ⟨π_l ++ returnPath vis R, b, promise', currentType', cutCurrent,
+    obtain ⟨R, b, promise'₀, promise', currentType'₀, currentType', htarget, htrace⟩ :=
+      hlinks.cyclicLinks.borrowTarget hcutRead
+    refine ⟨π_l ++ returnPath vis R, b, promise'₀, promise', currentType'₀, currentType', cutCurrent,
       hwrite.read_written.append htarget.returnWrap, ?_, ?_, htypes⟩
     · rw [hπ]
       rfl
@@ -631,32 +637,33 @@ theorem Env.returnReserved_cmb_target
       rw [PathElems.borrowTrace_append, PathElems.borrowTrace_append, returnPath_trace,
         PathElems.borrowTrace_loan, htrace]
   · obtain ⟨next, ht, htypes⟩ := hwrite.cmb_target_typed_outside hbackRoot hloan hr hp
-    exact ⟨π, a, promise, currentType, next, ht, rfl, rfl, htypes⟩
+    exact ⟨π, a, promise₀, promise, currentType₀, currentType, next, ht, rfl, rfl, htypes⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π : Path} {Α_c : BC.LftSet} {visible : Bool} {k : LoanId} {a : Option Lifetime}
       {future : BC.Value} {suffix : List BC.Value},
       EnvRead Ω' π (.cyclicMutLoan visible k Α_c a future suffix) →
-      ∃ π_b b promise currentType value,
-        EnvRead Ω' π_b (.cyclicMutBorrow k Α_c b promise currentType value) ∧ HasType D Δ Γ ∅ value future := by
+      ∃ π_b b promise₀ promise currentType₀ currentType value,
+        EnvRead Ω' π_b (.cyclicMutBorrow k Α_c b promise₀ promise currentType₀ currentType value) ∧
+          HasType D Δ Γ ∅ value future := by
   intro π A visible k a future suffix hr
-  obtain ⟨π₀, visible₀, a₁, suffix₀, hs, hpos, hbranch⟩ :=
+  obtain ⟨π₀, visible₀, a₁, suffix₀, hs, -, -⟩ :=
     Env.returnReserved_cml_origin hloan hcut hlinks hwrite hr
-  obtain ⟨π_b, b, promise, currentType, value, hb, htype⟩ := hwf.cmlToCmb hs
-  obtain ⟨π_b', b', promise', currentType', value', hb', hpos', htrace, htypes⟩ :=
+  obtain ⟨π_b, b, promise₀, promise, currentType₀, currentType, value, hb, htype⟩ := hwf.cmlToCmb hs
+  obtain ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', -, -, htypes⟩ :=
     Env.returnReserved_cmb_target hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hb
-  exact ⟨π_b', b', promise', currentType', value', hb', htypes htype⟩
+  exact ⟨π_b', b', promise'₀, promise', currentType'₀, currentType', value', hb', htypes htype⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π : Path} {Α_c : BC.LftSet} {k : LoanId} {a : Option Lifetime}
-      {promise currentType : BC.Value} {value : Value},
-      EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise currentType value) →
+      {promise₀ promise currentType₀ currentType : BC.Value} {value : Value},
+      EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType value) →
       ∃ π_l visible b future suffix,
         EnvRead Ω' π_l (.cyclicMutLoan visible k Α_c b future suffix) ∧ HasType D Δ Γ ∅ value future := by
-  intro π A k a promise currentType value hr
-  obtain ⟨π₀, b, promise₀, currentType₀, value₀, hs, hpos, htrace, htypes⟩ :=
+  intro π A k a promise₀ promise currentType₀ currentType value hr
+  obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr
   obtain ⟨π_l₀, visible, b_l, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π_l₁, visible₁, b_l₁, suffix₁, hl₁⟩ :=

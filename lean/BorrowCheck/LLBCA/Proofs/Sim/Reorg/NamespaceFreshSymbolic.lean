@@ -21,11 +21,11 @@ private theorem Read.symbols_subset {v w : Value} {P : PathElems}
       subst hv
       simp only [Value.symbols]
       exact ih
-  | derefMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih =>
+  | derefMutBorrow hv hp hi ih =>
       subst hv
       simp only [Value.symbols]
       exact ih.trans Finset.subset_union_right
-  | deadMutBorrow hv hp hi ih | cyclicMutBorrow hv hp hi ih =>
+  | cyclicMutBorrow hv hp hi ih =>
       subst hv
       simp only [Value.symbols]
       exact ih.trans Finset.subset_union_right
@@ -46,7 +46,8 @@ private theorem Read.symbols_subset {v w : Value} {P : PathElems}
   | ifThenElse hv hp hi ih =>
       subst hv
       simp only [Value.symbols]
-      exact ih.trans (Finset.subset_union_right.trans Finset.subset_union_left)
+      exact ih.trans (Finset.subset_union_right.trans
+        (Finset.subset_union_left.trans Finset.subset_union_left))
   | fieldTuple hv hget hp hi ih =>
       subst hv
       simp only [Value.symbols]
@@ -176,9 +177,9 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hwf.mbToMl (back (by simp) hr)
     exact ⟨π', vis, β₀, β, f, fs, forward (by simp) hr', hrel⟩
   · intro π vis ℓ Α_c α f fs hr
-    obtain ⟨π', β, p, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) hr)
-    exact ⟨π', β, p, c, v, forward (by simp) hr', hty⟩
-  · intro π ℓ Α_c β p c v hr
+    obtain ⟨π', β, p₀, p, c₀, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) hr)
+    exact ⟨π', β, p₀, p, c₀, c, v, forward (by simp) hr', hty⟩
+  · intro π ℓ Α_c β p₀ p c₀ c v hr
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hwf.cmbToCml (back (by simp) hr)
     exact ⟨π', vis, α, f, fs, forward (by simp) hr', hty⟩
   · intro π res vis ℓ α₀ β₀ β α p f fs v hr
@@ -217,12 +218,12 @@ private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     · rcases head_symbol_origin hr' with ⟨rfl, rfl⟩ | ho'
       · exact (noSymbol ho).elim
       · exact hwf.symbolicAgreement ho ho'
-  · intro π π' s lit vis b v τ hr hr'
+  · intro π π' s lit vis b v τ_i_0 τ hr hr'
     have ho' := back (by simp) hr'
     rcases head_symbol_origin hr with ⟨rfl, rfl⟩ | ho
     · exact (ht (ho'.symbols_subset (by simp [Value.symbols]))).elim
     · exact hwf.symbolicConditionalAgreement ho ho'
-  · intro π π' s b b' v v' τ τ' hr hr'
+  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
     exact hwf.conditionalAgreement (back (by simp) hr) (back (by simp) hr')
   · intro p hp
     rcases List.mem_cons.mp hp with he | hm
@@ -412,8 +413,8 @@ private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathEle
         subst before
         exact ⟨_, hb⟩
     | base hp ho => exact (hS hp).elim
-    | var hs hp ho | derefBox hs hp ho | deadMutBorrow hs hp ho
-    | deadShrBorrow hs hp ho | cyclicMutBorrow hs hp ho | virtualMutLoan hs hp ho
+    | var hs hp ho | derefBox hs hp ho
+    | cyclicMutBorrow hs hp ho | virtualMutLoan hs hp ho
     | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
     | resLoan hs hp ho | activatedResLoan hs hp ho | activatedResBorrow hs hp ho
     | cyclicResLoan hs hp ho | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho
@@ -439,7 +440,7 @@ private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems
         exact ⟨_, hb⟩
     | base hp ho => exact (hS hp).elim
     | var hs hp ho | derefBox hs hp ho | derefMutBorrow hs hp ho
-    | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho | cyclicMutBorrow hs hp ho
+    | cyclicMutBorrow hs hp ho
     | virtualMutLoan hs hp ho | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho
     | activatedResLoan hs hp ho | activatedResBorrow hs hp ho | cyclicResLoan hs hp ho
     | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | ifThenElse hs hp ho => cases ho
@@ -556,7 +557,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hr : EnvRead (Ω.update i out) π r) (hid : r.mutBorrowId = some ℓ) :
       ∃ r₀, EnvRead Ω π r₀ ∧ r₀.mutBorrowId = some ℓ := by
     rcases Value.mutBorrowId_eq_some_iff.mp hid with ⟨a₀, a, p₀, p, c, rfl⟩ |
-      ⟨A, b, p, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
+      ⟨A, b, p₀, p, c₀, c, v, rfl⟩ | ⟨res, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ |
       ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · obtain ⟨c₀, hr₀⟩ := backMb hr
       exact ⟨_, hr₀, rfl⟩
@@ -613,9 +614,9 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     exact ⟨π', vis, b₀, b, f, fs, forward (by simp) (by simp) hr', hrel⟩
   · intro π vis ℓ Α_c a f fs hr
-    obtain ⟨π', b, p, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) (by simp) hr)
-    exact ⟨π', b, p, c, v, forward (by simp) (by simp) hr', hty⟩
-  · intro π ℓ Α_c b p c v hr
+    obtain ⟨π', b, p₀, p, c₀, c, v, hr', hty⟩ := hwf.cmlToCmb (back (by simp) (by simp) hr)
+    exact ⟨π', b, p₀, p, c₀, c, v, forward (by simp) (by simp) hr', hty⟩
+  · intro π ℓ Α_c b p₀ p c₀ c v hr
     obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCml (back (by simp) (by simp) hr)
     exact ⟨π', vis, a, f, fs, forward (by simp) (by simp) hr', hty⟩
   · intro π res vis ℓ a₀ b₀ b a p f fs c hr
@@ -655,12 +656,12 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     · rcases symbolOrigin hr' with ⟨rfl, rfl⟩ | ho'
       · exact (noSymbol ho).elim
       · exact hwf.symbolicAgreement ho ho'
-  · intro π π' s lit vis b v τ hr hr'
+  · intro π π' s lit vis b v τ_i_0 τ hr hr'
     have ho' := back (by simp) (by simp) hr'
     rcases symbolOrigin hr with ⟨rfl, rfl⟩ | ho
     · exact (ht (ho'.symbols_subset (by simp [Value.symbols]))).elim
     · exact hwf.symbolicConditionalAgreement ho ho'
-  · intro π π' s b b' v v' τ τ' hr hr'
+  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
     exact hwf.conditionalAgreement (back (by simp) (by simp) hr)
       (back (by simp) (by simp) hr')
   · exact update_forall (P := Value.AllValidLifetimes Γ) hq hwf.allLive
@@ -747,7 +748,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
                   | shrLoan hv | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
               | base hp => cases hp
-              | var hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
               | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -773,7 +774,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefBox hv | derefShrBorrow hv | mutLoan hv | shrLoan hv
                   | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
               | base hp => cases hp
-              | var hv | derefBox hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefBox hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
               | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -799,7 +800,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | shrLoan hv
                   | resLoan hv | fieldTuple hv | fieldCons hv => cases hv
               | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefBox hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | shrLoan hv | bot hv | resLoan hv
               | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -826,7 +827,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
                   | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
               | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefBox hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -866,7 +867,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
                   | shrLoan hv | resLoan hv | fieldCons hv => cases hv
               | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefBox hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldAdt hv | ifThenElse hv => cases hv
@@ -904,7 +905,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
                   | shrLoan hv | resLoan hv | fieldTuple hv => cases hv
               | base hp => cases hp
-              | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+              | var hv | derefBox hv | derefMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
               | fieldTuple hv | ifThenElse hv => cases hv
@@ -1167,8 +1168,8 @@ private theorem namespaceRegression_invariant :
     · cases he
     · exact (Value.lit.inj he).2
     · exact (Value.lit.inj he).2
-  have noConditional {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
-      (hr : EnvRead namespaceRegressionEnv π (.ifThenElse s b v τ)) : False := by
+  have noConditional {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+      (hr : EnvRead namespaceRegressionEnv π (.ifThenElse s b v τ_i_0 τ)) : False := by
     rcases namespaceRegression_read hr with he | he | he | he
     · cases he
     · cases he
@@ -1205,7 +1206,7 @@ private theorem namespaceRegression_invariant :
       simpa [Value.loans] using noLoans hr
     · intro π vis ℓ Α_c a f fs hr
       simpa [Value.loans] using noLoans hr
-    · intro π ℓ Α_c b p c v hr
+    · intro π ℓ Α_c b p₀ p c₀ c v hr
       simpa [Value.loans] using noLoans hr
     · intro π res vis ℓ a₀ b₀ b a p f fs c hr
       simpa [Value.loans] using noLoans hr
@@ -1231,9 +1232,9 @@ private theorem namespaceRegression_invariant :
       simpa [Value.loans] using noLoans hr
     · intro π π' s lv lv' vis vis' hr hr'
       rw [noSymbolicConflict hr, noSymbolicConflict hr']
-    · intro π π' s lv vis b v τ hr hr'
+    · intro π π' s lv vis b v τ_i_0 τ hr hr'
       exact (noConditional hr').elim
-    · intro π π' s b b' v v' τ τ' hr hr'
+    · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
       exact (noConditional hr).elim
     · simp [namespaceRegressionEnv, Env.bindings, Env.AllValidLifetimes,
         Value.AllValidLifetimes]

@@ -171,14 +171,9 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadMutableBorrow-None],
+      name: [ToLLBC-DeadMutableBorrow],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
-      $#toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$, $#vbot($tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [ToLLBC-DeadMutableBorrow-Some],
-      $#toLLBC($v$, $w$)$,
-      $#toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$, $w$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$, $#vbot($tau$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-CyclicMutableLoan],
@@ -190,7 +185,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       name: [ToLLBC-CyclicMutableBorrow],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)
         quad #toLLBC($v_c$, $w_c$)$,
-      $#toLLBC($#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+      $#toLLBC($#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
         $#vcmb($ell$, $tau$, $w_c$)$)$,
     ) $,
     $ #nrule(
@@ -215,14 +210,9 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vsb($ell$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadSharedBorrow-None],
+      name: [ToLLBC-DeadSharedBorrow],
       $#jcompat($cal(D)$, $#inst($#tshrb($alpha^?$, $tau$)$)$, $tau'$)$,
-      $#toLLBC($#avdsb($alpha^?$, $tau$, $#pnone$)$, $#vbot($tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [ToLLBC-DeadSharedBorrow-Some],
-      $#toLLBC($v$, $w$)$,
-      $#toLLBC($#avdsb($alpha^?$, $tau$, $#psome($v$)$)$, $w$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$)$, $#vbot($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-ReservedBorrow],
@@ -294,7 +284,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-IfThenElse],
       $#toLLBC($v$, $w$)$,
-      $#toLLBC($#avite($s$, $b$, $v$, $tau$)$, $w$)$,
+      $#toLLBC($#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $w$)$,
     ) $,
   ),
   caption: [Conversion from #llbca values to LLBC],

@@ -76,13 +76,13 @@ private theorem Env.resolveReserved_identity_weak
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
-    obtain ⟨ρ, b, p', c, body, hbr, hc⟩ := hs.cmlToCmb ho
-    obtain ⟨ρ', b', p'', c', body', hbr', ht⟩ :=
+    obtain ⟨ρ, b, p'₀, p', c₀, c, body, hbr, hc⟩ := hs.cmlToCmb ho
+    obtain ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr', ht⟩ :=
       Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hbr
-    exact ⟨ρ', b', p'', c', body', hbr',
+    exact ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr',
       (ht.toCompat hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
-  · intro π k A b p' c body hr
-    obtain ⟨π₀, b₀, p₀, c₀, body₀, ho, ht⟩ :=
+  · intro π k A b p'₀ p' c₀ c body hr
+    obtain ⟨π₀, b₀, q₀, q, d₀, d, body₀, ho, ht⟩ :=
       Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
     obtain ⟨ρ, visible, a, future, suffix, hl', hc⟩ := hs.cmbToCml ho
     obtain ⟨ρ', visible', a', suffix', hl''⟩ :=

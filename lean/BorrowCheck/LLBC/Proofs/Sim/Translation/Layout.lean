@@ -137,10 +137,10 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
-  | ifThenElse s b child other =>
+  | ifThenElse s b child τ_i_0 other =>
       obtain ⟨τ_l, hl, hc⟩ :=
         Value.WellFormed.layout_toLLBC hD hΔ hw.1 (ToLLBC.cases_iff.mp he)
-      have ho := compatType_layout_compat hD hw.1 hw.2.2
+      have ho := compatType_layout_compat hD hw.1 hw.2.2.1
       refine ⟨τ_l, hl, ?_⟩
       cases b with
       | false =>
@@ -209,22 +209,12 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst]
         exact .mutBorrow rfl rfl (hc.trans hp) hc
-  | deadMutBorrow α τ_p τ_c ov =>
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨τ_l, rfl, hAnn⟩ := he
-          refine ⟨τ_l, ?_, ?_⟩
-          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-          · simpa only [Value.toBC] using hAnn.symm
-      | some v =>
-          rw [ToLLBC.cases_iff] at he
-          simp only [Value.WellFormed] at hw
-          obtain ⟨hcpc, hd, ht, hf, hwv, hτp, hτc⟩ := hw
-          obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
-          have hlink := hasType_layout_compat hD hwv ht
-          exact ⟨τ_l, hl,
-            by simpa only [Value.toBC] using hc.trans hlink⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · simpa only [Value.toBC] using hAnn.symm
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
@@ -238,7 +228,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         | true =>
             simp only [Value.toBC, BC.Value.subst]
             exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
-  | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, w_c, rfl, hAnn, he⟩ := he
       refine ⟨τ_l, ?_, ?_⟩
@@ -358,22 +348,12 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst]
         exact .shrBorrow rfl rfl hAnn.symm
-  | deadShrBorrow α τ ov =>
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨τ_l, rfl, hAnn⟩ := he
-          refine ⟨τ_l, ?_, ?_⟩
-          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-          · simpa only [Value.toBC] using hAnn.symm
-      | some v =>
-          rw [ToLLBC.cases_iff] at he
-          simp only [Value.WellFormed] at hw
-          obtain ⟨hd, ht, hf, hwv, hτ⟩ := hw
-          obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
-          have hlink := compatType_layout_compat hD hwv ht
-          exact ⟨τ_l, hl,
-            by simpa only [Value.toBC] using hc.trans hlink⟩
+  | deadShrBorrow α τ₀ τ =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · simpa only [Value.toBC] using hAnn.symm
   | box v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨id_box, w_c, rfl, he⟩ := he
@@ -492,10 +472,10 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
-  | ifThenElse s b child other =>
+  | ifThenElse s b child τ_i_0 other =>
       obtain ⟨τ_l, hl, hc⟩ :=
         Value.WeakWellFormed.layout_toLLBC hD hΔ hw.1 (ToLLBC.cases_iff.mp he)
-      have ho := weak_compat_layout hD hw.1 hw.2.2
+      have ho := weak_compat_layout hD hw.1 hw.2.2.1
       refine ⟨τ_l, hl, ?_⟩
       cases b with
       | false =>
@@ -559,21 +539,13 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst]
         exact .mutBorrow rfl rfl (hc.trans hp) hc
-  | deadMutBorrow α tp tc ov =>
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨τ_l, rfl, hAnn⟩ := he
-          refine ⟨τ_l, ?_, ?_⟩
-          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-          · simpa only [Value.toBC] using hAnn.symm
-      | some v =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨hcpc, ht, hwv, hp, hcur⟩ := hw
-          obtain ⟨τ_l, hl, hc⟩ := Value.WeakWellFormed.layout_toLLBC hD hΔ hwv he
-          exact ⟨τ_l, hl,
-            by simpa only [Value.toBC] using hc.trans (weak_compat_layout hD hwv ht)⟩
-  | cyclicMutBorrow ℓ Α_c α tp tc v =>
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · simpa only [Value.toBC] using hAnn.symm
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, w_c, rfl, hAnn, he⟩ := he
       refine ⟨τ_l, ?_, ?_⟩
@@ -689,20 +661,12 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Value.subst]
         exact .shrBorrow rfl rfl hAnn.symm
-  | deadShrBorrow α τ ov =>
-      cases ov with
-      | none =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨τ_l, rfl, hAnn⟩ := he
-          refine ⟨τ_l, ?_, ?_⟩
-          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
-          · simpa only [Value.toBC] using hAnn.symm
-      | some v =>
-          rw [ToLLBC.cases_iff] at he
-          obtain ⟨ht, hwv, hτ⟩ := hw
-          obtain ⟨τ_l, hl, hc⟩ := Value.WeakWellFormed.layout_toLLBC hD hΔ hwv he
-          exact ⟨τ_l, hl,
-            by simpa only [Value.toBC] using hc.trans (weak_compat_layout hD hwv ht)⟩
+  | deadShrBorrow α τ₀ τ =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · simpa only [Value.toBC] using hAnn.symm
   | box v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨id_box, w_c, rfl, he⟩ := he

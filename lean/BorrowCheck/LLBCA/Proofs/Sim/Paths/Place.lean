@@ -32,14 +32,6 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .derefMutBorrow hv hp rfl hw⟩
-  | deadMutBorrow hv hp _ ih =>
-      intro nv
-      obtain ⟨out', hw⟩ := ih nv
-      exact ⟨_, .deadMutBorrow hv hp rfl hw⟩
-  | deadShrBorrow hv hp _ ih =>
-      intro nv
-      obtain ⟨out', hw⟩ := ih nv
-      exact ⟨_, .deadShrBorrow hv hp rfl hw⟩
   | cyclicMutBorrow hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
@@ -100,8 +92,8 @@ inductive WriteRead : Value → PathElems → Value → Prop where
   | base : ∀ {v out : Value} {Pi : PathElems},
       Pi = [] → out = v → WriteRead v Pi out
   | ifThenElse : ∀ {v child out : Value} {s : SymbolId} {b : Bool}
-      {τ : BC.Value} {Pi Q : PathElems},
-      v = .ifThenElse s b child τ → Pi = .ifThenElse :: Q →
+      {τ_i_0 τ : BC.Value} {Pi Q : PathElems},
+      v = .ifThenElse s b child τ_i_0 τ → Pi = .ifThenElse :: Q →
       WriteRead child Q out → WriteRead v Pi out
   | derefBox : ∀ {v inner out : Value} {Pi Q : PathElems},
       v = .box inner → Pi = .deref :: Q →
@@ -302,16 +294,6 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
-  | enterDeadMutBorrow _ hallow _ _ =>
-      intro hk
-      rcases hk with rfl | rfl
-      · simp at hallow
-      · simp at hallow
-  | enterDeadShrBorrow _ hallow _ _ =>
-      intro hk
-      rcases hk with rfl | rfl
-      · simp at hallow
-      · simp at hallow
   | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hkne _ ih =>
       intro hk
       rcases hk with rfl | rfl
@@ -452,16 +434,6 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
-  | enterDeadMutBorrow _ hallow _ _ =>
-      intro hk
-      rcases hk with rfl | rfl
-      · simp at hallow
-      · simp at hallow
-  | enterDeadShrBorrow _ hallow _ _ =>
-      intro hk
-      rcases hk with rfl | rfl
-      · simp at hallow
-      · simp at hallow
   | enterSharedLoan hv hkne _ ih =>
       intro hk
       rcases hk with rfl | rfl
@@ -476,7 +448,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ Α_c α β τ_p τ_bc τ_f τ_seq P k
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_bc τ_f τ_seq P k
       hv hread _ ih =>
       intro hk
       subst hv
@@ -582,18 +554,6 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro hmut
       subst hmut
       rcases hk with hk | ⟨β, hk, _⟩
-      · cases hk
-      · cases hk
-  | enterDeadMutBorrow _ hk _ _ =>
-      intro hmut
-      subst hmut
-      rcases hk with hk | ⟨β, hk⟩
-      · cases hk
-      · cases hk
-  | enterDeadShrBorrow _ hk _ _ =>
-      intro hmut
-      subst hmut
-      rcases hk with hk | ⟨β, hk⟩
       · cases hk
       · cases hk
   | enterSharedLoan _ hk _ _ =>

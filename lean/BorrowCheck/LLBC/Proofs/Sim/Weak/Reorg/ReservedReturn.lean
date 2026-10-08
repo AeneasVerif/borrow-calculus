@@ -26,14 +26,15 @@ theorem EnvWrite.clear_reservedBorrow_weak
     {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
-    (hw : EnvWrite Ω π (.deadMutBorrow none f (latestFuture p ts) none) Ω') :
+    (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts)) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hwold := hs.read hr
   have hlatest := weak_latestFuture hwold.2.2.2.2.1 hwold.2.2.2.2.2
-  have hwnew : (Value.deadMutBorrow none f (latestFuture p ts) none).WeakWellFormed D Δ :=
-    ⟨hwold.1.trans hlatest.2, hwold.2.1, hlatest.1⟩
+  have hwnew : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WeakWellFormed D Δ :=
+    ⟨hwold.1.trans hlatest.2, hwold.2.1, hlatest.1, hwold.2.2.1, hwold.2.2.2.1, hlatest.2,
+      hwold.2.2.2.2.1⟩
   have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC
-      (Value.deadMutBorrow none f (latestFuture p ts) none).toBC := by
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC := by
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwnew hr hcomp
@@ -41,7 +42,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
       ∃ before, EnvRead Ω ρ before ∧ WeakHeads.loan before = WeakHeads.loan u ∧
         WeakHeads.borrow before = WeakHeads.borrow u := by
     intro ρ u hu hi
-    have hn : u ≠ .deadMutBorrow none f (latestFuture p ts) none := by
+    have hn : u ≠ .deadMutBorrow none f₀ f p (latestFuture p ts) := by
       intro he; subst u; simp [Value.loanId, Value.mutBorrowId] at hi
     obtain ⟨before, hs', he | ⟨Q, hQ, hread, hwrite⟩⟩ :=
       read_avoiding_leaf hr hw hu hn (by intro e; simp [Value.childAt])
@@ -89,14 +90,14 @@ theorem EnvWrite.clear_reservedBorrow_weak
   · intro π vis k A a tf ss hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.cyclicLoan hl
-    obtain ⟨π_b, b, tp, tc, vc, hborrow, hc⟩ := hs.cmlToCmb hs₀
+    obtain ⟨π_b, b, tp₀, tp, tc₀, tc, vc, hborrow, hc⟩ := hs.cmlToCmb hs₀
     obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
-    obtain ⟨d, tp', tc', vc', rfl, htc⟩ := WeakHeads.cyclicBorrow hb'
-    exact ⟨π_b, d, tp', tc', vc', hborrow', BC.Compat.ofShape (hborrow'.weak_value hb).2.2.1.toBC
+    obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, htc⟩ := WeakHeads.cyclicBorrow hb'
+    exact ⟨π_b, d, tp'₀, tp', tc'₀, tc', vc', hborrow', BC.Compat.ofShape (hborrow'.weak_value hb).2.2.1.toBC
       (hv.weak_value hb).1 (htc.trans (hc.toShape.trans htf))⟩
-  · intro π k A b tp tc vc hv
+  · intro π k A b tp₀ tp tc₀ tc vc hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
-    obtain ⟨c, tp₀, tc₀, vc₀, rfl, htc⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨c, sp₀, sp, sc₀, sc, vc₀, rfl, htc⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, a, tf, ss, hloan, hc⟩ := hs.cmbToCml hs₀
     obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
     obtain ⟨vis', d, tf', ss', rfl, htf⟩ := WeakHeads.cyclicLoan hl'
@@ -216,14 +217,14 @@ theorem Env.reservedReturn_weak
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hl : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current))
     (hb : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b b₀ b p ps))
-    (hcut : Write current P (.deadMutBorrow none b (latestFuture p ps) none) cut)
+    (hcut : Write current P (.deadMutBorrow none b₀ b p (latestFuture p ps)) cut)
     (hsp : subtypedValSequence D Δ Γ Α_p Ω.loanSet cut (p :: ps) vp)
     (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet vp (f :: ts) vf)
     (hw : EnvWrite Ω π (if vis then .fakeMutLoan β' vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   obtain ⟨Ωcut, hrootCut⟩ := hl.write_exists (new := .cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut)
   have hwhole : Write (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current) (.loan :: P)
-      (.deadMutBorrow none b (latestFuture p ps) none) (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut) :=
+      (.deadMutBorrow none b₀ b p (latestFuture p ps)) (.cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut) :=
     .cyclicResLoan rfl rfl rfl hcut
   have hcutEnv := EnvWrite.append hl hwhole hrootCut
   have hbEnv := hl.append (.cyclicResLoan rfl rfl hb)

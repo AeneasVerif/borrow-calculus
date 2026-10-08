@@ -183,10 +183,12 @@ theorem runtime_conditional_framed
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hl
   have ht₀ := ht.substSymbols η.symm
   obtain ⟨E', hwrite⟩ :=
-    writeExists_of_place hp (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm))
+    writeExists_of_place hp (.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
+      (τ'.substSymbols η.symm))
   have hi' := conditional_write_preserves hi hp hu hm
     (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hc₀ hl₀ ht₀ hwrite
-  have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)).toBC =
+  have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbols η.symm)
+      (τ'.substSymbols η.symm)).toBC =
       (if b then BC.Value.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbols η.symm := by
     cases b with
     | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols, hto]

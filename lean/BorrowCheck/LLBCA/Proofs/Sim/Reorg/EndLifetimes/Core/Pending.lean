@@ -42,18 +42,15 @@ noncomputable def Value.pendingCount
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
       v.pendingCount Γ
-  | .deadMutBorrow α _ _ none =>
+  | .deadMutBorrow α _ _ _ _ =>
       if (¬ BC.LftLiveOpt Γ α) then 1 else 0
-  | .deadMutBorrow α _ _ (some v) =>
-      (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
-      v.pendingCount Γ
   -- A cyclic mutable loan has no initial lifetime (its borrow has ended) and
   -- stores no value, so only its optional current lifetime can be pending.
   | .cyclicMutLoan _ _ _ α _ _ =>
       if (¬ BC.LftLiveOpt Γ α) then 1 else 0
   -- A cyclic mutable borrow is a dead mutable borrow that still holds its
   -- value, so it is charged exactly like `deadMutBorrow _ _ _ (some v)`.
-  | .cyclicMutBorrow _ _ β _ _ v =>
+  | .cyclicMutBorrow _ _ β _ _ _ _ v =>
       (if (¬ BC.LftLiveOpt Γ β) then 1 else 0) +
       v.pendingCount Γ
   | .virtualMutLoan α₀ α v _ _ =>
@@ -69,18 +66,15 @@ noncomputable def Value.pendingCount
   | .shrBorrow _ α₀ _ α _ =>
       (if (¬ BC.LftLive Γ α₀) then 1 else 0) +
       (if (¬ BC.LftLiveOpt Γ α) then 1 else 0)
-  | .deadShrBorrow α _ none =>
+  | .deadShrBorrow α _ _ =>
       if (¬ BC.LftLiveOpt Γ α) then 1 else 0
-  | .deadShrBorrow α _ (some v) =>
-      (if (¬ BC.LftLiveOpt Γ α) then 1 else 0) +
-      v.pendingCount Γ
   | .box v => v.pendingCount Γ
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
   -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
   | .adt _ _ _ _ _ vs => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
-  | .ifThenElse _ _ v _ => v.pendingCount Γ
+  | .ifThenElse _ _ v _ _ => v.pendingCount Γ
 
 noncomputable def Values.pendingCount
     (Γ : BC.LftCtx) : List Value → Nat
@@ -216,25 +210,15 @@ private theorem Values.noLifetimeFor_noHardPending_of
               hα₀, hα]
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα, hi]
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none =>
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-        | some w =>
-            have hi := ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-            · simp [Value.pendingCount, Value.noLifetimeFor,
-                hα, hi]
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
@@ -277,26 +261,16 @@ private theorem Values.noLifetimeFor_noHardPending_of
               hα₀, hα]
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα]
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none =>
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-        | some w =>
-            have hi := ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · simp [Value.pendingCount, Value.noLifetimeFor, hα]
-            · simp [Value.pendingCount, Value.noLifetimeFor,
-                hα, hi]
+    | deadShrBorrow α τ₀ τ =>
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
     | box w =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
-    | ifThenElse s b w τ =>
+    | ifThenElse s b w τ_i_0 τ =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -401,19 +375,11 @@ private theorem Value.noLifetimeFor_noHardPending
         exact ⟨hnone.1, ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2.2 rfl⟩
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none => trivial
-        | some w =>
-            simp only [Value.noLifetimeFor] at hnone
-            change w.NoHardPendingIn Γ
-            exact ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) hnone.2 rfl
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => trivial
     | cyclicMutLoan =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPendingIn Γ
         exact ih w.depth (by
@@ -439,22 +405,14 @@ private theorem Value.noLifetimeFor_noHardPending
     | shrBorrow =>
         simp only [Value.noLifetimeFor] at hnone
         exact hnone.1
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none => trivial
-        | some w =>
-            simp only [Value.noLifetimeFor] at hnone
-            change w.NoHardPendingIn Γ
-            exact ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) hnone.2 rfl
+    | deadShrBorrow α τ₀ τ => trivial
     | box w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPendingIn Γ
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone rfl
-    | ifThenElse s b w τ =>
+    | ifThenElse s b w τ_i_0 τ =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPendingIn Γ
         exact ih w.depth (by
@@ -507,7 +465,7 @@ inductive Value.PendingHead
       target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadMutBorrow :
-      target = .deadMutBorrow α τ_p τ_c inner →
+      target = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   /-- A cyclic mutable loan has a single, optional lifetime. -/
   | cyclicMutLoan :
@@ -516,7 +474,7 @@ inductive Value.PendingHead
   /-- A cyclic mutable borrow is a dead borrow that still holds its value; its
       own lifetime can be pending, exactly as a dead mutable borrow's. -/
   | cyclicMutBorrow :
-      target = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v →
+      target = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v →
       (¬ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | virtualMutLoanFixed :
       target = .virtualMutLoan α₀ α v τ_f τs →
@@ -537,7 +495,7 @@ inductive Value.PendingHead
       target = .shrBorrow ℓ α₀ τ₀ α τ →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadShrBorrow :
-      target = .deadShrBorrow α τ inner →
+      target = .deadShrBorrow α τ₀ τ →
       (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
 
 def Value.PendingHead.InnerFree
@@ -692,33 +650,17 @@ private theorem Value.pendingCount_pos_ready_read
             · exact ⟨[], _, .base rfl rfl,
                 .mutBorrowCurrent rfl hα, hw0⟩
             · simp [Value.pendingCount, hα₀, hα, hw0] at hpos
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none =>
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · exact ⟨[], _, .base rfl rfl,
-                .deadMutBorrow rfl hα, trivial⟩
-            · simp [Value.pendingCount, hα] at hpos
-        | some w =>
-            by_cases hw : 0 < w.pendingCount Γ
-            · obtain ⟨Q, r, hr, hp, hf⟩ :=
-                ih w.depth (by
-                  simp [Value.depth] at hdepth ⊢
-                  omega) hw rfl
-              exact ⟨.bot :: Q, r,
-                .deadMutBorrow rfl rfl hr, hp, hf⟩
-            · have hw0 : w.pendingCount Γ = 0 :=
-                Nat.eq_zero_of_not_pos hw
-              by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-              · exact ⟨[], _, .base rfl rfl,
-                  .deadMutBorrow rfl hα, trivial⟩
-              · simp [Value.pendingCount, hα, hw0] at hpos
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
+        · exact ⟨[], _, .base rfl rfl,
+            .deadMutBorrow rfl hα, trivial⟩
+        · simp [Value.pendingCount, hα] at hpos
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · exact ⟨[], _, .base rfl rfl,
             .cyclicMutLoan rfl hα, trivial⟩
         · simp [Value.pendingCount, hα] at hpos
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         by_cases hw : 0 < w.pendingCount Γ
         · obtain ⟨Q, r, hr, hp, hf⟩ :=
             ih w.depth (by
@@ -785,27 +727,11 @@ private theorem Value.pendingCount_pos_ready_read
           · exact ⟨[], _, .base rfl rfl,
               .shrBorrowCurrent rfl hα, trivial⟩
           · simp [Value.pendingCount, hα₀, hα] at hpos
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none =>
-            by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-            · exact ⟨[], _, .base rfl rfl,
-                .deadShrBorrow rfl hα, trivial⟩
-            · simp [Value.pendingCount, hα] at hpos
-        | some w =>
-            by_cases hw : 0 < w.pendingCount Γ
-            · obtain ⟨Q, r, hr, hp, hf⟩ :=
-                ih w.depth (by
-                  simp [Value.depth] at hdepth ⊢
-                  omega) hw rfl
-              exact ⟨.bot :: Q, r,
-                .deadShrBorrow rfl rfl hr, hp, hf⟩
-            · have hw0 : w.pendingCount Γ = 0 :=
-                Nat.eq_zero_of_not_pos hw
-              by_cases! hα : (¬ BC.LftLiveOpt Γ α)
-              · exact ⟨[], _, .base rfl rfl,
-                  .deadShrBorrow rfl hα, trivial⟩
-              · simp [Value.pendingCount, hα, hw0] at hpos
+    | deadShrBorrow α τ₀ τ =>
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
+        · exact ⟨[], _, .base rfl rfl,
+            .deadShrBorrow rfl hα, trivial⟩
+        · simp [Value.pendingCount, hα] at hpos
     | box w =>
         simp only [Value.pendingCount] at hpos
         obtain ⟨Q, r, hr, hp, hf⟩ :=
@@ -814,7 +740,7 @@ private theorem Value.pendingCount_pos_ready_read
             omega) hpos rfl
         exact ⟨.deref :: Q, r,
           .derefBox rfl rfl hr, hp, hf⟩
-    | ifThenElse s b w τ =>
+    | ifThenElse s b w τ_i_0 τ =>
         simp only [Value.pendingCount] at hpos
         obtain ⟨Q, r, hr, hp, hf⟩ :=
           ih w.depth (by
@@ -885,11 +811,7 @@ private noncomputable def Value.pendingCountAt
       | .box v, .deref => v.pendingCountAt Γ P
       | .mutBorrow _ _ _ _ _ v, .deref =>
           v.pendingCountAt Γ P
-      | .deadMutBorrow _ _ _ (some v), .bot =>
-          v.pendingCountAt Γ P
-      | .deadShrBorrow _ _ (some v), .bot =>
-          v.pendingCountAt Γ P
-      | .cyclicMutBorrow _ _ _ _ _ v, .cycle =>
+      | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.pendingCountAt Γ P
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.pendingCountAt Γ P
@@ -900,7 +822,7 @@ private noncomputable def Value.pendingCountAt
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
       | .bot (some v) _, .bot => v.pendingCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.pendingCountAt Γ P
-      | .ifThenElse _ _ v _, .ifThenElse => v.pendingCountAt Γ P
+      | .ifThenElse _ _ v _ _, .ifThenElse => v.pendingCountAt Γ P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none
@@ -932,8 +854,6 @@ private theorem Read.pendingCountAt
       exact ih
   | derefBox hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
-  | deadMutBorrow hv hP hinner ih
-  | deadShrBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -1008,8 +928,6 @@ private theorem Write.pendingCount_balance
       omega
   | derefBox hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
-  | deadMutBorrow hv hP hout hinner ih
-  | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
@@ -1159,11 +1077,7 @@ private noncomputable def Value.hardCountAt
       | .box v, .deref => v.hardCountAt Γ P
       | .mutBorrow _ _ _ _ _ v, .deref =>
           v.hardCountAt Γ P
-      | .deadMutBorrow _ _ _ (some v), .bot =>
-          v.hardCountAt Γ P
-      | .deadShrBorrow _ _ (some v), .bot =>
-          v.hardCountAt Γ P
-      | .cyclicMutBorrow _ _ _ _ _ v, .cycle =>
+      | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.hardCountAt Γ P
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.hardCountAt Γ P
@@ -1174,7 +1088,7 @@ private noncomputable def Value.hardCountAt
       | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => v.hardCountAt Γ P
       | .bot (some v) _, .bot => v.hardCountAt Γ P
       | .shrLoan _ _ _ v, .loan => v.hardCountAt Γ P
-      | .ifThenElse _ _ v _, .ifThenElse => v.hardCountAt Γ P
+      | .ifThenElse _ _ v _ _, .ifThenElse => v.hardCountAt Γ P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none
@@ -1206,8 +1120,6 @@ private theorem Read.hardCountAt
       exact ih
   | derefBox hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
-  | deadMutBorrow hv hP hinner ih
-  | deadShrBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -1286,8 +1198,6 @@ private theorem Write.hardCount_balance
       omega
   | derefBox hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
-  | deadMutBorrow hv hP hout hinner ih
-  | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih

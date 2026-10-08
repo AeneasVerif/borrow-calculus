@@ -337,9 +337,9 @@ theorem assign_sim_realization_of_namespace
                         hclosedUpdated hclosedDest
                     constructor
                     · intro π_l vis ℓ Α_c α τ_f τs hreadLoan
-                      obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
+                      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hpre⟩ :=
                         hcons.1 hreadLoan.pushAnon_to_consAnon
-                      exact ⟨π_b, β, τ_p, τ_c, v_c,
+                      exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
                         hborrow.consAnon_to_pushAnon, hpre⟩
                     · intro π_b ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs hreadBorrow
                       obtain ⟨π_l, vis, β_l, f, fs, c, hloan, hpre⟩ :=

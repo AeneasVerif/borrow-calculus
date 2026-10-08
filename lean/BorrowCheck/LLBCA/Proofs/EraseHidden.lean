@@ -34,12 +34,8 @@ theorem Read.eraseHidden {v r : Value} {P : PathElems} (h : Read v P r) :
       subst hv; exact .derefBox rfl hp ih
   | derefMutBorrow hv hp _ ih =>
       subst hv; exact .derefMutBorrow rfl hp ih
-  | deadMutBorrow hv hp _ ih =>
-      subst hv; exact .deadMutBorrow rfl hp ih
   | cyclicMutBorrow hv hp _ ih =>
       subst hv; exact .cyclicMutBorrow rfl hp ih
-  | deadShrBorrow hv hp _ ih =>
-      subst hv; exact .deadShrBorrow rfl hp ih
   | virtualMutLoan hv hp _ ih =>
       subst hv; exact .virtualMutLoan rfl hp ih
   | fakeMutLoan hv hp _ ih =>
@@ -85,17 +81,9 @@ theorem Write.eraseHidden {v n o : Value} {P : PathElems} (h : Write v P n o) :
       subst hv ho
       exact .derefMutBorrow rfl hp
         rfl ih
-  | deadMutBorrow hv hp ho _ ih =>
-      subst hv ho
-      exact .deadMutBorrow rfl hp
-        rfl ih
   | cyclicMutBorrow hv hp ho _ ih =>
       subst hv ho
       exact .cyclicMutBorrow rfl hp
-        rfl ih
-  | deadShrBorrow hv hp ho _ ih =>
-      subst hv ho
-      exact .deadShrBorrow rfl hp
         rfl ih
   | virtualMutLoan hv hp ho _ ih =>
       subst hv ho
@@ -155,7 +143,7 @@ theorem Value.eraseHidden_expand :
     ∀ v : Value, (v.expand s b).eraseHiddenLoanLifetimes =
       v.eraseHiddenLoanLifetimes.expand s b
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
-  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none
+  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
   | .bot none _ => by simp only [Value.expand, Value.eraseHiddenLoanLifetimes]
   | .var _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -163,17 +151,13 @@ theorem Value.eraseHidden_expand :
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .deadMutBorrow _ _ _ (some v) => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .cyclicMutBorrow _ _ _ _ _ v => by
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .virtualMutLoan _ _ v _ _ => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .fakeMutLoan _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .shrLoan _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .deadShrBorrow _ _ (some v) => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .activatedResBorrow _ _ _ _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -189,7 +173,7 @@ theorem Value.eraseHidden_expand :
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .bot (some v) _ => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
-  | .ifThenElse s' _ v _ => by
+  | .ifThenElse s' _ v _ _ => by
       by_cases h : s = s'
       · subst h
         simp only [Value.expand, Value.eraseHiddenLoanLifetimes, ↓reduceIte,
@@ -229,13 +213,11 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
   | .mutLoan _ _ _ _ _ _, h => h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.AllValidLifetimes.eraseHidden (v := c) h.2.2.2.2⟩
-  | .deadMutBorrow _ _ _ none, h => h
-  | .deadMutBorrow _ _ _ (some w), h =>
-      ⟨h.1, h.2.1, h.2.2.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.2⟩
+  | .deadMutBorrow _ _ _ _ _, h => h
   | .cyclicMutLoan _ _ _ _ _ _, h => h
-  | .cyclicMutBorrow _ _ _ _ _ w, h =>
-      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
-        Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.2.2⟩
+  | .cyclicMutBorrow _ _ _ _ _ _ _ w, h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
+        Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
       ⟨h.1, h.2.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2.2.1,
         h.2.2.2.1, h.2.2.2.2⟩
@@ -243,9 +225,7 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
   | .shrLoan false _ _ w, h => ⟨trivial, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
   | .shrLoan true _ _ w, h => ⟨h.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2⟩
   | .shrBorrow _ _ _ _ _, h => h
-  | .deadShrBorrow _ _ none, h => h
-  | .deadShrBorrow _ _ (some w), h =>
-      ⟨h.1, h.2.1, Value.AllValidLifetimes.eraseHidden (v := w) h.2.2⟩
+  | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.eraseHidden (v := w) h
   | .adt _ _ _ αs _ vs, h => by
       cases αs with
@@ -254,7 +234,7 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
           exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseHidden (v := w) h
-  | .ifThenElse _ _ w _, h => ⟨Value.AllValidLifetimes.eraseHidden (v := w) h.1, h.2⟩
+  | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseHidden (v := w) h.1, h.2⟩
 
 theorem Values.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
     ∀ {vs : List Value}, Values.AllValidLifetimes Γ vs →
@@ -302,12 +282,12 @@ theorem Value.toBC_eraseHidden (v : Value) :
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
   | .box c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
-  | .ifThenElse _ _ c _ =>
+  | .ifThenElse _ _ c _ _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
-  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ none
-  | .deadMutBorrow _ _ _ (some _) | .cyclicMutLoan .. | .cyclicMutBorrow ..
-  | .virtualMutLoan .. | .shrBorrow .. | .deadShrBorrow _ _ none
-  | .deadShrBorrow _ _ (some _) | .resBorrow .. | .activatedResBorrow ..
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _
+  | .cyclicMutLoan .. | .cyclicMutBorrow ..
+  | .virtualMutLoan .. | .shrBorrow .. | .deadShrBorrow _ _ _
+  | .resBorrow .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan true ..
   | .cyclicResLoan false .. | .bot none _ | .bot (some _) _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
@@ -331,8 +311,8 @@ mutual
 theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∀ {v : Value}, v.WeakWellFormed D Δ →
       v.eraseHiddenLoanLifetimes.WeakWellFormed D Δ
-  | .lit .., h | .mutLoan .., h | .deadMutBorrow _ _ _ none, h
-  | .cyclicMutLoan .., h | .shrBorrow .., h | .deadShrBorrow _ _ none, h
+  | .lit .., h | .mutLoan .., h | .deadMutBorrow _ _ _ _ _, h
+  | .cyclicMutLoan .., h | .shrBorrow .., h | .deadShrBorrow _ _ _, h
   | .resBorrow .., h | .cyclicResBorrow .., h | .bot none _, h => h
   | .var _ w, h =>
       let ⟨τ, h1, h2, h3, h4⟩ := h
@@ -340,16 +320,12 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | .tuple vs, h => Values.WeakWellFormed.eraseHidden (vs := vs) h
   | .mutBorrow _ _ _ _ _ c, h =>
       ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.1, h.2.2⟩
-  | .deadMutBorrow _ _ _ (some w), h =>
-      ⟨h.1, h.2.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h.2.2.1, h.2.2.2⟩
-  | .cyclicMutBorrow _ _ _ _ _ c, h =>
+  | .cyclicMutBorrow _ _ _ _ _ _ _ c, h =>
       ⟨h.1, h.2.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := c) h.2.2.1, h.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, h =>
       ⟨Value.WeakWellFormed.eraseHidden (v := w) h.1, h.2.1.eraseHidden, h.2.2⟩
   | .fakeMutLoan _ w, h => Value.WeakWellFormed.eraseHidden (v := w) h
   | .shrLoan _ _ _ w, h => Value.WeakWellFormed.eraseHidden (v := w) h
-  | .deadShrBorrow _ _ (some w), h =>
-      ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h.2.1, h.2.2⟩
   | .activatedResBorrow _ _ _ _ c, h =>
       ⟨h.1, Value.WeakWellFormed.eraseHidden (v := c) h.2.1, h.2.2.eraseHidden⟩
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h =>
@@ -361,8 +337,8 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | .box w, h => Value.WeakWellFormed.eraseHidden (v := w) h
   | .bot (some w) _, h =>
       ⟨h.1.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h.2.1, h.2.2⟩
-  | .ifThenElse _ _ w _, h =>
-      ⟨Value.WeakWellFormed.eraseHidden (v := w) h.1, h.2.1, h.2.2.eraseHidden⟩
+  | .ifThenElse _ _ w _ _, h =>
+      ⟨Value.WeakWellFormed.eraseHidden (v := w) h.1, h.2.1, h.2.2.1.eraseHidden, h.2.2.2⟩
   | .adt _ _ _ _ _ vs, h => by
       obtain ⟨⟨T_d, hd, hc, hαs, hτs, hn, hfields⟩, hvs, hτ⟩ := h
       refine ⟨⟨T_d, hd, hc, hαs, hτs, hn, ?_⟩,
@@ -405,8 +381,8 @@ theorem Value.childAt_eraseHidden (v : Value) (e : PathElem) :
   | .lit .. | .var .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
   | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan .. | .shrBorrow .. | .resBorrow ..
   | .activatedResBorrow .. | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan ..
-  | .cyclicResLoan .. | .box .. | .ifThenElse .. | .deadMutBorrow _ _ _ none
-  | .deadMutBorrow _ _ _ (some _) | .deadShrBorrow _ _ none | .deadShrBorrow _ _ (some _)
+  | .cyclicResLoan .. | .box .. | .ifThenElse .. | .deadMutBorrow _ _ _ _ _
+  | .deadShrBorrow _ _ _
   | .bot none _ | .bot (some _) _ =>
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
@@ -438,28 +414,28 @@ theorem Value.eq_cyclicMutLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : Lo
   | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ none, h
-  | .deadMutBorrow _ _ _ (some _), h | .deadShrBorrow _ _ none, h
-  | .deadShrBorrow _ _ (some _), h | .bot none _, h | .bot (some _) _, h =>
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h
+  | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 
 /-- Only a cyclic mutable borrow erases to a cyclic mutable borrow. -/
 theorem Value.eq_cyclicMutBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
-    {β : Option Lifetime} {τ_p τ_c : BC.Value} {w : Value}
-    (h : v.eraseHiddenLoanLifetimes = .cyclicMutBorrow ℓ Α_c β τ_p τ_c w) :
-    ∃ w', v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c w' := by
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value}
+    (h : v.eraseHiddenLoanLifetimes = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w) :
+    ∃ w', v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w' := by
   match v, h with
-  | .cyclicMutBorrow _ _ _ _ _ w', h =>
+  | .cyclicMutBorrow _ _ _ _ _ _ _ w', h =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.cyclicMutBorrow.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
       exact ⟨w', rfl⟩
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
   | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ none, h
-  | .deadMutBorrow _ _ _ (some _), h | .deadShrBorrow _ _ none, h
-  | .deadShrBorrow _ _ (some _), h | .bot none _, h | .bot (some _) _, h =>
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h
+  | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 
 /-- Only a cyclic reserved borrow erases to a cyclic reserved borrow. -/
@@ -474,8 +450,8 @@ theorem Value.eq_cyclicResBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h
   | .activatedResBorrow .., h | .resLoan .., h | .activatedResLoan .., h
   | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
-  | .deadMutBorrow _ _ _ none, h | .deadMutBorrow _ _ _ (some _), h
-  | .deadShrBorrow _ _ none, h | .deadShrBorrow _ _ (some _), h | .bot none _, h
+  | .deadMutBorrow _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h | .bot none _, h
   | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 
@@ -494,8 +470,8 @@ theorem Value.eq_cyclicResLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : Lo
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h
   | .activatedResBorrow .., h | .cyclicResBorrow .., h | .resLoan .., h
   | .activatedResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
-  | .deadMutBorrow _ _ _ none, h | .deadMutBorrow _ _ _ (some _), h
-  | .deadShrBorrow _ _ none, h | .deadShrBorrow _ _ (some _), h | .bot none _, h
+  | .deadMutBorrow _ _ _ _ _, h
+  | .deadShrBorrow _ _ _, h | .bot none _, h
   | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
 

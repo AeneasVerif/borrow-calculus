@@ -120,7 +120,7 @@ private theorem Value.hardCount_pos_ready_read
       generalizing v with
   | h n ih =>
     cases v with
-    | ifThenElse s b current τ =>
+    | ifThenElse s b current τ_i_0 τ =>
         have hc : 0 < current.hardCountIn Ξ := by
           simpa only [Value.hardCountIn, Value.endingLifetimes] using hpos
         obtain ⟨Q, r, hr, hh, hf⟩ :=
@@ -211,24 +211,15 @@ private theorem Value.hardCount_pos_ready_read
           exact ⟨[], _, .base rfl rfl,
             .mutBorrow rfl hα₀,
             Value.hardCountIn_eq_zero_iff_noHard.mp hw0⟩
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none =>
-            simp at hpos
-        | some w =>
-            obtain ⟨Q, r, hr, hh, hf⟩ :=
-              ih (sizeOf w) (by
-                simp at hsize ⊢
-                omega) (by simpa only [Value.hardCountIn_deadMutBorrow_some] using hpos) rfl
-            exact ⟨.bot :: Q, r,
-              .deadMutBorrow rfl rfl hr, hh, hf⟩
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+        simp at hpos
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         have hα : ¬ BC.LftLiveOpt Ξ α := by
           by_contra hα
           simp [hα] at hpos
         exact ⟨[], _, .base rfl rfl,
           .cyclicMutLoan rfl hα, trivial⟩
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
           ih (sizeOf w) (by
             simp at hsize ⊢
@@ -276,17 +267,8 @@ private theorem Value.hardCount_pos_ready_read
           simp [hα₀] at hpos
         exact ⟨[], _, .base rfl rfl,
           .shrBorrow rfl hα₀, trivial⟩
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none =>
-            simp at hpos
-        | some w =>
-            obtain ⟨Q, r, hr, hh, hf⟩ :=
-              ih (sizeOf w) (by
-                simp at hsize ⊢
-                omega) (by simpa only [Value.hardCountIn_deadShrBorrow_some] using hpos) rfl
-            exact ⟨.bot :: Q, r,
-              .deadShrBorrow rfl rfl hr, hh, hf⟩
+    | deadShrBorrow α τ₀ τ =>
+        simp at hpos
     | box w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
           ih (sizeOf w) (by
@@ -1122,16 +1104,6 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
         hctx hes hds hwfS
       subst Γ₀; subst source
       exact BCValueDeepSources_of_forgettable hD hwfS hforget
-  case mutBorrowDeadRight =>
-      intro Γ₀ Α₀ source target α τ_p τ_c htarget hdead hforget
-        hcompatPromise hcompat ihForget hctx hes hds hwfS
-      subst Γ₀
-      exact BCValueDeepSources_of_forgettable hD hwfS hforget
-  case shrBorrowDeadRight =>
-      intro Γ₀ Α₀ source target α τ htarget hdead hforget hcompat ihForget
-        hctx hes hds hwfS
-      subst Γ₀
-      exact BCValueDeepSources_of_forgettable hD hwfS hforget
   case mutLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget
         ihInner ihForget hctx hes hds hwfS
@@ -1479,15 +1451,6 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
         hctx hw hd
       subst Γ₀; subst source
       exact BCValueDeadBorrow_of_forgettable hforget
-  case mutBorrowDeadRight =>
-      intro Γ₀ Α₀ source target α τ_p τ_c htarget hdead hforget hcompatPromise
-        hcompat ihForget hctx hw hd
-      subst Γ₀
-      exact BCValueDeadBorrow_of_forgettable hforget
-  case shrBorrowDeadRight =>
-      intro Γ₀ Α₀ source target α τ htarget hdead hforget hcompat ihForget hctx hw hd
-      subst Γ₀
-      exact BCValueDeadBorrow_of_forgettable hforget
   case mutLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget ihInner
         ihForget hctx hw hd
@@ -1687,7 +1650,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
     {P : PathElems} (hread : Read source P target) :
     target.EndableEvidence D Δ Γ Alpha := by
   induction hread generalizing π Α with
-  | @ifThenElse source current target s b τ P Q hv hP hi ih =>
+  | @ifThenElse source current target s b τ_i_0 τ P Q hv hP hi ih =>
       subst hv; subst hP
       have hsource := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
       have hchildren := BCValueEndableSource_childSources
@@ -1811,7 +1774,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (BCValueEndableSource_mutBorrow_current
                 hinv.wellFormed.declsWf
                 (by simpa only [Value.toBC] using hwf.toBC) hwhole)
-  | @cyclicMutBorrow v target v_c k Α_c β σ_p σ_c projs Pi
+  | @cyclicMutBorrow v target v_c k Α_c β σ_p_0 σ_p σ_c_0 σ_c projs Pi
       hvalue hP hinner ih =>
       /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
          borrow *stores* its current type `σ_c`, `Value.WellFormed` types the
@@ -1830,7 +1793,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         | endable heq hend =>
             subst_vars
             simp only [Value.Endable, BC.Value.Endable] at hend
-            exact Or.inl ⟨∅, σ_c, .refl rfl, hend.2, hvalid.2.2.2.1⟩
+            exact Or.inl ⟨∅, σ_c, .refl rfl, hend.2, hvalid.2.2.2.2.2.1⟩
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1845,22 +1808,10 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               hinv.wellFormed.declsWf
               (by simpa only [Value.toBC] using hwf.toBC)
               (by simpa [Value.toBC] using hsource)
-      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2
+      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
           hwf.2.2.2.1 (hwf.2.2.1.relax_alpha (fun _ h => absurd h (by simp)))
           (BC.Subtype.refl rfl) hcurrentSource)
-  | deadMutBorrow hvalue hP hinner ih =>
-      subst_vars
-      have henv' := henv.append
-        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
-      exact ih henv' hwf.2.2.2.2.1 hvalid.2.2.2
-        (.forgettable rfl hwf.2.2.2.1)
-  | deadShrBorrow hvalue hP hinner ih =>
-      subst_vars
-      have henv' := henv.append
-        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
-      exact ih henv' hwf.2.2.2.1 hvalid.2.2
-        (.forgettable rfl hwf.2.2.1)
   | virtualMutLoan hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2659,7 +2610,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
         have hβDead : BC.LftDead (Γ.killSet Alpha) β_b := .leDead hdead hwBorrow.1
         have hbackCut : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-            (Value.deadMutBorrow none f_b (latestFuture p ts_b) none).toBC
+            (Value.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)).toBC
             (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC := by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hβDead) (.refl rfl) (.refl rfl)
@@ -2714,11 +2665,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
           obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
           exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
-        have hcondOrigin {ρ s b child other} (hr : EnvRead Ω' ρ (.ifThenElse s b child other)) :
-            ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+        have hcondOrigin {ρ s b child pin other} (hr : EnvRead Ω' ρ (.ifThenElse s b child pin other)) :
+            ∃ ρ₀ child₀ pin₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ pin₀ other₀) := by
           obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
-          obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
-          exact ⟨ρ₀, child₀, other₀, hs⟩
+          obtain ⟨child₀, pin₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+          exact ⟨ρ₀, child₀, pin₀, other₀, hs⟩
         refine
           { declsWf := hinv.wellFormed.declsWf
             tyVarsWf := hinv.wellFormed.tyVarsWf
@@ -2729,11 +2680,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
             symbolicConditionalAgreement := fun hr hr' => by
               obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
-              obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+              obtain ⟨ρ', child, pin, other, hs'⟩ := hcondOrigin hr'
               exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
             conditionalAgreement := fun hr hr' => by
-              obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
-              obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+              obtain ⟨ρ, child, pin, other, hs⟩ := hcondOrigin hr
+              obtain ⟨ρ', child', pin', other', hs'⟩ := hcondOrigin hr'
               exact hinv.wellFormed.conditionalAgreement hs hs'
             mlToMb := Env.returnReserved_mlToMb hloan hinner hwrite hlinks houterWrite hinv.wellFormed
             mbToMl := Env.returnReserved_mbToMl hloan hinner hwrite hlinks houterWrite hinv.wellFormed
@@ -2759,10 +2710,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
   | mutBorrow hread hα₀ hfuture =>
       rcases hinv.end_mutBorrow_dead_checked hread (.mem hα₀) hfuture hnosb with
-        ⟨π_l, Ω', v, α, τ_p, τ_c,
+        ⟨π_l, Ω', v, α, τ_p_0, τ_p, τ_c_0, τ_c,
           hsteps, hborrow, hloan, hvalid, hlt,
           htarget, hinv', hnosb'⟩ |
-        ⟨Ω', ℓ, τ_p, τ_c, v_c,
+        ⟨Ω', ℓ, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
           hsteps, hborrow, hvalid, hlt, htarget, hinv', hnosb'⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩

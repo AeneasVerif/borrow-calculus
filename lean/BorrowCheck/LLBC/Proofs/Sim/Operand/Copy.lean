@@ -105,16 +105,6 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at he
       simp only [Value.WeakWellFormed] at hw
       exact ih hD hw he
-  | deadMutBorrowSkip hv h ih =>
-      intro hD w hw he
-      subst hv
-      rw [ToLLBC.cases_iff] at he
-      exact ih hD hw.2.2.1 he
-  | deadShrBorrowSkip hv h ih =>
-      intro hD w hw he
-      subst hv
-      rw [ToLLBC.cases_iff] at he
-      exact ih hD hw.2.1 he
   | activatedResBorrowSkip hv h ih | activatedResLoanSkip hv h ih =>
       intro hD w hw he
       subst hv

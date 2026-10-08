@@ -156,11 +156,11 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .symbolic s lv.lit) hr ⟨rfl, rfl⟩
     obtain ⟨visible₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
     exact ⟨ρ₀, visible₀, lv₀, hs, he⟩
-  have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
-      ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+  have hcondOrigin {ρ s b child pin other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child pin other)) :
+      ∃ ρ₀ child₀ pin₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ pin₀ other₀) := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin (a := .conditional s b) hr ⟨rfl, rfl⟩
-    obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
-    exact ⟨ρ₀, child₀, other₀, hs⟩
+    obtain ⟨child₀, pin₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+    exact ⟨ρ₀, child₀, pin₀, other₀, hs⟩
   have hw₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
     { declsWf := hinv.wellFormed.declsWf
       tyVarsWf := hinv.wellFormed.tyVarsWf
@@ -171,11 +171,11 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         exact he.trans ((hinv.wellFormed.symbolicAgreement hs hs').trans he'.symm)
       symbolicConditionalAgreement := fun hr hr' => by
         obtain ⟨ρ, visible, lv, hs, he⟩ := hsymOrigin hr
-        obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+        obtain ⟨ρ', child, pin, other, hs'⟩ := hcondOrigin hr'
         exact he.trans (hinv.wellFormed.symbolicConditionalAgreement hs hs')
       conditionalAgreement := fun hr hr' => by
-        obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
-        obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+        obtain ⟨ρ, child, pin, other, hs⟩ := hcondOrigin hr
+        obtain ⟨ρ', child', pin', other', hs'⟩ := hcondOrigin hr'
         exact hinv.wellFormed.conditionalAgreement hs hs'
       mlToMb := Env.resolveReserved_mlToMb hinv.wellFormed
         hloan hborrow hdisj hfuture hwLoan hwBorrow hlinks
@@ -318,8 +318,8 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     cases hloan₁.det hr
     exact htyped
   rcases hinv₁.end_mutBorrow_dead_checked hborrow₁ hdead hfutureAny hnosb₁ with
-    ⟨π_l', Ω₂, v, α, p', c', hsteps, hb, hl, hvalid, hlt, htarget, hinv₂, hnosb₂⟩ |
-    ⟨Ω₂, k, p', c', v, hsteps, hb, hvalid, hlt, htarget, hinv₂, hnosb₂⟩
+    ⟨π_l', Ω₂, v, α, p₀', p', c₀', c', hsteps, hb, hl, hvalid, hlt, htarget, hinv₂, hnosb₂⟩ |
+    ⟨Ω₂, k, p₀', p', c₀', c', v, hsteps, hb, hvalid, hlt, htarget, hinv₂, hnosb₂⟩
   · exact ⟨Ω₂, hresolve.trans hsteps, hinv₂, hnosb₂, lt_of_lt_of_le hlt hmass, htarget⟩
   · exact ⟨Ω₂, hresolve.trans hsteps, hinv₂, hnosb₂, lt_of_lt_of_le hlt hmass, htarget⟩
 
@@ -345,7 +345,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.cmbCount < Ω.cmbCount := by
   have hwf := hinv.wellFormed
-  obtain ⟨π_l, π_b, vis₀, ℓ, Α₀, α₀, β, σ_f, τ_p, τ_c, σs, v_c,
+  obtain ⟨π_l, π_b, vis₀, ℓ, Α₀, α₀, β, σ_f, τ_p_0, τ_p, τ_c_0, τ_c, σs, v_c,
       hloan₀, hborrow, _htype, hdisjRule⟩ :=
     Env.brokenCycle_disjoint hwf hbroken
   have hcurrentNoHard := hhard.read hborrow
@@ -372,7 +372,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   /- The two writes of `ReorgEnd-CyclicMutableBorrow`. -/
   obtain ⟨Ω₁, hwrite_b⟩ :=
-    hborrow.write_exists (new := .deadMutBorrow none τ_p τ_c none)
+    hborrow.write_exists (new := .deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c)
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -407,8 +407,9 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
         exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
-      (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
-    ⟨trivial, hborrowValid.2.2.1, hborrowValid.2.2.2.1⟩
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
+    ⟨trivial, hborrowValid.2.2.1, hborrowValid.2.2.2.1, hborrowValid.2.2.2.2.1,
+      hborrowValid.2.2.2.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
     hwrite_b.allValid hinv.allValid hborrow hdeadValid
   have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
@@ -447,10 +448,11 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
             simpa only [Value.toBC] using hold)
   have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
     /- The `π_b` write is settled by the frame dichotomy: an outer-frame
-       `CMB ℓ β τ_p τ_c v_c` has frozen `τ_p` and `τ_c`, and the replacement
-       `DMB ∅ τ_p τ_c ∅` mentions nothing else. -/
+       `CMB ℓ β τ_p_0 τ_p τ_c_0 τ_c v_c` has frozen types and pins, and the
+       replacement `DMB ∅ τ_p_0 τ_p τ_c_0 τ_c` mentions nothing else. -/
     hinv.outerFrozen.envWrite hborrow hwrite_b
-      (fun hold => ⟨trivial, hold.2.2.1, hold.2.2.2.1⟩)
+      (fun hold => ⟨trivial, hold.2.2.1, hold.2.2.2.1, hold.2.2.2.2.1,
+        hold.2.2.2.2.2.1⟩)
   have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ := by
     by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
     case pos =>
@@ -485,7 +487,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       Value.hardCountIn_eq_zero_iff_noHard.mpr hretainedNoHard
     omega
   have hdeadNoHard :
-      (Value.deadMutBorrow none τ_p τ_c none).NoHardPendingIn (Γ.killSet Alpha) := trivial
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn (Γ.killSet Alpha) := trivial
   have hhard₁ : Ω₁.AllNoHard (Γ.killSet Alpha) :=
     EnvWrite.allNoHard hhard hborrow hdeadNoHard hwrite_b
   have hhard₂ : Ω₂.AllNoHard (Γ.killSet Alpha) := by
@@ -502,10 +504,10 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hbalance_b := Env.cmbCount_write_balance hborrow hwrite_b
   have hbalance_l := Env.cmbCount_write_balance hloan₁ hwrite_l
   have hborrowCount :
-      (Value.cyclicMutBorrow ℓ Α₀ β τ_p τ_c v_c).cmbCount = 1 + v_c.cmbCount :=
+      (Value.cyclicMutBorrow ℓ Α₀ β τ_p_0 τ_p τ_c_0 τ_c v_c).cmbCount = 1 + v_c.cmbCount :=
     rfl
   have hdeadCount :
-      (Value.deadMutBorrow none τ_p τ_c none).cmbCount = 0 := rfl
+      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).cmbCount = 0 := rfl
   have hloanCount :
       (Value.cyclicMutLoan vis ℓ Α₀ α_l τ_f τs).cmbCount = 0 := rfl
   have hgivenCount :

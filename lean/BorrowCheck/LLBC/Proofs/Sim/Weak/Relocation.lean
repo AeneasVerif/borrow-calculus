@@ -113,16 +113,16 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
   · intro π vis ℓ A α tf ts hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
-    obtain ⟨π_b, β, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
       hforward hbr trivial
-    obtain ⟨δ, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
-    exact ⟨ρ, δ, tp', tc', vc', hbr',
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨ρ, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
-  · intro π ℓ A β tp tc vc hr
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
-    obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm

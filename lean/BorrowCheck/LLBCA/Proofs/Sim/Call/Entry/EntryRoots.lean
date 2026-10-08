@@ -91,9 +91,7 @@ private theorem read_bot_none {τ : BC.Value} {P : PathElems} {v : Value}
   | var hv => cases hv
   | derefBox hv => cases hv
   | derefMutBorrow hv => cases hv
-  | deadMutBorrow hv => cases hv
   | cyclicMutBorrow hv => cases hv
-  | deadShrBorrow hv => cases hv
   | virtualMutLoan hv => cases hv
   | fakeMutLoan hv => cases hv
   | bot hv => cases hv

@@ -9,18 +9,18 @@ mutual
 
 def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
   | .mutBorrow ℓ _ _ _ τ v => (ℓ, τ.shape) :: v.mutBorrowViews
-  | .var _ v | .box v | .cyclicMutBorrow _ _ _ _ _ v
+  | .var _ v | .box v | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
-  | .ifThenElse _ _ v _ =>
+  | .ifThenElse _ _ v _ _ =>
       v.mutBorrowViews
-  | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
+  | .bot (some v) _ =>
       v.mutBorrowViews
   | .tuple vs | .adt _ _ _ _ _ vs => Values.mutBorrowViews vs
   | .lit _ _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none | .bot none _ => []
+  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ => []
 termination_by v => sizeOf v
 
 def Values.mutBorrowViews : List Value → List (LoanId × BC.Shape)
@@ -61,8 +61,8 @@ theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
     (ℓ, τ.shape) ∈ v.mutBorrowViews := by
   cases h with
   | base hP hv => subst_vars; simp [Value.mutBorrowViews]
-  | var hv hP hr | derefBox hv hP hr | deadMutBorrow hv hP hr
-  | deadShrBorrow hv hP hr | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
+  | var hv hP hr | derefBox hv hP hr
+  | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
   | bot hv hP hr | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
   | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr
   | cyclicResLoan hv hP hr | ifThenElse hv hP hr =>
@@ -99,7 +99,7 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.var :: P, α₀, α, τ₀, τ, w, .var rfl rfl hr, ht⟩
-  | ifThenElse s b u other =>
+  | ifThenElse s b u τ_i_0 other =>
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.ifThenElse :: P, α₀, α, τ₀, τ, w, .ifThenElse rfl rfl hr, ht⟩
@@ -107,7 +107,7 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.deref :: P, α₀, α, τ₀, τ, w, .derefBox rfl rfl hr, ht⟩
-  | cyclicMutBorrow k Α_c β tp tc u =>
+  | cyclicMutBorrow k Α_c β τ_p_0 tp τ_c_0 tc u =>
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.cycle :: P, α₀, α, τ₀, τ, w, .cyclicMutBorrow rfl rfl hr, ht⟩
@@ -139,20 +139,8 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .shrLoan rfl rfl hr, ht⟩
-  | deadMutBorrow β tp tc ov =>
-      cases ov with
-      | none => simp [mutBorrowViews] at h
-      | some u =>
-          simp only [mutBorrowViews] at h
-          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
-  | deadShrBorrow β tb ov =>
-      cases ov with
-      | none => simp [mutBorrowViews] at h
-      | some u =>
-          simp only [mutBorrowViews] at h
-          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
-          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
+  | deadMutBorrow β τ_p_0 tp τ_c_0 tc => simp [mutBorrowViews] at h
+  | deadShrBorrow β τ₀ tb => simp [mutBorrowViews] at h
   | bot ov tb =>
       cases ov with
       | none => simp [mutBorrowViews] at h
@@ -209,7 +197,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case ifThenElse =>
-    intro Α Λ source target v v' s b τ τ' hv hv' hs ht ih
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih
     subst source; subst target
     simpa only [Value.mutBorrowViews] using ih
   case resBorrow =>
@@ -258,25 +246,21 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutBorrowViews, hp.toShape, ih]
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ A α β tp tc tp' tc' vc hv hv' hα hp hc
+    intro Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadMutBorrow =>
-    intro Α Λ v v' α β tp tp' tc tc' ov hv hv' hα hp hc
+    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc
     subst v; subst v'
-    cases ov with
-    | none => simp only [Value.mutBorrowViews]
-    | some u => simp only [Value.mutBorrowViews]
+    simp only [Value.mutBorrowViews]
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ τ' ov hv hv' hα hc
+    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hc
     subst v; subst v'
-    cases ov with
-    | none => simp only [Value.mutBorrowViews]
-    | some u => simp only [Value.mutBorrowViews]
+    simp only [Value.mutBorrowViews]
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β tf ts ts' hv hv' hα hprefix hseq hdead
     subst v; subst v'
@@ -344,14 +328,6 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ v v' vc vc' τ τ' hv hv' hc hs hf ht ih ihf
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using ih
-  case mutBorrowDeadRight =>
-    intro Α Λ v v' α tp tc hv hd hf hc ht ih
-    subst v'
-    simp only [Value.mutBorrowViews]
-  case shrBorrowDeadRight =>
-    intro Α Λ v v' α τ hv hd hf ht ih
-    subst v'
-    simp only [Value.mutBorrowViews]
   case virtualMutLoanRight =>
     intro Α Λ v v' vc vc' α tf ts hv hv' hl hs hf ht hseq ih ihf
     subst v; subst v'

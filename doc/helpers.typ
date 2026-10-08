@@ -489,12 +489,8 @@
 
 /// adt_lft_pending(Γ, α⃗?): at least one of the lifetime arguments an ADT is applied
 /// to is dead. Selects whole-ADT forgettability versus recursive type-argument
-/// endability; also guards adt_lft_ok for strong endability.
+/// endability.
 #let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
-
-/// adt_lft_ok(𝒟, Γ, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead in Γ
-/// is compatible with the lifetime constraints declared by the ADT.
-#let padtlftok(dctx, gamma, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #tadt(adt, l, t))$]$
 
 /// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
 /// lifetime constraint declared by T, read at variance-compatible witness arguments.
@@ -511,20 +507,15 @@
 /// endable(𝒟, Δ, Γ, Ω): every borrow dead in Γ can be ended
 #let pendable(dctx, delta, gamma, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #omega)$]$
 
-/// strong_endable(𝒟, Δ, Γ, p, τ): polarity-sensitive strong endability
-#let pstrongendable(dctx, delta, gamma, polar, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #polar, #ty)$]$
+/// strong_endable(𝒟, Δ, Γ, τ): strong endability
+#let pstrongendable(dctx, delta, gamma, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #ty)$]$
 
-/// strong_endable(𝒟, Δ, Γ, Ω): pointwise positive strong endability
+/// has_dead_borrow(Γ, τ): τ may use a lifetime dead in Γ through a borrow or an ADT
+/// lifetime argument
+#let phasdeadborrow(gamma, ty) = $#box[#raw("has_dead_borrow")$(#gamma, #ty)$]$
+
+/// strong_endable(𝒟, Δ, Γ, Ω): pointwise strong endability
 #let pstrongendableenv(dctx, delta, gamma, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #omega)$]$
-
-/// polarity_ok(variance, p, q): the polarities at which a `variance` position
-/// sitting inside a `p` position has to be checked
-#let ppolarityok(v, p, q) = $#box[#raw("polarity_ok")$(#v, #p, #q)$]$
-
-/// Polarities: positive, negative, and reversal
-#let polpos = $+$
-#let polneg = $-$
-#let polflip(p) = $overline(#p)$
 
 /// dead(A): lifetime-ending marker for the concrete seed set A
 #let ldeadset(a) = $#ldead($#a$)$
@@ -556,6 +547,9 @@
   }
 }
 #let tobcWithSymbols(sigma, value) = tobc(value, sigma: sigma)
+/// sharedCore(v): the BC shared view of an LLBCα value built from initial
+/// lifetimes and pinned initial views
+#let psharedcore(v) = $#kw("sharedCore") (#v)$
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -637,11 +631,13 @@
   }
 }
 
-#let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
+// DMB α τ_(p,0) τ_p τ_(c,0) τ_c
+#let avdmb(a, tp0, tp, tc0, tc) = $#kw("DMB") thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\)$
 
 #let avcml(vis, l, aa, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #aa thin #a thin #t_f thin #ts$
 
-#let avcmb(l, aa, a, tp, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin \(#tp | #tc\) thin #vc$
+// CMB ℓ Α_c α τ_(p,0) τ_p τ_(c,0) τ_c v_c
+#let avcmb(l, aa, a, tp0, tp, tc0, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\) thin #vc$
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
@@ -667,7 +663,8 @@
   }
 }
 
-#let avdsb(a, t, v) = $#kw("DSB") thin #a thin #t thin #v$
+// DSB α τ_0 τ
+#let avdsb(a, t0, t) = $#kw("DSB") thin #a thin #t0 thin #t$
 
 #let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
 
@@ -677,7 +674,8 @@
   let tag = if symbol == none { $#kw("none")$ } else { symbol }
   avlit(tag, $(#transparent, #v)$)
 }
-#let avite(s, b, v, t) = $sans("if") thin #s : #b thin (#v, #t)$
+// if s : b (v, τ_(i,0), τ)
+#let avite(s, b, v, ti0, t) = $sans("if") thin #s : #b thin (#v, #ti0, #t)$
 
 #let avcons(v) = $#kw("Cons") (#v)$
 

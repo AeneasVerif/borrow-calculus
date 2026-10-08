@@ -423,7 +423,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -568,8 +568,6 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case box => intros; trivial
   case tuple => intros; trivial
   case bot => intros; trivial
-  case mutBorrowDeadRight => intros; trivial
-  case shrBorrowDeadRight => intros; trivial
   case mutLoanDeadLeft => intros; trivial
   case shrLoanDeadLeft => intros; trivial
   case mutLoanRight => intros; trivial

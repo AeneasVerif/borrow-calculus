@@ -104,7 +104,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Subtype D Δ.toBC Ξ ∅ v'.toBC τ' := by
   intro v v' τ' hend hwf hbc
   induction hend generalizing τ' with
-  | @ifThenElse source target v v' s b τ τ_alt he ho hv ht ih =>
+  | @ifThenElse source target v v' s b τ_i_0 τ'_i_0 τ τ_alt he ho hv hi₀ ht ih =>
       subst source; subst target
       cases b with
       | false =>
@@ -199,18 +199,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.related hD hwfb.2.1 hp).1 (ih hwfb.2.2 hcBC).of_empty_alpha
-  | deadMutBorrowNone hsource hout hp hc =>
-      subst_vars
-      simp only [Value.toBC] at hbc
-      obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
-      rw [houtBC]
-      have hwfb := BC.Value.WellFormed.mutBorrow_iff.mp
-        (by simpa only [Value.toBC] using hwf)
-      exact .mutBorrow (by simp only [Value.toBC]) rfl
-        (BC.LftLe.fromEnded _)
-        (hpBC.related hD hwfb.2.1 hp).1
-        (hc.related hD hwfb.2.2 hcBC).1.of_empty_alpha
-  | deadMutBorrowSome hsource hout hp hc hinner ih =>
+  | deadMutBorrow hsource hout hp₀ hp hc₀ hc =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
@@ -241,7 +230,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (hlatest.related hD
               (BC.Value.WellFormed.mutLoan_iff.mp
                 (by simpa only [Value.toBC] using hwf)) hinner).1
-  | cyclicMutBorrow hsource hout hp hc hinner ih =>
+  | cyclicMutBorrow hsource hout hp₀ hp hc₀ hc hinner ih =>
       subst_vars
       /- A cyclic mutable borrow converts like a dead one: BC never sees the
          retained value, so the inner IH is unused. -/
@@ -387,17 +376,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hb.related hD
           (BC.Value.WellFormed.shrBorrow_iff.mp
             (by simpa only [Value.toBC] using hwf)) hinnerBC).2.2.1
-  | deadShrBorrowNone hsource hout hb =>
-      subst_vars
-      simp only [Value.toBC] at hbc
-      obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrBorrow_inv
-      rw [houtBC]
-      exact .shrBorrow (by simp only [Value.toBC]) rfl
-        (BC.LftLe.fromEnded _)
-        (hb.related hD
-          (BC.Value.WellFormed.shrBorrow_iff.mp
-            (by simpa only [Value.toBC] using hwf)) hinnerBC).2.2.1
-  | deadShrBorrowSome hsource hout hb hinner ih =>
+  | deadShrBorrow hsource hout hb₀ hb =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrBorrow_inv

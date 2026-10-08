@@ -10,7 +10,7 @@ theorem Env.ClosedCycles.cml_has_cycle {Ω : Env} (hc : Ω.ClosedCycles)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ ts)) : PathElem.cycle ∈ π.projs := by
-  obtain ⟨π_b, β, tp, tc, v, hb, hp⟩ := hc.1 hr
+  obtain ⟨π_b, β, tp₀, tp, tc₀, tc, v, hb, hp⟩ := hc.1 hr
   exact hp.2.sublist.subset (by simp)
 
 /-- The source-indexed path certificate excludes both ownership boundaries;

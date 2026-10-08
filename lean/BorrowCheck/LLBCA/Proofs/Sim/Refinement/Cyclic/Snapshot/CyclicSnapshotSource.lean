@@ -13,8 +13,8 @@ namespace BorrowCheck.LLBCA
 structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (bases : SnapTable) : Prop where
   cmb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {c : Value},
-    EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value},
+    EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) → bases ℓ = c.toBC
   cml : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -46,8 +46,8 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
 
 instance : CoeFun (Env.SnapshotTable D Δ Γ Ω bases)
     (fun _ => ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value} {c : Value},
-      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) → bases ℓ = c.toBC) :=
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) → bases ℓ = c.toBC) :=
   ⟨Env.SnapshotTable.cmb⟩
 
 theorem Env.alphaAt_root {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
@@ -66,21 +66,21 @@ theorem Env.WellFormed.snapshot_table
   have hD := hΩ.declsWf
   have hwf := hΩ.bindingsWf
   have chooseBase : ∀ ℓ : LoanId, ∃ σ : BC.Value,
-      ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
-        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v) → σ = v.toBC := by
+      ∀ {π : Path} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) → σ = v.toBC := by
     intro ℓ
-    by_cases hex : ∃ π Α_c β τ_p τ_c v, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)
-    · obtain ⟨π, Α_c, β, τ_p, τ_c, v, hr⟩ := hex
+    by_cases hex : ∃ π Α_c β τ_p_0 τ_p τ_c_0 τ_c v, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)
+    · obtain ⟨π, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr⟩ := hex
       refine ⟨v.toBC, ?_⟩
-      intro π' Α_c' β' τ_p' τ_c' v' hr'
+      intro π' Α_c' β' τ_p_0' τ_p' τ_c_0' τ_c' v' hr'
       have hπ := hΩ.cmbUnique hr hr'
       subst π'
       have heq := hr.det hr'
       cases heq
       rfl
     · refine ⟨.tuple [], ?_⟩
-      intro π Α_c β τ_p τ_c v hr
-      exact (hex ⟨π, Α_c, β, τ_p, τ_c, v, hr⟩).elim
+      intro π Α_c β τ_p_0 τ_p τ_c_0 τ_c v hr
+      exact (hex ⟨π, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr⟩).elim
   choose base hbase using chooseBase
   have chooseL : ∀ ℓ : LoanId, ∃ e : BC.Value,
       ∀ {π : Path} {vis : Bool} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
@@ -91,7 +91,7 @@ theorem Env.WellFormed.snapshot_table
     intro ℓ
     by_cases hex : ∃ π vis Α_c α τ_f τs, EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
     · obtain ⟨π, vis, Α_c, α, τ_f, τs, hr⟩ := hex
-      obtain ⟨π_b, β, τ_p, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
       have hv := Env.wellFormed_read_at hwf hr
       have hcw := (Env.wellFormed_read_at hwf hc).2.2.2.1
       have hbw : (base ℓ).WellFormed D Δ.toBC := by
@@ -182,7 +182,7 @@ theorem Env.WellFormed.snapshot_bounds_read
     fun _ => Env.alphaAt_append hr
   exact
     { cml := fun Q vis ℓ A α τ_f τs hq => by
-        obtain ⟨π_b, β, τ_p, τ_c, c', hc, ht⟩ := hΩ.cmlToCmb (hr.append hq)
+        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmb (hr.append hq)
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         exact ⟨hcw.2.2.2.1.toBC, ht⟩
@@ -231,10 +231,10 @@ theorem Env.ClosedCycles.snapshot_partners
     (htable : Ω.SnapshotTable D Δ Γ bases)
     (hlook : Ω.lookup i = some v) :
     ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧
+      ∃ Q β τ_p_0 τ_p τ_c_0 τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
         bases ℓ = c.toBC := by
   intro P vis ℓ Α_c α τ_f τs hr
-  obtain ⟨π_b, β, τ_p, τ_c, c, hc, hprefix⟩ :=
+  obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, hprefix⟩ :=
     hclosed.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   have hpos : π_b.pos = i := hprefix.1
   have heq := htable.cmb hc
@@ -242,7 +242,7 @@ theorem Env.ClosedCycles.snapshot_partners
   | base hlook' hread =>
       rw [hpos, hlook] at hlook'
       cases hlook'
-      exact ⟨π_b.projs, β, τ_p, τ_c, c, hread, heq⟩
+      exact ⟨π_b.projs, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hread, heq⟩
 
 /-- The new retained contract uses the SOURCE payload image, not a circular
     equation with the target image. Local target W is still a separate check. -/
@@ -253,7 +253,7 @@ theorem Value.cyclicSnapshot_pairs
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
     (hb : v.SnapshotBounds D Δ Γ Α bases)
     (hp : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) ∧
+      ∃ Q β τ_p_0 τ_p τ_c_0 τ_c c, Read v Q (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
         bases ℓ = c.toBC)
     (hpairs : CyclicPairs D Δ Γ v) :
     CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden Α) := by
@@ -268,7 +268,7 @@ theorem Value.cyclicSnapshot_pairs
     obtain ⟨σs, rfl, -⟩ := hstar.inv_cyclicMutLoan
     have heq := hr.det hout
     cases heq
-    obtain ⟨Q, β, τ_p, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ _ hold
+    obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ _ hold
     obtain ⟨cout, hcout, hcstar⟩ := hc.cyclicSnapshot bases hidden Α
     rw [Value.cyclicSnapshot] at hcstar
     have hceq := hcstar.inv_cyclicMutBorrow
@@ -277,7 +277,7 @@ theorem Value.cyclicSnapshot_pairs
     have hpayloadBounds := (hb.subread hc).subread_at
       (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
     have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
-    refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
+    refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
     show BC.Subtype D Δ.toBC Γ ∅ _ (bases ℓ)
     rw [htable]
     exact hpayloadRepr.toBC_subtype_empty

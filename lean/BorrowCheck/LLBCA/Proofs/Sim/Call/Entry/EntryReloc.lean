@@ -23,7 +23,7 @@ private theorem loan_nonempty {v : Value} {ℓ : LoanId}
 private theorem borrow_nonempty {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨α₀, α, τ₀, τ, w, rfl⟩ | ⟨Α_c, α, τ_p, τ_c, w, rfl⟩ |
+    ⟨α₀, α, τ₀, τ, w, rfl⟩ | ⟨Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
     ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
@@ -51,8 +51,8 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ∃ π₀, EnvRead Ω π₀ v ∧ rootPath ρ π₀ = π)
     (hsymbol : ∀ {π s vis lit}, EnvRead Ω' π (.lit (some (s, vis)) lit) →
       ∃ π₀, EnvRead Ω π₀ (.lit (some (s, vis)) lit))
-    (hconditional : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
-      ∃ π₀ v₀ τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀)) :
+    (hconditional : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
+      ∃ π₀ v₀ τ₀_i_0 τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have hpairs : Ω'.ReservedPairs D Δ Γ := by
     apply h.toWellFormed.reservedPairs.relocate
@@ -96,9 +96,9 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨rootPath ρ π_l, vis, β₀, β, τ_f, τs, hfwd hl, hrel⟩
   · intro π vis ℓ Α_c α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_b, β, τ_p, τ_c, v, hb, ht⟩ := h.cmlToCmb hr₀
-    exact ⟨rootPath ρ π_b, β, τ_p, τ_c, v, hfwd hb, ht⟩
-  · intro π ℓ Α_c α τ_p τ_c v hr
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hb, ht⟩ := h.cmlToCmb hr₀
+    exact ⟨rootPath ρ π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hfwd hb, ht⟩
+  · intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
     obtain ⟨π_l, vis, β, τ_f, τs, hl, ht⟩ := h.cmbToCml hr₀
     exact ⟨rootPath ρ π_l, vis, β, τ_f, τs, hfwd hl, ht⟩
@@ -118,13 +118,13 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π₀, hr₀⟩ := hsymbol hr
     obtain ⟨π₁, hr₁⟩ := hsymbol hr'
     exact h.symbolicAgreement hr₀ hr₁
-  · intro π π' s lit vis b v τ hr hr'
+  · intro π π' s lit vis b v τ_i_0 τ hr hr'
     obtain ⟨π₀, hr₀⟩ := hsymbol hr
-    obtain ⟨π₁, v₁, τ₁, hr₁⟩ := hconditional hr'
+    obtain ⟨π₁, v₁, τ₁_i_0, τ₁, hr₁⟩ := hconditional hr'
     exact h.symbolicConditionalAgreement hr₀ hr₁
-  · intro π π' s b b' v v' τ τ' hr hr'
-    obtain ⟨π₀, v₀, τ₀, hr₀⟩ := hconditional hr
-    obtain ⟨π₁, v₁, τ₁, hr₁⟩ := hconditional hr'
+  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
+    obtain ⟨π₀, v₀, τ₀_i_0, τ₀, hr₀⟩ := hconditional hr
+    obtain ⟨π₁, v₁, τ₁_i_0, τ₁, hr₁⟩ := hconditional hr'
     exact h.conditionalAgreement hr₀ hr₁
 
 theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
@@ -136,8 +136,8 @@ theorem closedCycles_relocate {Ω Ω' : Env} (ρ : Nat → Nat)
   constructor
   · intro π vis ℓ Α_c α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_b, β, τ_p, τ_c, v, hb, hp⟩ := h.1 hr₀
-    refine ⟨rootPath ρ π_b, β, τ_p, τ_c, v, hfwd hb, ?_⟩
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hb, hp⟩ := h.1 hr₀
+    refine ⟨rootPath ρ π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hfwd hb, ?_⟩
     exact ⟨congrArg ρ hp.1, hp.2⟩
   · intro π ℓ Α_c β₀ β f₀ f p ts hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr

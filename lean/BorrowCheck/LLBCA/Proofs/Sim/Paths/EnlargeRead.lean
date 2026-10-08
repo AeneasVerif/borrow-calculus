@@ -96,10 +96,10 @@ theorem EnvRead.ne_of_ne {Ω : Env} {π ρ : Path} {v w : Value}
     after the first write. -/
 theorem EnvWrite.enlargeMut_loan_read {Ω Ω₁ : Env} {π_b π_l : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁) :
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁) :
     EnvRead Ω₁ π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) :=
   hw.read_leaf_fwd hb
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) hl

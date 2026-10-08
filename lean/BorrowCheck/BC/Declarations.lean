@@ -27,31 +27,6 @@ attribute [typst "vcovar"] Variance.covariant
 attribute [typst "vcontra"] Variance.contravariant
 attribute [typst "vinv"] Variance.invariant
 
-/-- The polarity of a position: `+` for one entered in the ordinary direction,
-    `-` for one entered against it. Entering the promised type of a mutable
-    borrow reverses the polarity; all other recursive positions preserve it.
-
-    See `doc/BC/17-strong-reorg.typ`, which introduces polarities for
-    `polarity_ok` and `strong_endable`. -/
-inductive Polarity where
-  | positive
-  | negative
-  deriving DecidableEq, Inhabited
-
-attribute [typst "polpos"] Polarity.positive
-attribute [typst "polneg"] Polarity.negative
-
-/-- `p̄`: the opposite polarity. -/
-@[typst "polflip" [true] false]
-def Polarity.flip : Polarity → Polarity
-  | .positive => .negative
-  | .negative => .positive
-
-@[simp] theorem Polarity.flip_flip (p : Polarity) : p.flip.flip = p := by
-  cases p
-  · rfl
-  · rfl
-
 /-- `reverse(variance)`: swaps covariance and contravariance, fixes invariance. -/
 @[typst "vreverse" [true] false]
 def Variance.reverse : Variance → Variance

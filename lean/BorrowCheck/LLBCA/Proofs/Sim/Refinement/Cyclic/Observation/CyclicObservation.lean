@@ -75,14 +75,14 @@ theorem Value.cyclicSnapshot_constructor
 theorem Env.WellFormed.cml_payload_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {π π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {τ_p τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
     (hl : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hm : τ_view ∈ τ_f :: τs) :
     BC.SharedSubtype D Δ.toBC Γ v.toBC τ_view := by
   obtain ⟨Α, hlw⟩ := hΩ.wellFormed_read hl
-  obtain ⟨π_b', β', τ_p', τ_c', v', hb', ht⟩ := hΩ.cmlToCmb hl
+  obtain ⟨π_b', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v', hb', ht⟩ := hΩ.cmlToCmb hl
   have hπ := hΩ.cmbUnique hb hb'
   subst π_b'
   have heq := hb.det hb'
@@ -230,16 +230,6 @@ private theorem PlaceEval.snapshot_constructor_aux
   | derefShrBorrow hv hloan hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       cases hn
-  | enterDeadMutBorrow hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
-      subst hv
-      simp only [Value.toBC] at hs
-      exact hs.not_adt_mutBorrow.elim
-  | enterDeadShrBorrow hv hk hp ih =>
-      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
-      subst hv
-      simp only [Value.toBC] at hs
-      exact hs.not_adt_shrBorrow.elim
   | enterVirtualBottom hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst hv
@@ -293,7 +283,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       refine ⟨tables, _, ht, hroot, ?_⟩
       simp only [Value.toBC]
       exact .mutLoanDeadLeft rfl rfl hd hobs
-  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p τ_c τ_f τs P k
+  | @cyclicMutLoan pre borrowPath endPath source child out vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k
       hv hborrow hp ih =>
       intro T T_d c cons αs αs' τs' τsTarget vs ho hn hr hh hT hs
       subst source

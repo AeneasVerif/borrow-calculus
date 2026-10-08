@@ -22,7 +22,7 @@ def loan : Value → Option (Nat × LoanId × BC.Shape × BC.LftSet)
 
 def borrow : Value → Option (Nat × LoanId × BC.Shape × BC.LftSet)
   | .mutBorrow ℓ _ _ _ τ _ => some (0, ℓ, τ.shape, ∅)
-  | .cyclicMutBorrow ℓ Α_c _ _ _ v => some (1, ℓ, v.toBC.shape, Α_c)
+  | .cyclicMutBorrow ℓ Α_c _ _ _ _ _ v => some (1, ℓ, v.toBC.shape, Α_c)
   | .resBorrow _ ℓ _ _ τ _ _ _ _ _ => some (2, ℓ, τ.shape, ∅)
   | .cyclicResBorrow ℓ Α_c _ _ _ _ τ _ => some (3, ℓ, τ.shape, Α_c)
   | _ => none
@@ -31,7 +31,7 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   cases v with
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ₀ τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ Α_c α τ ts
-  | cyclicMutBorrow ℓ Α_c α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
+  | cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
@@ -41,7 +41,7 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   cases v with
   | lit l | var a v | tuple vs | box v | mutLoan vis ℓ α₀ α τ ts
   | mutBorrow ℓ α₀ α τ₀ τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ Α_c α τ ts
-  | cyclicMutBorrow ℓ Α_c α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
+  | cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
@@ -80,7 +80,7 @@ theorem mutBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
     ∃ α₀ α τ₀ τ u, v = .mutBorrow ℓ α₀ α τ₀ τ u ∧ τ.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, _, tp, _, tc, u, rfl⟩ |
     ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
   · exact ⟨α₀, α, τ₀, τ, u, rfl, by simp [borrow] at h; exact h.1⟩
   · simp [borrow] at h
@@ -89,15 +89,15 @@ theorem mutBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
 
 theorem cyclicBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {Α_c : BC.LftSet}
     (h : borrow v = some (1, ℓ, s, Α_c)) :
-    ∃ α tp tc u, v = .cyclicMutBorrow ℓ Α_c α tp tc u ∧ u.toBC.shape = s := by
+    ∃ α tp₀ tp tc₀ tc u, v = .cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc u ∧ u.toBC.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, tp₀, tp, tc₀, tc, u, rfl⟩ |
     ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
   · simp [borrow] at h
   · simp only [borrow, Option.some.injEq, Prod.mk.injEq, true_and] at h
     obtain ⟨hs, rfl⟩ := h
-    exact ⟨α, tp, tc, u, rfl, hs⟩
+    exact ⟨α, tp₀, tp, tc₀, tc, u, rfl, hs⟩
   · simp [borrow] at h
   · simp [borrow] at h
 
@@ -135,7 +135,7 @@ theorem resBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
       p.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, v, rfl⟩ |
     ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · simp [borrow] at h
   · simp [borrow] at h
@@ -147,7 +147,7 @@ theorem cyclicResBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape} {Α_c : BC.Lft
     ∃ b₀ b f₀ f p ts, v = .cyclicResBorrow ℓ Α_c b₀ b f₀ f p ts ∧ p.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, _, p, _, c, v, rfl⟩ |
     ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · simp [borrow] at h
   · simp [borrow] at h
@@ -270,15 +270,15 @@ theorem Env.WeakWellFormed.heads_transport
   · intro π vis ℓ A α tf ts hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
-    obtain ⟨π_b, β, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
-    obtain ⟨δ, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
-    exact ⟨π_b, δ, tp', tc', vc', hbr',
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
-  · intro π ℓ A β tp tc vc hr
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
-    obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
@@ -308,13 +308,12 @@ theorem Write.weak_heads_ancestor
     WeakHeads.loan v = WeakHeads.loan out ∧ WeakHeads.borrow v = WeakHeads.borrow out := by
   cases hw with
   | base he hout => exact (hP he).elim
-  | @cyclicMutBorrow v new out vc vc' ℓ Α_c β tp tc P Q hvEq hpath hout hwrite =>
+  | @cyclicMutBorrow v new out vc vc' ℓ Α_c β tp₀ tp tc₀ tc P Q hvEq hpath hout hwrite =>
       subst hvEq; subst hpath; subst hout
       have hcompat := OperandPreservation.write_toBC_compat hwrite (hr.after_child rfl)
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.2.1) hc
       exact ⟨rfl, congrArg (fun s => some (1, ℓ, s, Α_c)) hcompat.toShape⟩
   | var hvEq hpath hout | derefBox hvEq hpath hout | derefMutBorrow hvEq hpath hout
-  | deadMutBorrow hvEq hpath hout | deadShrBorrow hvEq hpath hout
   | virtualMutLoan hvEq hpath hout | fakeMutLoan hvEq hpath hout
   | shrLoan hvEq hpath hout | bot hvEq hpath hout
   | activatedResBorrow hvEq hpath hout | activatedResLoan hvEq hpath hout
@@ -425,44 +424,21 @@ private theorem metadata_of_shape
 
 theorem EnvWrite.weak_deadMutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {α : Option Lifetime} {tp tc : BC.Value} {ov : Option Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.deadMutBorrow α tp tc ov))
-    (hw : EnvWrite Ω π (.deadMutBorrow none tp tc ov) Ω') :
-    Ω'.WeakWellFormed D Δ Γ := by
-  have hv := hs.read hr
-  have hnew : (Value.deadMutBorrow none tp tc ov).WeakWellFormed D Δ := by
-    cases ov with
-    | none => exact hv
-    | some v =>
-        exact ⟨hv.1, hv.2.1.trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)), hv.2.2⟩
-  exact metadata_of_shape hw hr hs hnew
-    (by simp [Value.toBC, BC.Value.shape]) (by
-      intro e
-      cases ov with
-      | none => simp [Value.childAt]
-      | some v =>
-          cases e with
-          | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
+    {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.deadMutBorrow α tp₀ tp tc₀ tc))
+    (hw : EnvWrite Ω π (.deadMutBorrow none tp₀ tp tc₀ tc) Ω') :
+    Ω'.WeakWellFormed D Δ Γ :=
+  metadata_of_shape hw hr hs (by simpa only [Value.WeakWellFormed] using hs.read hr)
+    (by simp [Value.toBC, BC.Value.shape]) (fun _ => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_deadShrBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {α : Option Lifetime} {τ : BC.Value} {ov : Option Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.deadShrBorrow α τ ov))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ ov) Ω') :
-    Ω'.WeakWellFormed D Δ Γ := by
-  have hv := hs.read hr
-  have hnew : (Value.deadShrBorrow none τ ov).WeakWellFormed D Δ := by
-    cases ov with
-    | none => exact hv
-    | some v => exact ⟨hv.1.trans (.shrBorrow rfl rfl (.refl rfl)), hv.2⟩
-  exact metadata_of_shape hw hr hs hnew
-    (by simp [Value.toBC, BC.Value.shape]) (by
-      intro e
-      cases ov with
-      | none => simp [Value.childAt]
-      | some v =>
-          cases e with
-          | var | deref | loan | bot | cycle | ifThenElse | field i => rfl) ⟨rfl, rfl⟩
+    {α : Option Lifetime} {τ₀ τ : BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.deadShrBorrow α τ₀ τ))
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+    Ω'.WeakWellFormed D Δ Γ :=
+  metadata_of_shape hw hr hs (by simpa only [Value.WeakWellFormed] using hs.read hr)
+    (by simp [Value.toBC, BC.Value.shape]) (fun _ => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_shrBorrow_keep
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -477,9 +453,10 @@ theorem EnvWrite.weak_shrBorrow_kill
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ none) Ω') :
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
     Ω'.WeakWellFormed D Δ Γ :=
-  metadata_of_shape hw hr hs (hs.read hr).2.2
+  have hv := hs.read hr
+  metadata_of_shape hw hr hs ⟨hv.2.2, hv.1, hv.2.1⟩
     (by simp [Value.toBC, BC.Value.shape]) (fun _ => rfl) ⟨rfl, rfl⟩
 
 theorem EnvWrite.weak_shrLoan_end
@@ -511,9 +488,9 @@ theorem EnvWrite.weak_mutBorrow_keep
 
 theorem EnvWrite.weak_cyclicMutBorrow_keep
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {α : Option Lifetime} {tp tc : BC.Value} {v : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp tc v))
-    (hw : EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none tp tc v) Ω') :
+    {ℓ : LoanId} {α : Option Lifetime} {tp₀ tp tc₀ tc : BC.Value} {v : Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v))
+    (hw : EnvWrite Ω π (.cyclicMutBorrow ℓ Α_c none tp₀ tp tc₀ tc v) Ω') :
     Ω'.WeakWellFormed D Δ Γ :=
   metadata_of_shape hw hr hs (by simpa only [Value.WeakWellFormed] using hs.read hr)
     (by simp [Value.toBC, BC.Value.shape]) (by

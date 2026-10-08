@@ -174,23 +174,15 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall.2.2.2.2 hnone.2.2 rfl
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none => trivial
-        | some w =>
-            simp only [Value.noLifetimeFor] at hnone
-            change w.MutLoansLive (Γ.killSet Alpha)
-            exact ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) hall.2.2.2 hnone.2 rfl
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => trivial
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         trivial
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c w =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
-          omega) hall.2.2.2.2 hnone.2 rfl
+          omega) hall.2.2.2.2.2.2 hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
@@ -211,22 +203,14 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
           omega) hall.2 hnone.2 rfl
     | shrBorrow =>
         trivial
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none => trivial
-        | some w =>
-            simp only [Value.noLifetimeFor] at hnone
-            change w.MutLoansLive (Γ.killSet Alpha)
-            exact ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) hall.2.2 hnone.2 rfl
+    | deadShrBorrow α τ₀ τ => trivial
     | box w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall hnone rfl
-    | ifThenElse s b w τ =>
+    | ifThenElse s b w τ_i_0 τ =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
@@ -351,9 +335,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       | var hvalue _ _ => simp at hvalue
       | derefBox hvalue _ _ => simp at hvalue
       | derefMutBorrow hvalue _ _ => simp at hvalue
-      | deadMutBorrow hvalue _ _ => simp at hvalue
       | cyclicMutBorrow hvalue _ _ => simp at hvalue
-      | deadShrBorrow hvalue _ _ => simp at hvalue
       | virtualMutLoan hvalue _ _ => simp at hvalue
       | fakeMutLoan hvalue _ _ => simp at hvalue
       | bot hvalue _ _ => simp at hvalue

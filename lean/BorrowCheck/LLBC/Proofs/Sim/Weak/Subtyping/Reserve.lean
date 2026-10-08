@@ -57,7 +57,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .symbolicSubtype rfl rfl ih
   case ifThenElse =>
-    intro Α Λ source target v v' s b τ τ' hs ht hi ho ih
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hs ht hi ho ih
     subst source; subst target
     simp only [Value.loanSet, Value.loans] at ih ⊢
     exact .ifThenElse rfl rfl ih ho
@@ -117,16 +117,16 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Subtype.mutBorrow rfl rfl hα hp
     simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
   case cyclicMutBorrow =>
-    intro Α Λ v w ℓ A α β tp tc tp' tc' vc hv hw hα hp hc
+    intro Α Λ v w ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hw hα hp hc
     exact .cyclicMutBorrow hv hw hα hp hc
   case deadMutBorrow =>
-    intro Α Λ v w α β tp tp' tc tc' ov hv hw hα hp hc
+    intro Α Λ v w α β τ_p_0 tp tp' τ_c_0 tc tc' hv hw hα hp hc
     exact .deadMutBorrow hv hw hα hp hc
   case shrBorrow =>
     intro Α Λ v w ℓ α₀ τ₀ α β τ τ' hv hw hα hc
     exact .shrBorrow hv hw hα hc
   case deadShrBorrow =>
-    intro Α Λ v w α β τ τ' ov hv hw hα hc
+    intro Α Λ v w α β τ₀ τ τ' hv hw hα hc
     exact .deadShrBorrow hv hw hα hc
   case mutLoan =>
     intro Α Λ v w vis vis' ℓ α₀ α β tf ts ts' hv hw hα hprefix hseq hdead
@@ -217,12 +217,6 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w vc vc' τ τ' hv hw hc hs hf ht ih ihf
     subst v; subst w
     exact .botBotValue rfl rfl hc ih hf ht
-  case mutBorrowDeadRight =>
-    intro Α Λ v w α tp tc hv hd hf hc ht ih
-    exact .mutBorrowDeadRight hv hd hf hc ht
-  case shrBorrowDeadRight =>
-    intro Α Λ v w α τ hv hd hf ht ih
-    exact .shrBorrowDeadRight hv hd hf ht
   case virtualMutLoanRight =>
     intro Α Λ v w vc vc' α tf ts hv hw hl hs hf ht hseq ih ihf
     subst v; subst w

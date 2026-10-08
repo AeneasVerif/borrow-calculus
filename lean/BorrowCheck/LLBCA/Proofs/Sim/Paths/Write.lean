@@ -623,7 +623,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
           | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
       | base hp hv => cases hp
-      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+      | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
@@ -697,8 +697,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | fieldCons h _ _ _ _ => simp at h
       | base hp _ => simp at hp
       | derefMutBorrow h _ _ _ => simp at h
-      | deadMutBorrow h _ _ _ => simp at h
-      | deadShrBorrow h _ _ _ => simp at h
       | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
@@ -790,7 +788,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, Α_c, v_c, rfl⟩ | hhidden
+        ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
@@ -829,8 +827,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             | fieldCons h _ _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
-        | deadMutBorrow h _ _ _ => simp at h
-        | deadShrBorrow h _ _ _ => simp at h
         | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
@@ -845,8 +841,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
         | derefMutBorrow h _ _ _ => simp at h
-        | deadMutBorrow _ hp _ _ => simp at hp
-        | deadShrBorrow h _ _ _ => simp at h
         | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
@@ -863,8 +857,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | var => simp_all
         | derefBox => simp_all
         | derefMutBorrow => simp_all
-        | deadMutBorrow => simp_all
-        | deadShrBorrow => simp_all
         | cyclicMutBorrow => simp_all
         | virtualMutLoan => simp_all
         | fakeMutLoan => simp_all
@@ -936,8 +928,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
         | derefMutBorrow h _ _ _ => simp at h
-        | deadMutBorrow h _ _ _ => simp at h
-        | deadShrBorrow h _ _ _ => simp at h
         | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
@@ -1017,8 +1007,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | base hp _ => simp at hp
       | derefBox h _ _ _ => simp at h
       | derefMutBorrow h _ _ _ => simp at h
-      | deadMutBorrow h _ _ _ => simp at h
-      | deadShrBorrow h _ _ _ => simp at h
       | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
@@ -1090,8 +1078,6 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | base hp _ => simp at hp
       | derefBox h _ _ _ => simp at h
       | derefMutBorrow h _ _ _ => simp at h
-      | deadMutBorrow h _ _ _ => simp at h
-      | deadShrBorrow h _ _ _ => simp at h
       | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h

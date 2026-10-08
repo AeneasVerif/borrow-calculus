@@ -149,16 +149,6 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorrLoan.append .loan)
       exact ⟨targetOut, hcorrOut,
         .derefShrBorrow hv hloan' hallow hpe⟩
-  | enterDeadMutBorrow hv hallow hinner ih =>
-      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
-        ih (hcorr.append .bot)
-      exact ⟨targetOut, hcorrOut,
-        .enterDeadMutBorrow hv hallow hpe⟩
-  | enterDeadShrBorrow hv hallow hinner ih =>
-      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
-        ih (hcorr.append .bot)
-      exact ⟨targetOut, hcorrOut,
-        .enterDeadShrBorrow hv hallow hpe⟩
   | enterSharedLoan hv hk hinner ih =>
       obtain ⟨targetOut, hcorrOut, hpe⟩ :=
         ih (hcorr.append .loan)
@@ -284,13 +274,13 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
   · intro π_l vis ℓ Α_c α τ_f τs hloan
     obtain ⟨source_l, hcorr_l, hloanSource⟩ :=
       envRead_swap_heads hloan
-    obtain ⟨source_b, β, τ_p, τ_c, v_c,
+    obtain ⟨source_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
         hborrowSource, htype⟩ :=
       hwf.cmlToCmb hloanSource
     obtain ⟨π_b, hcorr_b, hborrow⟩ :=
       envRead_swap_heads hborrowSource
-    exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
       envRead_swap_heads hborrow
     obtain ⟨source_l, vis, α, τ_f, τs, hloanSource, htype⟩ :=
@@ -381,10 +371,6 @@ private theorem PlaceEval.consAnon_to_pushAnon
   | derefShrBorrow hv hloan hallow hinner ih =>
       exact .derefShrBorrow hv
         hloan.consAnon_to_pushAnon hallow ih
-  | enterDeadMutBorrow hv hallow hinner ih =>
-      exact .enterDeadMutBorrow hv hallow ih
-  | enterDeadShrBorrow hv hallow hinner ih =>
-      exact .enterDeadShrBorrow hv hallow ih
   | enterSharedLoan hv hk hinner ih =>
       exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow hinner ih =>
@@ -455,11 +441,11 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan.consAnon_to_pushAnon, hrelated⟩
   · intro π_l vis ℓ Α_c α τ_f τs hloan
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ :=
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ :=
       hwf.cmlToCmb hloan.pushAnon_to_consAnon
-    exact ⟨π_b, β, τ_p, τ_c, v_c,
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
       hborrow.consAnon_to_pushAnon, htype⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
       hwf.cmbToCml hborrow.pushAnon_to_consAnon
     exact ⟨π_l, vis, α, τ_f, τs,
@@ -674,8 +660,8 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           subst htail
           exact .ifThenElse rfl hP hout₂ (ih hw₂)
       | base hp => simp_all
-      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv
-      | cyclicMutBorrow hv | deadShrBorrow hv | virtualMutLoan hv
+      | var hv | derefBox hv | derefMutBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | bot hv | shrLoan hv | fieldTuple hv | fieldAdt hv
       | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
           cases hv
@@ -757,16 +743,6 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           subst eP
           exact Write.derefMutBorrow rfl hP hout₂ (ih hw₂)
       | _ => simp_all
-  | deadMutBorrow he hP hout _ ih =>
-      subst he
-      subst hout
-      cases h₂ with
-      | deadMutBorrow he₂ hP₂ hout₂ hw₂ =>
-          cases he₂
-          injection hP₂.symm.trans hP with _ eP
-          subst eP
-          exact Write.deadMutBorrow rfl hP hout₂ (ih hw₂)
-      | _ => simp_all
   | cyclicMutBorrow he hP hout _ ih =>
       subst he
       subst hout
@@ -776,16 +752,6 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           injection hP₂.symm.trans hP with _ eP
           subst eP
           exact Write.cyclicMutBorrow rfl hP hout₂ (ih hw₂)
-      | _ => simp_all
-  | deadShrBorrow he hP hout _ ih =>
-      subst he
-      subst hout
-      cases h₂ with
-      | deadShrBorrow he₂ hP₂ hout₂ hw₂ =>
-          cases he₂
-          injection hP₂.symm.trans hP with _ eP
-          subst eP
-          exact Write.deadShrBorrow rfl hP hout₂ (ih hw₂)
       | _ => simp_all
   | virtualMutLoan he hP hout _ ih =>
       subst he
@@ -1091,16 +1057,6 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel_l.append .loan)
       exact ⟨σ', hrel',
         .derefShrBorrow hu hloan' hallow hpe⟩
-  | enterDeadMutBorrow hu hallow _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ :=
-        ih (hrel.append .bot)
-      exact ⟨σ', hrel',
-        .enterDeadMutBorrow hu hallow hpe⟩
-  | enterDeadShrBorrow hu hallow _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ :=
-        ih (hrel.append .bot)
-      exact ⟨σ', hrel',
-        .enterDeadShrBorrow hu hallow hpe⟩
   | enterSharedLoan hu hk _ ih =>
       obtain ⟨σ', hrel', hpe⟩ :=
         ih (hrel.append .loan)
@@ -1205,7 +1161,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
       EnvRead (Env.consAnon v Ω') target r' ∧
       r'.mutBorrowId = some ℓ := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p_0, τ_p, w₀, rfl⟩ | ⟨A, β, τ_p, τ_c, w₀, rfl⟩ |
+    ⟨α₀, α, τ_p_0, τ_p, w₀, rfl⟩ | ⟨A, β, _, τ_p, _, τ_c, w₀, rfl⟩ |
     ⟨res_b, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · obtain ⟨target, current', hrel, htgt⟩ :=
       reloc_out_mutBorrow hlook hreadV hwrite hread
@@ -1396,13 +1352,13 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨π_l', hrel_l, hloan'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hloan
-    obtain ⟨π_b', β, τ_p, τ_c, v_c, hborrow', htype⟩ :=
+    obtain ⟨π_b', β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow', htype⟩ :=
       hwf.cmlToCmb hloan'
     obtain ⟨π_b, hrel_b, hborrow⟩ :=
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrow'
-    exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩
-  · intro π_b ℓ Α_c β τ_p τ_c v_c hborrow
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩
+  · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow
     obtain ⟨π_b', hrel_b, hborrow'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hborrow

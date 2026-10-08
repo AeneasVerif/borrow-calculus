@@ -236,14 +236,6 @@ private theorem shared_constructorFieldsSource
       intros
       subst_vars
       trivial
-  case mutBorrowDeadRight =>
-      intros
-      subst_vars
-      trivial
-  case shrBorrowDeadRight =>
-      intros
-      subst_vars
-      trivial
   case mutLoanDeadLeft =>
       intro Γ v w α a b he₀ he₁ hd h ih hs
       subst he₀; subst he₁
@@ -363,12 +355,6 @@ private theorem shared_constructorFields
   case bot =>
       intro Γ v w a b he₀ he₁ hs T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelow_none xs⟩
-  case mutBorrowDeadRight =>
-      intro Γ v w α p a he hd hs T Td c hD hT hc hw hsource xs hx
-      exact ⟨none, by simp only [he, constructorFields], fieldsBelow_none xs⟩
-  case shrBorrowDeadRight =>
-      intro Γ v w α a he hd hs T Td c hD hT hc hw hsource xs hx
-      exact ⟨none, by simp only [he, constructorFields], fieldsBelow_none xs⟩
   case mutLoan =>
       intro Γ v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
@@ -750,12 +736,6 @@ theorem sharedAdtHead_back
   case bot =>
       intro Γ v w a b he₀ he₁ hs hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
-  case mutBorrowDeadRight =>
-      intro Γ v w α p a he hd hs hh
-      simp only [he, sharedAdtHead, Bool.false_eq_true] at hh
-  case shrBorrowDeadRight =>
-      intro Γ v w α a he hd hs hh
-      simp only [he, sharedAdtHead, Bool.false_eq_true] at hh
   case mutLoan =>
       intro Γ v w α β a b he₀ he₁ hl hs ih hh
       subst he₀; subst he₁
@@ -884,11 +864,11 @@ theorem SharedSubtypeVT.adt_constructor
       subst hf
       exact .cons rfl rfl hlenτ hcompat hlen (fun i hi => hs i hi (by omega))
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
+  | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_cons_index
@@ -907,11 +887,11 @@ private theorem SharedSubtypeVT.adt_cons_index
       cases ht
       rfl
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
+  | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_mutLoan
@@ -927,11 +907,11 @@ private theorem SharedSubtypeVT.adt_mutLoan
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | mutLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
+  | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | shrLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_shrLoan
@@ -947,11 +927,11 @@ private theorem SharedSubtypeVT.adt_shrLoan
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | shrLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
+  | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight
-  | mutBorrowDeadRight | shrBorrowDeadRight | symbolicElim | symbolicSubtype
+  | symbolicElim | symbolicSubtype
   | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
 
 /-- Pull a selected constructor back into any supported initial view of an
@@ -1003,12 +983,12 @@ theorem SharedSubtypeVT.constructor_initial
             simp only [BCValueAllFrozenDeep] at hfr ⊢
             exact ⟨hfr.2.1, hfr.2.2.2.2⟩
       | resBorrowDeadRight ht => cases ht
-      | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
-      | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
+      | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+      | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
       | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | resLoan | resBorrow | cyclicResLoan
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-      | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
+      | shrLoanLeft | mutLoanRight | shrLoanRight
       | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
           simp_all only [reduceCtorEq]
   | adt U bs us =>

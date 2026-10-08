@@ -18,7 +18,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       exact .refl rfl
   | ifThenElse hv hp ih =>
-      rename_i π π' source child out s b other P k
+      rename_i π π' source child out s b other₀ other P k
       subst hv
       have hw := hs.read hr
       have hi := ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) hP
@@ -26,10 +26,10 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, if_false]
-          exact .ifThenElse rfl (hw.2.2.symm.trans hi.symm) hi.symm
+          exact .ifThenElse rfl (hw.2.2.1.symm.trans hi.symm) hi.symm
       | true =>
           simp only [Value.toBC, if_true]
-          exact .ifThenElse rfl hi.symm (hw.2.2.symm.trans hi.symm)
+          exact .ifThenElse rfl hi.symm (hw.2.2.1.symm.trans hi.symm)
   | derefBox hv hcons hp ih | derefMutBorrow hv hcons hc hp ih
   | derefMutBorrowDerefCapa hv hcons hc hl hp ih
   | fieldTuple hv hg hcons hp ih | fieldAdt hv hg hcons hp ih =>
@@ -70,18 +70,6 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | true =>
           simp only [Value.toBC]
           exact hi.trans (BC.Compat.resLoan rfl hw.2.1.symm (hcf.trans hf) (.refl rfl)).symm
-  | enterDeadMutBorrow hv hc hp ih =>
-      subst hv
-      have hw := hs.read hr
-      have hi := ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))) hP
-      simp only [Value.toBC]
-      exact hi.trans hw.2.1
-  | enterDeadShrBorrow hv hc hp ih =>
-      subst hv
-      have hw := hs.read hr
-      have hi := ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))) hP
-      simp only [Value.toBC]
-      exact hi.trans hw.1
   | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hc hp ih =>
       subst hv
       have hi := ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) hP
@@ -102,9 +90,9 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hi := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
       exact hi.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ A α β tp tc tf ts P k hv hb hp ih =>
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ A α β tp₀ tp tc₀ tc tf ts P k hv hb hp ih =>
       subst hv
-      obtain ⟨π_b, β₀, tp₀, tc₀, vc₀, hb₀, hc⟩ := hs.cmlToCmb hr
+      obtain ⟨π_b, β₀, tp₀₀, tp₀, tc₀₀, tc₀, vc₀, hb₀, hc⟩ := hs.cmlToCmb hr
       have he := hs.borrowUnique hb₀ hb rfl rfl
       subst π_b
       cases hb₀.det hb
@@ -143,7 +131,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.ifThenElse rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he
@@ -157,7 +145,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he; cases hQ
           exact ih (hr.append (.derefBox rfl rfl (.base rfl rfl))) hq
       | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -170,7 +158,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he; cases hQ
           exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -183,7 +171,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he; cases hQ
           exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -199,40 +187,10 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases hl.det hl'
           exact ih (hl.append (.shrLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he
       | enterActivatedResBorrow he | enterActivatedResLoan he | enterReservedLoan he | cyclicResBorrow he => cases he
-  | enterDeadMutBorrow hv hk hp ih =>
-      subst hv
-      cases h₂ with
-      | ifThenElse he => cases he
-      | base hP he =>
-          subst he
-          exact (PlaceEval.enterDeadMutBorrow rfl hk hp).empty_compat hs hr hP
-      | enterDeadMutBorrow he hk hq =>
-          cases he
-          exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl))) hq
-      | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadShrBorrow he | enterSharedLoan he | enterVirtualMutLoan he
-      | enterFakeMutLoan he | cyclicMutLoan he | enterVirtualBottom he
-      | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
-      | enterReservedLoan he | cyclicResBorrow he => cases he
-  | enterDeadShrBorrow hv hk hp ih =>
-      subst hv
-      cases h₂ with
-      | ifThenElse he => cases he
-      | base hP he =>
-          subst he
-          exact (PlaceEval.enterDeadShrBorrow rfl hk hp).empty_compat hs hr hP
-      | enterDeadShrBorrow he hk hq =>
-          cases he
-          exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl))) hq
-      | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterSharedLoan he | enterVirtualMutLoan he
-      | enterFakeMutLoan he | cyclicMutLoan he | enterVirtualBottom he
-      | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
-      | enterReservedLoan he | cyclicResBorrow he => cases he
   | enterSharedLoan hv hk hp ih =>
       subst hv
       cases h₂ with
@@ -244,7 +202,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterVirtualMutLoan he
+      | enterVirtualMutLoan he
       | enterFakeMutLoan he | cyclicMutLoan he | enterVirtualBottom he
       | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -259,7 +217,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterFakeMutLoan he | cyclicMutLoan he | enterVirtualBottom he
       | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -274,7 +232,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | cyclicMutLoan he | enterVirtualBottom he
       | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -292,7 +250,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases hb.det hb'
           exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | enterVirtualBottom he
       | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -307,7 +265,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.bot rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | fieldTuple he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -321,7 +279,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases Option.some.inj (hg.symm.trans hg')
           exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldAdt he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -335,7 +293,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases Option.some.inj (hg.symm.trans hg')
           exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | enterActivatedResBorrow he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -350,7 +308,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he | enterActivatedResLoan he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -365,7 +323,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he | enterActivatedResBorrow he
       | enterReservedLoan he | cyclicResBorrow he => cases he
@@ -380,7 +338,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases he
           exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he | enterActivatedResBorrow he
       | enterActivatedResLoan he | cyclicResBorrow he => cases he
@@ -397,7 +355,7 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           cases hl.det hl'
           exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he
-      | enterDeadMutBorrow he | enterDeadShrBorrow he | enterSharedLoan he
+      | enterSharedLoan he
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he | enterActivatedResBorrow he
       | enterActivatedResLoan he | enterReservedLoan he => cases he

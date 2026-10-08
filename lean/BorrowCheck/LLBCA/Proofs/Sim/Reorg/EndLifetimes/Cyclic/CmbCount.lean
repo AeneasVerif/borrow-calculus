@@ -32,21 +32,19 @@ mutual
 /-- The number of old CMB and whole reserved CRB occurrences a value carries. -/
 noncomputable def Value.cmbCount : Value → Nat
   | .lit _ _ => 0
-  | .ifThenElse _ _ v _ => v.cmbCount
+  | .ifThenElse _ _ v _ _ => v.cmbCount
   | .var _ v => v.cmbCount
   | .tuple vs => Values.cmbCount vs
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cmbCount
-  | .deadMutBorrow _ _ _ none => 0
-  | .deadMutBorrow _ _ _ (some v) => v.cmbCount
+  | .deadMutBorrow _ _ _ _ _ => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 0
-  | .cyclicMutBorrow _ _ _ _ _ v => 1 + v.cmbCount
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
   | .shrLoan _ _ _ v => v.cmbCount
   | .shrBorrow _ _ _ _ _ => 0
-  | .deadShrBorrow _ _ none => 0
-  | .deadShrBorrow _ _ (some v) => v.cmbCount
+  | .deadShrBorrow _ _ _ => 0
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.cmbCount
   | .resBorrow .. => 0
@@ -165,21 +163,17 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     exact Nat.le_refl _
   case deadMutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _ _
+    intros
     subst_vars
-    cases v_inner with
-    | none => exact Nat.le_refl _
-    | some => exact Nat.le_refl _
+    exact Nat.le_refl _
   case shrBorrow =>
     intros
     subst_vars
     exact Nat.le_refl _
   case deadShrBorrow =>
-    intro _ _ _ _ _ _ _ _ v_inner hv hv' _ _
+    intros
     subst_vars
-    cases v_inner with
-    | none => exact Nat.le_refl _
-    | some => exact Nat.le_refl _
+    exact Nat.le_refl _
   case mutLoan =>
     intros
     subst_vars
@@ -249,14 +243,6 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     simp only [Value.cmbCount]
     assumption
-  case mutBorrowDeadRight =>
-    intros
-    subst_vars
-    exact Nat.le_refl _
-  case shrBorrowDeadRight =>
-    intros
-    subst_vars
-    exact Nat.le_refl _
   case virtualMutLoanRight =>
     intros
     subst_vars
@@ -319,13 +305,11 @@ private noncomputable def Value.cmbCountAt
   | [] => some v.cmbCount
   | e :: P =>
       match v, e with
-      | .ifThenElse _ _ v _, .ifThenElse => v.cmbCountAt P
+      | .ifThenElse _ _ v _ _, .ifThenElse => v.cmbCountAt P
       | .var _ v, .var => v.cmbCountAt P
       | .box v, .deref => v.cmbCountAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.cmbCountAt P
-      | .deadMutBorrow _ _ _ (some v), .bot => v.cmbCountAt P
-      | .deadShrBorrow _ _ (some v), .bot => v.cmbCountAt P
-      | .cyclicMutBorrow _ _ _ _ _ v, .cycle => v.cmbCountAt P
+      | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
       | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
@@ -364,8 +348,6 @@ private theorem Read.cmbCountAt
   | derefBox hv hP hinner ih
   | ifThenElse hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
-  | deadMutBorrow hv hP hinner ih
-  | deadShrBorrow hv hP hinner ih
   | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
@@ -433,8 +415,6 @@ private theorem Write.cmbCount_balance
   | derefBox hv hP hout hinner ih
   | ifThenElse hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
-  | deadMutBorrow hv hP hout hinner ih
-  | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih

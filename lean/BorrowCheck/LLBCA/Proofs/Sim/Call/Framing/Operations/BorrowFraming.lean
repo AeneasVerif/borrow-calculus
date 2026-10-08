@@ -146,7 +146,7 @@ theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}
   refine EnlargeCyclicSets.lift FrameTransport.refl FrameTransport.trans ?_ h
   intro Ω Ω' hd
   cases hd with
-  | @mutable π_b π_l vis _ _ _ _ _ _ _ _ _ _ _ hb hl _ _ hwb hwl =>
+  | @mutable π_b π_l vis _ _ _ _ _ _ _ _ _ _ _ _ _ hb hl _ _ hwb hwl =>
       have hbc : ∀ {ℓ A A' α τ_f τs},
           (Value.cyclicMutLoan vis ℓ A' α τ_f τs).toBC =
             (Value.cyclicMutLoan vis ℓ A α τ_f τs).toBC := by

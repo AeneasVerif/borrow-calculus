@@ -15,23 +15,24 @@ private inductive ReturnObservation where
 private def Value.returnObservations : Value → List ReturnObservation
   | .lit none lv => [.literal lv.lit]
   | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
-  | .ifThenElse s b child _ => .conditional s b :: child.returnObservations
+  | .ifThenElse s b child _ _ => .conditional s b :: child.returnObservations
   | .tuple vs | .adt _ _ _ _ _ vs => vs.flatMap Value.returnObservations
   | .var _ child | .box child | .mutBorrow _ _ _ _ _ child
-  | .cyclicMutBorrow _ _ _ _ _ child | .virtualMutLoan _ _ child _ _
+  | .cyclicMutBorrow _ _ _ _ _ _ _ child | .virtualMutLoan _ _ child _ _
   | .fakeMutLoan _ child | .shrLoan _ _ _ child | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .cyclicResLoan _ _ _ _ _ _ _ child => child.returnObservations
-  | .deadMutBorrow _ _ _ inner | .deadShrBorrow _ _ inner | .bot inner _ =>
+  | .bot inner _ =>
       match inner with
       | none => []
       | some child => child.returnObservations
-  | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => []
+  | .deadMutBorrow .. | .deadShrBorrow .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
+  | .resBorrow .. | .cyclicResBorrow .. => []
 
 private def ReturnObservation.At : ReturnObservation → Value → Prop
   | .literal raw, .lit _ lv => raw = lv.lit
   | .symbolic s raw, .lit (some (t, _)) lv => s = t ∧ raw = lv.lit
-  | .conditional s b, .ifThenElse t c _ _ => s = t ∧ b = c
+  | .conditional s b, .ifThenElse t c _ _ _ => s = t ∧ b = c
   | _, _ => False
 
 private theorem ReturnObservation.mem_head {a : ReturnObservation} {v : Value}
@@ -81,7 +82,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
               rcases ha with rfl | rfl
               · exact ⟨[], _, .base rfl rfl, rfl⟩
               · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
-      | ifThenElse s b child other =>
+      | ifThenElse s b child τ_i_0 other =>
           simp only [Value.returnObservations, List.mem_cons] at ha
           rcases ha with rfl | ha
           · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
@@ -95,7 +96,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           exact returnObservation_prepend (e := .deref) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
-      | cyclicMutBorrow k Α_c α p c child =>
+      | cyclicMutBorrow k Α_c α τ_p_0 p τ_c_0 c child =>
           exact returnObservation_prepend (e := .cycle) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
@@ -106,7 +107,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           exact returnObservation_prepend (e := .loan) rfl
             (ih (sizeOf child) (by simp at hn; omega)
               (by simpa only [Value.returnObservations] using ha) rfl)
-      | deadMutBorrow α p c inner | deadShrBorrow α τ inner | bot inner τ =>
+      | bot inner τ =>
           cases inner with
           | none => simp only [Value.returnObservations, List.not_mem_nil] at ha
           | some child =>
@@ -121,7 +122,8 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           apply returnObservation_prepend (e := .field i)
           · simpa only [Value.childAt, he] using List.getElem?_eq_getElem hi
           · exact ih (sizeOf child) (by simp at hn; omega) ha rfl
-      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | deadMutBorrow
+      | deadShrBorrow =>
           simp only [Value.returnObservations, List.not_mem_nil] at ha
 
 private theorem Read.returnObservations {v w : Value} {P : PathElems}
@@ -129,7 +131,7 @@ private theorem Read.returnObservations {v w : Value} {P : PathElems}
   induction hr with
   | base hp hw => subst_vars; exact List.Subset.refl _
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
-  | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | cyclicMutBorrow hv hp hi ih
+  | cyclicMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | bot hv hp hi ih | shrLoan hv hp hi ih
   | resLoan hv hp hi ih | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
   | cyclicResLoan hv hp hi ih =>
@@ -164,21 +166,11 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
   case transRule =>
     intro Α Λ v mid w hs ht ihs iht a ha
     exact ihs (iht ha)
-  case literalValue | cyclicMutBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
-    | cyclicResBorrow | cyclicResLoan | botBotEmpty | mutBorrowDeadRight | shrBorrowDeadRight
+  case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
+    | cyclicResBorrow | cyclicResLoan | botBotEmpty
     | activatedResBorrowRight | activatedResLoanRight =>
     intros; subst_vars
     simpa only [Value.returnObservations] using List.Subset.refl _
-  case deadMutBorrow =>
-    intro Α Λ v w α β p p' c c' inner hv hw hg hp hc
-    subst_vars
-    cases inner with
-    | none | some => simp only [Value.returnObservations, List.Subset.refl]
-  case deadShrBorrow =>
-    intro Α Λ v w α β t t' inner hv hw hg ht
-    subst_vars
-    cases inner with
-    | none | some => simp only [Value.returnObservations, List.Subset.refl]
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
     | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight | activatedResBorrow
     | activatedResLoan | resLoan | fakeMutLoanDeadLeft | shrLoanDeadLeft
@@ -256,7 +248,7 @@ private theorem Write.returnObservation_head {v w new : Value} {P : PathElems}
       | literal | symbolic => simp only [ReturnObservation.At] at ha
       | conditional => simpa only [ReturnObservation.At] using ha
   | var hv hp hw hi | derefBox hv hp hw hi | derefMutBorrow hv hp hw hi
-  | deadMutBorrow hv hp hw hi | deadShrBorrow hv hp hw hi | cyclicMutBorrow hv hp hw hi
+  | cyclicMutBorrow hv hp hw hi
   | virtualMutLoan hv hp hw hi | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi
   | resLoan hv hp hw hi | activatedResLoan hv hp hw hi | activatedResBorrow hv hp hw hi
   | cyclicResLoan hv hp hw hi | bot hv hp hw hi
@@ -295,11 +287,11 @@ private theorem ReturnObservation.symbolic_at {s : SymbolId} {raw : BC.Literal.V
 
 private theorem ReturnObservation.conditional_at {s : SymbolId} {b : Bool} {v : Value}
     (h : (ReturnObservation.conditional s b).At v) :
-    ∃ child other, v = .ifThenElse s b child other := by
+    ∃ child other₀ other, v = .ifThenElse s b child other₀ other := by
   cases v with
-  | ifThenElse t c child other =>
+  | ifThenElse t c child other₀ other =>
       obtain ⟨rfl, rfl⟩ := h
-      exact ⟨child, other, rfl⟩
+      exact ⟨child, other₀, other, rfl⟩
   | lit | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -344,14 +336,9 @@ private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω') :
     Ω.ReturnOrigins Ω' := by
   cases h with
-  | @deadMutBorrow π α p c inner hr hw =>
+  | deadMutBorrow hr hw | deadShrBorrow hr hw =>
       apply hw.returnOrigins_of_subset hr
-      cases inner with
-      | none | some => simp only [Value.returnObservations, List.Subset.refl]
-  | @deadShrBorrow π α τ inner hr hw =>
-      apply hw.returnOrigins_of_subset hr
-      cases inner with
-      | none | some => simp only [Value.returnObservations, List.Subset.refl]
+      simp only [Value.returnObservations, List.Subset.refl]
   | shrBorrowKeep hr hd hl hw | shrLoan hr hd hw
   | mutBorrowKeep hr hd hl hw | fakeMutLoan hr hd hw
   | cyclicMutBorrowKeep hr hw | cyclicMutLoan hr hd hw
@@ -441,12 +428,12 @@ private theorem Env.ReturnOrigins.symbolicOrigin {Ω Ω' : Env}
   exact ⟨ρ, vis₀, lv₀, hs, he⟩
 
 private theorem Env.ReturnOrigins.conditionalOrigin {Ω Ω' : Env}
-    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
-    (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
-    ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀) := by
+    (h : Ω.ReturnOrigins Ω') {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+    (hr : EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ)) :
+    ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀) := by
   obtain ⟨ρ, w, hs, hat⟩ := h hr (a := .conditional s b) ⟨rfl, rfl⟩
-  obtain ⟨v₀, τ₀, rfl⟩ := ReturnObservation.conditional_at hat
-  exact ⟨ρ, v₀, τ₀, hs⟩
+  obtain ⟨v₀, τ₀_i_0, τ₀, rfl⟩ := ReturnObservation.conditional_at hat
+  exact ⟨ρ, v₀, τ₀_i_0, τ₀, hs⟩
 
 /-- Ending operations never introduce a physical symbolic identifier or change its raw literal. -/
 theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -459,15 +446,15 @@ theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Ending operations retain every surviving conditional's guard and selected bit. -/
 theorem DirectReorgEnd.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
-    {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ : BC.Value}
-    (hr : EnvRead Ω' π (.ifThenElse s b v τ)) :
-    ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀) :=
+    {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
+    (hr : EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ)) :
+    ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀) :=
   Env.ReturnOrigins.conditionalOrigin h.returnOrigins hr
 
 private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
-    {τ_p τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
-    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
+    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
     (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
     Ω.ReturnOrigins Ω₂ := by
@@ -484,14 +471,14 @@ private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Physical provenance for a two-write give-back, independent of linkage invariants. -/
 theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
-    {τ_p τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
-    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
+    (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
     (hr : EnvRead Ω π_c current) (hs : SubtypeSteps D Δ Γ current restored) :
     (∀ {π s vis lv}, EnvRead Ω₂ π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit) ∧
-    (∀ {π s b v τ}, EnvRead Ω₂ π (.ifThenElse s b v τ) →
-      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) := by
+    (∀ {π s b v τ_i_0 τ}, EnvRead Ω₂ π (.ifThenElse s b v τ_i_0 τ) →
+      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) := by
   have h : Ω.ReturnOrigins Ω₂ := hw₁.returnedOrigins hw₂ hr hs
   exact ⟨Env.ReturnOrigins.symbolicOrigin h, Env.ReturnOrigins.conditionalOrigin h⟩
 

@@ -32,7 +32,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     v.WeakWellFormed D Δ := by
   cases v with
   | lit q lv => trivial
-  | ifThenElse s b v τ => exact ⟨h.1.weak hD, h.2⟩
+  | ifThenElse s b v τ_i_0 τ =>
+      exact ⟨h.1.weak hD, h.2.1, h.2.2.1, h.2.2.2.1.toCompat hD h.2.2.2.2, h.2.2.2.2⟩
   | var a v =>
       obtain ⟨τ, hl, hv, ht, hf, hw, hforget⟩ := h
       exact ⟨τ, hl, hw, BC.Subtype.toCompat hD ht hv.toBC, hv.weak hD⟩
@@ -42,17 +43,17 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow ℓ α₀ α tp₀ tp v =>
       exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
         BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.2, (h.2.2.1.wellFormed_iff hD).mp h.2.2.2.2⟩
-  | deadMutBorrow α tp tc ov =>
-      cases ov with
-      | none => exact ⟨h.1, h.2.2.1, h.2.2.2⟩
-      | some v =>
-          exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.2.1.toBC,
-            h.2.2.2.2.1.weak hD, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
+      exact ⟨hc, hp, hcur, BC.Subtype.toCompat hD hsub hp, (hsub.wellFormed_iff hD).mp hp,
+        hshr.toCompat hD hc₀, hc₀⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1⟩
-  | cyclicMutBorrow ℓ Α_c α tp tc v =>
-      exact ⟨h.1, BC.Subtype.toCompat hD h.2.2.1 h.2.2.2.1.toBC,
-        h.2.2.2.1.weak hD, h.2.2.2.2.1, h.2.2.2.2.2⟩
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
+      obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
+      exact ⟨hc, BC.Subtype.toCompat hD hty hv.toBC,
+        hv.weak hD, hp, hcur, BC.Subtype.toCompat hD hsub hp, (hsub.wellFormed_iff hD).mp hp,
+        hshr.toCompat hD hc₀, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>
       exact ⟨h.1.weak hD, BC.Subtype.toCompat hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1⟩
@@ -60,10 +61,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨h.2.1.toCompat hD h.2.2.1, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ ov =>
-      cases ov with
-      | none => exact h.2
-      | some v => exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2⟩
+  | deadShrBorrow α τ₀ τ => exact ⟨h.2.1, h.2.2.1.toCompat hD h.2.2.2, h.2.2.2⟩
   | resLoan =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf⟩
@@ -127,8 +125,8 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
       (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2.1).symm⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β, p, c, vc, hb, ht⟩ := h.cmlToCmb hl
-    exact ⟨π_b, β, p, c, vc, hb,
+    obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
+    exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
       BC.Subtype.toCompat h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb

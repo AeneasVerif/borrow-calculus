@@ -19,17 +19,14 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resBorrow he hα hβ hm hf hs =>
       cases he
       exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
-  | mutBorrowDeadRight he hd hc =>
-      cases he
-      exact hd.not_live hγ
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
-  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
   | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he => cases he
 
@@ -53,13 +50,13 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
       cases he
       exact (hi.pendingBorrow_not_live_mutBorrow hv hγ).elim
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
-  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
-  | activatedResBorrow he | activatedResBorrowSkip he | mutBorrowDeadRight he
+  | activatedResBorrow he | activatedResBorrowSkip he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he => cases he
 
@@ -69,7 +66,6 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
-    (hγ : BC.LftLive Γ γ)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.mutBorrow (some γ) promise current)) :
     BC.SharedSubtype D Δ.toBC Γ p current := by
@@ -77,17 +73,14 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he; cases ht
       exact .transRule ((hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1) hs
-  | mutBorrowDeadRight he hd hc =>
-      cases he
-      exact (hd.not_live hγ).elim
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
-  | deadMutBorrowSkip he | shrBorrow he | deadShrBorrow he | deadShrBorrowSkip he
+  | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
   | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he | shrBorrowDeadRight he
+  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he => cases he
 

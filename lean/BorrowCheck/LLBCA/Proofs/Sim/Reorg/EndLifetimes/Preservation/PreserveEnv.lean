@@ -132,22 +132,6 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
           exact ⟨hwfOut', fun hview =>
             hviews₁ (hviews₀ hview)⟩⟩
-  | enterDeadMutBorrow hv hallow hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.bot])
-      exact ⟨out', π',
-        .enterDeadMutBorrow rfl hallow hpe', hview⟩
-  | enterDeadShrBorrow hv hallow hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [PathElem.bot])
-      exact ⟨out', π',
-        .enterDeadShrBorrow rfl hallow hpe', hview⟩
   | enterSharedLoan hv hk hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -173,7 +157,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hview⟩
   | @cyclicMutLoan π π_b π_out v v_c out vis ℓ Α_c α β
-      τ_p τ_bc τ_f τ_seq P capa
+      τ_p_0 τ_p τ_bc_0 τ_bc τ_f τ_seq P capa
       hv hborrow hinner ih =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
          borrow, exactly like `PlaceProj-Deref-SharedBorrow` jumps to the
@@ -183,7 +167,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
          inner place evaluation is first replayed in `Ω'` at the *old* retained
          value and then transported by `Value.RetainedTransform.placeEval`. -/
       subst hv
-      obtain ⟨π_b', β', τ'_p, τ'_bc, v'_c, hborrow', hvalueTransform, _, _⟩ :=
+      obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_bc_0, τ'_bc, v'_c, hborrow', hvalueTransform, _, _⟩ :=
         htransform.cyclicMutBorrowTarget hborrow
       have hrootBorrow := hborrow.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
@@ -278,8 +262,8 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
-    (hconditionals : ∀ {π s b v τ}, EnvRead Ω' π (.ifThenElse s b v τ) →
-      ∃ ρ v₀ τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀)) :
+    (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
+      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
   refine {
     declsWf := hwf.declsWf
@@ -309,13 +293,13 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
     obtain ⟨ρ', vis₁, lv₁, hs', he'⟩ := hsymbols hr'
     exact he.trans ((hwf.symbolicAgreement hs hs').trans he'.symm)
-  · intro π π' s vis lv b v τ hr hr'
+  · intro π π' s vis lv b v τ_i_0 τ hr hr'
     obtain ⟨ρ, vis₀, lv₀, hs, he⟩ := hsymbols hr
-    obtain ⟨ρ', v₀, τ₀, hs'⟩ := hconditionals hr'
+    obtain ⟨ρ', v₀, τ₀_i_0, τ₀, hs'⟩ := hconditionals hr'
     exact he.trans (hwf.symbolicConditionalAgreement hs hs')
-  · intro π π' s b b' v v' τ τ' hr hr'
-    obtain ⟨ρ, v₀, τ₀, hs⟩ := hconditionals hr
-    obtain ⟨ρ', v₁, τ₁, hs'⟩ := hconditionals hr'
+  · intro π π' s b b' v v' τ_i_0 τ τ'_i_0 τ' hr hr'
+    obtain ⟨ρ, v₀, τ₀_i_0, τ₀, hs⟩ := hconditionals hr
+    obtain ⟨ρ', v₁, τ₁_i_0, τ₁, hs'⟩ := hconditionals hr'
     exact hwf.conditionalAgreement hs hs'
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}

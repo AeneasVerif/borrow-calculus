@@ -193,23 +193,6 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
       SubtypeH D Δ 1 Γ Α v₀ v₁
-  /-- Subtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ_p τ_c : Value},
-      v₁ = .mutBorrow α τ_p τ_c →
-      LftDead Γ α →
-      Forgettable D Δ Γ Α false v₀ →
-      Compat D τ_p τ_c →
-      Compat D v₀ (.mutBorrow α τ_p τ_c) →
-      SubtypeH D Δ 1 Γ Α v₀ v₁
-  /-- Subtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ : Value},
-      v₁ = .shrBorrow α τ →
-      LftDead Γ α →
-      Forgettable D Δ Γ Α false v₀ →
-      Compat D v₀ (.shrBorrow α τ) →
-      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
@@ -432,9 +415,6 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | tuple he₀ he₁ hlen _ hs =>
       exact .tuple he₀ he₁ hlen (fun i hi => (hs i hi).toSubtype)
   | bot he₀ he₁ hf hc => exact .bot he₀ he₁ hf hc
-  | mutBorrowDeadRight he hdead hf hpc hc =>
-      exact .mutBorrowDeadRight he hdead hf hpc hc
-  | shrBorrowDeadRight he hdead hf hc => exact .shrBorrowDeadRight he hdead hf hc
   | mutLoanDeadLeft he₀ he₁ hdead h =>
       exact .mutLoanDeadLeft he₀ he₁ hdead h.toSubtype
   | shrLoanDeadLeft he₀ he₁ hdead h =>
@@ -563,10 +543,6 @@ theorem SubtypeH.monoAlpha {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
   | tuple he₀ he₁ hlen hlenn hs =>
       exact .tuple he₀ he₁ hlen hlenn (fun i hi => (hs i hi).monoAlpha hΓΓ' hΑ)
   | bot he₀ he₁ hf hc => exact .bot he₀ he₁ ((hf.mono hΓΓ').change_alpha hF) hc
-  | mutBorrowDeadRight he hdead hf hpc hc =>
-      exact .mutBorrowDeadRight he (hΓΓ'.lftDead hdead) ((hf.mono hΓΓ').change_alpha hF) hpc hc
-  | shrBorrowDeadRight he hdead hf hc =>
-      exact .shrBorrowDeadRight he (hΓΓ'.lftDead hdead) ((hf.mono hΓΓ').change_alpha hF) hc
   | mutLoanDeadLeft he₀ he₁ hdead h =>
       exact .mutLoanDeadLeft he₀ he₁ (hΓΓ'.lftDead hdead) (h.monoAlpha hΓΓ' hΑ)
   | shrLoanDeadLeft he₀ he₁ hdead h =>
@@ -776,7 +752,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -869,12 +845,6 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc _
       exact ⟨1, .bot he₀ he₁ hf hc⟩
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ he hdead hf hpc hc _
-      exact ⟨1, .mutBorrowDeadRight he hdead hf hpc hc⟩
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ _ he hdead hf hc _
-      exact ⟨1, .shrBorrowDeadRight he hdead hf hc⟩
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       obtain ⟨n, hn⟩ := ih

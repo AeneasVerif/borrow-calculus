@@ -43,7 +43,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
       | i32 n => cases he
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowDeadRight
   | box | tuple | bot
-  | mutBorrowDeadRight | shrBorrowDeadRight | adt | cons | consAdt | adtStruct =>
+  | adt | cons | consAdt | adtStruct =>
     intros
     subst_vars
     trivial

@@ -45,27 +45,9 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
       exact step hr hw (fun hf => hn ⟨frozen_opt_live hf.1, frozen_opt_live hf.2.1⟩)
         (by simp only [Call.varPayloads])
   | deadMutBorrow hr hn hw =>
-      apply step hr hw
-      · intro hf
-        rename_i inner
-        cases inner with
-        | none => exact hn (frozen_opt_live hf.1)
-        | some v => exact hn (frozen_opt_live hf.1)
-      · rename_i inner
-        cases inner with
-        | none => simp only [Call.varPayloads]
-        | some v => simp only [Call.varPayloads]
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
   | deadShrBorrow hr hn hw =>
-      apply step hr hw
-      · intro hf
-        rename_i inner
-        cases inner with
-        | none => exact hn (frozen_opt_live hf.1)
-        | some v => exact hn (frozen_opt_live hf.1)
-      · rename_i inner
-        cases inner with
-        | none => simp only [Call.varPayloads]
-        | some v => simp only [Call.varPayloads]
+      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
   | shrBorrowKeep hr hn hd hl hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.2.2.1)) (by simp only [Call.varPayloads])
   | shrLoan hr hn hd hw =>

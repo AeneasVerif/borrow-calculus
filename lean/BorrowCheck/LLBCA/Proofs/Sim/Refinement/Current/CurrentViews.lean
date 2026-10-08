@@ -51,7 +51,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
       | true => exact ⟨rfl, CurrentViewsList.refl vs⟩
   | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
   | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
-  | cyclicMutBorrow ℓ Α_c α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
   | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 termination_by sizeOf v
 
@@ -167,8 +167,8 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
             Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans hget)
           rw [heq] at hs
           exact ⟨rfl, CurrentViewsList.set hget (ih hs rfl)⟩
-  | var hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih
-  | deadShrBorrow hv hPi hout hw ih | cyclicMutBorrow hv hPi hout hw ih
+  | var hv hPi hout hw ih
+  | cyclicMutBorrow hv hPi hout hw ih
   | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
@@ -330,7 +330,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
           | true => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
-      | cyclicMutBorrow ℓ Α_c α τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}

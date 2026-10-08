@@ -63,7 +63,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       generalizing v target Α with
   | h n ih =>
     cases v with
-    | ifThenElse s b child τ =>
+    | ifThenElse s b child τ_i_0 τ =>
         have hsmall : sizeOf child < n := by simp at hsize ⊢; omega
         cases b with
         | false =>
@@ -107,7 +107,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         exact hend
     | cyclicMutLoan =>
         exact hend
-    | cyclicMutBorrow ℓ Α_c β τ_p τ_c current =>
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current =>
         simpa only [Value.endHardShrBorrows, Value.toBC] using hend
     | var =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
@@ -171,11 +171,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutBorrowLive
               rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendPromise hendCurrent'
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none => exact hend
-        | some current =>
-            simpa [Value.endHardShrBorrows, Value.toBC] using hend
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hend
     | virtualMutLoan =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | fakeMutLoan α current =>
@@ -244,11 +240,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           simpa [Value.endHardShrBorrows, hα₀, Value.toBC] using
             BC.Value.EndLifetimes.shrBorrow_none_left hαDead hend'
         · simpa [Value.endHardShrBorrows, hα₀] using hend
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none => exact hend
-        | some current =>
-            simpa [Value.endHardShrBorrows, Value.toBC] using hend
+    | deadShrBorrow α τ₀ τ => exact hend
     | box current =>
         have hlt : sizeOf current < n := by
           simp at hsize ⊢

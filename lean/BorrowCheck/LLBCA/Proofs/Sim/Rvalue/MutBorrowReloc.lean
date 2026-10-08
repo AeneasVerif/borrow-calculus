@@ -309,16 +309,6 @@ theorem PlaceEval.mutBorrowReloc_out
       exact ⟨ρ', hrel',
         PlaceEval.derefShrBorrow
           hv hloan' hallow hpe'⟩
-  | enterDeadMutBorrow hv hallow hinner ih =>
-      obtain ⟨ρ', hrel', hpe'⟩ :=
-        ih (hrel.append .bot)
-      exact ⟨ρ', hrel',
-        PlaceEval.enterDeadMutBorrow hv hallow hpe'⟩
-  | enterDeadShrBorrow hv hallow hinner ih =>
-      obtain ⟨ρ', hrel', hpe'⟩ :=
-        ih (hrel.append .bot)
-      exact ⟨ρ', hrel',
-        PlaceEval.enterDeadShrBorrow hv hallow hpe'⟩
   | enterSharedLoan hv hk hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .loan)
@@ -625,7 +615,7 @@ theorem mutBorrowReloc_in_mutBorrow
                   rcases ancestor_descendable
                       hreadV hmid hprefix hne with
                     ⟨x, hx⟩ |
-                    ⟨k₀, δ₀, δ, τ₀₀, τ₀, current₀, hx⟩ |
+                    ⟨k₀, δ₀, δ, τ₀_i_0, τ₀, current₀, hx⟩ |
                     ⟨x, τ₀, hx⟩ |
                     ⟨vs, hx⟩ |
                     ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
@@ -938,7 +928,7 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
             cases hs; subst after
             exact ⟨⟨i + 1, S⟩, _, .inl rfl, consAnon_envRead_succ.mpr hafter⟩
         | base hP ht => exact (hn hP).elim
-        | var hs | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
+        | var hs | derefBox hs | derefMutBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
         | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | fieldTuple hs
         | fieldAdt hs | ifThenElse hs => cases hs
@@ -974,7 +964,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
               exact ⟨⟨i, Pi ++ _⟩, c, .inr ⟨rfl, _, rfl, rfl⟩,
                 .base hlook (hreadV.toRead.append hi)⟩
           | base hp hv => cases hv
-          | var hv | derefBox hv | deadMutBorrow hv | deadShrBorrow hv | cyclicMutBorrow hv
+          | var hv | derefBox hv | cyclicMutBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv | cyclicResLoan hv
           | activatedResLoan hv | activatedResBorrow hv | bot hv | fieldTuple hv | fieldAdt hv
           | ifThenElse hv => cases hv
@@ -996,7 +986,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                       cases ht; subst mid
                       exact ⟨⟨i, projs⟩, _, .inl rfl, .base hlook hs⟩
                   | base hp ht | var hv hp ht | derefBox hv hp ht | derefMutBorrow hv hp ht
-                  | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht | cyclicMutBorrow hv hp ht
+                  | cyclicMutBorrow hv hp ht
                   | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht
                   | activatedResBorrow hv hp ht | cyclicResLoan hv hp ht | shrLoan hv hp ht
                   | bot hv hp ht | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
@@ -1113,7 +1103,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               r.mutBorrowId = some k → k ∈ r.loanSet := by
             intro r k hid
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
-              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
+              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
               ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
             · simp [Value.loanSet, Value.loans]
             · simp [Value.loanSet, Value.loans]
@@ -1181,7 +1171,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 r₀.mutBorrowId = some k) := by
             intro ρ r k hread hid
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
-              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
+              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ |
               ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
             · rcases mutBorrowReloc_in_mutBorrow
                   hlook hreadV
@@ -1321,7 +1311,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp,
                   by simp, by simp⟩ hloan
-            obtain ⟨source_b, γ, σ_p, σ_c, w_c,
+            obtain ⟨source_b, γ, σ_p_0, σ_p, σ_c_0, σ_c, w_c,
                 hborrowSource, hty⟩ :=
               hwf.cmlToCmb hloanSource
             obtain ⟨π_b, hrel_b, hborrow⟩ :=
@@ -1329,9 +1319,9 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp,
                   by simp⟩ hborrowSource
-            exact ⟨π_b, γ, σ_p, σ_c, w_c, hborrow, hty⟩
+            exact ⟨π_b, γ, σ_p_0, σ_p, σ_c_0, σ_c, w_c, hborrow, hty⟩
           · -- cmbToCml
-            intro π_b k Α_c γ σ_p σ_c w_c hborrow
+            intro π_b k Α_c γ σ_p_0 σ_p σ_c_0 σ_c w_c hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               mutBorrowReloc_in_simple hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)

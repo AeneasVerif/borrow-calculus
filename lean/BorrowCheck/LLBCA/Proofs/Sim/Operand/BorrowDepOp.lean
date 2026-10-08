@@ -36,7 +36,7 @@ open BorrowCheck.BC (LftCtx)
 private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
     v.toBorrowCurrent = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p_0 τ_p, v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) ∨
-      (∃ Α_c β τ_p τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) ∨
+      (∃ Α_c β τ_p_0 τ_p τ_c_0 τ_c, v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∨
       (∃ res α₀ α p vis β₀ β f ts, v = .resLoan res ℓ α₀ α p v_c vis β₀ β f ts) ∨
       (∃ vis Α_c β₀ β f ts, v = .cyclicResLoan vis ℓ Α_c β₀ β f ts v_c) := by
   cases v with
@@ -122,8 +122,6 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
   | shrLoan hv _ ih => exact ih
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih
-  | deadMutBorrowSkip hv _ ih => exact ih
-  | deadShrBorrowSkip hv _ ih => exact ih
   | botSkip hv _ ih => exact ih
   | symbolicElim hv hout hi ih =>
       subst hout
@@ -139,8 +137,8 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | ifThenElse he hQ hi =>
           cases he
           exact ih hi
-      | var he | derefBox he | derefMutBorrow he | deadMutBorrow he
-      | deadShrBorrow he | cyclicMutBorrow he | virtualMutLoan he
+      | var he | derefBox he | derefMutBorrow he
+      | cyclicMutBorrow he | virtualMutLoan he
       | fakeMutLoan he | bot he | shrLoan he | fieldTuple he | fieldAdt he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
           cases he
@@ -326,8 +324,6 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | base hP hr => simp at hP
   | var hv _ _ => simp at hv
   | derefBox hv _ _ => simp at hv
-  | deadMutBorrow hv _ _ => simp at hv
-  | deadShrBorrow hv _ _ => simp at hv
   | cyclicMutBorrow hv _ _ => simp at hv
   | virtualMutLoan hv _ _ => simp at hv
   | fakeMutLoan hv _ _ => simp at hv
@@ -377,7 +373,7 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @borrow π P v_b v_p w houter hborrow hinner htarget hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p₀, p, c₀, c, rfl⟩ |
             ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by
@@ -403,7 +399,7 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
       | @loan π P v_b v_p w houter hborrow hinner hloan hn =>
           subst hn
           rcases Value.toBorrowCurrent_eq_some_iff.mp hborrow with
-            ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p, c, rfl⟩ |
+            ⟨α₀, α, p₀, p, rfl⟩ | ⟨Α_c, β, p₀, p, c₀, c, rfl⟩ |
             ⟨res, α₀, α, p, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, Α_c, β₀, β, f, ts, rfl⟩
           · have hcomb : EnvRead (Env.consAnon v (Ω.update i out))
                 (π ++ (PathElem.deref :: P)) w := by

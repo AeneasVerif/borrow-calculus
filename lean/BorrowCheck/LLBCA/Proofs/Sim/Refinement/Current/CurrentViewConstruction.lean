@@ -99,10 +99,10 @@ theorem CurrentViewSpine.write_wellFormed
             · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
           · intro hfalse
             cases hfalse
-  | var hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih
+  | var hv hPi hout hw ih
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | activatedResBorrow hv hPi hout hw ih | cyclicResLoan hv hPi hout hw ih
-  | deadShrBorrow hv hPi hout hw ih | cyclicMutBorrow hv hPi hout hw ih
+  | cyclicMutBorrow hv hPi hout hw ih
   | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih
   | ifThenElse hv hPi hout hw ih =>
       subst_vars

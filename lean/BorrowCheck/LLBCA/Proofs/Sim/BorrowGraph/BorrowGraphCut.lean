@@ -76,7 +76,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases h
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id Α_c α τ_p τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
       cases h
       simp [Value.loanSet, Value.loans]
   | lit l
@@ -205,7 +205,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases he
         | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
         | mutBorrow id α₀ α τ_p current
-        | cyclicMutBorrow id Α_c α τ_p τ_c current => cases hid; rfl
+        | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current => cases hid; rfl
         | lit l
         | var name v
         | tuple vs

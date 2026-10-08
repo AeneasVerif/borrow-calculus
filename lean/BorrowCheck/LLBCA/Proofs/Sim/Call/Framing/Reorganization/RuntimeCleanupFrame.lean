@@ -101,8 +101,8 @@ theorem Value.closedCycles_eraseHidden {v : Value} (h : v.ClosedCycles) :
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
     have hrv := Value.eq_cyclicMutLoan_of_eraseHidden hreq.symm
     subst hrv
-    obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
-    exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseHidden, hpre⟩
+    obtain ⟨Q_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hpre⟩ := h.1 hr'
+    exact ⟨Q_b, β, τ_p_0, τ_p, τ_c_0, τ_c, _, hb.eraseHidden, hpre⟩
   · intro Q ℓ A β₀ β τ_f_0 τ_f τ_p τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseHidden hr
     have hrv := Value.eq_cyclicResBorrow_of_eraseHidden hreq.symm
@@ -120,8 +120,8 @@ theorem _root_.BorrowCheck.LLBCA.Value.ClosedCycles.eraseCyclicSets {v : Value}
     obtain ⟨A', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets hreq.symm
     simp only [Value.eraseCyclicSets, Value.cyclicMutLoan.injEq] at hreq
     obtain ⟨-, -, rfl, -⟩ := hreq
-    obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h.1 hr'
-    exact ⟨Q_b, β, τ_p, τ_c, _, hb.eraseCyclicSets, hpre⟩
+    obtain ⟨Q_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hpre⟩ := h.1 hr'
+    exact ⟨Q_b, β, τ_p_0, τ_p, τ_c_0, τ_c, _, hb.eraseCyclicSets, hpre⟩
   · intro Q ℓ A β₀ β τ_f_0 τ_f τ_p τs hr
     obtain ⟨r, hr', hreq⟩ := Read.of_eraseCyclicSets hr
     obtain ⟨A', rfl⟩ := Value.eq_cyclicResBorrow_of_eraseCyclicSets hreq.symm
@@ -204,11 +204,11 @@ private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
 
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {α β : Option Lifetime} {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v : Value}
+    {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
       b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hdisj : Path.Disjoint π_b π_l) :
     π_l.pos < Ω.curFrame.bindings.length := by
@@ -223,13 +223,13 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hm : (b, root) ∈ Ω.outFrames.bindings := by
         rw [Ω.outFrames_bindings]
         exact List.mem_of_getElem? hg
-      obtain ⟨Q, γ, ρ_p, ρ_c, w, hborrow, hprefix⟩ :=
+      obtain ⟨Q, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, w, hborrow, hprefix⟩ :=
         (hclosed (b, root) hm).1 hinner.eraseHidden.eraseCyclicSets
       obtain ⟨r₁, hr₁, hre₁⟩ := Read.of_eraseCyclicSets hborrow
       obtain ⟨A₁, w₁, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseCyclicSets hre₁.symm
       obtain ⟨r₂, hr₂, hre₂⟩ := Read.of_eraseHidden hr₁
       obtain ⟨w₂, rfl⟩ := Value.eq_cyclicMutBorrow_of_eraseHidden hre₂.symm
-      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ A₁ γ ρ_p ρ_c w₂) :=
+      have hb' : EnvRead Ω ⟨π_l.pos, Q⟩ (.cyclicMutBorrow ℓ A₁ γ ρ_p_0 ρ_p ρ_c_0 ρ_c w₂) :=
         .base hlook hr₂
       have heq := hwf.borrowUnique hb hb' rfl rfl
       have hp : π_b.IsPrefix π_l := by
@@ -375,13 +375,13 @@ theorem _root_.BorrowCheck.LLBCA.Env.CyclicPairsSameFrame.shapeWrite {Ω Ω' : E
   rw [Env.CyclicPairsSameFrame, hlen]
   refine ⟨?_, ?_⟩
   case refine_1 =>
-    intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p τ_c τs v_c hl hb
+    intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hl hb
     obtain ⟨vl, hvl, el⟩ := hw.read_headShape_back hr hchildren hnew hl
     obtain ⟨vb, hvb, eb⟩ := hw.read_headShape_back hr hchildren hnew hb
     obtain ⟨Bl, hBl⟩ := hinv el.symm
     obtain ⟨Bb, hBb⟩ := hinv eb.symm
     obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cml hBl
-    obtain ⟨_, _, _, _, rfl⟩ := Value.cycleHead_cmb hBb
+    obtain ⟨_, _, _, _, _, _, rfl⟩ := Value.cycleHead_cmb hBb
     exact h.1 hvl hvb
   case refine_2 =>
     intro π_l π_b vis ℓ Α_l Α_b β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b₀ τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
@@ -404,7 +404,7 @@ theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
     (fun h₁ h₂ => ⟨h₁.1.trans h₂.1, h₂.2 ∘ h₁.2⟩) ?_ h
   intro Ω Ω' hd
   cases hd with
-  | @mutable π_b π_l vis _ _ _ _ _ _ _ _ _ _ _ hb hl _ _ hwb hwl =>
+  | @mutable π_b π_l vis _ _ _ _ _ _ _ _ _ _ _ _ _ hb hl _ _ hwb hwl =>
       have hl₁ := hwb.enlargeMut_loan_read hb hl
       refine ⟨(write_hiddenEq hb hwb ?_).trans (write_hiddenEq hl₁ hwl ?_), ?_⟩
       case refine_1 => simp [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
@@ -440,32 +440,20 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : DirectReorgEnd D Δ Γ Ω Ω') :
     HiddenEq Ω.outFrames Ω'.outFrames ∧ Ω'.CyclicPairsSameFrame := by
   cases h with
-  | @deadMutBorrow π α τp τc inner hr hw =>
+  | @deadMutBorrow π α τp₀ τp τc₀ τc hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
-      cases inner with
-      | none =>
-          have he := dead_valid_none hlocal.2.1 hv.1
-          subst α
-          rfl
-      | some v =>
-          have he := dead_valid_none hlocal.2.1 hv.1
-          subst α
-          rfl
-  | @deadShrBorrow π α τ inner hr hw =>
+      have he := dead_valid_none hlocal.2.1 hv.1
+      subst α
+      rfl
+  | @deadShrBorrow π α τ₀ τ hr hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
-      cases inner with
-      | none =>
-          have he := dead_valid_none hlocal.1 hv.1
-          subst α
-          rfl
-      | some v =>
-          have he := dead_valid_none hlocal.1 hv.1
-          subst α
-          rfl
+      have he := dead_valid_none hlocal.1 hv.1
+      subst α
+      rfl
   | shrBorrowKeep hr hd hl hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
@@ -609,9 +597,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
   | h n ih =>
       cases v with
       | lit q l => rfl
-      | ifThenElse s b v τ =>
+      | ifThenElse s b v τ_i_0 τ =>
           have he := ih _ (by simp_all; omega) v h.1 rfl
-          exact congrArg (fun w => Value.ifThenElse s b w τ) he
+          exact congrArg (fun w => Value.ifThenElse s b w τ_i_0 τ) he
       | var name v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg (Value.var name) he
@@ -633,12 +621,7 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | mutBorrow ℓ α₀ α τ₀ τ v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
           exact congrArg (Value.mutBorrow ℓ α₀ α τ₀ τ) he
-      | deadMutBorrow α τp τc inner =>
-          cases inner with
-          | none => rfl
-          | some v =>
-              have he := ih _ (by simp_all; omega) v h.2.2.2 rfl
-              exact congrArg (fun w => Value.deadMutBorrow α τp τc (some w)) he
+      | deadMutBorrow α τ_p_0 τp τ_c_0 τc => rfl
       | cyclicMutLoan => rfl
       | resBorrow | cyclicResBorrow => rfl
       | activatedResBorrow α p β f v =>
@@ -653,9 +636,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.1 rfl
           exact congrArg (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts) he
-      | cyclicMutBorrow ℓ Α_c β τp τc v =>
-          have he := ih _ (by simp_all; omega) v h.2.2.2.2 rfl
-          exact congrArg (Value.cyclicMutBorrow ℓ Α_c β τp τc) he
+      | cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc v =>
+          have he := ih _ (by simp_all; omega) v h.2.2.2.2.2.2 rfl
+          exact congrArg (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc) he
       | virtualMutLoan α₀ α v τf τs =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (fun w => Value.virtualMutLoan α₀ α w τf τs) he
@@ -667,12 +650,7 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           exact congrArg (Value.shrLoan vis ℓ α) he
       | shrBorrow ℓ α₀ τ₀ α τ =>
           simp [Value.endHardShrBorrows, h.1]
-      | deadShrBorrow α τ inner =>
-          cases inner with
-          | none => rfl
-          | some v =>
-              have he := ih _ (by simp_all; omega) v h.2.2 rfl
-              exact congrArg (fun w => Value.deadShrBorrow α τ (some w)) he
+      | deadShrBorrow α τ₀ τ => rfl
       | box v =>
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he

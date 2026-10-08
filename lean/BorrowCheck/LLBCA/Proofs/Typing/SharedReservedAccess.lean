@@ -67,7 +67,6 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
-  | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc => subst ht; exact fun _ => hd
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
   | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
       subst hs

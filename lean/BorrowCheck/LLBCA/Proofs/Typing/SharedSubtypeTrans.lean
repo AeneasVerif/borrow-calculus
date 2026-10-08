@@ -24,14 +24,8 @@ private theorem SharedSubtypeVT.loanPayload {Δ : TyVarCtx} {Γ : LftCtx}
   | mutBorrow hv ht hb hp hc ih => intro β f he; cases ht; cases he
   | cyclicMutBorrow hv ht hb hp hc => intro β f he; cases ht; cases he
   | deadMutBorrow hv ht hb hp hc => intro β f he; cases ht; cases he
-  | deadMutBorrowSkip hv hi ih =>
-      intro β f he
-      exact .deadMutBorrowSkip hv (ih he)
   | shrBorrow hv ht hb hi => intro β f he; cases ht; cases he
   | deadShrBorrow hv ht hb hi => intro β f he; cases ht; cases he
-  | deadShrBorrowSkip hv hi ih =>
-      intro β f he
-      exact .deadShrBorrowSkip hv (ih he)
   | mutLoan hv hb hm hs =>
       intro β f he
       subst he
@@ -114,8 +108,6 @@ private theorem SharedSubtypeVT.loanPayload {Δ : TyVarCtx} {Γ : LftCtx}
       cases he
       exact hi
   | shrLoanRight ht hi ih => intro β f he; cases ht; cases he
-  | mutBorrowDeadRight ht hd hc => intro β f he; cases ht; cases he
-  | shrBorrowDeadRight ht hd hc => intro β f he; cases ht; cases he
   | resLoanDeadRight ht hd hpc hcf hi ih => intro β f he; cases ht; cases he
   | resBorrowDeadRight ht hi ih => intro β f he; cases ht; cases he
 
@@ -126,15 +118,15 @@ private theorem SharedSubtypeVT.literal_view {Δ : TyVarCtx} {Γ : LftCtx}
   cases h with
   | lit hv ht hs => cases hv; cases ht; exact hs
   | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
-  | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv | deadShrBorrowSkip hv
+  | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resLoan hv | resBorrow hv
   | cyclicResLoan hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv
   | activatedResLoanSkip hv | activatedResBorrowSkip hv | shrLoan hv | box hv
   | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
-  | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+  | bot ht | mutLoanRight ht | shrLoanRight ht
+  | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
 
 set_option maxHeartbeats 1000000 in
 /-- Shared subtyping from well-formed LLBCα values composes with BC shared
@@ -167,10 +159,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
       SharedSubtypeVT D Δ Γ v (.mutBorrow β τ'_p τ'_c) := by
     intro Γwf Αwf allowDead v ihv hwf Γ α β τ_p τ'_p τ_c τ'_c hα hpromise hcurrent h
     have hstep := BC.SharedSubtype.mutBorrow rfl rfl hα hpromise hcurrent
-    -- the dead and cyclic mutable-borrow rules still relate promises by `Compat`
-    have hpromiseCompat : BC.Compat D τ_p τ'_p :=
-      (hpromise.toCompat_target hD
-        (BC.Value.WellFormed.mutBorrow_iff.mp (h.wellFormed hD hwf)).2.1).symm
     cases h with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases ht
@@ -211,16 +199,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_vars
         exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-          (BC.Compat.trans hpromise₀ hpromiseCompat)
-          (BC.SharedSubtype.trans hD (deadMutBorrow_wf_inv hwf).2.2 hinner hcurrent)
-    | deadMutBorrowSkip hv hinner =>
-        subst_vars
-        exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hinner hstep (by
-          simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-    | deadShrBorrowSkip hv hinner =>
-        subst_vars
-        exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hinner hstep (by
-          simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+          (.transRule hpromise hpromise₀)
+          (.transRule hinner hcurrent)
     | virtualMutLoanSkip hv hinner =>
         subst_vars
         exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
@@ -237,12 +217,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         subst_vars
         exact .botEnter rfl (ihv hwf.2.2.1 hinner hstep (by
           simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-    | mutBorrowDeadRight hτ hdead hcompat =>
-        injection hτ
-        subst_vars
-        exact .mutBorrowDeadRight rfl (BC.LftDead.leDead hdead hα)
-          (hcompat.compat (hstep.toCompat hD
-            (CompatType.wellFormed_target hD hwf hcompat)))
     | lit hv hτ hs => simp at hτ
     | tuple hv hτ hlen hcomponents => simp at hτ
     | shrBorrow hv hτ hα₀ hinner => simp at hτ
@@ -258,7 +232,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
     | bot hτ hcompat => simp at hτ
     | mutLoanRight hτ hinner => simp at hτ
     | shrLoanRight hτ hinner => simp at hτ
-    | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
     | adt hv hτ => simp at hτ
     | cons hv hτ hcompat hlen hfields => simp at hτ
     | cyclicMutLoan hv hmem hinner =>
@@ -267,8 +240,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_vars
         exact .cyclicMutBorrow rfl rfl (BC.LftLe.trans hα hαC)
-          (BC.Compat.trans hpromiseC hpromiseCompat)
-          (BC.SharedSubtype.trans hD hwf.2.2.2.2.2 hinnerC hcurrent)
+          (.transRule hpromise hpromiseC)
+          (.transRule hinnerC hcurrent)
   have keyInner : ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value},
       (∀ {Γ₀ Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
@@ -315,14 +288,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (.transRule hs hstep)
             | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (.transRule hs hstep)
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (.transRule hs hstep)
-            | deadMutBorrowSkip hv hi =>
-                subst v
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep (by
-                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst v
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep (by
-                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst v
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep (by
@@ -352,8 +317,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | fakeMutLoan hv ht | cyclicResBorrow hv ht | activatedResLoan hv ht
             | activatedResBorrow hv ht | shrLoan hv ht | box hv ht | botBot hv ht
             | adt hv ht | cons hv ht => cases ht
-            | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
-            | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+            | bot ht | mutLoanRight ht | shrLoanRight ht
+            | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
         | @symbolicElim Γbase src tgt s l hsource htarget =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -371,14 +336,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (.transRule hs hstep)
             | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (.transRule hs hstep)
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (.transRule hs hstep)
-            | deadMutBorrowSkip hv hi =>
-                subst v
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep (by
-                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst v
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep (by
-                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst v
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep (by
@@ -408,8 +365,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | fakeMutLoan hv ht | cyclicResBorrow hv ht | activatedResLoan hv ht
             | activatedResBorrow hv ht | shrLoan hv ht | box hv ht | botBot hv ht
             | adt hv ht | cons hv ht => cases ht
-            | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
-            | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+            | bot ht | mutLoanRight ht | shrLoanRight ht
+            | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
         | @symbolicSubtype Γbase src tgt s l l' hsource htarget hinner ihInner =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -427,14 +384,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (.transRule hs hstep)
             | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (.transRule hs hstep)
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (.transRule hs hstep)
-            | deadMutBorrowSkip hv hi =>
-                subst v
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep (by
-                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst v
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep (by
-                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst v
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep (by
@@ -464,8 +413,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | fakeMutLoan hv ht | cyclicResBorrow hv ht | activatedResLoan hv ht
             | activatedResBorrow hv ht | shrLoan hv ht | box hv ht | botBot hv ht
             | adt hv ht | cons hv ht => cases ht
-            | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
-            | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+            | bot ht | mutLoanRight ht | shrLoanRight ht
+            | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
         | @ifThenElse Γbase src tgt τ₀ τ₁ τ'₀ τ'₁ s hsource htarget h₀ h₁ ih₀ ih₁ =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -473,17 +422,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             have hb₁ := h₁.mono hΓ
             have hstep := BC.SharedSubtype.ifThenElse (s := s) rfl rfl hb₀ hb₁
             cases h with
-            | ifThenElseTrue hv ht hi ha hw =>
+            | ifThenElseTrue hv ht hi ha =>
                 cases ht
                 subst v
                 exact .ifThenElseTrue rfl rfl
                   (ihv hwf.1 hi hb₀ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
-                  (ha.trans (h₁.toCompat hD hw)) ((h₁.wellFormed_iff hD).mp hw)
-            | ifThenElseFalse hv ht ha hw hi =>
+                  (.transRule ha hb₁)
+            | ifThenElseFalse hv ht ha hi =>
                 cases ht
                 subst v
-                exact .ifThenElseFalse rfl rfl
-                  (ha.trans (h₀.toCompat hD hw)) ((h₀.wellFormed_iff hD).mp hw)
+                exact .ifThenElseFalse rfl rfl (.transRule ha hb₀)
                   (ihv hwf.1 hi hb₁ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
             | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht => cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
@@ -492,14 +440,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (.transRule hs hstep)
             | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (.transRule hs hstep)
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (.transRule hs hstep)
-            | deadMutBorrowSkip hv hi =>
-                subst v
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep (by
-                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst v
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep (by
-                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst v
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep (by
@@ -529,27 +469,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | fakeMutLoan hv ht | cyclicResBorrow hv ht | activatedResLoan hv ht
             | activatedResBorrow hv ht | shrLoan hv ht | box hv ht | botBot hv ht
             | adt hv ht | cons hv ht => cases ht
-            | bot ht | mutLoanRight ht | shrLoanRight ht | mutBorrowDeadRight ht
-            | shrBorrowDeadRight ht | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+            | bot ht | mutLoanRight ht | shrLoanRight ht
+            | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
         | bot hsource htarget hcompat =>
             intro Γ hΓ h
             subst hsource
             subst htarget
             exact .bot rfl
-              ((SharedSubtypeVT.toCompat
-                (Γ := Γ) (Γwf := Γwf) hD hwf h).compat hcompat)
-        | mutBorrowDeadRight htarget hdead hcompat =>
-            intro Γ hΓ h
-            replace hdead := hΓ.lftDead hdead
-            subst htarget
-            exact .mutBorrowDeadRight rfl hdead
-              ((SharedSubtypeVT.toCompat
-                (Γ := Γ) (Γwf := Γwf) hD hwf h).compat hcompat)
-        | shrBorrowDeadRight htarget hdead hcompat =>
-            intro Γ hΓ h
-            replace hdead := hΓ.lftDead hdead
-            subst htarget
-            exact .shrBorrowDeadRight rfl hdead
               ((SharedSubtypeVT.toCompat
                 (Γ := Γ) (Γwf := Γwf) hD hwf h).compat hcompat)
         | mutLoanRight hsource htarget hinner ihInner =>
@@ -607,8 +533,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht => cases ht
             | mutLoanRight ht => cases ht
             | shrLoanRight ht => cases ht
-            | mutBorrowDeadRight ht => cases ht
-            | shrBorrowDeadRight ht => cases ht
             | resBorrowDeadRight ht => cases ht
             | mutLoan hv hb₀ hm hs =>
                 exact .mutLoan hv hb₀ hm (.transRule hs hstep)
@@ -637,14 +561,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (hwt.1.symm.trans hwt.2.1) (.mutLoanRight rfl ?_)
                 exact ihF (hΓ.trans (BC.Ctx.Le.kill_self Γ β'))
                   ((hi.loanPayload rfl).mono (BC.Ctx.Le.kill_le hb))
-            | deadMutBorrowSkip hv hi =>
-                subst hv
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep
-                  (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst hv
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep
-                  (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -700,8 +616,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht => cases ht
             | mutLoanRight ht => cases ht
             | shrLoanRight ht => cases ht
-            | mutBorrowDeadRight ht => cases ht
-            | shrBorrowDeadRight ht => cases ht
             | resLoanDeadRight ht => cases ht
             | mutLoan hv hb₀ hm hs =>
                 exact .mutLoan hv hb₀ hm (.transRule hs hstep)
@@ -726,14 +640,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_vars
                 exact .resBorrowDeadRight rfl
                   (keyBorrow ihv hwf hb hf hp hi)
-            | deadMutBorrowSkip hv hi =>
-                subst hv
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep
-                  (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst hv
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep
-                  (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -787,8 +693,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht => cases ht
             | mutLoanRight ht => cases ht
             | shrLoanRight ht => cases ht
-            | mutBorrowDeadRight ht => cases ht
-            | shrBorrowDeadRight ht => cases ht
             | resBorrowDeadRight ht => cases ht
             | mutLoan hv hb hm hs =>
                 exact .mutLoan hv hb hm (.transRule hs hstep)
@@ -808,14 +712,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resLoanDeadRight ht hd hpc hcf hi =>
                 cases ht
                 exact hi
-            | deadMutBorrowSkip hv hi =>
-                subst hv
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep
-                  (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst hv
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep
-                  (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -869,8 +765,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht => cases ht
             | mutLoanRight ht => cases ht
             | shrLoanRight ht => cases ht
-            | mutBorrowDeadRight ht => cases ht
-            | shrBorrowDeadRight ht => cases ht
             | resLoanDeadRight ht => cases ht
             | mutLoan hv hb hm hs =>
                 exact .mutLoan hv hb hm (.transRule hs hstep)
@@ -890,14 +784,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | resBorrowDeadRight ht hi =>
                 cases ht
                 exact hi
-            | deadMutBorrowSkip hv hi =>
-                subst hv
-                exact .deadMutBorrowSkip rfl (ihv hwf.2.2.2.2.1 hi hstep
-                  (by simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
-            | deadShrBorrowSkip hv hi =>
-                subst hv
-                exact .deadShrBorrowSkip rfl (ihv hwf.2.2.2.1 hi hstep
-                  (by simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -931,10 +817,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             subst htarget
             rename_i α β τ_p τ'_p τ_c τ'_c
             have hstep := BC.SharedSubtype.mutBorrow rfl rfl hα hpromise hcurrent
-            -- the dead and cyclic mutable-borrow rules still relate promises by `Compat`
-            have hpromiseCompat :=
-              (hpromise.toCompat_target hD
-                (BC.Value.WellFormed.mutBorrow_iff.mp (h.wellFormed hD hwf)).2.1).symm
             cases h with
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
                 cases ht
@@ -976,23 +858,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_vars
                 exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.Compat.trans hpromise₀ hpromiseCompat)
-                  (BC.SharedSubtype.trans hD (deadMutBorrow_wf_inv hwf).2.2
-                    hinner hcurrent)
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    (.mutBorrow rfl rfl hα hpromise hcurrent) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    (.mutBorrow rfl rfl hα hpromise hcurrent) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
+                  (.transRule hpromise hpromise₀)
+                  (.transRule hinner hcurrent)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1025,15 +892,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (.mutBorrow rfl rfl hα hpromise hcurrent) (by
                       simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
                       omega))
-            | mutBorrowDeadRight hτ hdead hcompat =>
-                injection hτ
-                subst_vars
-                exact .mutBorrowDeadRight rfl
-                  (BC.LftDead.leDead hdead hα)
-                  (hcompat.compat
-                    ((BC.SharedSubtype.mutBorrow
-                      rfl rfl hα hpromise hcurrent).toCompat hD
-                      (CompatType.wellFormed_target hD hwf hcompat)))
             | lit hv hτ => simp at hτ
             | tuple hv hτ hlen hcomponents => simp at hτ
             | shrBorrow hv hτ hα₀ hinner => simp at hτ
@@ -1059,7 +917,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1074,8 +931,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_vars
                 exact .cyclicMutBorrow rfl rfl
                   (BC.LftLe.trans hα hαC)
-                  (BC.Compat.trans hpromiseC hpromiseCompat)
-                  (BC.SharedSubtype.trans hD hwf.2.2.2.2.2 hinnerC hcurrent)
+                  (.transRule hpromise hpromiseC)
+                  (.transRule hinnerC hcurrent)
         | shrBorrow hsource htarget hα hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hα := hΓ.lftLe hα
@@ -1118,22 +975,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_vars
                 exact .deadShrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.SharedSubtype.trans hD (deadShrBorrow_wf_inv hwf)
-                    hinner hcurrent)
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    (.shrBorrow rfl rfl hα hcurrent) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    (.shrBorrow rfl rfl hα hcurrent) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
+                  (.transRule hinner hcurrent)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1166,15 +1008,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (.shrBorrow rfl rfl hα hcurrent) (by
                       simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
                       omega))
-            | shrBorrowDeadRight hτ hdead hcompat =>
-                injection hτ
-                subst_vars
-                exact .shrBorrowDeadRight rfl
-                  (BC.LftDead.leDead hdead hα)
-                  (hcompat.compat
-                    ((BC.SharedSubtype.shrBorrow
-                      rfl rfl hα hcurrent).toCompat hD
-                      (CompatType.wellFormed_target hD hwf hcompat)))
             | lit hv hτ => simp at hτ
             | tuple hv hτ hlen hcomponents => simp at hτ
             | mutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
@@ -1200,7 +1033,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1275,20 +1107,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 exact .mutLoanRight rfl
                   (ihCurrent (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
                     (hinner.mono hctx))
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    (.mutLoan rfl rfl hα hcurrent) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    (.mutLoan rfl rfl hα hcurrent) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1332,8 +1150,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | botBot hv hτ hcompat => simp at hτ
             | bot hτ hcompat => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1388,20 +1204,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_vars
                 exact .shrLoanRight rfl
                   (ihCurrent hΓ hinner)
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    (.shrLoan rfl rfl hcurrent) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    (.shrLoan rfl rfl hcurrent) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1459,8 +1261,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | botBot hv hτ hcompat => simp at hτ
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1510,20 +1310,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (ihv hwf hinner hcurrent (by
                     simp only [Value.box.sizeOf_spec]
                     omega))
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    (.box rfl rfl hcurrent) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    (.box rfl rfl hcurrent) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1577,8 +1363,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1627,20 +1411,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   exact ihv (Values.WellFormed.get hwf i hi)
                     (hcomponents₀ i hi) (hcomponents i hi₀)
                     (Value.getElem_size_lt vs i hi))
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    htuple (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    htuple (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1694,8 +1464,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1767,20 +1535,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     have hkill := BC.Ctx.Le.kill_self Γ (some α₀)
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
                     exact (ihCurrent (hΓ.trans hkill) hinner).mono hback
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner
-                    houter (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner
-                    houter (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1820,8 +1574,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | botBot hv hτ hcompat => simp at hτ
             | bot hτ hcompat => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -1887,18 +1639,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_vars
                 exact ihCurrent hΓ hinner
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner houter (by
-                    simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                    omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner houter (by
-                    simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                    omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1938,8 +1678,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | botBot hv hτ hcompat => simp at hτ
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
@@ -2026,18 +1764,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -2092,8 +1818,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
@@ -2144,18 +1868,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner (.cons rfl rfl hlenτ hargs hlenυ hfields) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner (.cons rfl rfl hlenτ hargs hlenυ hfields) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -2210,8 +1922,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
@@ -2262,18 +1972,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner (.consAdt rfl rfl hdB hlenα hlenτ hargs hnidx rfl hlenυ hfields) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner (.consAdt rfl rfl hdB hlenα hlenτ hargs hnidx rfl hlenυ hfields) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -2328,8 +2026,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
@@ -2388,18 +2084,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
-            | deadMutBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadMutBorrowSkip rfl
-                  (ihv hwf.2.2.2.2.1 hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs rfl hlenυ hfields) (by
-                      simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
-            | deadShrBorrowSkip hv hinner =>
-                subst_vars
-                exact .deadShrBorrowSkip rfl
-                  (ihv hwf.2.2.2.1 hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs rfl hlenυ hfields) (by
-                      simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-                      omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -2454,8 +2138,6 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot hτ hcompat => simp at hτ
             | mutLoanRight hτ hinner => simp at hτ
             | shrLoanRight hτ hinner => simp at hτ
-            | mutBorrowDeadRight hτ hdead hcompat => simp at hτ
-            | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | cons hv hτ hcompat hlen hfieldsv => simp at hτ
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
@@ -2520,13 +2202,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     exact .symbolicElim rfl (by simp only [Value.toBC]) (.lit rfl rfl hscalar)
                 | true =>
                     exact .symbolicSubtype rfl (by simp only [Value.toBC]) (.lit rfl rfl hscalar)
-        | ifThenElse s b v τ =>
+        | ifThenElse s b v τ_i_0 τ =>
             have hinner := ih hwf.1 (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega)
             cases b with
             | false =>
-                exact .ifThenElseFalse rfl (by simp [Value.toBC]) (.refl rfl) hwf.2.1 hinner
+                exact .ifThenElseFalse rfl (by simp [Value.toBC]) hwf.2.2.2.1 hinner
             | true =>
-                exact .ifThenElseTrue rfl (by simp [Value.toBC]) hinner (.refl rfl) hwf.2.1
+                exact .ifThenElseTrue rfl (by simp [Value.toBC]) hinner hwf.2.2.2.1
         | var name v =>
             obtain ⟨τ, hlookup, _⟩ := hwf
             exact .var rfl (by simp only [Value.toBC]) ⟨τ, hlookup⟩
@@ -2558,16 +2240,16 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .mutBorrow rfl (by simp only [Value.toBC])
               hwf.1 (hwf.2.2.1.toShared hD hwf.2.2.2.2)
               (ih hwf.2.2.2.1 (by simp_all; omega))
-        | deadMutBorrow α τ_p τ_c v_inner =>
+        | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+            obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hwf
             exact .deadMutBorrow rfl (by simp only [Value.toBC])
-              (BC.LftLe.refl rfl)
-              (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
-        | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
-            /- A cyclic mutable borrow is a dead borrow, so the shared view is
-               reflexive on its stored lifetime and its two stored types. -/
+              (BC.LftLe.refl rfl) (hsub.toShared hD hwfP) hshr
+        | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+            /- A cyclic mutable borrow is a dead borrow, so its shared view is
+               its stored lifetime and stored types, bounded by its pins. -/
+            obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hwf
             exact .cyclicMutBorrow rfl (by simp only [Value.toBC])
-              (BC.LftLe.refl rfl)
-              (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
+              (BC.LftLe.refl rfl) (hsub.toShared hD hwfP) hshr
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             cases vis with
             | false =>
@@ -2676,10 +2358,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       omega))
         | shrBorrow ℓ α₀ τ₀ α τ =>
             exact .shrBorrow rfl (by simp only [Value.toBC]) hwf.1 hwf.2.1
-        | deadShrBorrow α τ v_inner =>
+        | deadShrBorrow α τ₀ τ =>
             exact .deadShrBorrow rfl (by simp only [Value.toBC])
-              (BC.LftLe.refl rfl)
-              (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
+              (BC.LftLe.refl rfl) hwf.2.2.1
         | box v =>
             exact .box rfl (by simp only [Value.toBC]) (ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize

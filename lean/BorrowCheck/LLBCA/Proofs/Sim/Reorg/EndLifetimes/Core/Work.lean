@@ -94,7 +94,7 @@ private theorem ToBC.sizeOf_le_transportWork
               | true =>
                   simp only [Value.toBC, Value.transportWork, BC.Value.symbolic.sizeOf_spec]
                   omega
-      | ifThenElse s b inner τ =>
+      | ifThenElse s b inner τ_i_0 τ =>
           have hi := ih (sizeOf inner) (by simp at hsize; omega) rfl
           cases b with
           | true =>
@@ -181,10 +181,7 @@ private theorem ToBC.sizeOf_le_transportWork
             omega) rfl
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
-      | deadMutBorrow α τ_p τ_c inner =>
-          cases inner with
-          | none => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
-          | some inner => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hf := latestFuture_size_le_work τ_f τs
           cases vis with
@@ -194,7 +191,7 @@ private theorem ToBC.sizeOf_le_transportWork
           | true =>
               simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec]
               omega
-      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
       | virtualMutLoan α₀ α inner τ_f τs =>
           have hf := latestFuture_size_le_work τ_f τs
@@ -222,10 +219,7 @@ private theorem ToBC.sizeOf_le_transportWork
       | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
           omega
-      | deadShrBorrow α τ inner =>
-          cases inner with
-          | none => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
-          | some inner => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+      | deadShrBorrow α τ₀ τ => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
       | box inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
@@ -275,15 +269,11 @@ private noncomputable def Value.transportWorkAt
   | [] => some v.transportWork
   | e :: P =>
       match v, e with
-      | .ifThenElse _ _ v _, .ifThenElse => v.transportWorkAt P
+      | .ifThenElse _ _ v _ _, .ifThenElse => v.transportWorkAt P
       | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
       | .mutBorrow _ _ _ _ _ v, .deref => v.transportWorkAt P
-      | .deadMutBorrow _ _ _ (some v), .bot =>
-          v.transportWorkAt P
-      | .deadShrBorrow _ _ (some v), .bot =>
-          v.transportWorkAt P
-      | .cyclicMutBorrow _ _ _ _ _ v, .cycle =>
+      | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle =>
           v.transportWorkAt P
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.transportWorkAt P
@@ -325,14 +315,6 @@ private theorem Read.transportWorkAt
       subst hP
       exact ih
   | derefMutBorrow hv hP hinner ih =>
-      subst hv
-      subst hP
-      exact ih
-  | deadMutBorrow hv hP hinner ih =>
-      subst hv
-      subst hP
-      exact ih
-  | deadShrBorrow hv hP hinner ih =>
       subst hv
       subst hP
       exact ih
@@ -428,18 +410,6 @@ private theorem Write.transportWork_balance
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
   | derefMutBorrow hv hP hout hinner ih =>
-      subst hv
-      subst hP
-      subst hout
-      simp only [Value.transportWork, Value.transportWorkAt]
-      omega
-  | deadMutBorrow hv hP hout hinner ih =>
-      subst hv
-      subst hP
-      subst hout
-      simp only [Value.transportWork, Value.transportWorkAt]
-      omega
-  | deadShrBorrow hv hP hout hinner ih =>
       subst hv
       subst hP
       subst hout

@@ -18,12 +18,12 @@ inductive DirectEnlargeCyclicSets (Γ : LftCtx) (Ω Ω' : Env) : Prop where
   /-- EnlargeCyclicSets-Mutable -/
   | mutable : ∀ {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
       {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value} {Ω₁ : Env},
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) →
+      {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value} {Ω₁ : Env},
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
       Α_c ⊆ Α'_c →
       (∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ) →
-      EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁ →
+      EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁ →
       EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω' →
       DirectEnlargeCyclicSets Γ Ω Ω'
   /-- EnlargeCyclicSets-Reserved -/

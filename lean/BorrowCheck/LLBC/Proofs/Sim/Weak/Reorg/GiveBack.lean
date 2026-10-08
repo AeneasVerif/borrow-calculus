@@ -98,10 +98,10 @@ theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
       | ifThenElse => simp [Value.childAt] at hu
 
 theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
-    {tp tc τ : BC.Value} {P : PathElems} {r : Value}
-    (h : Read (.cyclicMutBorrow ℓ Α_c α tp tc (.bot none τ)) P r)
+    {tp₀ tp tc₀ tc τ : BC.Value} {P : PathElems} {r : Value}
+    (h : Read (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc (.bot none τ)) P r)
     (hp : r.loanId ≠ none ∨ r.mutBorrowId ≠ none) :
-    r = .cyclicMutBorrow ℓ Α_c α tp tc (.bot none τ) := by
+    r = .cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc (.bot none τ) := by
   cases P with
   | nil => exact h.det (.base rfl rfl)
   | cons e P =>
@@ -124,13 +124,15 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp vc.toBC none) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp vc.sharedCore vc.toBC) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan β vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
-  have hdead : (Value.deadMutBorrow none tp vc.toBC none).WeakWellFormed D Δ :=
-    ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBC⟩
+  have hcore := hv.2.1.sharedCore_compat
+  have hdead : (Value.deadMutBorrow none tp₀ tp vc.sharedCore vc.toBC).WeakWellFormed D Δ :=
+    ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBC, hv.2.2.2.1, hv.2.2.2.2, hcore,
+      (BC.Compat.wellFormed_iff hs.declsWf hcore).mpr hv.2.1.toBC⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.derefMutBorrow rfl rfl (.base rfl rfl))
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl
@@ -152,17 +154,17 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
 theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {tp tc tf : BC.Value} {ts : List BC.Value} {vc vf : Value} {Α : BC.LftSet}
+    {tp₀ tp tc₀ tc tf : BC.Value} {ts : List BC.Value} {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β tp tc vc))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β tp₀ tp tc₀ tc vc))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α tf ts))
     (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp tc none) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp tc₀ tc) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
-  have hdead : (Value.deadMutBorrow none tp tc none).WeakWellFormed D Δ :=
+  have hdead : (Value.deadMutBorrow none tp₀ tp tc₀ tc).WeakWellFormed D Δ :=
     ⟨hv.1, hv.2.2.2.1, hv.2.2.2.2⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))

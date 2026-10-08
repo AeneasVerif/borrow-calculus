@@ -76,15 +76,15 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               cases vis with
               | false => simp only [Value.toBC, BC.Value.AllValidLifetimes]
               | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]
-      | ifThenElse s b v τ =>
+      | ifThenElse s b v τ_i_0 τ =>
           have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
           cases b with
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.AllValidLifetimes]
-              exact ⟨hal.2, hv⟩
+              exact ⟨hal.2.2, hv⟩
           | true =>
               simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
-              exact ⟨hv, hal.2⟩
+              exact ⟨hv, hal.2.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
@@ -109,11 +109,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
             omega) hwf.2.1 hal.2.2.2.2 rfl
           simp only [Value.toBC]
           exact ⟨hal.2.1, hal.2.2.2.1, hv⟩
-      | deadMutBorrow α τ_p τ_c inner =>
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           simp only [Value.toBC]
-          cases inner with
-          | none => exact ⟨hal.1, hal.2.1, hal.2.2⟩
-          | some inner => exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+          exact ⟨hal.1, hal.2.2.1, hal.2.2.2.2⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
@@ -121,9 +119,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC]
               exact ⟨hal.1, hfuture⟩
-      | cyclicMutBorrow ℓ Α_c α τ_p τ_c inner =>
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC]
-          exact ⟨hal.1, hal.2.2.1, hal.2.2.2.1⟩
+          exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC]
           exact ⟨hal.2.1,
@@ -189,11 +187,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact ⟨hal.2.1, hal.2.2.2.2.1,
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2⟩
-      | deadShrBorrow α τ inner =>
+      | deadShrBorrow α τ₀ τ =>
           simp only [Value.toBC]
-          cases inner with
-          | none => exact ⟨hal.1, hal.2⟩
-          | some inner => exact ⟨hal.1, hal.2.1⟩
+          exact ⟨hal.1, hal.2.2⟩
       | box inner =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           exact ih (sizeOf inner) (by

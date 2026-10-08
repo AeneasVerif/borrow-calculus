@@ -29,7 +29,7 @@ theorem CyclicRepr.of_write
   induction hw with
   | ifThenElse hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, .inl rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, rfl, rfl, ⟨∅, .refl⟩, ih (hr.after_child rfl) h⟩
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -49,16 +49,10 @@ theorem CyclicRepr.of_write
       exact ⟨rfl, rfl, rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
-  | deadMutBorrow hv hp hout hw ih =>
-      subst_vars
-      exact ⟨rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨.inl rfl, rfl, rfl, ih (hr.after_child rfl) h⟩
-  | deadShrBorrow hv hp hout hw ih =>
-      subst_vars
-      exact ⟨rfl, rfl, ih (hr.after_child rfl) h⟩
   | resLoan hv hp hout hw ih | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ViewExt.refl, ih (hr.after_child rfl) h⟩
@@ -159,7 +153,7 @@ theorem VisibleViewSpine.write_wellFormed
             · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
           · intro hfalse
             cases hfalse
-  | var hv hp hout hw ih | deadMutBorrow hv hp hout hw ih | deadShrBorrow hv hp hout hw ih
+  | var hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | virtualMutLoan hv hp hout hw ih | bot hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
@@ -221,8 +215,8 @@ theorem VisibleViewSpine.write_cyclicPairs
   constructor
   · intro Q vis k A β f ts hr
     have hr₀ := hback hr (by simp)
-    obtain ⟨R, a, p, c, child, hb, ht⟩ := hpairs.1 hr₀
-    exact ⟨R, a, p, c, child, hfwd hb (by simp), ht⟩
+    obtain ⟨R, a, p₀, p, c₀, c, child, hb, ht⟩ := hpairs.1 hr₀
+    exact ⟨R, a, p₀, p, c₀, c, child, hfwd hb (by simp), ht⟩
   · intro Q vis k A b₀ b f ts child hr
     have hr₀ := hback hr (by simp)
     obtain ⟨R, a, f₀', f', p, ts', hb, ht, hf⟩ := hpairs.2 hr₀

@@ -47,7 +47,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2⟩
+      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2.1, hsrc.2.2.2⟩
   | base hPi hout =>
       subst_vars
       have heq := hread.det (.base rfl rfl)
@@ -73,13 +73,6 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1, hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
-  | deadMutBorrow hv hPi hout hw ih =>
-      subst_vars
-      have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
-        hrel.forgettable hsrc.2.2.2.1,
-        ih hr hsrc.2.2.2.2.1 rfl, hsrc.2.2.2.2.2⟩
   | cyclicMutBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -121,12 +114,6 @@ theorem Write.initial_wellFormed
   | shrLoan hv hPi hout hw ih =>
       subst_vars
       exact ⟨hsrc.1, ih (hread.after_child rfl) hsrc.2 rfl⟩
-  | deadShrBorrow hv hPi hout hw ih =>
-      subst_vars
-      have hr := hread.after_child rfl
-      have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, hrel.compatType_exact hsrc.2.1,
-        hrel.forgettable hsrc.2.2.1, ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | bot hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

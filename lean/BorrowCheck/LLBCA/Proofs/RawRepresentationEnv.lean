@@ -64,7 +64,7 @@ theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
 
 /-- The lifetime set stored in a cyclic value, if any. -/
 def Value.cyclicSet? : Value → Option BC.LftSet
-  | .cyclicMutLoan _ _ Α_c _ _ _ | .cyclicMutBorrow _ Α_c _ _ _ _
+  | .cyclicMutLoan _ _ Α_c _ _ _ | .cyclicMutBorrow _ Α_c _ _ _ _ _ _
   | .cyclicResLoan _ _ Α_c _ _ _ _ _ | .cyclicResBorrow _ Α_c _ _ _ _ _ _ => some Α_c
   | _ => none
 
@@ -83,14 +83,14 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | box hv _ hw => subst hv; subst hw; rfl
   | mutLoan hv _ _ hw => subst hv; subst hw; rfl
   | mutBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
+  | deadMutBorrow hv _ _ hw => subst hv; subst hw; rfl
   | cyclicMutLoan hv _ _ hw => subst hv; subst hw; rfl
   | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
   | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
   | fakeMutLoan hv _ hw => subst hv; subst hw; rfl
   | shrLoan hv _ hw => subst hv; subst hw; rfl
   | shrBorrow hv _ _ hw => subst hv; subst hw; rfl
-  | deadShrBorrow hv _ _ hw => subst hv; subst hw; rfl
+  | deadShrBorrow hv _ hw => subst hv; subst hw; rfl
   | resBorrow hv hw => subst hv; subst hw; rfl
   | activatedResBorrow hv hw => subst hv; subst hw; rfl
   | cyclicResBorrow hv hw => subst hv; subst hw; rfl
@@ -140,14 +140,14 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have hA₀ := hR₀.cyclicSet?_eq
     obtain ⟨A₀, tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
     obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
-    obtain ⟨π_b, β, tp, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
     have hA₁ := hRb.cyclicSet?_eq
     obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
     obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
     have hcomp := (hchild.weak_compat hs.declsWf (hs.read hb).2.2.1).2
-    exact ⟨π_b, β, tp', tc', vc', hb', hcomp.symm.trans (hc.trans htf)⟩
-  · intro π ℓ Α_c β tp tc vc hr
+    exact ⟨π_b, β, tp₀, tp', tc₀, tc', vc', hb', hcomp.symm.trans (hc.trans htf)⟩
+  · intro π ℓ Α_c β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     have hA₀ := hR₀.cyclicSet?_eq
     obtain ⟨A₀, tp₀, tc₀, vc₀, rfl, htp, htc, hchild⟩ := hR₀.invert_back
@@ -188,12 +188,12 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     have hA₀ := hR₀.cyclicSet?_eq
     obtain ⟨A₀, tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
     obtain rfl : A₀ = Α_c := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₀
-    obtain ⟨π_b, β, tp, tc, vc, hb, hpre⟩ := hs.1 h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hb, hpre⟩ := hs.1 h₀
     obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
     have hA₁ := hRb.cyclicSet?_eq
     obtain ⟨A₁, tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
     obtain rfl : A₁ = A₀ := by simpa only [Value.cyclicSet?, Option.some.injEq] using hA₁.symm
-    exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
+    exact ⟨π_b, β, tp₀, tp', tc₀, tc', vc', hb', hpre⟩
   · intro π ℓ Α_c β₀ β f₀' f p ts hr
     obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
     have hA₀ := hR₀.cyclicSet?_eq

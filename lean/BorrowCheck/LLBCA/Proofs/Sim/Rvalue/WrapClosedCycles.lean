@@ -18,8 +18,8 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
   cases hw with
   | base hS' hout => exact (hS hS').elim
   | var hv hp hout hi | derefBox hv hp hout hi | derefMutBorrow hv hp hout hi
-  | deadMutBorrow hv hp hout hi | cyclicMutBorrow hv hp hout hi
-  | deadShrBorrow hv hp hout hi | virtualMutLoan hv hp hout hi
+  | cyclicMutBorrow hv hp hout hi
+  | virtualMutLoan hv hp hout hi
   | fakeMutLoan hv hp hout hi | bot hv hp hout hi | shrLoan hv hp hout hi
   | activatedResBorrow hv hp hout hi | resLoan hv hp hout hi
   | activatedResLoan hv hp hout hi | cyclicResLoan hv hp hout hi =>
@@ -33,15 +33,15 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
       trivial
 
 theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c out : Value}
-    (hS : S ≠ []) (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c) S new out) :
-    ∃ v_c', out = .cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c' := by
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c out : Value}
+    (hS : S ≠ []) (hw : Write (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) S new out) :
+    ∃ v_c', out = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c' := by
   cases hw with
   | base hS' hout => exact (hS hS').elim
   | cyclicMutBorrow hv hp hout hi =>
       cases hv
       exact ⟨_, hout⟩
-  | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
   | ifThenElse hv => cases hv
@@ -56,7 +56,7 @@ theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
   | cyclicResLoan hv hp hout hi =>
       cases hv
       exact ⟨_, hout⟩
-  | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv
   | ifThenElse hv => cases hv
@@ -161,10 +161,10 @@ theorem Value.ClosedCycles.wrap {root out cur : Value} {P : PathElems}
   constructor
   · intro R vis' ℓ' Α_c α' τ_f τs hr
     obtain ⟨Q, hQ, hrQ⟩ := Write.wrap_origin hcur hwrite (by simp) hr
-    obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := hc.1 hrQ
+    obtain ⟨Q_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hpre⟩ := hc.1 hrQ
     obtain ⟨R_b, w', hRb, hrb, hw'⟩ := Write.wrap_forward hcur hwrite hchild hb
     have hR := hQ
-    refine ⟨R_b, β, τ_p, τ_c, ?_⟩
+    refine ⟨R_b, β, τ_p_0, τ_p, τ_c_0, τ_c, ?_⟩
     rcases hw' with rfl | ⟨S, hS, hwS⟩
     · exact ⟨v_c, hrb, NestedPath.snoc_prefix hRb hR hpre⟩
     · obtain ⟨v_c', rfl⟩ := Write.cyclicMutBorrow_source hS hwS

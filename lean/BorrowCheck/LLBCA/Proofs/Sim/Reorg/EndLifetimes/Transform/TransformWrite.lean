@@ -88,20 +88,12 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.box_sharedView hD hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -183,8 +175,6 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -301,322 +291,6 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
             exact .mutBorrow (.derefBox rfl rfl hsourceOuter)
               hsourceInner
 
-private theorem Read.deadShrBorrow_inner
-    {α : Option Lifetime} {τ : BC.Value}
-    {v : Value} {Q : PathElems} {r : Value}
-    (hread : Read (.deadShrBorrow α τ (some v)) Q r)
-    (hroot : r ≠ .deadShrBorrow α τ (some v)) :
-    ∃ R, Q = .bot :: R ∧ Read v R r := by
-  cases Q with
-  | nil =>
-      have heq := Read.det hread (.base rfl rfl)
-      exact (hroot heq).elim
-  | cons e R =>
-      obtain ⟨child, hchild, hinner⟩ :=
-        Read.cons_iff.mp hread
-      cases e with
-      | var => simp [Value.childAt] at hchild
-      | deref => simp [Value.childAt] at hchild
-      | loan => simp [Value.childAt] at hchild
-      | bot =>
-          simp only [Value.childAt, Option.some.injEq] at hchild
-          subst child
-          exact ⟨R, rfl, hinner⟩
-      | field i => simp [Value.childAt] at hchild
-      | ifThenElse => simp [Value.childAt] at hchild
-      | cycle => simp [Value.childAt] at hchild
-
-private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value}
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
-    (α : Option Lifetime) (τ_b : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
-        (Value.deadShrBorrow α τ_b (some source)) τ →
-      SharedSubtypeVT D Δ Γ'
-        (Value.deadShrBorrow α τ_b (some target)) τ := by
-  intro Γ' τ hΓΓ' hview
-  have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D
-        (Value.deadShrBorrow α τ_b (some source)) σ →
-      CompatType D
-        (Value.deadShrBorrow α τ_b (some target)) σ := by
-    intro σ hsourceCompat
-    simpa only [CompatType, Value.toBC] using hsourceCompat
-  cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
-      subst ht
-      exact .resLoanDeadRight rfl hd hp hf (h.deadShrBorrow_sharedView α τ_b hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
-      subst ht
-      exact .resBorrowDeadRight rfl (h.deadShrBorrow_sharedView α τ_b hΓΓ' hi)
-  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
-  | cyclicMutBorrow hv hτ hle hp hc => cases hv
-  | cyclicMutLoan hv hmem hshared => cases hv
-  | var hv hτ hcontains => cases hv
-  | deadShrBorrow hv hτ hle hshared =>
-      injection hv
-      subst_vars
-      exact .deadShrBorrow rfl rfl hle hshared
-  | deadShrBorrowSkip hv hinner =>
-      rename_i α' τ' source'
-      injection hv with hα hτ hsome
-      injection hsome with hsource
-      subst α'
-      subst τ'
-      subst source'
-      exact .deadShrBorrowSkip rfl
-        (h.sharedView hΓΓ' hinner)
-  | bot hτ hcompat =>
-      exact .bot hτ (hcompatTarget hcompat)
-  | mutLoanRight hτ hinner =>
-      exact .mutLoanRight hτ
-        (h.deadShrBorrow_sharedView α τ_b
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanRight hτ hinner =>
-      exact .shrLoanRight hτ
-        (h.deadShrBorrow_sharedView α τ_b hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
-  | lit hv hτ => cases hv
-  | tuple hv hτ hlen hcomponents => cases hv
-  | mutBorrow hv hτ hle hp hinner => cases hv
-  | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
-  | shrBorrow hv hτ hle hshared => cases hv
-  | mutLoan hv hle hmem hshared => cases hv
-  | virtualMutLoan hv hle hmem hshared => cases hv
-  | fakeMutLoan hv hτ hle hinner => cases hv
-  | virtualMutLoanSkip hv hinner => cases hv
-  | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hinner => cases hv
-  | box hv hτ hinner => cases hv
-  | botBot hv hτ hc => cases hv
-  | botEnter hv hinner => cases hv
-  | shrLoanLeft hv hinner => cases hv
-  | adt =>
-      simp only [reduceCtorEq] at *
-  | cons =>
-      simp only [reduceCtorEq] at *
-termination_by Γ' τ _ _ => sizeOf τ
-private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value}
-    (h : Value.EndTransform D Δ Γ Α Λ source target)
-    (α : Option Lifetime) (τ : BC.Value)
-    (hsourceWf :
-      (Value.deadShrBorrow α τ (some source)).WellFormed D Δ Γ Α true)
-    (htargetWf :
-      (Value.deadShrBorrow α τ (some target)).WellFormed D Δ Γ Α true) :
-    Value.EndTransform D Δ Γ Α Λ
-      (.deadShrBorrow α τ (some source))
-      (.deadShrBorrow α τ (some target)) := by
-  refine {
-    sourceWf := hsourceWf
-    targetWf := htargetWf
-    subtypeBack := .refl (by simp [Value.toBC])
-    sharedView := h.deadShrBorrow_sharedView α τ
-    placeEval := ?_
-    mutLoanTargets := ?_
-    mutLoanOrigins := ?_
-    mutBorrowTargets := ?_
-    mutBorrowOrigins := ?_
-    sharedLoanTargets := ?_
-    sharedLoanOriginsOrFresh := ?_
-    sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.bot)
-      (by
-        intro e' u hc
-        cases e' with
-        | var => simp [Value.childAt] at hc
-        | deref => simp [Value.childAt] at hc
-        | loan => simp [Value.childAt] at hc
-        | bot => simp_all [Value.childAt]
-        | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc
-        | ifThenElse => simp [Value.childAt] at hc)
-      (by
-        intro e' u hc
-        cases e' with
-        | var => simp [Value.childAt] at hc
-        | deref => simp [Value.childAt] at hc
-        | loan => simp [Value.childAt] at hc
-        | bot => simp_all [Value.childAt]
-        | cycle => simp [Value.childAt] at hc
-        | field i => simp [Value.childAt] at hc
-        | ifThenElse => simp [Value.childAt] at hc)
-      rfl rfl trivial trivial h.cyclicLinks
-    reservedRecords := h.reservedRecords.wrap rfl rfl
-    sharedLoanUnique := ?_
-    borrowEdgeOrigin := ?_
-  }
-  · intro Ω π π_out P capa out hpe hcap
-    cases hpe with
-    | ifThenElse hv => cases hv
-    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-    | cyclicMutLoan hv hcyc hinner => cases hv
-    | base hP hout =>
-        subst out
-        exact ⟨.deadShrBorrow α τ (some target), π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
-            fun hview => h.deadShrBorrow_sharedView α τ
-              (BC.Ctx.Le.refl Γ) hview⟩⟩
-    | enterDeadShrBorrow hv hallow hinner =>
-        rename_i α' τ' source'
-        injection hv with hα hτ hsome
-        injection hsome with hsource
-        subst α'
-        subst τ'
-        subst source'
-        obtain ⟨out', π', hinner', hpres⟩ :=
-          h.placeEval hinner hcap
-        exact ⟨out', π',
-          .enterDeadShrBorrow rfl hallow hinner', hpres⟩
-    | derefBox hv hP hinner => cases hv
-    | derefMutBorrow hv hP hallow hinner => cases hv
-    | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
-    | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterSharedLoan hv hk hinner => cases hv
-    | enterVirtualMutLoan hv hallow hinner => cases hv
-    | enterFakeMutLoan hv hinner => cases hv
-    | enterVirtualBottom hv hinner => cases hv
-    | fieldTuple hv hlookup hP hinner => cases hv
-    | fieldAdt hv hlookup hP hinner => cases hv
-  · constructor
-    intro Q vis ℓ α₀ β τ_f τs hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R', vis', γ, τs', htarget, hbranches, hle, hsub⟩ :=
-      h.mutLoanTargets.read hinner
-    exact ⟨.bot :: R', vis', γ, τs',
-      .deadShrBorrow rfl rfl htarget,
-      by simpa using hbranches, hle, hsub⟩
-  · constructor
-    intro Q vis ℓ α₀ β τ_f τs hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R₀, vis₀, γ, τs₀, hsource, hbranches, hle, hsub⟩ :=
-      h.mutLoanOrigins.read hinner
-    exact ⟨.bot :: R₀, vis₀, γ, τs₀,
-      .deadShrBorrow rfl rfl hsource,
-      by simpa using hbranches, hle, hsub⟩
-  · constructor
-    intro Q ℓ α₀ β τ_p_0 τ_p current hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R', γ, τ'_p, current', htarget,
-        htrace, hle, hpromise⟩ :=
-      h.mutBorrowTargets.read hinner
-    exact ⟨.bot :: R', γ, τ'_p, current',
-      .deadShrBorrow rfl rfl htarget,
-      by simpa using htrace, hle, hpromise⟩
-  · constructor
-    intro Q ℓ α₀ β τ_p_0 τ_p current hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R₀, γ₀, γ, σ_p, sourceCurrent,
-        hsource, htrace⟩ :=
-      h.mutBorrowOrigins.read hinner
-    exact ⟨.bot :: R₀, γ₀, γ, σ_p, sourceCurrent,
-      .deadShrBorrow rfl rfl hsource,
-      by simpa using htrace⟩
-  · constructor
-    intro Q visIn ℓ β inner hread husable
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R', visT, γ, inner', htarget, hbranches,
-        hle, hview, hplace⟩ :=
-      h.sharedLoanTargets.read hinner husable
-    exact ⟨.bot :: R', visT, γ, inner',
-      .deadShrBorrow rfl rfl htarget,
-      by simpa using hbranches, hle, hview, hplace⟩
-  · constructor
-    intro Q visIn ℓ β inner hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    rcases h.sharedLoanOriginsOrFresh.read hinner with
-      ⟨R₀, visO, γ, sourceInner, hsource, hbranches⟩ | hfresh
-    · exact Or.inl ⟨.bot :: R₀, visO, γ, sourceInner,
-        .deadShrBorrow rfl rfl hsource,
-        by simpa using hbranches⟩
-    · exact Or.inr hfresh
-  · constructor
-    intro Q ℓ α₀ τ₀ β τ' hread
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
-      h.sharedBorrowOrigins.read hinner
-    exact ⟨.bot :: R₀, γ, σ,
-      .deadShrBorrow rfl rfl hsource,
-      by simpa using hbranches, hle, hsub⟩
-  · intro huniq Q Q' visU visU' ℓ β β' inner inner' hread hread'
-    obtain ⟨R, rfl, hinner⟩ :=
-      hread.deadShrBorrow_inner (by simp)
-    obtain ⟨R', rfl, hinner'⟩ :=
-      hread'.deadShrBorrow_inner (by simp)
-    have hsourceUnique : source.SharedLoanUnique := by
-      intro S S' visS visS' k γ γ' v v' hs hs'
-      have hpath := huniq
-        (.deadShrBorrow rfl rfl hs)
-        (.deadShrBorrow rfl rfl hs')
-      injection hpath
-    have htargetUnique : target.SharedLoanUnique :=
-      h.sharedLoanUnique hsourceUnique
-    exact congrArg (fun S => .bot :: S)
-      (htargetUnique hinner hinner')
-  · intro huniq ℓ ℓ' hedge
-    have hsourceUnique : source.MutBorrowUnique := by
-      intro Q Q' k α₀ α'₀ β β' τ_p_0 τ'_p_0 τ_p τ'_p
-          current current' hread hread'
-      have hpath := huniq
-        (.deadShrBorrow rfl rfl hread)
-        (.deadShrBorrow rfl rfl hread')
-      injection hpath
-    cases hedge with
-    | @mutLoan Q R vis α₀ β τ_p_0 τ_p current
-        γ₀ γ τ_f τs houter hinner =>
-        obtain ⟨Q₀, rfl, houterInner⟩ :=
-          houter.deadShrBorrow_inner (by simp)
-        have hedgeInner : target.BorrowEdge ℓ ℓ' :=
-          .mutLoan houterInner hinner
-        cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-        | @mutLoan S T vis_s δ₀ δ σ_p_0 σ_p sourceCurrent
-            ε₀ ε σ_f σs hsourceOuter hsourceInner =>
-            exact .mutLoan
-              (.deadShrBorrow rfl rfl hsourceOuter) hsourceInner
-        | @mutBorrow S T δ₀ ε₀ δ ε σ_p_0 θ_p_0 σ_p θ_p
-            sourceCurrent sourceInner hsourceOuter hsourceInner =>
-            exact .mutBorrow
-              (.deadShrBorrow rfl rfl hsourceOuter) hsourceInner
-    | @mutBorrow Q R α₀ β₀ β γ τ_p_0 τ'_p_0 τ_p τ'_p
-        current inner houter hinner =>
-        obtain ⟨Q₀, rfl, houterInner⟩ :=
-          houter.deadShrBorrow_inner (by simp)
-        have hedgeInner : target.BorrowEdge ℓ ℓ' :=
-          .mutBorrow houterInner hinner
-        cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-        | @mutLoan S T vis_s δ₀ δ σ_p_0 σ_p sourceCurrent
-            ε₀ ε σ_f σs hsourceOuter hsourceInner =>
-            exact .mutLoan
-              (.deadShrBorrow rfl rfl hsourceOuter) hsourceInner
-        | @mutBorrow S T δ₀ ε₀ δ ε σ_p_0 θ_p_0 σ_p θ_p
-            sourceCurrent sourceInner hsourceOuter hsourceInner =>
-            exact .mutBorrow
-              (.deadShrBorrow rfl rfl hsourceOuter) hsourceInner
-
 private theorem Read.fakeMutLoan_inner
     {α : Option Lifetime} {v : Value}
     {Q : PathElems} {r : Value}
@@ -703,20 +377,12 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.fakeMutLoan_sharedView hD α hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -800,8 +466,6 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
@@ -996,18 +660,12 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -1092,8 +750,6 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
@@ -1283,18 +939,12 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.bot_sharedView τ_b hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -1376,8 +1026,6 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -1562,8 +1210,6 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -1666,9 +1312,9 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
 
 private theorem Read.cyclicMutBorrow_root_or_inner
     {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {retained r : Value} {Q : PathElems}
-    (hread : Read (.cyclicMutBorrow ℓ Α_c β τ_p τ_c retained) Q r) :
-    (Q = [] ∧ r = .cyclicMutBorrow ℓ Α_c β τ_p τ_c retained) ∨
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {retained r : Value} {Q : PathElems}
+    (hread : Read (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c retained) Q r) :
+    (Q = [] ∧ r = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c retained) ∨
     ∃ R, Q = .cycle :: R ∧ Read retained R r := by
   cases Q with
   | nil =>
@@ -1694,18 +1340,18 @@ private theorem Read.cyclicMutBorrow_root_or_inner
     shared view of a cyclic mutable borrow is entirely independent of it. -/
 private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     {source target : Value}
-    (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p τ_c : BC.Value) :
+    (ℓ : LoanId) (Α_c : BC.LftSet) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       SharedSubtypeVT D Δ Γ'
-        (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source) τ →
+        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source) τ →
       SharedSubtypeVT D Δ Γ'
-        (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) τ := by
+        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) τ := by
   intro Γ' τ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
-        (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c source) σ →
+        (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source) σ →
       CompatType D
-        (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) σ := by
+        (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) σ := by
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
@@ -1719,13 +1365,13 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
-        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c hi)
+        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hi)
   | resBorrowDeadRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowDeadRight rfl
-        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c hi)
+        (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | bot hτ hcompat =>
@@ -1733,27 +1379,19 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.EndTransform.cyclicMutBorrow_sharedView
-          (source := source) (target := target) ℓ Α_c β τ_p τ_c hinner)
+          (source := source) (target := target) ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.EndTransform.cyclicMutBorrow_sharedView
-          (source := source) (target := target) ℓ Α_c β τ_p τ_c hinner)
-  | mutBorrowDeadRight hτ hdead hcompat =>
-      exact .mutBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
-  | shrBorrowDeadRight hτ hdead hcompat =>
-      exact .shrBorrowDeadRight hτ hdead
-        (hcompatTarget hcompat)
+          (source := source) (target := target) ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hinner)
   | var hv hτ hcontains => cases hv
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -1784,20 +1422,20 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     {Α_c : BC.LftSet}
     /- The retained value is checked at the stored set `Α_c`. -/
     (h : Value.EndTransform D Δ Γ Α_c Λ source target)
-    (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+    (ℓ : LoanId) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
     (hsourceWf :
-      (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c source).WellFormed D Δ Γ Α true)
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c target).WellFormed D Δ Γ Α true) :
+      (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target).WellFormed D Δ Γ Α true) :
     Value.EndTransform D Δ Γ Α Λ
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c source)
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c target) := by
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source)
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) := by
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
     subtypeBack := .refl (by simp [Value.toBC])
     sharedView := fun _ hview =>
-      Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p τ_c hview
+      Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hview
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -1818,17 +1456,15 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
-        exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p τ_c target, π,
+        exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target, π,
           .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview =>
               Value.EndTransform.cyclicMutBorrow_sharedView
-                ℓ Α_c β τ_p τ_c hview⟩⟩
+                ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hview⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -1985,9 +1621,9 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
                 hsourceInner
 
 private theorem Read.ifThenElse_inner
-    {s : SymbolId} {b : Bool} {v r : Value} {other : BC.Value} {P : PathElems}
-    (hr : Read (.ifThenElse s b v other) P r)
-    (hn : r ≠ .ifThenElse s b v other) :
+    {s : SymbolId} {b : Bool} {v r : Value} {other₀ other : BC.Value} {P : PathElems}
+    (hr : Read (.ifThenElse s b v other₀ other) P r)
+    (hn : r ≠ .ifThenElse s b v other₀ other) :
     ∃ Q, P = .ifThenElse :: Q ∧ Read v Q r := by
   cases P with
   | nil => exact (hn (hr.det (.base rfl rfl))).elim
@@ -2003,14 +1639,14 @@ private theorem Read.ifThenElse_inner
 private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value}
     (hD : D.WellFormed) (h : Value.EndTransform D Δ Γ Α Λ source target)
-    (s : SymbolId) (b : Bool) (other : BC.Value)
-    (hs : (Value.ifThenElse s b source other).WellFormed D Δ Γ Α true)
-    (ht : (Value.ifThenElse s b target other).WellFormed D Δ Γ Α true) :
+    (s : SymbolId) (b : Bool) (other₀ other : BC.Value)
+    (hs : (Value.ifThenElse s b source other₀ other).WellFormed D Δ Γ Α true)
+    (ht : (Value.ifThenElse s b target other₀ other).WellFormed D Δ Γ Α true) :
     Value.EndTransform D Δ Γ Α Λ
-      (.ifThenElse s b source other) (.ifThenElse s b target other) := by
-  have hshared := (h.toSharedTransform hD).ifThenElse hD s b other hs ht
+      (.ifThenElse s b source other₀ other) (.ifThenElse s b target other₀ other) := by
+  have hshared := (h.toSharedTransform hD).ifThenElse hD s b other₀ other hs ht
   have child {v u : Value} {e : PathElem}
-      (hc : (Value.ifThenElse s b v other).childAt e = some u) :
+      (hc : (Value.ifThenElse s b v other₀ other).childAt e = some u) :
       e = .ifThenElse ∧ u = v := by
     cases e with
     | ifThenElse => exact ⟨rfl, (Option.some.inj hc).symm⟩
@@ -2048,11 +1684,11 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
         exact ⟨out', π', .ifThenElse rfl hi', hpres⟩
     | base hP hout =>
         subst out
-        exact ⟨.ifThenElse s b target other, π, .base hP rfl,
+        exact ⟨.ifThenElse s b target other₀ other, π, .base hP rfl,
           fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
-    | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+    | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
   · constructor
@@ -2112,7 +1748,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
       intro R R' k α₀ α'₀ α α' p₀ p₀' p p' c c' h₀ h₁
       exact List.cons.inj (hu (.ifThenElse rfl rfl h₀) (.ifThenElse rfl rfl h₁)) |>.2
     have lift : source.BorrowEdge ℓ ℓ' →
-        (Value.ifThenElse s b source other).BorrowEdge ℓ ℓ' := by
+        (Value.ifThenElse s b source other₀ other).BorrowEdge ℓ ℓ' := by
       intro he
       cases he with
       | mutLoan ho hi => exact .mutLoan (.ifThenElse rfl rfl ho) hi
@@ -2143,14 +1779,14 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old Α with
-  | @ifThenElse source new target inner out s b other P Q hs hp ht hw ih =>
+  | @ifThenElse source new target inner out s b other₀ other P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source
       subst target
       subst P
       have hinnerLoans : inner.loanSet ⊆ Λ := hsourceLoans
       exact (ih hsourceWf.1 htargetWf.1 hinnerLoans (hread.after_child rfl) hlocal).ifThenElse
-        hD s b other hsourceWf htargetWf
+        hD s b other₀ other hsourceWf htargetWf
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source
@@ -2261,28 +1897,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           hreadInner hlocal
       exact htransform.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
         hsourceWf htargetWf
-  | @deadMutBorrow source new target inner out α τ_p τ_c
-      P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
-      subst source
-      subst P
-      subst target
-      obtain ⟨child, hchild, hreadInner⟩ :=
-        Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
-      subst child
-      have hinnerLoans : inner.loanSet ⊆ Λ := by
-        intro k hk
-        apply hsourceLoans
-        have hk' : k ∈ inner.loans := by
-          simpa [Value.loanSet] using hk
-        simp [Value.loanSet, Value.loans, hk']
-      have htransform :=
-        ih hsourceWf.2.2.2.2.1 htargetWf.2.2.2.2.1
-          hinnerLoans hreadInner hlocal
-      exact htransform.deadMutBorrow α τ_p τ_c
-        hsourceWf htargetWf
-  | @cyclicMutBorrow source new target v_c v'_c ℓ Α_c β τ_p τ_c
+  | @cyclicMutBorrow source new target v_c v'_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
       P Q hsource hP htarget hinner ih =>
       /- Reorganization *does* write inside a cyclic mutable borrow:
          `Value.AllValidLifetimes` descends into the retained value, so a dying
@@ -2306,26 +1921,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
       have htransform :=
         ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1
           hinnerLoans hreadInner hlocal
-      exact htransform.cyclicMutBorrow ℓ β τ_p τ_c
-        hsourceWf htargetWf
-  | @deadShrBorrow source new target inner out α τ
-      P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
-      subst source
-      subst P
-      subst target
-      obtain ⟨child, hchild, hreadInner⟩ :=
-        Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
-      subst child
-      have hinnerLoans : inner.loanSet ⊆ Λ := by
-        intro k hk
-        apply hsourceLoans
-        simpa [Value.loanSet, Value.loans] using hk
-      have htransform :=
-        ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1
-          hinnerLoans hreadInner hlocal
-      exact htransform.deadShrBorrow α τ
+      exact htransform.cyclicMutBorrow ℓ β τ_p_0 τ_p τ_c_0 τ_c
         hsourceWf htargetWf
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
@@ -2571,8 +2167,8 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
         target.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hsymbols : ∀ {ρ s vis lv}, EnvRead Ω' ρ (.lit (some (s, vis)) lv) →
       ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
-    (hconditionals : ∀ {ρ s b v τ}, EnvRead Ω' ρ (.ifThenElse s b v τ) →
-      ∃ ρ₀ v₀ τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀)) :
+    (hconditionals : ∀ {ρ s b v τ_i_0 τ}, EnvRead Ω' ρ (.ifThenElse s b v τ_i_0 τ) →
+      ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=

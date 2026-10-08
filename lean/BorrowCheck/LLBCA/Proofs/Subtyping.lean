@@ -29,9 +29,7 @@ attribute [aesop safe]
   SharedSubtypeVT.lit SharedSubtypeVT.var SharedSubtypeVT.tuple
   SharedSubtypeVT.mutBorrow SharedSubtypeVT.deadMutBorrow
   SharedSubtypeVT.cyclicMutBorrow SharedSubtypeVT.cyclicMutLoan
-  SharedSubtypeVT.deadMutBorrowSkip
   SharedSubtypeVT.shrBorrow SharedSubtypeVT.deadShrBorrow
-  SharedSubtypeVT.deadShrBorrowSkip
   SharedSubtypeVT.mutLoan
   SharedSubtypeVT.virtualMutLoan
   SharedSubtypeVT.fakeMutLoan
@@ -41,7 +39,6 @@ attribute [aesop safe]
   SharedSubtypeVT.botEnter SharedSubtypeVT.bot
   SharedSubtypeVT.shrLoanLeft SharedSubtypeVT.mutLoanRight
   SharedSubtypeVT.shrLoanRight
-  SharedSubtypeVT.mutBorrowDeadRight SharedSubtypeVT.shrBorrowDeadRight
 
 theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}
@@ -155,16 +152,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .botBotValue rfl rfl (by assumption) (by aesop)
       (by assumption) (by assumption)
-  case mutBorrowDeadRight =>
-    intros
-    subst_vars
-    exact .mutBorrowDeadRight rfl (by assumption)
-      (by assumption) (by assumption) (by assumption)
-  case shrBorrowDeadRight =>
-    intros
-    subst_vars
-    exact .shrBorrowDeadRight rfl (by assumption)
-      (by assumption) (by assumption)
   case virtualMutLoanRight =>
     intros
     subst_vars
@@ -204,7 +191,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ' v v' s vis v_lit v'_lit hv hv' hsub ih Λ hΛ
     exact .symbolicSubtype hv hv' (ih Λ hΛ)
   case ifThenElse =>
-    intro Α Λ' source target v v' s b τ τ' hsource htarget hsub hτ ih Λ hΛ
+    intro Α Λ' source target v v' s b τ_i_0 τ τ' hsource htarget hsub hτ ih Λ hΛ
     exact .ifThenElse hsource htarget (ih Λ hΛ) hτ
   case lit => intros; trivial
   case resLoan =>

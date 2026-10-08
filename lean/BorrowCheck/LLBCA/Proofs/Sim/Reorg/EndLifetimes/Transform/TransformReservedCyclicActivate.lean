@@ -364,7 +364,7 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k Α' a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k Α' a f ts) →
-      ∃ π_b b p t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p t c) ∧ HasType D Δ Γ ∅ c f := by
+      ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧ HasType D Δ Γ ∅ c f := by
   intro π visible k A a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -372,18 +372,18 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
   · cases he
   · have he := Value.activationEndpoint_cyclicMutLoan he
     subst before
-    obtain ⟨π_b, b, p, t, c, hb, htype⟩ := hwf.cmlToCmb hs
+    obtain ⟨π_b, b, p₀, p, t₀, t, c, hb, htype⟩ := hwf.cmlToCmb hs
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
       (by intro he; cases he) (by intro he; cases he)
     obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicMutBorrow he
-    exact ⟨π', b, p, t, c', ht, by simpa only [HasType, hc] using htype⟩
+    exact ⟨π', b, p₀, p, t₀, t, c', ht, by simpa only [HasType, hc] using htype⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
-    ∀ {π k Α' b p t c}, EnvRead Ω' π (.cyclicMutBorrow k Α' b p t c) →
+    ∀ {π k Α' b p₀ p t₀ t c}, EnvRead Ω' π (.cyclicMutBorrow k Α' b p₀ p t₀ t c) →
       ∃ π_l visible a f ts, EnvRead Ω' π_l (.cyclicMutLoan visible k Α' a f ts) ∧
         HasType D Δ Γ ∅ c f := by
-  intro π k A b p t c hr
+  intro π k A b p₀ p t₀ t c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
   · cases he

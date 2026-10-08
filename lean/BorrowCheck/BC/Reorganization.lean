@@ -236,8 +236,56 @@ inductive Value.EndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       EndLifetimes D Γ τ₁ τ'₁ →
       EndLifetimes D Γ τ τ'
 
-/-- Strong lifetime ending removes dead loans and replaces dead borrows with
-    compatible bottom values. -/
+/-- `has_dead_borrow(Γ, τ)`: `τ` may use a lifetime dead in `Γ`, through a borrow or
+    as an ADT lifetime argument (ADTs are opaque, so their lifetime arguments
+    are conservatively treated as if they were used by a borrow). Loan
+    lifetimes are ignored, and so are the activation lifetime `α?` of a
+    reserved borrow (ending it activates the borrow) and the lifetimes of a
+    reserved loan.
+
+    The bound `i < α?⃗.length` in the ADT case is load-bearing, as for
+    `AdtLftPending`: an out-of-range lookup defaults to `∅`. -/
+@[typst "phasdeadborrow" [true, true] false,
+  equations "Types that may use a dead lifetime"]
+def Value.HasDeadBorrow (Γ : LftCtx) : Value → Prop
+  | .lit _ => False
+  | .var _ => False
+  | .tuple τs => ∃ i, ∃ _ : i < τs.length, τs[i].HasDeadBorrow Γ
+  | .adt _ αs τs =>
+      (∃ i, ∃ _ : i < αs.length, LftDead Γ αs[i]) ∨
+        ∃ j, ∃ _ : j < τs.length, τs[j].HasDeadBorrow Γ
+  | .cons _ _ _ υs => ∃ k, ∃ _ : k < υs.length, υs[k].HasDeadBorrow Γ
+  | .box τ => τ.HasDeadBorrow Γ
+  | .mutBorrow α τ_p τ_c => LftDead Γ α ∨ τ_p.HasDeadBorrow Γ ∨ τ_c.HasDeadBorrow Γ
+  | .shrBorrow α τ => LftDead Γ α ∨ τ.HasDeadBorrow Γ
+  | .mutLoan _ τ => τ.HasDeadBorrow Γ
+  | .shrLoan _ τ => τ.HasDeadBorrow Γ
+  | .bot _ => False
+  | .resBorrow _ τ_p β τ_f => LftDead Γ β ∨ τ_p.HasDeadBorrow Γ ∨ τ_f.HasDeadBorrow Γ
+  | .resLoan α τ_p τ_c _ τ_f =>
+      if LftDead Γ α then τ_f.HasDeadBorrow Γ
+      else τ_p.HasDeadBorrow Γ ∨ τ_c.HasDeadBorrow Γ ∨ τ_f.HasDeadBorrow Γ
+  | .symbolic _ _ => False
+  | .ifThenElse _ τ₀ τ₁ => τ₀.HasDeadBorrow Γ ∨ τ₁.HasDeadBorrow Γ
+termination_by τ => sizeOf τ
+decreasing_by
+  all_goals
+    first
+      | (have hmem := List.sizeOf_lt_of_mem (List.getElem_mem (by assumption))
+         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec, Value.adt.sizeOf_spec]
+         omega)
+      | (simp only [Value.mutBorrow.sizeOf_spec, Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+           Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
+           Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
+           Value.ifThenElse.sizeOf_spec]
+         omega)
+
+noncomputable instance (Γ : LftCtx) (τ : Value) : Decidable (τ.HasDeadBorrow Γ) :=
+  Classical.propDecidable _
+
+/-- Strong lifetime ending removes dead loans and replaces with compatible
+    bottom values the outermost borrows and ADTs that may use a lifetime dead
+    in `Γ` (`has_dead_borrow`). -/
 @[rules "BC strong lifetime-ending rules", "StrongEnd", typst "jstrongend" [true, true, true, true]]
 inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
     Value → Value → Prop where
@@ -263,10 +311,20 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       τ' = .box τ'₀ →
       StrongEndLifetimes D Γ τ₀ τ'₀ →
       StrongEndLifetimes D Γ τ τ'
+  /-- StrongEnd-Adt-Dead: as for borrows, an ADT that may use a dead lifetime
+      is replaced by a compatible bottom. -/
+  | adtDead : ∀ {τ τ' τ_b : Value} {T : String}
+      {αs : List (Option Lifetime)} {τs : List Value},
+      τ = .adt T αs τs →
+      τ' = .bot τ_b →
+      (Value.adt T αs τs).HasDeadBorrow Γ →
+      Compat D τ_b (.adt T αs τs) →
+      StrongEndLifetimes D Γ τ τ'
   | adt : ∀ {τ τ' : Value} {T : String}
       {αs : List (Option Lifetime)} {τs τs' : List Value},
       τ = .adt T αs τs →
-      τ' = .adt T (endLftArgs Γ αs) τs' →
+      τ' = .adt T αs τs' →
+      ¬ (Value.adt T αs τs).HasDeadBorrow Γ →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), StrongEndLifetimes D Γ τs[j] τs'[j]) →
       StrongEndLifetimes D Γ τ τ'
@@ -283,14 +341,14 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .bot τ_b →
-      LftDead Γ α →
+      (Value.mutBorrow α τ_p τ_c).HasDeadBorrow Γ →
       Compat D τ_b (.mutBorrow α τ_p τ_c) →
       StrongEndLifetimes D Γ τ τ'
   | mutBorrowLive : ∀ {τ τ' τ_p τ_c τ'_p τ'_c : Value}
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
-      LftLiveNonempty Γ α →
+      ¬ (Value.mutBorrow α τ_p τ_c).HasDeadBorrow Γ →
       StrongEndLifetimes D Γ τ_p τ'_p →
       StrongEndLifetimes D Γ τ_c τ'_c →
       StrongEndLifetimes D Γ τ τ'
@@ -298,14 +356,14 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .bot τ_b →
-      LftDead Γ α →
+      (Value.shrBorrow α τ₀).HasDeadBorrow Γ →
       Compat D τ_b (.shrBorrow α τ₀) →
       StrongEndLifetimes D Γ τ τ'
   | shrBorrowLive : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
-      LftLiveNonempty Γ α →
+      ¬ (Value.shrBorrow α τ₀).HasDeadBorrow Γ →
       StrongEndLifetimes D Γ τ₀ τ'₀ →
       StrongEndLifetimes D Γ τ τ'
   | mutLoanDead : ∀ {τ τ' τ₀ τ'₀ : Value}
@@ -341,11 +399,22 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       LftDead Γ α →
       StrongEndLifetimes D Γ (.mutBorrow β τ_f τ_p) τ' →
       StrongEndLifetimes D Γ τ τ'
+  /-- StrongEnd-ReservedBorrow-Dead: a reserved borrow whose activation
+      lifetime is live but that may use a dead lifetime is replaced by a
+      compatible bottom. -/
+  | resBorrowDead : ∀ {τ τ' τ_p τ_f τ_b : Value} {α β : Option Lifetime},
+      τ = .resBorrow α τ_p β τ_f →
+      τ' = .bot τ_b →
+      LftLiveNonempty Γ α →
+      (Value.resBorrow α τ_p β τ_f).HasDeadBorrow Γ →
+      Compat D τ_b (.resBorrow α τ_p β τ_f) →
+      StrongEndLifetimes D Γ τ τ'
   | resBorrowLive : ∀ {τ τ' τ_p τ'_p τ_f τ'_f : Value}
       {α β : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
       τ' = .resBorrow α τ'_p β τ'_f →
       LftLiveNonempty Γ α →
+      ¬ (Value.resBorrow α τ_p β τ_f).HasDeadBorrow Γ →
       StrongEndLifetimes D Γ τ_p τ'_p →
       StrongEndLifetimes D Γ τ_f τ'_f →
       StrongEndLifetimes D Γ τ τ'
@@ -398,8 +467,7 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
 /-- `adt_lft_pending(Γ, α?⃗)`: at least one direct lifetime argument of an ADT
     is dead in `Γ`, including the empty lifetime. Regular endability then
     requires whole-ADT forgettability; otherwise it checks endability of the
-    forget-selected type arguments. This also guards `AdtLftOk` for strong
-    endability.
+    forget-selected type arguments.
 
     The bound `i < α?⃗.length` is load-bearing: an out-of-range lookup defaults
     to `∅`, so an unbounded existential would be satisfied by every ADT. -/
@@ -411,91 +479,60 @@ def AdtLftPending (Γ : LftCtx)
 noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
     Decidable (AdtLftPending Γ αs) := Classical.propDecidable _
 
-/-- `adt_lft_ok(𝒟, Γ, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
-    that are dead in `Γ` is compatible with the lifetime constraints
-    declared by the ADT. Used by strong endability, not regular endability.
-
-    The supplied context is already the target context. The declaration lookup
-    is unconditional; constraint entailment is required only when a direct
-    argument is dead. Unlike `AdtLftForgettable`, this predicate reads the
-    constraints at the supplied arguments, not variance-compatible witnesses.
-    The guard leaves frozen arguments unconstrained when none has to end. -/
-@[typst "padtlftok" [true, true, true, true, true] false]
-def AdtLftOk (D : DeclCtx) (Γ : LftCtx)
-    (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
-  ∃ T_d, D.HasTypeDecl T T_d ∧
-    (AdtLftPending Γ αs →
-      ∀ c ∈ T_d.lifetimeConstraints,
-        LftLe Γ (T_d.lftArg αs c.shorter)
-          (T_d.lftArg αs c.longer))
-
-/-- `polarity_ok(variance, p, q)`: the polarities `q` at which a `variance`
-    position sitting inside a `p`-position has to be checked. A covariant
-    position keeps the polarity, a contravariant one reverses it, and an
-    invariant one has to be checked at both. -/
-@[typst "ppolarityok" [true, true, true] false,
-  equations "Polarity of a position inside a variance"]
-def Variance.PolarityOk : (v : Variance) → (p q : Polarity) → Prop
-  | .covariant, p, q => q = p
-  | .contravariant, p, q => q = p.flip
-  | .invariant, _, _ => True
-
-/-- Recursive strong endability of a BC value in the supplied target context,
-    tracking the polarity of the current position. -/
-@[typst "pstrongendable" [true, true, true, true, true] false,
+/-- Recursive strong endability of a BC value in the supplied target context.
+    The outermost borrow or ADT that may use a dead lifetime is replaced by a
+    bottom when strongly ending, so it must be forgettable in `Γ` — that is
+    exactly what makes the regularly ended value a subtype of that bottom.
+    Because the replaced value is the outermost one that may use a dead
+    lifetime, replacements only happen at positive positions, so no polarity
+    is tracked; the only exception would be the promised type `τ_p` of a
+    reserved loan, for which `¬ has_dead_borrow(Γ, τ_p)` is required. -/
+@[typst "pstrongendable" [true, true, true, true] false,
   equations "Strong endability of a BC type"]
-def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (p : Polarity) : Value → Prop
+def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs =>
-      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ p
-  /- A mutable borrow that is being ended is replaced by a bottom, so nothing
-     below it is ever used and the recursion stops. What is required instead is
-     that the borrow be forgettable in `Γ` — that is exactly what
-     makes the regularly ended borrow a subtype of that bottom. Only positive
-     polarity is constrained: at negative polarity the goal is
-     `⊥ ≤ &∅ mut (τ'_p | τ'_c)`, which `Subtype-MutableBorrow-Dead-Right`
-     discharges without it, since `⊥` is forgettable, `∅` is dead, and both
-     compatibility premises follow from well-formedness. -/
-  | .mutBorrow α τ_p τ_c =>
-      if LftDead Γ α then
-        p = .positive →
-          Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c)
-      else
-        τ_p.StrongEndable D Δ Γ p.flip ∧
-        τ_c.StrongEndable D Δ Γ p
-  | .shrBorrow α τ =>
-      LftLiveNonempty Γ α → τ.StrongEndable D Δ Γ p
-  | .mutLoan _ τ => τ.StrongEndable D Δ Γ p
-  | .shrLoan _ τ => τ.StrongEndable D Δ Γ p
-  | .resBorrow α τ_p β τ_f =>
-      LftLe Γ α β ∧ if LftDead Γ α then
-        if LftDead Γ β then
-          p = .positive → Forgettable D Δ Γ ∅ false (.mutBorrow β τ_f τ_p)
-        else
-          τ_f.StrongEndable D Δ Γ p.flip ∧ τ_p.StrongEndable D Δ Γ p
-      else
-        τ_p.StrongEndable D Δ Γ p ∧ τ_f.StrongEndable D Δ Γ p.flip
-  | .resLoan α τ_p τ_c β τ_f =>
-      LftLe Γ α β ∧ if LftDead Γ α then
-        (p = .positive → Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c)) ∧
-          τ_f.StrongEndable D Δ Γ p
-      else
-        τ_p.StrongEndable D Δ Γ p.flip ∧
-          τ_c.StrongEndable D Δ Γ p ∧ τ_f.StrongEndable D Δ Γ p
-  | .box τ => τ.StrongEndable D Δ Γ p
+      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ
   | .adt T αs τs =>
-      AdtLftOk D Γ T αs τs ∧
-        ∃ T_d, D.HasTypeDecl T T_d ∧
-          (∀ j (hj : j < τs.length) (q : Polarity),
-            (T_d.tyVarVariance j).PolarityOk p q →
-            τs[j].StrongEndable D Δ Γ q)
-  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.StrongEndable D Δ Γ p
+      if (Value.adt T αs τs).HasDeadBorrow Γ then
+        Forgettable D Δ Γ ∅ false (.adt T αs τs)
+      else
+        ∀ j (hj : j < τs.length), τs[j].StrongEndable D Δ Γ
+  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.StrongEndable D Δ Γ
+  | .box τ => τ.StrongEndable D Δ Γ
+  | .mutBorrow α τ_p τ_c =>
+      if (Value.mutBorrow α τ_p τ_c).HasDeadBorrow Γ then
+        Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c)
+      else
+        τ_p.StrongEndable D Δ Γ ∧ τ_c.StrongEndable D Δ Γ
+  | .shrBorrow α τ =>
+      if (Value.shrBorrow α τ).HasDeadBorrow Γ then
+        Forgettable D Δ Γ ∅ false (.shrBorrow α τ)
+      else
+        τ.StrongEndable D Δ Γ
+  | .mutLoan _ τ => τ.StrongEndable D Δ Γ
+  | .shrLoan _ τ => τ.StrongEndable D Δ Γ
   | .bot _ => True
+  | .resBorrow α τ_p β τ_f =>
+      LftLe Γ α β ∧
+        if LftDead Γ α then
+          (Value.mutBorrow β τ_f τ_p).StrongEndable D Δ Γ
+        else if (Value.resBorrow α τ_p β τ_f).HasDeadBorrow Γ then
+          Forgettable D Δ Γ ∅ false (.resBorrow α τ_p β τ_f)
+        else
+          τ_p.StrongEndable D Δ Γ ∧ τ_f.StrongEndable D Δ Γ
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftLe Γ α β ∧
+        if LftDead Γ α then
+          Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c) ∧
+            (Value.mutLoan β τ_f).StrongEndable D Δ Γ
+        else
+          ¬ τ_p.HasDeadBorrow Γ ∧ τ_p.StrongEndable D Δ Γ ∧
+            τ_c.StrongEndable D Δ Γ ∧ τ_f.StrongEndable D Δ Γ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ =>
-      τ₀.StrongEndable D Δ Γ p ∧ τ₁.StrongEndable D Δ Γ p
+      τ₀.StrongEndable D Δ Γ ∧ τ₁.StrongEndable D Δ Γ
 termination_by τ => sizeOf τ
 decreasing_by
   all_goals
@@ -511,12 +548,21 @@ decreasing_by
            Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
            Value.ifThenElse.sizeOf_spec]
          omega)
+      | (have hα : ∀ a : Option Lifetime, 0 < sizeOf a := by
+           intro a
+           cases a with
+           | none => simp
+           | some _ => simp only [Option.some.sizeOf_spec]; omega
+         simp only [Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+           Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec]
+         have := hα α
+         omega)
 
-/-- Pointwise strong endability of a BC environment, at positive polarity. -/
+/-- Pointwise strong endability of a BC environment. -/
 @[typst "pstrongendableenv" [true, true, true, true] false]
 def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ .positive)
+  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ)
 
 /-- Killing the seeds does not kill any frozen lifetime. The seeds need not
     themselves be live or downward closed. -/
@@ -762,10 +808,12 @@ attribute [docRule "MutLoan-Live"] Value.StrongEndLifetimes.mutLoanLive
 attribute [docRule "SharedLoan-Dead"] Value.StrongEndLifetimes.shrLoanDead
 attribute [docRule "SharedLoan-Live"] Value.StrongEndLifetimes.shrLoanLive
 attribute [docRule "ReservedBorrow-Activate"] Value.StrongEndLifetimes.resBorrowActivate
+attribute [docRule "ReservedBorrow-Dead"] Value.StrongEndLifetimes.resBorrowDead
 attribute [docRule "ReservedBorrow-Live"] Value.StrongEndLifetimes.resBorrowLive
 attribute [docRule "ReservedLoan-Activate"] Value.StrongEndLifetimes.resLoanActivate
 attribute [docRule "ReservedLoan-Live"] Value.StrongEndLifetimes.resLoanLive
 attribute [docRule "Bottom"] Value.StrongEndLifetimes.bot
+attribute [docRule "Adt-Dead"] Value.StrongEndLifetimes.adtDead
 attribute [docRule "Adt"] Value.StrongEndLifetimes.adt
 attribute [docRule "Cons"] Value.StrongEndLifetimes.cons
 attribute [docRule "Symbolic"] Value.StrongEndLifetimes.symbolic

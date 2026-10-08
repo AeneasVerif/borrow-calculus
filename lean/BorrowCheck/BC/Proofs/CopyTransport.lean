@@ -201,7 +201,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
-    ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
+    ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -247,7 +247,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/
-  case mutBorrow | box | adt | cons | consAdt | adtStruct | bot | mutBorrowDeadRight =>
+  case mutBorrow | box | adt | cons | consAdt | adtStruct | bot =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *
@@ -257,13 +257,6 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       subst he₀; subst he₁
       simp only [Value.CopyableD] at hc ⊢
       exact fun hdead => hc (.leDead hdead hlft)
-  case shrBorrowDeadRight =>
-      /- The rule that defeats plain `Copyable`: its target's lifetime is dead,
-         which the relaxed clause forbids outright. -/
-      intros
-      rename_i he₁ hdead _ _ _ _ hc
-      subst he₁
-      exact absurd hdead hc
   case mutLoan =>
       intros
       rename_i he₀ he₁ hlft _ ih hkill hc
@@ -344,7 +337,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -383,7 +376,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/
-  case mutBorrow | box | bot | mutBorrowDeadRight | adt | cons | consAdt
+  case mutBorrow | box | bot | adt | cons | consAdt
   | adtStruct =>
       intros
       subst_vars
@@ -410,13 +403,6 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       subst he₀; subst he₁
       refine Values.CopyableD_of_get (fun i hi => ?_)
       exact ih i hi hkill (Values.CopyableD_get hc i (by omega))
-  case shrBorrowDeadRight =>
-      /- The rule that defeats plain `Copyable`: its target's lifetime is dead,
-         which the relaxed clause forbids outright. -/
-      intros
-      rename_i he₁ hdead _ _ hc
-      subst he₁
-      exact absurd hdead hc
   case mutLoanDeadLeft =>
       intros
       rename_i he₀ he₁ hdead _ ih hkill hc

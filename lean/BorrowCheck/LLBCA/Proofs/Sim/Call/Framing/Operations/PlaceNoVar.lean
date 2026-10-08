@@ -22,8 +22,6 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
       exact hn (Value.Frozen.read (hvars hpre) hi)
   | derefBox hs hp hi => cases hp
   | derefMutBorrow hs hp hi => cases hp
-  | deadMutBorrow hs hp hi => cases hp
-  | deadShrBorrow hs hp hi => cases hp
   | cyclicMutBorrow hs hp hi => cases hp
   | virtualMutLoan hs hp hi => cases hp
   | fakeMutLoan hs hp hi => cases hp
@@ -48,9 +46,9 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) :
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     PathElem.var ∉ π.projs := by
   have hv := Env.wellFormed_read_at hw.bindingsWf hr
   have hd : BC.LftDead Γ β := by
@@ -98,16 +96,6 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefShrBorrow hs hloan hcap h ih =>
       intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he, hl⟩
-      · exact (himm he).elim
-      · exact (hderef γ he).elim
-  | enterDeadMutBorrow hs hcap h ih =>
-      intro hr hsrc himm hderef
-      rcases hcap with he | ⟨γ, he⟩
-      · exact (himm he).elim
-      · exact (hderef γ he).elim
-  | enterDeadShrBorrow hs hcap h ih =>
-      intro hr hsrc himm hderef
-      rcases hcap with he | ⟨γ, he⟩
       · exact (himm he).elim
       · exact (hderef γ he).elim
   | enterSharedLoan hs hcap h ih =>

@@ -82,35 +82,13 @@ theorem Value.cyclicSnapshots_fakeMutLoan
 
 theorem Value.cyclicSnapshots_cmb
     (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (ℓ : LoanId) (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
-    (Value.cyclicMutBorrow ℓ Α_c α τ_p τ_c v).cyclicSnapshots tables hidden A =
-      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true Α_c) := by
+    (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v : Value) :
+    (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v).cyclicSnapshots tables hidden A =
+      .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshots tables true Α_c) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
-      exact ih _
-
-theorem Value.cyclicSnapshots_deadMutBorrow
-    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
-    (Value.deadMutBorrow α τ_p τ_c (some v)).cyclicSnapshots tables hidden A =
-      .deadMutBorrow α τ_p τ_c (some (v.cyclicSnapshots tables hidden A)) := by
-  induction tables generalizing v with
-  | nil => rfl
-  | cons bases tables ih =>
-      rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]
-      exact ih _
-
-theorem Value.cyclicSnapshots_deadShrBorrow
-    (tables : List SnapTable) (hidden : Bool) (A : BC.LftSet)
-    (α : Option Lifetime) (τ : BC.Value) (v : Value) :
-    (Value.deadShrBorrow α τ (some v)).cyclicSnapshots tables hidden A =
-      .deadShrBorrow α τ (some (v.cyclicSnapshots tables hidden A)) := by
-  induction tables generalizing v with
-  | nil => rfl
-  | cons bases tables ih =>
-      rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]
       exact ih _
 
 theorem Value.cyclicSnapshots_virtualMutLoan
@@ -255,34 +233,6 @@ theorem EnvRead.cyclicSnapshots_activatedResLoan {Ω : Env} {π : Path}
     ⟨f, c, rfl⟩ tables
   exact ⟨f', c', hw⟩
 
-theorem EnvRead.cyclicSnapshots_deadMutBorrow {Ω : Env} {π : Path}
-    {α : Option Lifetime} {τ_p τ_c : BC.Value} {c : Value}
-    (h : EnvRead Ω π (.deadMutBorrow α τ_p τ_c (some c))) (tables : List SnapTable) :
-    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadMutBorrow α τ_p τ_c (some c')) := by
-  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
-    (fun r => ∃ c', r = .deadMutBorrow α τ_p τ_c (some c'))
-    (by
-      intro bases mode A v r ⟨c₁, hv⟩ hstar
-      subst hv
-      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
-      exact ⟨_, Value.RealizedStar.inv_deadMutBorrow hstar⟩)
-    ⟨c, rfl⟩ tables
-  exact ⟨c', hw⟩
-
-theorem EnvRead.cyclicSnapshots_deadShrBorrow {Ω : Env} {π : Path}
-    {α : Option Lifetime} {τ : BC.Value} {c : Value}
-    (h : EnvRead Ω π (.deadShrBorrow α τ (some c))) (tables : List SnapTable) :
-    ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.deadShrBorrow α τ (some c')) := by
-  obtain ⟨w, hw, c', rfl⟩ := h.cyclicSnapshots_shape
-    (fun r => ∃ c', r = .deadShrBorrow α τ (some c'))
-    (by
-      intro bases mode A v r ⟨c₁, hv⟩ hstar
-      subst hv
-      simp only [Value.cyclicSnapshot, Value.cyclicSnapshotOpt] at hstar
-      exact ⟨_, Value.RealizedStar.inv_deadShrBorrow hstar⟩)
-    ⟨c, rfl⟩ tables
-  exact ⟨c', hw⟩
-
 theorem EnvRead.cyclicSnapshots_bot {Ω : Env} {π : Path} {τ : BC.Value} {c : Value}
     (h : EnvRead Ω π (.bot (some c) τ)) (tables : List SnapTable) :
     ∃ c', EnvRead (Ω.cyclicSnapshots tables) π (.bot (some c') τ) := by
@@ -313,11 +263,11 @@ theorem EnvRead.cyclicSnapshots_cml {Ω : Env} {π : Path} {vis : Bool} {ℓ : L
 
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}
-    {τ_p τ_c : BC.Value} {v : Value}
-    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p τ_c v))
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v))
     (tables : List SnapTable) :
     EnvRead (Ω.cyclicSnapshots tables) π
-      (.cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshots tables true Α_c)) := by
+      (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshots tables true Α_c)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih => exact ih (h.cyclicSnapshot_cmb bases)

@@ -16,21 +16,6 @@ public import BorrowCheck.BC.Proofs.Variance
 
 namespace BorrowCheck.BC
 
-/-- The two `-Dead-Right` rules can follow *any* derivation: their only premises
-    are a dead lifetime and a compatibility, and compatibility composes. -/
-private theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {a b z : Value} (ha : a.WellFormed D Δ)
-    (hbase : SharedSubtype D Δ Γ a b) (h : SharedSubtype D Δ Γ b z)
-    (hz : (∃ α τ_p τ_c, z = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
-          (∃ α τ, z = .shrBorrow α τ ∧ LftDead Γ α)) :
-    SharedSubtype D Δ Γ a z := by
-  have hb : b.WellFormed D Δ := (hbase.wellFormed_iff hD).mp ha
-  rcases hz with ⟨α, τ_p, τ_c, rfl, hdead⟩ | ⟨α, τ, rfl, hdead⟩
-  · exact .mutBorrowDeadRight rfl hdead
-      (Compat.trans (hbase.toCompat hD ha) (h.toCompat hD hb))
-  · exact .shrBorrowDeadRight rfl hdead
-      (Compat.trans (hbase.toCompat hD ha) (h.toCompat hD hb))
-
 /-- The composition package carried at a variance-indexed premise by downstream
 transitivity proofs.
 

@@ -1479,7 +1479,7 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
@@ -1706,28 +1706,6 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           exact .bot rfl rfl
             (Compat.trans (Compat.symm (KillRel.toCompat hwa hwa' hra))
               (Compat.trans hcp (Compat.ofShape hwb hwb' hrb)))
-  case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he₁ hdead hcp hclosed _ a' b' hwa hwb hwa' hwb' hra hrb
-      subst he₁
-      match b' with
-      | .mutBorrow _ _ _ =>
-          have hrb' := hrb
-          simp only [KillRel] at hrb'
-          obtain ⟨hl, _, _⟩ := hrb'
-          subst hl
-          exact .mutBorrowDeadRight rfl (LftDead.killOutside hclosed hdead)
-            (Compat.killRel hwa hwb hwa' hwb' hra hrb hcp)
-  case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he₁ hdead hcp hclosed _ a' b' hwa hwb hwa' hwb' hra hrb
-      subst he₁
-      match b' with
-      | .shrBorrow _ _ =>
-          have hrb' := hrb
-          simp only [KillRel] at hrb'
-          obtain ⟨hl, _⟩ := hrb'
-          subst hl
-          exact .shrBorrowDeadRight rfl (LftDead.killOutside hclosed hdead)
-            (Compat.killRel hwa hwb hwa' hwb' hra hrb hcp)
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ he₀ he₁ hdead _ ih hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
@@ -2211,36 +2189,6 @@ macro_rules
               exact .bot rfl rfl (ihf hclosed hlive hwa hwa' hra)
                 (Compat.trans (Compat.ofShape hwb' hwb hrb.symm)
                   (Compat.trans hcp (KillRel.toCompat hwa hwa' hra)))
-      case mutBorrowDeadRight =>
-          intro _ _ _ _ _ _ _ he₁ hdead _ hpc hc ihf hclosed hlive a' b'
-            hwa hwb hwa' hwb' hra hrb
-          subst he₁
-          match b' with
-          | .mutBorrow _ _ _ =>
-              have hrb' := hrb
-              simp only [KillRel] at hrb'
-              obtain ⟨hl, hp, hc'⟩ := hrb'
-              subst hl
-              have hwbi := hwb
-              have hwbi' := hwb'
-              rw [Value.WellFormed.mutBorrow_iff] at hwbi hwbi'
-              exact .mutBorrowDeadRight rfl (LftDead.killOutside hclosed hdead)
-                (ihf hclosed hlive hwa hwa' hra)
-                (Compat.killRel hwbi.2.1 hwbi.2.2 hwbi'.2.1 hwbi'.2.2 hp hc' hpc)
-                (Compat.killRel hwa hwb hwa' hwb' hra hrb hc)
-      case shrBorrowDeadRight =>
-          intro _ _ _ _ _ _ he₁ hdead _ hc ihf hclosed hlive a' b'
-            hwa hwb hwa' hwb' hra hrb
-          subst he₁
-          match b' with
-          | .shrBorrow _ _ =>
-              have hrb' := hrb
-              simp only [KillRel] at hrb'
-              obtain ⟨hl, _⟩ := hrb'
-              subst hl
-              exact .shrBorrowDeadRight rfl (LftDead.killOutside hclosed hdead)
-                (ihf hclosed hlive hwa hwa' hra)
-                (Compat.killRel hwa hwb hwa' hwb' hra hrb hc)
       case mutLoanDeadLeft =>
           intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih hclosed hlive a' b'
             hwa hwb hwa' hwb' hra hrb
@@ -2606,7 +2554,7 @@ private theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
-    ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
+    ?box ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -2652,7 +2600,7 @@ private theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
-    ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
+    ?box ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant

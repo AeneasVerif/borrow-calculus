@@ -52,7 +52,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case ifThenElse =>
-      intro Α inside source v s b τ he hf hτ ih Αwf allowDead hwf
+      intro Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf
       subst source
       have hv := ih Αwf allowDead hwf.1
       cases b with
@@ -82,8 +82,6 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
-  case mutBorrowDeadRight => intros; trivial
-  case shrBorrowDeadRight => intros; trivial
   case virtualMutLoanRight => intros; trivial
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial

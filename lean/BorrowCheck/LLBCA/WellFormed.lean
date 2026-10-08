@@ -48,19 +48,15 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          filtered, exactly as in `Subtype-MutableBorrow`. -/
       v.WellFormed D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ_p
-  | .deadMutBorrow α τ_p τ_c none =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .deadMutBorrow α τ_p τ_c (some v) =>
-      BC.Compat D τ_p τ_c ∧
-      BC.LftDead Γ α ∧
-      /- Subtyping, not mere compatibility: `Subtype-DeadMutableBorrow` moves
-         `τ_p` contravariantly and `τ_c` covariantly, so the whole borrow type
-         only ever goes *up* and `v.toBC ≤ …` survives the step. -/
-      HasType D Δ Γ Α v (.mutBorrow α τ_p τ_c) ∧
-      Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      /- The current promise stays below the pinned initial one, and the pinned
+         initial current view stays below the current one: `Subtype-DeadMutableBorrow`
+         moves `τ_p` contravariantly and `τ_c` covariantly. -/
+      BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
+      BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_c_0
   | .cyclicMutLoan vis _ Α_c α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
          already ended. As for an ordinary mutable loan, hiding it from BC is
@@ -76,7 +72,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .cyclicMutBorrow _ Α_c β τ_p τ_c v =>
+  | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
          to arbitrary *compatible* types, so no subtyping relation between them
          is preserved. The typing link is cross-value and lives in
@@ -89,13 +85,16 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          survives the step. Note this subsumes the `CompatType` conjunct that
          the mutable-borrow clause above carries. -/
       HasType D Δ Γ ∅ v τ_c ∧
-      /- `v` is the *borrowed* value the cyclic pair retains in place — not a
-         wrapped source value as in `DMB`/`DSB` — and
+      /- `v` is the *borrowed* value the cyclic pair retains in place, and
          `Subtype-CyclicMutableBorrow` leaves it untouched, so the enclosing
          `Α` is dropped: the content is checked under the set `Α_c` stored in
          the cyclic pair. -/
       v.WellFormed D Δ Γ Α_c true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      -- the pinned initial views bound the current ones, as for `DMB`
+      BC.Subtype D Δ.toBC Γ ∅ τ_p τ_p_0 ∧
+      BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_c_0
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -115,14 +114,9 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
-  | .deadShrBorrow α τ none =>
-      BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ
-  | .deadShrBorrow α τ (some v) =>
-      BC.LftDead Γ α ∧
-      CompatType D v (.shrBorrow α τ) ∧
-      Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
-      BC.Value.WellFormed D Δ.toBC τ
+  | .deadShrBorrow α τ₀ τ =>
+      BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ ∧
+      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀
   | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
       BC.LftLe Γ β (some β₀) ∧
@@ -210,9 +204,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       CompatType D v τ ∧
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ
-  | .ifThenElse _ _ v τ =>
+  | .ifThenElse _ _ v τ_i_0 τ =>
       v.WellFormed D Δ Γ Α allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ
+      BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
+      BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=

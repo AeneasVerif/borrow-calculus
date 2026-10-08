@@ -37,8 +37,9 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   cases v with
-  | ifThenElse s b child other =>
-      exact ⟨value_wf_restore hΓ hdead (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2⟩
+  | ifThenElse s b child τ_i_0 other =>
+      exact ⟨value_wf_restore hΓ hdead (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2.1,
+        h.2.2.1, h.2.2.2.1.mono hΓ, h.2.2.2.2⟩
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
@@ -89,20 +90,17 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ,
         (value_wf_restore hΓ hdead (fun hr => hvars (.derefMutBorrow rfl rfl hr))
           h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
-  | deadMutBorrow α τ_p τ_c v =>
-      cases v with
-      | none => exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2⟩
-      | some v =>
-          exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ, h.2.2.2.1.mono hΓ,
-            value_wf_restore hΓ hdead (fun hr => hvars (.deadMutBorrow rfl rfl hr))
-              h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
+        h.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
-  | cyclicMutBorrow ℓ Α_c β τ_p τ_c v =>
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
-          h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
+          h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono hΓ,
+        h.2.2.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τ_f τs =>
       exact ⟨value_wf_restore hΓ hdead (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
         hΓ.lftLe h.2.1, h.2.2.1.mono (hΓ.kill _), h.2.2.2.1.mono hΓ,
@@ -119,13 +117,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨hΓ.lftLe h.1, h.2.1.mono hΓ, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ v =>
-      cases v with
-      | none => exact ⟨hΓ.lftDead h.1, h.2⟩
-      | some v =>
-          exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ,
-            value_wf_restore hΓ hdead (fun hr => hvars (.deadShrBorrow rfl rfl hr))
-              h.2.2.2.1, h.2.2.2.2⟩
+  | deadShrBorrow α τ₀ τ => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
@@ -209,9 +201,9 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, β₀, β, τ_f, τs, hr', hrel⟩ := h.mbToMl hr
     exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.mono hΓ⟩
   · intro π vis ℓ A α τ_f τs hr
-    obtain ⟨π', β, τ_p, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
-    exact ⟨π', β, τ_p, τ_c, v, hr', ht.mono hΓ⟩
-  · intro π ℓ A β τ_p τ_c v hr
+    obtain ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
+    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.mono hΓ⟩
+  · intro π ℓ A β τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
     exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
   · intro π ℓ α₀ τ₀ α τ hr

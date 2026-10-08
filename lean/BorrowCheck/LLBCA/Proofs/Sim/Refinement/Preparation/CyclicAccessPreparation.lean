@@ -13,18 +13,17 @@ theorem PlaceEval.cml_step
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut
       (.adt T n cons αs τs values) π) :
-    ∃ π_b β promise current child,
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise current child) ∧
+    ∃ π_b β promise₀ promise current₀ current child,
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) ∧
       PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut
         (.adt T n cons αs τs values) π := by
   cases hp with
   | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-  | cyclicMutLoan he hb hp => cases he; exact ⟨_, _, _, _, _, hb, hp⟩
+  | cyclicMutLoan he hb hp => cases he; exact ⟨_, _, _, _, _, _, _, hb, hp⟩
   | base hP hout => cases hout
   | derefBox he hP hp | derefMutBorrow he hP hk hp
   | derefMutBorrowDerefCapa he hP hk hle hp | derefShrBorrow he hl hk hp
-  | enterDeadMutBorrow he hk hp | enterDeadShrBorrow he hk hp
   | enterSharedLoan he hk hp | enterVirtualMutLoan he hk hp
   | enterFakeMutLoan he hp | enterVirtualBottom he hp
   | fieldTuple he hi hP hp | fieldAdt he hi hP hp => cases he
@@ -32,10 +31,10 @@ theorem PlaceEval.cml_step
 theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β γ : Option Lifetime}
-    {future view promise current target : BC.Value} {suffix : List BC.Value} {child : Value}
+    {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value} {child : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise current child))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (hm : view ∈ future :: suffix)
     (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan γ view) target) :
     BC.SharedSubtype D Δ.toBC Γ child.toBC target := by
@@ -48,19 +47,19 @@ theorem Env.WellFormed.cml_payload_observation
 
 theorem MatchPreparation.read_cmb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise current : BC.Value} {child : Value}
+    {π : Path} {ℓ : LoanId} {β : Option Lifetime} {promise₀ promise current₀ current : BC.Value} {child : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise current child)) :
-    ∃ w, EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β promise current w) := by
+    (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child)) :
+    ∃ w, EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current w) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .cyclicMutBorrow ℓ Α_c β promise current c) :
-      ∃ c, w = .cyclicMutBorrow ℓ Α_c β promise current c := by
+      (hp : ∃ c, v = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c) :
+      ∃ c, w = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨d, rfl, hc⟩ := h.invert
     exact ⟨d, rfl⟩
   have hc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ c, v = .cyclicMutBorrow ℓ Α_c β promise current c) :
-      ∃ c, w = .cyclicMutBorrow ℓ Α_c β promise current c := by
+      (hp : ∃ c, v = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c) :
+      ∃ c, w = .cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current c := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨d, rfl, hc⟩ := h.invert
     exact ⟨d, rfl⟩
@@ -94,10 +93,10 @@ theorem MatchPreparation.read_cml
 theorem MatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-    {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
+    {future promise₀ promise current₀ current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
-    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise current child))
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
@@ -120,7 +119,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
-      (.cyclicMutBorrow ℓ Α_c β promise current (w.cyclicSnapshot bases₁ true Α_c)) :=
+      (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
   obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := MatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr

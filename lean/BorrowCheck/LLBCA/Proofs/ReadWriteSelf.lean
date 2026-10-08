@@ -14,8 +14,6 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
   | var hv hP hr ih => exact .var hv hP hv ih
   | derefBox hv hP hr ih => exact .derefBox hv hP hv ih
   | derefMutBorrow hv hP hr ih => exact .derefMutBorrow hv hP hv ih
-  | deadMutBorrow hv hP hr ih => exact .deadMutBorrow hv hP hv ih
-  | deadShrBorrow hv hP hr ih => exact .deadShrBorrow hv hP hv ih
   | cyclicMutBorrow hv hP hr ih => exact .cyclicMutBorrow hv hP hv ih
   | virtualMutLoan hv hP hr ih => exact .virtualMutLoan hv hP hv ih
   | fakeMutLoan hv hP hr ih => exact .fakeMutLoan hv hP hv ih

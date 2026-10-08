@@ -119,12 +119,14 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst_vars
     trivial
   case ifThenElse =>
-    intro Α Λ source target v v' s b τ τ' hv hv' hinner ht ih Αw hret hwf
+    intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hinner ht ih Αw hret hwf
     subst source; subst target
     have hinnerWf := ih Αw hret hwf.1
     exact ⟨hinnerWf, (ht.wellFormed_iff hD).mp hwf.2.1,
-      (hwf.2.2.subtype hD hinner hwf.1 hinnerWf).compat
-        (ht.toCompat hD hwf.2.1)⟩
+      (hwf.2.2.1.subtype hD hinner hwf.1 hinnerWf).compat
+        (ht.toCompat hD hwf.2.1),
+      BC.SharedSubtype.trans hD hwf.2.2.2.2 hwf.2.2.2.1
+        ((ht.mono hΓΓ').toShared hD hwf.2.1), hwf.2.2.2.2⟩
   case mutBorrow =>
     intro Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hsubInner ih Αw hret hwf
@@ -139,37 +141,21 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.symm (hpromise.toCompat hD hwfP')),
       (hpromise.mono hΓΓ').trans hpin, hwfOut, hwfP'⟩
   case deadMutBorrow =>
-    intro Α Λ v v' α β τ_p τ'_p τ_c τ'_c v_inner
+    intro Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
       hv hv' hα hpromise hcurrent Αw hret hwf
     subst v
     subst v'
-    cases v_inner with
-    | none =>
-        have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
-          (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwf.2.2.1
-        have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
-          (BC.Subtype.wellFormed_compat hD hcurrent).1.mp hwf.2.2.2
-        exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
-            (BC.Compat.trans hwf.1 (hcurrent.toCompat hD hwf.2.2.2)),
-          BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα), hwfP', hwfC'⟩
-    | some v_inner =>
-        have hbc : BC.Subtype D Δ.toBC Γ' Α
-            (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
-          .mutBorrow rfl rfl (hΓΓ'.lftLe hα)
-            (hpromise.mono hΓΓ') (hcurrent.mono hΓΓ').of_empty_alpha
-        have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
-          (BC.Subtype.wellFormed_compat hD hpromise).1.mpr
-            hwf.2.2.2.2.2.1
-        have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
-          (BC.Subtype.wellFormed_compat hD hcurrent).1.mp
-            hwf.2.2.2.2.2.2
-        have hsubV := hwf.2.2.1
-        exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
-            (BC.Compat.trans hwf.1
-              (hcurrent.toCompat hD hwf.2.2.2.2.2.2)),
-          BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα),
-          BC.Subtype.trans hsubV (hbc.retarget_alpha hret),
-          hwf.2.2.2.1, hwf.2.2.2.2.1, hwfP', hwfC'⟩
+    obtain ⟨hpc, hdead, hwfP, hwfC, hsub, hshr, hwfC₀⟩ := hwf
+    have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
+      (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwfP
+    have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
+      (BC.Subtype.wellFormed_compat hD hcurrent).1.mp hwfC
+    exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
+        (BC.Compat.trans hpc (hcurrent.toCompat hD hwfC)),
+      BC.LftDead.leDead hdead (hΓΓ'.lftLe hα), hwfP', hwfC',
+      BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
+      BC.SharedSubtype.trans hD hwfC₀ hshr ((hcurrent.mono hΓΓ').toShared hD hwfC),
+      hwfC₀⟩
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ'
       hv hv' hα hshared Αw hret hwf
@@ -180,21 +166,12 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       hwf.2.2.1,
       (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp hwf.2.2.2⟩
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ τ' v_inner hv hv' hα hshared Αw hret hwf
+    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hshared Αw hret hwf
     subst v
     subst v'
-    cases v_inner with
-    | none =>
-        exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
-          (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp hwf.2⟩
-    | some v_inner =>
-        exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
-          hwf.2.1.compat
-            (BC.Compat.shrBorrow rfl rfl
-              (hshared.toCompat hD hwf.2.2.2.2)),
-          hwf.2.2.1, hwf.2.2.2.1,
-          (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp
-            hwf.2.2.2.2⟩
+    exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
+      (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp hwf.2.1,
+      BC.SharedSubtype.trans hD hwf.2.2.2 hwf.2.2.1 (hshared.mono hΓΓ'), hwf.2.2.2⟩
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead Αw hret hwf
@@ -219,22 +196,23 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: the
        promise moves contravariantly, the current type covariantly, and the
        retained value is left fixed, so `v_c ≤ τ_c ≤ τ'_c` survives. -/
-    intro Α Λ v v' ℓ Α_c α β τ_p τ_c τ'_p τ'_c v_c
+    intro Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
       hv hv' hα hpromise hcurrent Αw hret hwf
     subst v
     subst v'
-    have hwfInner : v_c.WellFormed D Δ Γ' Α_c true := hwf.2.2.2.1
+    obtain ⟨hpc, hdead, hsubV, hwfInner, hwfP, hwfC, hsub, hshr, hwfC₀⟩ := hwf
     have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
-      (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwf.2.2.2.2.1
+      (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwfP
     have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
-      (BC.Subtype.wellFormed_compat hD hcurrent).1.mp hwf.2.2.2.2.2
-    have hsubV := hwf.2.2.1
+      (BC.Subtype.wellFormed_compat hD hcurrent).1.mp hwfC
     exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
-        (BC.Compat.trans hwf.1
-          (hcurrent.toCompat hD hwf.2.2.2.2.2)),
-      BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα),
+        (BC.Compat.trans hpc (hcurrent.toCompat hD hwfC)),
+      BC.LftDead.leDead hdead (hΓΓ'.lftLe hα),
       BC.Subtype.trans hsubV (hcurrent.mono hΓΓ'),
-      hwfInner, hwfP', hwfC'⟩
+      hwfInner, hwfP', hwfC',
+      BC.Subtype.trans (hpromise.mono hΓΓ') hsub,
+      BC.SharedSubtype.trans hD hwfC₀ hshr ((hcurrent.mono hΓΓ').toShared hD hwfC),
+      hwfC₀⟩
   case virtualMutLoan =>
     intro Α Λ v v' v_inner v'_inner α₀ α β τ_f
       τs τs' hv hv' hα hprefix hsubInner hseq hbase
@@ -336,33 +314,6 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v'
     exact ⟨(hforget.mono hΓΓ').retarget_alpha hret, hinnerCompat, ih Αw hret hwf.2.2.1,
       (BC.Compat.wellFormed_iff hD hcompat).mp hwf.2.2.2⟩
-  case mutBorrowDeadRight =>
-    intro Α Λ v v' α τ_p τ_c hv' hdead
-      hforget hpc hcompat _ Αw hret hwf
-    subst v'
-    have hwfB : BC.Value.WellFormed D Δ.toBC (BC.Value.mutBorrow α τ_p τ_c) :=
-      CompatType.wellFormed_target hD hwf hcompat
-    have hforget' : Forgettable D Δ Γ' Αw false v :=
-      (hforget.mono hΓΓ').retarget_alpha hret
-    /- The premise only gives compatibility, but BC's own
-       `Subtype-MutableBorrow-Dead-Right` turns it into subtyping: the borrow's
-       lifetime is dead and the value is forgettable, which is exactly what that
-       rule asks for. -/
-    have htype : HasType D Δ Γ' Αw v (.mutBorrow α τ_p τ_c) :=
-      BC.Subtype.mutBorrowDeadRight rfl (hΓΓ'.lftDead hdead)
-        (hforget'.toBC hwf) hpc hcompat
-    exact ⟨hpc, hΓΓ'.lftDead hdead, htype,
-      hforget', hwf,
-      (BC.Value.WellFormed.mutBorrow_iff.mp hwfB).2.1,
-      (BC.Value.WellFormed.mutBorrow_iff.mp hwfB).2.2⟩
-  case shrBorrowDeadRight =>
-    intro Α Λ v v' α τ hv' hdead
-      hforget hcompat _ Αw hret hwf
-    subst v'
-    exact ⟨hΓΓ'.lftDead hdead, hcompat,
-      (hforget.mono hΓΓ').retarget_alpha hret, hwf,
-      BC.Value.WellFormed.shrBorrow_iff.mp
-        (CompatType.wellFormed_target hD hwf hcompat)⟩
   case virtualMutLoanRight =>
     intro Α Λ v v' v_inner v'_inner α τ_f τs
       hv hv' hlive hsubInner hforget hbase hseq ih _ Αw hret hwf

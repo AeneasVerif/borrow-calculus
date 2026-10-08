@@ -277,7 +277,7 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant h
@@ -384,18 +384,6 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       subst hv₀; subst hv₁
       simp only [Value.substDecl]
       exact .bot rfl rfl (Compat.substDecl hD hcp h₀)
-  case mutBorrowDeadRight =>
-      intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
-      subst hv₁
-      simp only [Value.substDecl]
-      exact .mutBorrowDeadRight rfl (hΓ.2 hdead)
-        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
-  case shrBorrowDeadRight =>
-      intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
-      subst hv₁
-      simp only [Value.substDecl]
-      exact .shrBorrowDeadRight rfl (hΓ.2 hdead)
-        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
   case mutLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ hdead _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
@@ -696,19 +684,6 @@ macro_rules
           subst hv₀; subst hv₁
           simp only [Value.substDecl]
           exact .bot rfl rfl (ihf Γ hΓ h₀) (Compat.substDecl hD hcp h₁)
-      case mutBorrowDeadRight =>
-          intros; rename_i hv₁ hdead _ hcpc hcp ihf Γ hΓ h₀ h₁
-          subst hv₁
-          simp only [Value.substDecl]
-          exact .mutBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
-            (Compat.substDecl hD hcpc h₁.1)
-            (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
-      case shrBorrowDeadRight =>
-          intros; rename_i hv₁ hdead _ hcp ihf Γ hΓ h₀ h₁
-          subst hv₁
-          simp only [Value.substDecl]
-          exact .shrBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
-            (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
       case mutLoanDeadLeft =>
           intros; rename_i hv₀ hv₁ hdead _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -966,7 +941,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -1025,7 +1000,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant

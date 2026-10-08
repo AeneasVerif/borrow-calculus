@@ -75,7 +75,7 @@ def Value.NoBareCyclicMutLoan (v : Value) : Prop :=
 theorem Value.NoBareCyclicMutLoan.of_closedCycles {v : Value}
     (h : v.ClosedCycles) : v.NoBareCyclicMutLoan := by
   intro Q vis ℓ Α_c α τ_f τs hread
-  obtain ⟨Q_b, _, _, _, _, -, hpre⟩ := h.1 hread
+  obtain ⟨Q_b, _, _, _, _, _, _, -, hpre⟩ := h.1 hread
   exact hpre.subset (by simp)
 
 /-- The root of a value with no bare cyclic mutable loan is not one. -/
@@ -325,16 +325,6 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
         (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
-  | deadMutBorrowSkip hv _ ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadMutBorrow rfl hcap (.base rfl rfl))) hal.2.2.2
-        (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
-  | deadShrBorrowSkip hv _ ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadShrBorrow rfl hcap (.base rfl rfl))) hal.2.2
-        (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
   | virtualMutLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
@@ -398,10 +388,10 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         rfl
       obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
       obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
-      obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
+      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
         hwf.cmlToCmb hread_l
       have hreadC := hborrow.append
-        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c)
+        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
@@ -504,16 +494,6 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
           (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
-    | deadMutBorrowSkip hv h ih =>
-        subst hv
-        exact ih hwf hcap hroot
-          (hpl.then_empty (.enterDeadMutBorrow rfl hcap (.base rfl rfl))) hal.2.2.2
-          (hzr.elem (Read.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) htarget
-    | deadShrBorrowSkip hv h ih =>
-        subst hv
-        exact ih hwf hcap hroot
-          (hpl.then_empty (.enterDeadShrBorrow rfl hcap (.base rfl rfl))) hal.2.2
-          (hzr.elem (Read.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | virtualMutLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hroot
@@ -570,11 +550,11 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
         obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
-        obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
+        obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
           hwf.cmlToCmb hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow
-            (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp τ_bc v_c) rfl rfl (.base rfl rfl))
+            (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c) rfl rfl (.base rfl rfl))
         have halC := hwf.allLive_read hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
@@ -595,7 +575,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         grind [BC.Literal.Val.toType]
     | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
     | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
-    | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+    | bot | mutLoanRight | shrLoanRight =>
         simp_all only [reduceCtorEq]
 
 /-- Existing BC constructor access realizes the same concrete constructor
@@ -831,7 +811,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               | base hp ht hPi => cases ht
               | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
               | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
-  | ifThenElse s b child other =>
+  | ifThenElse s b child τ_i_0 other =>
       cases b with
       | false | true =>
           simp only [Value.toBC] at ha
@@ -869,31 +849,19 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan a p c b f child =>
       exact (ha.not_from_blocked (by
         simpa only [Value.toBC, BC.Value.BlockedAdtAccess] using hw.1)).elim
-  | deadMutBorrow a p c child =>
-      have hd : BC.LftDead Γ a := by
-        cases child with
-        | none => exact hw.2.1
-        | some => exact hw.2.1
-      have hla : BC.LftLiveOpt Γ a := by
-        cases child with
-        | none => exact hl.1
-        | some => exact hl.1
+  | deadMutBorrow a τ_p_0 p τ_c_0 c =>
+      have hd : BC.LftDead Γ a := hw.2.1
+      have hla : BC.LftLiveOpt Γ a := hl.1
       cases a with
       | some a => exact (hd.not_live hla).elim
       | none => exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
-  | deadShrBorrow a t child =>
-      have hd : BC.LftDead Γ a := by
-        cases child with
-        | none => exact hw.1
-        | some => exact hw.1
-      have hla : BC.LftLiveOpt Γ a := by
-        cases child with
-        | none => exact hl.1
-        | some => exact hl.1
+  | deadShrBorrow a τ₀ t =>
+      have hd : BC.LftDead Γ a := hw.1
+      have hla : BC.LftLiveOpt Γ a := hl.1
       cases a with
       | some a => exact (hd.not_live hla).elim
       | none => exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
-  | cyclicMutBorrow ℓ Α_c a p c child =>
+  | cyclicMutBorrow ℓ Α_c a τ_p_0 p τ_c_0 c child =>
       cases a with
       | some a => exact (hw.2.1.not_live hl.1).elim
       | none => exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim

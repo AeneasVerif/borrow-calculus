@@ -38,7 +38,7 @@ private theorem Value.loanId_mem_loanSet {v : Value} {ℓ : LoanId}
 private theorem Value.borrowId_mem_loanSet {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+    ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p₀, p, c₀, c, v, rfl⟩ |
     ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -122,7 +122,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ π v₀, Env.NestedPath i P π ρ ∧ EnvRead Ω π v₀ ∧ v₀.mutBorrowId = some k := by
     intro ρ v k hr hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
-      ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p, c, v, rfl⟩ |
+      ⟨a₀, a, p₀, p, c, rfl⟩ | ⟨A, a, p₀, p, c₀, c, v, rfl⟩ |
       ⟨_, a₀, a, p, ts, b₀, b, f₀, f, rfl⟩ | ⟨A, b₀, b, f₀, f, p, ts, rfl⟩
     · obtain ⟨π, c', hπ, hv⟩ := hwrite.nest_mutBorrow_origin hlook hcut hchild honly hr
       exact ⟨π, _, hπ, hv, rfl⟩
@@ -261,10 +261,10 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨ρ, vis, b₀, b, f, ts, hρ, hrel⟩
   · intro π vis k A a f ts hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-    obtain ⟨q_b, b, p, c, v, hb, ht⟩ := hwf.cmlToCmb hq
+    obtain ⟨q_b, b, p₀, p, c₀, c, v, hb, ht⟩ := hwf.cmlToCmb hq
     obtain ⟨ρ, hρ⟩ := stableForward hb rfl
-    exact ⟨ρ, b, p, c, v, hρ, ht⟩
-  · intro π k A b p c v hr
+    exact ⟨ρ, b, p₀, p, c₀, c, v, hρ, ht⟩
+  · intro π k A b p₀ p c₀ c v hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
     obtain ⟨q_l, vis, a, f, ts, hl, ht⟩ := hwf.cmbToCml hq
     obtain ⟨ρ, hρ⟩ := stableForward hl rfl

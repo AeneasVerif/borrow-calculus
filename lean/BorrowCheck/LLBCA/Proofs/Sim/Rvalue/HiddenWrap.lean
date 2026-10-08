@@ -34,10 +34,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
   | base : ∀ {v : Value}, HiddenWrapPath v [] v
   | var : ∀ {name : String} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r → HiddenWrapPath (.var name c) (.var :: P) r
-  | ifThenElse : ∀ {s : SymbolId} {b : Bool} {c r : Value} {τ : BC.Value}
+  | ifThenElse : ∀ {s : SymbolId} {b : Bool} {c r : Value} {τ_i_0 τ : BC.Value}
       {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.ifThenElse s b c τ) (.ifThenElse :: P) r
+      HiddenWrapPath (.ifThenElse s b c τ_i_0 τ) (.ifThenElse :: P) r
   | box : ∀ {c r : Value} {P : PathElems},
       HiddenWrapPath c P r → HiddenWrapPath (.box c) (.deref :: P) r
   | mutBorrow : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -63,18 +63,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
   | bot : ∀ {τ : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
       HiddenWrapPath (.bot (some c) τ) (.bot :: P) r
-  | deadMutBorrow : ∀ {α : Option Lifetime} {τ_p τ_c : BC.Value} {c r : Value}
-      {P : PathElems},
+  | cyclicMutBorrow : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
-      HiddenWrapPath (.deadMutBorrow α τ_p τ_c (some c)) (.bot :: P) r
-  | deadShrBorrow : ∀ {α : Option Lifetime} {τ : BC.Value} {c r : Value}
-      {P : PathElems},
-      HiddenWrapPath c P r →
-      HiddenWrapPath (.deadShrBorrow α τ (some c)) (.bot :: P) r
-  | cyclicMutBorrow : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p τ_c : BC.Value}
-      {c r : Value} {P : PathElems},
-      HiddenWrapPath c P r →
-      HiddenWrapPath (.cyclicMutBorrow ℓ Α_c β τ_p τ_c c) (.cycle :: P) r
+      HiddenWrapPath (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) (.cycle :: P) r
   | cyclicResLoan : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value} {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
@@ -109,8 +101,6 @@ theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
   | resLoan _ ih => exact .resLoan rfl rfl ih
   | virtualMutLoan _ ih => exact .virtualMutLoan rfl rfl ih
   | bot _ ih => exact .bot rfl rfl ih
-  | deadMutBorrow _ ih => exact .deadMutBorrow rfl rfl ih
-  | deadShrBorrow _ ih => exact .deadShrBorrow rfl rfl ih
   | cyclicMutBorrow _ ih => exact .cyclicMutBorrow rfl rfl ih
   | cyclicResLoan _ ih => exact .cyclicResLoan rfl rfl ih
   | activatedResBorrow _ ih => exact .activatedResBorrow rfl rfl ih
@@ -138,18 +128,10 @@ theorem Read.hiddenWrapPath {v r : Value} {P : PathElems}
       subst hv
       subst hP
       exact .mutBorrow ih
-  | deadMutBorrow hv hP _ ih =>
-      subst hv
-      subst hP
-      exact .deadMutBorrow ih
   | cyclicMutBorrow hv hP _ ih =>
       subst hv
       subst hP
       exact .cyclicMutBorrow ih
-  | deadShrBorrow hv hP _ ih =>
-      subst hv
-      subst hP
-      exact .deadShrBorrow ih
   | virtualMutLoan hv hP _ ih =>
       subst hv
       subst hP
@@ -354,23 +336,6 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           subst hout
           exact .bot rfl
       | _ => simp only [reduceCtorEq] at *
-  | deadMutBorrow _ _ =>
-      cases hwrite with
-      | deadMutBorrow hv hp hout hw =>
-          cases hv
-          subst hout
-          cases hf with
-          | deadMutBorrow he hbc =>
-              cases he
-              exact .deadMutBorrow rfl hbc
-          | _ => simp only [reduceCtorEq] at *
-      | _ => simp only [reduceCtorEq] at *
-  | deadShrBorrow _ _ =>
-      cases hwrite with
-      | deadShrBorrow hv hp hout hw =>
-          subst hout
-          exact .deadShrBorrow rfl
-      | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow _ _ =>
       cases hwrite with
       | cyclicMutBorrow hv hp hout hw =>
@@ -502,7 +467,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hp
           subst hout
           exact ⟨ih hw hwfRoot.1 hjust, hwfRoot.2.1,
-            hwfRoot.2.2.hwrap_congr (hiddenWrap_toBC hinner hw)⟩
+            hwfRoot.2.2.1.hwrap_congr (hiddenWrap_toBC hinner hw), hwfRoot.2.2.2⟩
       | _ => simp only [reduceCtorEq] at *
   | box hinner ih =>
       cases hwrite with
@@ -578,28 +543,6 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨h₁, h₂, h₃, h₄⟩ := hwfRoot
           exact ⟨hinner.forgettable hw h₁, h₂.hwrap_congr (hiddenWrap_toBC hinner hw),
             ih hw h₃ hjust, h₄⟩
-      | _ => simp only [reduceCtorEq] at *
-  | deadMutBorrow hinner ih =>
-      cases hwrite with
-      | deadMutBorrow hv hp hout hw =>
-          cases hv
-          injection hp with _ hp
-          subst hp
-          subst hout
-          obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩ := hwfRoot
-          exact ⟨h₁, h₂, h₃.hwrap_congr (hiddenWrap_toBC hinner hw),
-            hinner.forgettable hw h₄, ih hw h₅ hjust, h₆, h₇⟩
-      | _ => simp only [reduceCtorEq] at *
-  | deadShrBorrow hinner ih =>
-      cases hwrite with
-      | deadShrBorrow hv hp hout hw =>
-          cases hv
-          injection hp with _ hp
-          subst hp
-          subst hout
-          obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hwfRoot
-          exact ⟨h₁, h₂.hwrap_congr (hiddenWrap_toBC hinner hw),
-            hinner.forgettable hw h₃, ih hw h₄ hjust, h₅⟩
       | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hinner ih =>
       cases hwrite with
@@ -770,8 +713,6 @@ theorem HiddenWrapPath.append {root v w : Value} {Q R : PathElems}
   | resLoan _ ih => exact .resLoan (ih h₂)
   | virtualMutLoan _ ih => exact .virtualMutLoan (ih h₂)
   | bot _ ih => exact .bot (ih h₂)
-  | deadMutBorrow _ ih => exact .deadMutBorrow (ih h₂)
-  | deadShrBorrow _ ih => exact .deadShrBorrow (ih h₂)
   | cyclicMutBorrow _ ih => exact .cyclicMutBorrow (ih h₂)
   | cyclicResLoan _ ih => exact .cyclicResLoan (ih h₂)
   | activatedResBorrow _ ih => exact .activatedResBorrow (ih h₂)
@@ -870,8 +811,8 @@ theorem hiddenWrapSite_enterLoan_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     holds a live lifetime above `β`. -/
 theorem hiddenWrapSite_cyclicMutBorrow {Γ : LftCtx} {Ω : Env} {β : Lifetime}
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {βb : Option Lifetime}
-    {τ_p τ_c : BC.Value} {v : Value}
-    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c βb τ_p τ_c v))
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c βb τ_p_0 τ_p τ_c_0 τ_c v))
     (hjust : ∃ γ ∈ Α_c, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ) :
     HiddenWrapSite Γ Ω β (π ++ [PathElem.cycle]) v := by
   obtain ⟨pos, projs⟩ := π

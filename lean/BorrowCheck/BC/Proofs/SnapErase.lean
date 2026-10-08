@@ -288,6 +288,89 @@ theorem lift {Γ : LftCtx} {F : LftSet} {μ₁ μ₂ : Option Lifetime} {x y : V
     SnapErasure D Γ (LftSet.filterLe Γ μ₂ F) x y :=
   h.mono (filterLe_subsumed hμ subsumed_self)
 
+/-- Enlarging the erased index. -/
+theorem union_left {Γ : LftCtx} {F G : LftSet} {x y : Value} (h : SnapErasure D Γ F x y) :
+    SnapErasure D Γ (F ∪ G) x y :=
+  h.mono fun a ha => ⟨a, Finset.mem_union_left _ ha, .refl rfl⟩
+
+/-- Enlarging the erased index. -/
+theorem union_right {Γ : LftCtx} {F G : LftSet} {x y : Value} (h : SnapErasure D Γ G x y) :
+    SnapErasure D Γ (F ∪ G) x y :=
+  h.mono fun a ha => ⟨a, Finset.mem_union_right _ ha, .refl rfl⟩
+
+private theorem filterLe_union {Γ : LftCtx} {μ : Option Lifetime} {F G : LftSet} {x y : Value}
+    (h : SnapErasure D Γ (LftSet.filterLe Γ μ F ∪ LftSet.filterLe Γ μ G) x y) :
+    SnapErasure D Γ (LftSet.filterLe Γ μ (F ∪ G)) x y := by
+  refine h.mono fun a ha => ⟨a, ?_, .refl rfl⟩
+  rcases Finset.mem_union.mp ha with ha | ha
+  · exact LftSet.filterLe_mono Finset.subset_union_left ha
+  · exact LftSet.filterLe_mono Finset.subset_union_right ha
+
+/-- Two successive erasures compose into one erasure at the union index. -/
+theorem trans {Γ : LftCtx} {F : LftSet} {x y : Value} (h₁ : SnapErasure D Γ F x y) :
+    ∀ {G : LftSet} {z : Value}, SnapErasure D Γ G y z → SnapErasure D Γ (F ∪ G) x z := by
+  induction h₁ with
+  | refl => exact fun h₂ => h₂.union_right
+  | tuple hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .tuple hlen fun i hi => ih i hi .refl
+      | tuple hlen₂ h₂ =>
+          exact .tuple (hlen.trans hlen₂) fun i hi => ih i hi (h₂ i (by omega))
+  | mutBorrow _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .mutBorrow (filterLe_union (ih .refl))
+      | mutBorrow h₂ => exact .mutBorrow (filterLe_union (ih h₂))
+  | mutLoan _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .mutLoan (ih .refl)
+      | mutLoan h₂ => exact .mutLoan (ih h₂)
+  | shrLoanKeep _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .shrLoanKeep (ih .refl)
+      | shrLoanKeep h₂ => exact .shrLoanKeep (ih h₂)
+      | shrLoanDrop hs h₂ =>
+          obtain ⟨γ, hγ, hle⟩ := hs
+          exact .shrLoanDrop ⟨γ, Finset.mem_union_right _ hγ, hle⟩ (ih h₂)
+  | shrLoanDrop hs _ ih =>
+      intro G z h₂
+      obtain ⟨γ, hγ, hle⟩ := hs
+      exact .shrLoanDrop ⟨γ, Finset.mem_union_left _ hγ, hle⟩ (ih h₂)
+  | resBorrow _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .resBorrow (filterLe_union (ih .refl))
+      | resBorrow h₂ => exact .resBorrow (filterLe_union (ih h₂))
+  | resLoan _ _ ihc ihf =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .resLoan (filterLe_union (ihc .refl)) (ihf .refl)
+      | resLoan hc₂ hf₂ => exact .resLoan (filterLe_union (ihc hc₂)) (ihf hf₂)
+  | box _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .box (ih .refl)
+      | box h₂ => exact .box (ih h₂)
+  | unfold hd hone hlenα hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .unfold hd hone hlenα hlen fun k hk => ih k hk .refl
+      | cons hlen₂ h₂ =>
+          exact .unfold hd hone hlenα (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
+  | cons hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .cons hlen fun k hk => ih k hk .refl
+      | cons hlen₂ h₂ => exact .cons (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .ifThenElse (ih₀ .refl) (ih₁ .refl)
+      | ifThenElse h₀ h₁ => exact .ifThenElse (ih₀ h₀) (ih₁ h₁)
+
 /-! ### Inversion on the head of the erased value -/
 
 theorem inv_lit {Γ : LftCtx} {F : LftSet} {t : Literal.Ty} {y : Value}
@@ -526,7 +609,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -550,8 +633,6 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
   case box => intros; trivial
   case tuple => intros; trivial
   case bot => intros; trivial
-  case mutBorrowDeadRight => intros; trivial
-  case shrBorrowDeadRight => intros; trivial
   case mutLoanDeadLeft => intros; trivial
   case shrLoanDeadLeft => intros; trivial
   case mutLoanRight => intros; trivial
@@ -996,7 +1077,7 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -1121,23 +1202,6 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       rw [hE.inv_bot]
       obtain ⟨x', hx, hfx⟩ := hfg.snapErasure hc
       exact ⟨x', hx, .bot rfl rfl hfx (hcomp.trans (hx.compat hD hw))⟩
-  case mutBorrowDeadRight =>
-      intros; rename_i A' v₀ _ α τ_p τ_c he1 hdead hfg hpc hcv _ hw F G y' hc hE
-      subst he1
-      have hwy := ((Subtype.mutBorrowDeadRight (Α := A') rfl hdead hfg hpc hcv :
-        Subtype D Δ _ A' v₀ (.mutBorrow α τ_p τ_c)).wellFormed_iff hD).mp hw
-      obtain ⟨c'', rfl, hc''⟩ := hE.inv_mutBorrow
-      obtain ⟨x', hx, hfx⟩ := hfg.snapErasure hc
-      have hcc := hc''.compat hD (Value.WellFormed.mutBorrow_iff.mp hwy).2.2
-      exact ⟨x', hx, .mutBorrowDeadRight rfl hdead hfx (hpc.trans hcc)
-        ((hx.compat hD hw).symm.trans
-          (hcv.trans ((SnapErasure.mutBorrow hc'').compat hD hwy)))⟩
-  case shrBorrowDeadRight =>
-      intros; rename_i he1 hdead hfg hcv _ hw F G y' hc hE
-      subst he1
-      rw [hE.inv_shrBorrow]
-      obtain ⟨x', hx, hfx⟩ := hfg.snapErasure hc
-      exact ⟨x', hx, .shrBorrowDeadRight rfl hdead hfx ((hx.compat hD hw).symm.trans hcv)⟩
   case mutLoanDeadLeft =>
       intros; rename_i he0 he1 hdead _ ih hw F G y' hc hE
       subst he0 he1

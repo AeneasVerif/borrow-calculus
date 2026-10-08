@@ -102,7 +102,10 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt]
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | deadMutBorrow α p t inner | deadShrBorrow α t inner | bot inner t =>
+  | deadMutBorrow | deadShrBorrow =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | bot inner t =>
       cases e with
       | bot =>
           cases inner with
@@ -246,10 +249,10 @@ theorem EnvRead.cyclicSnapshot_cml_shared
 
 theorem EnvRead.cyclicSnapshot_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {v : Value}
-    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v)) (bases : SnapTable) :
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    (h : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) (bases : SnapTable) :
     EnvRead (Ω.cyclicSnapshot bases) π
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (v.cyclicSnapshot bases true Α_c)) := by
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)) := by
   obtain ⟨r', hr', hstar⟩ := h.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hstar
   rw [hstar.inv_cyclicMutBorrow] at hr'

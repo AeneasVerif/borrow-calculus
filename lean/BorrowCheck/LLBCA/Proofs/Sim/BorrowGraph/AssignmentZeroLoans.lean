@@ -16,7 +16,7 @@ theorem Values.zeroLoans_eq_nil_iff {vs : List Value} :
 private theorem Value.ClosedCycles.not_cyclicLoan {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).ClosedCycles) : False := by
-  obtain ⟨Q, β, τ_p, τ_c, v_c, hr, hp⟩ := h.1 (.base rfl rfl)
+  obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hr, hp⟩ := h.1 (.base rfl rfl)
   obtain ⟨suffix, heq⟩ := hp
   have hlen := congrArg List.length heq
   simp at hlen
@@ -53,7 +53,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
   case lit => intros; rfl
   case ifThenElse =>
-    intro s b v τ ih hm hwf hal hc
+    intro s b v τ_i_0 τ ih hm hwf hal hc
     simp only [Value.StructMoveable] at hm
     exact ih hm hwf.1 hal.1
       (hc.read_without_cycle (.ifThenElse rfl rfl (.base rfl rfl)) (by simp))
@@ -90,22 +90,11 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm.2 hw hal.2
       (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp))
   case deadMutBorrow =>
-    intro α τ_p τ_c v ih hm hwf hal hc
-    cases v with
-    | none => rfl
-    | some v =>
-        have hsm := hwf.2.2.2.1.structMoveable_of_wellFormed hD
-          hwf.2.2.2.2.1 hal.2.2.2
-        exact ih v rfl hsm hwf.2.2.2.2.1 hal.2.2.2
-          (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
+    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc
+    rfl
   case deadShrBorrow =>
-    intro α τ v ih hm hwf hal hc
-    cases v with
-    | none => rfl
-    | some v =>
-        have hsm := hwf.2.2.1.structMoveable_of_wellFormed hD hwf.2.2.2.1 hal.2.2
-        exact ih v rfl hsm hwf.2.2.2.1 hal.2.2
-          (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
+    intro α τ₀ τ hm hwf hal hc
+    rfl
   case bot =>
     intro v τ ih hm hwf hal hc
     cases v with
@@ -191,20 +180,9 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | @deadMutBorrow Ω v α τ_p τ_c ov hv hm ih =>
+  | deadMutBorrow hv | deadShrBorrow hv =>
       subst hv
-      cases ov with
-      | none => rfl
-      | some w =>
-          exact ih w rfl hwf.2.2.2.2.1 hal.2.2.2
-            (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
-  | @deadShrBorrow Ω v α τ ov hv hm ih =>
-      subst hv
-      cases ov with
-      | none => rfl
-      | some w =>
-          exact ih w rfl hwf.2.2.2.1 hal.2.2
-            (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
+      rfl
   | @bot Ω v ov τ hv hm ih =>
       subst hv
       cases ov with
@@ -252,8 +230,6 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan hv hinner ih
   | virtualMutLoanSkip hv hinner ih
   | fakeMutLoanSkip hv hinner ih
-  | deadMutBorrowSkip hv hinner ih
-  | deadShrBorrowSkip hv hinner ih
   | botSkip hv hinner ih => exact ih
 
 theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

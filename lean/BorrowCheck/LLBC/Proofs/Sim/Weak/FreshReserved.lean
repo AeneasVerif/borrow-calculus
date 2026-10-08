@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (hi : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp hi with
-    ⟨α₀, α, p₀, p, c, rfl⟩ | ⟨A, α, p, c, v, rfl⟩ |
+    ⟨α₀, α, p₀, p, c, rfl⟩ | ⟨A, α, _, p, _, c, v, rfl⟩ |
     ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -192,14 +192,14 @@ theorem Env.freshReserved_weak
   · intro ρ vis k A a tf ss hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, ht⟩ := WeakHeads.cyclicLoan hl
-    obtain ⟨q_b, b, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb hq
+    obtain ⟨q_b, b, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb hq
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
-    obtain ⟨d, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
-    exact ⟨q_b', d, tp', tc', vc', hbr', BC.Compat.ofShape (hbr'.weak_value hbindings).2.2.1.toBC
+    obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨q_b', d, tp'₀, tp', tc'₀, tc', vc', hbr', BC.Compat.ofShape (hbr'.weak_value hbindings).2.2.1.toBC
       (hu.weak_value hbindings).1 (hp.trans (hc.toShape.trans ht))⟩
-  · intro ρ k A b tp tc vc hu
+  · intro ρ k A b tp₀ tp tc₀ tc vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
-    obtain ⟨c, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb
+    obtain ⟨c, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb
     obtain ⟨q_l, vis, a, tf, ss, hlr, hc⟩ := hs.cmbToCml hq
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d, tf', ss', rfl, ht⟩ := WeakHeads.cyclicLoan hl'.symm

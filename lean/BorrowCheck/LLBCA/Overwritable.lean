@@ -34,8 +34,8 @@ inductive Overwritable : Env → Value → Prop where
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ α₀ τ₀ α τ → Overwritable Ω v
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {α : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ Α_c α τ_p τ_c v₀ → Overwritable Ω v
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v₀ → Overwritable Ω v
   | resBorrow : ∀ {Ω : Env} {v : Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
       {τs : List BC.Value},
@@ -52,17 +52,11 @@ inductive Overwritable : Env → Value → Prop where
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       Overwritable Ω v_l → Overwritable Ω v
-  | deadMutBorrowNone : ∀ {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p τ_c none → Overwritable Ω v
-  | deadMutBorrowSome : ∀ {Ω : Env} {v v₀ : Value}
-      {α : Option Lifetime} {τ_p τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p τ_c (some v₀) →
-      Overwritable Ω v₀ → Overwritable Ω v
-  | deadShrBorrowNone : ∀ {Ω : Env} {v : Value} {α : Option Lifetime} {τ : BC.Value},
-      v = .deadShrBorrow α τ none → Overwritable Ω v
-  | deadShrBorrowSome : ∀ {Ω : Env} {v v₀ : Value} {α : Option Lifetime} {τ : BC.Value},
-      v = .deadShrBorrow α τ (some v₀) → Overwritable Ω v₀ → Overwritable Ω v
+  | deadMutBorrow : ∀ {Ω : Env} {v : Value}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Overwritable Ω v
+  | deadShrBorrow : ∀ {Ω : Env} {v : Value} {α : Option Lifetime} {τ₀ τ : BC.Value},
+      v = .deadShrBorrow α τ₀ τ → Overwritable Ω v
   | botNone : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot none τ → Overwritable Ω v
   | botSome : ∀ {Ω : Env} {v v₀ : Value} {τ : BC.Value},
@@ -77,8 +71,9 @@ inductive Overwritable : Env → Value → Prop where
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       Ω.NoSharedBorrowFor ℓ → Overwritable Ω v₀ → Overwritable Ω v
-  | ifThenElse : ∀ {Ω : Env} {source v : Value} {s : SymbolId} {b : Bool} {τ : BC.Value},
-      source = .ifThenElse s b v τ →
+  | ifThenElse : ∀ {Ω : Env} {source v : Value} {s : SymbolId} {b : Bool}
+      {τ_i_0 τ : BC.Value},
+      source = .ifThenElse s b v τ_i_0 τ →
       Overwritable Ω v →
       Overwritable Ω source
 
@@ -94,10 +89,8 @@ attribute [docRule "ReservedBorrow"] Overwritable.resBorrow
 attribute [docRule "ActivatedReservedBorrow"] Overwritable.activatedResBorrow
 attribute [docRule "CyclicReservedBorrow"] Overwritable.cyclicResBorrow
 attribute [docRule "ActivatedReservedLoan"] Overwritable.activatedResLoan
-attribute [docRule "DeadMutableBorrow-None"] Overwritable.deadMutBorrowNone
-attribute [docRule "DeadMutableBorrow-Some"] Overwritable.deadMutBorrowSome
-attribute [docRule "DeadSharedBorrow-None"] Overwritable.deadShrBorrowNone
-attribute [docRule "DeadSharedBorrow-Some"] Overwritable.deadShrBorrowSome
+attribute [docRule "DeadMutableBorrow"] Overwritable.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Overwritable.deadShrBorrow
 attribute [docRule "Bottom-None"] Overwritable.botNone
 attribute [docRule "Bottom-Some"] Overwritable.botSome
 attribute [docRule "VirtualMutableLoan"] Overwritable.virtualMutLoan

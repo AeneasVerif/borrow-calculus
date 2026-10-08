@@ -76,8 +76,8 @@ private theorem PlaceEval.box_step
   | derefBox hv hQ hp => cases hv; cases hQ; exact hp
   | base hQ hout => cases hQ
   | derefMutBorrow hv hQ hk hp | derefMutBorrowDerefCapa hv hQ hk hle hp
-  | derefShrBorrow hv hl hk hp | enterDeadMutBorrow hv hk hp
-  | enterDeadShrBorrow hv hk hp | enterSharedLoan hv hk hp
+  | derefShrBorrow hv hl hk hp
+  | enterSharedLoan hv hk hp
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
   | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
@@ -139,9 +139,6 @@ private theorem conditionalReach_forward
   | bot hs ht =>
       subst ht
       exact fun _ => trivial
-  | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc =>
-      subst ht
-      exact fun _ => hd
   | mutLoanDeadLeft hs ht hd hi ih =>
       subst hs; subst ht
       exact fun hc => ih (hc hd)
@@ -470,7 +467,7 @@ private theorem shared_access_preparation_fuel_supported
                             | base hQ he => cases he
                             | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he
                             | derefShrBorrow he | enterSharedLoan he | enterFakeMutLoan he
-                            | enterVirtualMutLoan he | enterDeadMutBorrow he | enterDeadShrBorrow he
+                            | enterVirtualMutLoan he
                             | enterVirtualBottom he | cyclicMutLoan he | cyclicResBorrow he
                             | fieldTuple he | fieldAdt he | enterActivatedResLoan he
                             | enterActivatedResBorrow he | ifThenElse he => cases he
@@ -488,7 +485,8 @@ private theorem shared_access_preparation_fuel_supported
                             .resLoanCurrent hl₀.1 hl₀.2.1 hctor⟩
                       | cyclicMutLoan he hm hs =>
                           subst v
-                          obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+                          obtain ⟨π_b, β, promise₀, promise, current₀, current, child,
+                              hborrow, hpchild⟩ := hp.cml_step
                           rw [Value.PreparationFuel] at hFuel
                           obtain ⟨nextFuel, hnextFuel⟩ := hFuel
                           have hsmall := nextFuel.isLt
@@ -503,7 +501,6 @@ private theorem shared_access_preparation_fuel_supported
                             Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
                               himage hl₀ hprep hr₁ hv₁ hctor
                           exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
-                      | deadMutBorrowSkip he hs | deadShrBorrowSkip he hs
                       | virtualMutLoanSkip he hs | fakeMutLoanSkip he hs
                       | botEnter he hs | shrLoanLeft he hs
                       | activatedResLoanSkip he hs | activatedResBorrowSkip he hs =>
@@ -541,7 +538,7 @@ private theorem shared_access_preparation_fuel_supported
                       | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
                       | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
                       | cyclicResBorrow | activatedResBorrow | resBorrowDeadRight
-                      | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+                      | mutLoanRight | shrLoanRight =>
                           simp_all only [reduceCtorEq]
             · obtain ⟨α, initial, rfl⟩ := hml
               have hd := hsub.live_reserved_mutLoan_dead hlive
@@ -711,7 +708,7 @@ private theorem shared_access_preparation_fuel_supported
                 intro Γ' h
                 simp only [BCValueAllFrozenDeep] at h ⊢
                 exact hf Γ' h
-            | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
+            | virtualMutLoanSkip hv hs
             | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                 obtain ⟨e, child, hdesc⟩ :
@@ -737,7 +734,8 @@ private theorem shared_access_preparation_fuel_supported
                 exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
             | cyclicMutLoan hv hm hs =>
                 subst v
-                obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+                obtain ⟨π_b, β, promise₀, promise, current₀, current, child,
+                    hborrow, hpchild⟩ := hp.cml_step
                 rw [Value.PreparationFuel] at hFuel
                 obtain ⟨nextFuel, hnextFuel⟩ := hFuel
                 have hsmall := nextFuel.isLt
@@ -772,7 +770,7 @@ private theorem shared_access_preparation_fuel_supported
             | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
             | resLoanDeadRight | resBorrowDeadRight
-            | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+            | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
                 subst v
@@ -893,7 +891,6 @@ private theorem shared_access_preparation_fuel_supported
                     intro Γ' h
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, h.2.1, hf Γ' h.2.2⟩
-                | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
                 | botEnter hv hs | shrLoanLeft hv hs
                 | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -921,8 +918,8 @@ private theorem shared_access_preparation_fuel_supported
                     exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
                 | cyclicMutLoan hv hm hs =>
                     subst v
-                    obtain ⟨π_b, β, storedPromise, current, child, hborrow, hpchild⟩ :=
-                      hp.cml_step
+                    obtain ⟨π_b, β, storedPromise₀, storedPromise, current₀, current, child,
+                        hborrow, hpchild⟩ := hp.cml_step
                     rw [Value.PreparationFuel] at hFuel
                     obtain ⟨nextFuel, hnextFuel⟩ := hFuel
                     have hsmall := nextFuel.isLt
@@ -979,19 +976,11 @@ private theorem shared_access_preparation_fuel_supported
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, h.2.1, hf Ξ h.2.2⟩
                 | deadMutBorrow hv ht hge hc hs =>
-                    rename_i child
                     subst v
                     cases ht
-                    rename_i initial storedPromise storedCurrent
                     have hwv := Env.wellFormed_read_at hwf.bindingsWf hr
-                    have hd : BC.LftDead Γ initial := by
-                      cases child with
-                      | none => exact hwv.2.1
-                      | some child => exact hwv.2.1
+                    have hd := hwv.2.1
                     exact ((BC.LftDead.leDead hd hge).not_live hl₀.1).elim
-                | mutBorrowDeadRight ht hd hc =>
-                    cases ht
-                    exact (hd.not_live hl₀.1).elim
                 | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
                     subst v
                     have hn : ¬ BC.LftDead Γ _ :=
@@ -1004,8 +993,8 @@ private theorem shared_access_preparation_fuel_supported
                 | lit hv ht => simp only [reduceCtorEq] at ht
                 | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
-                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowDeadRight
-                | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowDeadRight =>
+                  simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (UsableSharedLifetime.not_dead
@@ -1192,7 +1181,6 @@ private theorem shared_access_preparation_fuel_supported
                     intro Γ' h
                     simp only [BCValueAllFrozenDeep] at h ⊢
                     exact ⟨h.1, hf Γ' h.2⟩
-                | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
                 | botEnter hv hs | shrLoanLeft hv hs
                 | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -1219,7 +1207,8 @@ private theorem shared_access_preparation_fuel_supported
                     exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
                 | cyclicMutLoan he hm hs =>
                     subst v
-                    obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+                    obtain ⟨π_b, β, promise₀, promise, current₀, current, child,
+                        hborrow, hpchild⟩ := hp.cml_step
                     rw [Value.PreparationFuel] at hFuel
                     obtain ⟨nextFuel, hnextFuel⟩ := hFuel
                     have hsmall := nextFuel.isLt
@@ -1240,19 +1229,11 @@ private theorem shared_access_preparation_fuel_supported
                         himage hl₀ hprep hr₁ hv₁ hctor
                     exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
                 | deadShrBorrow hv ht hge hs =>
-                    rename_i child
                     subst v
                     cases ht
-                    rename_i initial stored
                     have hwv := Env.wellFormed_read_at hwf.bindingsWf hr
-                    have hd : BC.LftDead Γ initial := by
-                      cases child with
-                      | none => exact hwv.1
-                      | some child => exact hwv.1
+                    have hd := hwv.1
                     exact ((BC.LftDead.leDead hd hge).not_live hl₀.1).elim
-                | shrBorrowDeadRight ht hd hc =>
-                    cases ht
-                    exact (hd.not_live hl₀.1).elim
                 | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
                     subst v
                     have hn : ¬ BC.LftDead Γ _ :=
@@ -1266,8 +1247,7 @@ private theorem shared_access_preparation_fuel_supported
                 | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | cyclicResBorrow | activatedResBorrow | activatedResLoan
-                | resLoanDeadRight | resBorrowDeadRight
-                | mutBorrowDeadRight => simp_all only [reduceCtorEq]
+                | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (UsableSharedLifetime.not_dead
@@ -1424,7 +1404,6 @@ private theorem shared_access_preparation_fuel_supported
                 have hctor' := hctor.tuple_set hiInitial
                 exact ⟨Ω₁, root, _, hprep, hrroot, hvroot, hctor'.sharedSubtype hwf.declsWf hw,
                   htarget, hlift, hfreeze, hctor'⟩
-            | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
             | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
             | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -1451,7 +1430,8 @@ private theorem shared_access_preparation_fuel_supported
                 exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
             | cyclicMutLoan hv hm hs =>
                 subst v
-                obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+                obtain ⟨π_b, β, promise₀, promise, current₀, current, child,
+                    hborrow, hpchild⟩ := hp.cml_step
                 rw [Value.PreparationFuel] at hFuel
                 obtain ⟨nextFuel, hnextFuel⟩ := hFuel
                 have hsmall := nextFuel.isLt
@@ -1486,7 +1466,7 @@ private theorem shared_access_preparation_fuel_supported
             | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
             | resLoanDeadRight | resBorrowDeadRight
-            | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+            | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
                 subst v
@@ -1643,7 +1623,6 @@ private theorem shared_access_preparation_fuel_supported
                 hctor'.sharedSubtype hwf.declsWf hw, htarget,
                 fun Γ' h => hlift Γ' (hvalid Γ' h),
                 fun Γ' h => hfreeze Γ' (hfrozen Γ' h), hctor'⟩
-          | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
           | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
           | botEnter hv hs | shrLoanLeft hv hs
             | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
@@ -1673,7 +1652,8 @@ private theorem shared_access_preparation_fuel_supported
               exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
           | cyclicMutLoan hv hm hs =>
               subst v
-              obtain ⟨π_b, β, promise, current, child, hborrow, hpchild⟩ := hp.cml_step
+              obtain ⟨π_b, β, promise₀, promise, current₀, current, child,
+                  hborrow, hpchild⟩ := hp.cml_step
               rw [Value.PreparationFuel] at hFuel
               obtain ⟨nextFuel, hnextFuel⟩ := hFuel
               have hsmall := nextFuel.isLt
@@ -1710,7 +1690,7 @@ private theorem shared_access_preparation_fuel_supported
           | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
           | cyclicResBorrow | activatedResBorrow | activatedResLoan
           | resLoanDeadRight | resBorrowDeadRight
-          | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+          | mutLoanRight | shrLoanRight =>
               simp_all only [reduceCtorEq]
           | resBorrow hv hle hge hm hc hs =>
               subst v

@@ -42,7 +42,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
@@ -140,12 +140,6 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
   case bot =>
       intros; rename_i he0 he1 _ hcompat _ _ _
       exact .bot he0 he1 hcompat.symm
-  case mutBorrowDeadRight =>
-      intros; rename_i he1 hdead _ _ hc _ _ _
-      exact .mutBorrowDeadRight he1 hdead hc
-  case shrBorrowDeadRight =>
-      intros; rename_i he1 hdead _ hc _ _ _
-      exact .shrBorrowDeadRight he1 hdead hc
   case mutLoanDeadLeft =>
       intros; rename_i he0 he1 hdead _ ih hw₀ hw₁
       subst he0; subst he1

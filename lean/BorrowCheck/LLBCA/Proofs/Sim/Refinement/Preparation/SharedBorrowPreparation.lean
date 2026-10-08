@@ -36,7 +36,6 @@ theorem PlaceEval.shared_link_suffix
   | base hQ hout => cases hQ
   | derefBox hv hP hp | derefMutBorrow hv hP hk hp
   | derefMutBorrowDerefCapa hv hP hk hle hp
-  | enterDeadMutBorrow hv hk hp | enterDeadShrBorrow hv hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv

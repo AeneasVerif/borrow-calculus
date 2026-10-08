@@ -34,7 +34,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Copyable, ``BC.Copy,
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
         ``BC.Value.EndLifetimes, ``BC.Value.StrongEndLifetimes,
-        ``BC.Variance.PolarityOk, ``BC.Value.StrongEndable,
+        ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
         ``BC.WfVariance ])
   , ("Low-Level Borrow Calculus (LLBC)",
@@ -49,6 +49,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.OuterSharedLoans,
         ``LLBCA.Literal.toBC,
         ``LLBCA.Value.toBC,
+        ``LLBCA.Value.sharedCore,
         ``LLBCA.SharedSubtypeVT,
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,

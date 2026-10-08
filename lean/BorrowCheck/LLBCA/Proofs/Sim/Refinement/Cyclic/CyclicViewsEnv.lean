@@ -220,7 +220,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact .some ⟨rfl, hc⟩
   case h_8 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact .some ⟨rfl, hc⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 | h_16 => exact .none
@@ -359,18 +359,6 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨vis', c, rfl, -, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefShrBorrow rfl hl' hk he, ho⟩
-  | enterDeadMutBorrow hv hk hr ih =>
-      subst_vars
-      obtain ⟨opt, rfl, hc⟩ := hrel.invert
-      obtain ⟨c, rfl, hc⟩ := hc.some
-      obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .enterDeadMutBorrow rfl hk he, ho⟩
-  | enterDeadShrBorrow hv hk hr ih =>
-      subst_vars
-      obtain ⟨opt, rfl, hc⟩ := hrel.invert
-      obtain ⟨c, rfl, hc⟩ := hc.some
-      obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .enterDeadShrBorrow rfl hk he, ho⟩
   | enterSharedLoan hv hk hr ih =>
       subst_vars
       obtain ⟨vis', c, rfl, -, hc⟩ := hrel.invert
@@ -495,18 +483,6 @@ theorem Env.CyclicRepr.placeEval_back
       obtain ⟨vis', c, rfl, -, hc⟩ := hloan.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .derefShrBorrow rfl hl' hk he⟩
-  | enterDeadMutBorrow hv hk hr ih =>
-      subst_vars
-      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
-      obtain ⟨c, rfl, hc⟩ := hc.some_back
-      obtain ⟨out', he⟩ := ih hc
-      exact ⟨out', .enterDeadMutBorrow rfl hk he⟩
-  | enterDeadShrBorrow hv hk hr ih =>
-      subst_vars
-      obtain ⟨opt, rfl, hc⟩ := hrel.invert_back
-      obtain ⟨c, rfl, hc⟩ := hc.some_back
-      obtain ⟨out', he⟩ := ih hc
-      exact ⟨out', .enterDeadShrBorrow rfl hk he⟩
   | enterSharedLoan hv hk hr ih =>
       subst_vars
       obtain ⟨vis', c, rfl, -, hc⟩ := hrel.invert_back
@@ -556,10 +532,10 @@ theorem Env.CyclicRepr.closedCycles
   · intro π vis ℓ Α_c α τ_f τs hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨σ_f, σs, rfl, hb, hs⟩ := hrel.invert_back
-    obtain ⟨π_b, β, τ_p, τ_c, c, hb, hprefix⟩ := hc.1 hl₀
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, hprefix⟩ := hc.1 hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', hprefix⟩
   · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hviews⟩ := hrel.invert_back

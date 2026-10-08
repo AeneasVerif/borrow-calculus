@@ -99,17 +99,11 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hc =>
-      exact .mutBorrowDeadRight hτ hdead (hcompatTarget hc)
-  | shrBorrowDeadRight hτ hdead hc =>
-      exact .shrBorrowDeadRight hτ hdead (hcompatTarget hc)
   | lit hv hτ => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -258,8 +252,6 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -694,17 +686,11 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hinner)
-  | mutBorrowDeadRight hτ hdead hc =>
-      exact .mutBorrowDeadRight hτ hdead (hcompatTarget hc)
-  | shrBorrowDeadRight hτ hdead hc =>
-      exact .shrBorrowDeadRight hτ hdead (hcompatTarget hc)
   | lit hv hτ => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
-  | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
-  | deadShrBorrowSkip hv hinner => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
@@ -834,8 +820,6 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
-    | enterDeadMutBorrow hv hallow hinner => cases hv
-    | enterDeadShrBorrow hv hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv

@@ -20,8 +20,6 @@ private theorem read_write_same {v w : Value} {P : PathElems}
   | var hv hp hr ih => exact .var hv hp hv ih
   | derefBox hv hp hr ih => exact .derefBox hv hp hv ih
   | derefMutBorrow hv hp hr ih => exact .derefMutBorrow hv hp hv ih
-  | deadMutBorrow hv hp hr ih => exact .deadMutBorrow hv hp hv ih
-  | deadShrBorrow hv hp hr ih => exact .deadShrBorrow hv hp hv ih
   | cyclicMutBorrow hv hp hr ih => exact .cyclicMutBorrow hv hp hv ih
   | virtualMutLoan hv hp hr ih => exact .virtualMutLoan hv hp hv ih
   | fakeMutLoan hv hp hr ih => exact .fakeMutLoan hv hp hv ih

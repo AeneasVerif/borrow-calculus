@@ -107,12 +107,13 @@ theorem CyclicRepr.toBC_subtype_empty
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) :
     BC.Subtype D Δ.toBC Γ ∅ w.toBC v.toBC := by
   cases v with
-  | ifThenElse s b c τ =>
+  | ifThenElse s b c τ_i_0 τ =>
       obtain ⟨d, τ', rfl, hτ, hr⟩ := h.invert
       have hb' := hb.subread (.ifThenElse rfl rfl (.base rfl rfl))
         (.ifThenElse rfl rfl (.base rfl rfl))
       have hc := hr.toBC_subtype_empty hb'
-      have hτ' : BC.Subtype D Δ.toBC Γ ∅ τ' τ := hτ.elim (fun he => .refl he) id
+      obtain ⟨F, hF⟩ := hτ
+      have hτ' : BC.Subtype D Δ.toBC Γ ∅ τ' τ := hF.le Γ ∅
       simp only [Value.toBC]
       cases b with
       | false => exact .ifThenElse rfl rfl hτ' hc
@@ -187,7 +188,7 @@ theorem CyclicRepr.toBC_subtype_empty
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
-  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl
@@ -327,11 +328,11 @@ theorem CyclicRepr.toBC_sharedSubtype
     (hw : w.WellFormed D Δ Γ Α' allow') :
     BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
   cases v with
-  | ifThenElse s b c τ =>
+  | ifThenElse s b c τ_i_0 τ =>
       obtain ⟨d, τ', rfl, hτ, hr⟩ := h.invert
       have hc := hr.toBC_sharedSubtype hD hv.1 hw.1
-      have hτ' : BC.SharedSubtype D Δ.toBC Γ τ' τ :=
-        hτ.elim (fun he => .refl he) (fun hτ => hτ.toShared hD hw.2.1)
+      obtain ⟨F, hF⟩ := hτ
+      have hτ' : BC.SharedSubtype D Δ.toBC Γ τ' τ := hF.shared Γ
       simp only [Value.toBC]
       cases b with
       | false => exact .ifThenElse rfl rfl hτ' hc
@@ -424,7 +425,7 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨σ, rfl, hs⟩ := h.invert
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
-  | cyclicMutBorrow ℓ Α_c α τ_p τ_c c =>
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
       exact .refl rfl

@@ -238,10 +238,10 @@ measure that does not count indirections, so ruling it out is the first thing
     immediately its own cyclic mutable loan exhibits a zero-distance
     self-dependency. -/
 private theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
-    {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
+    {vis : Bool} {β α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
     BorrowDep Ω ℓ ℓ 0 :=
   by simpa using BorrowDep.loan (P := []) hread rfl (Read.base rfl rfl) rfl
 
@@ -249,10 +249,10 @@ private theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
     value is immediately its own cyclic mutable loan. -/
 private theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId}
-    {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
+    {vis : Bool} {β α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
-      (.cyclicMutBorrow ℓ Α_c β τ_p τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
+      (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c (.cyclicMutLoan vis ℓ Α_c α τ_f τs))) :
     False :=
   hacyc.not_self_zero (BorrowDep.of_selfLoan_nil hread)
 

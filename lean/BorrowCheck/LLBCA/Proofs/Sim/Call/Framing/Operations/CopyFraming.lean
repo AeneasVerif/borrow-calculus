@@ -80,8 +80,6 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | shrLoan hs h ih => exact .shrLoan hs ih
   | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
   | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih
-  | deadMutBorrowSkip hs h ih => exact .deadMutBorrowSkip hs ih
-  | deadShrBorrowSkip hs h ih => exact .deadShrBorrowSkip hs ih
   | botSkip hs h ih => exact .botSkip hs ih
   | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
   | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih

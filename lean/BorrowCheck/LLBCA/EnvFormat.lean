@@ -32,7 +32,7 @@ private def delabExpr (e : Expr) : DelabM Term :=
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 6 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 4 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4 ||
@@ -259,26 +259,21 @@ def Value.fmt : Value → String
   | .mutLoan vis l α₀ α τ_f τs => s!"ML {vis} {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp_0 τp vc =>
     s!"MB {l} {α₀} {α} {τp_0} ({τp} | {vc.fmt})"
-  | .deadMutBorrow α τp τc v =>
-      match v with
-      | none => s!"DMB {α} ({τp} | {τc}) none"
-      | some v => s!"DMB {α} ({τp} | {τc}) (some {v.fmt})"
+  | .deadMutBorrow α τp_0 τp τc_0 τc =>
+      s!"DMB {α} {τp_0} {τc_0} ({τp} | {τc})"
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
   | .cyclicMutLoan vis l Α_c α τ_f τs =>
     s!"CML {vis} {l} {lftSetFmt Α_c} {α} {τ_f} {τs}"
-  | .cyclicMutBorrow l Α_c β τp τc vc =>
-    s!"CMB {l} {lftSetFmt Α_c} {β} ({τp} | {τc}) {vc.fmt}"
+  | .cyclicMutBorrow l Α_c β τp_0 τp τc_0 τc vc =>
+    s!"CMB {l} {lftSetFmt Α_c} {β} {τp_0} {τc_0} ({τp} | {τc}) {vc.fmt}"
   | .shrLoan vis l α v =>
     let inner := v.fmt
     s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
   | .shrBorrow l α₀ τ₀ α τ =>
     s!"SB {l} {α₀} {τ₀} {α} {τ}"
-  | .deadShrBorrow α τ v =>
-      match v with
-      | none => s!"DSB {α} {τ} none"
-      | some v => s!"DSB {α} {τ} (some {v.fmt})"
+  | .deadShrBorrow α τ₀ τ => s!"DSB {α} {τ₀} {τ}"
   | .resBorrow «res» ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       s!"RB {«res»} {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f_0}) ({τ_f})"
   | .activatedResBorrow α τ_p β τ_f v_b =>
@@ -299,7 +294,7 @@ def Value.fmt : Value → String
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"
-  | .ifThenElse s b v τ => s!"if s{s.id}:{b} ({v.fmt}, {τ})"
+  | .ifThenElse s b v τ_i_0 τ => s!"if s{s.id}:{b} ({v.fmt}, {τ_i_0}, {τ})"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v
@@ -420,8 +415,8 @@ info: Literal (some (s0, true)) (true, false)
 #guard_msgs in #eval Value.lit (some (⟨0⟩, true)) ⟨true, .bool false⟩
 
 /--
-info: if s0:false (Literal none (false, 0u32), u32)
+info: if s0:false (Literal none (false, 0u32), u32, u32)
 -/
-#guard_msgs in #eval Value.ifThenElse ⟨0⟩ false (.lit none ⟨false, .u32 0⟩) (.lit .u32)
+#guard_msgs in #eval Value.ifThenElse ⟨0⟩ false (.lit none ⟨false, .u32 0⟩) (.lit .u32) (.lit .u32)
 
 end BorrowCheck.LLBCA

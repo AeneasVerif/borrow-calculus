@@ -59,24 +59,14 @@ theorem Forgettable.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           exact .lit rfl
       | deadMutBorrow he hbc =>
           subst he
-          rename_i β p q ow
+          rename_i β p₀ p q₀ q
           have hwf : (BC.Value.mutBorrow β p q).WellFormed D Δ.toBC := by
-            cases ow with
-            | none =>
-                simp only [Value.WeakWellFormed] at hw
-                exact BC.Value.WellFormed.mutBorrow_iff.mpr hw
-            | some w =>
-                simp only [Value.WeakWellFormed] at hw
-                exact BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.2.1, hw.2.2.2.2⟩
+            simp only [Value.WeakWellFormed] at hw
+            exact BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.1, hw.2.2.1⟩
           have hbc' := hbc.expand hD s c hwf
           simp only [BC.Value.expand] at hbc'
-          cases ow with
-          | none =>
-              simp only [Value.expand]
-              exact .deadMutBorrow rfl hbc'
-          | some w =>
-              simp only [Value.expand]
-              exact .deadMutBorrow rfl hbc'
+          simp only [Value.expand]
+          exact .deadMutBorrow rfl hbc'
       | mutLoan he hbc =>
           subst he
           rename_i vis ℓ β₀ β f ts
@@ -105,8 +95,8 @@ theorem Forgettable.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           subst he
           simp only [Value.WeakWellFormed] at hw
           simp only [Value.expand]
-          exact .cyclicMutBorrow rfl (hsub.expand hD s c hw.2.2.2.2)
-            (hbc.expand hD s c hw.2.2.2.2)
+          exact .cyclicMutBorrow rfl (hsub.expand hD s c hw.2.2.2.2.1)
+            (hbc.expand hD s c hw.2.2.2.2.1)
       | virtualMutLoan he hbc hin =>
           subst he
           rename_i w β₀ β f ts
@@ -137,13 +127,8 @@ theorem Forgettable.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | deadShrBorrow he =>
           subst he
           rename_i β τ ow
-          cases ow with
-          | none =>
-              simp only [Value.expand]
-              exact .deadShrBorrow rfl
-          | some w =>
-              simp only [Value.expand]
-              exact .deadShrBorrow rfl
+          simp only [Value.expand]
+          exact .deadShrBorrow rfl
       | resBorrow he hbc =>
           subst he
           rename_i res ℓ α₀ α β₀ β p f₀ f ts
@@ -277,7 +262,7 @@ theorem Forgettable.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 (hg.child (e := .field k) (by simp only [Value.childAt, List.getElem?_eq_getElem hk]))
       | ifThenElse he hin hbc =>
           subst he
-          rename_i w s' b τ
+          rename_i w s' b τ_i_0 τ
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .ifThenElse) rfl
           by_cases hs : s = s'
@@ -399,37 +384,26 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hle, hcompat.expand s c (hww.weak hD) hwp hgw, hpin.expand hD s c hwp,
             ih (by simp at hsz; omega) hww hgw, hτ hwp⟩
-      | deadMutBorrow α p q ow =>
-          cases ow with
-          | none =>
-              simp only [Value.WellFormed] at hw
-              simp only [Value.expand, Value.WellFormed]
-              exact ⟨BC.Compat.expand s c hw.2.2.1 hw.2.2.2 hw.1, hw.2.1, hτ hw.2.2.1,
-                hτ hw.2.2.2⟩
-          | some w =>
-              simp only [Value.WellFormed] at hw
-              obtain ⟨hcp, hdead, hht, hforg, hww, hpw, hqw⟩ := hw
-              have hgw : w.GuardsAgree s c := hg.child (e := .bot) rfl
-              have hweak := hww.weak hD
-              have hht' := HasType.expand hD s c hweak hgw hht
-              simp only [BC.Value.expand] at hht'
-              simp only [Value.expand, Value.WellFormed]
-              exact ⟨BC.Compat.expand s c hpw hqw hcp, hdead, hht',
-                hforg.expand hD s c hweak hgw, ih (by simp at hsz; omega) hww hgw,
-                hτ hpw, hτ hqw⟩
+      | deadMutBorrow α τ_p_0 p τ_c_0 q =>
+          simp only [Value.WellFormed] at hw
+          simp only [Value.expand, Value.WellFormed]
+          obtain ⟨hcp, hdead, hpw, hqw, hsub, hshr, hc₀w⟩ := hw
+          exact ⟨BC.Compat.expand s c hpw hqw hcp, hdead, hτ hpw, hτ hqw,
+            hsub.expand hD s c hpw, hshr.expand hD s c hc₀w, hτ hc₀w⟩
       | cyclicMutLoan vis ℓ Α_c α f ts =>
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hw.1, hw.2.1, subtypeSequence.expand hD s c hw.2.2.2.1 hw.2.2.2.2 hw.2.2.1,
             hτ hw.2.2.2.1, forall_wf_map s c hD hw.2.2.2.2⟩
-      | cyclicMutBorrow ℓ Α_c β p q w =>
+      | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 q w =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨hcp, hdead, hht, hww, hpw, hqw⟩ := hw
+          obtain ⟨hcp, hdead, hht, hww, hpw, hqw, hsub, hshr, hc₀w⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .cycle) rfl
           simp only [Value.expand, Value.WellFormed]
           exact ⟨BC.Compat.expand s c hpw hqw hcp, hdead,
             HasType.expand hD s c (hww.weak hD) hgw hht,
-            ih (by simp at hsz; omega) hww hgw, hτ hpw, hτ hqw⟩
+            ih (by simp at hsz; omega) hww hgw, hτ hpw, hτ hqw,
+            hsub.expand hD s c hpw, hshr.expand hD s c hc₀w, hτ hc₀w⟩
       | virtualMutLoan α₀ α w f ts =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hww, hle, hht, hseq, hforg, hfw, htw⟩ := hw
@@ -451,23 +425,10 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
           simp only [Value.WellFormed] at hw
           simp only [Value.expand, Value.WellFormed]
           exact ⟨hw.1, hw.2.1.expand hD s c hw.2.2.1, hτ hw.2.2.1, hτ hw.2.2.2⟩
-      | deadShrBorrow α τ ow =>
-          cases ow with
-          | none =>
-              simp only [Value.WellFormed] at hw
-              simp only [Value.expand, Value.WellFormed]
-              exact ⟨hw.1, hτ hw.2⟩
-          | some w =>
-              simp only [Value.WellFormed] at hw
-              obtain ⟨hdead, hct, hforg, hww, htw⟩ := hw
-              have hgw : w.GuardsAgree s c := hg.child (e := .bot) rfl
-              have hweak := hww.weak hD
-              have hct' := hct.expand s c hweak
-                (BC.Value.WellFormed.shrBorrow_iff.mpr htw) hgw
-              simp only [BC.Value.expand] at hct'
-              simp only [Value.expand, Value.WellFormed]
-              exact ⟨hdead, hct', hforg.expand hD s c hweak hgw,
-                ih (by simp at hsz; omega) hww hgw, hτ htw⟩
+      | deadShrBorrow α τ₀ τ =>
+          simp only [Value.WellFormed] at hw
+          simp only [Value.expand, Value.WellFormed]
+          exact ⟨hw.1, hτ hw.2.1, hw.2.2.1.expand hD s c hw.2.2.2, hτ hw.2.2.2⟩
       | resBorrow res ℓ α₀ α p ts β₀ β f₀ f =>
           simp only [Value.WellFormed] at hw
           obtain ⟨h₁, h₂, h₃, h₄, hseq, hcl, hpin, hpw, hfw, htw⟩ := hw
@@ -610,9 +571,9 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
               simp only [Value.expand, Value.WellFormed]
               exact ⟨hforg.expand hD s c hweak hgw, hct.expand_left s c hweak hgw,
                 ih (by simp at hsz; omega) hww hgw, htw⟩
-      | ifThenElse s' b w τ =>
+      | ifThenElse s' b w τ'_i_0 τ =>
           simp only [Value.WellFormed] at hw
-          obtain ⟨hww, htw, hct⟩ := hw
+          obtain ⟨hww, htw, hct, hshr, hiw⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .ifThenElse) rfl
           by_cases hs : s = s'
           · subst s'
@@ -620,7 +581,7 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
               ih (by simp at hsz; omega) hww hgw
           · simp only [Value.expand, hs, ↓reduceIte, Value.WellFormed]
             exact ⟨ih (by simp at hsz; omega) hww hgw, hτ htw,
-              hct.expand s c (hww.weak hD) htw hgw⟩
+              hct.expand s c (hww.weak hD) htw hgw, hshr.expand hD s c hiw, hτ hiw⟩
   exact key _ (Nat.lt_succ_self _) hw hg
 
 private theorem wf_of_mem_cons {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ_f τ : BC.Value}
@@ -670,30 +631,16 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       simp only [Value.WellFormed] at hw
       simp only [BC.Value.WellFormed.mutBorrow_iff] at hτ
       simp only [Value.expand, BC.Value.expand]
-      exact .cyclicMutBorrow rfl rfl hge (BC.Compat.expand s c hw.2.2.2.2.1 hτ.2.1 hc)
-        (hss.expand hD s c hw.2.2.2.2.2)
+      exact .cyclicMutBorrow rfl rfl hge (hc.expand hD s c hτ.2.1)
+        (hss.expand hD s c hw.2.2.2.2.2.2.2.2)
   | deadMutBorrow hv ht hge hc hss =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
-      rename_i ow
       simp only [BC.Value.WellFormed.mutBorrow_iff] at hτ
-      cases ow with
-      | none =>
-          simp only [Value.WellFormed] at hw
-          simp only [Value.expand, BC.Value.expand]
-          exact .deadMutBorrow rfl rfl hge (BC.Compat.expand s c hw.2.2.1 hτ.2.1 hc)
-            (hss.expand hD s c hw.2.2.2)
-      | some w =>
-          simp only [Value.WellFormed] at hw
-          simp only [Value.expand, BC.Value.expand]
-          exact .deadMutBorrow rfl rfl hge (BC.Compat.expand s c hw.2.2.2.2.2.1 hτ.2.1 hc)
-            (hss.expand hD s c hw.2.2.2.2.2.2)
-  | deadMutBorrowSkip hv hin ih =>
-      intro Γwf Αwf allowDead hw hτ hg
-      subst hv
       simp only [Value.WellFormed] at hw
-      simp only [Value.expand]
-      exact .deadMutBorrowSkip rfl (ih hw.2.2.2.2.1 hτ (hg.child (e := .bot) rfl))
+      simp only [Value.expand, BC.Value.expand]
+      exact .deadMutBorrow rfl rfl hge (hc.expand hD s c hτ.2.1)
+        (hss.expand hD s c hw.2.2.2.2.2.2)
   | shrBorrow hv ht hge hss =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
@@ -703,22 +650,9 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
   | deadShrBorrow hv ht hge hss =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
-      rename_i ow
-      cases ow with
-      | none =>
-          simp only [Value.WellFormed] at hw
-          simp only [Value.expand, BC.Value.expand]
-          exact .deadShrBorrow rfl rfl hge (hss.expand hD s c hw.2)
-      | some w =>
-          simp only [Value.WellFormed] at hw
-          simp only [Value.expand, BC.Value.expand]
-          exact .deadShrBorrow rfl rfl hge (hss.expand hD s c hw.2.2.2.2)
-  | deadShrBorrowSkip hv hin ih =>
-      intro Γwf Αwf allowDead hw hτ hg
-      subst hv
       simp only [Value.WellFormed] at hw
-      simp only [Value.expand]
-      exact .deadShrBorrowSkip rfl (ih hw.2.2.2.1 hτ (hg.child (e := .bot) rfl))
+      simp only [Value.expand, BC.Value.expand]
+      exact .deadShrBorrow rfl rfl hge (hss.expand hD s c hw.2.2.2)
   | mutLoan hv hle hmem hss =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv
@@ -928,18 +862,6 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       simp only [BC.Value.WellFormed.shrLoan_iff] at hτ
       simp only [BC.Value.expand]
       exact .shrLoanRight rfl (ih hw hτ hg)
-  | mutBorrowDeadRight ht hdead hct =>
-      intro Γwf Αwf allowDead hw hτ hg
-      subst ht
-      have hct' := hct.expand s c (hw.weak hD) hτ hg
-      simp only [BC.Value.expand] at hct' ⊢
-      exact .mutBorrowDeadRight rfl hdead hct'
-  | shrBorrowDeadRight ht hdead hct =>
-      intro Γwf Αwf allowDead hw hτ hg
-      subst ht
-      have hct' := hct.expand s c (hw.weak hD) hτ hg
-      simp only [BC.Value.expand] at hct' ⊢
-      exact .shrBorrowDeadRight rfl hdead hct'
   | adt hv ht hd hlenα hlenτ hc hn hf hlen hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht; subst hf
@@ -1016,10 +938,10 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.expand, BC.Value.expand]
       exact .symbolicSubtype rfl rfl hin
-  | ifThenElseTrue hv ht hin hss hwb ih =>
+  | ifThenElseTrue hv ht hin hss ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
-      rename_i w τ₀ τ'₀ τ'₁ s'
+      rename_i w τ_i_0 τ₀ τ'₀ τ'₁ s'
       simp only [Value.WellFormed] at hw
       simp only [BC.Value.WellFormed.ifThenElse_iff] at hτ
       have hih := ih hw.1 hτ.2.1 (hg.child (e := .ifThenElse) rfl)
@@ -1029,11 +951,11 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         subst hb
         simpa only [Value.expand, BC.Value.expand, ↓reduceIte] using hih
       · simp only [Value.expand, BC.Value.expand, hs, ↓reduceIte]
-        exact .ifThenElseTrue rfl rfl hih (hss.expand s c hw.2.1 hwb) (hwb.expand hD s c)
-  | ifThenElseFalse hv ht hss hwb hin ih =>
+        exact .ifThenElseTrue rfl rfl hih (hss.expand hD s c hw.2.2.2.2)
+  | ifThenElseFalse hv ht hss hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht
-      rename_i w τ₀ τ'₀ τ'₁ s'
+      rename_i w τ_i_0 τ₀ τ'₀ τ'₁ s'
       simp only [Value.WellFormed] at hw
       simp only [BC.Value.WellFormed.ifThenElse_iff] at hτ
       have hih := ih hw.1 hτ.2.2 (hg.child (e := .ifThenElse) rfl)
@@ -1044,7 +966,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         simpa only [Value.expand, BC.Value.expand, ↓reduceIte, Bool.false_eq_true]
           using hih
       · simp only [Value.expand, BC.Value.expand, hs, ↓reduceIte]
-        exact .ifThenElseFalse rfl rfl (hss.expand s c hw.2.1 hwb) (hwb.expand hD s c) hih
+        exact .ifThenElseFalse rfl rfl (hss.expand hD s c hw.2.2.2.2) hih
 
 end BorrowCheck.LLBCA
 

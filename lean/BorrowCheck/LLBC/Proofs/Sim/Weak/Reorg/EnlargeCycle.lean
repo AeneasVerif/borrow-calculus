@@ -245,18 +245,18 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨v₀, h₀, he₀, -⟩ := hback hr
     obtain ⟨A₀, hl₀, rfl⟩ := WeakHeads.setAt_eq_some he₀.symm
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan hl₀
-    obtain ⟨π_b, β, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨v', hbr', -, hb'⟩ := hforward hbr
     have hb'' := hb'.trans (WeakHeads.setAt_some _ _ _ _ _ _ _)
     rw [← if_congr (hc₁ ℓ') rfl rfl] at hb''
-    obtain ⟨δ, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb''
-    exact ⟨π_b, δ, tp', tc', vc', hbr',
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb''
+    exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
-  · intro π ℓ' A β tp tc vc hr
+  · intro π ℓ' A β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, -, hb₀⟩ := hback hr
     obtain ⟨A₀, hm₀, rfl⟩ := WeakHeads.setAt_eq_some hb₀.symm
-    obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hm₀
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hm₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨v', hl', hloan, -⟩ := hforward hl
     have hl'' := hloan.trans (WeakHeads.setAt_some _ _ _ _ _ _ _)
@@ -294,9 +294,9 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     exact hs.cyclic_reserved_heads hl₀ hr₀ hl₁ hr₁ hwl.2.1 hwr.1 hwr.2.1
 
 private theorem enlarge_children_mut {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
-    {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value} :
-    ∀ e, (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c).childAt e =
-      (Value.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c).childAt e :=
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value} :
+    ∀ e, (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).childAt e =
+      (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).childAt e :=
   PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
 
 private theorem enlarge_children_res {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
@@ -407,12 +407,12 @@ theorem Env.ClosedCycles.cycleHead_transport {Ω Ω' : Env}
     obtain ⟨y, hy, hhy⟩ := hback hx
     obtain ⟨B, hyB, rfl⟩ := hinv hhy
     obtain ⟨vis', α', f', ts', rfl⟩ := Value.cycleHead_cml hyB
-    obtain ⟨π_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := hc.1 hy
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hpre⟩ := hc.1 hy
     obtain ⟨z, hz, hhz⟩ := hfwd hb
-    rw [show (Value.cyclicMutBorrow ℓ B β τ_p τ_c v_c).cycleHead =
+    rw [show (Value.cyclicMutBorrow ℓ B β τ_p_0 τ_p τ_c_0 τ_c v_c).cycleHead =
       some (1, ℓ, none, B) from rfl, hg] at hhz
-    obtain ⟨β', p', c', v', rfl⟩ := Value.cycleHead_cmb hhz
-    exact ⟨π_b, β', p', c', v', hz, hpre⟩
+    obtain ⟨β', p'₀, p', c'₀, c', v', rfl⟩ := Value.cycleHead_cmb hhz
+    exact ⟨π_b, β', p'₀, p', c'₀, c', v', hz, hpre⟩
   · intro π_b ℓ A β₀ β_b τ_b_0 τ_b τ_p τs hx
     obtain ⟨y, hy, hhy⟩ := hback hx
     obtain ⟨B, hyB, rfl⟩ := hinv hhy
@@ -499,16 +499,16 @@ theorem Value.cycleHead_borrowId {v : Value} {k : Nat} {ℓ : LoanId} {o : Optio
 theorem Env.ClosedCycles.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hc : Ω.ClosedCycles) (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω') :
     Ω'.ClosedCycles := by
   have hl₁ := hwb.enlargeMut_loan_read hb hl
-  have hnew₁ : (Value.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c).cycleHead =
-      cycleSetAt 1 ℓ Α'_c (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c).cycleHead := by
+  have hnew₁ : (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).cycleHead =
+      cycleSetAt 1 ℓ Α'_c (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).cycleHead := by
     simp [Value.cycleHead, cycleSetAt_some]
   have hfix₁ : ∀ {π v}, EnvRead Ω π v → π ≠ π_b →
       cycleSetAt 1 ℓ Α'_c v.cycleHead = v.cycleHead := by
@@ -632,22 +632,22 @@ theorem Env.ClosedCycles.enlargeRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.WeakWellFormed.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁)
+    (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hD := hs.declsWf
   have hΔ := hs.tyVarsWf
   have hl₁ := hwb.enlargeMut_loan_read hb hl
-  have hnb : (Value.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c).WeakWellFormed D Δ := by
+  have hnb : (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).WeakWellFormed D Δ := by
     simpa only [Value.WeakWellFormed] using hs.read hb
   have hnl : (Value.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s).WeakWellFormed D Δ := by
     simpa only [Value.WeakWellFormed] using hs.read hl
-  have hcb : BC.Compat D (Value.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c).toBC
-      (Value.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c).toBC := .refl (by simp only [Value.toBC])
+  have hcb : BC.Compat D (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC
+      (Value.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := .refl (by simp only [Value.toBC])
   have hcl : BC.Compat D (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_s).toBC
       (Value.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s).toBC := by
     cases vis with
@@ -659,11 +659,11 @@ theorem Env.WeakWellFormed.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (w := .cyclicMutLoan vis ℓ Α'_c α τ_f τ_s)
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
-  have hnew₁ : WeakHeads.loan (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) =
-        (fun h => h) (WeakHeads.loan (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c)) ∧
-      WeakHeads.borrow (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) =
+  have hnew₁ : WeakHeads.loan (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) =
+        (fun h => h) (WeakHeads.loan (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) ∧
+      WeakHeads.borrow (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) =
         WeakHeads.setAt 1 ℓ Α'_c
-          (WeakHeads.borrow (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c)) :=
+          (WeakHeads.borrow (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :=
     ⟨rfl, by simp [WeakHeads.borrow, WeakHeads.setAt_some]⟩
   have hfix₁ : ∀ {π v}, EnvRead Ω π v → π ≠ π_b →
       (fun h => h) (WeakHeads.loan v) = WeakHeads.loan v ∧
@@ -705,7 +705,7 @@ theorem Env.WeakWellFormed.enlargeMut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     by_contra hA
     exact hv.ne_of_ne hl (fun h => hA (by cases h; rfl)) (hs.loanUnique hl hv rfl rfl)
   · intro π v s A hv he
-    obtain ⟨α', tp', tc', u', rfl, -⟩ := WeakHeads.cyclicBorrow he
+    obtain ⟨α', tp'₀, tp', tc'₀, tc', u', rfl, -⟩ := WeakHeads.cyclicBorrow he
     by_contra hA
     exact hv.ne_of_ne hb (fun h => hA (by cases h; rfl)) (hs.borrowUnique hb hv rfl rfl)
   · intro π v hv

@@ -149,9 +149,9 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, β₀, β, f, fs, hr', hrel⟩ := hw.mbToMl (back hr)
     exact ⟨π', vis, β₀, β, f, fs, forward hr', hrel⟩
   · intro π vis ℓ Α_c α f fs hr
-    obtain ⟨π', β, p, c, v, hr', hty⟩ := hw.cmlToCmb (back hr)
-    exact ⟨π', β, p, c, v, forward hr', hty⟩
-  · intro π ℓ Α_c β p c v hr
+    obtain ⟨π', β, p₀, p, c₀, c, v, hr', hty⟩ := hw.cmlToCmb (back hr)
+    exact ⟨π', β, p₀, p, c₀, c, v, forward hr', hty⟩
+  · intro π ℓ Α_c β p₀ p c₀ c v hr
     obtain ⟨π', vis, α, f, fs, hr', hty⟩ := hw.cmbToCml (back hr)
     exact ⟨π', vis, α, f, fs, forward hr', hty⟩
   · intro π res vis ℓ α₀ β₀ β α p f fs v hr

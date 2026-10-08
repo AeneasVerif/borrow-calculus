@@ -41,14 +41,6 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hv
       subst hP
       simp [Value.pathToLLBC, ih, Option.bind_map, Option.map_bind, Function.comp_def]
-  | deadMutBorrow hv hP hr ih =>
-      subst hv
-      subst hP
-      simpa only [List.cons_append, Value.pathToLLBC] using ih
-  | deadShrBorrow hv hP hr ih =>
-      subst hv
-      subst hP
-      simpa only [List.cons_append, Value.pathToLLBC] using ih
   | cyclicMutBorrow hv hP hr ih =>
       subst hv
       subst hP
@@ -191,20 +183,6 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · simp [hk, Capa.toLLBC]
         · simp [hk, Capa.toLLBC]
       exact ⟨π'_l, wr, hπ', hrr, .derefShrBorrow rfl rfl hk_l hloan_l ht, hout⟩
-  | enterDeadMutBorrow hv hk hp ih =>
-      intro π_l w hr hl hπ hrel
-      subst hv
-      rw [ToLLBC.cases_iff] at hrel
-      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
-        (.deadMutBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
-      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
-  | enterDeadShrBorrow hv hk hp ih =>
-      intro π_l w hr hl hπ hrel
-      subst hv
-      rw [ToLLBC.cases_iff] at hrel
-      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := []) hr hl hπ
-        (.deadShrBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
-      simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
   | @enterSharedLoan π π' v v₀ w vis ℓ α P k hv hk hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
@@ -265,7 +243,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .cyclicResBorrow rfl rfl hloan_l ht, hout⟩
-  | @cyclicMutLoan π π_b π' v v_c w vis ℓ Α_c α β τ_p τ_c τ_f τs P k hv hborrow hp ih =>
+  | @cyclicMutLoan π π_b π' v v_c w vis ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ_f τs P k hv hborrow hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
       rw [ToLLBC.cases_iff] at hrel
@@ -333,8 +311,8 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
     (happend : ∀ {π ρ}, R π ρ → ∀ e : PathElem, R (π ++ [e]) (ρ ++ [e]))
     (hsl : ∀ {π vis ℓ α v}, EnvRead Ω π (.shrLoan vis ℓ α v) →
       ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.shrLoan vis ℓ α v))
-    (hcmb : ∀ {π ℓ Α_c α tp tc v}, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp tc v) →
-      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicMutBorrow ℓ Α_c α tp tc v))
+    (hcmb : ∀ {π ℓ Α_c α tp₀ tp tc₀ tc v}, EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v) →
+      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc v))
     (hcrl : ∀ {π vis ℓ Α_c β₀ β tf ts v}, EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β tf ts v) →
       ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicResLoan vis ℓ Α_c β₀ β tf ts v))
     {π π' ρ : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -359,12 +337,6 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ_l, hRl, hl⟩ := hsl hr
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hRl .loan)
       exact ⟨ρ', hR', .derefShrBorrow hv hl hk hp'⟩
-  | enterDeadMutBorrow hv hk hp ih =>
-      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
-      exact ⟨ρ', hR', .enterDeadMutBorrow hv hk hp'⟩
-  | enterDeadShrBorrow hv hk hp ih =>
-      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
-      exact ⟨ρ', hR', .enterDeadShrBorrow hv hk hp'⟩
   | enterSharedLoan hv hk hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
       exact ⟨ρ', hR', .enterSharedLoan hv hk hp'⟩
@@ -414,8 +386,6 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
       rw [hk] at hcap
       cases hcap
   | derefShrBorrow hv hr hcap hp ih => exact .derefShrBorrow hv hr (Or.inl hk) (ih hk)
-  | enterDeadMutBorrow hv hcap hp ih => exact .enterDeadMutBorrow hv hcap (ih hk)
-  | enterDeadShrBorrow hv hcap hp ih => exact .enterDeadShrBorrow hv hcap (ih hk)
   | enterSharedLoan hv hcap hp ih => exact .enterSharedLoan hv hcap (ih hk)
   | enterVirtualMutLoan hv hcap hp ih => exact .enterVirtualMutLoan hv hcap (ih hk)
   | enterFakeMutLoan hv hp ih => exact .enterFakeMutLoan hv (ih hk)

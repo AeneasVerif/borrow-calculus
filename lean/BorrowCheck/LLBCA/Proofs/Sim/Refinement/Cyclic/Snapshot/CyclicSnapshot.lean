@@ -85,7 +85,7 @@ mutual
 noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) : Value → Value
   | .lit q lv => .lit q lv
-  | .ifThenElse s b v τ => .ifThenElse s b (v.cyclicSnapshot bases hidden A) τ
+  | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.cyclicSnapshot bases hidden A) τ_i_0 τ
   | .var x v => .var x (v.cyclicSnapshot bases hidden A)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden A vs)
   | .box v => .box (v.cyclicSnapshot bases hidden A)
@@ -93,18 +93,18 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       .mutBorrow ℓ α₀ α τ_p_0 τ_p
         (v.cyclicSnapshot bases hidden (BC.LftSet.filterLe bases.ctx (some α₀) A))
-  | .deadMutBorrow α τ_p τ_c v =>
-      .deadMutBorrow α τ_p τ_c (Value.cyclicSnapshotOpt bases hidden A v)
-  | .cyclicMutBorrow ℓ Α_c α τ_p τ_c v =>
-      .cyclicMutBorrow ℓ Α_c α τ_p τ_c (v.cyclicSnapshot bases true Α_c)
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
+      .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c (v.cyclicSnapshot bases true Α_c)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden A) τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden A)
   | .shrLoan vis ℓ α v =>
       .shrLoan vis ℓ α (v.cyclicSnapshot bases hidden (if vis then insert α A else A))
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
-  | .deadShrBorrow α τ v =>
-      .deadShrBorrow α τ (Value.cyclicSnapshotOpt bases hidden A v)
+  | .deadShrBorrow α τ₀ τ =>
+      .deadShrBorrow α τ₀ τ
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden A v) τ
   | .adt T n cons αs τs vs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
@@ -403,7 +403,10 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
           exact ⟨_, by simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt], .refl rfl⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | deadMutBorrow α p t inner | deadShrBorrow α t inner | bot inner t =>
+  | deadMutBorrow | deadShrBorrow =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | bot inner t =>
       cases e with
       | bot =>
           cases inner with

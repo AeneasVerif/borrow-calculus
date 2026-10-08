@@ -18,13 +18,13 @@ namespace BorrowCheck.LLBCA
 /-- Every conditional guarded by `s` inside `v`, including hidden payloads,
     records the selected branch `c`. -/
 def Value.GuardsAgree (s : SymbolId) (c : Bool) (v : Value) : Prop :=
-  ∀ {P : PathElems} {b : Bool} {w : Value} {τ : BC.Value},
-    Read v P (.ifThenElse s b w τ) → b = c
+  ∀ {P : PathElems} {b : Bool} {w : Value} {τ_i_0 τ : BC.Value},
+    Read v P (.ifThenElse s b w τ_i_0 τ) → b = c
 
 /-- Every conditional guarded by `s` in the environment records `c`. -/
 def Env.GuardsAgree (s : SymbolId) (c : Bool) (Ω : Env) : Prop :=
-  ∀ {π : Path} {b : Bool} {w : Value} {τ : BC.Value},
-    EnvRead Ω π (.ifThenElse s b w τ) → b = c
+  ∀ {π : Path} {b : Bool} {w : Value} {τ_i_0 τ : BC.Value},
+    EnvRead Ω π (.ifThenElse s b w τ_i_0 τ) → b = c
 
 theorem latestFuture_map (f : BC.Value → BC.Value) (τ : BC.Value) (τs : List BC.Value) :
     latestFuture (f τ) (τs.map f) = f (latestFuture τ τs) := by
@@ -94,16 +94,9 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
   case cyclicResBorrow =>
     intros
     simp only [Value.expand, Value.toBC, BC.Value.expand, latestFuture_map]
-  case deadMutBorrow =>
-    intro α p c ov _ _
-    cases ov with
-    | none => simp only [Value.expand, Value.toBC, BC.Value.expand]
-    | some v => simp only [Value.expand, Value.toBC, BC.Value.expand]
-  case deadShrBorrow =>
-    intro α τ ov _ _
-    cases ov with
-    | none => simp only [Value.expand, Value.toBC, BC.Value.expand]
-    | some v => simp only [Value.expand, Value.toBC, BC.Value.expand]
+  case deadMutBorrow | deadShrBorrow =>
+    intros
+    simp only [Value.expand, Value.toBC, BC.Value.expand]
   case bot =>
     intro ov τ _ _
     cases ov with
@@ -186,7 +179,7 @@ theorem Value.toBC_expand (s : SymbolId) (c : Bool) (v : Value)
         | none => simp only [Value.expand, Value.toBC, BC.Value.expand, Bool.false_eq_true, ↓reduceIte]
         | some αs => simp only [Value.expand, Value.toBC, BC.Value.expand, Bool.false_eq_true, ↓reduceIte]
   case ifThenElse =>
-    intro s' b' v τ ih h
+    intro s' b' v τ_i_0 τ ih h
     have hv := ih (fun hr => h (.ifThenElse rfl rfl hr))
     by_cases he : s = s'
     · subst s'
@@ -337,24 +330,22 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
     exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b p₀ h.2.2.1,
       BCValueAllFrozenDeep.expand s b p h.2.2.2.1, ih h.2.2.2.2⟩
   case deadMutBorrow =>
-    intro α p c ov ih h
-    cases ov with
-    | none =>
-        simp only [Value.expand, Value.Frozen] at h ⊢
-        exact ⟨h.1, BCValueAllFrozenDeep.expand s b p h.2.1,
-          BCValueAllFrozenDeep.expand s b c h.2.2⟩
-    | some v =>
-        simp only [Value.expand, Value.Frozen] at h ⊢
-        exact ⟨h.1, BCValueAllFrozenDeep.expand s b p h.2.1,
-          BCValueAllFrozenDeep.expand s b c h.2.2.1, ih v rfl h.2.2.2⟩
+    intro α p₀ p c₀ c h
+    simp only [Value.expand, Value.Frozen] at h ⊢
+    exact ⟨h.1, BCValueAllFrozenDeep.expand s b p₀ h.2.1,
+      BCValueAllFrozenDeep.expand s b p h.2.2.1,
+      BCValueAllFrozenDeep.expand s b c₀ h.2.2.2.1,
+      BCValueAllFrozenDeep.expand s b c h.2.2.2.2⟩
   case cyclicMutLoan =>
     intro vis ℓ _ α f ts h
     simp only [Value.Frozen] at h
   case cyclicMutBorrow =>
-    intro ℓ _ β p c v ih h
+    intro ℓ _ β p₀ p c₀ c v ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
-    exact ⟨h.1, BCValueAllFrozenDeep.expand s b p h.2.1,
-      BCValueAllFrozenDeep.expand s b c h.2.2.1, ih h.2.2.2⟩
+    exact ⟨h.1, BCValueAllFrozenDeep.expand s b p₀ h.2.1,
+      BCValueAllFrozenDeep.expand s b p h.2.2.1,
+      BCValueAllFrozenDeep.expand s b c₀ h.2.2.2.1,
+      BCValueAllFrozenDeep.expand s b c h.2.2.2.2.1, ih h.2.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
@@ -374,14 +365,10 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
     exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ₀ h.2.1, h.2.2.1,
       BCValueAllFrozenDeep.expand s b τ h.2.2.2⟩
   case deadShrBorrow =>
-    intro α τ ov ih h
-    cases ov with
-    | none =>
-        simp only [Value.expand, Value.Frozen] at h ⊢
-        exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ h.2⟩
-    | some v =>
-        simp only [Value.expand, Value.Frozen] at h ⊢
-        exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ h.2.1, ih v rfl h.2.2⟩
+    intro α τ₀ τ h
+    simp only [Value.expand, Value.Frozen] at h ⊢
+    exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ₀ h.2.1,
+      BCValueAllFrozenDeep.expand s b τ h.2.2⟩
   case resBorrow =>
     intro res ℓ α₀ α p ts β₀ β f₀ f h
     simp only [Value.expand, Value.Frozen] at h ⊢
@@ -441,13 +428,14 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
         simp only [Value.expand, Value.Frozen] at h ⊢
         exact ih v rfl h
   case ifThenElse =>
-    intro s' b' v τ ih h
+    intro s' b' v τ_i_0 τ ih h
     simp only [Value.Frozen] at h
     by_cases hs : s = s'
     · subst s'
       simpa only [Value.expand, ↓reduceIte] using ih h.1
     · simp only [Value.expand, hs, ↓reduceIte, Value.Frozen]
-      exact ⟨ih h.1, BCValueAllFrozenDeep.expand s b τ h.2⟩
+      exact ⟨ih h.1, BCValueAllFrozenDeep.expand s b τ_i_0 h.2.1,
+        BCValueAllFrozenDeep.expand s b τ h.2.2⟩
   case nil => intro h; exact h
   case cons =>
     intro v vs ih iht h
@@ -492,22 +480,18 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, ih h.2.2.2.2⟩
   case deadMutBorrow =>
-    intro α p c ov ih h
-    cases ov with
-    | none =>
-        simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-        exact ⟨h.1, hτ p h.2.1, hτ c h.2.2⟩
-    | some v =>
-        simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-        exact ⟨h.1, hτ p h.2.1, hτ c h.2.2.1, ih v rfl h.2.2.2⟩
+    intro α p₀ p c₀ c h
+    simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
+    exact ⟨h.1, hτ p₀ h.2.1, hτ p h.2.2.1, hτ c₀ h.2.2.2.1, hτ c h.2.2.2.2⟩
   case cyclicMutLoan =>
     intro vis ℓ _ α f ts h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, h.2.1, hτ f h.2.2.1, hτs ts h.2.2.2⟩
   case cyclicMutBorrow =>
-    intro ℓ _ β p c v ih h
+    intro ℓ _ β p₀ p c₀ c v ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, hτ p h.2.2.1, hτ c h.2.2.2.1, ih h.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, hτ p₀ h.2.2.1, hτ p h.2.2.2.1, hτ c₀ h.2.2.2.2.1,
+      hτ c h.2.2.2.2.2.1, ih h.2.2.2.2.2.2⟩
   case virtualMutLoan =>
     intro α₀ α v f ts ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
@@ -525,14 +509,9 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ⟨h.1, hτ τ₀ h.2.1, h.2.2.1, hτ τ h.2.2.2⟩
   case deadShrBorrow =>
-    intro α τ ov ih h
-    cases ov with
-    | none =>
-        simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-        exact ⟨h.1, hτ τ h.2⟩
-    | some v =>
-        simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-        exact ⟨h.1, hτ τ h.2.1, ih v rfl h.2.2⟩
+    intro α τ₀ τ h
+    simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
+    exact ⟨h.1, hτ τ₀ h.2.1, hτ τ h.2.2⟩
   case resBorrow =>
     intro res ℓ α₀ α p ts β₀ β f₀ f h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
@@ -584,13 +563,13 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
         simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
         exact ih v rfl h
   case ifThenElse =>
-    intro s' b' v τ ih h
+    intro s' b' v τ_i_0 τ ih h
     simp only [Value.AllValidLifetimes] at h
     by_cases hs : s = s'
     · subst s'
       simpa only [Value.expand, ↓reduceIte] using ih h.1
     · simp only [Value.expand, hs, ↓reduceIte, Value.AllValidLifetimes]
-      exact ⟨ih h.1, hτ τ h.2⟩
+      exact ⟨ih h.1, hτ τ_i_0 h.2.1, hτ τ h.2.2⟩
   case nil => intro h; exact h
   case cons =>
     intro v vs ih iht h
@@ -604,58 +583,58 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
 
 /-- Strip the conditionals guarded by `s` at the root of a value. -/
 def Value.stripGuard (s : SymbolId) : Value → Value
-  | .ifThenElse s' b w τ => if s = s' then Value.stripGuard s w else .ifThenElse s' b w τ
+  | .ifThenElse s' b w τ_i_0 τ => if s = s' then Value.stripGuard s w else .ifThenElse s' b w τ_i_0 τ
   | v => v
 
 theorem Value.expand_stripGuard (s : SymbolId) (b : Bool) (v : Value) :
     (v.stripGuard s).expand s b = v.expand s b := by
   induction v using Value.stripGuard.induct s with
-  | case1 b' w τ ih => simp only [Value.stripGuard, ↓reduceIte, ih, Value.expand]
-  | case2 s' b' w τ hs => simp only [Value.stripGuard, hs, ↓reduceIte]
+  | case1 b' w τ_i_0 τ ih => simp only [Value.stripGuard, ↓reduceIte, ih, Value.expand]
+  | case2 s' b' w τ_i_0 τ hs => simp only [Value.stripGuard, hs, ↓reduceIte]
   | case3 v hv =>
       rw [Value.stripGuard.eq_def]
       split
-      · rename_i s' b' w τ
-        exact absurd rfl (hv s' b' w τ)
+      · rename_i s' b' w τ_i_0 τ
+        exact absurd rfl (hv s' b' w τ_i_0 τ)
       · rfl
 
 theorem Value.stripGuard_ne (s : SymbolId) (v : Value) :
-    ∀ b' w τ, v.stripGuard s ≠ .ifThenElse s b' w τ := by
+    ∀ b' w τ_i_0 τ, v.stripGuard s ≠ .ifThenElse s b' w τ_i_0 τ := by
   induction v using Value.stripGuard.induct s with
-  | case1 b' w τ ih => simpa only [Value.stripGuard, ↓reduceIte] using ih
-  | case2 s' b' w τ hs =>
-      intro b'' w' τ' he
+  | case1 b' w τ_i_0 τ ih => simpa only [Value.stripGuard, ↓reduceIte] using ih
+  | case2 s' b' w τ_i_0 τ hs =>
+      intro b'' w' τ'_i_0 τ' he
       simp only [Value.stripGuard, hs, ↓reduceIte, Value.ifThenElse.injEq] at he
       exact hs he.1.symm
   | case3 v hv =>
-      intro b'' w' τ' he
+      intro b'' w' τ'_i_0 τ' he
       rw [Value.stripGuard.eq_def] at he
       split at he
-      · rename_i s' b' w τ
-        exact hv s' b' w τ rfl
+      · rename_i s' b' w τ_i_0 τ
+        exact hv s' b' w τ_i_0 τ rfl
       · rename_i hnot
-        exact hnot s b'' w' τ' he
+        exact hnot s b'' w' τ'_i_0 τ' he
 
 theorem Read.stripGuard (s : SymbolId) (v : Value) :
     ∃ G, Read v G (v.stripGuard s) := by
   induction v using Value.stripGuard.induct s with
-  | case1 b' w τ ih =>
+  | case1 b' w τ_i_0 τ ih =>
       obtain ⟨G, hG⟩ := ih
       refine ⟨.ifThenElse :: G, ?_⟩
       simpa only [Value.stripGuard, ↓reduceIte] using Read.ifThenElse rfl rfl hG
-  | case2 s' b' w τ hs =>
+  | case2 s' b' w τ_i_0 τ hs =>
       exact ⟨[], by simpa only [Value.stripGuard, hs, ↓reduceIte] using Read.base rfl rfl⟩
   | case3 v hv =>
       refine ⟨[], ?_⟩
       rw [Value.stripGuard.eq_def]
       split
-      · rename_i s' b' w τ
-        exact absurd rfl (hv s' b' w τ)
+      · rename_i s' b' w τ_i_0 τ
+        exact absurd rfl (hv s' b' w τ_i_0 τ)
       · exact .base rfl rfl
 
 /-- Away from a conditional guarded by `s`, simplification commutes with taking a child. -/
 theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem)
-    (hv : ∀ b' w τ, v ≠ .ifThenElse s b' w τ) :
+    (hv : ∀ b' w τ_i_0 τ, v ≠ .ifThenElse s b' w τ_i_0 τ) :
     (v.expand s b).childAt e = (v.childAt e).map (Value.expand s b) := by
   cases v with
   | lit q lv =>
@@ -681,22 +660,15 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
       | deref => simp only [Value.expand, Value.childAt, Option.map_some]
       | var | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]
-  | deadMutBorrow α p c ow =>
-      cases ow with
-      | none =>
-          cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse =>
-              simp only [Value.expand, Value.childAt, Option.map_none]
-      | some w =>
-          cases e with
-          | bot => simp only [Value.expand, Value.childAt, Option.map_some]
-          | var | deref | loan | cycle | field i | ifThenElse =>
-              simp only [Value.expand, Value.childAt, Option.map_none]
+  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse =>
+          simp only [Value.expand, Value.childAt, Option.map_none]
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]
-  | cyclicMutBorrow ℓ Α_c β p c w =>
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c w =>
       cases e with
       | cycle => simp only [Value.expand, Value.childAt, Option.map_some]
       | var | deref | loan | bot | field i | ifThenElse =>
@@ -720,17 +692,10 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]
-  | deadShrBorrow α τ ow =>
-      cases ow with
-      | none =>
-          cases e with
-          | var | deref | loan | cycle | bot | field i | ifThenElse =>
-              simp only [Value.expand, Value.childAt, Option.map_none]
-      | some w =>
-          cases e with
-          | bot => simp only [Value.expand, Value.childAt, Option.map_some]
-          | var | deref | loan | cycle | field i | ifThenElse =>
-              simp only [Value.expand, Value.childAt, Option.map_none]
+  | deadShrBorrow α τ₀ τ =>
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse =>
+          simp only [Value.expand, Value.childAt, Option.map_none]
   | resBorrow res ℓ α₀ α p ts β₀ β f =>
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
@@ -780,8 +745,8 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
           | bot => simp only [Value.expand, Value.childAt, Option.map_some]
           | var | deref | loan | cycle | field i | ifThenElse =>
               simp only [Value.expand, Value.childAt, Option.map_none]
-  | ifThenElse s' b' w τ =>
-      have hs : s ≠ s' := fun h => hv b' w τ (h ▸ rfl)
+  | ifThenElse s' b' w τ'_i_0 τ =>
+      have hs : s ≠ s' := fun h => hv b' w τ'_i_0 τ (h ▸ rfl)
       cases e with
       | ifThenElse =>
           simp only [Value.expand, hs, ↓reduceIte, Value.childAt, Option.map_some]
@@ -794,7 +759,7 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
 theorem Read.of_expand {s : SymbolId} {b : Bool} {P : PathElems} :
     ∀ {v x : Value}, Read (v.expand s b) P x →
       ∃ P' y, Read v P' y ∧ x = y.expand s b ∧
-        ∀ b' w τ, y ≠ .ifThenElse s b' w τ := by
+        ∀ b' w τ_i_0 τ, y ≠ .ifThenElse s b' w τ_i_0 τ := by
   induction P with
   | nil =>
       intro v x hr
@@ -822,17 +787,11 @@ theorem Read.var_of_expand {s : SymbolId} {b : Bool} {v : Value} {P : PathElems}
       simp only [Value.expand, Value.var.injEq] at hx
       obtain ⟨rfl, rfl⟩ := hx
       exact ⟨P', w₀, hry, rfl⟩
-  | ifThenElse s' b' u τ =>
-      have hs : s ≠ s' := fun h => hy b' u τ (h ▸ rfl)
+  | ifThenElse s' b' u τ'_i_0 τ =>
+      have hs : s ≠ s' := fun h => hy b' u τ'_i_0 τ (h ▸ rfl)
       simp only [Value.expand, hs, ↓reduceIte, reduceCtorEq] at hx
-  | deadMutBorrow α p c ow =>
-      cases ow with
-      | none => simp only [Value.expand, reduceCtorEq] at hx
-      | some u => simp only [Value.expand, reduceCtorEq] at hx
-  | deadShrBorrow α τ ow =>
-      cases ow with
-      | none => simp only [Value.expand, reduceCtorEq] at hx
-      | some u => simp only [Value.expand, reduceCtorEq] at hx
+  | deadMutBorrow α τ_p_0 p τ_c_0 c => simp only [Value.expand, reduceCtorEq] at hx
+  | deadShrBorrow α τ₀ τ => simp only [Value.expand, reduceCtorEq] at hx
   | bot ow τ =>
       cases ow with
       | none => simp only [Value.expand, reduceCtorEq] at hx
@@ -879,17 +838,17 @@ theorem Env.varPayloads_expand {Γ₀ : BC.LftCtx} {s : SymbolId} {c : Bool} {Ω
 
 /-- `v` is a conditional guarded by `s`. -/
 def Value.isGuard (s : SymbolId) : Value → Bool
-  | .ifThenElse s' _ _ _ => decide (s = s')
+  | .ifThenElse s' _ _ _ _ => decide (s = s')
   | _ => false
 
 theorem Value.isGuard_iff {s : SymbolId} {v : Value} :
-    v.isGuard s = true ↔ ∃ b w τ, v = .ifThenElse s b w τ := by
+    v.isGuard s = true ↔ ∃ b w τ_i_0 τ, v = .ifThenElse s b w τ_i_0 τ := by
   cases v with
-  | ifThenElse s' b w τ =>
+  | ifThenElse s' b w τ'_i_0 τ =>
       simp only [Value.isGuard, decide_eq_true_eq, Value.ifThenElse.injEq]
       constructor
-      · intro h; exact ⟨b, w, τ, h.symm, rfl, rfl, rfl⟩
-      · rintro ⟨-, -, -, h, -, -, -⟩; exact h.symm
+      · intro h; exact ⟨b, w, τ'_i_0, τ, h.symm, rfl, rfl, rfl, rfl⟩
+      · rintro ⟨-, -, -, -, h, -, -, -, -⟩; exact h.symm
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
@@ -897,12 +856,12 @@ theorem Value.isGuard_iff {s : SymbolId} {v : Value} :
       simp only [Value.isGuard, Bool.false_eq_true, reduceCtorEq, exists_false]
 
 theorem Value.isGuard_false {s : SymbolId} {v : Value}
-    (h : ∀ b w τ, v ≠ .ifThenElse s b w τ) : v.isGuard s = false := by
+    (h : ∀ b w τ_i_0 τ, v ≠ .ifThenElse s b w τ_i_0 τ) : v.isGuard s = false := by
   cases hv : v.isGuard s with
   | false => rfl
   | true =>
-      obtain ⟨b, w, τ, rfl⟩ := Value.isGuard_iff.mp hv
-      exact absurd rfl (h b w τ)
+      obtain ⟨b, w, τ_i_0, τ, rfl⟩ := Value.isGuard_iff.mp hv
+      exact absurd rfl (h b w τ_i_0 τ)
 
 /-- Translate a path in `v` to the corresponding path in `v.expand s c`:
     the `ifThenElse` projections through conditionals guarded by `s` vanish. -/
@@ -914,14 +873,14 @@ def Value.trProjs (s : SymbolId) : Value → PathElems → PathElems
         | none => P
       if v.isGuard s && e == .ifThenElse then rest else e :: rest
 
-theorem Value.trProjs_cons_guard {s : SymbolId} {b : Bool} {w : Value} {τ : BC.Value}
+theorem Value.trProjs_cons_guard {s : SymbolId} {b : Bool} {w : Value} {τ_i_0 τ : BC.Value}
     (P : PathElems) :
-    Value.trProjs s (.ifThenElse s b w τ) (.ifThenElse :: P) = Value.trProjs s w P := by
+    Value.trProjs s (.ifThenElse s b w τ_i_0 τ) (.ifThenElse :: P) = Value.trProjs s w P := by
   simp only [Value.trProjs, Value.childAt, Value.isGuard, decide_true, beq_self_eq_true,
     Bool.and_self, ↓reduceIte]
 
 theorem Value.trProjs_cons_of_ne {s : SymbolId} {v w : Value} {e : PathElem} {P : PathElems}
-    (hv : ∀ b w τ, v ≠ .ifThenElse s b w τ) (hc : v.childAt e = some w) :
+    (hv : ∀ b w τ_i_0 τ, v ≠ .ifThenElse s b w τ_i_0 τ) (hc : v.childAt e = some w) :
     Value.trProjs s v (e :: P) = e :: Value.trProjs s w P := by
   simp only [Value.trProjs, hc, Value.isGuard_false hv, Bool.false_and, Bool.false_eq_true,
     ↓reduceIte]
@@ -936,8 +895,8 @@ theorem Read.expand {s : SymbolId} {c : Bool} {v y : Value} {P : PathElems}
       exact .base rfl rfl
   | cons e P ih =>
       obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
-      by_cases hg : ∃ b u τ, v = .ifThenElse s b u τ
-      · obtain ⟨b, u, τ, rfl⟩ := hg
+      by_cases hg : ∃ b u τ_i_0 τ, v = .ifThenElse s b u τ_i_0 τ
+      · obtain ⟨b, u, τ_i_0, τ, rfl⟩ := hg
         cases e with
         | ifThenElse =>
             simp only [Value.childAt, Option.some.injEq] at hw
@@ -946,7 +905,8 @@ theorem Read.expand {s : SymbolId} {c : Bool} {v y : Value} {P : PathElems}
             simpa only [Value.expand, ↓reduceIte] using ih hr
         | var | deref | loan | cycle | bot | field i =>
             simp only [Value.childAt, reduceCtorEq] at hw
-      · have hne : ∀ b u τ, v ≠ .ifThenElse s b u τ := fun b u τ he => hg ⟨b, u, τ, he⟩
+      · have hne : ∀ b u τ_i_0 τ, v ≠ .ifThenElse s b u τ_i_0 τ :=
+          fun b u τ_i_0 τ he => hg ⟨b, u, τ_i_0, τ, he⟩
         rw [Value.trProjs_cons_of_ne hne hw]
         refine Read.cons_iff.mpr ⟨w.expand s c, ?_, ih hr⟩
         rw [Value.childAt_expand s c v e hne, hw]
@@ -956,14 +916,14 @@ theorem Value.trProjs_stripGuard (s : SymbolId) (v : Value) :
     ∃ G, Read v G (v.stripGuard s) ∧
       ∀ Q, Value.trProjs s v (G ++ Q) = Value.trProjs s (v.stripGuard s) Q := by
   induction v using Value.stripGuard.induct s with
-  | case1 b' w τ ih =>
+  | case1 b' w τ_i_0 τ ih =>
       obtain ⟨G, hG, htr⟩ := ih
       refine ⟨.ifThenElse :: G, ?_, ?_⟩
       · simpa only [Value.stripGuard, ↓reduceIte] using Read.ifThenElse rfl rfl hG
       · intro Q
         simp only [List.cons_append, Value.trProjs_cons_guard, htr, Value.stripGuard,
           ↓reduceIte]
-  | case2 s' b' w τ hs =>
+  | case2 s' b' w τ_i_0 τ hs =>
       refine ⟨[], ?_, fun Q => ?_⟩
       · simpa only [Value.stripGuard, hs, ↓reduceIte] using Read.base rfl rfl
       · simp only [List.nil_append, Value.stripGuard, hs, ↓reduceIte]
@@ -971,8 +931,8 @@ theorem Value.trProjs_stripGuard (s : SymbolId) (v : Value) :
       have hstrip : v.stripGuard s = v := by
         rw [Value.stripGuard.eq_def]
         split
-        · rename_i s' b' w τ
-          exact absurd rfl (hv s' b' w τ)
+        · rename_i s' b' w τ_i_0 τ
+          exact absurd rfl (hv s' b' w τ_i_0 τ)
         · rfl
       refine ⟨[], ?_, fun Q => ?_⟩
       · rw [hstrip]; exact .base rfl rfl
@@ -982,7 +942,7 @@ theorem Value.trProjs_stripGuard (s : SymbolId) (v : Value) :
 theorem Read.of_expand_tr {s : SymbolId} {c : Bool} {P : PathElems} :
     ∀ {v x : Value}, Read (v.expand s c) P x →
       ∃ P' y, Read v P' y ∧ x = y.expand s c ∧
-        (∀ b' w τ, y ≠ .ifThenElse s b' w τ) ∧ Value.trProjs s v P' = P := by
+        (∀ b' w τ_i_0 τ, y ≠ .ifThenElse s b' w τ_i_0 τ) ∧ Value.trProjs s v P' = P := by
   induction P with
   | nil =>
       intro v x hr

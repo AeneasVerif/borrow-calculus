@@ -38,7 +38,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P w) : w.toBC.WellFormed D BC.TyVarCtx.empty := by
   induction hr generalizing π with
   | base hp he => subst_vars; exact hw
-  | @ifThenElse source inner out s b τ Q P hv hp hi ih =>
+  | @ifThenElse source inner out s b τ_i_0 τ Q P hv hp hi ih =>
       subst_vars
       have hchild := henv.append (.ifThenElse rfl rfl (.base rfl rfl))
       cases b with
@@ -59,18 +59,6 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simp only [Value.toBC, BC.Value.WellFormed] at hw
       exact ih (henv.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hw.2.2
-  | deadMutBorrow hv hp hi ih =>
-      subst_vars
-      obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      exact ih (henv.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.2.2.2.2.1.toBC hlocal.2.2.1
-          (by simpa only [Value.toBC] using hw))
-  | deadShrBorrow hv hp hi ih =>
-      subst_vars
-      obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      exact ih (henv.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
-        ((hlocal.2.1.wellFormed_iff h.declsWf).mpr
-          (by simpa only [Value.toBC] using hw))
   | cyclicMutBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
@@ -439,7 +427,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
             apply hπ
             rw [he, hQ]
             exact List.mem_append_right _ (List.mem_cons_self ..)
-        | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
+        | derefBox hs | derefMutBorrow hs
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
         | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
         | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs
@@ -460,8 +448,8 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
           apply hπ
           rw [he, hQ]
           exact List.mem_append_right _ (List.mem_cons_self ..)
-      | derefBox hs hp ht | derefMutBorrow hs hp ht | deadMutBorrow hs hp ht
-      | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
+      | derefBox hs hp ht | derefMutBorrow hs hp ht
+      | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
       | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
       | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
       | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
@@ -512,7 +500,6 @@ theorem Write.varPayloads_eq_of_no_var {v w old new : Value} {P : PathElems}
       subst_vars
       exact (hn (List.mem_cons_self ..)).elim
   | derefBox hv hp ht hi ih | derefMutBorrow hv hp ht hi ih
-  | deadMutBorrow hv hp ht hi ih | deadShrBorrow hv hp ht hi ih
   | cyclicMutBorrow hv hp ht hi ih | virtualMutLoan hv hp ht hi ih
   | fakeMutLoan hv hp ht hi ih | shrLoan hv hp ht hi ih
   | resLoan hv hp ht hi ih | cyclicResLoan hv hp ht hi ih
@@ -678,8 +665,8 @@ theorem EnvWrite.varPayload_mem_cases {Ω Ω' : Env} {π : Path} {new : Value}
     | base hQ ht => exact (hne hQ).elim
     | var hs' hQ ht hi =>
         exact (hn (by rw [he, hQ]; exact List.mem_append_right _ (List.mem_cons_self ..))).elim
-    | derefBox hs hp ht | derefMutBorrow hs hp ht | deadMutBorrow hs hp ht
-    | deadShrBorrow hs hp ht | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
+    | derefBox hs hp ht | derefMutBorrow hs hp ht
+    | cyclicMutBorrow hs hp ht | virtualMutLoan hs hp ht
     | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
     | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
     | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
@@ -719,7 +706,7 @@ theorem EnvWrite.varPayloads_preserved_or_removed {Ω Ω' : Env} {π : Path}
           apply hn
           rw [he, hQ]
           exact List.mem_append_right _ (List.mem_cons_self ..)
-      | derefBox hs | derefMutBorrow hs | deadMutBorrow hs | deadShrBorrow hs
+      | derefBox hs | derefMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
       | bot hs | fieldTuple hs | fieldAdt hs | ifThenElse hs => cases hs

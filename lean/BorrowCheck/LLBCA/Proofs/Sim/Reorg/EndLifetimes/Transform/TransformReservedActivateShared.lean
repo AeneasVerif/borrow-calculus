@@ -51,14 +51,6 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | shrLoanRight ht hs ih =>
       intro he hΓ
       exact .shrLoanRight ht (ih he hΓ)
-  | mutBorrowDeadRight ht hd hcomp =>
-      intro he hΓ
-      cases he
-      exact .mutBorrowDeadRight ht hd (hc.trans hcomp)
-  | shrBorrowDeadRight ht hd hcomp =>
-      intro he hΓ
-      cases he
-      exact .shrBorrowDeadRight ht hd (hc.trans hcomp)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
@@ -70,8 +62,8 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       cases he
       exact .bot ht (hc.trans hcomp)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
-  | deadMutBorrow hv | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv
-  | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
+  | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
+  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
@@ -114,7 +106,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases he
         exact ((hdead.leDead hle).not_live hδ).elim
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
+  | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
   | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
@@ -169,14 +161,6 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | shrLoanRight ht hs ih =>
       intro he hΓ
       exact .shrLoanRight ht (ih he hΓ)
-  | mutBorrowDeadRight ht hd hcomp =>
-      intro he hΓ
-      cases he
-      exact .mutBorrowDeadRight ht hd (hc.trans hcomp)
-  | shrBorrowDeadRight ht hd hcomp =>
-      intro he hΓ
-      cases he
-      exact .shrBorrowDeadRight ht hd (hc.trans hcomp)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
@@ -188,8 +172,8 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       cases he
       exact .bot ht (hc.trans hcomp)
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
-  | deadMutBorrow hv | deadMutBorrowSkip hv | shrBorrow hv | deadShrBorrow hv
-  | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
+  | deadMutBorrow hv | shrBorrow hv | deadShrBorrow hv
+  | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resLoan hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
@@ -227,7 +211,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       exact ⟨_, π, .base hQ rfl,
         fun _ => ⟨⟨Α, hn⟩, fun hs => hs.activate_borrow_view hD hn hpin @hviews rfl (.refl Γ)⟩⟩
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
+  | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
@@ -297,17 +281,19 @@ private theorem activation_sharedLoan_target
 
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_cmb_target
-    {π : Path} {k : LoanId} {a : Option Lifetime} {promise stored : BC.Value} {inner : Value}
-    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise stored inner)) :
-    ∃ π' b promise' stored' inner', EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise' stored' inner') ∧
+    {π : Path} {k : LoanId} {a : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
+    (hr : EnvRead Ω π (.cyclicMutBorrow k Α_c a promise₀ promise stored₀ stored inner)) :
+    ∃ π' b promise'₀ promise' stored'₀ stored' inner',
+      EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise'₀ promise' stored'₀ stored' inner') ∧
       Value.SharedTransform D Δ Γ inner inner' := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       (by intro he; cases he)
-    obtain ⟨R, b, promise', stored', ht, htrace⟩ := hlinks.cyclicLinks.borrowTarget hi
+    obtain ⟨R, b, promise'₀, promise', stored'₀, stored', ht, -⟩ := hlinks.cyclicLinks.borrowTarget hi
     obtain ⟨Α, hwi⟩ := hwf.wellFormed_read (hr.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-    exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise', stored', inner,
+    exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), b, promise'₀, promise',
+      stored'₀, stored', inner,
       Env.activateReserved_returned_read hwBorrow ht,
       .refl hwi⟩
   · obtain ⟨middle, hm, hrel₀⟩ := hwLoan.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
@@ -316,7 +302,7 @@ private theorem activation_cmb_target
     have hn := hb₁.activation_rb_not_prefix hm (by intro he; cases he)
     obtain ⟨last, ht, hrel⟩ := hwBorrow.cyclicMutBorrowTarget_outside hwf.declsWf hbindings₁
       hb₁ hlocalBorrow (hwBorrow.return_targetRoot_wf hbindings₂) hm hn
-    exact ⟨π, a, promise, stored, last, ht, hrel₀.trans hrel⟩
+    exact ⟨π, a, promise₀, promise, stored₀, stored, last, ht, hrel₀.trans hrel⟩
 
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ hlocalLoan hlocalBorrow in
 private theorem activation_crl_target
@@ -359,7 +345,7 @@ private theorem activation_sharedBorrow_origin
       cases hi with
       | ifThenElse hv => cases hv
       | base hp hv => cases hv
-      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+      | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | bot hv | fieldTuple hv | fieldAdt hv => cases hv
@@ -487,12 +473,12 @@ theorem Env.activateReserved_wellFormed
         (.lit (some (s, transparent)) lv) from ⟨rfl, rfl⟩)
     obtain ⟨transparent₀, lv₀, rfl, he⟩ := ReturnObservation.symbolic_at ha
     exact ⟨ρ₀, transparent₀, lv₀, hs, he.symm⟩
-  have hcondOrigin {ρ s b child other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child other)) :
-      ∃ ρ₀ child₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ other₀) := by
+  have hcondOrigin {ρ s b child pin other} (hr : EnvRead Ω₂ ρ (.ifThenElse s b child pin other)) :
+      ∃ ρ₀ child₀ pin₀ other₀, EnvRead Ω ρ₀ (.ifThenElse s b child₀ pin₀ other₀) := by
     obtain ⟨ρ₀, w, hs, ha⟩ := horigin hr
-      (show (ReturnObservation.conditional s b).At (.ifThenElse s b child other) from ⟨rfl, rfl⟩)
-    obtain ⟨child₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
-    exact ⟨ρ₀, child₀, other₀, hs⟩
+      (show (ReturnObservation.conditional s b).At (.ifThenElse s b child pin other) from ⟨rfl, rfl⟩)
+    obtain ⟨child₀, pin₀, other₀, rfl⟩ := ReturnObservation.conditional_at ha
+    exact ⟨ρ₀, child₀, pin₀, other₀, hs⟩
   exact {
     declsWf := hD
     tyVarsWf := hwf.tyVarsWf
@@ -503,11 +489,11 @@ theorem Env.activateReserved_wellFormed
       exact he.symm.trans ((hwf.symbolicAgreement hs hs').trans he')
     symbolicConditionalAgreement := fun hr hr' => by
       obtain ⟨ρ, transparent, lv, hs, he⟩ := hsymOrigin hr
-      obtain ⟨ρ', child, other, hs'⟩ := hcondOrigin hr'
+      obtain ⟨ρ', child, pin, other, hs'⟩ := hcondOrigin hr'
       exact he.symm.trans (hwf.symbolicConditionalAgreement hs hs')
     conditionalAgreement := fun hr hr' => by
-      obtain ⟨ρ, child, other, hs⟩ := hcondOrigin hr
-      obtain ⟨ρ', child', other', hs'⟩ := hcondOrigin hr'
+      obtain ⟨ρ, child, pin, other, hs⟩ := hcondOrigin hr
+      obtain ⟨ρ', child', pin', other', hs'⟩ := hcondOrigin hr'
       exact hwf.conditionalAgreement hs hs'
     mlToMb := Env.activateReserved_mlToMb hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture
     mbToMl := Env.activateReserved_mbToMl hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hfuture

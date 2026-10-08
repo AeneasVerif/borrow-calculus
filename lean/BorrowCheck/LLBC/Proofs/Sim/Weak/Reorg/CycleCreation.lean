@@ -14,7 +14,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: P_l)) (.mutLoan vis ℓ α₀ α_l tf ts))
     (hinner : Write vc P_l (.cyclicMutLoan vis ℓ Α_c β tf ts) vc')
-    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc') Ω') :
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none tp₀ tp vc.sharedCore vc'.toBC vc') Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hr := hb.mutBorrow_inner_read hl
   have hbwf := hs.read hb
@@ -30,10 +30,14 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
-  have hnBorrow : (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').WeakWellFormed D Δ :=
-    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBC⟩
+  have hnBorrow :
+      (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp vc.sharedCore vc'.toBC vc').WeakWellFormed D Δ :=
+    have hcore := hbwf.2.1.sharedCore_compat
+    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBC, hbwf.2.2.2.1,
+      hbwf.2.2.2.2, hcore.trans hvcCompat,
+      (BC.Compat.wellFormed_iff hs.declsWf hcore).mpr hbwf.2.1.toBC⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =
-      (Value.cyclicMutBorrow ℓ Α_c none tp vc'.toBC vc').toBC.shape := by
+      (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp vc.sharedCore vc'.toBC vc').toBC.shape := by
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
   have hbCompat := BC.Compat.ofShape hbwf.toBC hnBorrow.toBC hbShape
   have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnBorrow hb hbCompat
@@ -82,8 +86,8 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     rcases Env.cyclicPair_cyclicMutLoanOrigin hb hinner hw ht with
       ⟨hpath, he⟩ | ⟨π₀, hsLoan, hrel⟩
     · cases he
-      exact ⟨π_b, none, tp, vc'.toBC, vc', hw.readback, hnewCompat⟩
-    · obtain ⟨π_b₀, δ, sp, sc, current, hsBorrow, hc⟩ := hs.cmlToCmb hsLoan
+      exact ⟨π_b, none, tp₀, tp, vc.sharedCore, vc'.toBC, vc', hw.readback, hnewCompat⟩
+    · obtain ⟨π_b₀, δ, sp₀, sp, sc₀, sc, current, hsBorrow, hc⟩ := hs.cmlToCmb hsLoan
       have hne : π_b₀ ≠ π_b := by
         intro he
         rw [he] at hsBorrow
@@ -93,9 +97,9 @@ theorem Env.WeakWellFormed.create_cyclic_pair
         Env.cyclicPair_cyclicBorrowTarget_geometry hb hr hinner hw hsBorrow hne
       have hnewCurrent := (htBorrow.weak_value hbindings).2.1
       have holdCurrent := (hs.read hsBorrow).2.1
-      exact ⟨π', δ, sp, sc, current', htBorrow,
+      exact ⟨π', δ, sp₀, sp, sc₀, sc, current', htBorrow,
         hnewCurrent.trans (holdCurrent.symm.trans hc)⟩
-  · intro π k A γ sp sc current ht
+  · intro π k A γ sp₀ sp sc₀ sc current ht
     rcases Env.cyclicPair_cyclicMutBorrowOrigin hb hinner hw ht with
       ⟨hpath, he⟩ | ⟨π₀, oldCurrent, hsBorrow, hrel⟩
     · cases he

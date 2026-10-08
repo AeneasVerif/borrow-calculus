@@ -178,22 +178,17 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expand]
       exact .mutBorrow rfl (ih hw.2.1) he
-  | deadMutBorrowNone hv hc he =>
+  | deadMutBorrow hv hc he =>
       subst hv
-      rename_i α τ_p τ_c τ
+      rename_i α τ_p_0 τ_p τ_c_0 τ_c τ
       simp only [Value.WeakWellFormed] at hw
       have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
         simp only [BC.Value.WellFormed]
-        exact hw
+        exact ⟨hw.1, hw.2.1, hw.2.2.1⟩
       have hcompat := metadata_layout hD htype hc s b
       simp only [BC.Value.expand] at hcompat
       simp only [Value.expand]
-      exact .deadMutBorrowNone rfl hcompat he
-  | deadMutBorrowSome hv hc ih =>
-      subst hv
-      simp only [Value.WeakWellFormed] at hw
-      simp only [Value.expand]
-      exact .deadMutBorrowSome rfl (ih hw.2.2.1)
+      exact .deadMutBorrow rfl hcompat he
   | cyclicMutLoan hv hc he =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -201,11 +196,11 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       exact .cyclicMutLoan rfl (metadata_layout hD hw.1 hc s b) he
   | cyclicMutBorrow hv ht hc he ih =>
       subst hv
-      rename_i v_c w w_c ℓ α τ_p τ_c τ
+      rename_i v_c w w_c ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c τ
       simp only [Value.WeakWellFormed] at hw
       have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
         simp only [BC.Value.WellFormed]
-        exact ⟨hw.1, hw.2.2.2⟩
+        exact ⟨hw.1, hw.2.2.2.1, hw.2.2.2.2.1⟩
       have hcompat := metadata_layout hD htype ht s b
       simp only [BC.Value.expand] at hcompat
       simp only [Value.expand]
@@ -230,22 +225,17 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expand]
       exact .shrBorrow rfl (metadata_layout hD hw.2.2 hc s b) he
-  | deadShrBorrowNone hv hc he =>
+  | deadShrBorrow hv hc he =>
       subst hv
-      rename_i α τ τ'
+      rename_i α τ₀ τ τ'
       simp only [Value.WeakWellFormed] at hw
       have htype : (BC.Value.shrBorrow α τ).WellFormed D Δ.toBC := by
         simp only [BC.Value.WellFormed]
-        exact hw
+        exact hw.1
       have hcompat := metadata_layout hD htype hc s b
       simp only [BC.Value.expand] at hcompat
       simp only [Value.expand]
-      exact .deadShrBorrowNone rfl hcompat he
-  | deadShrBorrowSome hv hc ih =>
-      subst hv
-      simp only [Value.WeakWellFormed] at hw
-      simp only [Value.expand]
-      exact .deadShrBorrowSome rfl (ih hw.2.1)
+      exact .deadShrBorrow rfl hcompat he
   | resBorrow hv hc he =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -465,35 +455,33 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨⟨hcomp.symm.trans (hw.1.trans hp), hnew,
         (BC.Compat.wellFormed_iff hD hp).mp hw.2.2.1, hp.symm.trans (hw.2.2.2.1.trans hp₀),
         (BC.Compat.wellFormed_iff hD hp₀).mp hw.2.2.2.2⟩, .mutBorrow rfl rfl hp hcomp⟩
-  | deadMutBorrow α tp tc ov =>
-      cases ov with
-      | none =>
-          have hp := (metadata_compat s b tp hw.2.1).symm
-          have hc := (metadata_compat s b tc hw.2.2).symm
-          simp only [Value.expand, Value.toBC]
-          exact ⟨⟨hp.symm.trans (hw.1.trans hc),
-            (BC.Compat.wellFormed_iff hD hp).mp hw.2.1,
-            (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, .mutBorrow rfl rfl hp hc⟩
-      | some v =>
-          have hp := (metadata_compat s b tp hw.2.2.2.1).symm
-          have hc := (metadata_compat s b tc hw.2.2.2.2).symm
-          have hcomp : BC.Compat D (.mutBorrow α tp tc)
-              (.mutBorrow α (tp.expand s b) (tc.expand s b)) :=
-            .mutBorrow rfl rfl hp hc
-          obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.2.1
-          simp only [Value.expand, Value.toBC]
-          exact ⟨⟨hp.symm.trans (hw.1.trans hc),
-            hchild.symm.trans (hw.2.1.trans hcomp), hnew,
-            (BC.Compat.wellFormed_iff hD hp).mp hw.2.2.2.1,
-            (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.2.2⟩, hcomp⟩
-  | cyclicMutBorrow ℓ Α_c α tp tc v =>
-      have hp := (metadata_compat s b tp hw.2.2.2.1).symm
-      have hc := (metadata_compat s b tc hw.2.2.2.2).symm
-      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.2.1
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      obtain ⟨hpc, hwp, hwc, hpp₀, hwp₀, hc₀c, hwc₀⟩ := hw
+      have hp := (metadata_compat s b tp hwp).symm
+      have hc := (metadata_compat s b tc hwc).symm
+      have hp₀ := (metadata_compat s b τ_p_0 hwp₀).symm
+      have hc₀ := (metadata_compat s b τ_c_0 hwc₀).symm
       simp only [Value.expand, Value.toBC]
-      exact ⟨⟨hp.symm.trans (hw.1.trans hc), hchild.symm.trans (hw.2.1.trans hc),
-        hnew, (BC.Compat.wellFormed_iff hD hp).mp hw.2.2.2.1,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.2.2⟩, .mutBorrow rfl rfl hp hc⟩
+      exact ⟨⟨hp.symm.trans (hpc.trans hc),
+        (BC.Compat.wellFormed_iff hD hp).mp hwp,
+        (BC.Compat.wellFormed_iff hD hc).mp hwc,
+        hp.symm.trans (hpp₀.trans hp₀), (BC.Compat.wellFormed_iff hD hp₀).mp hwp₀,
+        hc₀.symm.trans (hc₀c.trans hc), (BC.Compat.wellFormed_iff hD hc₀).mp hwc₀⟩,
+        .mutBorrow rfl rfl hp hc⟩
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp₀, hwp₀, hc₀c, hwc₀⟩ := hw
+      have hp := (metadata_compat s b tp hwp).symm
+      have hc := (metadata_compat s b tc hwc).symm
+      have hp₀ := (metadata_compat s b τ_p_0 hwp₀).symm
+      have hc₀ := (metadata_compat s b τ_c_0 hwc₀).symm
+      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hwv
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hp.symm.trans (hpc.trans hc), hchild.symm.trans (hvc.trans hc),
+        hnew, (BC.Compat.wellFormed_iff hD hp).mp hwp,
+        (BC.Compat.wellFormed_iff hD hc).mp hwc,
+        hp.symm.trans (hpp₀.trans hp₀), (BC.Compat.wellFormed_iff hD hp₀).mp hwp₀,
+        hc₀.symm.trans (hc₀c.trans hc), (BC.Compat.wellFormed_iff hD hc₀).mp hwc₀⟩,
+        .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan α₀ α v tf ts =>
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
       have hc := (metadata_compat s b tf hw.2.2.1).symm
@@ -519,20 +507,13 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨⟨h₀.symm.trans (hw.1.trans hc),
         (BC.Compat.wellFormed_iff hD h₀).mp hw.2.1,
         (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, .shrBorrow rfl rfl hc⟩
-  | deadShrBorrow α τ ov =>
-      cases ov with
-      | none =>
-          have hc := (metadata_compat s b τ hw).symm
-          simp only [Value.expand, Value.toBC]
-          exact ⟨(BC.Compat.wellFormed_iff hD hc).mp hw, .shrBorrow rfl rfl hc⟩
-      | some v =>
-          have hc := (metadata_compat s b τ hw.2.2).symm
-          have hcomp : BC.Compat D (.shrBorrow α τ) (.shrBorrow α (τ.expand s b)) :=
-            .shrBorrow rfl rfl hc
-          obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.1
-          simp only [Value.expand, Value.toBC]
-          exact ⟨⟨hchild.symm.trans (hw.1.trans hcomp), hnew,
-            (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, hcomp⟩
+  | deadShrBorrow α τ₀ τ =>
+      obtain ⟨hwτ, h₀c, hw₀⟩ := hw
+      have hc := (metadata_compat s b τ hwτ).symm
+      have h₀ := (metadata_compat s b τ₀ hw₀).symm
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨(BC.Compat.wellFormed_iff hD hc).mp hwτ, h₀.symm.trans (h₀c.trans hc),
+        (BC.Compat.wellFormed_iff hD h₀).mp hw₀⟩, .shrBorrow rfl rfl hc⟩
   | resLoan res ℓ α₀ α tp v vis β₀ β tf ts =>
       have hbc := hw.toBC
       obtain ⟨hc, hcp, hpf, hwp, hwf, hts⟩ := hw
@@ -656,33 +637,35 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.2.1
           simp only [Value.expand, Value.toBC]
           exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl rfl⟩
-  | ifThenElse symbol bit v τ =>
+  | ifThenElse symbol bit v τ_i_0 τ =>
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
       have hc := (metadata_compat s b τ hw.2.1).symm
-      have hview : BC.Compat D (Value.ifThenElse symbol bit v τ).toBC v.toBC := by
+      have hi := (metadata_compat s b τ_i_0 hw.2.2.2.2).symm
+      have hview : BC.Compat D (Value.ifThenElse symbol bit v τ_i_0 τ).toBC v.toBC := by
         cases bit with
         | false =>
             simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .ifThenElse rfl hw.2.2.symm (.refl rfl)
+            exact .ifThenElse rfl hw.2.2.1.symm (.refl rfl)
         | true =>
             simp only [Value.toBC, ↓reduceIte]
-            exact .ifThenElse rfl (.refl rfl) hw.2.2.symm
+            exact .ifThenElse rfl (.refl rfl) hw.2.2.1.symm
       simp only [Value.expand]
       split
       · exact ⟨hnew, hview.trans hchild⟩
       · have hnewView : (Value.ifThenElse symbol bit (v.expand s b)
-            (τ.expand s b)).WeakWellFormed D Δ :=
+            (τ_i_0.expand s b) (τ.expand s b)).WeakWellFormed D Δ :=
           ⟨hnew, (BC.Compat.wellFormed_iff hD hc).mp hw.2.1,
-            hchild.symm.trans (hw.2.2.trans hc)⟩
+            hchild.symm.trans (hw.2.2.1.trans hc),
+            hi.symm.trans (hw.2.2.2.1.trans hc), (BC.Compat.wellFormed_iff hD hi).mp hw.2.2.2.2⟩
         have hout : BC.Compat D (Value.ifThenElse symbol bit (v.expand s b)
-            (τ.expand s b)).toBC (v.expand s b).toBC := by
+            (τ_i_0.expand s b) (τ.expand s b)).toBC (v.expand s b).toBC := by
           cases bit with
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
-              exact .ifThenElse rfl hnewView.2.2.symm (.refl rfl)
+              exact .ifThenElse rfl hnewView.2.2.1.symm (.refl rfl)
           | true =>
               simp only [Value.toBC, ↓reduceIte]
-              exact .ifThenElse rfl (.refl rfl) hnewView.2.2.symm
+              exact .ifThenElse rfl (.refl rfl) hnewView.2.2.1.symm
         exact ⟨hnewView, hview.trans (hchild.trans hout.symm)⟩
 termination_by sizeOf v
 
@@ -704,7 +687,7 @@ end
 /- A physical path contracts only at a matching conditional in its source tree.
    This is a path computation, not an additional state invariant. -/
 def selected (s : SymbolId) : Value → Bool
-  | .ifThenElse symbol _ _ _ => s == symbol
+  | .ifThenElse symbol _ _ _ _ => s == symbol
   | _ => false
 
 def contract (s : SymbolId) (v : Value) : PathElems → PathElems
@@ -716,12 +699,12 @@ def contract (s : SymbolId) (v : Value) : PathElems → PathElems
           if selected s v then contract s child P else e :: contract s child P
 
 private theorem selected_inv {s : SymbolId} {v : Value} (hs : selected s v = true) :
-    ∃ bit child τ, v = .ifThenElse s bit child τ := by
+    ∃ bit child τ_i_0 τ, v = .ifThenElse s bit child τ_i_0 τ := by
   cases v with
-  | ifThenElse symbol bit child τ =>
+  | ifThenElse symbol bit child τ_i_0 τ =>
       simp only [selected, beq_iff_eq] at hs
       subst symbol
-      exact ⟨bit, child, τ, rfl⟩
+      exact ⟨bit, child, τ_i_0, τ, rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
@@ -731,18 +714,22 @@ private theorem child_expand {s : SymbolId} {b : Bool} {v : Value}
     (hs : selected s v = false) (e : PathElem) :
     (v.expand s b).childAt e = (v.childAt e).map (Value.expand s b) := by
   cases v with
-  | ifThenElse symbol bit child τ =>
+  | ifThenElse symbol bit child τ_i_0 τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp [Value.expand, hne, Value.childAt]
-  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+  | deadMutBorrow α tp₀ tp tc₀ tc | deadShrBorrow α tp₀ tp =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp [Value.expand, Value.childAt]
+  | bot ov tp =>
       cases ov with
       | none =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.expand, Value.childAt]
-      | some child =>
+      | some v =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.expand, Value.childAt]
@@ -759,7 +746,7 @@ private theorem child_size {v child : Value} {e : PathElem}
   cases hr with
   | base he => cases he
   | var hv he hr | derefBox hv he hr | derefMutBorrow hv he hr
-  | deadMutBorrow hv he hr | cyclicMutBorrow hv he hr | deadShrBorrow hv he hr
+  | cyclicMutBorrow hv he hr
   | virtualMutLoan hv he hr | fakeMutLoan hv he hr | bot hv he hr | shrLoan hv he hr
   | activatedResBorrow hv he hr | resLoan hv he hr | activatedResLoan hv he hr
   | cyclicResLoan hv he hr | ifThenElse hv he hr =>
@@ -779,13 +766,13 @@ private theorem child_size {v child : Value} {e : PathElem}
 
 private theorem selected_child {s : SymbolId} {v child : Value} {e : PathElem}
     (hs : selected s v = true) (hc : v.childAt e = some child) :
-    ∃ bit τ, v = .ifThenElse s bit child τ ∧ e = .ifThenElse := by
-  obtain ⟨bit, inner, τ, rfl⟩ := selected_inv hs
+    ∃ bit τ_i_0 τ, v = .ifThenElse s bit child τ_i_0 τ ∧ e = .ifThenElse := by
+  obtain ⟨bit, inner, τ_i_0, τ, rfl⟩ := selected_inv hs
   cases e with
   | ifThenElse =>
       simp only [Value.childAt, Option.some.injEq] at hc
       subst child
-      exact ⟨bit, τ, rfl, rfl⟩
+      exact ⟨bit, τ_i_0, τ, rfl, rfl⟩
   | deref | loan | bot | var | cycle | field => simp [Value.childAt] at hc
 
 /-- Forward physical reads use the source-driven contracted path; arbitrary
@@ -808,7 +795,7 @@ theorem read_forward {v out : Value} {P : PathElems} (s : SymbolId) (b : Bool)
           rw [child_expand hs, hc]
           rfl
       | true =>
-          obtain ⟨bit, τ, rfl, rfl⟩ := selected_child hs hc
+          obtain ⟨bit, τ_i_0, τ, rfl, rfl⟩ := selected_child hs hc
           simpa only [Value.expand, contract, Value.childAt, selected,
             beq_self_eq_true, ↓reduceIte] using ih hchildRead
 
@@ -820,7 +807,7 @@ theorem read_back {v out : Value} {Q : PathElems} (s : SymbolId) (b : Bool)
       out = source.expand s b ∧ selected s source = false := by
   cases hs : selected s v with
   | true =>
-      obtain ⟨bit, child, τ, rfl⟩ := selected_inv hs
+      obtain ⟨bit, child, τ_i_0, τ, rfl⟩ := selected_inv hs
       simp only [Value.expand, ↓reduceIte] at hr
       obtain ⟨P, source, hread, hP, hout, hsel⟩ := read_back s b hr
       refine ⟨.ifThenElse :: P, source, .ifThenElse rfl rfl hread, ?_, hout, hsel⟩
@@ -867,7 +854,7 @@ private theorem endpoint_not_selected {s : SymbolId} {v : Value}
   cases hs : selected s v with
   | false => rfl
   | true =>
-      obtain ⟨bit, child, τ, rfl⟩ := selected_inv hs
+      obtain ⟨bit, child, τ_i_0, τ, rfl⟩ := selected_inv hs
       simp [Value.loanId, Value.mutBorrowId] at h
 
 theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
@@ -884,7 +871,7 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.2.1).toShape]
       trivial
-  | cyclicMutBorrow ℓ Α_c α tp tc v =>
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       have hc := (weak_compat hD s b v hw.2.2.1).2.toShape
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow, ← hc]
       trivial
@@ -904,12 +891,15 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.1).toShape]
       trivial
-  | ifThenElse symbol bit child τ =>
+  | ifThenElse symbol bit child τ_i_0 τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
       simp [Value.expand, hne, WeakHeads.loan, WeakHeads.borrow]
-  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+  | deadMutBorrow | deadShrBorrow =>
+      simp [Value.expand, WeakHeads.loan, WeakHeads.borrow]
+  | bot ov tp =>
       cases ov with
-      | none | some => simp [Value.expand, WeakHeads.loan, WeakHeads.borrow]
+      | none => simp [Value.expand, WeakHeads.loan, WeakHeads.borrow]
+      | some v => simp [Value.expand, WeakHeads.loan, WeakHeads.borrow]
   | lit | var | tuple | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | activatedResBorrow | activatedResLoan | box | adt =>
       simp [Value.expand, WeakHeads.loan, WeakHeads.borrow]
@@ -991,12 +981,15 @@ private theorem cyclicMutLoan_source {s : SymbolId} {b : Bool} {v : Value}
       simp only [Value.expand, Value.cyclicMutLoan.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, htf, hts⟩ := he
       exact ⟨tf₀, ts₀, rfl⟩
-  | ifThenElse symbol bit child τ =>
+  | ifThenElse symbol bit child τ_i_0 τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
       simp [Value.expand, hne] at he
-  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+  | deadMutBorrow | deadShrBorrow =>
+      simp [Value.expand] at he
+  | bot ov tp =>
       cases ov with
-      | none | some => simp [Value.expand] at he
+      | none => simp [Value.expand] at he
+      | some v => simp [Value.expand] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt =>
@@ -1012,12 +1005,15 @@ private theorem cyclicResBorrow_source {s : SymbolId} {b : Bool} {v : Value}
       simp only [Value.expand, Value.cyclicResBorrow.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl, hg, htf, htp, hts⟩ := he
       exact ⟨g₀, tf₀, tp₀, ts₀, rfl⟩
-  | ifThenElse symbol bit child τ =>
+  | ifThenElse symbol bit child τ_i_0 τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
       simp [Value.expand, hne] at he
-  | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
+  | deadMutBorrow | deadShrBorrow =>
+      simp [Value.expand] at he
+  | bot ov tp =>
       cases ov with
-      | none | some => simp [Value.expand] at he
+      | none => simp [Value.expand] at he
+      | some v => simp [Value.expand] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt =>
@@ -1063,9 +1059,9 @@ theorem env_closedCycles {Ω : Env} (hclosed : Ω.ClosedCycles) (s : SymbolId) (
   · intro ρ vis ℓ A α tf ts hr
     obtain ⟨π, v, hread, hπ, he, hs⟩ := envRead_back s b hr
     obtain ⟨tf₀, ts₀, rfl⟩ := cyclicMutLoan_source hs he.symm
-    obtain ⟨π_b, β, tp, tc, child, hb, hprefix⟩ := hclosed.1 hread
-    refine ⟨envContract s Ω π_b, β, tp.expand s b, tc.expand s b,
-      child.expand s b, ?_, ?_⟩
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, child, hb, hprefix⟩ := hclosed.1 hread
+    refine ⟨envContract s Ω π_b, β, tp₀.expand s b, tp.expand s b, tc₀.expand s b,
+      tc.expand s b, child.expand s b, ?_, ?_⟩
     · simpa only [Value.expand] using envRead_forward s b hb
     · rw [← hπ]
       exact owner_prefix s hb rfl hprefix

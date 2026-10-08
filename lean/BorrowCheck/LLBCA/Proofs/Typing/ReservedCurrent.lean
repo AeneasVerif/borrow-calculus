@@ -82,10 +82,6 @@ private theorem CurrentReservedRoot.backward
       subst ht
       intro ho
       exact ho.elim
-  | mutBorrowDeadRight ht | shrBorrowDeadRight ht =>
-      subst ht
-      intro ho
-      exact ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 theorem SharedSubtype.live_reserved_current

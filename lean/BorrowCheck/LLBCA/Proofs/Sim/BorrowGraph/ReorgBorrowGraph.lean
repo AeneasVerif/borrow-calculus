@@ -25,14 +25,14 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path} {ℓ : LoanId}
     {borrow loan current restored : Value} {views : List BC.Value}
-    {τ_p τ_c : BC.Value} {vis : Bool} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {vis : Bool} {α : Option Lifetime}
     (hacyc : Ω.BorrowDepAcyclic)
     (hborrow : EnvRead Ω π_b borrow)
     (hbid : borrow.toMutOrCyclicBorrow = some (ℓ, current))
     (hloan : EnvRead Ω π_l loan)
     (hlid : loan.toMutOrCyclicLoan = some ℓ)
     (hdisj : Path.Disjoint π_b π_l)
-    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hsequence : subtypedValSequence D Δ Γ Α Λ current views restored)
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α restored else restored) Ω₂) :
@@ -45,7 +45,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | ifThenElse => cases hbid
     | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow => cases hbid
     | mutBorrow id β₀ β τ v
-    | cyclicMutBorrow id Α_c β τ σ v => cases hbid; exact h
+    | cyclicMutBorrow id Α_c β τ_p_0 τ τ_c_0 σ v => cases hbid; exact h
     | lit q l | var name v | tuple vs | box v | deadMutBorrow β τ σ v
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
@@ -74,11 +74,11 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     changes the stored sets. -/
 theorem Env.BorrowBound.enlargeMut {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
-    {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {α β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hb : Ω.BorrowBound R)
-    (hbr : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p τ_c v_c))
+    (hbr : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hw₁ : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p τ_c v_c) Ω₁)
+    (hw₁ : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω') :
     Ω'.BorrowBound R := by
   have henv₁ : Env.BorrowBound R Ω₁ := by
@@ -203,24 +203,9 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
         · exact hb_f (hb_p (hb_c hloanBound.2))
         · exact hb_f (hb_p (hb_c hloanBound.2))
   | enlargeCyclicSets he => exact hb.enlargeCyclicSets he
-  | @deadMutBorrow π α τ_p τ_c inner hr hw =>
-      cases inner with
-      | none =>
-          exact hb.write hw hr
-            (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-      | some v =>
-          apply hb.write hw hr
-          · exact fun _ h => h
-          · simpa only [Value.BorrowBound] using hb.read hr
-  | @deadShrBorrow π α τ inner hr hw =>
-      cases inner with
-      | none =>
-          exact hb.write hw hr
-            (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-      | some v =>
-          apply hb.write hw hr
-          · exact fun _ h => h
-          · simpa only [Value.BorrowBound] using hb.read hr
+  | deadMutBorrow hr hw | deadShrBorrow hr hw =>
+      exact hb.write hw hr
+        (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
   | shrBorrowKeep hr hdead hlive hw
   | cyclicMutLoan hr hdead hw =>
       exact hb.write hw hr (fun _ h => h) trivial
@@ -308,7 +293,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Value.EndLifetimes D Γ v w) :
     w.zeroLoans = v.zeroLoans ∧ (v.BorrowBound R → w.BorrowBound R) := by
   induction h with
-  | ifThenElse hv hw hi ht ih => subst hv; subst hw; exact ih
+  | ifThenElse hv hw hi hi₀ ht ih => subst hv; subst hw; exact ih
   | resBorrow hv hw hp hlen hviews hf
   | cyclicResBorrow hv hw hp hlen hviews hf => subst hv; subst hw; exact ⟨rfl, id⟩
   | activatedResLoan hv hw hp hc hf hi ih | activatedResBorrow hv hw hp hf hi ih =>
@@ -319,20 +304,18 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   | lit hv hw
   | mutLoan hv hw hf hlen hviews
-  | deadMutBorrowNone hv hw hp hc
+  | deadMutBorrow hv hw hp hc
   | cyclicMutLoan hv hw hf hlen hviews
   | shrBorrow hv hw hi ht
-  | deadShrBorrowNone hv hw ht
+  | deadShrBorrow hv hw ht
   | botNone hv hw hcompat =>
       subst hv
       subst hw
       exact ⟨rfl, id⟩
   | var hv hw hinner ih
-  | deadMutBorrowSome hv hw hp hc hinner ih
   | virtualMutLoan hv hw hinner hf hlen hviews ih
   | fakeMutLoan hv hw hinner ih
   | shrLoan hv hw hinner ih
-  | deadShrBorrowSome hv hw ht hinner ih
   | botSome hv hw hinner hcompat ih =>
       subst hv
       subst hw
@@ -342,7 +325,7 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hw
       exact ⟨rfl, ih.2⟩
   | mutBorrow hv hw hp hc hinner ih
-  | cyclicMutBorrow hv hw hp hc hinner ih =>
+  | cyclicMutBorrow hv hw hp₀ hp hc₀ hc hinner ih =>
       subst hv
       subst hw
       refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
@@ -461,22 +444,18 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     rw [ih.1] at ht
     exact hb.1 t ht
   case cyclicMutBorrow =>
-    intro ℓ Α_c α τ_p τ_c v ih
+    intro ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v ih
     simp only [Value.substLifetimes]
     refine ⟨rfl, fun hb => ⟨?_, ih.2 hb.2⟩⟩
     intro t ht
     rw [ih.1] at ht
     exact hb.1 t ht
   case deadMutBorrow =>
-    intro α τ_p τ_c v ih
-    cases v with
-    | none => simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
-    | some v => simp only [Value.substLifetimes]; exact ih v rfl
+    intro α τ_p_0 τ_p τ_c_0 τ_c
+    simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case deadShrBorrow =>
-    intro α τ v ih
-    cases v with
-    | none => simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
-    | some v => simp only [Value.substLifetimes]; exact ih v rfl
+    intro α τ₀ τ
+    simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case bot =>
     intro v τ ih
     cases v with
@@ -541,12 +520,6 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
       exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
   | derefShrBorrow hv hl hk hi ih =>
       exact ih (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
-  | enterDeadMutBorrow hv hk hi ih =>
-      subst hv
-      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
-  | enterDeadShrBorrow hv hk hi ih =>
-      subst hv
-      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | enterVirtualMutLoan hv hk hi ih =>
       subst hv
       exact ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))

@@ -133,13 +133,13 @@ theorem Env.activateCyclic_weak
     · cases he
     · have huEq := Value.activationEndpoint_cyclicMutLoan he
       subst u
-      obtain ⟨π_b, b, p, c, body, hbr, hc⟩ := hs.cmlToCmb hu
+      obtain ⟨π_b, b, p₀, p, c₀, c, body, hbr, hc⟩ := hs.cmlToCmb hu
       obtain ⟨ρ_b, after, hbr', he'⟩ :=
         Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hbr
           (by intro he; cases he) (by intro he; cases he)
       obtain ⟨body', rfl, hc'⟩ := Value.activationEndpoint_cyclicMutBorrow he'
-      exact ⟨ρ_b, b, p, c, body', hbr', by simpa only [CompatType, hc'] using hc⟩
-  · intro π k A b p c body hr
+      exact ⟨ρ_b, b, p₀, p, c₀, c, body', hbr', by simpa only [CompatType, hc'] using hc⟩
+  · intro π k A b p₀ p c₀ c body hr
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
         (by simp [Value.activationEndpoint]) with he | he | ⟨ρ, u, hu, he⟩
     · cases he

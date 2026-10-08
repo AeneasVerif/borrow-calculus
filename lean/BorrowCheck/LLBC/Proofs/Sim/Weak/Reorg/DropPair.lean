@@ -82,17 +82,17 @@ private theorem weak_heads_except
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).1 rfl
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
-    obtain ⟨π_b, β, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr (.inr (by simp [Value.mutBorrowId]))
       (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
-    obtain ⟨δ, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
-    exact ⟨π_b, δ, tp', tc', vc', hbr',
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
-  · intro π ℓ A β tp tc vc hr
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
-    obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl (.inl (by simp [Value.loanId]))
       (by simpa [Value.loanId] using hne) (by simp [Value.mutBorrowId])

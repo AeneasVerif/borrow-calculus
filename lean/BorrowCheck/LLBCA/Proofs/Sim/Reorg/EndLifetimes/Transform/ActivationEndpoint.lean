@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 def Value.activationEndpoint : Value → Option Value
   | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.resBorrow ..) | v@(.cyclicResBorrow ..) => some v
   | .mutBorrow k a₀ a p₀ p c => some (.mutBorrow k a₀ a p₀ p (.bot none c.toBC))
-  | .cyclicMutBorrow k Α_c a p t c => some (.cyclicMutBorrow k Α_c a p t (.bot none c.toBC))
+  | .cyclicMutBorrow k Α_c a p₀ p t₀ t c => some (.cyclicMutBorrow k Α_c a p₀ p t₀ t (.bot none c.toBC))
   | .shrLoan vis k a c => some (.shrLoan vis k a (.bot none c.toBC))
   | .resLoan res k a₀ a p c vis b₀ b f ts => some (.resLoan res k a₀ a p (.bot none c.toBC) vis b₀ b f ts)
   | .cyclicResLoan vis k Α_c b₀ b f ts c => some (.cyclicResLoan vis k Α_c b₀ b f ts (.bot none c.toBC))
@@ -26,8 +26,8 @@ theorem Write.activationEndpoint_eq {source target old new : Value} {P : PathEle
   | shrLoan hs hp ht hi | resLoan hs hp ht hi | cyclicResLoan hs hp ht hi =>
       subst_vars
       simp only [Value.activationEndpoint, hi.toBC_congr (hr.after_child rfl) hto]
-  | var hs hp ht hi | derefBox hs hp ht hi | deadMutBorrow hs hp ht hi
-  | deadShrBorrow hs hp ht hi | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi
+  | var hs hp ht hi | derefBox hs hp ht hi
+  | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | activatedResLoan hs hp ht hi | bot hs hp ht hi
   | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
       subst source
@@ -99,15 +99,15 @@ theorem Value.activationEndpoint_cyclicMutLoan {v : Value} {vis : Bool} {k : Loa
   | activatedResLoan | cyclicResLoan => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
 
 theorem Value.activationEndpoint_cyclicMutBorrow {v c : Value} {k : LoanId}
-    {a : Option Lifetime} {p t : BC.Value}
-    (he : v.activationEndpoint = (Value.cyclicMutBorrow k Α_c a p t c).activationEndpoint) :
-    ∃ c', v = .cyclicMutBorrow k Α_c a p t c' ∧ c'.toBC = c.toBC := by
+    {a : Option Lifetime} {p₀ p t₀ t : BC.Value}
+    (he : v.activationEndpoint = (Value.cyclicMutBorrow k Α_c a p₀ p t₀ t c).activationEndpoint) :
+    ∃ c', v = .cyclicMutBorrow k Α_c a p₀ p t₀ t c' ∧ c'.toBC = c.toBC := by
   cases v with
   | ifThenElse => cases he
   | cyclicMutBorrow =>
       simp only [activationEndpoint, Option.some.injEq, Value.cyclicMutBorrow.injEq,
         Value.bot.injEq, true_and] at he
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow

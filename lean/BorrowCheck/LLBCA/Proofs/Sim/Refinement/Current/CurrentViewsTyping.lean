@@ -94,10 +94,6 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .deadMutBorrow rfl hσ hge hp hc
-  | deadMutBorrowSkip hv hs ih =>
-      rw [hv] at hrel
-      rw [hrel.invert]
-      exact .deadMutBorrowSkip rfl hs
   | shrBorrow hv hσ hge hs =>
       rw [hv] at hrel
       obtain ⟨τ', rfl, hc⟩ := hrel.invert
@@ -106,10 +102,6 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .deadShrBorrow rfl hσ hge hs
-  | deadShrBorrowSkip hv hs ih =>
-      rw [hv] at hrel
-      rw [hrel.invert]
-      exact .deadShrBorrowSkip rfl hs
   | mutLoan hv hge hmem hs =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -177,10 +169,6 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .shrLoanLeft rfl (ih hr hsrc.2 hw.2)
   | mutLoanRight hσ hs ih => exact .mutLoanRight hσ (ih hrel hsrc hw)
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hrel hsrc hw)
-  | mutBorrowDeadRight hσ hd hc =>
-      exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
-  | shrBorrowDeadRight hσ hd hc =>
-      exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | symbolicElim hv ht hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -189,14 +177,14 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hs hBC hwb ih =>
+  | ifThenElseTrue hv ht hs hi ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseTrue rfl ht hs hBC hwb
-  | ifThenElseFalse hv ht hBC hwb hs ih =>
+      exact .ifThenElseTrue rfl ht hs hi
+  | ifThenElseFalse hv ht hi hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .ifThenElseFalse rfl ht hBC hwb hs
+      exact .ifThenElseFalse rfl ht hi hs
 
 end BorrowCheck.LLBCA
 

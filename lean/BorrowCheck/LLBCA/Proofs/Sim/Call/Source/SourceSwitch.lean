@@ -53,14 +53,6 @@ theorem normalize_literal_place
         · simp
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
-  | deadMutBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadMutBorrow rfl hcap (.base rfl rfl))) hal.2.2.2 htarget
-  | deadShrBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadShrBorrow rfl hcap (.base rfl rfl))) hal.2.2 htarget
   | virtualMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
@@ -115,7 +107,7 @@ theorem normalize_literal_place
         (by simp only [BC.Value.AllValidLifetimes]) (.lit rfl)).elim
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
-  | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
+  | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowDeadRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -245,14 +237,6 @@ theorem normalize_symbolic_place
         · simp
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
-  | deadMutBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadMutBorrow rfl hcap (.base rfl rfl))) hal.2.2.2 htarget
-  | deadShrBorrowSkip hv hi ih =>
-      subst hv
-      exact ih hwf hcap hroot
-        (hpl.then_empty (.enterDeadShrBorrow rfl hcap (.base rfl rfl))) hal.2.2 htarget
   | virtualMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
@@ -312,7 +296,7 @@ theorem normalize_symbolic_place
         (by simp only [BC.Value.AllValidLifetimes]) (.symbolic rfl)).elim
   | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
-  | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight
+  | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowDeadRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]

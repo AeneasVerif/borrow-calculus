@@ -27,7 +27,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback
       exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
-  | deadMutBorrow hv hp ht hi | deadShrBorrow hv hp ht hi | cyclicMutBorrow hv hp ht hi
+  | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
   | activatedResLoan hv hp ht hi | activatedResBorrow hv hp ht hi | bot hv hp ht hi
   | fieldTuple hv hg hp ht hi | fieldAdt hv hg hp ht hi =>
@@ -85,9 +85,9 @@ theorem EnvWrite.reserved_leaf_origin {D Δ Γ}
 
 private theorem EnvWrite.return_clear_origin {D Δ Γ p c}
     {Ω Ω' : Env} {π_b π : Path} {old v : Value} {d : ReservedDescriptor}
-    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p c none : Value).toBC old.toBC)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC old.toBC)
     (hb : EnvRead Ω π_b old)
-    (hw : EnvWrite Ω π_b (.deadMutBorrow none p c none) Ω')
+    (hw : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c) Ω')
     (hr : EnvRead Ω' π v) (hv : v.reservedDescriptor = some d) :
     ∃ v₀ d₀, EnvRead Ω π v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
       ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d :=
@@ -175,15 +175,15 @@ theorem EnvWrite.reserved_target_outside {D Δ Γ old new}
 
 theorem Env.returnReservedTransport {D Δ Γ}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
-    {parent loan source returned : Value} {p c : BC.Value} {edge : PathElem}
+    {parent loan source returned : Value} {p₀ p c₀ c : BC.Value} {edge : PathElem}
     (hb : EnvRead Ω π_b parent) (hl : EnvRead Ω π_l loan)
     (hparent : parent.reservedDescriptor = none)
     (hchild : ∀ e, parent.childAt e = if e = edge then some source else none)
     (hloan : loan.reservedDescriptor = none) (hleaf : ∀ e, loan.childAt e = none)
     (hdisj : Path.Disjoint π_l π_b)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none p c none) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none p₀ p c₀ c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l returned Ω₂)
-    (hdb : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p c none : Value).toBC parent.toBC)
+    (hdb : BC.Subtype D Δ.toBC Γ ∅ (.deadMutBorrow none p₀ p c₀ c : Value).toBC parent.toBC)
     (hdl : BC.Subtype D Δ.toBC Γ ∅ returned.toBC loan.toBC)
     (hrecords : List.Forall₂ (ReservedRecord.Rel D Δ Γ)
       source.reservedRecords returned.reservedRecords) :
