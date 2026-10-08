@@ -65,11 +65,11 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.box_sharedView hD hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.box_sharedView hD hΓΓ' hi)
+      exact .resBorrowRight rfl (h.box_sharedView hD hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
@@ -348,11 +348,11 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.fakeMutLoan_sharedView hD α hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.fakeMutLoan_sharedView hD α hΓΓ' hi)
+      exact .resBorrowRight rfl (h.fakeMutLoan_sharedView hD α hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
@@ -633,11 +633,11 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hi)
+      exact .resBorrowRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
@@ -910,11 +910,11 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.bot_sharedView τ_b hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
+      exact .resBorrowRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
@@ -1366,11 +1366,11 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv

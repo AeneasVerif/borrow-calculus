@@ -35,7 +35,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | shrBorrow hs ht hl hi ih
   | resBorrow hs ht ha hb hp hc ih
   | resBorrowActivate hs ht hd
-  | resBorrowDeadRight hs ht hd
+  | resBorrowRight hs ht
   | box hs ht hi ih
   | tuple hs ht hn hi ih
   | bot hs ht hc
@@ -95,7 +95,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
   | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs =>
       cases hs
-  | resBorrowDeadRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
+  | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht =>
       cases ht
   | symbolicElim hs | symbolicSubtype hs =>
@@ -117,7 +117,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrBorrow hs ht hl hi | deadShrBorrow hs ht hl hi
   | fakeMutLoan hs ht hl hi ih | shrLoan hs ht hi ih
   | cyclicResBorrow hs ht hl hm hc hi | activatedResBorrow hs ht hi ih
-  | resBorrowDeadRight ht hi ih | activatedResLoan hs ht hd hc hi hj ih
+  | resBorrowRight ht hi ih | activatedResLoan hs ht hd hc hi hj ih
   | resLoanDeadRight ht hd hc hi hj ih | box hs ht hi ih | tuple hs ht hn hi ih
   | botBot hs ht hc | bot ht hc | mutLoanRight ht hi ih | shrLoanRight ht hi ih
   | adt hs ht hd hα hn hc hi hf hm hj

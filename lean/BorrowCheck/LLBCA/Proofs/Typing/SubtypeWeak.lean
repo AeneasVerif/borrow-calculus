@@ -292,7 +292,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     refine ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC ?_⟩
     exact ht.toShape.trans (by simpa only [Value.toBC, BC.Value.shape] using hcf.toShape.symm)
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv hd ht hw
+    intro Α Λ v v' α β p f hv ht hw
     subst v'
     have hr := (ht.wellFormed_iff hD).mp hw.toBC
     simp only [BC.Value.WellFormed] at hr

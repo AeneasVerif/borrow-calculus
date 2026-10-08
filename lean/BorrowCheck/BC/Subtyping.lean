@@ -168,12 +168,11 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
       SharedSubtype D Δ Γ v₀ v₁
-  /-- SharedSubtype-ReservedBorrow-Dead-Right -/
-  | resBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+  /-- SharedSubtype-ReservedBorrow-Right -/
+  | resBorrowRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      LftDead Γ α →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-ReservedLoan -/
   | resLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -419,12 +418,11 @@ inductive Subtype :
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
       Subtype D Δ Γ Α v₀ v₁
-  /-- Subtype-ReservedBorrow-Dead-Right -/
-  | resBorrowDeadRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+  /-- Subtype-ReservedBorrow-Right -/
+  | resBorrowRight : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {v₀ v₁ : Value} {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      LftDead Γ α →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-ReservedLoan -/
   | resLoan : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -811,7 +809,7 @@ attribute [docRule "MutableLoan"] SharedSubtype.mutLoan
 attribute [docRule "SharedLoan"] SharedSubtype.shrLoan
 attribute [docRule "ReservedBorrow"] SharedSubtype.resBorrow
 attribute [docRule "ReservedBorrow-Activate"] SharedSubtype.resBorrowActivate
-attribute [docRule "ReservedBorrow-Dead-Right"] SharedSubtype.resBorrowDeadRight
+attribute [docRule "ReservedBorrow-Right"] SharedSubtype.resBorrowRight
 attribute [docRule "ReservedLoan"] SharedSubtype.resLoan
 attribute [docRule "ReservedLoan-Activate"] SharedSubtype.resLoanActivate
 attribute [docRule "ReservedLoan-Dead-Right"] SharedSubtype.resLoanDeadRight
@@ -841,7 +839,7 @@ attribute [docRule "MutableLoan"] Subtype.mutLoan
 attribute [docRule "SharedLoan"] Subtype.shrLoan
 attribute [docRule "ReservedBorrow"] Subtype.resBorrow
 attribute [docRule "ReservedBorrow-Activate"] Subtype.resBorrowActivate
-attribute [docRule "ReservedBorrow-Dead-Right"] Subtype.resBorrowDeadRight
+attribute [docRule "ReservedBorrow-Right"] Subtype.resBorrowRight
 attribute [docRule "ReservedLoan"] Subtype.resLoan
 attribute [docRule "ReservedLoan-Activate"] Subtype.resLoanActivate
 attribute [docRule "ReservedLoan-Dead-Right"] Subtype.resLoanDeadRight

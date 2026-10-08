@@ -411,7 +411,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         hrelC halC
         (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | activatedResLoan | activatedResBorrow | cyclicResBorrow
-  | resLoanDeadRight | resBorrowDeadRight =>
+  | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
   | _ =>
       clear decrV
@@ -529,7 +529,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hh := hs.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
     | activatedResLoan | activatedResBorrow | cyclicResBorrow
-    | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+    | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
     | mutLoan hv hle hmem hs =>
         subst hv
         have hn : ¬ BC.LftDead _ _ :=

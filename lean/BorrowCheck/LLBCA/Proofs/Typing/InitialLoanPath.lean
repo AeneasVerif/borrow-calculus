@@ -133,9 +133,9 @@ private theorem FutureObservation.backward
   | resBorrowActivate hs ht hd =>
       subst hs; subst ht
       exact fun ho => ⟨hd, ho.1, .transRule (.resBorrowActivate rfl rfl hd) ho.2⟩
-  | resBorrowDeadRight hs ht hd =>
+  | resBorrowRight hs ht =>
       subst hs; subst ht
-      exact fun ho => ⟨ho.2.1, .transRule (.resBorrowDeadRight rfl rfl hd) ho.2.2⟩
+      exact fun ho => ⟨ho.2.1, .transRule (.resBorrowRight rfl rfl) ho.2.2⟩
   | box hs ht hi ih =>
       subst hs; subst ht
       exact fun ho => .transRule (.box rfl rfl hi) ho
@@ -299,7 +299,7 @@ private theorem LiveInitialLoan.backward
       subst hs; subst ht
       exact ih
   | mutBorrow hs ht | shrBorrow hs ht | resBorrow hs ht
-  | resBorrowActivate hs ht | resBorrowDeadRight hs ht
+  | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
   | adtStruct hs ht | bot hs ht =>
       subst ht

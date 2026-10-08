@@ -145,7 +145,7 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       cases checkCurrent with
       | false => exact fun hs => ⟨trivial, hs⟩
       | true => exact fun hs => ⟨hd, hs⟩
-  | resBorrowDeadRight hv hw hd =>
+  | resBorrowRight hv hw =>
       subst hv; subst hw
       exact id
   | refl he => subst he; exact id

@@ -649,7 +649,7 @@ theorem SharedSubtype.constructor_pullback
       obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
       obtain ⟨a, p, i, rfl, hβ, hf, hb⟩ :=
         hbase.resBorrow_nonloan_source hlb.2.1 hmi hsi hri hrbi
-      have hold' := SharedSubtype.transRule hold (.resBorrowDeadRight rfl rfl .empty)
+      have hold' := SharedSubtype.transRule hold (.resBorrowRight (α := none) rfl rfl)
       obtain ⟨s, he, hs, rebuild⟩ := hold'.resBorrow_initial_projection hws hli.1
       obtain ⟨s', he', hn, rebuild'⟩ := hnew.resBorrow_initial_projection hws hlt.2.1
       have heq : s = s' := Option.some.inj (he.symm.trans he')
@@ -661,7 +661,7 @@ theorem SharedSubtype.constructor_pullback
         exact ⟨rfl, rfl, hc⟩
       refine ⟨_, hcf, .transRule (rebuild ν hv) (.resBorrowActivate rfl rfl .empty), ?_⟩
       apply SharedSubtype.transRule (.mutBorrow rfl rfl hβ hf ht)
-      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+      exact .transRule (.resBorrowRight rfl rfl)
         (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
   case h_11 =>
       cases hctor
@@ -718,7 +718,7 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
       cases β with
       | none => exact ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh
       | some β => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
-  | @resBorrowDeadRight _ _ _ _ _ α β ht hi ih =>
+  | @resBorrowRight _ _ _ _ _ α β ht hi ih =>
       intro s b child pin other he hl hh
       subst ht
       cases β with
@@ -824,7 +824,7 @@ theorem SharedSubtypeVT.constructor_source
       exact (hactivatedLoan _ _ _ _ _ _ hv).elim
   | activatedResBorrow hv ht hs | activatedResBorrowSkip hv hs =>
       exact (hactivatedBorrow _ _ _ _ _ hv).elim
-  | resLoanDeadRight ht hd hp hc hs | resBorrowDeadRight ht hs =>
+  | resLoanDeadRight ht hd hp hc hs | resBorrowRight ht hs =>
       cases ht
       trivial
   | shrBorrow hv ht hge hs =>
@@ -873,7 +873,7 @@ theorem SharedSubtypeVT.box_components
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowDeadRight
+  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
@@ -892,7 +892,7 @@ theorem SharedSubtypeVT.mutBorrow_components
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowDeadRight
+  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
@@ -911,7 +911,7 @@ private theorem SharedSubtypeVT.cmb_components
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowDeadRight
+  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
@@ -936,7 +936,7 @@ private theorem SharedSubtypeVT.crb_components
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | resBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowDeadRight
+  | resBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
@@ -953,7 +953,7 @@ theorem SharedSubtypeVT.shrBorrow_components
   | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
-  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowDeadRight
+  | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
       simp_all only [reduceCtorEq]
 
@@ -1226,7 +1226,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
               | botBot he ht | adt he ht | cons he ht => cases ht
-              | resBorrowDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+              | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
     · cases β with
       | none => exact hheadI.elim
       | some β =>
@@ -1238,7 +1238,7 @@ theorem SharedSubtypeVT.constructor_pullback
             cases hold with
             | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
             | ifThenElseFalse he ht => cases ht
-            | resBorrowDeadRight ht hi => cases ht; exact hi
+            | resBorrowRight ht hi => cases ht; exact hi
             | resBorrow he ha hb hm hf hs =>
                 subst v
                 exact (hreservedBase ⟨_, rfl⟩).elim
@@ -1268,7 +1268,7 @@ theorem SharedSubtypeVT.constructor_pullback
             | botBot he ht | adt he ht | cons he ht => cases ht
             | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
           have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p) (.resBorrow α p (some β) f) :=
-            .transRule (.resBorrowDeadRight rfl rfl .empty)
+            .transRule (.resBorrowRight rfl rfl)
               (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
           have hproxyW := hmutable.wellFormed hD hvw
           obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hwf hr hproxyW
@@ -1506,7 +1506,7 @@ theorem SharedSubtypeVT.constructor_pullback
         hwf hr hw hli
         ⟨hlb.2.1, hlb.2.2.2, hlb.2.2.1⟩ hb' hc' hold hn
       refine ⟨ν, hc, hv, .transRule ht ?_⟩
-      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+      exact .transRule (.resBorrowRight rfl rfl)
         (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
   case h_11 =>
       cases hctor

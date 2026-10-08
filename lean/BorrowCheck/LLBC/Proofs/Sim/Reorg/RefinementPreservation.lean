@@ -219,7 +219,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     simp only [Value.CyclicBaseShape] at h
     exact ih h
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv hd ht h
+    intro Α Λ v v' α β p f hv ht h
     subst v'
     simp only [Value.CyclicBaseShape]
     exact h

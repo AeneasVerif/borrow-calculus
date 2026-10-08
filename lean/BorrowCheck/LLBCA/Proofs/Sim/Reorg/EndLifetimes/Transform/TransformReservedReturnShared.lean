@@ -58,9 +58,9 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoanDeadRight ht hdead hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hdead hpc hcf (ih he hΓ)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro he hΓ
-      exact .resBorrowDeadRight ht (ih he hΓ)
+      exact .resBorrowRight ht (ih he hΓ)
   | bot ht hc =>
       intro he hΓ
       cases he
@@ -166,9 +166,9 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro he hΓ
-      exact .resBorrowDeadRight ht (ih he hΓ)
+      exact .resBorrowRight ht (ih he hΓ)
   | bot ht hc =>
       intro he hΓ
       cases he

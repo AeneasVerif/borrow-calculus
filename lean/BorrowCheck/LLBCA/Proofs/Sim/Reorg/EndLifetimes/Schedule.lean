@@ -1034,8 +1034,8 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       intro Γ₀ Α v w α β p c f hs ht hd hpc hcf hctx hes hds hw
       subst Γ₀; subst v; subst w
       exact ⟨hds.1.2 hd, hds.2 hd⟩
-  case resBorrowDeadRight =>
-      intro Γ₀ Α v w α β p f hs ht hd hctx hes hds hw
+  case resBorrowRight =>
+      intro Γ₀ Α v w α β p f hs ht hctx hes hds hw
       subst Γ₀; subst v; subst w
       exact hds
   case refl =>
@@ -1419,8 +1419,8 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       intro Γ₀ Α v w α β p c f hs ht ha hpc hcf hctx hw hd
       subst Γ₀; subst v; subst w
       exact hd.2 ha
-  case resBorrowDeadRight =>
-      intro Γ₀ Α v w α β p f hs ht ha hctx hw hd
+  case resBorrowRight =>
+      intro Γ₀ Α v w α β p f hs ht hctx hw hd
       subst Γ₀; subst v; subst w
       exact hd
   case transRule =>
@@ -1698,7 +1698,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
       have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
           (.mutBorrow β f p) (.resBorrow α p β f) :=
-        .transRule (.resBorrowDeadRight (α := none) rfl rfl .empty)
+        .transRule (.resBorrowRight (α := none) rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
       exact ih henv' hwf.2.1 hvalid.2.2.1
         (.of_hasType hinv.wellFormed.declsWf hwf.2.1 hwf.2.2 hbc

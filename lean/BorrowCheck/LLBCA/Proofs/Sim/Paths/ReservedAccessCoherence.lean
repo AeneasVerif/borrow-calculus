@@ -189,7 +189,7 @@ private theorem no_live_reserved_empty_future
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
-  | resBorrowDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
   all_goals

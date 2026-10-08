@@ -547,7 +547,7 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   case resBorrowRight =>
       intros; rename_i he _ ih
       exact .transRule ih
-        (.transRule (.resBorrowDeadRight (α := none) rfl rfl .empty)
+        (.transRule (.resBorrowRight (α := none) rfl rfl)
           (.resBorrow rfl he (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   case refl => intro _ _ _ _ he; exact .refl he
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
@@ -5365,7 +5365,7 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       a.WellFormed D Δ → b.WellFormed D Δ → SubtypeVTF D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -5415,8 +5415,8 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       intros; rename_i he₀ he₁ hd hpc hcf _
       subst he₀
       exact .resLoanRight he₁ hd hpc hcf (.refl rfl)
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ _ _
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _
       subst he₀
       exact .resBorrowRight he₁ (.refl rfl)
   case fResLoan => intros; trivial

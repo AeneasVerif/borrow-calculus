@@ -137,7 +137,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun Γ q a b _ => SubtypeV.ForgetComp D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -231,8 +231,8 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact hfuture
       | _ => simp only [reduceCtorEq] at *
-  case resBorrowDeadRight =>
-      intros; rename_i ha hb' _ _ _ _ _ _ _ hb
+  case resBorrowRight =>
+      intros; rename_i ha hb' _ _ _ _ _ _ hb
       subst ha; subst hb'
       cases hb with
       | resBorrow he hcurrent =>

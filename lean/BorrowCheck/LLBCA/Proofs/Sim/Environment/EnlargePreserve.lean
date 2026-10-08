@@ -491,9 +491,9 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       intro v' he
       exact .resLoanDeadRight hτ hdead hpc hcf (ih _ he)
-  | resBorrowDeadRight hτ hinner ih =>
+  | resBorrowRight hτ hinner ih =>
       intro v' he
-      exact .resBorrowDeadRight hτ (ih _ he)
+      exact .resBorrowRight hτ (ih _ he)
   | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
       intro v' he
       subst hv

@@ -475,7 +475,7 @@ theorem SharedSubtype.substSymbols_of_compat
     (motive_2 := fun Γ p v w _ => v.WellFormed D Δ → w.WellFormed D Δ →
       SharedSubtypeV D Δ Γ p (v.substSymbols ρ) (w.substSymbols ρ))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -539,11 +539,11 @@ theorem SharedSubtype.substSymbols_of_compat
     subst he₀; subst he₁
     simp only [Value.substSymbols]
     exact .resBorrowActivate rfl rfl hd
-  case resBorrowDeadRight =>
-    intro Γ v w α β p f he₀ he₁ hd hw hw'
+  case resBorrowRight =>
+    intro Γ v w α β p f he₀ he₁ hw hw'
     subst he₀; subst he₁
     simp only [Value.substSymbols]
-    exact .resBorrowDeadRight rfl rfl hd
+    exact .resBorrowRight rfl rfl
   case resLoan =>
     intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc hf ihc ihf hw hw'
     subst he₀; subst he₁
@@ -719,7 +719,7 @@ theorem Subtype.substSymbols_of_compat
     (motive_3 := fun Γ Α inside v _ => v.WellFormed D Δ →
       Forgettable D Δ Γ Α inside (v.substSymbols ρ))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
@@ -786,11 +786,11 @@ theorem Subtype.substSymbols_of_compat
     subst he₀; subst he₁
     simp only [Value.substSymbols]
     exact .resBorrowActivate rfl rfl hd
-  case resBorrowDeadRight =>
-    intro Γ Α v w α β p f he₀ he₁ hd hw hw'
+  case resBorrowRight =>
+    intro Γ Α v w α β p f he₀ he₁ hw hw'
     subst he₀; subst he₁
     simp only [Value.substSymbols]
-    exact .resBorrowDeadRight rfl rfl hd
+    exact .resBorrowRight rfl rfl
   case resLoan =>
     intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc hf
       ihp ihc ihf hw hw'

@@ -27,7 +27,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | resBorrow he ha hb hm hf hs =>
       subst v
       exact (hold.pendingBorrow_not_live_mutBorrow hv hlold.1).elim
-  | resBorrowDeadRight he hs =>
+  | resBorrowRight he hs =>
       cases he
       exact hs
   | activatedResBorrow he ht hs =>
@@ -103,7 +103,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | activatedResBorrowSkip he hc =>
           cases he
           exact SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold hlold ht hc
-      | resBorrowDeadRight he hc =>
+      | resBorrowRight he hc =>
           cases he
           exact hc.activatedResBorrow_constructor ⟨ht.2.1, ht.2.2.2, ht.2.2.1⟩
             trivial (hc.wellFormed hD hw)

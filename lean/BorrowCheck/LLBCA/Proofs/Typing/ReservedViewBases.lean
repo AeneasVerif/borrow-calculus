@@ -23,7 +23,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
-  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
+  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowRight he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
@@ -46,7 +46,7 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
       cases he
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.1
       exact .transRule hp (hs.resBorrow_components hγ).2.2.2
-  | resBorrowDeadRight he hi =>
+  | resBorrowRight he hi =>
       cases he
       exact (hi.pendingBorrow_not_live_mutBorrow hv hγ).elim
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
@@ -77,7 +77,7 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
-  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowDeadRight he
+  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowRight he
   | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he

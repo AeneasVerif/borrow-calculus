@@ -154,11 +154,10 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeH D Δ 1 Γ Α v₀ v₁
-  | resBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      LftDead Γ α →
       SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed -/
   | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -408,7 +407,7 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoanActivate he₀ he₁ hd hcf hf => exact .resLoanActivate he₀ he₁ hd hcf hf
   | resBorrowActivate he₀ he₁ hd => exact .resBorrowActivate he₀ he₁ hd
   | resLoanDeadRight he₀ he₁ hd hpc hcf => exact .resLoanDeadRight he₀ he₁ hd hpc hcf
-  | resBorrowDeadRight he₀ he₁ hd => exact .resBorrowDeadRight he₀ he₁ hd
+  | resBorrowRight he₀ he₁ => exact .resBorrowRight he₀ he₁
   | shrLoanSubsumed he₀ he₁ hmem hlft h =>
       exact .shrLoanSubsumed he₀ he₁ hmem hlft h.toSubtype
   | box he₀ he₁ h => exact .box he₀ he₁ h.toSubtype
@@ -532,8 +531,8 @@ theorem SubtypeH.monoAlpha {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
       exact .resBorrowActivate he₀ he₁ (hΓΓ'.lftDead hd)
   | resLoanDeadRight he₀ he₁ hd hpc hcf =>
       exact .resLoanDeadRight he₀ he₁ (hΓΓ'.lftDead hd) hpc hcf
-  | resBorrowDeadRight he₀ he₁ hd =>
-      exact .resBorrowDeadRight he₀ he₁ (hΓΓ'.lftDead hd)
+  | resBorrowRight he₀ he₁ =>
+      exact .resBorrowRight he₀ he₁
   | shrLoanSubsumed he₀ he₁ hmem hlft h =>
       rcases hΑ _ hmem with hmem' | hdead
       · exact .shrLoanSubsumed he₀ he₁ hmem' (hΓΓ'.lftLe hlft) (h.monoAlpha hΓΓ' hΑ)
@@ -749,7 +748,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -800,9 +799,9 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf
       exact ⟨1, .resLoanDeadRight he₀ he₁ hd hpc hcf⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd
-      exact ⟨1, .resBorrowDeadRight he₀ he₁ hd⟩
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁
+      exact ⟨1, .resBorrowRight he₀ he₁⟩
   case transRule =>
       intro _ _ _ _ _ _ _ ih₀ ih₁
       obtain ⟨n₀, h₀⟩ := ih₀

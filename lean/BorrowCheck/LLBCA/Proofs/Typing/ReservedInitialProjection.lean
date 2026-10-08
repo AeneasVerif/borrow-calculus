@@ -71,7 +71,7 @@ private theorem InitialBorrowView.backward
   | resLoanDeadRight hs ht hd hp hf =>
       subst hs; subst ht
       exact id
-  | resBorrowDeadRight hs ht hd =>
+  | resBorrowRight hs ht =>
       subst hs; subst ht
       exact fun ho => ho.2
   | mutLoanDeadLeft hs ht hd hi ih =>
@@ -146,7 +146,7 @@ private theorem InitialBorrowView.realize
   | ifThenElse s a b => exact h.elim
   | mutBorrow α p c =>
       apply SharedSubtype.transRule (.mutBorrow rfl rfl h.2.1 h.2.2.1 h.2.2.2)
-      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+      exact .transRule (.resBorrowRight rfl rfl)
         (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
   | resBorrow α p β f =>
       exact .resBorrow rfl rfl h.1 h.2.2.1 h.2.2.2.2 h.2.2.2.1

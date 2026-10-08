@@ -106,7 +106,7 @@ theorem SubtypeTF.normalize_observation
       have hsl : (Value.mutBorrow b f p).AllValidLifetimes Γ := ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩
       obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt
         (hco.mono (hstep.toShared hD hw)) ho
-      exact ⟨.trans hstep hn, ht, .transRule hb (.resBorrowDeadRight rfl rfl hd)⟩
+      exact ⟨.trans hstep hn, ht, .transRule hb (.resBorrowRight rfl rfl)⟩
 termination_by sizeOf source
 decreasing_by
   all_goals

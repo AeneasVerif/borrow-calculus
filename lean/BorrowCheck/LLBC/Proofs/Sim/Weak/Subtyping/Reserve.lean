@@ -83,8 +83,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst v
     exact .activatedResBorrowLeft rfl hd ih ht
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv hd ht
-    exact .activatedResBorrowRight hv hd ht
+    intro Α Λ v v' α β p f hv ht
+    exact .activatedResBorrowRight hv ht
   case resLoan =>
     intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf

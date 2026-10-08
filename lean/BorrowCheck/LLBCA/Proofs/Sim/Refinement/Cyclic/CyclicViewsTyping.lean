@@ -194,8 +194,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hΓ hrel hsrc hw)
-  | resBorrowDeadRight ht hi ih =>
-      exact .resBorrowDeadRight ht (ih hΓ hrel hsrc hw)
+  | resBorrowRight ht hi ih =>
+      exact .resBorrowRight ht (ih hΓ hrel hsrc hw)
   | resLoan hv ha hb hp hc hm hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert

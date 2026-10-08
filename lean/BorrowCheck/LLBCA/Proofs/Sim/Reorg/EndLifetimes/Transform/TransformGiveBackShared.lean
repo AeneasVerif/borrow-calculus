@@ -177,11 +177,11 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -375,11 +375,11 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -563,11 +563,11 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv

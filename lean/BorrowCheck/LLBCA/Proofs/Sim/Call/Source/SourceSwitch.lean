@@ -109,7 +109,7 @@ theorem normalize_literal_place
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
-  | resBorrowDeadRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+  | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
 
 theorem source_literalPlace
@@ -298,7 +298,7 @@ theorem normalize_symbolic_place
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
-  | resBorrowDeadRight | ifThenElseTrue | ifThenElseFalse =>
+  | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
 
 /-- `source_symbolicPlace`, additionally exposing the physical tag of the

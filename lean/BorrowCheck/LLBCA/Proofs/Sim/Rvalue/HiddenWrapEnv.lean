@@ -447,9 +447,9 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp
           exact .activatedResBorrowSkip hout (hwrap_combine hin ih (hr.after_child rfl) hi)
       | _ => simp_all
-  | resBorrowDeadRight hτ _ ih =>
+  | resBorrowRight hτ _ ih =>
       intro S v' hS hr hw
-      exact .resBorrowDeadRight hτ (ih hS hr hw)
+      exact .resBorrowRight hτ (ih hS hr hw)
   | resLoan hv hge hle hcompat hin hmem hsub ih =>
       intro S v' hS hr hw
       subst hv

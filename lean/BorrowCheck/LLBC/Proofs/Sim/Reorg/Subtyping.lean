@@ -732,10 +732,10 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ih (hm.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
       (ToLLBC.cases_iff.mp hr) hweak.2.1
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv' hd htype hm w hr hweak
+    intro Α Λ v v' α β p f hv' htype hm w hr hweak
     subst v'
     have hs' : Subtype D Δ Γ Α Λ v (.activatedResBorrow α p β f v) :=
-      .activatedResBorrowRight rfl hd htype
+      .activatedResBorrowRight rfl htype
     apply subtype_result hs' hD hweak hm hr (.activatedResBorrow rfl hr) (.refl D Λ _)
     intro e u he
     have hu : u = v := by unfold Value.childAt at he; grind

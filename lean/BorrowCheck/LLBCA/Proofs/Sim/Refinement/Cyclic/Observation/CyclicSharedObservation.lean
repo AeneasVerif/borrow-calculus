@@ -39,7 +39,7 @@ private theorem SharedSubtypeVT.adt_transparent
   | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
-  | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+  | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_adt_future
@@ -63,7 +63,7 @@ private theorem SharedSubtypeVT.cml_adt_future
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -84,7 +84,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | botBot | botEnter | shrLoanLeft | adt | cons | resBorrow | cyclicResLoan | cyclicResBorrow
   | activatedResLoan | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
   | bot | mutLoanRight | shrLoanRight
-  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -113,7 +113,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       | botBot | botEnter | shrLoanLeft | adt | cons | resLoan | resBorrow | cyclicResLoan
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | bot | mutLoanRight | shrLoanRight
-      | resLoanDeadRight | resBorrowDeadRight | symbolicElim
+      | resLoanDeadRight | resBorrowRight | symbolicElim
       | symbolicSubtype | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
   | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs

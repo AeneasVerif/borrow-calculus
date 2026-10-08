@@ -199,7 +199,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
@@ -221,7 +221,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
-  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+  case resBorrow | resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *
@@ -335,7 +335,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -352,7 +352,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
       exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
-  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+  case resBorrow | resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *

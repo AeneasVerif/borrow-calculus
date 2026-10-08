@@ -216,7 +216,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v
     simpa only [Value.mutLoanView] using ih Q
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv hd ht Q
+    intro Α Λ v v' α β p f hv ht Q
     subst v'
     simp only [Value.mutLoanView]
   case resLoan =>

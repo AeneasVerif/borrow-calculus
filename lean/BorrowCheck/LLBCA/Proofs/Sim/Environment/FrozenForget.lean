@@ -235,7 +235,7 @@ theorem forget_of_subtypeTransport
       | shrLoanSubsumed | box | tuple | bot
       | mutLoanDeadLeft | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
       | adt | cons | consAdt | adtStruct | resLoan | resBorrow | resLoanActivate
-      | resBorrowActivate | resLoanDeadRight | resBorrowDeadRight | covariant | contravariant | invariant
+      | resBorrowActivate | resLoanDeadRight | resBorrowRight | covariant | contravariant | invariant
       | literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
         intros; trivial
     case var =>

@@ -250,8 +250,8 @@
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Dead-Right],
-      $#jlftdead($Gamma$, $alpha^?$)$,
+      name: [SharedSubtype-ReservedBorrow-Right],
+      $$,
       $#jssubtype($D$, $Delta$, $Gamma$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
@@ -427,8 +427,8 @@
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Subtype-ReservedBorrow-Dead-Right],
-      $#jlftdead($Gamma$, $alpha^?$)$,
+      name: [Subtype-ReservedBorrow-Right],
+      $$,
       $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
@@ -3412,7 +3412,7 @@
       $#jshared_type($D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $tau$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Dead-Right],
+      name: [SharedSubtype-ReservedBorrow-Right],
       $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
       $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $,
@@ -3669,7 +3669,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-ActivatedReservedBorrow-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftdead($Gamma$, $alpha^?$)$, $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $#tobc($v$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$),
+      $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $#tobc($v$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $(#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v$))$)$,
     ) $,
   )

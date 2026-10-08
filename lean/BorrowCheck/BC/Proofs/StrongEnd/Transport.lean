@@ -490,7 +490,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hwf hef₁).2.2.1)
         (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
           (hpc.endLifetimes hD hwp hep₁ hec₁) (hcf.endLifetimes hD hwc hec₁ hef₁))
-  | resBorrowDeadRight he₀ he₁ hd =>
+  | resBorrowRight he₀ he₁ =>
       subst he₀; subst he₁
       obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
@@ -500,7 +500,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (.mutBorrow rfl rfl (.refl rfl)
           (hef₀.related hD hr.2.1 hef₁).2.2.2
           (hep₀.related hD hr.2.2 hep₁).2.2.1)
-        (.resBorrowDeadRight rfl rfl (hctx.lftDead hd))
+        (.resBorrowRight rfl rfl)
   | refl heq =>
       subst heq
       -- `End-Bottom` is non-deterministic, so the two endings need not be
@@ -810,7 +810,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.EndLifetimes D Ξ σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside σ₁)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
     ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -918,8 +918,8 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hwf hef₁).1.of_empty_alpha)
         (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
           (hpc.endLifetimes hD hwp hep₁ hec₁) (hcf.endLifetimes hD hwc hec₁ hef₁))
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _ _ hctx hw h₀ h₁
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _ _ hctx hw h₀ h₁
       subst he₀; subst he₁
       obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
@@ -928,7 +928,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       exact .transRule
         (.mutBorrow rfl rfl (.refl rfl)
           (hef₀.related hD hr.2.1 hef₁).2.1 (hep₀.related hD hr.2.2 hep₁).1.of_empty_alpha)
-        (.resBorrowDeadRight rfl rfl (hctx.lftDead hd))
+        (.resBorrowRight rfl rfl)
   case resLoan_1 =>
       intros; rename_i hv _ _ ihc ihf _ _ _ hctx hw hend heq
       subst heq; subst hv
@@ -1454,7 +1454,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         τ.EndLifetimes D Ξ τ' →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ')
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1502,7 +1502,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           (Value.EndLifetimes.mutBorrow_normalize hf hp))
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
     | resLoan | resBorrow | resLoanActivate | resBorrowActivate
-    | resLoanDeadRight | resBorrowDeadRight
+    | resLoanDeadRight | resBorrowRight
     | shrLoanSubsumed | box
     | tuple | bot
     | mutLoanDeadLeft
@@ -1940,7 +1940,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
             (ih hemb .positive hwmb hmbEndable hn)
       | negative =>
           exact .transRule (ih hemb .negative hwmb hmbEndable hn)
-            (.resBorrowDeadRight rfl rfl .empty)
+            (.resBorrowRight rfl rfl)
   | lit hτ hτs =>
       subst hτ
       subst hτs
@@ -2370,7 +2370,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             (ih hemb .positive hwmb hmbEndable hn)
       | negative =>
           exact .transRule (ih hemb .negative hwmb hmbEndable hn)
-            (.resBorrowDeadRight rfl rfl .empty)
+            (.resBorrowRight rfl rfl)
   | lit hτ hτs =>
       subst hτ
       subst hτs

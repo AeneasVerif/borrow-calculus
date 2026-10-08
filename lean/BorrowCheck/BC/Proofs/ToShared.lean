@@ -39,7 +39,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       τ.WellFormed D Δ → τ'.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -83,9 +83,9 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf _ _
       exact .resLoanDeadRight he₀ he₁ hd hpc hcf
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _
-      exact .resBorrowDeadRight he₀ he₁ hd
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _
+      exact .resBorrowRight he₀ he₁
   case fResLoan => intros; trivial
   case fResBorrow => intros; trivial
   case refl =>

@@ -264,7 +264,7 @@ private theorem CurrentObservation.backward
   | resLoanDeadRight hs ht hd hp hf =>
       subst hs; subst ht
       exact id
-  | resBorrowDeadRight hs ht hd =>
+  | resBorrowRight hs ht =>
       subst hs; subst ht
       exact fun ho => ho.2
   | mutLoanDeadLeft hs ht hd hi ih =>

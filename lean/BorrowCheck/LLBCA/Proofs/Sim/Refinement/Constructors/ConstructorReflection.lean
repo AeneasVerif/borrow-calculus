@@ -259,7 +259,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | cons he ht hlenτ hh hlenV hcomponents =>
           subst v
@@ -330,7 +330,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | box he ht hc =>
           subst v
@@ -382,9 +382,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have himage' := himage
           simp only [Value.toBC] at himage'
-          have hα := (himage'.resBorrow_view hl.1).1
           have hi := BC.SharedSubtype.transRule (hw.2.2.toShared hD hw.2.1.toBC)
-            (.transRule (.resBorrowDeadRight rfl rfl hα) himage')
+            (.transRule (.resBorrowRight rfl rfl) himage')
           have hchild := Value.cyclicSnapshot_constructor_reflection hD hw.2.1 hv.2.2.1
             hl (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl))) hi hc hcfWhole
           exact Value.cyclicSnapshot_arb_shared hb.erase himage hchild hl.1
@@ -400,7 +399,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact .mutBorrow rfl rfl hcurrent hpromise
             (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared bases.ctx)
               (.transRule hbase hc))
-      | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+      | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | mutBorrow he ht hge hp hc =>
           subst v
@@ -448,7 +447,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | shrBorrow he ht hge hc =>
           subst v
@@ -506,7 +505,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | tuple he ht hlenV hcomponents =>
           subst v
@@ -613,7 +612,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           rw [BC.ConstructorRefines]
           exact ⟨rfl, rfl, hcf⟩
         have hresult := Value.cyclicSnapshot_constructor_reflection hD hw hv hlold hb hmutable hview hctor
-        exact .transRule hresult (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        exact .transRule hresult (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
       · cases v with
         | ifThenElse s b child τ_i_0 other =>
@@ -639,7 +638,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             have hnew : BC.SharedSubtype D Δ.toBC bases.ctx p new := by
               cases hs with
               | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
-              | resBorrowDeadRight ht hi =>
+              | resBorrowRight ht hi =>
                   cases ht
                   exact hi.cyclicBorrow_live_current hD hw
               | lit he ht => cases ht
@@ -658,7 +657,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
             exact .transRule (.mutBorrow rfl rfl hβ hf
               (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared bases.ctx) hnew))
-              (.transRule (.resBorrowDeadRight rfl rfl .empty)
+              (.transRule (.resBorrowRight rfl rfl)
                 (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
         | cyclicMutLoan vis ℓ Α_c a future ts =>
             have hnew := hs.cml_constructor_base rfl hw hD hnewLive trivial

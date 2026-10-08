@@ -120,7 +120,7 @@ private theorem conditionalReach_forward
   | resBorrowActivate hs ht hd =>
       subst hs; subst ht
       exact id
-  | resBorrowDeadRight hs ht hd =>
+  | resBorrowRight hs ht =>
       subst hs; subst ht
       exact id
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -537,7 +537,7 @@ private theorem shared_access_preparation_fuel_supported
                       | lit he ht => simp only [reduceCtorEq] at ht
                       | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow
                       | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
-                      | cyclicResBorrow | activatedResBorrow | resBorrowDeadRight
+                      | cyclicResBorrow | activatedResBorrow | resBorrowRight
                       | mutLoanRight | shrLoanRight =>
                           simp_all only [reduceCtorEq]
             · obtain ⟨α, initial, rfl⟩ := hml
@@ -769,7 +769,7 @@ private theorem shared_access_preparation_fuel_supported
             | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
-            | resLoanDeadRight | resBorrowDeadRight
+            | resLoanDeadRight | resBorrowRight
             | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
@@ -993,7 +993,7 @@ private theorem shared_access_preparation_fuel_supported
                 | lit hv ht => simp only [reduceCtorEq] at ht
                 | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
-                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowDeadRight =>
+                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowRight =>
                   simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
@@ -1247,7 +1247,7 @@ private theorem shared_access_preparation_fuel_supported
                 | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | cyclicResBorrow | activatedResBorrow | activatedResLoan
-                | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+                | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (UsableSharedLifetime.not_dead
@@ -1465,7 +1465,7 @@ private theorem shared_access_preparation_fuel_supported
             | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
             | cyclicResBorrow | activatedResBorrow | activatedResLoan
-            | resLoanDeadRight | resBorrowDeadRight
+            | resLoanDeadRight | resBorrowRight
             | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
@@ -1689,7 +1689,7 @@ private theorem shared_access_preparation_fuel_supported
           | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
           | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
           | cyclicResBorrow | activatedResBorrow | activatedResLoan
-          | resLoanDeadRight | resBorrowDeadRight
+          | resLoanDeadRight | resBorrowRight
           | mutLoanRight | shrLoanRight =>
               simp_all only [reduceCtorEq]
           | resBorrow hv hle hge hm hc hs =>

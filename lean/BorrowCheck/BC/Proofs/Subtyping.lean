@@ -296,7 +296,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -361,9 +361,9 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       subst he₀
       subst he₁
       exact hx
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
       intros
-      rename_i he₁ _ x hx
+      rename_i he₁ x hx
       subst he₁
       simp [Value.adtArity] at hx
   case transRule =>
@@ -528,9 +528,9 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₀
     subst he₁
     exact hx
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
     intros
-    rename_i he₁ _ x hx
+    rename_i he₁ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case refl =>
@@ -903,7 +903,7 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
     (motive_1 := fun _ v₀ v₁ _ => v₀.shape = v₁.shape)
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -958,9 +958,9 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       subst he₀
       subst he₁
       simpa only [Value.shape] using hcf.toShape.symm
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
       intros
-      rename_i he₀ he₁ _
+      rename_i he₀ he₁
       subst he₀
       subst he₁
       simp only [Value.shape]
@@ -1057,7 +1057,7 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1119,9 +1119,9 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
       subst he₀
       subst he₁
       simpa only [Value.shape] using hcf.toShape.symm
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
       intros
-      rename_i he₀ he₁ _
+      rename_i he₀ he₁
       subst he₀
       subst he₁
       simp only [Value.shape]
@@ -1448,7 +1448,7 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
     (motive_1 := fun Γ v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SharedSubtype D Δ Γ' v₀ v₁)
     (motive_2 := fun Γ p τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SharedSubtypeV D Δ Γ' p τ τ')
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -1478,9 +1478,9 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf _ hΓ
       exact .resLoanDeadRight he₀ he₁ (hΓ.lftDead hd) hpc hcf
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ hΓ
-      exact .resBorrowDeadRight he₀ he₁ (hΓ.lftDead hd)
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _
+      exact .resBorrowRight he₀ he₁
   case transRule =>
       intros; rename_i ih₀ ih₁ _ hΓ
       exact .transRule (ih₀ _ hΓ) (ih₁ _ hΓ)
@@ -1590,7 +1590,7 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (∀ β ∈ Α, inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ) →
         Forgettable D Δ Γ Α' inside v)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1614,7 +1614,7 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoanActivate => intros; trivial
   case resBorrowActivate => intros; trivial
   case resLoanDeadRight => intros; trivial
-  case resBorrowDeadRight => intros; trivial
+  case resBorrowRight => intros; trivial
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf Α'' hΑ''
       exact .resLoan hv (ihc Α'' hΑ'') (ihf Α'' hΑ'')
@@ -1738,7 +1738,7 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1775,9 +1775,9 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf _ _
       exact .resLoanDeadRight he₀ he₁ hd hpc hcf
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _
-      exact .resBorrowDeadRight he₀ he₁ hd
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _
+      exact .resBorrowRight he₀ he₁
   case fResLoan => intros; trivial
   case fResBorrow => intros; trivial
   case transRule =>
@@ -1890,7 +1890,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
     (motive_3 := fun Γ Α inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' Α inside v)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1930,9 +1930,9 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf _ hΓ
       exact .resLoanDeadRight he₀ he₁ (hΓ.lftDead hd) hpc hcf
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ hΓ
-      exact .resBorrowDeadRight he₀ he₁ (hΓ.lftDead hd)
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _
+      exact .resBorrowRight he₀ he₁
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf _ hΓ
       exact .resLoan hv (ihc _ hΓ) (ihf _ hΓ)
@@ -2048,7 +2048,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
     (motive_3 := fun Γ Α inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' Α inside v)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -2072,7 +2072,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case resLoanActivate => intros; trivial
   case resBorrowActivate => intros; trivial
   case resLoanDeadRight => intros; trivial
-  case resBorrowDeadRight => intros; trivial
+  case resBorrowRight => intros; trivial
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf _ hΓ
       exact .resLoan hv (ihc _ hΓ) (ihf _ hΓ)
@@ -2188,7 +2188,7 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -2225,9 +2225,9 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd hpc hcf _ _
       exact .resLoanDeadRight he₀ he₁ hd hpc hcf
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ _
-      exact .resBorrowDeadRight he₀ he₁ hd
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _
+      exact .resBorrowRight he₀ he₁
   case fResLoan => intros; trivial
   case fResBorrow => intros; trivial
   case transRule =>
@@ -2375,7 +2375,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_3 := fun Γ Α inside v _ =>
       inside = false → Forgettable D Δ Γ Α true v)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -2395,7 +2395,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .ifThenElse hv (ih₀ hins) (ih₁ hins)
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
     | resLoan | resBorrow | resLoanActivate | resBorrowActivate
-    | resLoanDeadRight | resBorrowDeadRight
+    | resLoanDeadRight | resBorrowRight
     | shrLoanSubsumed | box
     | tuple | bot
     | mutLoanDeadLeft
@@ -2912,7 +2912,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -3022,9 +3022,9 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           exact ⟨_, .mutLoan rfl hd hrest, .refl rfl⟩
       | ifThenElseLeft he _ => simp at he
       | ifThenElseRight he _ => simp at he
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
       intros
-      rename_i he₁ _ _ _ _ _ hpeel
+      rename_i he₁ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case transRule =>

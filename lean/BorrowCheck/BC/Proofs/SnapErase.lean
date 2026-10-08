@@ -606,7 +606,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
     (motive_3 := fun Γ A ins x _ => ∀ F G : LftSet, LftCovers Γ A F G →
       ∃ x', SnapErasure D Γ F x x' ∧ Forgettable D Δ Γ G ins x')
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -625,7 +625,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
   case shrLoan => intros; trivial
   case resBorrow => intros; trivial
   case resBorrowActivate => intros; trivial
-  case resBorrowDeadRight => intros; trivial
+  case resBorrowRight => intros; trivial
   case resLoan => intros; trivial
   case resLoanActivate => intros; trivial
   case resLoanDeadRight => intros; trivial
@@ -1074,7 +1074,7 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       ∃ a', SnapErasure D Γ F a a' ∧ Subtype D Δ Γ G a' b')
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1139,11 +1139,11 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       subst he₀ he₁
       obtain ⟨p'', rfl, hp''⟩ := hE.inv_mutBorrow
       exact ⟨_, .resBorrow hp'', .resBorrowActivate rfl rfl hd⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd _ F G y' _ hE
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ F G y' _ hE
       subst he₀ he₁
       obtain ⟨p'', rfl, hp''⟩ := hE.inv_resBorrow
-      exact ⟨_, .mutBorrow hp'', .resBorrowDeadRight rfl rfl hd⟩
+      exact ⟨_, .mutBorrow hp'', .resBorrowRight rfl rfl⟩
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw F G y' hc hE
       subst he₀ he₁

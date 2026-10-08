@@ -159,8 +159,8 @@ gives us).
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
+      name: [SharedSubtype-ReservedBorrow-Right],
+      $$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
@@ -398,8 +398,8 @@ p1 = &**p0;
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Subtype-ReservedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
+      name: [Subtype-ReservedBorrow-Right],
+      $$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
@@ -663,10 +663,9 @@ end('a);
 // use after free by calling h.
 ```
 
-We keep the rules introducing dead reserved loans and borrows
-(`Subtype-ReservedBorrow-Dead-Right`, `Subtype-ReservedLoan-Dead-Right`), which
-serve the same purpose for promised types: they relate types with identical
-components, so the issue above does not arise.
+However, `Subtype-ReservedBorrow-Right` and `Subtype-ReservedLoan-Dead-Right`,
+which we introduced for the same purpose, are valid in the presence of function
+pointers.
 ] <info-dead-right>
 
 #info[

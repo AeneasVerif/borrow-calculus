@@ -159,11 +159,11 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (s.sharedView hD h hs ht hΓ hi)
-  | resBorrowDeadRight hτ hi =>
+  | resBorrowRight hτ hi =>
       have hsmall := resBorrowRight_rank hτ
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
-      exact .resBorrowDeadRight rfl (s.sharedView hD h hs ht hΓ hi)
+      exact .resBorrowRight rfl (s.sharedView hD h hs ht hΓ hi)
   | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he

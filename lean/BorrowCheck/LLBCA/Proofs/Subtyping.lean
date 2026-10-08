@@ -233,7 +233,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by assumption) (by assumption)
   case activatedResBorrowRight =>
     intros
-    exact .activatedResBorrowRight (by assumption) (by assumption) (by assumption)
+    exact .activatedResBorrowRight (by assumption) (by assumption)
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case activatedResLoan => intros; trivial

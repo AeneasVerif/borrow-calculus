@@ -1938,8 +1938,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .shrLoanRight hτ (ih hΓΓ')
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf (ih hΓΓ')
-  | resBorrowDeadRight hτ hinner ih =>
-      exact .resBorrowDeadRight hτ (ih hΓΓ')
+  | resBorrowRight hτ hinner ih =>
+      exact .resBorrowRight hτ (ih hΓΓ')
   | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen
         (fun k hk hk' => ih k hk hk' hΓΓ')

@@ -50,7 +50,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro ha
       exact ha.resolve_left (fun hn => hn hd)
   | resLoanDeadRight hs ht hd hpc hcf => subst hs; subst ht; exact fun ha => ⟨Or.inl hd, ha⟩
-  | resBorrowDeadRight hs ht hd => subst hs; subst ht; exact Or.inr
+  | resBorrowRight hs ht => subst hs; subst ht; exact Or.inr
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
       exact fun ha hd => ih (ha (BC.LftDead.leDead hd hl))

@@ -220,9 +220,9 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | resLoanDeadRight ht hd hpc hcf hi ih =>
       intro α β p c f v Γwf Α ad he hw
       exact .resLoanDeadRight ht hd hpc hcf (ih he hw)
-  | resBorrowDeadRight ht hi ih =>
+  | resBorrowRight ht hi ih =>
       intro α β p c f v Γwf Α ad he hw
-      exact .resBorrowDeadRight ht (ih he hw)
+      exact .resBorrowRight ht (ih he hw)
   | mutLoanRight ht hi ih =>
       intro α β p c f v Γwf Α ad he hw
       exact .mutLoanRight ht (ih he hw)
@@ -259,7 +259,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
       cases he
       subst ht
       apply hi.trans hD hw.2.1
-      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+      exact .transRule (.resBorrowRight rfl rfl)
         (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
   | activatedResBorrowSkip hv hi ih =>
       intro α β p f v Γwf Α ad he hw
@@ -269,9 +269,9 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | resLoanDeadRight ht hd hpc hcf hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .resLoanDeadRight ht hd hpc hcf (ih he hw)
-  | resBorrowDeadRight ht hi ih =>
+  | resBorrowRight ht hi ih =>
       intro α β p f v Γwf Α ad he hw
-      exact .resBorrowDeadRight ht (ih he hw)
+      exact .resBorrowRight ht (ih he hw)
   | mutLoanRight ht hi ih =>
       intro α β p f v Γwf Α ad he hw
       exact .mutLoanRight ht (ih he hw)
@@ -367,8 +367,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -433,8 +433,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -501,8 +501,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -576,8 +576,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -639,8 +639,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -715,8 +715,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -784,8 +784,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -856,8 +856,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -927,8 +927,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1004,8 +1004,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1089,8 +1089,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1158,8 +1158,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1238,8 +1238,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1331,8 +1331,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1431,8 +1431,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1553,8 +1553,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1639,8 +1639,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1713,8 +1713,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1785,8 +1785,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1872,8 +1872,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -1943,8 +1943,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -2061,8 +2061,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
             (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-      | resBorrowDeadRight ht hi =>
-          exact .resBorrowDeadRight ht
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
             (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
       | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
       | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
@@ -2157,8 +2157,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | resLoanDeadRight ht hd hp hf hi =>
               exact .resLoanDeadRight ht hd hp hf
                 (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-          | resBorrowDeadRight ht hi =>
-              exact .resBorrowDeadRight ht
+          | resBorrowRight ht hi =>
+              exact .resBorrowRight ht
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | resLoan hv ha₀ hb₀ hp₀ hcurrent hmem hview =>
               cases hv
@@ -2203,8 +2203,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | resLoanDeadRight ht hd hp hf hi =>
               exact .resLoanDeadRight ht hd hp hf
                 (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-          | resBorrowDeadRight ht hi =>
-              exact .resBorrowDeadRight ht
+          | resBorrowRight ht hi =>
+              exact .resBorrowRight ht
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | resBorrow hv ha₀ hb₀ hmem hc hview =>
               cases hv
@@ -2245,8 +2245,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | resLoanDeadRight ht hd hp hf hi =>
               exact .resLoanDeadRight ht hd hp hf
                 (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-          | resBorrowDeadRight ht hi =>
-              exact .resBorrowDeadRight ht
+          | resBorrowRight ht hi =>
+              exact .resBorrowRight ht
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | cyclicResLoan hv hb₀ hmem hview =>
               cases hv
@@ -2287,8 +2287,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | resLoanDeadRight ht hd hp hf hi =>
               exact .resLoanDeadRight ht hd hp hf
                 (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
-          | resBorrowDeadRight ht hi =>
-              exact .resBorrowDeadRight ht
+          | resBorrowRight ht hi =>
+              exact .resBorrowRight ht
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | cyclicResBorrow hv hτ hb₀ hmem hc hview =>
               cases hv
@@ -2316,7 +2316,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       exact .activatedResLoanSkip rfl hshared
     case activatedResBorrowRight =>
-      intro Α Λ v v' α β p f hv hd ht fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      intro Α Λ v v' α β p f hv ht fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v'
       exact .activatedResBorrowSkip rfl hshared
     case activatedResLoan =>

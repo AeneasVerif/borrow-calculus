@@ -54,9 +54,9 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro he hΓ
-      exact .resBorrowDeadRight ht (ih he hΓ)
+      exact .resBorrowRight ht (ih he hΓ)
   | bot ht hcomp =>
       intro he hΓ
       cases he
@@ -153,7 +153,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
       cases he
       apply SharedSubtypeVT.trans hD hn ?_ hs
       cases res_b with
-      | false => exact .resBorrowDeadRight rfl (hviews hΓ hβ hm hcf)
+      | false => exact .resBorrowRight rfl (hviews hΓ hβ hm hcf)
       | true => exact .activatedResBorrow rfl rfl (hviews hΓ hβ hm hcf)
   | mutLoanRight ht hs ih =>
       intro he hΓ
@@ -164,9 +164,9 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro he hΓ
       exact .resLoanDeadRight ht hd hpc hcf (ih he hΓ)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro he hΓ
-      exact .resBorrowDeadRight ht (ih he hΓ)
+      exact .resBorrowRight ht (ih he hΓ)
   | bot ht hcomp =>
       intro he hΓ
       cases he

@@ -1007,7 +1007,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               have htyped : BC.Subtype D Δ.toBC Γ Α v.toBC (.mutBorrow β f p) :=
                 hto ▸ hcont.toSubtype
               have hfirst : Subtype D Δ Γ Α Λ v (.activatedResBorrow none p β f v) :=
-                .activatedResBorrowRight rfl .empty htyped
+                .activatedResBorrowRight rfl htyped
               have houter : BC.Subtype D Δ.toBC Γ Α
                   (.resBorrow none p β f) (.resBorrow α p β f) :=
                 .resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)
@@ -1175,7 +1175,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     have hstep : Subtype D Δ Γ Α Λ
                         (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)
                         (.activatedResBorrow α' p' β' f' (.resBorrow true ℓ α₀ a p₀ ts β₀ β fpin f)) :=
-                      .activatedResBorrowRight rfl hdeadTarget htyped
+                      .activatedResBorrowRight rfl htyped
                     refine ⟨_, hstep, by simp only [Value.toBC], hwf.subtype hD hstep, ?_,
                       ⟨hallτ'.1, hallτ'.2.1, hvalid, hallτ'.2.2.1, hallτ'.2.2.2⟩,
                       fun _ _ => Nat.le_refl _, Nat.le_refl _⟩

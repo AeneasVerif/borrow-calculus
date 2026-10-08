@@ -42,11 +42,11 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -120,11 +120,11 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -281,11 +281,11 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -404,11 +404,11 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
@@ -519,11 +519,11 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -634,11 +634,11 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.bot_sharedView τ_b hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
+      exact .resBorrowRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -770,11 +770,11 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -907,11 +907,11 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1062,11 +1062,11 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1251,11 +1251,11 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
+      exact .resBorrowRight rfl (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
       cases hv
@@ -1450,11 +1450,11 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
@@ -1611,11 +1611,11 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv =>
@@ -1772,11 +1772,11 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf
         (h.ifThenElse_sharedView hD s b other₀ other hs ht hΓ hi)
-  | resBorrowDeadRight hτ hi =>
+  | resBorrowRight hτ hi =>
       have hsmall := resBorrowRight_rank hτ
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (h.ifThenElse_sharedView hD s b other₀ other hs ht hΓ hi)
   | lit hv | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv

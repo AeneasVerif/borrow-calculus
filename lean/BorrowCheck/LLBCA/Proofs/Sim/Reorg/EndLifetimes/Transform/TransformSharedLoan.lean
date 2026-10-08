@@ -69,11 +69,11 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv

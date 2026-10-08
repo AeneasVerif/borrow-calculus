@@ -344,7 +344,7 @@ theorem SourceConstructorRefines.pullback_resBorrowCurrent
     ⟨hlb.2.1, hlb.2.2.2, hlb.2.2.1⟩ hls hco
     (.transRule hbase (.resBorrowActivate rfl rfl .empty)) hold
     (.transRule hnew (.resBorrowActivate rfl rfl .empty))
-  exact ⟨ζ, hc, hv, .transRule ht (.resBorrowDeadRight rfl rfl .empty)⟩
+  exact ⟨ζ, hc, hv, .transRule ht (.resBorrowRight rfl rfl)⟩
 
 theorem SourceConstructorRefines.pullback_tuple
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {i : Nat} {new : Value}
@@ -507,7 +507,7 @@ theorem SharedSubtypeVT.pending_current
   | resLoanDeadRight ht hd hp hc hi =>
       cases ht
       exact (hd.not_live ha).elim
-  | resBorrowDeadRight ht => cases ht
+  | resBorrowRight ht => cases ht
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv

@@ -520,8 +520,8 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction h generalizing w Γwf Αwf allowDead with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hrel hw)
-  | resBorrowDeadRight ht hi ih =>
-      exact .resBorrowDeadRight ht (ih hrel hw)
+  | resBorrowRight ht hi ih =>
+      exact .resBorrowRight ht (ih hrel hw)
   | resLoan hv hα hβ hp hc hm hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel

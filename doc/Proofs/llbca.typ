@@ -1304,7 +1304,7 @@ pinned initial type views; no rule looks up a matching loan.
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Dead-Right],
+      name: [SharedSubtype-ReservedBorrow-Right],
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
@@ -1696,7 +1696,6 @@ $
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Subtype-ActivatedReservedBorrow-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
       $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,

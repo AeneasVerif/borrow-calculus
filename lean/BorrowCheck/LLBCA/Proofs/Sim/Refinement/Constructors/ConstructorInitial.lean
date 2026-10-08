@@ -208,7 +208,7 @@ private theorem shared_constructorFieldsSource
       intros
       subst_vars
       trivial
-  case resBorrowDeadRight =>
+  case resBorrowRight =>
       intros
       subst_vars
       trivial
@@ -324,7 +324,7 @@ private theorem shared_constructorFields
       intro Γ v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf
         T Td c hD hT hc hw hsource xs hx
       exact ⟨none, by simp only [ht, constructorFields], fieldsBelow_none xs⟩
-  case resBorrowActivate | resBorrowDeadRight =>
+  case resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
       rename_i xs hw hsource hx
@@ -715,7 +715,7 @@ theorem sharedAdtHead_back
       simp only [sharedAdtHead, decide_eq_true hd, Bool.true_and, ihf hh.2]
   case resLoanActivate | resLoanDeadRight =>
       intros; subst_vars; assumption
-  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+  case resBorrow | resBorrowActivate | resBorrowRight =>
       intros; subst_vars
       rename_i hh
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
@@ -853,7 +853,7 @@ theorem SharedSubtypeVT.adt_constructor
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   cases h with
   | resLoanDeadRight ht => cases ht
-  | resBorrowDeadRight ht => cases ht
+  | resBorrowRight ht => cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | adt hv ht hd hlenα hlenτ hcompat hc hf hlen hs =>
@@ -879,7 +879,7 @@ private theorem SharedSubtypeVT.adt_cons_index
       (.cons U n τs' μs)) : n = c := by
   cases h with
   | resLoanDeadRight ht => cases ht
-  | resBorrowDeadRight ht => cases ht
+  | resBorrowRight ht => cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cons hv ht hlenτ hcompat hlen hs =>
@@ -902,7 +902,7 @@ private theorem SharedSubtypeVT.adt_mutLoan
     SharedSubtypeVT D Δ (Γ.kill α) (.adt T c cons αs τs vs) σ := by
   cases h with
   | resLoanDeadRight ht => cases ht
-  | resBorrowDeadRight ht => cases ht
+  | resBorrowRight ht => cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | mutLoanRight ht hs => cases ht; exact hs
@@ -922,7 +922,7 @@ private theorem SharedSubtypeVT.adt_shrLoan
     SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ := by
   cases h with
   | resLoanDeadRight ht => cases ht
-  | resBorrowDeadRight ht => cases ht
+  | resBorrowRight ht => cases ht
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | shrLoanRight ht hs => cases ht; exact hs
@@ -982,7 +982,7 @@ theorem SharedSubtypeVT.constructor_initial
             apply hf Γ'
             simp only [BCValueAllFrozenDeep] at hfr ⊢
             exact ⟨hfr.2.1, hfr.2.2.2.2⟩
-      | resBorrowDeadRight ht => cases ht
+      | resBorrowRight ht => cases ht
       | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
       | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
       | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | resLoan | resBorrow | cyclicResLoan

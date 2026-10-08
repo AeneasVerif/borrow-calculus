@@ -511,10 +511,10 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, (ht.mono hΓΓ').retarget_alpha hret⟩
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv hd ht Αw hret hwf
+    intro Α Λ v v' α β p f hv ht Αw hret hwf
     subst v'
     have hstep : Subtype D Δ Γ Α Λ v (.activatedResBorrow α p β f v) :=
-      .activatedResBorrowRight rfl hd ht
+      .activatedResBorrowRight rfl ht
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     exact ⟨hstatic.1, hwf, (ht.mono hΓΓ').retarget_alpha hret⟩
   case resLoan => intros; trivial

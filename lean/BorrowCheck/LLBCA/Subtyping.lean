@@ -178,8 +178,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {v v_b : Value} {τ τ_p τ_f : BC.Value} {α β : Option Lifetime},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       SharedSubtypeVT D Δ Γ v_b τ → SharedSubtypeVT D Δ Γ v τ
-  /-- SharedSubtype-ReservedBorrow-Dead-Right -/
-  | resBorrowDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+  /-- SharedSubtype-ReservedBorrow-Right -/
+  | resBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v : Value} {τ τ_p τ_f : BC.Value} {α β : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
       SharedSubtypeVT D Δ Γ v (.mutBorrow β τ_f τ_p) →
@@ -550,7 +550,6 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v' = .activatedResBorrow α τ_p β τ_f v →
-      LftDead Γ α →
       BC.Subtype D Δ.toBC Γ Α v.toBC (.mutBorrow β τ_f τ_p) →
       Subtype D Δ Γ Α Λ v v'
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1046,7 +1045,7 @@ attribute [docRule "ReservedBorrow"] SharedSubtypeVT.resBorrow
 attribute [docRule "CyclicReservedBorrow"] SharedSubtypeVT.cyclicResBorrow
 attribute [docRule "ActivatedReservedBorrow"] SharedSubtypeVT.activatedResBorrow
 attribute [docRule "ActivatedReservedBorrow-Skip"] SharedSubtypeVT.activatedResBorrowSkip
-attribute [docRule "ReservedBorrow-Dead-Right"] SharedSubtypeVT.resBorrowDeadRight
+attribute [docRule "ReservedBorrow-Right"] SharedSubtypeVT.resBorrowRight
 attribute [docRule "ReservedLoan"] SharedSubtypeVT.resLoan
 attribute [docRule "CyclicReservedLoan"] SharedSubtypeVT.cyclicResLoan
 attribute [docRule "ActivatedReservedLoan"] SharedSubtypeVT.activatedResLoan

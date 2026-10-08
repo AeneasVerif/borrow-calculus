@@ -76,7 +76,7 @@ private theorem CurrentReservedRoot.backward
       subst hs; subst ht
       exact ih
   | mutBorrow hs ht | shrBorrow hs ht | resBorrow hs ht
-  | resBorrowActivate hs ht | resBorrowDeadRight hs ht
+  | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
   | adtStruct hs ht | bot hs ht =>
       subst ht

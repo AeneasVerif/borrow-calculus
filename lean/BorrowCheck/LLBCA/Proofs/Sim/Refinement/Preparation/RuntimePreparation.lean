@@ -401,7 +401,7 @@ theorem SharedSubtypeVT.tuple_fields
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
+  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
   | tuple hv ht hlen hs => cases hv; cases ht; exact ⟨hlen, hs⟩
   | lit | var | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -483,7 +483,7 @@ theorem SharedSubtypeVT.cons_fields
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowDeadRight =>
+  | activatedResLoanSkip | activatedResBorrowSkip | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
   | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hlen, hs⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow

@@ -56,7 +56,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     subst_vars
     cases lit with
     | bool | u32 | i32 => simp [BC.Literal.Val.toType, constructorTag] at hn
-  case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowDeadRight
+  case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight
     | box | tuple | bot
     | symbolicElim | symbolicSubtype =>
     intros
@@ -180,7 +180,7 @@ private theorem SharedSubtypeVT.cons_transparent
   | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
-  | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+  | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_cons_future
@@ -203,7 +203,7 @@ private theorem SharedSubtypeVT.cml_cons_future
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.conditional_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -214,7 +214,7 @@ private theorem SharedSubtypeVT.conditional_cons
   cases h with
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht
   | bot ht | mutLoanRight ht | shrLoanRight ht
-  | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+  | resLoanDeadRight ht | resBorrowRight ht => cases ht
   | lit hv | symbolicElim hv | symbolicSubtype hv | var hv | tuple hv
   | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
@@ -251,7 +251,7 @@ theorem SharedSubtypeVT.cons_index_eq
           simp_all only [reduceCtorEq]
       | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
       | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
-      | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+      | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
   | activatedResLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -317,7 +317,7 @@ theorem SharedSubtypeVT.cons_index_eq
   | mutLoanRight | shrLoanRight =>
       simp_all only [reduceCtorEq]
   | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+  | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 termination_by sizeOf v
 decreasing_by
   all_goals

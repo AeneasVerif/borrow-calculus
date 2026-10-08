@@ -107,7 +107,7 @@ theorem Value.sharedCore_toBC
       have hi := child.sharedCore_toBC hD hw.2.1
       have ht := hw.2.2.toShared hD hw.2.1.toBC
       exact .transRule (.transRule hi ht)
-        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | activatedResLoan α p c β f child =>
       simp only [Value.sharedCore, Value.toBC]
@@ -505,16 +505,16 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst ht
       have hcore := Value.sharedCore_toBC hD hw
       exact .bot rfl rfl ((hcore.toCompat_target hD hw.toBC).trans hc)
-  | resBorrowDeadRight ht hi ih =>
+  | resBorrowRight ht hi ih =>
       subst ht
       exact .transRule (ih hw hΓ)
-        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | activatedResBorrow hv ht hi ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.1 hΓ)
-        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht

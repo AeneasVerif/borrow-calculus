@@ -2071,9 +2071,9 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         cases a with
         | none => simp; omega
         | some a => simp; omega)
-  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hi =>
+  | @resBorrowRight Γ₀ v₀ τ₀ p f a b ht hi =>
       subst ht
-      refine .resBorrowDeadRight rfl ?_
+      refine .resBorrowRight rfl ?_
       exact recurse hfreshΓ hfreshΓ' hw hv ⟨hτ.2.1, hτ.2.2.2, hτ.2.2.1⟩ hi (by
         apply Prod.Lex.right
         cases a with

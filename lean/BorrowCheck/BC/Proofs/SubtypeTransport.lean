@@ -420,7 +420,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' Α ins (f.substDecl T_d αs' τs')))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -507,7 +507,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case resLoanActivate => intros; trivial
   case resBorrowActivate => intros; trivial
   case resLoanDeadRight => intros; trivial
-  case resBorrowDeadRight => intros; trivial
+  case resBorrowRight => intros; trivial
   case fresLoan =>
       intro Γ' Α₀ ins v α β τp τc τf he hcurrent hfuture ihc ihf hΓ p f hf
       have d : Forgettable D Δ Γ' Α₀ ins v := .resLoan he hcurrent hfuture

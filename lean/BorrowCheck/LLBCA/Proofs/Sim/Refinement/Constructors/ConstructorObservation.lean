@@ -281,10 +281,10 @@ theorem SharedSubtypeVT.constructor_child
       cases ht
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih hdesc hw hvl ⟨htl.2.1, htl.2.2.2.2⟩ hh.resLoan_inner)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       cases ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (ih hdesc hw hvl ⟨htl.2.1, htl.2.2.2, htl.2.2.1⟩ hh.resBorrow_inner)
   | botBot hv ht hc | bot ht hc =>
       intro Α allow e child hdesc hw hvl htl hh
@@ -347,11 +347,11 @@ theorem SharedSubtypeVT.cml_constructor_base
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
         (.resLoanDeadRight rfl rfl hd hpc hcf)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
-        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | bot ht hc =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
@@ -441,11 +441,11 @@ theorem SharedSubtypeVT.reserved_constructor_base
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
         (.resLoanDeadRight rfl rfl hd hpc hcf)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht
       exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
-        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | bot ht hc =>
       intro base Α allow he hw hD hl hh
@@ -518,7 +518,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       intro child he hvl htl hh htw
       cases hv
       cases Option.some.inj he
-      exact .resBorrowDeadRight ht hs
+      exact .resBorrowRight ht hs
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro child he hvl htl hh htw
       cases ht
@@ -526,11 +526,11 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih he hvl ⟨htl.2.1, htl.2.2.2.2⟩ hh.resLoan_inner
           (BC.Value.WellFormed.mutLoan_iff.mpr htw.2.2.2.2))
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro child he hvl htl hh htw
       cases ht
       simp only [BC.Value.WellFormed] at htw
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (ih he hvl ⟨htl.2.1, htl.2.2.2, htl.2.2.1⟩ hh.resBorrow_inner
           (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | bot ht hc =>
@@ -579,10 +579,10 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       cases ht
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro s b child pin other he hl hh
       cases ht
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
   | bot ht hc =>
       intro s b child pin other he hl hh
@@ -716,8 +716,8 @@ private theorem SharedSubtype.accessReady_back
       intros; rename_i hv hw hd hh
       subst hv; subst hw
       exact ⟨hh.1, hd, hh.2⟩
-  case resBorrowDeadRight =>
-      intros; rename_i hv hw _ hh
+  case resBorrowRight =>
+      intros; rename_i hv hw hh
       subst hv; subst hw
       exact ⟨hh.1, hh.2.2⟩
   case mutBorrow =>
@@ -1092,7 +1092,7 @@ private theorem SharedSubtypeVT.activated_child
       intro child he hl hh htw
       subst hv
       cases Option.some.inj he
-      exact .resBorrowDeadRight ht hs
+      exact .resBorrowRight ht hs
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro child he hl hh htw
       cases ht
@@ -1100,11 +1100,11 @@ private theorem SharedSubtypeVT.activated_child
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner
           (BC.Value.WellFormed.mutLoan_iff.mpr htw.2.2.2.2))
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro child he hl hh htw
       cases ht
       simp only [BC.Value.WellFormed] at htw
-      exact .resBorrowDeadRight rfl
+      exact .resBorrowRight rfl
         (ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner
           (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | mutLoanRight ht hs ih =>

@@ -127,8 +127,8 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     intro Α Λ source target α β p c f ht hd hpc hcf hs Α' hΑ
     exact .activatedResLoanRight ht hd hpc hcf (hs.mono_alpha hΑ)
   case activatedResBorrowRight =>
-    intro Α Λ source target α β p f ht hd hs Α' hΑ
-    exact .activatedResBorrowRight ht hd (hs.mono_alpha hΑ)
+    intro Α Λ source target α β p f ht hs Α' hΑ
+    exact .activatedResBorrowRight ht (hs.mono_alpha hΑ)
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros; trivial
   case refl =>
@@ -866,7 +866,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResBorrowRight =>
-    intro Α Λ source target α β p f ht hd hs hwfS
+    intro Α Λ source target α β p f ht hs hwfS
     subst ht
     apply Value.SharedBorrowOrigins.refl.loanRight
     · intros; simp
@@ -1600,7 +1600,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     subst ht
     exact Value.SharedLoanTargets.refl.loanLeft rfl
   case activatedResBorrowRight =>
-    intro Α Λ source target α β p f ht hd hs
+    intro Α Λ source target α β p f ht hs
     subst ht
     exact Value.SharedLoanTargets.refl.loanLeft rfl
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
@@ -2398,7 +2398,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     obtain ⟨π', hpe'⟩ := hpe.rebase (pre' ++ [PathElem.loan])
     exact ⟨out, π', .enterActivatedResLoan rfl hpe', .refl⟩
   case activatedResBorrowRight =>
-    intro Α Λ source target α β p f ht hd hs
+    intro Α Λ source target α β p f ht hs
     subst ht
     constructor
     intro π π_out P capa out hpe hcap pre'
@@ -3345,7 +3345,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field | ifThenElse => cases he
   case activatedResBorrowRight =>
-    intro Α Λ source target α β p f ht hd hs hu
+    intro Α Λ source target α β p f ht hs hu
     subst ht
     apply hu.of_loanChild
     · intros; simp

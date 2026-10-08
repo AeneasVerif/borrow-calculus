@@ -104,7 +104,7 @@ theorem SharedSubtype.preserves_accessFields
           simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hd₀] using
             accessFieldsBelow_some hb (.cons hp .nil)
       · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
-  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowDeadRight =>
+  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
       exact accessFieldsBelow_refl _
@@ -698,7 +698,7 @@ private theorem initial_access_fuel
             have he : SharedSubtype D Δ Γ (.resBorrow none p (some β) f)
                 (.mutBorrow (some β) f p) := .resBorrowActivate rfl rfl .empty
             have hi : SharedSubtype D Δ Γ (.mutBorrow (some β) f p)
-                (.resBorrow none p (some β) f) := .resBorrowDeadRight rfl rfl .empty
+                (.resBorrow none p (some β) f) := .resBorrowRight rfl rfl
             have hwe := (he.wellFormed_iff hD).mp hw
             have hle : ∀ Γ', (Value.resBorrow none p (some β) f).AllValidLifetimes Γ' →
                 (Value.mutBorrow (some β) f p).AllValidLifetimes Γ' :=

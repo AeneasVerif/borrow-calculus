@@ -148,7 +148,7 @@ theorem SharedSubtype.preserves_promiseField
         simp only [promiseField, if_neg hd, Option.some.injEq] at hq
         subst hq
         exact ⟨f, by simp only [promiseField, if_neg hd₀], hf⟩
-  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowDeadRight =>
+  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
       exact promiseFieldBelow_refl _

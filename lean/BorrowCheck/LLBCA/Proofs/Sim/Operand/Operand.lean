@@ -2229,7 +2229,7 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx}
   | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | bot ht | mutLoanRight ht | shrLoanRight ht
-  | resLoanDeadRight ht | resBorrowDeadRight ht => cases ht
+  | resLoanDeadRight ht | resBorrowRight ht => cases ht
 
 private theorem Value.ExactCopyResult.ifThenElse
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : Path}
@@ -2388,7 +2388,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | symbolic hs | ifThenElse hs =>
           cases hs
-  | resBorrowDeadRight ht hi =>
+  | resBorrowRight ht hi =>
       subst ht
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | symbolic hs | ifThenElse hs =>

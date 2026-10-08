@@ -275,7 +275,7 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         SharedSubtypeV D Δ' Γ var (w₀.substDecl T_d αs ρs)
           (w₁.substDecl T_d αs ρs))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -331,11 +331,11 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       simp only [Value.substDecl]
       exact .resLoanDeadRight rfl rfl (hΓ.2 hd)
         (Compat.substDecl hD hpc h₁.1) (Compat.substDecl hD hcf h₁.2.1)
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ hd Δ' Γ hΓ h₀ h₁
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁ _ _ _ _ _
       subst he₀; subst he₁
       simp only [Value.substDecl]
-      exact .resBorrowDeadRight rfl rfl (hΓ.2 hd)
+      exact .resBorrowRight rfl rfl
   case refl =>
       intros; rename_i heq _ _ _ _ _
       exact .refl (by rw [heq])
@@ -603,11 +603,11 @@ macro_rules
           simp only [Value.substDecl]
           exact .resLoanDeadRight rfl rfl (hΓ.lft.2 hd)
             (Compat.substDecl hD hpc h₁.1) (Compat.substDecl hD hcf h₁.2.1)
-      case resBorrowDeadRight =>
-          intros; rename_i he₀ he₁ hd Γ hΓ h₀ h₁
+      case resBorrowRight =>
+          intros; rename_i he₀ he₁ _ _ _ _
           subst he₀; subst he₁
           simp only [Value.substDecl]
-          exact .resBorrowDeadRight rfl rfl (hΓ.lft.2 hd)
+          exact .resBorrowRight rfl rfl
       case resLoan_1 =>
           intros; rename_i hv _ _ ihc ihf Γ hΓ h₀
           subst hv
@@ -938,7 +938,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -997,7 +997,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft

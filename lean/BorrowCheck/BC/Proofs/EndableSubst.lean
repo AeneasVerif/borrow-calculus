@@ -465,7 +465,7 @@ private theorem Forgettable.substDecl_endable_equiv
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ f _ => P f ∧ Q f)
     ?refl ?transRule ?literalValue ?subMutBorrow ?shrBorrow ?subMutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
@@ -503,7 +503,7 @@ private theorem Forgettable.substDecl_endable_equiv
   case resLoanActivate => intros; trivial
   case resBorrowActivate => intros; trivial
   case resLoanDeadRight => intros; trivial
-  case resBorrowDeadRight => intros; trivial
+  case resBorrowRight => intros; trivial
   case forgetResLoan =>
       intro Γ_d Α inside f α β τ_p τ_c τ_f ht hcurrent hfuture ihc ihf
       subst f

@@ -568,9 +568,9 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
   | resLoanDeadRight ht hd hp hc hs ih =>
       intro hΓ π hr
       exact .resLoanDeadRight ht hd hp hc (ih hΓ hr)
-  | resBorrowDeadRight ht hs ih =>
+  | resBorrowRight ht hs ih =>
       intro hΓ π hr
-      exact .resBorrowDeadRight ht (ih hΓ hr)
+      exact .resBorrowRight ht (ih hΓ hr)
   | mutLoanRight ht hs ih =>
       intro hΓ π hr
       exact .mutLoanRight ht (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)

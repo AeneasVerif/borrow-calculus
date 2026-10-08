@@ -378,7 +378,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       have hi := ih hwf
       simp only [BC.Value.shape] at hi ⊢
       exact hi.trans hcf.toShape.symm
-  | resBorrowDeadRight hτ hinner ih =>
+  | resBorrowRight hτ hinner ih =>
       intro hwf
       subst hτ
       simpa only [BC.Value.shape] using ih hwf
@@ -712,7 +712,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       have hwfC := (BC.Compat.wellFormed_iff hD hcf).mpr hwfF
       have hwfP := (BC.Compat.wellFormed_iff hD hpc).mpr hwfC
       exact ⟨hpc, hpc.trans hcf, hwfP, hwfC, hwfF⟩
-  | resBorrowDeadRight hτ hinner ih =>
+  | resBorrowRight hτ hinner ih =>
       intro hwf
       subst hτ
       have hwfB := ih hwf

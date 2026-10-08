@@ -1227,7 +1227,7 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     (motive_1 := fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
     (motive_2 := fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -1269,8 +1269,8 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       have hp := Compat.arityOk_iff hD hpc
       have hc := Compat.arityOk_iff hD hcf
       exact ⟨fun hf => ⟨hp.mpr (hc.mpr hf), hc.mpr hf, hf⟩, fun hr => hr.2.2⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ _
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁
       subst he₀; subst he₁
       exact and_comm
   case transRule =>
@@ -1400,7 +1400,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       | .mutBorrow _ τ_p τ_c => τ_c.ArityOk D ↔ τ_p.ArityOk D
       | _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1449,8 +1449,8 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
       have hp := Compat.arityOk_iff hD hpc
       have hc := Compat.arityOk_iff hD hcf
       exact ⟨fun hf => ⟨hp.mpr (hc.mpr hf), hc.mpr hf, hf⟩, fun hr => hr.2.2⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ _
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁
       subst he₀; subst he₁
       exact and_comm
   case fResLoan => intros; subst_vars; trivial
@@ -1860,7 +1860,7 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
         (τ.WellFormed D Δ → Compat D τ τ'))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
@@ -1916,8 +1916,8 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       exact ⟨Compat.wellFormed_iff hD (.mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))),
         fun _ => .mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ _
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁
       subst he₀; subst he₁
       exact ⟨resBorrow_wellFormed_iff.symm, fun _ => .symm (.resBorrow rfl (.refl rfl))⟩
   case refl =>
@@ -2153,7 +2153,7 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
             (τ_c.WellFormed D Δ → Compat D τ_c τ_p)
       | _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -2217,8 +2217,8 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       subst he₀; subst he₁
       exact ⟨Compat.wellFormed_iff hD (.mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))),
         fun _ => .mutLoan rfl (.symm (.resLoan rfl hpc hcf hcf))⟩
-  case resBorrowDeadRight =>
-      intros; rename_i he₀ he₁ _
+  case resBorrowRight =>
+      intros; rename_i he₀ he₁
       subst he₀; subst he₁
       exact ⟨resBorrow_wellFormed_iff.symm, fun _ => .symm (.resBorrow rfl (.refl rfl))⟩
   case fResLoan => intros; subst_vars; trivial

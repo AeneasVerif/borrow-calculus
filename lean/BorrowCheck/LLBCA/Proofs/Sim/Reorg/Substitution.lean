@@ -525,10 +525,10 @@ private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       exact .resLoanDeadRight rfl rfl (BC.LftDead.substLifetimesTight σ hd)
         (BC.Compat.substLifetimes σ hpc) (BC.Compat.substLifetimes σ hcf)
-  | resBorrowDeadRight hv hw hd =>
+  | resBorrowRight hv hw =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      exact .resBorrowDeadRight rfl rfl (BC.LftDead.substLifetimesTight σ hd)
+      exact .resBorrowRight rfl rfl
   | refl heq =>
       subst_vars
       exact .refl rfl
@@ -706,7 +706,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
         (Α.image (Option.map σ)) inside (τ.substLifetimes σ))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight ?resLoan ?resLoanActivate ?resLoanDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
     ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -783,11 +783,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       exact .resLoanDeadRight rfl rfl (BC.LftDead.substLifetimesTight σ hd)
         (BC.Compat.substLifetimes σ hpc) (BC.Compat.substLifetimes σ hcf)
-  case resBorrowDeadRight =>
-      intro Γ Α v₀ v₁ α β p f hv hw hd hcompat
+  case resBorrowRight =>
+      intro Γ Α v₀ v₁ α β p f hv hw hcompat
       subst hv; subst hw
       simp only [BC.Value.substLifetimes]
-      exact .resBorrowDeadRight rfl rfl (BC.LftDead.substLifetimesTight σ hd)
+      exact .resBorrowRight rfl rfl
   case fresLoan =>
       intro Γ Α inside v α β p c f hv hc hf ihc ihf hcompat
       subst hv
@@ -1108,7 +1108,7 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
         (Α.image (Option.map σ)) inside (τ.substLifetimes σ))
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
-    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight ?resLoan ?resLoanActivate ?resLoanDeadRight
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
     ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1132,7 +1132,7 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       exact .ifThenElse rfl ih₀ ih₁
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
-  | resLoan | resBorrow | resLoanActivate | resBorrowActivate | resLoanDeadRight | resBorrowDeadRight
+  | resLoan | resBorrow | resLoanActivate | resBorrowActivate | resLoanDeadRight | resBorrowRight
   | shrLoanSubsumed
   | box | tuple | bot
   | mutLoanDeadLeft
@@ -2559,11 +2559,11 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes] at ih
       exact .resLoanDeadRight rfl (BC.LftDead.substLifetimesTight σ hd)
         (BC.Compat.substLifetimes σ hp) (BC.Compat.substLifetimes σ hf) ih
-  | resBorrowDeadRight ht hi ih =>
+  | resBorrowRight ht hi ih =>
       subst ht
       simp only [BC.Value.substLifetimes]
       simp only [BC.Value.substLifetimes] at ih
-      exact .resBorrowDeadRight rfl ih
+      exact .resBorrowRight rfl ih
   | lit hv hτ hs =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes]

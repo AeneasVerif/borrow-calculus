@@ -743,7 +743,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       simp only [Value.WellFormed] at hw
       simp only [Value.expand]
       exact .activatedResBorrowSkip rfl (ih hw.2.1 hτ (hg.child (e := .loan) rfl))
-  | resBorrowDeadRight ht hin ih =>
+  | resBorrowRight ht hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst ht
       simp only [BC.Value.WellFormed.resBorrow_iff] at hτ
@@ -751,7 +751,7 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
         (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hτ.1.symm, hτ.2.2, hτ.2.1⟩) hg
       simp only [BC.Value.expand] at hih
       simp only [BC.Value.expand]
-      exact .resBorrowDeadRight rfl hih
+      exact .resBorrowRight rfl hih
   | resLoan hv hge hle hc hin hmem hss ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv
