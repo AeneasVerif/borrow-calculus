@@ -190,6 +190,9 @@ private theorem no_live_reserved_empty_future
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  | fnPtr he hsub =>
+      subst v
+      exact (Value.WellFormed.fnPtr_sharedFnView hw hsub).1.not_live hα
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
   all_goals

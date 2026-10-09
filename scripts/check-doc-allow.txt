@@ -57,6 +57,10 @@ Overwritable-Bottom-None
 Overwritable-Bottom-Some
 Overwritable-VirtualMutableLoan
 Overwritable-FakeMutableLoan
+# The function-pointer equations (`overwritable(Ω, fnptr(…)) ::= true`) are
+# likewise constructor-recursive equations in both references
+# (doc/Proofs/llbc.typ and doc/Proofs/llbca.typ, "Overwritable values").
+Overwritable-FnPtr
 # Reserved and cyclic reserved borrows are true equations in both references
 # (doc/Proofs/llbc.typ and doc/Proofs/llbca.typ, "Overwritable values").
 # LLBCa's activated reserved borrow/loan equations recurse into the retained

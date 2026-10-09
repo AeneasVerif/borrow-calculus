@@ -107,6 +107,13 @@ theorem Value.WellFormed.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
     intro v ih hw
     simp only [Value.substSymbols]
     exact .refl rfl
+  case fnPtr =>
+    intro τs τ ihs ih hw
+    simp only [Value.substSymbols]
+    rw [Value.WellFormed.fnPtr_iff] at hw
+    apply Compat.fnPtr rfl rfl (List.length_map ..).symm _ (ih hw.2)
+    intro k hk
+    simpa only [List.getElem_map] using ihs hw.1 τs[k] (List.getElem_mem hk)
   case symbolic =>
     intro s l hw
     simp only [Value.substSymbols]
@@ -218,6 +225,11 @@ theorem Value.WellFormed.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
   case bot =>
     intro v ih hw
     simpa only [Value.substSymbols] using hw
+  case fnPtr =>
+    intro τs τ ihs ih hw
+    rw [Value.WellFormed.fnPtr_iff] at hw
+    rw [Value.substSymbols, Value.WellFormed.fnPtr_iff]
+    exact ⟨ihs hw.1, ih hw.2⟩
   case symbolic =>
     intro s l hw
     simp only [Value.substSymbols, Value.WellFormed.symbolic_iff]

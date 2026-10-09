@@ -44,6 +44,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .adt _ _ _ _ _ vs => Values.endingLifetimes hard vs
   | .bot none _ => []
   | .bot (some v) _ => v.endingLifetimes hard
+  | .fnPtr .. => []
 
 def Values.endingLifetimes (hard : Bool) : List Value → List Lifetime
   | [] => []
@@ -87,6 +88,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => Values.NoHardPendingIn Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPendingIn Γ
+  | .fnPtr .. => True
 
 def Values.NoHardPendingIn (Γ : BC.LftCtx) : List Value → Prop
   | [] => True
@@ -120,6 +122,7 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
   | h n ih =>
       cases v with
       | lit => rfl
+      | fnPtr => rfl
       | ifThenElse s b w τ_i_0 τ =>
           exact ih (sizeOf w) (by simp only [Value.ifThenElse.sizeOf_spec] at hsize; omega) w rfl
       | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
@@ -281,7 +284,7 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
       | resBorrow | cyclicResBorrow =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
             or_imp, forall_and, optional_eq_all_live]
-      | lit =>
+      | lit | fnPtr =>
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
       | ifThenElse s b w τ_i_0 τ =>
           simpa only [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes] using
@@ -444,8 +447,10 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .box w => w.hardCountIn Γ
       | .adt _ _ _ _ _ vs => Values.hardCountIn Γ vs
       | .bot none _ => 0
-      | .bot (some w) _ => w.hardCountIn Γ := by
+      | .bot (some w) _ => w.hardCountIn Γ
+      | .fnPtr .. => 0 := by
   cases v with
+  | fnPtr => rfl
   | resLoan =>
       simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
         Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]

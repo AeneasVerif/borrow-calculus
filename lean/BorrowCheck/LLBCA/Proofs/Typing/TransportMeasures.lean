@@ -60,6 +60,7 @@ noncomputable def Value.transportWork : Value → Nat
       3 + sizeOf T + sizeOf n + sizeOf αs + bcListWork ts + Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
+  | .fnPtr _ αs τs τ_fn => 1 + sizeOf αs + bcListWork τs + bcValueWork τ_fn
 
 noncomputable def Values.transportWork : List Value → Nat
   | [] => 0
@@ -93,6 +94,7 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .adt _ _ _ _ _ vs => Values.NoHardPending Alpha vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPending Alpha
+  | .fnPtr .. => True
 
 def Values.NoHardPending (Alpha : Finset Lifetime) : List Value → Prop
   | [] => True
@@ -130,6 +132,7 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .adt _ _ _ _ _ vs => Values.hardCount Alpha vs
   | .bot none _ => 0
   | .bot (some v) _ => v.hardCount Alpha
+  | .fnPtr .. => 0
 
 noncomputable def Values.hardCount (Alpha : Finset Lifetime) : List Value → Nat
   | [] => 0
@@ -197,7 +200,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
       | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, hw, and_assoc]
-      | deadMutBorrow | deadShrBorrow => simp [Value.hardCount, Value.NoHardPending]
+      | deadMutBorrow | deadShrBorrow | fnPtr => simp [Value.hardCount, Value.NoHardPending]
       | bot ov τ =>
           cases ov with
           | none => simp [Value.hardCount, Value.NoHardPending]

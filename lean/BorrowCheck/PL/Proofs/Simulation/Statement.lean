@@ -127,6 +127,23 @@ theorem BlockSim.seqExit {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {k : Nat}
   obtain ⟨o_l, hstmt, hout⟩ := hs S hinv₁
   exact ⟨o_l, PL.EvalBlock.seqExit rfl hstmt (fun hu => hnot (hout.isUnit hu)), hout⟩
 
+/-- The operand giving a function pointer is matched by the PL operand, which
+    yields the same function pointer, and the state stays related to the LLBC
+    state after the operand evaluation. -/
+theorem EvalOp.sim_fnPtr {D : BC.DeclCtx} {S : State} {Ω Ω₀ : LLBC.Env} {op : BC.Operand}
+    {f : String} {τs : List BC.Value} (hD : D.WellFormed)
+    (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
+      ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
+    (hop : LLBC.EvalOp D Ω op (.fnPtr f τs) Ω₀) :
+    PL.EvalOp D S op (.fnPtr f τs) ∧
+      (EnvInv D Ω₀ ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω₀ σ ∧
+        ∀ n, EnvRel D S.heap Ω₀ σ n S.env Ω₀) := by
+  obtain ⟨tmp, htmp⟩ := fresh_string (opVars op)
+  obtain ⟨v_l, φ, hev, _, hvi⟩ := EvalOp.simV hD hop (m := 0) (VInv.init (tmp := tmp) hinv) htmp
+  have hvl := hvi.rootFnPtr
+  subst hvl
+  exact ⟨hev, hvi.popFnPtr⟩
+
 theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
     {s : BC.Statement} {o_r : LLBC.Outcome} (heval : LLBC.EvalStmt D Ω k s o_r) :
     StmtSim D Ω k s o_r := by
@@ -235,6 +252,39 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv.2 hinit
       obtain ⟨o_l, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
       exact ⟨o_l, PL.EvalStmt.callBodyStop rfl rfl hinit' hblock (hout.stop hstop), hout⟩
+  | callPtrOutOfFuel hs hn ho =>
+      intro S _
+      subst hs hn ho
+      exact ⟨.outOfFuel, PL.EvalStmt.callPtrOutOfFuel rfl rfl rfl, rfl⟩
+  | callPtrBodyReturn hs hn hreorg₀ hop hfd hinit _ hover₁ hmove hΩ₃ hplace hover hcompat
+      hwrite hΩ₅ hreorg₁ ho ih =>
+      intro S hinv₀
+      subst hs hn hΩ₃ hΩ₅ ho
+      have hinv : SimInv D S _ := ⟨hinv₀.1, Reorg.sim hreorg₀ hinv₀.2⟩
+      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv.1 hinv.2 hop
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv₀' hinit
+      obtain ⟨o_b, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      obtain ⟨S₁, ho_b, hinv₁⟩ := hout
+      subst ho_b
+      obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
+          S_e.env = bs ++ .frame :: S.env := by
+        cases hinit' with
+        | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
+      have hS₁ : S₁.env = bs ++ .frame :: S.env := by
+        rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
+      obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
+        CallReturn.sim hinv.1 hinv₁.2 hS₁ hbs hover₁ hmove hplace hover hcompat hwrite
+      exact ⟨_, PL.EvalStmt.callPtrBodyReturn rfl rfl hevop hfd hinit' hblock hev hpop hpl hvc
+        hW rfl, _, rfl, hinv.1, Reorg.sim hreorg₁ ⟨henv', hcl', σ', hsep', hrel'⟩⟩
+  | callPtrBodyStop hs hn hreorg₀ hop hfd hinit _ hstop ih =>
+      intro S hinv₀
+      subst hs hn
+      have hinv : SimInv D S _ := ⟨hinv₀.1, Reorg.sim hreorg₀ hinv₀.2⟩
+      obtain ⟨hevop, hinv₀'⟩ := EvalOp.sim_fnPtr hinv.1 hinv.2 hop
+      obtain ⟨S_e, hinit', hinv_e⟩ := CallInit.sim hinv.1 hinv₀' hinit
+      obtain ⟨o_l, hblock, hout⟩ := ih S_e ⟨hinv.1, hinv_e⟩
+      exact ⟨o_l, PL.EvalStmt.callPtrBodyStop rfl rfl hevop hfd hinit' hblock (hout.stop hstop),
+        hout⟩
   | empty hb hreorg ho =>
       subst hb ho
       exact BlockSim.empty hreorg

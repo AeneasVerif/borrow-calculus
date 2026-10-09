@@ -101,7 +101,7 @@ theorem NInv.of {σ₀ : IdSubst} (henv : EnvInv D Ω) (hsep₀ : Separated Ω_l
               exact hh.mem_dom
           | cyclicMutBorrow ℓ' τ w => cases hv
           | lit | tuple | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan | shrLoan
-          | shrBorrow | box | adt | bot => cases hex
+          | shrBorrow | box | adt | bot | fnPtr => cases hex
         · subst hsb
           obtain ⟨w, hw, _⟩ := henv.shrBorrowLoan _ _ ℓ τ X hread hX hℓ
           subst hw
@@ -196,6 +196,7 @@ theorem EnvRead.prefix {ρ : LLBC.Path} {R : LLBC.PathElems} {x : LLBC.Value}
     It holds no loan, no exclusive borrow and no box. -/
 inductive Plain : LLBC.Value → Prop where
   | lit : ∀ {v : LLBC.Value} {lv : BC.Literal.Val}, v = .lit lv → Plain v
+  | fnPtr : ∀ {v : LLBC.Value} {f : String} {τs : List BC.Value}, v = .fnPtr f τs → Plain v
   | bot : ∀ {v : LLBC.Value} {τ : BC.Value}, v = .bot τ → Plain v
   | shrBorrow : ∀ {v : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value}, v = .shrBorrow ℓ τ → Plain v
   | tuple : ∀ {v : LLBC.Value} {vs : List LLBC.Value}, v = .tuple vs → (∀ w ∈ vs, Plain w) →
@@ -214,18 +215,6 @@ theorem liftP_injective : Function.Injective liftP := by
   cases h
   rfl
 
-/-- The shape of a plain value. -/
-theorem Plain.shape {w : LLBC.Value} (h : Plain w) :
-    (∃ lv, w = .lit lv) ∨ (∃ τ, w = .bot τ) ∨ (∃ ℓ τ, w = .shrBorrow ℓ τ) ∨
-      (∃ vs, w = .tuple vs ∧ ∀ u ∈ vs, Plain u) ∨
-      (∃ T c τs vs, w = .adt T c τs vs ∧ ∀ u ∈ vs, Plain u) := by
-  cases h with
-  | lit hv => exact .inl ⟨_, hv⟩
-  | bot hv => exact .inr (.inl ⟨_, hv⟩)
-  | shrBorrow hv => exact .inr (.inr (.inl ⟨_, _, hv⟩))
-  | tuple hv hall => exact .inr (.inr (.inr (.inl ⟨_, hv, hall⟩)))
-  | adt hv hall => exact .inr (.inr (.inr (.inr ⟨_, _, _, _, hv, hall⟩)))
-
 theorem Plain.read {w x : LLBC.Value} {X : LLBC.PathElems} (h : Plain w) (hr : LLBC.Read w X x) :
     Plain x ∧ ∃ Xl : PathElems, X = Xl.map liftP := by
   induction hr with
@@ -234,64 +223,40 @@ theorem Plain.read {w x : LLBC.Value} {X : LLBC.PathElems} (h : Plain w) (hr : L
       exact ⟨h, [], rfl⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv | cyclicResLoan hv =>
       subst hv
-      rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-      · cases he
-      · cases he
-      · cases he
-      · cases he
-      · cases he
+      cases h with
+      | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ => cases he
   | fieldTuple hv hf hP _ ih =>
       subst hv hP
-      rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, hall⟩ | ⟨_, _, _, _, he, _⟩
-      · cases he
-      · cases he
-      · cases he
-      · cases he
-        obtain ⟨hx, Xl, hX⟩ := ih (hall _ (List.mem_of_getElem? hf))
-        exact ⟨hx, .field _ :: Xl, by rw [hX]; rfl⟩
-      · cases he
+      cases h with
+      | tuple he hall =>
+          cases he
+          obtain ⟨hx, Xl, hX⟩ := ih (hall _ (List.mem_of_getElem? hf))
+          exact ⟨hx, .field _ :: Xl, by rw [hX]; rfl⟩
+      | lit he | fnPtr he | bot he | shrBorrow he | adt he _ => cases he
   | fieldAdt hv hf hP _ ih =>
       subst hv hP
-      rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, hall⟩
-      · cases he
-      · cases he
-      · cases he
-      · cases he
-      · cases he
-        obtain ⟨hx, Xl, hX⟩ := ih (hall _ (List.mem_of_getElem? hf))
-        exact ⟨hx, .field _ :: Xl, by rw [hX]; rfl⟩
+      cases h with
+      | adt he hall =>
+          cases he
+          obtain ⟨hx, Xl, hX⟩ := ih (hall _ (List.mem_of_getElem? hf))
+          exact ⟨hx, .field _ :: Xl, by rw [hX]; rfl⟩
+      | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ => cases he
 
 theorem Plain.loan {w : LLBC.Value} (h : Plain w) : loan w = none := by
-  rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
+  cases h with
+  | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ => subst he; rfl
 
 theorem Plain.exclusive {w : LLBC.Value} (h : Plain w) : exclusive w = none := by
-  rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
+  cases h with
+  | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ => subst he; rfl
 
 theorem Plain.current {w : LLBC.Value} (h : Plain w) : current w = none := by
-  rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
+  cases h with
+  | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ => subst he; rfl
 
 theorem Plain.exclusiveLoan {w : LLBC.Value} (h : Plain w) : exclusiveLoan w = none := by
-  rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
-  · subst he; rfl
+  cases h with
+  | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ => subst he; rfl
 
 /-- A plain value is none of the given non-plain shapes. -/
 theorem Plain.ne {w : LLBC.Value} (h : Plain w) :
@@ -299,17 +264,10 @@ theorem Plain.ne {w : LLBC.Value} (h : Plain w) :
       (∀ ℓ τ u, w ≠ .cyclicMutBorrow ℓ τ u) ∧ ¬ TransparentLoan w ∧
       (∀ ℓ τ, w ≠ .resBorrow ℓ τ) ∧ (∀ ℓ τ, w ≠ .cyclicResBorrow ℓ τ) ∧
       (∀ ℓ τ, w ≠ .mutLoan ℓ τ) ∧ (∀ ℓ τ, w ≠ .cyclicMutLoan ℓ τ) := by
-  rcases h.shape with ⟨_, he⟩ | ⟨_, he⟩ | ⟨_, _, he⟩ | ⟨_, he, _⟩ | ⟨_, _, _, _, he, _⟩
-  · subst he
-    simp [TransparentLoan]
-  · subst he
-    simp [TransparentLoan]
-  · subst he
-    simp [TransparentLoan]
-  · subst he
-    simp [TransparentLoan]
-  · subst he
-    simp [TransparentLoan]
+  cases h with
+  | lit he | fnPtr he | bot he | shrBorrow he | tuple he _ | adt he _ =>
+      subst he
+      simp [TransparentLoan]
 
 theorem PPath.append_assoc (π : Path) (P Q : PathElems) : π ++ P ++ Q = π ++ (P ++ Q) := by
   show (⟨π.id_block, π.projs ++ P ++ Q⟩ : Path) = ⟨π.id_block, π.projs ++ (P ++ Q)⟩
@@ -357,7 +315,7 @@ theorem Rel.fields {n : Nat} {π : Path} {v_l : Value} {w x : LLBC.Value} (Xl : 
               refine ⟨x_l, .fieldAdt rfl (List.getElem?_eq_getElem hil) rfl hx, ?_⟩
               rw [PPath.append_assoc] at hxr
               exact hxr
-          | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot =>
+          | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot | fnPtr =>
               obtain ⟨j, hj, _⟩ := read_cons_inv hr
               simp [children] at hj
           | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan | shrLoan | box =>

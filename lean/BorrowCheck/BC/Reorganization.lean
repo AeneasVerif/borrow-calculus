@@ -3,6 +3,8 @@ module
 public import BorrowCheck.BC.Path
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.EvalRvalue
+public import BorrowCheck.BC.Endable
+public import BorrowCheck.BC.Substitution
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -54,6 +56,7 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .cons T n (τs.map (Value.substLifetimes σ))
         (υs.map (Value.substLifetimes σ))
   | .bot τ => .bot (τ.substLifetimes σ)
+  | .fnPtr τs τ => .fnPtr (τs.map (Value.substLifetimes σ)) (τ.substLifetimes σ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substLifetimes σ) (τ₁.substLifetimes σ)
@@ -92,6 +95,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
       (∀ α ∈ αs, LftLiveOpt Γ α) ∧ ∀ τ ∈ τs, τ.noLifetimeFor Γ
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.noLifetimeFor Γ
   | .bot _ => True
+  | .fnPtr τs τ => (∀ τ' ∈ τs, τ'.noLifetimeFor Γ) ∧ τ.noLifetimeFor Γ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.noLifetimeFor Γ ∧ τ₁.noLifetimeFor Γ
 
@@ -100,6 +104,15 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
 noncomputable def endLftArgs (Γ : LftCtx) (αs : List (Option Lifetime)) :
     List (Option Lifetime) :=
   αs.map (fun α => if LftDead Γ α then none else α)
+
+/-- `{β ↦ ∅ | Γ ⊢ dead(β)}(τ)`: replace every lifetime of `τ` that is dead in
+    `Γ` with `∅`, leaving the rest of `τ` unchanged. The substitution is not
+    applied inside the layout annotations (the type carried by a bottom, the
+    type arguments of a constructor application). Used by `EndValue-FnPtr`
+    (`doc/Proofs/llbca.typ`) on the type arguments of a function pointer. -/
+@[typst "tenddead" [true, true] false]
+noncomputable def Value.endDeadLifetimes (Γ : LftCtx) (τ : Value) : Value :=
+  τ.mapOptLifetimesNoLayout (fun α => if LftDead Γ α then none else α)
 
 @[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true, true]]
 inductive Value.EndLifetimes (D : DeclCtx) (Γ : LftCtx) :
@@ -225,6 +238,14 @@ inductive Value.EndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       τ' = .bot τ'₀ →
       Compat D τ₀ τ'₀ →
       EndLifetimes D Γ τ τ'
+  /-- End-FnPtr -/
+  | fnPtr : ∀ {τ τ' τ₀ τ'₀ : Value} {τs τs' : List Value},
+      τ = .fnPtr τs τ₀ →
+      τ' = .fnPtr τs' τ'₀ →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), EndLifetimes D Γ τs[k] τs'[k]) →
+      EndLifetimes D Γ τ₀ τ'₀ →
+      EndLifetimes D Γ τ τ'
   | symbolic : ∀ {τ τ' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       τ = .symbolic s τ_lit →
       τ' = .symbolic s τ_lit →
@@ -261,6 +282,8 @@ def Value.HasDeadBorrow (Γ : LftCtx) : Value → Prop
   | .mutLoan _ τ => τ.HasDeadBorrow Γ
   | .shrLoan _ τ => τ.HasDeadBorrow Γ
   | .bot _ => False
+  | .fnPtr τs τ =>
+      (∃ k, ∃ _ : k < τs.length, τs[k].HasDeadBorrow Γ) ∨ τ.HasDeadBorrow Γ
   | .resBorrow _ τ_p β τ_f => LftDead Γ β ∨ τ_p.HasDeadBorrow Γ ∨ τ_f.HasDeadBorrow Γ
   | .resLoan α τ_p τ_c _ τ_f =>
       if LftDead Γ α then τ_f.HasDeadBorrow Γ
@@ -272,12 +295,13 @@ decreasing_by
   all_goals
     first
       | (have hmem := List.sizeOf_lt_of_mem (List.getElem_mem (by assumption))
-         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec, Value.adt.sizeOf_spec]
+         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec, Value.adt.sizeOf_spec,
+           Value.fnPtr.sizeOf_spec]
          omega)
       | (simp only [Value.mutBorrow.sizeOf_spec, Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
            Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
            Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
-           Value.ifThenElse.sizeOf_spec]
+           Value.ifThenElse.sizeOf_spec, Value.fnPtr.sizeOf_spec]
          omega)
 
 noncomputable instance (Γ : LftCtx) (τ : Value) : Decidable (τ.HasDeadBorrow Γ) :=
@@ -439,6 +463,23 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       τ' = .bot τ'_b →
       Compat D τ_b τ'_b →
       StrongEndLifetimes D Γ τ τ'
+  /-- StrongEnd-FnPtr-Dead: a function pointer that may use a dead lifetime is
+      replaced by a compatible bottom. -/
+  | fnPtrDead : ∀ {τ τ' τ₀ τ_b : Value} {τs : List Value},
+      τ = .fnPtr τs τ₀ →
+      τ' = .bot τ_b →
+      (Value.fnPtr τs τ₀).HasDeadBorrow Γ →
+      Compat D τ_b (.fnPtr τs τ₀) →
+      StrongEndLifetimes D Γ τ τ'
+  /-- StrongEnd-FnPtr-Live -/
+  | fnPtrLive : ∀ {τ τ' τ₀ τ'₀ : Value} {τs τs' : List Value},
+      τ = .fnPtr τs τ₀ →
+      τ' = .fnPtr τs' τ'₀ →
+      ¬ (Value.fnPtr τs τ₀).HasDeadBorrow Γ →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), StrongEndLifetimes D Γ τs[k] τs'[k]) →
+      StrongEndLifetimes D Γ τ₀ τ'₀ →
+      StrongEndLifetimes D Γ τ τ'
   | symbolic : ∀ {τ τ' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       τ = .symbolic s τ_lit →
       τ' = .symbolic s τ_lit →
@@ -464,21 +505,6 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes D Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-/-- `adt_lft_pending(Γ, α?⃗)`: at least one direct lifetime argument of an ADT
-    is dead in `Γ`, including the empty lifetime. Regular endability then
-    requires whole-ADT forgettability; otherwise it checks endability of the
-    forget-selected type arguments.
-
-    The bound `i < α?⃗.length` is load-bearing: an out-of-range lookup defaults
-    to `∅`, so an unbounded existential would be satisfied by every ADT. -/
-@[typst "padtlftpending" [true, true] false]
-def AdtLftPending (Γ : LftCtx)
-    (αs : List (Option Lifetime)) : Prop :=
-  ∃ i, ∃ _ : i < αs.length, LftDead Γ αs[i]
-
-noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
-    Decidable (AdtLftPending Γ αs) := Classical.propDecidable _
-
 /-- Recursive strong endability of a BC value in the supplied target context.
     The outermost borrow or ADT that may use a dead lifetime is replaced by a
     bottom when strongly ending, so it must be forgettable in `Γ` — that is
@@ -486,7 +512,9 @@ noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
     Because the replaced value is the outermost one that may use a dead
     lifetime, replacements only happen at positive positions, so no polarity
     is tracked; the only exception would be the promised type `τ_p` of a
-    reserved loan, for which `¬ has_dead_borrow(Γ, τ_p)` is required. -/
+    reserved loan, for which `¬ has_dead_borrow(Γ, τ_p)` is required.
+    A function pointer is handled like an ADT, except that a replaced one
+    imposes no condition (`true`). -/
 @[typst "pstrongendable" [true, true, true, true] false,
   equations "Strong endability of a BC type"]
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
@@ -514,6 +542,11 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
   | .mutLoan _ τ => τ.StrongEndable D Δ Γ
   | .shrLoan _ τ => τ.StrongEndable D Δ Γ
   | .bot _ => True
+  | .fnPtr τs τ =>
+      if (Value.fnPtr τs τ).HasDeadBorrow Γ then
+        True
+      else
+        (∀ τ_k ∈ τs, τ_k.StrongEndable D Δ Γ) ∧ τ.StrongEndable D Δ Γ
   | .resBorrow α τ_p β τ_f =>
       LftLe Γ α β ∧
         if LftDead Γ α then
@@ -538,7 +571,7 @@ decreasing_by
   all_goals
     first
       | (have hmem := List.sizeOf_lt_of_mem (by assumption)
-         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec]
+         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec, Value.fnPtr.sizeOf_spec]
          omega)
       | (have hmem := List.sizeOf_lt_of_mem (List.getElem_mem (by assumption))
          simp only [Value.adt.sizeOf_spec]
@@ -546,7 +579,7 @@ decreasing_by
       | (simp only [Value.mutBorrow.sizeOf_spec, Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
            Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
            Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
-           Value.ifThenElse.sizeOf_spec]
+           Value.ifThenElse.sizeOf_spec, Value.fnPtr.sizeOf_spec]
          omega)
       | (have hα : ∀ a : Option Lifetime, 0 < sizeOf a := by
            intro a
@@ -570,73 +603,6 @@ def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 def EndableLifetimeCtx (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   ¬ ∃ α, α ∈ Γ.frozen ∧ LftDead (Γ.killSet Alpha) (some α)
 
-mutual
-
-/-- Recursive endability of a BC value in the supplied target context.
-    To end a seed set `Alpha`, callers supply `Γ.killSet Alpha`.
-    Mutable-borrow current types are always traversed; their give-back
-    obligations are checked when the borrow is dead. An ADT with a dead direct
-    lifetime argument must be forgettable outside an indirection; otherwise
-    its forget-selected type arguments must be endable. -/
-@[typst "pendable" [true, true, true, true] false]
-def Value.Endable
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => Values.EndableAll D Δ Γ τs
-  /- The recursion into `τ_c` is *unconditional*: skipping it for a borrow that
-     is being ended would let an obligation nested inside the current type
-     escape the check, which is what breaks preservation of forgettability and
-     subtyping under lifetime ending. -/
-  | .mutBorrow α τ_p τ_c =>
-      (LftDead Γ α → Subtype D Δ Γ ∅ τ_c τ_p) ∧
-      τ_c.Endable D Δ Γ
-  | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.Endable D Δ Γ
-  | .shrLoan _ τ => τ.Endable D Δ Γ
-  | .resBorrow _ τ_p β τ_f =>
-      τ_p.Endable D Δ Γ ∧ (LftDead Γ β → Subtype D Δ Γ ∅ τ_p τ_f)
-  | .resLoan α τ_p τ_c _ τ_f =>
-      τ_c.Endable D Δ Γ ∧ τ_f.Endable D Δ Γ ∧
-        (LftDead Γ α → Subtype D Δ Γ ∅
-          (.mutBorrow α τ_p τ_c) (.bot (.mutBorrow α τ_p τ_c)))
-  | .box τ => τ.Endable D Δ Γ
-  | .adt T αs τs =>
-      ∃ T_d, D.HasTypeDecl T T_d ∧
-        if AdtLftPending Γ αs then
-          Forgettable D Δ Γ ∅ false (.adt T αs τs)
-        else
-          Values.EndableSel D Δ Γ τs T_d.forget
-  | .cons _ _ _ υs => Values.EndableAll D Δ Γ υs
-  | .bot _ => True
-  | .symbolic _ _ => True
-  | .ifThenElse _ τ₀ τ₁ => τ₀.Endable D Δ Γ ∧ τ₁.Endable D Δ Γ
-
-def Values.EndableAll
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    List Value → Prop
-  | [] => True
-  | τ :: τs => τ.Endable D Δ Γ ∧ Values.EndableAll D Δ Γ τs
-
-/-- Endability of the type parameters selected by a forget clause. The two
-    lists are walked in lockstep; surplus type parameters impose no condition,
-    as for `Values.isMoveableSel`. -/
-def Values.EndableSel
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    List Value → List Bool → Prop
-  | [], _ => True
-  | _ :: _, [] => True
-  | τ :: τs, b :: bs =>
-      (b = true → τ.Endable D Δ Γ) ∧
-        Values.EndableSel D Δ Γ τs bs
-
-end
-
-abbrev Values.Endable
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.Endable D Δ Γ
 
 /-- Pointwise recursive endability of a BC environment. -/
 @[typst "pendable" [true, true, true, true] false]
@@ -791,6 +757,7 @@ attribute [docRule "SharedLoan-Live"] Value.EndLifetimes.shrLoanLive
 attribute [docRule "ReservedBorrow"] Value.EndLifetimes.resBorrow
 attribute [docRule "ReservedLoan"] Value.EndLifetimes.resLoan
 attribute [docRule "Bottom"] Value.EndLifetimes.bot
+attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
 attribute [docRule "Symbolic"] Value.EndLifetimes.symbolic
@@ -813,6 +780,8 @@ attribute [docRule "ReservedBorrow-Live"] Value.StrongEndLifetimes.resBorrowLive
 attribute [docRule "ReservedLoan-Activate"] Value.StrongEndLifetimes.resLoanActivate
 attribute [docRule "ReservedLoan-Live"] Value.StrongEndLifetimes.resLoanLive
 attribute [docRule "Bottom"] Value.StrongEndLifetimes.bot
+attribute [docRule "FnPtr-Dead"] Value.StrongEndLifetimes.fnPtrDead
+attribute [docRule "FnPtr-Live"] Value.StrongEndLifetimes.fnPtrLive
 attribute [docRule "Adt-Dead"] Value.StrongEndLifetimes.adtDead
 attribute [docRule "Adt"] Value.StrongEndLifetimes.adt
 attribute [docRule "Cons"] Value.StrongEndLifetimes.cons

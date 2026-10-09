@@ -511,7 +511,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
     · intro he
       simpa only [Value.Endable] using he
     · intro hf
@@ -542,12 +542,12 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
             · exact (transportForgettableBackward hD hwout hto
                 (hc.change_alpha (fun _ _ => .inl rfl))).change_alpha (fun _ _ => .inl rfl)
         | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | struct hv | bot hv
-        | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv => cases hv
+        | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv | fnPtr hv => cases hv
     | lit hv | var hv | tuple hv | box hv | adt hv | bot hv
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
     | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-    | cyclicResLoan hv => cases hv
+    | cyclicResLoan hv | fnPtr hv => cases hv
   · intro he
     simp only [Value.Endable, BC.Value.Endable] at he ⊢
     refine ⟨?_, Value.Endable.of_toBC hto ?_ hwout hinv.group he.2⟩

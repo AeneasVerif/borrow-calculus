@@ -129,6 +129,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .box rfl rfl (by aesop)
+  case fnPtr =>
+    intros
+    subst_vars
+    exact .fnPtr rfl rfl rfl (by assumption)
   case tuple =>
     intro Α Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
     subst v
@@ -255,6 +259,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case deadShrBorrow => intros; trivial
   case box => intros; trivial
   case bot => intros; trivial
+  case fnPtr => intros; trivial
   case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}

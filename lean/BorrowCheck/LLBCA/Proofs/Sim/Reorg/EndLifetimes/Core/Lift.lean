@@ -23,6 +23,10 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
     (Ξ : BC.LftCtx) (v : Value) (hwf : v.WeakWellFormed D Δ) :
     ∃ v', v.EndLifetimes D Ξ v' := by
   cases v with
+  | fnPtr f αs τs τ_fn =>
+      obtain ⟨τ', hτ⟩ := BC.Value.existsEndLifetimes Ξ τ_fn
+      exact ⟨.fnPtr f (BC.endLftArgs Ξ αs) (τs.map (BC.Value.endDeadLifetimes Ξ)) τ',
+        .fnPtr rfl rfl rfl hτ⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
       obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
@@ -187,6 +191,9 @@ private theorem Value.EndLifetimes.toBCAux
     (hnone : v.noLifetimeFor Ξ) :
     BC.Value.EndLifetimes D Ξ v.toBC v'.toBC := by
   induction hend with
+  | fnPtr hs ho _ hτ =>
+      subst hs; subst ho
+      simpa only [Value.toBC] using hτ
   | ifThenElse hs ho hi hi₀ ht ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -420,7 +427,7 @@ private theorem resLoan_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
-  | box hs | bot hs | symbolic hs | ifThenElse hs => cases hs
+  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
     {α β : Option BC.Lifetime} {p f out : BC.Value}
@@ -435,7 +442,7 @@ private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-  | box hs | bot hs | symbolic hs | ifThenElse hs => cases hs
+  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
     {s : SymbolId} {l : BC.Literal.Ty} {out : BC.Value}
@@ -446,7 +453,7 @@ private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs | resBorrow hs
-  | box hs | bot hs | ifThenElse hs => cases hs
+  | box hs | bot hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem conditional_ending_inv {Ξ : BC.LftCtx}
     {s : SymbolId} {τ₀ τ₁ out : BC.Value}
@@ -461,7 +468,7 @@ private theorem conditional_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs | resBorrow hs
-  | box hs | bot hs | symbolic hs => cases hs
+  | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
 
 set_option maxHeartbeats 1000000 in
 /-- A *directed* version of `Value.EndLifetimes.exists`: given a BC ending
@@ -525,6 +532,11 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
                   exact hzs i (by simpa using hi) (by simpa using hi')
     intro τ' hwf hnone hend
     cases v with
+    | fnPtr f αs τs τ_fn =>
+        simp only [Value.toBC] at hend
+        exact ⟨.fnPtr f (BC.endLftArgs Ξ αs) (τs.map (BC.Value.endDeadLifetimes Ξ)) τ',
+          .fnPtr rfl rfl rfl hend,
+          by simp only [Value.toBC]⟩
     | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
         cases res with

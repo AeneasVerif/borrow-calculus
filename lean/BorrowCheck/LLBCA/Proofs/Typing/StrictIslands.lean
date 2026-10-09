@@ -19,6 +19,8 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
+  -- the conditions (*) of a function pointer do not depend on its visible type
+  | .fnPtr f αs τs _ => ∃ τ', (Value.fnPtr f αs τs τ').WellFormed D Δ Γ ∅ false
   | _ => True
 
 def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
@@ -54,6 +56,7 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
+      | fnPtr f αs τs τ_fn => exact ⟨τ_fn, hw⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
       | virtualMutLoan α₀ α c f ts =>
@@ -98,6 +101,8 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst he₀; subst he₁
       exact ih h
   case ifThenElse => intros; trivial
+  case fnPtr => intros; subst_vars; assumption
+  case fnPtr => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h

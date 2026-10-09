@@ -11,8 +11,10 @@ namespace BorrowCheck.LLBC
 @[typst "lerased"]
 def erasedLifetime : Option BC.Lifetime := none
 
-/-- Canonical layout. An undeclared physical ADT makes the operation undefined,
-    rather than inventing a declaration or a layout for it. -/
+/-- Canonical layout. An undeclared physical ADT (or function) makes the
+    operation undefined, rather than inventing a declaration or a layout for it.
+    A function pointer has the layout of the signature of its function,
+    instantiated with erased lifetimes and its type arguments. -/
 @[typst "llbcLayout" [true, true] false]
 def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
   | .lit lv => some lv.toType
@@ -34,6 +36,9 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
   | .adt T _ τs _ => do
       let T_d ← D.types T
       return .adt T (List.replicate T_d.lifetimes.length erasedLifetime) τs
+  | .fnPtr f τs => do
+      let f_d ← D.funs f
+      return (f_d.sig (List.replicate f_d.lifetimes.length erasedLifetime) τs).type
 
 @[typst "llbcHasLayout" [true, true, true] false]
 def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=

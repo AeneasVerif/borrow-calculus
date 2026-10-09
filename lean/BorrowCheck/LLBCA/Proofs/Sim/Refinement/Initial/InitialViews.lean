@@ -64,6 +64,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResBorrow α p β f v | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       exact ⟨rfl, InitialViews.refl v⟩
   | lit q l => rfl
+  | fnPtr f αs τs τ_fn => rfl
   | ifThenElse s b v τ_i_0 τ => exact ⟨rfl, InitialViews.refl v⟩
   | mutLoan vis ℓ α₀ α τ_f τs => rfl
   | cyclicMutLoan vis ℓ Α_c α τ_f τs => rfl
@@ -507,7 +508,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | bot => simp [InitialViews] at h
+  | cyclicResLoan | box | adt | bot | fnPtr => simp [InitialViews] at h
 
 /-- Shared typing survives simultaneous initial-view decreases throughout a
     well-formed value, including under opaque and retained-value wrappers. -/
@@ -639,6 +640,11 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       change _ = w at hrel
       rw [← hrel]
       exact .lit rfl hσ hsub
+  | fnPtr hv hs =>
+      rw [hv] at hrel
+      change _ = w at hrel
+      rw [← hrel]
+      exact .fnPtr rfl hs
   | var hv hσ hx =>
       rw [hv] at hrel
       unfold InitialViews at hrel

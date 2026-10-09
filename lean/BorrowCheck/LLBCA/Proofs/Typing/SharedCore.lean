@@ -10,8 +10,13 @@ namespace BorrowCheck.LLBCA
 theorem Value.sharedCore_toBC
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
-    BC.SharedSubtype D Δ.toBC Γ v.sharedCore v.toBC := by
+    BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) v.toBC := by
   cases v with
+  | fnPtr f αs τs τ_fn =>
+      obtain ⟨f_d, hf, _, _, _, hwfτ, hsub, _⟩ := hw
+      simp only [Value.sharedCore, Value.toBC]
+      rw [hf.fnSig_eq]
+      exact BC.Subtype.toShared hD hsub ((hsub.wellFormed_iff hD).mpr hwfτ)
   | lit q lv =>
       have hscalar : BC.SharedSubtype D Δ.toBC Γ
           (.lit (.val lv.lit)) (.lit lv.toBC) := by
@@ -144,7 +149,7 @@ theorem Value.sharedCore_toBC
           have hp := hw.2.2.2.2.1
           have hpf := hw.2.2.2.2.2.1
           have hloan : BC.SharedSubtype D Δ.toBC Γ
-              (.resLoan (some a₀) p child.sharedCore (some b₀) f)
+              (.resLoan (some a₀) p (child.sharedCore D) (some b₀) f)
               (.mutLoan β (latestFuture f ts)) := .transRule
             (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hi (.refl rfl))
             (.transRule (.resLoanActivate rfl rfl .empty hp.symm (hp.trans hpf))
@@ -166,7 +171,7 @@ theorem Value.sharedCore_toBC
           exact .mutLoanDeadLeft rfl rfl ((hw.2.1 rfl).leDead hw.1) hf
   | adt T n cons as args vs =>
       have hcore : BC.SharedSubtype D Δ.toBC Γ
-          (.cons T n args (vs.map Value.sharedCore)) (.cons T n args (vs.map Value.toBC)) := by
+          (.cons T n args (vs.map (Value.sharedCore D))) (.cons T n args (vs.map Value.toBC)) := by
         refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
         intro i hi
         have hiv : i < vs.length := by simpa only [List.length_map] using hi
@@ -217,8 +222,11 @@ decreasing_by
 theorem Value.sharedCore_shared
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)
     {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow) :
-    SharedSubtypeVT D Δ Γ v v.sharedCore := by
+    SharedSubtypeVT D Δ Γ v (v.sharedCore D) := by
   cases v with
+  | fnPtr f αs τs τ_fn =>
+      simp only [Value.sharedCore]
+      exact .fnPtr rfl (.refl rfl)
   | lit q l =>
       cases q with
       | none =>
@@ -317,17 +325,18 @@ decreasing_by
       omega
 
 private theorem sharedCore_map_live {Γ : BC.LftCtx} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].sharedCore.AllValidLifetimes Γ) :
-    BC.Values.AllValidLifetimes Γ (vs.map Value.sharedCore) := by
+    (h : ∀ i (hi : i < vs.length), (vs[i].sharedCore D).AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ (vs.map (Value.sharedCore D)) := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
 theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
-    (h : v.AllValidLifetimes Γ) : v.sharedCore.AllValidLifetimes Γ := by
+    (h : v.AllValidLifetimes Γ) : (v.sharedCore D).AllValidLifetimes Γ := by
   rw [Value.sharedCore.eq_def]
   cases v with
+  | fnPtr f αs τs τ_fn => exact BC.DeclCtx.fnSig_allValidLifetimes h.1 h.2.1
   | lit q lv =>
       cases q with
       | none => trivial
@@ -368,7 +377,7 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       | none => trivial
       | some child => exact child.sharedCore_allLive h
   | ifThenElse s b child τ_i_0 τ =>
-      have hi := child.sharedCore_allLive h.1
+      have hi := child.sharedCore_allLive (D := D) h.1
       cases b with
       | false =>
           simp only [Bool.false_eq_true, if_false, BC.Value.AllValidLifetimes]
@@ -396,7 +405,7 @@ def Value.coreChild : Value → Option Value
   | _ => none
 
 theorem Value.coreChild_sharedCore {v c : Value} (h : v.coreChild = some c) :
-    v.sharedCore = c.sharedCore := by
+    (v.sharedCore D) = (c.sharedCore D) := by
   unfold Value.coreChild at h
   split at h
   next => cases h; simp only [Value.sharedCore]
@@ -429,12 +438,16 @@ theorem SharedSubtypeVT.toSharedCore_le
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
     (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ) :
-    BC.SharedSubtype D Δ.toBC Γ v.sharedCore τ := by
+    BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) τ := by
   induction h generalizing Γ₀ Α allow with
   | lit hv ht hsub =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       exact hsub
+  | fnPtr hv hs =>
+      subst hv
+      simp only [Value.sharedCore]
+      exact hs
   | var hv ht =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -622,7 +635,7 @@ theorem SharedSubtypeVT.toSharedCore
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
     (hD : D.WellFormed) {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ Α allow) :
-    BC.SharedSubtype D Δ.toBC Γ v.sharedCore τ :=
+    BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) τ :=
   h.toSharedCore_le hD hw (.refl _)
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/

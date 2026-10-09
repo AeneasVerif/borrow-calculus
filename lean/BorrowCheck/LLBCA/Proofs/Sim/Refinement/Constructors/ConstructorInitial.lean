@@ -163,14 +163,14 @@ private theorem constructorFieldsSource_of_fields
           | some fs => exact constructorFieldsSource_of_fields (v := future) hf
   | ifThenElse s left right =>
       simp only [constructorFields, Option.some.injEq, reduceCtorEq] at ho
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | adt | cons =>
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | adt | cons | fnPtr =>
       trivial
 
 private theorem shared_constructorFieldsSource
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v w : BC.Value}
     (h : BC.SharedSubtype D Δ Γ v w) :
     ConstructorFieldsSource v → ConstructorFieldsSource w := by
-  apply BC.SharedSubtype.rec (t := h)
+  apply BC.SharedSubtype.recShared (t := h)
     (motive_1 := fun _ v w _ => ConstructorFieldsSource v → ConstructorFieldsSource w)
     (motive_2 := fun _ _ _ _ _ => True)
   case refl =>
@@ -268,6 +268,10 @@ private theorem shared_constructorFieldsSource
       intros
       subst_vars
       trivial
+  case fnPtr =>
+      intros
+      subst_vars
+      trivial
   case symbolicElim =>
       intros
       subst_vars
@@ -292,7 +296,7 @@ private theorem shared_constructorFields
       v.WellFormed D Δ → ConstructorFieldsSource v →
       ∀ xs, constructorFields T T_d c v = some xs →
         ∃ ys, constructorFields T T_d c w = some ys ∧ FieldsBelow D Δ Γ xs ys := by
-  apply BC.SharedSubtype.rec (t := h)
+  apply BC.SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ v w _ =>
       ∀ (T : String) (T_d : BC.TypeDecl) (c : Nat),
         D.WellFormed → D.HasTypeDecl T T_d → c < T_d.constructors.length →
@@ -428,7 +432,7 @@ private theorem shared_constructorFields
       simpa using fieldsBelow_map (f := id) (g := BC.Value.shrLoan α)
         (fun x y hxy => BC.SharedSubtype.shrLoanRight rfl rfl hxy) hxy
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih T Td c hD hT hc hw hsource xs hx
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
       · subst U
@@ -436,20 +440,20 @@ private theorem shared_constructorFields
         simp only [constructorFields, ↓reduceIte, Option.some.injEq] at hx
         subst xs
         have hsub : BC.SharedSubtype D Δ Γ (.adt T as ts) (.adt T bs us) :=
-          .adt rfl rfl hd hnα hl hnτ ht
+          .adt rfl rfl hd hnα hl hnτ htc ht
         have hw' := (hsub.wellFormed_iff hD).mp hw
         obtain ⟨⟨Td₀, hd₀, _, hnt₀⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hw
         obtain rfl := hd.unique hd₀
         obtain ⟨⟨Td₁, hd₁, _, hnt₁⟩, hargs'⟩ := BC.Value.WellFormed.adt_iff.mp hw'
         obtain rfl := hd.unique hd₁
         have hok : BC.SubstWfOk D Ud Δ ts us :=
-          ⟨hD, hnt₀, hnt₁, hargs, hargs', BC.SharedSubtypeV.map_shape hnτ ht⟩
+          ⟨hD, hnt₀, hnt₁, hargs, hargs', BC.TypeDecl.splitArgs_shape hnτ htc ht⟩
         refine ⟨some (Ud.fieldTypes c bs us), by simp only [constructorFields, ↓reduceIte], ?_⟩
         intro fs hf
         cases Option.some.inj hf
         refine ⟨_, rfl, sharedList_of_get (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_⟩
         exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
-          (hD.wellFormedCtors hd) hok hnα hl hnτ ht
+          (hD.wellFormedCtors hd) (hD.fnVars_callable hd) hok hnα hl hnτ htc ht
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih T Td c hD hT hc hw hsource xs hx
@@ -502,7 +506,7 @@ private theorem shared_constructorFields
       subst_vars
       refine ⟨none, ?_, fieldsBelow_none _⟩
       simp only [BC.Literal.Val.toType, constructorFields]
-  case symbolicElim | symbolicSubtype | ifThenElse =>
+  case symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
       intros
       subst_vars
       exact ⟨none, rfl, fieldsBelow_none _⟩
@@ -703,7 +707,7 @@ theorem sharedAdtHead_back
     (h : BC.SharedSubtype D Δ Γ v w) :
     sharedAdtHead Γ w = true → sharedAdtHead Γ v = true := by
   classical
-  apply BC.SharedSubtype.rec (t := h)
+  apply BC.SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ v w _ => sharedAdtHead Γ w = true → sharedAdtHead Γ v = true)
     (motive_2 := fun _ _ _ _ _ => True)
   case resLoan =>
@@ -768,7 +772,7 @@ theorem sharedAdtHead_back
       subst he₀; subst he₁
       exact ih hh
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih hh
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih hh
       simp only [he₀, sharedAdtHead]
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih hh
@@ -784,7 +788,7 @@ theorem sharedAdtHead_back
       subst_vars
       rename_i hh
       simp only [BC.Literal.Val.toType, sharedAdtHead, Bool.false_eq_true] at hh
-  case symbolicElim | symbolicSubtype | ifThenElse =>
+  case symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
       intros
       subst_vars
       rename_i hh
@@ -839,7 +843,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
   | resBorrow => simp only [sharedAdtHead, Bool.false_eq_true] at hh
   | mutLoan α v => exact (hm α v rfl).elim
   | shrLoan α v => exact (hs α v rfl).elim
-  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 theorem SharedSubtypeVT.adt_constructor
@@ -869,7 +873,7 @@ theorem SharedSubtypeVT.adt_constructor
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_cons_index
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -892,7 +896,7 @@ private theorem SharedSubtypeVT.adt_cons_index
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_mutLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -912,7 +916,7 @@ private theorem SharedSubtypeVT.adt_mutLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | shrLoanRight
   | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.adt_shrLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -932,7 +936,7 @@ private theorem SharedSubtypeVT.adt_shrLoan
   | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight
   | symbolicElim | symbolicSubtype
-  | ifThenElseTrue | ifThenElseFalse => simp_all only [reduceCtorEq]
+  | ifThenElseTrue | ifThenElseFalse | fnPtr => simp_all only [reduceCtorEq]
 
 /-- Pull a selected constructor back into any supported initial view of an
     actual ADT. The witness retains its own header arguments and loan wrappers.
@@ -989,7 +993,7 @@ theorem SharedSubtypeVT.constructor_initial
       | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
       | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
       | shrLoanLeft | mutLoanRight | shrLoanRight
-      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse | fnPtr =>
           simp_all only [reduceCtorEq]
   | adt U bs us =>
       have hshape := hs.toShape
@@ -1050,7 +1054,7 @@ theorem SharedSubtypeVT.constructor_initial
         fun Γ' h => by
           simp only [BCValueAllFrozenDeep] at h ⊢
           exact ⟨h.1, hf Γ' h.2⟩⟩
-  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       simp only [sharedAdtHead, Bool.false_eq_true] at hhead
 termination_by sizeOf σ
 decreasing_by
@@ -1095,7 +1099,7 @@ private theorem constructorChoice_of_shared
           (.resLoanDeadRight rfl rfl (BC.LftDead.killed Γ α) hr.1 (hr.1.symm.trans hr.2.1))
       exact constructorChoice_of_shared (source := future) hD hT hr.2.2.2.2
         (.transRule hlower (h.mono (BC.Ctx.Le.kill_self Γ α)))
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       have hh := sharedAdtHead_back h rfl
       cases hh
 termination_by sizeOf source
@@ -1165,7 +1169,7 @@ private theorem constructorChoice_source
       · exact .transRule hactivate
           (.transRule (.mutLoanDeadLeft rfl rfl hh'.1 hs)
             (cons_wrap_fields _ (fun _ => .mutLoanRight rfl rfl (.refl rfl))))
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
       exact hc.elim
 termination_by sizeOf source
 decreasing_by

@@ -47,6 +47,9 @@ theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
       exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
         ihp hΓ.2.2.1 hΞ.2.2.1, ihf hΓ.2.2.2 hΞ.2.2.2⟩
   | lit l => trivial
+  | fnPtr τs τ ihs ih =>
+      exact ⟨bc_values_valid_iff.mpr (fun τ' ht => ihs τ' ht
+        (bc_values_valid_iff.mp hΓ.1 τ' ht) (bc_values_valid_iff.mp hΞ.1 τ' ht)), ih hΓ.2 hΞ.2⟩
   | var name => trivial
   | tuple τs ih =>
       exact bc_values_valid_iff.mpr (fun τ ht =>
@@ -122,6 +125,10 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2 t ht)⟩
   | lit q l => trivial
+  | fnPtr f αs τs τ_fn =>
+      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+        fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
+        bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
       exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v

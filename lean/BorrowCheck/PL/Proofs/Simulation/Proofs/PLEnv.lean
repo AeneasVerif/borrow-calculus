@@ -23,6 +23,7 @@ theorem EvalRv.env_eq {S S' : State} {rv : BC.Rvalue} {v : Value}
   | new _ _ _ _ _ _ hS => rw [hS]
   | boolNeg _ _ _ hS => rw [hS]
   | u32Add _ _ _ _ hS => rw [hS]
+  | fnPtr _ _ _ _ _ hS => rw [hS]
 
 theorem AllocFrame.env {S S' : State} {vars : List (String × Value)}
     (h : PL.AllocFrame S vars S') :
@@ -156,6 +157,25 @@ theorem EvalStmt.env_eq {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
           obtain ⟨bs, hbs, he⟩ := AllocFrame.env halloc
           exact PopFrame.env hpop bs _ ((ih _ _ rfl).trans he) hbs
   | callBodyStop _ _ _ _ hstop _ =>
+      intro r S' h
+      subst h
+      rcases hstop with h | h
+      · cases h
+      · cases h
+  | callPtrOutOfFuel _ _ ho =>
+      intro r S' h
+      subst ho
+      cases h
+  | callPtrBodyReturn _ _ _ _ hinit _ _ hpop _ _ hw ho ih =>
+      intro r S' h
+      subst ho
+      cases h
+      rw [hw.2]
+      cases hinit with
+      | init _ _ _ _ _ _ _ _ _ _ _ halloc _ =>
+          obtain ⟨bs, hbs, he⟩ := AllocFrame.env halloc
+          exact PopFrame.env hpop bs _ ((ih _ _ rfl).trans he) hbs
+  | callPtrBodyStop _ _ _ _ _ _ hstop _ =>
       intro r S' h
       subst h
       rcases hstop with h | h

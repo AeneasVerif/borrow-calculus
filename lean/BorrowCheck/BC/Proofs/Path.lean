@@ -778,6 +778,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ => simp [Value.childAt] at hc
         | symbolic _ _ => simp [Value.childAt] at hc
         | ifThenElse _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
         | mutLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.mutLoan rfl rfl hr
@@ -798,6 +799,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ => simp [Value.childAt] at hc
         | symbolic _ _ => simp [Value.childAt] at hc
         | ifThenElse _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple τs => exact Read.fieldTuple rfl hc rfl hr
@@ -815,6 +817,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ => simp [Value.childAt] at hc
         | symbolic _ _ => simp [Value.childAt] at hc
         | ifThenElse _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ => simp [Value.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
 private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems}

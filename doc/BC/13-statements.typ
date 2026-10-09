@@ -114,7 +114,7 @@ We give the rules for statement evaluation below.
           $b_"other"$, $#kw("Out")_"other"$)
         and #kw("Out")_"other" subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#eswitch($p$, $| #ov($l i t arrow.r b$)$,
+        $#eswitch($p$, $| #ov($l i t_i arrow.r b_i$)$,
           $(| \_ arrow.r b_"other")^?$)$, $#kw("Out")$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -126,7 +126,7 @@ We give the rules for statement evaluation below.
       $#jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$, $b_l$, $#kw("Out")_l$)
         quad #kw("Out")_l subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_l$) arrow.r b_l$)$)$,
         $#kw("Out")$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -167,15 +167,14 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Call],
       $#dlookup($cal(D)$, $f$) = f_d
-        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")$,
-      $#ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")
-        quad m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
+        quad #ov($alpha_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")
+        quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
       $forall i, thin #jlftlive($Gamma$, $alpha_i$)
-        quad forall j, thin #jallvalid($Gamma$, $tau_j$)$,
+        quad forall j, thin #jalllive($Gamma$, $tau_j$)$,
       $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $forall (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints"), thin
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
@@ -184,6 +183,8 @@ We give the rules for statement evaluation below.
         #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
+        #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
       $forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
@@ -197,7 +198,28 @@ We give the rules for statement evaluation below.
         quad #jcompat($cal(D)$, $tau_"out"$, $tau_"dest"$)
         quad #jwrite($Omega_m$, $pi_"dest"$, $tau_"out"$, $Omega'$)$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
-        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
+        $#ecall($p$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
+        ${#oabort, #ostate($#runit$, $Gamma$, $Omega'$)}$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-CallPtr],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_f$,
+        $#tfnptr($#ov($tau_k$)$, $tau_"out"$)$, $Omega_0$)
+        quad #pcallable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau_"out"$)$)$,
+      $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length")$,
+      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+        $o p_k$, $upsilon_k$, $Omega_(k+1)$)
+        quad forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        $upsilon_k$, $tau_k$)$,
+      $#jplaceg($Gamma$, $Omega_m$, $p$, $#kmut$,
+          $tau_"dest"$, $pi_"dest"$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
+          $tau_"dest"$)
+        quad #jcompat($cal(D)$, $tau_"out"$, $tau_"dest"$)
+        quad #jwrite($Omega_m$, $pi_"dest"$, $tau_"out"$, $Omega'$)$,
+      $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#ecallptr($p$, $o p_f$, $#ov($o p_k$)$)$,
         ${#oabort, #ostate($#runit$, $Gamma$, $Omega'$)}$)$,
     ) $),
   ),
@@ -218,14 +240,15 @@ with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
 + Access the destination place $p$ for writing, obtaining its current type $tau_"dest"$ and environment path $pi_"dest"$. The type $tau_"dest"$ must be forgettable (a subtype of $bot$) and compatible with the rvalue type.
 + Write $tau_"rv"$ at path $pi_"dest"$ in $Omega_1$, producing the final environment $Omega_2$.
 
-Calling a function requires satisfying the moveability, forgettability and lifetime constraints
+Calling a function requires satisfying the moveability, forgettability, callability and lifetime constraints
 declared by the function declaration.
 Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
 
-#info[
-We require that all types used in the call instantiation are endable ($forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$).
-Note that we could replace it with: the types do not use the $emptyset$ lifetime (this implies endability).]
+When calling a function pointer (#link(<fig-statement-eval>)[_Eval-CallPtr_]),
+we require its type to be callable (@sec-callable). Note that the type parameters
+of function pointers are completely instantiated when the pointer is created
+(#link(<fig-rvalue-eval>)[_Rv-FnPtr_]).
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it
@@ -307,6 +330,8 @@ $
     &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
   & quad "where" tau'_x = #pexpand($s$, $b$, $tau_x$) \
   #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
+  #pexpand($s$, $b$, $#tfnptr($#ov($tau$)$, $tau$)$)
+    &::= #tfnptr($#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $tau$)$) \
   #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \
   #pexpand($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \

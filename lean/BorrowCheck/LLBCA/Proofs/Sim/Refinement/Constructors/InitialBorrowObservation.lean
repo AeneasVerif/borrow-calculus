@@ -68,6 +68,10 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
+  | fnPtr he ht =>
+      subst v
+      have hr := Value.WellFormed.fnPtr_sharedView hw ht
+      simp [BC.Value.FnReachable] at hr
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by sizeOf v
 decreasing_by
@@ -113,6 +117,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
       | botBot he htarget | adt he htarget | cons he htarget => cases htarget
+      | fnPtr he htarget => cases he
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
       | virtualMutLoanSkip he

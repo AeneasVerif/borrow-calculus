@@ -288,6 +288,7 @@ def Value.fmt : Value → String
       let fields := υs.map Value.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"
+  | .fnPtr τs τ => s!"fn({String.intercalate ", " (τs.map Value.fmt)}) → {τ.fmt}"
   | .symbolic s τ => s!"s{s.id}:{τ.fmt}"
   | .ifThenElse s τ₀ τ₁ => s!"if s{s.id} then {τ₀.fmt} else {τ₁.fmt}"
 

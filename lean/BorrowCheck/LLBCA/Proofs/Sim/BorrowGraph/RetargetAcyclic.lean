@@ -66,7 +66,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => w.zeroLoans = v.zeroLoans)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.zeroLoans]
   case ifThenElse =>
     intros; subst_vars; simp only [Value.zeroLoans]; assumption
@@ -153,6 +153,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case fnPtr => intros; trivial
 
 theorem SubtypeSteps.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : SubtypeSteps D Δ Γ v w) : w.zeroLoans = v.zeroLoans := by
@@ -188,7 +189,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
-  | bot v τ => cases h
+  | bot v τ | fnPtr f αs τs τ_fn => cases h
 
 /-- A zero-distance path to a mutable/cyclic loan contributes its identifier
     to the source's `zeroLoans` list. -/
@@ -334,7 +335,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
       | box v
       | mutBorrow id α₀ α τ_p v
       | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v
-      | shrBorrow id α₀ τ₀ α τ => simp [Value.zeroLoans] at hmem
+      | shrBorrow id α₀ τ₀ α τ | fnPtr f αs τs τ_fn => simp [Value.zeroLoans] at hmem
   exact aux (sizeOf v) v le_rfl h
 
 /-- Zero-distance loan reads can be transported backwards across any finite
@@ -421,7 +422,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]
   case ifThenElse =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]; assumption
@@ -475,7 +476,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case lit | var | tuple | adt | mutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow
   | mutLoan | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
   | box | bot | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow => intros; trivial
+  | cyclicResBorrow | fnPtr => intros; trivial
 
 private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, c)) : (ℓ, c.zeroLoans) ∈ v.ownerZeroKeys := by
@@ -487,7 +488,7 @@ private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
       exact List.mem_cons_self
   | lit | var | tuple | mutLoan | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
   | shrBorrow | deadShrBorrow | box | adt | bot | cyclicMutLoan | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
+  | activatedResBorrow | cyclicResBorrow | fnPtr => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
 theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
     (hr : Read v P w) (hc : w.toBorrowCurrent = some (ℓ, c)) :
@@ -586,7 +587,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           have hsz := List.sizeOf_lt_of_mem hc
           obtain ⟨P, w, d, hr, hd, hz⟩ := ih (sizeOf c) (by simp at hn; omega) hm rfl
           exact ⟨.field i :: P, w, d, .fieldAdt rfl hg rfl hr, hd, hz⟩
-      | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow => cases h
+      | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | fnPtr => cases h
 
 private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
@@ -677,7 +678,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | shrBorrow id α₀ τ₀ α τ
       | deadShrBorrow α τ v
       | adt T n cons αs τs vs
-      | bot v τ => cases hid
+      | bot v τ | fnPtr f αs τs τ_fn => cases hid
 
 /-- A well-formed environment obtained by ordinary binding retargeting preserves
     counted borrow-dependency acyclicity. Only zero-distance loan reads need

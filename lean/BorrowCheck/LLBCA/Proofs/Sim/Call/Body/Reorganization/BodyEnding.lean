@@ -16,6 +16,12 @@ theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
       simp only [BC.Value.noLifetimeFor]
       exact ⟨ihl h.1, ihr h.2⟩
   | lit l => intro h; simp only [BC.Value.noLifetimeFor]
+  | fnPtr τs τ ihs ih =>
+      intro h
+      simp only [BC.Value.noLifetimeFor]
+      refine ⟨fun τ' hτ' => ?_, ih h.2⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ'
+      exact ihs _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.1 i hi)
   | var a => intro h; simp only [BC.Value.noLifetimeFor]
   | tuple τs ih =>
       intro h
@@ -127,6 +133,15 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       subst hτ; subst hτ'
       simp only [BC.Value.subst]
       exact .lit rfl rfl
+  | @fnPtr τ τ' τ₀ τ'₀ τs τs' hτ hτ' hlen hs hout ih ihout =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.ArityOk] at ha
+      simp only [BC.Value.subst]
+      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ (ihout ha.2)
+      intro i hi
+      have hi' : i < τs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using ih i hi' (BC.Values.ArityOk.get ha.1 i hi')
   | @var τ τ' a hτ hτ' =>
       intro ha
       subst hτ; subst hτ'

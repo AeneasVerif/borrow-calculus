@@ -13,7 +13,7 @@ abbrev BlockSubst := BlockId ↪ BlockId
 
 mutual
 def Value.ids : Value → Finset BlockId
-  | .lit _ | .bot _ => ∅
+  | .lit _ | .bot _ | .fnPtr .. => ∅
   | .ptr π _ => {π.id_block}
   | .tuple vs | .adt _ _ _ vs => Values.ids vs
 
@@ -36,6 +36,7 @@ def Value.rename (σ : BlockSubst) : Value → Value
   | .adt T n τs vs => .adt T n τs (vs.map (Value.rename σ))
   | .bot τ => .bot τ
   | .ptr π τ => .ptr (π.rename σ) τ
+  | .fnPtr f τs => .fnPtr f τs
 
 def Block.rename (σ : BlockSubst) : Block → Block
   | .value v => .value (v.rename σ)

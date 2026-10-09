@@ -172,6 +172,14 @@ theorem Value.LayoutEquivalent.write {D : DeclCtx} {v w : Value}
           exact ⟨_, .base hP rfl, hn⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      cases hwrite with
+      | base hP ho =>
+          subst ho
+          exact ⟨_, .base hP rfl, hn⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       cases hwrite with

@@ -50,6 +50,10 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Γ
+  -- As for ADTs, the lifetimes of the instantiation of a function pointer are
+  -- ignored here and eliminated by the lifetime-ending judgement
+  -- (`EndValue-FnPtr`).
+  | .fnPtr .. => True
   | .ifThenElse _ _ v _ _ => v.noLifetimeFor Γ
 
 /-- `closed_cycles(Ω)`: every cyclic mutable loan lies inside its matching
@@ -283,6 +287,16 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ v v'
+  /-- EndValue-FnPtr: the dead lifetimes of the instantiation and of the type
+      arguments are replaced by `∅` (the type arguments only change through
+      their lifetimes), and the visible type is ended. -/
+  | fnPtr : ∀ {v v' : Value} {f : String} {αs : List (Option Lifetime)}
+      {τs τs' : List BC.Value} {τ_fn τ'_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      v' = .fnPtr f (BC.endLftArgs Γ αs) τs' τ'_fn →
+      τs' = τs.map (BC.Value.endDeadLifetimes Γ) →
+      BC.Value.EndLifetimes D Γ τ_fn τ'_fn →
+      EndLifetimes D Γ v v'
 
   | ifThenElse : ∀ {source target v v' : Value} {s : SymbolId} {b : Bool}
       {τ_i_0 τ'_i_0 τ τ' : BC.Value},
@@ -385,6 +399,9 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .bot none (τ.substLifetimes σ)
   | .bot (some v) τ =>
       .bot (some (v.substLifetimes σ)) (τ.substLifetimes σ)
+  | .fnPtr f αs τs τ_fn =>
+      .fnPtr f (αs.map (fun α => α.map σ)) (τs.map (BC.Value.substLifetimes σ))
+        (τ_fn.substLifetimes σ)
   | .ifThenElse s b v τ_i_0 τ =>
       .ifThenElse s b (v.substLifetimes σ) (τ_i_0.substLifetimes σ) (τ.substLifetimes σ)
 
@@ -500,6 +517,7 @@ def Value.Endable
         ∃ αs, αs? = some αs ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
+  | .fnPtr .. => True
   | .ifThenElse _ _ v _ τ => v.Endable D Δ Γ ∧ τ.Endable D Δ.toBC Γ
 
 abbrev Values.Endable
@@ -518,6 +536,82 @@ def Endable
     (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
     (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ
+
+/-- `endable_source(𝒟, Δ, Γ, Α, inside, τ)`: the BC type `τ` has an endable or
+    forgettable supertype (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+@[typst "pendablesource" [true, true, true, true, true, true] false]
+def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+    (inside : Bool) (τ : BC.Value) : Prop :=
+  ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
+    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α inside τ')
+
+mutual
+/-- `endable_dying(𝒟, Δ, Γ, Α, inside, v)`: every borrow of `v` whose concrete
+    lifetime is dead in `Γ` can give back (`doc/Proofs/llbca.typ`,
+    § Reorganizations). `Α` is threaded as in `Value.WellFormed`; BC types are
+    never entered. -/
+@[typst "pendabledying" [true, true, true, true, true, true] false]
+def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+    (inside : Bool) (v : Value) : Prop :=
+  match v with
+  | .lit _ _ => True
+  | .var _ v => v.EndableDying D Δ Γ Α inside
+  | .tuple vs => Values.EndableDying D Δ Γ Α inside vs
+  | .mutBorrow _ α₀ _ _ τ_p v_c =>
+      (LftDead Γ (some α₀) → BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p) ∧
+      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true
+  | .deadMutBorrow .. => True
+  | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c true
+  | .mutLoan _ _ α₀ _ τ_f τs =>
+      LftDead Γ (some α₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)
+  | .cyclicMutLoan .. => True
+  | .virtualMutLoan _ _ v _ _ => v.EndableDying D Δ Γ Α inside
+  | .fakeMutLoan _ v => v.EndableDying D Δ Γ Α inside
+  | .shrLoan vis _ α v =>
+      v.EndableDying D Δ Γ (if vis then insert α Α else Α) inside
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .resBorrow _ _ α₀ _ τ_p τs β₀ _ _ τ_f =>
+      (LftDead Γ (some α₀) →
+        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) true
+          (latestFuture τ_p τs)) ∧
+      (LftDead Γ (some β₀) → BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f)
+  | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α inside
+  | .cyclicResBorrow _ _ β₀ _ _ τ_f τ_p τs =>
+      LftDead Γ (some β₀) →
+        BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f ∧
+        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) true
+          (latestFuture τ_p τs)
+  | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
+      (res = true ∧ LftDead Γ (some α₀) →
+        BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
+      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)) ∧
+      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true
+  | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α inside
+  | .cyclicResLoan _ _ Α_c β₀ _ τ_f τs v_c =>
+      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)) ∧
+      v_c.EndableDying D Δ Γ Α_c true
+  | .box v => v.EndableDying D Δ Γ Α true
+  | .bot none _ => True
+  | .bot (some v) _ => v.EndableDying D Δ Γ Α inside
+  | .fnPtr .. => True
+  | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α inside υs
+  | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α inside
+
+/-- Pointwise `endable_dying` of a list of values. -/
+def Values.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+    (inside : Bool) (vs : List Value) : Prop :=
+  match vs with
+  | [] => True
+  | v :: tl => v.EndableDying D Δ Γ Α inside ∧ Values.EndableDying D Δ Γ Α inside tl
+end
+
+/-- `endable_dying(𝒟, Δ, Γ, Ω)`: every binding of `Ω`, named and anonymous, in
+    every frame, satisfies `endable_dying` at `Α = ∅` and `inside = false`
+    (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+@[typst "pendabledyingenv" [true, true, true, true] false]
+def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ Γ ∅ false
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
@@ -573,7 +667,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ (some α₀) →
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
-      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p v_c.sharedCore v_c.toBC) Ω₁ →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
@@ -637,7 +731,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          pinned initial current view is the shared core of the *original*
          borrowed value. -/
       EnvWrite Ω π_b
-        (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p v_c.sharedCore v'_c.toBC v'_c) Ω' →
+        (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) v'_c.toBC v'_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/
@@ -837,7 +931,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.EndableLifetimeCtx Γ Alpha →
-      Endable D Δ (Γ.killSet Alpha) Ω →
+      Env.EndableDying D Δ (Γ.killSet Alpha) Ω →
       Γ' = Γ.killSet Alpha →
       ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe →
       Ωe.noLifetimeFor (Γ.killSet Alpha) →
@@ -914,6 +1008,7 @@ attribute [docRule "CyclicMutBorrow"] Value.EndLifetimes.cyclicMutBorrow
 attribute [docRule "VirtualMutLoan"] Value.EndLifetimes.virtualMutLoan
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
+attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 
 attribute [docRule "DeadMutableBorrow"] DirectReorgEnd.deadMutBorrow

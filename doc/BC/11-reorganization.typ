@@ -108,6 +108,14 @@ in $tau$ with $emptyset$.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [End-FnPtr],
+      $forall k. quad #jend($cal(D)$, $Gamma$, $tau_k$, $tau'_k$)
+        quad #jend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [End-ReservedBorrow],
       $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
         thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
@@ -147,17 +155,17 @@ in $tau$ with $emptyset$.
         thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i
         quad forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
-      $#jend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
-        $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
+      $#jend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
+        $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Cons],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
         quad forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
-        tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+      $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
     ) $),
     $ #nrule(
       name: [End-Symbolic],
@@ -201,8 +209,8 @@ Note that we only explore current types: we do not recurse into promised types
   align: top,
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $a$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau$))$)$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), #pendable($cal(D)$, $Delta$, $Gamma$, $tau_i$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$)$], [$::=$],
+    [$forall i, #pendable($cal(D)$, $Delta$, $Gamma$, $tau_i$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$], [$::=$],
     [
       $((Gamma tack.r #ldead($alpha^?$))
@@ -237,19 +245,20 @@ Note that we only explore current types: we do not recurse into promised types
           $#tbot($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$))$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau$)$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$], [$::=$],
     [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
       #linebreak()
       $quad #kw("if") thin #padtlftpending($Gamma$, $#ov($alpha^?$)$) thin #kw("then")$
       #linebreak()
       $quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-        $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$
+        $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$
       #linebreak()
       $quad #kw("else")$
       #linebreak()
       $quad quad forall j, #dat($T_d$, "forget", $j$)
         arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)$], [$::=$],
     [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$)$],
     [$::=$], [$#kw("true")$],
@@ -266,8 +275,8 @@ to be more precise that than.
 
 The ADT case relies on the following auxiliary predicate:
 $
-#padtlftpending($Gamma$, $#ov($alpha^?$)$) ::=
-  exists i < #ov($alpha^?$).#kw("length"). thin
+#padtlftpending($Gamma$, $#ov($alpha^?_i$)$) ::=
+  exists i < #ov($alpha^?_i$).#kw("length"). thin
   Gamma tack.r #ldead($alpha^?_i$)
 $
 

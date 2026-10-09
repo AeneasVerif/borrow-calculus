@@ -1474,6 +1474,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
   | box => simp_all [Value.loanId]
   | adt => simp_all [Value.loanId]
   | bot => simp_all [Value.loanId]
+  | fnPtr => simp_all [Value.loanId]
 
 private theorem loanId_notBot {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
@@ -1497,6 +1498,7 @@ private theorem loanId_notBot {r : Value} {ℓ : LoanId}
   | box => simp_all [Value.loanId]
   | adt => simp_all [Value.loanId]
   | bot => simp_all [Value.loanId]
+  | fnPtr => simp_all [Value.loanId]
 
 private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
     (h : r.mutBorrowId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
@@ -1520,6 +1522,7 @@ private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
   | box => simp_all [Value.mutBorrowId]
   | adt => simp_all [Value.mutBorrowId]
   | bot => simp_all [Value.mutBorrowId]
+  | fnPtr => simp_all [Value.mutBorrowId]
 
 private theorem Write.loanIds_back {source target : Value} {P : PathElems}
     {τ : BC.Value} {ℓ : LoanId} (hw : Write source P (.bot none τ) target)

@@ -510,7 +510,7 @@ theorem MBSetup.relNode (h : MBSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {
         rw [hl] at h₂
         cases h₂
         exact .bottom hm rfl ⟨τ₁, h₁, hcomp⟩ ⟨τ₁, τ_b, h₁, by simp [LLBC.Value.layout], hcomp⟩
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
     | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
     | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
         cases hr
@@ -524,7 +524,7 @@ theorem MBSetup.relNode (h : MBSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {
         cases LLBC.EnvRead.deterministic hborrow h.hb
         subst hm
         exact hrel _ (.refl rfl) hnd
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr
     | cyclicMutLoan _ hr | cyclicMutBorrow _ hr | cyclicResLoan _ hr
     | cyclicResBorrow _ _ hr | box _ _ hr =>

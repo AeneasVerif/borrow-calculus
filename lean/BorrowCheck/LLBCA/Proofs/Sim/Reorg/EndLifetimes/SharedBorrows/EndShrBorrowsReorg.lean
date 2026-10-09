@@ -312,7 +312,7 @@ private theorem Value.endHardShrBorrows_steps
       generalizing v with
   | h n ih =>
     cases v with
-    | resBorrow | cyclicResBorrow => exact .refl
+    | resBorrow | cyclicResBorrow | fnPtr => exact .refl
     | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
         have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
         simpa only [Value.endHardShrBorrows] using hc.wrap

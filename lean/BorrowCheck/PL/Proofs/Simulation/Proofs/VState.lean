@@ -361,6 +361,7 @@ theorem Ren.moveable {Ω : LLBC.Env} {v : LLBC.Value} (hm : LLBC.Moveable Ω v) 
     ∀ {Ω'}, Ren tmp Ω Ω' → LLBC.Moveable Ω' v := by
   induction hm with
   | lit hv => exact fun _ => .lit hv
+  | fnPtr hv => exact fun _ => .fnPtr hv
   | tuple hv _ ih => exact fun h => .tuple hv fun w hw => ih w hw h
   | adt hv _ ih => exact fun h => .adt hv fun w hw => ih w hw h
   | mutBorrow hv => exact fun _ => .mutBorrow hv
@@ -380,6 +381,7 @@ theorem Ren.overwritable {Ω : LLBC.Env} {v : LLBC.Value} (hm : LLBC.Overwritabl
     ∀ {Ω'}, Ren tmp Ω Ω' → LLBC.Overwritable Ω' v := by
   induction hm with
   | lit hv => exact fun _ => .lit hv
+  | fnPtr hv => exact fun _ => .fnPtr hv
   | bot hv => exact fun _ => .bot hv
   | tuple hv _ ih => exact fun h => .tuple hv fun w hw => ih w hw h
   | adt hv _ ih => exact fun h => .adt hv fun w hw => ih w hw h

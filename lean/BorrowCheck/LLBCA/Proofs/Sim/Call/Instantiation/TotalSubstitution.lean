@@ -12,6 +12,8 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     typeVars := B.toList.map (fun a => ⟨a, .invariant⟩)
     constructors := []
     move := none
+    callable := B.toList.map (fun _ => false)
+    hasCallable := false
     forget := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
 
@@ -179,28 +181,23 @@ theorem compat_subst {D : BC.DeclCtx} {σ : BC.Subst} {a b : BC.Value}
   rw [he₀, he₁]
   exact BC.Compat.substDecl hD h ha
 
-theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
-    {σ : BC.Subst} {a b : BC.Value} (hD : D.WellFormed)
+/-- Shared subtyping transports along a total substitution. The shared
+`FnPtr` rule compares components with regular subtyping, so the selected type
+arguments must be forgettable, as for `subtype_subst`. -/
+theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
+    {σ : BC.Subst} {a b : BC.Value}
+    (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.SharedSubtype D Δ Ξ a b) :
-    BC.SharedSubtype D Δ' Γ (a.subst σ) (b.subst σ) := by
-  let F := Ξ.live ∪ (a.allLifetimes ∪ b.allLifetimes)
-  let B := a.typeVars ∪ b.typeVars
-  have he₀ : a.subst σ = a.substDecl (finiteDecl F B)
-      (F.toList.map (fun α => some (σ.applyLft α))) (B.toList.map σ.applyTy) :=
-    subst_eq_substDecl_of_support a
-      (fun _ ha => finiteDecl_lftArg
-        (Finset.mem_union_right _ (Finset.mem_union_left _ ha)))
-      (fun _ ha => finiteDecl_tyArg (Finset.mem_union_left _ ha))
-  have he₁ : b.subst σ = b.substDecl (finiteDecl F B)
-      (F.toList.map (fun α => some (σ.applyLft α))) (B.toList.map σ.applyTy) :=
-    subst_eq_substDecl_of_support b
-      (fun _ hb => finiteDecl_lftArg
-        (Finset.mem_union_right _ (Finset.mem_union_right _ hb)))
-      (fun _ hb => finiteDecl_tyArg (Finset.mem_union_right _ hb))
-  rw [he₀, he₁]
-  exact BC.SharedSubtype.substituteDecl hD h
-    (finiteDecl_lftSubstOk (fun _ ha => Finset.mem_union_left _ ha) hm) ha hb
+    (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hvars : ∀ x, BC.TyVarForget Δ_d x →
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
+    (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.SharedSubtype D Δ_d Ξ a b) :
+    BC.SharedSubtype D Δ Γ (a.subst σ) (b.subst σ) := by
+  obtain ⟨T_d, αs, τs, hok, he, _⟩ :=
+    exists_exact_adapter B ∅ [a, b] hm hbound hvars
+  have hs := BC.SharedSubtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
+  rw [← he a (by simp), ← he b (by simp)] at hs
+  exact hs
 
 private theorem exists_value_adapter (σ : BC.Subst) (vs : List BC.Value)
     (αs : List (Option Lifetime)) :
@@ -270,6 +267,12 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
   | var a =>
       rw [BC.Value.subst]
       exact hσ a (BC.Value.WellFormed.var_iff.mp hw)
+  | fnPtr ts t ihs ih =>
+      simp only [BC.Value.WellFormed] at hw
+      rw [BC.Value.subst, BC.Value.WellFormed]
+      refine ⟨fun u hu => ?_, ih hw.2⟩
+      obtain ⟨w, hw', rfl⟩ := List.mem_map.mp hu
+      exact ihs w hw' (hw.1 w hw')
   | tuple ts ih =>
       simp only [BC.Value.subst, BC.Value.WellFormed.tuple_iff]
       intro t ht

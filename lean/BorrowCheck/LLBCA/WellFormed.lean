@@ -2,6 +2,10 @@ module
 
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.WellFormed
+public import BorrowCheck.BC.Callable
+public import BorrowCheck.BC.Endable
+public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.Moveable
 
 @[expose] public section
 
@@ -208,6 +212,42 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
       BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
+  /- Function pointers: see `doc/Proofs/llbca.typ`, § Function pointers. In
+     the intermediate states of the lifetime-ending reorganization
+     (`allowDead`), the conditions marked (*) in the reference are required
+     for the instantiation in which the dead lifetimes are replaced with `∅`
+     (as computed by `EndValue-FnPtr`). -/
+  | .fnPtr f αs τs τ_fn =>
+      let αs' := if allowDead then BC.endLftArgs Γ αs else αs
+      let τs' := if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs
+      ∃ f_d, D.HasFunDecl f f_d ∧
+        -- the instantiation has the proper lengths
+        αs.length = f_d.lifetimes.length ∧
+        τs.length = f_d.typeVars.length ∧
+        -- the visible type is a well-formed function pointer type
+        (∃ τs' τ', τ_fn = .fnPtr τs' τ') ∧
+        BC.Value.WellFormed D Δ.toBC τ_fn ∧
+        -- the instantiated signature is a subtype of the visible type
+        BC.Subtype D Δ.toBC Γ ∅ (f_d.sig αs τs).type τ_fn ∧
+        -- (*) the instantiated signature is callable, considering `∅` as live
+        (f_d.sig αs' τs').type.CallableAt D Δ.toBC (BC.LftLiveOpt Γ)
+          (BC.Value.AllValidLifetimes Γ) ∧
+        -- (*) the lifetime constraints of `f_d` hold for the instantiation
+        Γ.Satisfies (f_d.sig αs' τs').constraints ∧
+        -- the conditions of `Rv-FnPtr` (BC) on the type arguments that survive
+        -- the end of lifetimes
+        (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) ∧
+        -- the type arguments do not contain symbolic identifiers
+        (∀ τ_j ∈ τs, τ_j.symbols = ∅) ∧
+        -- (*) the type arguments have valid lifetimes
+        (∀ τ_j ∈ τs', τ_j.AllValidLifetimes Γ) ∧
+        (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+          τ_j.isMoveable D Δ.toBC) ∧
+        (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+          BC.Forgettable D Δ.toBC Γ ∅ false τ_j) ∧
+        -- (*) the callable clause of `f_d`, considering `∅` as live
+        (∀ j τ_j, τs'[j]? = some τ_j → f_d.callableClause j = true →
+          τ_j.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ))
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=

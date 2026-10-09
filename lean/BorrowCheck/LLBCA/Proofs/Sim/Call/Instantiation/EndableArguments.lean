@@ -198,6 +198,7 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact ihυ _ (List.getElem_mem hi) (hw.2.2 _ (List.getElem_mem hi))
         (BC.Values.AllValidLifetimes.get hl i hi) (BC.Values.EndableAll.get he i hi)
   | bot τ ih => intro hw hl he; trivial
+  | fnPtr τs τ ihs ih => intro hw hl he; trivial
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ : BC.Value} (hD : D.WellFormed)

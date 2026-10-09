@@ -30,7 +30,7 @@ theorem Value.expand_eq_mutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.mutLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, ts, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -87,7 +87,7 @@ theorem Value.expand_eq_cyclicMutLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.cyclicMutLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, ts, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -145,7 +145,7 @@ theorem Value.expand_eq_mutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.mutBorrow.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨p₀, p, w, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -205,7 +205,7 @@ theorem Value.expand_eq_cyclicMutBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.cyclicMutBorrow.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨τ'_p_0, p, τ'_c_0, q, w, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -265,7 +265,7 @@ theorem Value.expand_eq_resLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.resLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨p, w, f, ts, rfl, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -324,7 +324,7 @@ theorem Value.expand_eq_resBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.resBorrow.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨p, ts, f₀, f, rfl, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -382,7 +382,7 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.cyclicResLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f, ts, w, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -441,7 +441,7 @@ theorem Value.expand_eq_cyclicResBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.cyclicResBorrow.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨f₀, f, p, ts, rfl, rfl, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -498,7 +498,7 @@ theorem Value.expand_eq_shrBorrow {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.shrBorrow.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨τ₀', τ', rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -554,7 +554,7 @@ theorem Value.expand_eq_shrLoan {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, Value.shrLoan.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl⟩ := h
       exact ⟨w, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -608,7 +608,7 @@ theorem Value.expand_eq_lit {s : SymbolId} {c : Bool} {y : Value}
   cases y with
   | lit q' lv' =>
       simpa only [Value.expand] using h
-  | var =>
+  | var | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | tuple =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -666,7 +666,7 @@ theorem Value.expand_eq_ifThenElse {s : SymbolId} {c : Bool} {y : Value}
       simp only [Value.expand, hs, ↓reduceIte, Value.ifThenElse.injEq] at h
       obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨w', τ'_i_0, τ', rfl, hs, rfl, rfl, rfl⟩
-  | lit =>
+  | lit | fnPtr =>
       simp only [Value.expand, reduceCtorEq] at h
   | var =>
       simp only [Value.expand, reduceCtorEq] at h
@@ -1527,7 +1527,7 @@ private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
   cases v with
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
-  | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+  | lit | fnPtr | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
@@ -1541,7 +1541,7 @@ private theorem toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
   cases v with
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp [Value.toMutOrCyclicLoan, eq_comm]
-  | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
+  | lit | fnPtr | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toMutOrCyclicLoan]

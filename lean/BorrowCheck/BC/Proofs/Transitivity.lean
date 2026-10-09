@@ -16,7 +16,7 @@
   `BC.Proofs.SharedTransitivity`.
 
   `Forgettable.of_subtype` recurses structurally on the subtyping derivation,
-  through `Subtype.rec` — plain structural recursion, with no measure on the
+  through `Subtype.recSub` — plain structural recursion, with no measure on the
   compared values. That matters because `Subtype-Adt-Struct` unfolds a
   structure into `𝒟`'s declared field types,
   which a declaration such as `struct T⟨X⟩ { (X, X, X) }` makes strictly larger
@@ -90,6 +90,7 @@ private theorem Forgettable.ifThenElse_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
   | cons he => cases he
   | struct he => cases he
   | bot he => cases he
+  | fnPtr he => cases he
   | symbolic he => cases he
 
 set_option maxHeartbeats 2000000 in
@@ -129,7 +130,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hself : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option Lifetime),
       β ∈ Α' → ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ :=
     fun β hβ => Or.inr (Or.inr ⟨β, hβ, LftLe.refl rfl⟩)
-  refine Subtype.rec
+  refine Subtype.recSub
     (motive_1 := fun Γ Α a b _ => a.WellFormed D Δ →
       ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
         (∀ β ∈ Α, ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ) →
@@ -141,11 +142,11 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse h hwa (Ctx.Le.refl Γ) hself hb
   case literalValue => intros; exact .lit (by assumption)
   case symbolicElim => intros; exact .symbolic (by assumption)
@@ -158,6 +159,8 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .ifThenElse rfl (ih₀ hw.2.1 hΓ hΑ hparts.1) (ih₁ hw.2.2 hΓ hΑ hparts.2)
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
+  case fFnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
   case resLoan =>
       intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
         ha hb' hα hβ hp hc hf ihp ihc ihf hwa Γ' Α' ins hΓ hΑ hb

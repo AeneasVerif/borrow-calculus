@@ -52,6 +52,21 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
     (h : ∀ α ∈ v.allLifetimes, ρ α = α) : v.substLifetimes ρ = v := by
   cases v with
   | lit l => simp only [Value.substLifetimes]
+  | fnPtr f αs τs τ_fn =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have hl : αs.map (fun α => α.map ρ) = αs := by
+        apply map_fixed
+        intro α hα
+        apply optional_fixed
+        intro β hβ
+        apply h.1.1 β
+        apply List.mem_toFinset.mpr
+        apply List.mem_flatMap.mpr
+        refine ⟨α, hα, ?_⟩
+        cases α with
+        | none => simp [optionalLifetimeSet] at hβ
+        | some α => simpa [optionalLifetimeSet] using hβ
+      simp only [Value.substLifetimes, hl, type_list_fixed h.1.2, substLifetimes_fixed τ_fn h.2]
   | ifThenElse s b v τ_i_0 τ =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h.1.1,

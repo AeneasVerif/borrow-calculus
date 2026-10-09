@@ -86,6 +86,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
               exact ⟨hv, hal.2.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      | fnPtr f αs τs τ_fn => simpa only [Value.toBC] using hal.2.2
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           apply BC.Values.AllValidLifetimes.of_get

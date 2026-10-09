@@ -190,7 +190,7 @@ private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
       exact .mutLoanLive rfl ht hl hi
   | var hv | lit hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv | shrBorrowDead hv
   | shrBorrowLive hv | shrLoanDead hv | shrLoanLive hv | resBorrow hv | resLoan hv
-  | box hv | adt hv | cons hv | bot hv => cases hv
+  | box hv | adt hv | cons hv | bot hv | fnPtr hv => cases hv
 
 /-- Construct the nested reserved return from the prepared sequences. This
     gives the actual raw ending, pinned BC result, and strict runtime decrease;
@@ -328,11 +328,11 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
       | symbolic hv | ifThenElse hv => cases hv
       | mutLoan hv hi ha => cases hv; exact ⟨hi, ha⟩
       | var hv | box hv | tuple hv | lit hv | mutBorrow hv | shrBorrow hv | shrLoan hv
-      | resBorrow hv | resLoan hv | adt hv | cons hv | struct hv | bot hv => cases hv
+      | resBorrow hv | resLoan hv | adt hv | cons hv | struct hv | bot hv | fnPtr hv => cases hv
   | var hv | tuple hv | lit hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
   | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResBorrow hv
-  | cyclicResBorrow hv | resLoan hv | activatedResLoan hv | box hv | bot hv | adt hv => cases hv
+  | cyclicResBorrow hv | resLoan hv | activatedResLoan hv | box hv | bot hv | adt hv | fnPtr hv => cases hv
 
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}

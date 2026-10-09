@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableDying
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ClosedCyclesSimple
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
 
@@ -119,7 +120,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
-      hreorgInv.endable rfl hendingSteps hnoneFin hclosedFin
+      hreorgInv.endableDying rfl hendingSteps hnoneFin hclosedFin
       hendLift)).trans
       hdropStep,
     hsim'', by rw [hto'', hto]⟩

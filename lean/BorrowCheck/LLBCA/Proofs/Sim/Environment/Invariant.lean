@@ -393,6 +393,7 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | box => simp [Value.loanId]
   | adt => simp [Value.loanId]
   | bot => simp [Value.loanId]
+  | fnPtr => simp [Value.loanId]
   | resLoan => simp [Value.loanId, eq_comm]
   | cyclicResLoan => simp [Value.loanId, eq_comm]
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
@@ -423,6 +424,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | box => simp [Value.mutBorrowId]
   | adt => simp [Value.mutBorrowId]
   | bot => simp [Value.mutBorrowId]
+  | fnPtr => simp [Value.mutBorrowId]
   | resBorrow => simp [Value.mutBorrowId, eq_comm]
   | cyclicResBorrow => simp [Value.mutBorrowId, eq_comm]
   | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>

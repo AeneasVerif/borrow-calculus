@@ -220,7 +220,7 @@ theorem accessHead_borrowCurrent (v : Value) :
   | mutLoan α c | shrLoan α c => exact accessHead_borrowCurrent c
   | resLoan α p c β f => exact accessHead_borrowCurrent f
   | lit | symbolic | ifThenElse | var | tuple | mutBorrow | shrBorrow | resBorrow
-  | box | adt | cons | bot => rfl
+  | box | adt | cons | bot | fnPtr => rfl
 
 theorem SourceConstructorRefines.pullback_mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime} {p old new : Value}
@@ -517,7 +517,7 @@ theorem SharedSubtypeVT.pending_current
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
   | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | mutLoanRight ht | shrLoanRight ht => cases ht
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:

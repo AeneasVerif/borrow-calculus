@@ -17,7 +17,7 @@ def Value.ScalarAdmits (lit : Literal.Val) : Value → Prop
 theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} (h : SharedSubtype D Δ Γ a b)
     (lit : Literal.Val) : a.ScalarAdmits lit → b.ScalarAdmits lit := by
-  apply SharedSubtype.rec
+  apply SharedSubtype.recShared
     (motive_1 := fun _ a b _ => a.ScalarAdmits lit → b.ScalarAdmits lit)
     (motive_2 := fun _ _ _ _ _ => True)
     (t := h)
@@ -43,7 +43,7 @@ theorem SharedSubtype.scalarAdmits {D : DeclCtx} {Δ : TyVarCtx}
       | i32 n => cases he
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight
   | box | tuple | bot
-  | adt | cons | consAdt | adtStruct =>
+  | adt | cons | consAdt | adtStruct | fnPtr =>
     intros
     subst_vars
     trivial

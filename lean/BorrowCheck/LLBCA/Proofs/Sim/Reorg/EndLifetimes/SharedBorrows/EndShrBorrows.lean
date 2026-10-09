@@ -12,6 +12,7 @@ mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
   | .lit q lv => .lit q lv
+  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f => .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f
@@ -117,7 +118,7 @@ def Value.NoHardShrBorrow
   | .lit _ _ => True
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
-  | .resBorrow .. | .cyclicResBorrow .. => True
+  | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => True
   | .var _ v => v.NoHardShrBorrow Γ
   | .tuple vs => Values.NoHardShrBorrow Γ vs
   | .mutLoan .. => True
@@ -173,7 +174,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
     | activatedResBorrow α p β f v | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
         exact ih (v := v) (sizeOf v) (by simp at hsize ⊢; omega) rfl
     | resBorrow | cyclicResBorrow => trivial
-    | lit | mutLoan | cyclicMutLoan =>
+    | lit | mutLoan | cyclicMutLoan | fnPtr =>
         trivial
     | var name v =>
         exact ih (v := v) (sizeOf v) (by
@@ -322,7 +323,7 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLive Γ α₀) :
     v.NoHardShrBorrow Γ := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => trivial
+  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | fnPtr => trivial
   | var name inner =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.var rfl rfl hr))
   | box inner =>

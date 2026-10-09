@@ -358,6 +358,116 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
       EvalStmt D Δ Γ Ω n s o
+  /-- Eval-CallPtr-OutOfFuel -/
+  | callPtrOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
+      s = .callPtr p op ops →
+      n = 0 →
+      o = .outOfFuel →
+      EvalStmt D Δ Γ Ω n s o
+  /-- Eval-CallPtr-Body-Return: like `Eval-Call-Body-Return`, but some lifetimes
+      of the instantiation of the function pointer may have ended (they are
+      `∅`). A reorganization before the call introduces the lifetimes and
+      constraints needed (in practice: a fresh lifetime `γ`), the `∅` lifetimes
+      of the instantiation are replaced by `γ`, and a reorganization after the
+      call goes back to the original lifetime context `Γ`. The initial
+      environment `Ω₀` of the reference is the index `Ω`. -/
+  | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome}
+      {p op f f_d n' σ Γ₀ Ω'₀ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
+      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+      {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op ops →
+      n = n' + 1 →
+      Reorg D Δ Γ Ω Γ₀ Ω'₀ →
+      EvalOp D Δ Γ₀ Ω'₀ op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      BC.LftLive Γ₀ γ →
+      D.HasFunDecl f f_d →
+      m = ops.length →
+      m = f_d.inputs.length →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      (∀ (i : Nat) α α?, f_d.lifetimes[i]? = some α → αs[i]? = some α? →
+        σ.applyLft α = BC.Lifetime.substEmpty γ α?) →
+      (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
+        σ.applyTy a = BC.Value.substEmpty γ τ) →
+      (∀ k < m, ∀ op_k, ops[k]? = some op_k →
+        EvalOp D Δ Γ₀
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
+          op_k (υs k)
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
+      (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+        HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
+      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
+      (∀ c ∈ f_d.lifetimeConstraints,
+        BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
+      SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
+        (Ωs (m + 1)) →
+      Γ₁ = Γ₀.freeze →
+      EnvSubtype D Δ Γ₁
+        ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
+        Ω_e →
+      Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
+      EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
+        (.state .«return» Γ' Ω'₁) →
+      Γ'.Le Γ₁ →
+      Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
+      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      EnvWrite Ω'₁ π_o v_out Ω'₂ →
+      (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
+      EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
+      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
+      Ω'₄ = Ω'₃.popFrame →
+      Place Γ₀ Ω'₄ p .mut v_dest π_dest →
+      Compat D v_out v_dest →
+      Forgettable D Δ Γ₀ ∅ false v_dest →
+      Overwritable (Env.consAnon v_out Ω'₄) v_dest →
+      EnvWrite Ω'₄ π_dest v_out Ω'₅ →
+      Ω'₆ = Ω'₅.pushAnon v_dest →
+      Reorg D Δ Γ₀ Ω'₆ Γ Ω'' →
+      o = .state .unit Γ Ω'' →
+      EvalStmt D Δ Γ Ω n s o
+  /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
+      outcome is transmitted to the caller unchanged. -/
+  | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p op f f_d n' σ Γ₀ Ω'₀ Γ₁} {γ : Lifetime} {m : Nat}
+      {Ω_c Ω_e : Env} {αs : List (Option Lifetime)} {τs : List BC.Value}
+      {τ_fn : BC.Value} {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op ops →
+      n = n' + 1 →
+      Reorg D Δ Γ Ω Γ₀ Ω'₀ →
+      EvalOp D Δ Γ₀ Ω'₀ op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      BC.LftLive Γ₀ γ →
+      D.HasFunDecl f f_d →
+      m = ops.length →
+      m = f_d.inputs.length →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      (∀ (i : Nat) α α?, f_d.lifetimes[i]? = some α → αs[i]? = some α? →
+        σ.applyLft α = BC.Lifetime.substEmpty γ α?) →
+      (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
+        σ.applyTy a = BC.Value.substEmpty γ τ) →
+      (∀ k < m, ∀ op_k, ops[k]? = some op_k →
+        EvalOp D Δ Γ₀
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
+          op_k (υs k)
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
+      (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+        HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
+      (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
+      (∀ c ∈ f_d.lifetimeConstraints,
+        BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
+      SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
+        (Ωs (m + 1)) →
+      Γ₁ = Γ₀.freeze →
+      EnvSubtype D Δ Γ₁
+        ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
+        Ω_e →
+      Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
+      EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
+      (o.isAbort ∨ o.isOutOfFuel) →
+      EvalStmt D Δ Γ Ω n s o
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
       {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
@@ -418,6 +528,9 @@ attribute [docRule "Loop-Exit"] EvalStmt.loopExit
 attribute [docRule "Call-OutOfFuel"] EvalStmt.callOutOfFuel
 attribute [docRule "Call-Body-Return"] EvalStmt.callBodyReturn
 attribute [docRule "Call-Body-Stop"] EvalStmt.callBodyStop
+attribute [docRule "CallPtr-OutOfFuel"] EvalStmt.callPtrOutOfFuel
+attribute [docRule "CallPtr-Body-Return"] EvalStmt.callPtrBodyReturn
+attribute [docRule "CallPtr-Body-Stop"] EvalStmt.callPtrBodyStop
 attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue

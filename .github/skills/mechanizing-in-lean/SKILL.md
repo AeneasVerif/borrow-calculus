@@ -157,6 +157,33 @@ Pay attention to the position of ticks (i.e., the ' symbol): it is better to put
 the subscript (this is valid for the Lean and the typst): `$tau'_c$` rather than
 `$tau_c'$` (otherwise the tick is added to the subscript, not to the `tau`).
 
+## Indexed vectors in the reference
+
+This applies to every Typst reference file (`doc/BC/`, `doc/Proofs/`,
+`doc/PL.typ`, `doc/helpers.typ` examples). When a rule, definition or equation
+block refers to the elements of a vector through an index (e.g. `$tau_k$`,
+`$forall k.$`, `$upsilon_k$`), the vector notation in that same rule,
+definition or block must carry the same index: write `#ov($tau_k$)`, not
+`#ov($tau$)`. Keep decorations consistent too: the elements `$tau'_k$` go with
+`#ov($tau'_k$)`, and the elements `$alpha^?_i$` with `#ov($alpha^?_i$)`.
+
+Bad:
+```typst
+$forall k. quad #jcompat($cal(D)$, $tau_k$, $tau'_k$)$,
+$jcompat(cal(D), #tfnptr($#ov($tau$)$, $tau$), #tfnptr($#ov($tau'$)$, $tau'$))$
+```
+
+Good:
+```typst
+$forall k. quad #jcompat($cal(D)$, $tau_k$, $tau'_k$)$,
+$jcompat(cal(D), #tfnptr($#ov($tau_k$)$, $tau$), #tfnptr($#ov($tau'_k$)$, $tau'$))$
+```
+
+A vector whose elements are never referred to individually in the rule,
+definition or block may keep the undecorated form `#ov($tau$)`. When writing or
+reviewing reference changes, check every `#ov(...)` against the indexed
+occurrences in the same rule, definition or block.
+
 ## Reference-first rule changes
 
 **Always start with the reference. This is the first step, every time, without

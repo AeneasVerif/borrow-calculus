@@ -52,6 +52,10 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact .cons rfl rfl rfl (fun i hi => .refl rfl)
         rfl (fun i hi => ihv _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi))
   | bot τ ih => exact .bot rfl rfl (.refl rfl)
+  | fnPtr τs τ ihs ih =>
+      exact .fnPtr rfl rfl rfl
+        (fun i hi => ihs _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.1 i hi))
+        (ih h.2)
 
 /-- Source validity permits identity ending whenever an actual ending witness
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
@@ -163,6 +167,10 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst_vars
       simp only [Value.AllValidLifetimes] at h
       exact .botSome rfl rfl (ih h) (.refl rfl)
+  | fnPtr hs ht _ hτ =>
+      subst_vars
+      exact .fnPtr rfl (by rw [BC.endLftArgs_eq_self h.1])
+        (fnPtrArgs_endDead_self h.2.1).symm (bc_ending_refl_of_valid _ h.2.2)
 
 mutual
 /-- Proof-only: `v` with every stored cyclic set `Α_c` restricted to its
@@ -195,7 +203,7 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.restrictCyclicSets Γ) τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
   | v@(.deadMutBorrow _ _ _ _ _) | v@(.deadShrBorrow _ _ _) | v@(.resBorrow ..)
-  | v@(.bot none _) => v
+  | v@(.bot none _) | v@(.fnPtr ..) => v
 
 /-- Pointwise `Value.restrictCyclicSets`. -/
 noncomputable def _root_.BorrowCheck.LLBCA.Values.restrictCyclicSets (Γ : BC.LftCtx) : List Value → List Value
@@ -268,6 +276,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
   | .deadShrBorrow _ _ _ => rfl
   | .resBorrow .. => rfl
   | .bot none _ => rfl
+  | .fnPtr .. => rfl
 
 theorem _root_.BorrowCheck.LLBCA.Values.restrictCyclicSets_erased (Γ : BC.LftCtx) :
     ∀ vs : List Value,
@@ -408,6 +417,14 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | botSome hs ht hv hc ih =>
       subst_vars
       exact .botSome rfl rfl (ih h) (.refl rfl)
+  | fnPtr hs ht _ hτ =>
+      subst_vars
+      simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at h
+      rename_i τs _ _
+      refine .fnPtr (τs' := τs) rfl ?_ (fnPtrArgs_endDead_self h.2.1).symm
+        (bc_ending_refl_of_valid _ h.2.2)
+      rw [BC.endLftArgs_eq_self h.1]
+      rfl
 
 theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.AllValidLifetimes Γ Ω) (he : Env.EndLifetimes D Γ Ω Ω') :

@@ -28,7 +28,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 theorem SharedSubtypeVT.pendingBorrow_initial_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -58,7 +58,7 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 theorem SharedSubtypeVT.cyclicBorrow_live_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -82,7 +82,7 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he => cases he
+  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 end BorrowCheck.LLBCA
 

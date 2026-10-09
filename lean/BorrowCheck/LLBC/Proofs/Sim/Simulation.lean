@@ -143,6 +143,34 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
         hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     exact ⟨o_b_l, .callBodyStop rfl hn hinit_l hbody_l
       (hbody_rel.stop hstop), hbody_rel, hbody_state⟩
+  case callPtrOutOfFuel =>
+    intros
+    rename_i hs hn ho
+    exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
+  case callPtrBodyReturn =>
+    /- BLOCKED (`sorry`, blocker 24 in the function-pointer proof report):
+       effort only (proof architecture), no rule change needed any more. The
+       two LLBCα reorganizations are now matched by the LLBC ones of
+       `Eval-CallPtr-Body-*` (`Reorg.execution_transfer`), and the operand by
+       `EvalOp.toLLBC`. What is missing is the callee: `Call.initialized_body`
+       relates the callee bodies through the proof-side code observation
+       `Program.eraseLifetimes`, a `BC.Subst` that keeps `∅` and non-empty
+       lifetimes apart, whereas the instantiation `σ(a) = τ_j[∅ ↦ γ]` of the
+       LLBCα rule and the LLBC type arguments `τs'` of the pointer value are
+       only related up to `BC.Value.eraseLifetimes` (`ToLLBC-FnPtr`), which maps
+       every lifetime to `∅`; e.g. `τ_j = &∅ u32` gives `&γ u32` on the LLBCα
+       side while `τs'_j` may be `&∅ u32`. Closing this needs a code
+       observation up to optional lifetimes (`Statement.mapOptLifetimes (·↦∅)`)
+       throughout `LLBC/Proofs/Sim/Code/*` and a variant of
+       `Call.initialized_body` for `CallInit` at `FunDecl.erasedArgs`. -/
+    intros
+    -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
+    sorry
+  case callPtrBodyStop =>
+    /- BLOCKED (`sorry`, blocker 24): as `callPtrBodyReturn`. -/
+    intros
+    -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
+    sorry
   case empty =>
     intros
     rename_i hb hr ho
@@ -179,6 +207,9 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callOutOfFuel => intros; trivial
   case callBodyReturn => intros; trivial
   case callBodyStop => intros; trivial
+  case callPtrOutOfFuel => intros; trivial
+  case callPtrBodyReturn => intros; trivial
+  case callPtrBodyStop => intros; trivial
   case empty =>
     intros
     rename_i hb hr ho

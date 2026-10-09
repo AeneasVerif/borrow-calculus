@@ -48,22 +48,25 @@ annotating CMB, RL and CRL. ADT values do not record lifetime arguments, so the
 fields are checked against the field types at some lifetime arguments of the
 declared arity:
 $
-  #kw("local_layout")_cal(D)(#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v$)$)) &:=
+  #kw("local_layout")_cal(D)(#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_i$)$)) &:=
     exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   &quad #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length") and
     c < #dfield($T_d$, "constructors").#kw("length") and \
   &quad exists #ov($alpha^?$). thin
     #ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length") and \
-  &quad #kw("let") #ov($upsilon$) =
+  &quad #kw("let") #ov($upsilon_i$) =
     #dfield($T_d$, "fieldTypes") (c, #ov($alpha^?$), #ov($tau$)) #kw("in") \
-  &quad #ov($v$).#kw("length") = #ov($upsilon$).#kw("length")
-    and forall i < #ov($v$).#kw("length"). thin #compat($v_i$, $upsilon_i$) \
+  &quad m = #ov($v_i$).#kw("length") = #ov($upsilon_i$).#kw("length")
+    and forall i < m. thin #compat($v_i$, $upsilon_i$) \
   #kw("local_layout")_cal(D)(#vcmb($ell$, $tau$, $v$)) &:=
     exists alpha^?, tau_p, tau_c. thin
       #compat($tau$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) and \
   &quad #compat($tau_p$, $tau_c$) and #compat($v$, $tau_c$) \
   #kw("local_layout")_cal(D)(#vrl($ell$, $v$, $tau$)) &:= #compat($v$, $tau$) \
   #kw("local_layout")_cal(D)(#vcrl($ell$, $tau$, $v$)) &:= #compat($v$, $tau$) \
+  #kw("local_layout")_cal(D)(#vfnptr($f$, $#ov($tau$)$)) &:=
+    exists f_d. thin #dlookup($cal(D)$, $f$) = f_d and
+    #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length") \
   #kw("local_layout")_cal(D)(v) &:= #kw("true") quad ("otherwise").
 $
 
@@ -268,16 +271,18 @@ related where the matching CML is traversed (Rel-CyclicMutableLoan).
   $ #nrule(name: [Rel-Literal], $$,
     $#rel($n + 1$, $pi$, $v_"lit"$, $v_"lit"$)$) $,
   $ #nrule(name: [Rel-Tuple],
-    $#ov($v_l$).#kw("length") = #ov($v_r$).#kw("length")$,
-    $forall i < #ov($v_l$).#kw("length"). thin
+    $m = #ov($v_(l,i)$).#kw("length") = #ov($v_(r,i)$).#kw("length")$,
+    $forall i < m. thin
       #rel($n + 1$, $pi pconcat [.i]$, $v_(l,i)$, $v_(r,i)$)$,
-    $#rel($n + 1$, $pi$, $(#ov($v_l$))$, $(#ov($v_r$))$)$) $,
+    $#rel($n + 1$, $pi$, $(#ov($v_(l,i)$))$, $(#ov($v_(r,i)$))$)$) $,
   $ #nrule(name: [Rel-Adt],
-    $#ov($v_l$).#kw("length") = #ov($v_r$).#kw("length")$,
-    $forall i < #ov($v_l$).#kw("length"). thin
+    $m = #ov($v_(l,i)$).#kw("length") = #ov($v_(r,i)$).#kw("length")$,
+    $forall i < m. thin
       #rel($n + 1$, $pi pconcat [.i]$, $v_(l,i)$, $v_(r,i)$)$,
-    $#rel($n + 1$, $pi$, $#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_l$)$)$,
-      $#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_r$)$)$)$) $,
+    $#rel($n + 1$, $pi$, $#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_(l,i)$)$)$,
+      $#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v_(r,i)$)$)$)$) $,
+  $ #nrule(name: [Rel-FnPtr], $$,
+    $#rel($n + 1$, $pi$, $#vfnptr($f$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$)$) $,
   $ #nrule(name: [Rel-Bottom],
     $#compat($v_l$, $tau$)$,
     $#rel($n + 1$, $pi$, $v_l$, $#vbot($tau$)$)$) $,

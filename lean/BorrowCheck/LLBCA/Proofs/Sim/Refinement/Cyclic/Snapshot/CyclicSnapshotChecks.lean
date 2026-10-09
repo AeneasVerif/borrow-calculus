@@ -672,6 +672,10 @@ theorem Value.cyclicSnapshot_image_allValid_eh
           simp only [Value.toBC]
           exact ⟨hc, hal.2.2⟩
   | var name child => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+  | fnPtr f αs τs τ_fn =>
+      simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
+        Value.AllValidLifetimes] at hal
+      simpa only [Value.cyclicSnapshot, Value.toBC] using hal.2.2
   | box child =>
       simp only [Value.toBC, BC.Value.AllValidLifetimes]
       exact child.cyclicSnapshot_image_allValid_eh _ hal
@@ -874,7 +878,7 @@ theorem Value.cyclicSnapshot_allValid
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid true _ hal.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2⟩
-  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hal
   | var name c =>
       exact c.cyclicSnapshot_allValid hidden _ hal
         (hb.subread (Read.var rfl rfl (.base rfl rfl)))
@@ -1008,7 +1012,7 @@ theorem Value.cyclicSnapshot_allValid_ecs
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2⟩
-  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hal
   | var name c =>
       exact c.cyclicSnapshot_allValid_ecs hidden _ hal
         (hb.subread (Read.var rfl rfl (.base rfl rfl)))
@@ -1149,7 +1153,7 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2⟩
-  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hal
   | var name c =>
       exact c.cyclicSnapshot_allValid_eh_ecs hidden _ hal
         (hb.subread (Read.var rfl rfl (.base rfl rfl)))

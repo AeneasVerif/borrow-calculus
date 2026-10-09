@@ -50,7 +50,7 @@ private theorem bcForgettable_normalize_borrow {D Δ Γ Α inside α p c}
       cases hv
       exact .mutBorrow rfl (by simpa only [kill_normalize] using hs) hf
   | lit hv | var hv | tuple hv | shrBorrow hv | mutLoan hv | shrLoan hv
-  | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
+  | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
 private theorem bcForgettable_normalize_loan {D Δ Γ Α inside α f}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan α f)) :
@@ -61,7 +61,7 @@ private theorem bcForgettable_normalize_loan {D Δ Γ Α inside α f}
       cases hv
       exact .mutLoan rfl hf (hs.imp_right normalize_dead.mpr)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
-  | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
+  | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
 private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside α β p c f}
     (h : BC.Forgettable D Δ Γ Α inside (.resLoan α p c β f)) :
@@ -74,7 +74,7 @@ private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside α β p 
       exact .resLoan rfl (bcForgettable_normalize_borrow hb)
         (bcForgettable_normalize_loan hl)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
-  | mutLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
+  | mutLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
 private theorem bcForgettable_normalize_reservedBorrow {D Δ Γ Α inside α β p f}
     (h : BC.Forgettable D Δ Γ Α inside (.resBorrow α p β f)) :
@@ -86,7 +86,7 @@ private theorem bcForgettable_normalize_reservedBorrow {D Δ Γ Α inside α β 
       cases hv
       exact .resBorrow rfl (bcForgettable_normalize_borrow hb)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
-  | mutLoan hv | resLoan hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
+  | mutLoan hv | resLoan hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
 private theorem frozenOpt_not_dead
     {Γ : BC.LftCtx} {α : Option Lifetime}
@@ -287,7 +287,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
-        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
+        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+        | fnPtr hv => cases hv
       · intro he
         have hbc : (BC.Value.resLoan α p c β f).Endable D Δ.toBC (Γ.killSet Alpha) := by
           simpa only [Value.Endable] using he
@@ -327,7 +328,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
-        | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
+        | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
       · intro he
         simpa only [Value.Endable, BC.Value.Endable, normalize_dead] using he
       · intro hf
@@ -362,7 +363,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
-        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
+        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+        | fnPtr hv => cases hv
       · intro he
         have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
         obtain ⟨ht, hf⟩ := he.resLoan_dead hinv.wellFormed.declsWf hw hd
@@ -403,7 +405,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
-        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
+        | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
+        | fnPtr hv => cases hv
       · intro he
         simp only [Value.Endable] at he ⊢
         exact ⟨he.1, fun _ => he.2 hd⟩
@@ -440,7 +443,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
-        | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv => cases hv
+        | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
       · intro he
         simp only [Value.Endable, BC.Value.Endable] at he ⊢
         exact ⟨fun _ => he.1 hd, he.2⟩

@@ -49,7 +49,10 @@ theorem value_erasure_inv {v w : BC.Value}
         ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes)
     | .cons T n ts vs => ∃ ts' vs', w = .cons T n ts' vs' ∧
         ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes) ∧
-        vs.map (BC.Value.subst eraseLifetimes) = vs'.map (BC.Value.subst eraseLifetimes) := by
+        vs.map (BC.Value.subst eraseLifetimes) = vs'.map (BC.Value.subst eraseLifetimes)
+    | .fnPtr ts t => ∃ ts' t', w = .fnPtr ts' t' ∧
+        ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes) ∧
+        t.subst eraseLifetimes = t'.subst eraseLifetimes := by
   cases v with
   | lit l =>
       cases w with
@@ -58,7 +61,7 @@ theorem value_erasure_inv {v w : BC.Value}
           subst l'
           rfl
       | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | var a =>
       cases w with
@@ -67,7 +70,7 @@ theorem value_erasure_inv {v w : BC.Value}
           subst b
           rfl
       | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | tuple vs =>
       cases w with
@@ -75,7 +78,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.tuple.injEq] at h
           exact ⟨ws, rfl, h⟩
       | lit | var | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | mutBorrow α p c =>
       cases w with
@@ -83,7 +86,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.mutBorrow.injEq] at h
           exact ⟨β, p', c', rfl, h.2.1, h.2.2⟩
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | shrBorrow α t =>
       cases w with
@@ -91,7 +94,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.shrBorrow.injEq] at h
           exact ⟨β, t', rfl, h.2⟩
       | lit | var | tuple | mutBorrow | mutLoan | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | mutLoan α t =>
       cases w with
@@ -99,7 +102,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.mutLoan.injEq] at h
           exact ⟨β, t', rfl, h.2⟩
       | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | shrLoan α t =>
       cases w with
@@ -107,7 +110,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.shrLoan.injEq] at h
           exact ⟨β, t', rfl, h.2⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | box | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | box t =>
       cases w with
@@ -115,7 +118,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.box.injEq] at h
           exact ⟨t', rfl, h⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | bot | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | bot t =>
       cases w with
@@ -123,7 +126,7 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.bot.injEq] at h
           exact ⟨t', rfl, h⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | adt | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | adt T αs ts =>
       cases w with
@@ -132,7 +135,7 @@ theorem value_erasure_inv {v w : BC.Value}
           obtain ⟨rfl, hα, ht⟩ := h
           exact ⟨βs, ts', rfl, by simpa only [List.length_map] using congrArg List.length hα, ht⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | cons
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | cons T n ts vs =>
       cases w with
@@ -141,7 +144,7 @@ theorem value_erasure_inv {v w : BC.Value}
           obtain ⟨rfl, rfl, ht, hv⟩ := h
           exact ⟨ts', vs', rfl, ht, hv⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
-      | resBorrow | resLoan | symbolic | ifThenElse =>
+      | resBorrow | resLoan | symbolic | ifThenElse | fnPtr =>
           simp [BC.Value.subst, eraseLifetimes] at h
   | resBorrow α p β f =>
       cases w with
@@ -149,14 +152,14 @@ theorem value_erasure_inv {v w : BC.Value}
           simp only [BC.Value.subst, BC.Value.resBorrow.injEq] at h
           exact ⟨α', p', β', f', rfl, h.2.1, h.2.2.2⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
-      | cons | resLoan | symbolic | ifThenElse => simp [BC.Value.subst, eraseLifetimes] at h
+      | cons | resLoan | symbolic | ifThenElse | fnPtr => simp [BC.Value.subst, eraseLifetimes] at h
   | resLoan α p c β f =>
       cases w with
       | resLoan α' p' c' β' f' =>
           simp only [BC.Value.subst, BC.Value.resLoan.injEq] at h
           exact ⟨α', p', c', β', f', rfl, h.2.1, h.2.2.1, h.2.2.2.2⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
-      | cons | resBorrow | symbolic | ifThenElse => simp [BC.Value.subst, eraseLifetimes] at h
+      | cons | resBorrow | symbolic | ifThenElse | fnPtr => simp [BC.Value.subst, eraseLifetimes] at h
   | symbolic s l =>
       cases w with
       | symbolic s' l' =>
@@ -164,7 +167,7 @@ theorem value_erasure_inv {v w : BC.Value}
           obtain ⟨rfl, rfl⟩ := h
           rfl
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
-      | cons | resBorrow | resLoan | ifThenElse => simp [BC.Value.subst, eraseLifetimes] at h
+      | cons | resBorrow | resLoan | ifThenElse | fnPtr => simp [BC.Value.subst, eraseLifetimes] at h
   | ifThenElse s τ₀ τ₁ =>
       cases w with
       | ifThenElse s' τ'₀ τ'₁ =>
@@ -172,7 +175,15 @@ theorem value_erasure_inv {v w : BC.Value}
           obtain ⟨rfl, h₀, h₁⟩ := h
           exact ⟨τ'₀, τ'₁, rfl, h₀, h₁⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
-      | cons | resBorrow | resLoan | symbolic => simp [BC.Value.subst, eraseLifetimes] at h
+      | cons | resBorrow | resLoan | symbolic | fnPtr => simp [BC.Value.subst, eraseLifetimes] at h
+  | fnPtr ts t =>
+      cases w with
+      | fnPtr ts' t' =>
+          simp only [BC.Value.subst, BC.Value.fnPtr.injEq] at h
+          exact ⟨ts', t', rfl, h.1, h.2⟩
+      | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt
+      | cons | resBorrow | resLoan | symbolic | ifThenElse =>
+          simp [BC.Value.subst, eraseLifetimes] at h
 
 theorem erased_value_shape (v : BC.Value) :
     (v.subst eraseLifetimes).shape = v.shape := by
@@ -205,6 +216,12 @@ theorem erased_value_shape (v : BC.Value) :
       apply List.map_congr_left
       intro v hv
       exact iht v hv
+  | fnPtr ts t ihs ih =>
+      simp only [BC.Value.subst, BC.Value.shape, List.map_map, Function.comp_def,
+        BC.Shape.fnPtr.injEq, ih, and_true]
+      apply List.map_congr_left
+      intro v hv
+      exact ihs v hv
 
 theorem value_shape_of_erasure {v w : BC.Value}
     (h : v.subst eraseLifetimes = w.subst eraseLifetimes) : v.shape = w.shape :=
@@ -347,6 +364,10 @@ theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
           (hfieldsWF _ (List.getElem_mem hi'))
           (value_shape_of_erasure (hrelv.get hiv hi'))
       exact hfc.symm.trans ((hfields i hif hiv).trans hvc)
+  | fnPtr ts t ihs ih =>
+      obtain ⟨ts', t', rfl, hts, ht⟩ := value_erasure_inv he
+      rw [BC.Value.WellFormed.fnPtr_iff] at hv ⊢
+      exact ⟨erased_list_wf hv.1 ihs hts, ih hv.2 ht⟩
 
 theorem value_compat_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
@@ -428,35 +449,37 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
     | .binOp f op₀ op₁ => ∃ op'₀ op'₁, rv' = .binOp f op'₀ op'₁ ∧
         op₀.subst eraseLifetimes = op'₀.subst eraseLifetimes ∧
         op₁.subst eraseLifetimes = op'₁.subst eraseLifetimes
-    | .new op => ∃ op', rv' = .new op' ∧ op.subst eraseLifetimes = op'.subst eraseLifetimes := by
+    | .new op => ∃ op', rv' = .new op' ∧ op.subst eraseLifetimes = op'.subst eraseLifetimes
+    | .fnPtr f αs ts => ∃ βs ts', rv' = .fnPtr f βs ts' ∧ αs.length = βs.length ∧
+        ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes) := by
   cases rv with
   | op op =>
       cases rv' with
       | op op' =>
           simp only [BC.Rvalue.subst, BC.Rvalue.op.injEq] at h
           exact ⟨op', rfl, h⟩
-      | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new => simp [BC.Rvalue.subst] at h
+      | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | mutBorrow p =>
       cases rv' with
       | mutBorrow q =>
           simp only [BC.Rvalue.subst, BC.Rvalue.mutBorrow.injEq] at h
           subst q
           rfl
-      | op | resBorrow | shrBorrow | unOp | binOp | new => simp [BC.Rvalue.subst] at h
+      | op | resBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | resBorrow p =>
       cases rv' with
       | resBorrow q =>
           simp only [BC.Rvalue.subst, BC.Rvalue.resBorrow.injEq] at h
           subst q
           rfl
-      | op | mutBorrow | shrBorrow | unOp | binOp | new => simp [BC.Rvalue.subst] at h
+      | op | mutBorrow | shrBorrow | unOp | binOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | shrBorrow p =>
       cases rv' with
       | shrBorrow q =>
           simp only [BC.Rvalue.subst, BC.Rvalue.shrBorrow.injEq] at h
           subst q
           rfl
-      | op | mutBorrow | resBorrow | unOp | binOp | new => simp [BC.Rvalue.subst] at h
+      | op | mutBorrow | resBorrow | unOp | binOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | unOp f op =>
       cases rv' with
       | unOp g op' =>
@@ -466,20 +489,27 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
               | neg =>
                   simp only [BC.Rvalue.subst, BC.Rvalue.unOp.injEq, true_and] at h
                   exact ⟨op', rfl, h⟩
-      | op | mutBorrow | resBorrow | shrBorrow | binOp | new => simp [BC.Rvalue.subst] at h
+      | op | mutBorrow | resBorrow | shrBorrow | binOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | binOp f op₀ op₁ =>
       cases rv' with
       | binOp g op'₀ op'₁ =>
           simp only [BC.Rvalue.subst, BC.Rvalue.binOp.injEq] at h
           obtain ⟨rfl, h₀, h₁⟩ := h
           exact ⟨op'₀, op'₁, rfl, h₀, h₁⟩
-      | op | mutBorrow | resBorrow | shrBorrow | unOp | new => simp [BC.Rvalue.subst] at h
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | new | fnPtr => simp [BC.Rvalue.subst] at h
   | new op =>
       cases rv' with
       | new op' =>
           simp only [BC.Rvalue.subst, BC.Rvalue.new.injEq] at h
           exact ⟨op', rfl, h⟩
-      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp => simp [BC.Rvalue.subst] at h
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | fnPtr => simp [BC.Rvalue.subst] at h
+  | fnPtr f αs ts =>
+      cases rv' with
+      | fnPtr g βs ts' =>
+          simp only [BC.Rvalue.subst, BC.Rvalue.fnPtr.injEq] at h
+          obtain ⟨rfl, hα, ht⟩ := h
+          exact ⟨βs, ts', rfl, by simpa only [List.length_map] using congrArg List.length hα, ht⟩
+      | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new => simp [BC.Rvalue.subst] at h
 
 theorem statement_erasure_inv {s s' : BC.Statement}
     (h : s.subst eraseLifetimes = s'.subst eraseLifetimes) :
@@ -506,22 +536,25 @@ theorem statement_erasure_inv {s s' : BC.Statement}
         BC.Statement.substLitBranches eraseLifetimes branches =
           BC.Statement.substLitBranches eraseLifetimes branches' ∧
         BC.Statement.substFallback eraseLifetimes fallback =
-          BC.Statement.substFallback eraseLifetimes fallback' := by
+          BC.Statement.substFallback eraseLifetimes fallback'
+    | .callPtr p op ops => ∃ op' ops', s' = .callPtr p op' ops' ∧
+        op.subst eraseLifetimes = op'.subst eraseLifetimes ∧
+        ops.map (BC.Operand.subst eraseLifetimes) = ops'.map (BC.Operand.subst eraseLifetimes) := by
   cases s with
   | abort =>
       cases s' with
       | abort => rfl
-      | nop | «return» | «break» | «continue» | free | assign | call | loop | «match» | switch =>
+      | nop | «return» | «break» | «continue» | free | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | nop =>
       cases s' with
       | nop => rfl
-      | abort | «return» | «break» | «continue» | free | assign | call | loop | «match» | switch =>
+      | abort | «return» | «break» | «continue» | free | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | «return» =>
       cases s' with
       | «return» => rfl
-      | abort | nop | «break» | «continue» | free | assign | call | loop | «match» | switch =>
+      | abort | nop | «break» | «continue» | free | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | «break» n =>
       cases s' with
@@ -529,7 +562,7 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           simp only [BC.Statement.subst, BC.Statement.break.injEq] at h
           subst m
           rfl
-      | abort | nop | «return» | «continue» | free | assign | call | loop | «match» | switch =>
+      | abort | nop | «return» | «continue» | free | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | «continue» n =>
       cases s' with
@@ -537,7 +570,7 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           simp only [BC.Statement.subst, BC.Statement.continue.injEq] at h
           subst m
           rfl
-      | abort | nop | «return» | «break» | free | assign | call | loop | «match» | switch =>
+      | abort | nop | «return» | «break» | free | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | free p =>
       cases s' with
@@ -545,7 +578,7 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           simp only [BC.Statement.subst, BC.Statement.free.injEq] at h
           subst q
           rfl
-      | abort | nop | «return» | «break» | «continue» | assign | call | loop | «match» | switch =>
+      | abort | nop | «return» | «break» | «continue» | assign | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | assign p rv =>
       cases s' with
@@ -553,7 +586,7 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           simp only [BC.Statement.subst, BC.Statement.assign.injEq] at h
           obtain ⟨rfl, hrv⟩ := h
           exact ⟨rv', rfl, hrv⟩
-      | abort | nop | «return» | «break» | «continue» | free | call | loop | «match» | switch =>
+      | abort | nop | «return» | «break» | «continue» | free | call | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | call p f αs ts ops =>
       cases s' with
@@ -562,14 +595,14 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           obtain ⟨rfl, rfl, hα, ht, hops⟩ := h
           exact ⟨βs, ts', ops', rfl,
             by simpa only [List.length_map] using congrArg List.length hα, ht, hops⟩
-      | abort | nop | «return» | «break» | «continue» | free | assign | loop | «match» | switch =>
+      | abort | nop | «return» | «break» | «continue» | free | assign | loop | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | loop b =>
       cases s' with
       | loop b' =>
           simp only [BC.Statement.subst, BC.Statement.loop.injEq] at h
           exact ⟨b', rfl, h⟩
-      | abort | nop | «return» | «break» | «continue» | free | assign | call | «match» | switch =>
+      | abort | nop | «return» | «break» | «continue» | free | assign | call | «match» | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | «match» p branches =>
       cases s' with
@@ -577,15 +610,23 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           simp only [BC.Statement.subst, BC.Statement.match.injEq] at h
           obtain ⟨rfl, hb⟩ := h
           exact ⟨branches', rfl, hb⟩
-      | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | switch =>
+      | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | switch | callPtr =>
           simp [BC.Statement.subst] at h
   | switch p branches fallback =>
       cases s' with
       | switch p' branches' fallback' =>
           simp only [BC.Statement.subst, BC.Statement.switch.injEq] at h
           exact ⟨p', branches', fallback', rfl, h⟩
-      | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | «match» =>
+      | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | «match» | callPtr =>
           simp [BC.Statement.subst] at h
+  | callPtr p op ops =>
+      cases s' with
+      | callPtr q op' ops' =>
+          simp only [BC.Statement.subst, BC.Statement.callPtr.injEq] at h
+          obtain ⟨rfl, hop, hops⟩ := h
+          exact ⟨op', ops', rfl, hop, hops⟩
+      | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | «match»
+      | switch => simp [BC.Statement.subst] at h
 
 end BorrowCheck.LLBCA.Program
 

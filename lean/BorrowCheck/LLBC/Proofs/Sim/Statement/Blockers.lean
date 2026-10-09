@@ -59,6 +59,10 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | new hrv hop hv =>
       subst hv
       exact (ExecutionState.box (hop.weak_preserves hs).1).1
+  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
+      subst hv hΩ hτ
+      exact (WeakOperands.cons_fnPtr hs ⟨hwτ, BC.FunDecl.sig_wellFormed hs.1.declsWf hf hlτ hwτ,
+        _, hf, .refl rfl, by simpa only [List.length_map] using hlα, hlτ⟩).1
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
@@ -85,7 +89,7 @@ theorem Compat.toLLBC_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hc : Compat D v v') (hv : ToLLBC D Δ v w) (hv' : ToLLBC D Δ v' w') :
     LLBC.ValuesCompatible D w w' := by
   obtain ⟨μ, hμ, hcμ⟩ := OperandSimulation.field_compatible hD ht hc hv
-  obtain ⟨ν, hν, hcν⟩ := OperandPreservation.LayoutTree.compatible ht' hv'
+  obtain ⟨ν, hν, hcν⟩ := OperandPreservation.LayoutTree.compatible hD ht' hv'
   exact ⟨μ, ν, hμ, hν, hcμ.trans hcν.symm⟩
 
 end BorrowCheck.LLBCA

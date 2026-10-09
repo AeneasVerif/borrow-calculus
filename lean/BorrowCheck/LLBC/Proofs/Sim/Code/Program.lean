@@ -78,6 +78,14 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       simp only [BC.Value.subst]
       congr 1
       exact observe_value δ σ ρ τ ht
+  | fnPtr ts τ =>
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
+      simp only [BC.Value.subst, List.map_map, Function.comp_def]
+      congr 1
+      · apply List.map_congr_left
+        intro τ' hτ'
+        exact observe_value δ σ ρ τ' (support_of_mem (fun a ha => (ht a).1 ha) hτ')
+      · exact observe_value δ σ ρ τ (fun a ha => (ht a).2 ha)
   | adt T αs ts =>
       simp only [BC.Value.typeVars] at ht
       simp only [BC.Value.subst, List.map_map, Option.map_map, Function.comp_def, eraseLifetimes]
@@ -135,6 +143,13 @@ theorem observe_rvalue (δ σ ρ : BC.Subst) (rv : BC.Rvalue)
       congr 1
       exact observe_operand δ σ ρ op ht
   | mutBorrow p | resBorrow p | shrBorrow p => rfl
+  | fnPtr f αs ts =>
+      simp only [BC.Rvalue.typeVars] at ht
+      simp only [BC.Rvalue.subst, List.map_map, Function.comp_def]
+      congr 1
+      apply List.map_congr_left
+      intro τ hτ
+      exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | binOp b op₀ op₁ =>
       simp only [BC.Rvalue.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Rvalue.subst]
@@ -164,6 +179,14 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
       · apply List.map_congr_left
         intro τ hτ
         exact observe_value δ σ ρ τ (support_of_mem (fun a ha => (ht a).1 ha) hτ)
+      · apply List.map_congr_left
+        intro op hop
+        exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
+  | callPtr p op ops =>
+      simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
+      simp only [BC.Statement.subst, List.map_map, Function.comp_def]
+      congr 1
+      · exact observe_operand δ σ ρ op (fun a ha => (ht a).1 ha)
       · apply List.map_congr_left
         intro op hop
         exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
@@ -296,7 +319,7 @@ theorem call_body_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset :=
-    hwf.2.2.2.2.2.2.2.2.2.2.2.2.1
+    hwf.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hmem : a ∈ f_d.typeVars := List.mem_toFinset.mp (hscope ha)
   rw [finite_type_eq (δ := Δ.layoutSubst) hlenτ hty a hmem]
 

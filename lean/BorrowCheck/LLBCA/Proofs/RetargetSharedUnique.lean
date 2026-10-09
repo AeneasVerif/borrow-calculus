@@ -81,6 +81,10 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Α Λ source target _ =>
       ∀ Α' : BC.LftSet, Α ⊆ Α' → Subtype D Δ Γ Α' Λ source target)
     (motive_2 := fun _ _ _ _ => True)
+  case fnPtr =>
+    intro Α Λ source target f αs τs τ_fn τ'_fn τs' τ' hs ht hshape hsub Α' hΑ
+    exact .fnPtr hs ht hshape hsub
+  case fnPtr => intros; trivial
   case literalValue =>
     intro Α Λ source target lit hs ht Α' hΑ
     exact .literalValue hs ht
@@ -775,12 +779,13 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.SharedBorrowOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q ℓ α₀ τ₀ β τ hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -1504,12 +1509,13 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     (motive_1 := fun _ _ source target _ =>
       source.SharedLoanTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α c hr hu
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -2200,6 +2206,21 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
     | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  case fnPtr =>
+    intro Α Λ source target f αs τs τ_fn τ'_fn τs' τ' hs ht hshape hsub
+    subst hs; subst ht
+    constructor
+    intro π π_out P capa out he hcap pre'
+    cases he with
+    | base hP ho =>
+        subst hP; subst ho
+        exact ⟨_, pre', .base rfl rfl, .step (.fnPtr (Α := Α) (Λ := Λ) rfl rfl hshape hsub)⟩
+    | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+    | enterSharedLoan hv | enterVirtualMutLoan hv
+    | enterFakeMutLoan hv | enterVirtualBottom hv | cyclicMutLoan hv | enterReservedLoan hv
+    | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv
+    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  case fnPtr => intros; trivial
   case symbolicElim =>
     intro Α Λ source target s lv hs ht
     subst hs; subst ht
@@ -3252,6 +3273,12 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     (motive_1 := fun _ _ source target _ =>
       source.SharedLoanUnique → target.SharedLoanUnique)
     (motive_2 := fun _ _ _ _ => True)
+  case fnPtr =>
+    intro Α Λ source target f αs τs τ_fn τ'_fn τs' τ' hs ht hshape hsub hu
+    subst ht
+    intro Q Q' vis vis' ℓ α α' c c' hr hr'
+    exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case literalValue =>
     intro Α Λ source target lit hs ht hu
     subst ht

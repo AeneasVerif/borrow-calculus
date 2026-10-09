@@ -129,7 +129,7 @@ theorem Loc.concreteRoot (henv : EnvInv D Ω) (hsep : Separated Ω_l Ω σ)
       · exact ⟨a, u, .base rfl rfl, hu, hc, hl⟩
       · cases u with
         | lit | tuple | adt | bot | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow
-        | shrBorrow | box =>
+        | shrBorrow | box | fnPtr =>
             exact (hc trivial).elim
         | shrLoan ℓ w =>
             have ht : TransparentLoan (.shrLoan ℓ w) := .inl ⟨_, _, rfl⟩

@@ -134,6 +134,12 @@
 /// Boxed type: bottom(τ)
 #let tbot(t) = $bot(#t)$
 
+/// Function pointer type: fn(τ⃗) → τ
+#let tfnptr(ts, t) = $#kw("fn") (#ts) arrow.r #t$
+
+/// Instantiated signature of a function: sig_𝒟(f, α⃗?, τ⃗)
+#let tfnsig(dctx, f, l, t) = $#kw("sig")_(#dctx) (#f, #l, #t)$
+
 /// Frozen lifetime: frozen(α)
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
 
@@ -143,6 +149,8 @@
 #let jtymove(delta, name) = jtyvar(delta, name, kw("Move"))
 /// Forgettability constraint: Δ ⊢ a : Forget
 #let jtyforget(delta, name) = jtyvar(delta, name, kw("Forget"))
+/// Callability constraint: Δ ⊢ a : Callable
+#let jtycallable(delta, name) = jtyvar(delta, name, kw("Callable"))
 
 #let tyvarempty = $emptyset$
 
@@ -263,6 +271,9 @@
 /// Function call: p := f⟨α⃗, τ⃗⟩(op⃗)
 #let ecall(p, f, l, t, ops) = $#p := #f chevron.l #l, #t chevron.r (#ops)$
 
+/// Function pointer call: p := op(op⃗)
+#let ecallptr(p, op, ops) = $#p := #op (#ops)$
+
 /// Function exit
 #let ereturn = kw("return")
 
@@ -348,6 +359,9 @@
 /// New allocation: new op
 #let enew(op) = $#kw("new") #op$
 
+/// Function pointer creation: f⟨α⃗, τ⃗⟩
+#let efnptr(f, l, t) = $#f chevron.l #l, #t chevron.r$
+
 // ── Operands (op) ───────────────────────────────────────────────────────────
 // op ::= ...
 
@@ -379,6 +393,13 @@
 // ── Predicates ──────────────────────────────────────────────────────────────
 /// Copyable predicate: copyable(Δ, τ)
 #let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
+
+/// fn_vars(𝒟, τ): the type variables used inside a function pointer in τ
+#let pfnvars(dctx, t) = $#box[#raw("fn_vars")$(#dctx, #t)$]$
+
+/// Callable predicate: callable(𝒟, Δ, Γ, τ)
+#let pcallable(dctx, delta, gamma, t) = $#box[#raw("callable")$(#dctx, #delta, #gamma, #t)$]$
+
 
 /// Moveable predicate: moveable(𝒟, Δ, τ)
 #let pmoveable(dctx, delta, t) = $#box[#raw("moveable")$(#dctx, #delta, #t)$]$
@@ -681,6 +702,9 @@
 
 #let avbot(v, t) = $bot\(#v, #t\)$
 
+/// LLBCα function pointer: FnPtr f ⟨α⃗?, τ⃗⟩ τ (with its visible type τ)
+#let avfnptr(f, l, t, tau) = $#kw("FnPtr") thin #f thin chevron.l #l, #t chevron.r thin (#tau)$
+
 #let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
 
@@ -882,6 +906,15 @@
 
 #let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
+/// endable_source(𝒟, Δ, Γ, Α, inside, τ): τ has an endable or forgettable BC supertype
+#let pendablesource(dctx, delta, gamma, alpha, inside, tau) = $#box[#raw("endable_source")] thin (#dctx, #delta, #gamma, #alpha, #inside, #tau)$
+
+/// endable_dying(𝒟, Δ, Γ, Α, inside, v): every borrow of v that dies in Γ can give back
+#let pendabledying(dctx, delta, gamma, alpha, inside, v) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #alpha, #inside, #v)$
+
+/// endable_dying(𝒟, Δ, Γ, Ω): lifted to environments
+#let pendabledyingenv(dctx, delta, gamma, omega) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #omega)$
+
 
 /// The value contains only concrete, non-optional frozen lifetimes.
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
@@ -957,6 +990,9 @@
 /// f_d.forget[j]
 #let dforgetclause(fd, j) = dat(fd, "forget", j)
 
+/// f_d.callable[j]
+#let dcallableclause(fd, j) = dat(fd, "callable", j)
+
 
 
 #let jlftle(g, a, b) = $#g tack.r #a <= #b$
@@ -980,6 +1016,8 @@
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
 #let jallvalid(g, t) = $#g tack.r #kw("valid") (#t)$
+/// All-live lifetimes: Γ ⊢ live(τ)
+#let jalllive(g, t) = $#g tack.r #kw("live") (#t)$
 
 // LLBC notation, shared by the reference and generated rules.
 #let vml(l, t) = $#kw("ML") thin #l thin (#t)$
@@ -995,6 +1033,8 @@
 #let vbox(id_box, v) = $#kw("Box") thin #id_box thin #v$
 #let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
 #let vbot(t) = $bot(#t)$
+/// LLBC function pointer: FnPtr f ⟨τ⃗⟩
+#let vfnptr(f, t) = $#kw("FnPtr") thin #f thin chevron.l #t chevron.r$
 
 #let llbcLayout(d, v) = $#kw("layout")_#d (#v)$
 #let llbcHasLayout(d, v, t) = $#llbcLayout(d, v) = #t$

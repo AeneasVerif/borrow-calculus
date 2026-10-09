@@ -144,7 +144,7 @@ theorem Value.eraseHidden_expand :
       v.eraseHiddenLoanLifetimes.expand s b
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
-  | .bot none _ => by simp only [Value.expand, Value.eraseHiddenLoanLifetimes]
+  | .bot none _ | .fnPtr .. => by simp only [Value.expand, Value.eraseHiddenLoanLifetimes]
   | .var _ v => by
       simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .tuple vs => by
@@ -232,7 +232,7 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
       | none => exact Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h
       | some lfts =>
           exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.2.2⟩
-  | .bot none _, h => h
+  | .bot none _, h | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseHidden (v := w) h
   | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseHidden (v := w) h.1, h.2⟩
 
@@ -289,7 +289,7 @@ theorem Value.toBC_eraseHidden (v : Value) :
   | .virtualMutLoan .. | .shrBorrow .. | .deadShrBorrow _ _ _
   | .resBorrow .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan true ..
-  | .cyclicResLoan false .. | .bot none _ | .bot (some _) _ =>
+  | .cyclicResLoan false .. | .bot none _ | .bot (some _) _ | .fnPtr .. =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
 termination_by sizeOf v
 decreasing_by
@@ -313,7 +313,7 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
       v.eraseHiddenLoanLifetimes.WeakWellFormed D Δ
   | .lit .., h | .mutLoan .., h | .deadMutBorrow _ _ _ _ _, h
   | .cyclicMutLoan .., h | .shrBorrow .., h | .deadShrBorrow _ _ _, h
-  | .resBorrow .., h | .cyclicResBorrow .., h | .bot none _, h => h
+  | .resBorrow .., h | .cyclicResBorrow .., h | .bot none _, h | .fnPtr .., h => h
   | .var _ w, h =>
       let ⟨τ, h1, h2, h3, h4⟩ := h
       ⟨τ, h1, h2, h3.eraseHidden, Value.WeakWellFormed.eraseHidden (v := w) h4⟩
@@ -383,7 +383,7 @@ theorem Value.childAt_eraseHidden (v : Value) (e : PathElem) :
   | .activatedResBorrow .. | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan ..
   | .cyclicResLoan .. | .box .. | .ifThenElse .. | .deadMutBorrow _ _ _ _ _
   | .deadShrBorrow _ _ _
-  | .bot none _ | .bot (some _) _ =>
+  | .bot none _ | .bot (some _) _ | .fnPtr .. =>
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.childAt, Option.map_none,

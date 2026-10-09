@@ -347,7 +347,7 @@ theorem SourceConstructorRefines.mutBorrow_inv
               obtain ⟨rfl, rfl, hc⟩ := h
               exact ⟨new, rfl, .legacy hc⟩
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot | symbolic | ifThenElse =>
+      | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
           simp only [ConstructorRefines, reduceCtorEq] at h
   | mutBorrow h ih =>
       cases he

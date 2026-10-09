@@ -27,7 +27,7 @@ private def Value.returnObservations : Value → List ReturnObservation
       | none => []
       | some child => child.returnObservations
   | .deadMutBorrow .. | .deadShrBorrow .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
-  | .resBorrow .. | .cyclicResBorrow .. => []
+  | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => []
 
 private def ReturnObservation.At : ReturnObservation → Value → Prop
   | .literal raw, .lit _ lv => raw = lv.lit
@@ -55,7 +55,7 @@ private theorem ReturnObservation.mem_head {a : ReturnObservation} {v : Value}
           simp_all [ReturnObservation.At, Value.returnObservations]
   | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resLoan | resBorrow
-  | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot =>
+  | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot | fnPtr =>
       cases a with
       | literal | symbolic | conditional => cases ha
 
@@ -123,7 +123,7 @@ private theorem Value.returnObservations_read {v : Value} {a : ReturnObservation
           · simpa only [Value.childAt, he] using List.getElem?_eq_getElem hi
           · exact ih (sizeOf child) (by simp at hn; omega) ha rfl
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | deadMutBorrow
-      | deadShrBorrow =>
+      | deadShrBorrow | fnPtr =>
           simp only [Value.returnObservations, List.not_mem_nil] at ha
 
 private theorem Read.returnObservations {v w : Value} {P : PathElems}
@@ -168,7 +168,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ihs (iht ha)
   case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty
-    | activatedResBorrowRight | activatedResLoanRight =>
+    | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
     intros; subst_vars
     simpa only [Value.returnObservations] using List.Subset.refl _
   case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
@@ -225,7 +225,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
   case var | lit | deadMutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-    | box | bot | tuple | mutBorrow | adt | ifThenElse =>
+    | box | bot | tuple | mutBorrow | adt | ifThenElse | fnPtr =>
     intros
     trivial
 
@@ -283,7 +283,7 @@ private theorem ReturnObservation.symbolic_at {s : SymbolId} {raw : BC.Literal.V
   | ifThenElse | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | adt | bot => cases h
+  | cyclicResBorrow | adt | bot | fnPtr => cases h
 
 private theorem ReturnObservation.conditional_at {s : SymbolId} {b : Bool} {v : Value}
     (h : (ReturnObservation.conditional s b).At v) :
@@ -295,7 +295,7 @@ private theorem ReturnObservation.conditional_at {s : SymbolId} {b : Bool} {v : 
   | lit | var | box | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | adt | bot => cases h
+  | cyclicResBorrow | adt | bot | fnPtr => cases h
 
 private theorem EnvRead.returnObservations {Ω : Env} {π : Path} {v : Value}
     (hr : EnvRead Ω π v) {a : ReturnObservation} (ha : a ∈ v.returnObservations) :

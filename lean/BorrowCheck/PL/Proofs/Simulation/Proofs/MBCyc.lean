@@ -632,7 +632,7 @@ theorem CSetup.relNode (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {H : H
         cases h₂
         exact .cyclicMutBorrow hm rfl ⟨τ₁, h₁, hcomp⟩
           ⟨τ₁, τ_b, h₁, by simp [LLBC.Value.layout], hcomp⟩
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
     | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
     | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
         cases hr
@@ -647,7 +647,7 @@ theorem CSetup.relNode (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {H : H
         exact .cyclicMutLoan hm rfl hσ h.newB
           ((hM v' h.hvv (SideDeep.ofEnv h.hside h.newV)).mono _ (Nat.le_succ _))
           (hc.layRel (h.hjl (Or.inr ⟨rfl, rfl⟩)))
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr
     | cyclicMutLoan _ hr | cyclicMutBorrow _ hr | cyclicResLoan _ hr
     | cyclicResBorrow _ _ hr | box _ _ hr =>

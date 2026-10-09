@@ -133,6 +133,25 @@ theorem EvalBlock.reorg_suffix {D : BC.DeclCtx} {Ω : Env} {n : Nat}
       cases hstop
     · rw [he] at hstop
       cases hstop
+  case callPtrOutOfFuel =>
+    intros
+    rename_i hs hf ho r Ω' Ω'' he hn hr
+    subst ho
+    cases he
+  case callPtrBodyReturn =>
+    intros
+    rename_i ho ih r Ω' Ω'' he hn hr
+    subst ho
+    cases he
+    exact (hn rfl).elim
+  case callPtrBodyStop =>
+    intros
+    rename_i hstop ih r Ω' Ω'' he hn hr
+    rcases hstop with hstop | hstop
+    · rw [he] at hstop
+      cases hstop
+    · rw [he] at hstop
+      cases hstop
   case empty =>
     intros
     rename_i hb hpre ho r Ω' Ω'' he hr

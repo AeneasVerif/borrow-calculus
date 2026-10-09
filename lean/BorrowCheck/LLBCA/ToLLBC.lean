@@ -7,12 +7,6 @@ public import BorrowCheck.LLBC.EvalStatement
 
 namespace BorrowCheck.LLBCA
 
-/-- Finite type substitution: missing variables and all lifetimes are unchanged. -/
-@[typst "llbcTyVarSubst" [true] false]
-def TyVarCtx.layoutSubst (Δ : TyVarCtx) : BC.Subst where
-  lft := id
-  ty a := (Δ.types a).getD (.var a)
-
 /-- Concrete conversion preserves data and permits compatible layout witnesses. -/
 @[rules "Conversion from LLBCα values to LLBC", "ToLLBC",
   typst "jtollbc" [true, true, true, true] false]
@@ -143,6 +137,16 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       source = .ifThenElse s b v τ_i_0 τ →
       ToLLBC D Δ v w →
       ToLLBC D Δ source w
+  /-- ToLLBC-FnPtr: the type arguments are converted up to lifetimes (not up to
+      compatibility, as for ADTs), because they are substituted in the body of
+      the function when calling it. -/
+  | fnPtr : ∀ {v : Value} {w : LLBC.Value} {f : String}
+      {αs : List (Option Lifetime)} {τs τs' : List BC.Value} {τ_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      τs'.map BC.Value.eraseLifetimes =
+        τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes) →
+      w = .fnPtr f τs' →
+      ToLLBC D Δ v w
 
 /-- Pointwise conversion preserves named/anonymous binders and every frame. -/
 @[rules "Conversion from LLBCα environments to LLBC", "ToLLBC-Env",
@@ -201,6 +205,7 @@ attribute [docRule "Adt"] ToLLBC.adt
 attribute [docRule "Bottom-None"] ToLLBC.botNone
 attribute [docRule "Bottom-Some"] ToLLBC.botSome
 attribute [docRule "IfThenElse"] ToLLBC.ifThenElse
+attribute [docRule "FnPtr"] ToLLBC.fnPtr
 attribute [docRule "Empty"] EnvToLLBC.empty
 attribute [docRule "Frame"] EnvToLLBC.frame
 attribute [docRule "Binding"] EnvToLLBC.binding

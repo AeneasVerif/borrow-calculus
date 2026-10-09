@@ -281,7 +281,7 @@ theorem LSetup.relNode (_ : LSetup D Ω Ω' π ℓ v) {H : Heap} {σ : IdSubst} 
         cases hr
         subst hm
         exact hM _ (.refl rfl) (fun _ _ _ => trivial)
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr
     | cyclicMutLoan _ hr | cyclicMutBorrow _ hr | cyclicResLoan _ hr
     | cyclicResBorrow _ _ hr | box _ _ hr =>

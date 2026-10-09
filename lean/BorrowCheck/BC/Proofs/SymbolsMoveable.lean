@@ -63,6 +63,9 @@ theorem Value.isMoveable_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
   case bot =>
     intro τ ih
     simp only [Value.substSymbols]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.substSymbols, Value.isMoveable]
   case symbolic =>
     intro s t
     simp only [Value.substSymbols, Value.isMoveable]

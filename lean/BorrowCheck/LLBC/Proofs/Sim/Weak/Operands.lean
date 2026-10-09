@@ -93,6 +93,66 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       exact h.1.crlCrbCompat hl₀ hb₀
   · exact h.2.consAnon Value.ClosedCycles.lit
 
+private theorem read_fnPtr_tail {Ω : Env} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value} {u : Value} {π : Path}
+    (h : EnvRead (Env.consAnon (.fnPtr f αs τs τ_fn) Ω) π u) (hn : u ≠ .fnPtr f αs τs τ_fn) :
+    ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
+  obtain ⟨i, P⟩ := π
+  cases i with
+  | zero =>
+      have hr := consAnon_envRead_zero.mp h
+      have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
+      exact (hn he).elim
+  | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
+
+theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : LLBC.SimInv D Δ Γ Ω) (hv : (Value.fnPtr f αs τs τ_fn).WeakWellFormed D Δ) :
+    LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f αs τs τ_fn) Ω) := by
+  constructor
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro p hp
+      simp only [Env.bindings_consAnon, List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact hv
+      · exact h.1.bindingsWf p hp
+    · intro π π' ℓ v v' hr hr' hid hid'
+      obtain ⟨ρ, rfl, hs⟩ := read_fnPtr_tail hr (by intro he; subst v; simp [Value.loanId] at hid)
+      obtain ⟨ρ', rfl, hs'⟩ := read_fnPtr_tail hr' (by intro he; subst v'; simp [Value.loanId] at hid')
+      exact congrArg succPath (h.1.loanUnique hs hs' hid hid')
+    · intro π π' ℓ v v' hr hr' hid hid'
+      obtain ⟨ρ, rfl, hs⟩ := read_fnPtr_tail hr (by intro he; subst v; simp [Value.mutBorrowId] at hid)
+      obtain ⟨ρ', rfl, hs'⟩ := read_fnPtr_tail hr' (by intro he; subst v'; simp [Value.mutBorrowId] at hid')
+      exact congrArg succPath (h.1.borrowUnique hs hs' hid hid')
+    · intro π vis ℓ α₀ α τ ts hr
+      obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
+      obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
+      exact ⟨succPath σ, β₀, β, tp₀, tp, vc, read_succ hb, ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
+      obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
+      obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
+      exact ⟨succPath σ, vis, β₀, β, τ, ts, read_succ hl, ht⟩
+    · intro π vis ℓ Α_c α τ ts hr
+      obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
+      obtain ⟨σ, β, tp₀, tp, tc₀, tc, vc, hb, ht⟩ := h.1.cmlToCmb hs
+      exact ⟨succPath σ, β, tp₀, tp, tc₀, tc, vc, read_succ hb, ht⟩
+    · intro π ℓ Α_c β tp₀ tp tc₀ tc vc hr
+      obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
+      obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
+      exact ⟨succPath σ, vis, α, τ, ts, read_succ hl, ht⟩
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_fnPtr_tail hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_fnPtr_tail hb (by intro he; cases he)
+      exact h.1.rlRbCompat hl₀ hb₀
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_fnPtr_tail hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_fnPtr_tail hb (by intro he; cases he)
+      exact h.1.crlCrbCompat hl₀ hb₀
+  · refine h.2.consAnon (Value.ClosedCycles.of_children trivial ?_)
+    intro e w hch
+    cases e with
+    | var | deref | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hch
+
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
     {q : Option (SymbolId × Bool)}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit q lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by

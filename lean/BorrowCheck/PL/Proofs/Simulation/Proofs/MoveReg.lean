@@ -294,7 +294,7 @@ theorem _root_.BorrowCheck.LLBC.Moveable.mvOK {Ωe : LLBC.Env} {x : LLBC.Value}
     (h : LLBC.Moveable Ωe x) : MvOK Ωe x := by
   cases h with
   | lit hv | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | resBorrow hv
-  | cyclicResBorrow hv | shrBorrow hv | box hv | bot hv | cyclicMutLoan hv =>
+  | cyclicResBorrow hv | shrBorrow hv | box hv | bot hv | cyclicMutLoan hv | fnPtr hv =>
       subst hv
       exact ⟨fun _ _ h => (by cases h), fun _ _ _ h => (by cases h), fun _ _ _ h => (by cases h),
         fun _ _ h => (by cases h)⟩
@@ -379,7 +379,8 @@ theorem _root_.BorrowCheck.LLBC.Moveable.child {Ωe : LLBC.Env} {u u' : LLBC.Val
       subst hi
       cases hc
       exact he.elim
-  | lit hv | resBorrow hv | cyclicResBorrow hv | shrBorrow hv | bot hv | cyclicMutLoan hv =>
+  | lit hv | resBorrow hv | cyclicResBorrow hv | shrBorrow hv | bot hv | cyclicMutLoan hv
+  | fnPtr hv =>
       subst hv
       simp [children] at hi
 
@@ -484,7 +485,8 @@ theorem InPlace.mvOK (henv : EnvInv D Ω) {a m : LLBC.Path} {P : PathElems}
                 · subst hu₁e
                   exact (hE e τ₁ ℓ₁ τ₁' hu₁ he').tail hstep
           | lit hv | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | resBorrow hv
-          | cyclicResBorrow hv | shrBorrow hv | box hv | bot hv | shrLoan hv => cases hv
+          | cyclicResBorrow hv | shrBorrow hv | box hv | bot hv | shrLoan hv | fnPtr hv =>
+              cases hv
       | node hN =>
           obtain ⟨⟨τ₀, rfl⟩, _⟩ := hN
           exact (ZSucc.acyclic henv (hE a τ₀ ℓ τ hu hl)).elim

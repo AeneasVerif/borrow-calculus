@@ -36,6 +36,7 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
+  | .fnPtr τs τ => (∀ τ' ∈ τs, BCValueAllFrozenDeep Γ τ') ∧ BCValueAllFrozenDeep Γ τ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
 
@@ -118,6 +119,9 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
+  | .fnPtr _ αs τs τ_fn =>
+      (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
+        BCValueAllFrozenDeep Γ τ_fn
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ_i_0 ∧ BCValueAllFrozenDeep Γ τ
 

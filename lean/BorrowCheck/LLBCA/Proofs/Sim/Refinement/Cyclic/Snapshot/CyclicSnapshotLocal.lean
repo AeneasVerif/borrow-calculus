@@ -173,7 +173,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | tuple he hall =>
           cases he
@@ -187,7 +187,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
-      | mutBorrow he | ifThenElse he =>
+      | mutBorrow he | ifThenElse he | fnPtr he =>
           cases he
       | adt he hT hshape hτ hn hl hfold hall =>
           cases he
@@ -201,7 +201,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | box he hc =>
           cases he
@@ -214,7 +214,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | shrLoan he | shrBorrow he | deadShrBorrow he
       | resBorrow he | activatedResBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | fakeMutLoan he hi hc =>
           cases he
@@ -227,7 +227,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | mutBorrow he hsub hc =>
           cases he
@@ -240,7 +240,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
-      | mutBorrow he | adt he | ifThenElse he =>
+      | mutBorrow he | adt he | ifThenElse he | fnPtr he =>
           cases he
       | shrLoan he hi hc =>
           cases he
@@ -257,7 +257,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he
-      | mutBorrow he | adt he =>
+      | mutBorrow he | adt he | fnPtr he =>
           cases he
       | ifThenElse he hc ht =>
           cases he
@@ -271,7 +271,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he | deadShrBorrow he
       | resBorrow he | activatedResBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | mutLoan he hb =>
           cases he
@@ -287,7 +287,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | fakeMutLoan he | shrLoan he | shrBorrow he | deadShrBorrow he
       | resBorrow he | activatedResBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | virtualMutLoan he hb hc =>
           cases he
@@ -303,7 +303,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he | deadShrBorrow he
       | resBorrow he | activatedResBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | cyclicMutLoan he hb =>
           cases he
@@ -319,7 +319,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | resLoan he hsub hc hb =>
           cases he
@@ -336,7 +336,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | activatedResLoan he | box he | bot he | tuple he | mutBorrow he | adt he
-      | ifThenElse he =>
+      | ifThenElse he | fnPtr he =>
           cases he
       | cyclicResLoan he hb =>
           cases he
@@ -352,7 +352,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | activatedResBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | resBorrow he hb =>
           cases he
@@ -374,7 +374,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | cyclicResBorrow he hb =>
           cases he
@@ -390,7 +390,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | activatedResBorrow he | cyclicResBorrow he
       | resLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he | adt he
-      | ifThenElse he =>
+      | ifThenElse he | fnPtr he =>
           cases he
       | activatedResLoan he hb hc =>
           cases he
@@ -405,7 +405,7 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
       | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he | shrLoan he | shrBorrow he
       | deadShrBorrow he | resBorrow he | cyclicResBorrow he | resLoan he
       | activatedResLoan he | cyclicResLoan he | box he | bot he | tuple he | mutBorrow he
-      | adt he | ifThenElse he =>
+      | adt he | ifThenElse he | fnPtr he =>
           cases he
       | activatedResBorrow he hb hc =>
           cases he
@@ -495,7 +495,7 @@ theorem Value.cyclicSnapshot_frozen
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases true _
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))) hf.2.2.1, hf.2.2.2⟩
-  | lit q l | mutLoan vis ℓ α₀ α τ_f τs => exact hf
+  | lit q l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hf
   | var name c =>
       exact c.cyclicSnapshot_frozen bases hidden _
         (hb.subread (Read.var rfl rfl (.base rfl rfl))) hf
@@ -623,7 +623,7 @@ private theorem snapshot_shape_of_wellFormed
     simp only [BC.Value.shape, he]
   rw [Value.cyclicSnapshot.eq_def] at hw
   cases v with
-  | lit | var | mutLoan | cyclicMutBorrow | activatedResLoan =>
+  | lit | var | mutLoan | cyclicMutBorrow | activatedResLoan | fnPtr =>
       simp only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape]
   | deadMutBorrow | deadShrBorrow | bot =>
       simp only [Value.cyclicSnapshot, Value.toBC]
@@ -923,7 +923,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
                   exact .resLoan rfl hc (.mutLoan rfl hfe (.inr .empty))
               | var he | lit he | box he | tuple he | mutBorrow he | shrBorrow he
               | mutLoan he | shrLoan he | resBorrow he | adt he | cons he | struct he
-              | bot he | symbolic he | ifThenElse he => cases he
+              | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
   | activatedResBorrow he htype hf =>
       subst v
       rename_i u α β p f
@@ -948,6 +948,9 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | lit heq =>
       subst v
       exact .lit (by rw [Value.cyclicSnapshot])
+  | fnPtr heq =>
+      subst v
+      exact .fnPtr (by rw [Value.cyclicSnapshot])
   | @tuple Α_f inside v vs heq hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
@@ -1193,7 +1196,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
                   refine ⟨?_, hb', hrep _ he.sound⟩
                   simp only [BC.Value.WellFormed]
                   exact ⟨hpc, hpw, hhead.2.2⟩
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hv
+  | lit l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hv
   | var name c =>
       obtain ⟨τ, hτ, hc, ht, hf, hwτ, hforget⟩ := hv
       have hbc := hb.subread (Read.var rfl rfl (.base rfl rfl))
@@ -1501,6 +1504,7 @@ theorem Value.cyclicSnapshot_repr_of
               exact .cons (hbelow τ (by simp))
                 (ih (fun σ hσ => hbelow σ (by simp [hσ])))
   | lit q lv => exact ⟨rfl, rfl⟩
+  | fnPtr f αs τs τ_fn => exact ⟨rfl, rfl, rfl, rfl⟩
   | var x c =>
       obtain ⟨τ, hτ, hc, hrest⟩ := hv
       obtain ⟨τ', hτ', hc', hrest'⟩ := hw
@@ -1626,7 +1630,7 @@ theorem Value.cyclicSnapshot_exposed (bases : SnapTable) (A : BC.LftSet) (v : Va
     (v.cyclicSnapshot bases true A).Exposed := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | fnPtr =>
       simp only [Value.Exposed]
   | resBorrow | cyclicResBorrow =>
       simp only [Value.Exposed]

@@ -7,10 +7,6 @@ $bot$ while immediately eliminating loans.
 The challenge is of course to design a stronger forgettable operation that is compatible with lifetime ending.
 The type system we define is consistent with Rust - it should be trivially applicable to Rust.
 
-This section states the rules for literals, tuples, ADTs, constructor
-applications, mutable and shared borrows, mutable and shared loans, boxes, and
-bottom, as well as reserved loans and borrows.
-
 *Definition ($#box[#raw("has_dead_borrow")]$):*
 $#phasdeadborrow($Gamma$, $tau$)$ holds when $tau$ may use a lifetime dead in
 $Gamma$, through a borrow or as an ADT lifetime argument (ADTs are opaque, so
@@ -24,10 +20,10 @@ $
 & #phasdeadborrow($Gamma$, $tau_"lit"$) ::= #kw("false") \
 & #phasdeadborrow($Gamma$, $a$) ::= #kw("false") \
 & #phasdeadborrow($Gamma$, $(#ov($tau_i$))$) ::= exists i. thin #phasdeadborrow($Gamma$, $tau_i$) \
-& #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) ::= \
+& #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) ::= \
 & quad quad (exists i. thin Gamma tack.r #ldead($alpha^?_i$))
   or (exists j. thin #phasdeadborrow($Gamma$, $tau_j$)) \
-& #phasdeadborrow($Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) ::=
+& #phasdeadborrow($Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) ::=
   exists k. thin #phasdeadborrow($Gamma$, $upsilon_k$) \
 & #phasdeadborrow($Gamma$, $#tbox($tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
@@ -38,6 +34,8 @@ $
 & #phasdeadborrow($Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tbot($tau$)$) ::= #kw("false") \
+& #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) ::=
+  (exists k. thin #phasdeadborrow($Gamma$, $tau_k$)) or #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
 & quad quad (Gamma tack.r #ldead($beta^?$)) or #phasdeadborrow($Gamma$, $tau_p$)
   or #phasdeadborrow($Gamma$, $tau_f$) \
@@ -59,7 +57,7 @@ the outer borrow) --- we require such a value to be forgettable.
 It also eliminates dead loans and activated reserved borrows and loans.
 
 #info[
-We recurse into shared borrows that are not eliminated only because we need to check that, for nested
+We recurse into shared borrows and function pointers that are not eliminated only because we need to check that, for nested
 reserved borrows and loans, the activation lifetime is no longer than the mutable
 borrow/loan lifetime: $Gamma tack.r alpha^? <= beta^?$. The problem is that with
 the way the system is currently defined, we can not end the inner lifetime of
@@ -77,12 +75,12 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $a$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$) ::= forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_i$) \
-& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) thin #kw("then") \
-& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) thin #kw("then") \
+& quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) \
 & quad quad #kw("else") \
 & quad quad quad forall j. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_j$) \
-& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) ::= \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) ::= \
 & quad quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) ::= \
@@ -98,6 +96,10 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) ::= #kw("true") \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) thin #kw("then") thin #kw("true") \
+& quad quad #kw("else") thin (forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_k$))
+  and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
 & quad quad (Gamma tack.r alpha^? <= beta^?) and \
 & quad quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
@@ -293,6 +295,21 @@ using a lifetime dead in $Gamma$.
       $#jstrongend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     [],
+    $ #nrule(
+      name: [StrongEnd-FnPtr-Dead],
+      $#phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
+        $#tbot($tau_b$)$)$,
+    ) $,
+    $ #nrule(
+      name: [StrongEnd-FnPtr-Live],
+      $not #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
+      $forall k. thin #jstrongend($cal(D)$, $Gamma$, $tau_k$, $tau'_k$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Tuple],
@@ -319,27 +336,27 @@ using a lifetime dead in $Gamma$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Adt-Dead],
-      $#phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
-        quad #jcompat($cal(D)$, $tau_b$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+      $#phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
+        quad #jcompat($cal(D)$, $tau_b$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Adt],
-      $not #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
+      $not #phasdeadborrow($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
         quad forall j. quad #jstrongend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
-      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
-        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau'$)$]$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
+        $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau'_j$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Cons],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
         quad forall k. quad #jstrongend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
-        tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+      $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$))$,
     ) $),
     $ #nrule(
       name: [StrongEnd-Symbolic],
@@ -373,7 +390,7 @@ the environment domain. Concretely, if
 $Omega = [(x_i, tau_i)]_i$, then
 $
 #jstrongend($cal(D)$, $Gamma$, $Omega$, $Omega'$) ::=
-exists (#ov($tau'$)). thin
+exists (#ov($tau'_i$)). thin
   Omega' = [(x_i, tau'_i)]_i and
   forall i. thin #jstrongend($cal(D)$, $Gamma$, $tau_i$, $tau'_i$).
 $

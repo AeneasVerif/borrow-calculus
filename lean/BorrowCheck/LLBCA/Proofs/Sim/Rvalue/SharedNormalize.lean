@@ -322,6 +322,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
   | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
       cases htarget.trans ht
+  | fnPtr hv hs =>
+      subst hv
+      obtain ⟨ρ_v, hread_v⟩ := hpl.envRead
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread_v
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
+      rw [← htarget] at hreach
+      simp [BC.Value.FnReachable] at hreach
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

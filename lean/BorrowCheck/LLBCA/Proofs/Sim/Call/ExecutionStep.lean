@@ -34,6 +34,9 @@ private theorem instantiateValue_id (σ : BC.Subst) (τ : BC.Value) :
   case tuple =>
     intro τs ih
     simp only [instantiateValueWithSymbols, BC.Value.subst, ih]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [instantiateValueWithSymbols, BC.Value.subst, ihs, ih]
   case mutBorrow =>
     intro α τp τc ihp ihc
     simp only [instantiateValueWithSymbols, BC.Value.subst, ihp, ihc]
@@ -97,7 +100,7 @@ private theorem operandWithSymbols_identity (op : BC.Operand) :
 private theorem rvalueWithSymbols_identity (rv : BC.Rvalue) :
     rvalueWithSymbols id rv = rv := by
   cases rv with
-  | op op | new op | unOp op a | binOp op a b =>
+  | op op | new op | unOp op a | binOp op a b | fnPtr op =>
       simp only [rvalueWithSymbols, operandWithSymbols_identity]
   | mutBorrow | shrBorrow | resBorrow => rfl
 
@@ -111,6 +114,9 @@ private theorem statementWithSymbols_identity (s : BC.Statement) :
       have htypes : BC.Value.substSymbols id = id := funext BC.Value.substSymbols_id
       have hops : operandWithSymbols id = id := funext operandWithSymbols_identity
       simp only [statementWithSymbols, htypes, hops, List.map_id]
+  | callPtr p op ops =>
+      have hops : operandWithSymbols id = id := funext operandWithSymbols_identity
+      simp only [statementWithSymbols, hops, List.map_id, id_eq]
   | switch p bs fallback =>
       rw [statementWithSymbols, literalBranchesWithSymbols_identity bs,
         fallbackWithSymbols_identity fallback]
@@ -173,6 +179,7 @@ theorem call_realization_step
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (hLower : ∀ m, m < n → SourceBlockAt D Δ Γ₀ m)
     (hShape : s = .call p₀ f₀ αs₀ τs₀ ops₀)
+    (hτsym : ∀ τ ∈ τs₀, τ.symbols = ∅)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf₀ : Γ₀.frozen ⊆ Γ.frozen) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -193,9 +200,10 @@ theorem call_realization_step
   | matchCons he => exact absurd (hShape.symm.trans he) (by simp)
   | matchAdt he => exact absurd (hShape.symm.trans he) (by simp)
   | loop he => exact absurd (hShape.symm.trans he) (by simp)
+  | callPtr he => exact absurd (hShape.symm.trans he) (by simp)
   | @call Γ Ω_bc s Out p f αs τs ops f_d m τ_out τ_dest π_dest Ω' Ωs υs
-      hs hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs heargs hconstraints
-      hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
+      hs hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hconstraints
+      hmove hforget hcl hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
       cases n with
       | zero => exact ⟨.outOfFuel, .callOutOfFuel hs rfl rfl, trivial, trivial⟩
       | succ n' =>
@@ -243,15 +251,21 @@ theorem call_realization_step
             intro τ hτ
             exact BC.Value.AllValidLifetimes.monoLive
               (Γ := Γ) (Γ' := Γ.freeze) (fun _ hα => hα)
-              (signature_subst_allValid hwf hσlft hσty hαs hτs (List.mem_append_left _ hτ))
+              (signature_subst_allValid hwf hσlft hσty hαs (fun τ h => (hτs τ h).allValid) (List.mem_append_left _ hτ))
           obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
             declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
               hinputDeclared hsignatureLive
           have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf₀ hα)
+          have hτsym' : ∀ τ ∈ τs, τ.symbols = ∅ := by
+            have hcall := hShape.symm.trans hs
+            injection hcall with _ _ _ hτeq _
+            rw [← hτeq]
+            exact hτsym
           have htransport := callee_sourceTransport hD hwf hlenτ.symm hσlft hσty hfallback
-            hfresh hwargs hτs heargs hmove hforget hΓ₀
+            hfresh hwargs hτsym' hτs (BC.Values.AllLiveLifetimes.endable hwargs hτs) hmove
+            hforget hcl hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -313,7 +327,7 @@ theorem call_realization_step
                 obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
                 have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
                 have houtputSymbols : f_d.output.symbols = ∅ := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
                   exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
                 have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
                   calc
@@ -329,7 +343,7 @@ theorem call_realization_step
                   rw [hcontext_b]
                   simpa only [Finset.image_empty] using
                     callee_subtype_subst hD hσlft hσty hfresh
-                      (fun α ha => Ξ_b.frozenLive (hsig_b α ha)) hwargs hτs hforget
+                      (fun α ha => Ξ_b.frozenLive (hsig_b α ha)) hwargs (fun τ h => (hτs τ h).allValid) hforget
                       (hwτ_s.substSymbols ρ).arityOk hwout_s.arityOk hsub_ρ
                 have hlookup_inst :
                     (substEnv σ (Ω_s.substSymbols ρ)).lookupVar BC.outVar =
@@ -359,10 +373,10 @@ theorem call_realization_step
                   rw [hcontext_b]
                   exact BC.Value.AllValidLifetimes.monoLive
                     (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inl ha))
-                    (signature_subst_allValid hwf hσlft hσty hαs hτs
+                    (signature_subst_allValid hwf hσlft hσty hαs (fun τ h => (hτs τ h).allValid)
                       (List.mem_append_right _ (List.mem_singleton_self _)))
                 have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
+                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
                   exact callee_moveable_subst hσty hmove hmove_s
                 obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
                   hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
@@ -435,7 +449,7 @@ theorem call_frozen_induction_step
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
   cases n with
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
@@ -443,8 +457,8 @@ theorem call_frozen_induction_step
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
       cases hbc with
-      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs heargs hconstraints
-          hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
+      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hconstraints
+          hmove hforget hcl hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
           injection he with hp hf' hα ht' hop
           subst hp
           subst hf'
@@ -481,12 +495,12 @@ theorem call_frozen_induction_step
             intro k hk x τ hget
             have hmem : (x, τ) ∈ f_d.inputs := List.mem_of_getElem? hget
             have hwτ : τ.WellFormed D f_d.tyVarCtx := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
+              obtain ⟨_, _, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
               apply hwdecl
               exact List.mem_append_left _ (List.mem_map.mpr
                 ⟨(x, τ), List.mem_append_left _ hmem, rfl⟩)
             have hsτ : τ.symbols = ∅ := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
               exact hsymbols _ (List.mem_append_left _
                 (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
             apply input_hasType_subst hwf hσlft hσty hget
@@ -494,14 +508,14 @@ theorem call_frozen_induction_step
               (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ).symm
             rw [htypes k hk]
             exact hargs k (by simpa only [hmops] using hk) x τ hget
-          have hlargsRaw : ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
+          have hlargsLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ := by
             intro τ hτ
-            exact (allValidLifetimes_substSymbols ν Γ τ).mp
+            exact (BC.Value.AllLiveLifetimes.substSymbols_iff ν τ).mp
               (hτs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          have heargsRaw : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ := by
-            intro τ hτ
-            exact endable_of_namespace hD hinj (hwargsRaw τ hτ)
-              (heargs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
+          have hlargsRaw : ∀ τ ∈ τs, τ.AllValidLifetimes Γ :=
+            fun τ hτ => (hlargsLive τ hτ).allValid
+          have heargsRaw : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ :=
+            BC.Values.AllLiveLifetimes.endable hwargsRaw hlargsLive
           have hmoveRaw : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true →
               τ.isMoveable D Δ.toBC := by
             intro j τ hget hclause
@@ -512,6 +526,12 @@ theorem call_frozen_induction_step
             intro j τ hget hclause
             apply forgettable_of_namespace hD hinj (hwargsRaw τ (List.mem_of_getElem? hget))
             exact hforget j _ (by rw [List.getElem?_map, hget]; rfl) hclause
+          have hcallRaw : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
+              τ.Callable D Δ.toBC Γ := by
+            intro j τ hget hclause
+            exact callableAt_of_substSymbols ν
+              (fun τ h => (BC.Value.AllLiveLifetimes.substSymbols_iff ν τ).mp h) τ
+              (hcl j _ (by rw [List.getElem?_map, hget]; rfl) hclause)
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
           have hcontext := callee_context_morphism hwf hσlft hconstraints hfresh
           have hcontextEq := callee_liftContext_equiv hwf hσlft hαs hcontext
@@ -545,7 +565,7 @@ theorem call_frozen_induction_step
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfresh hwargsRaw hlargsRaw heargsRaw hmoveRaw hforgetRaw hΓ₀
+            hfresh hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hforgetRaw hcallRaw hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -617,7 +637,7 @@ theorem call_frozen_induction_step
                 obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
                 have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
                 have houtputSymbols : f_d.output.symbols = ∅ := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
+                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
                   exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
                 have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
                   calc
@@ -684,7 +704,7 @@ theorem call_frozen_induction_step
                     (signature_subst_allValid hwf hσlft hσty hαs hlargsRaw
                       (List.mem_append_right _ (List.mem_singleton_self _)))
                 have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
+                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
                   exact callee_moveable_subst hσty hmoveRaw hmove_s
                 have hvalid_desired := (hrawLayout.allValidLifetimes Γ_b).mp hvalid_out
                 have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out
@@ -756,7 +776,8 @@ theorem call_frozen_induction_step
                 rw [hframes_final]
                 simpa only [hargFrame] using hreturn_frame
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he =>
+      | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
+      | callPtr he =>
           cases he
 
 end BorrowCheck.LLBCA.Call

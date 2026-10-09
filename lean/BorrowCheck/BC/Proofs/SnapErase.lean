@@ -378,6 +378,11 @@ theorem inv_lit {Γ : LftCtx} {F : LftSet} {t : Literal.Ty} {y : Value}
   cases h with
   | refl => rfl
 
+theorem inv_fnPtr {Γ : LftCtx} {F : LftSet} {τs : List Value} {τ y : Value}
+    (h : SnapErasure D Γ F (.fnPtr τs τ) y) : y = .fnPtr τs τ := by
+  cases h with
+  | refl => rfl
+
 theorem inv_symbolic {Γ : LftCtx} {F : LftSet} {s : SymbolId} {t : Literal.Ty} {y : Value}
     (h : SnapErasure D Γ F (.symbolic s t) y) : y = .symbolic s t := by
   cases h with
@@ -600,7 +605,7 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
     {ins : Bool} {x : Value} (h : Forgettable D Δ Γ A ins x) {F G : LftSet}
     (hc : LftCovers Γ A F G) :
     ∃ x', SnapErasure D Γ F x x' ∧ Forgettable D Δ Γ G ins x' := by
-  refine Forgettable.rec
+  refine Forgettable.recSub
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ A ins x _ => ∀ F G : LftSet, LftCovers Γ A F G →
@@ -610,11 +615,11 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse h F G hc
   case refl => intros; trivial
   case transRule => intros; trivial
@@ -739,6 +744,10 @@ theorem Forgettable.snapErasure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {A :
   case fSymbolic =>
       intros; rename_i hv F G _
       exact ⟨_, .refl, .symbolic hv⟩
+  case fnPtr => intros; trivial
+  case fFnPtr =>
+      intros; rename_i hv F G _
+      exact ⟨_, .refl, .fnPtr hv⟩
   case fIfThenElse =>
       intros; rename_i hv _ _ ih₀ ih₁ F G hc
       subst hv
@@ -1065,7 +1074,7 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     (hw : x.WellFormed D Δ) {F G : LftSet} {y' : Value} (hc : LftCovers Γ A F G)
     (hE : SnapErasure D Γ F y y') :
     ∃ x', SnapErasure D Γ F x x' ∧ Subtype D Δ Γ G x' y' := by
-  refine Subtype.rec
+  refine Subtype.recSub
     (motive_1 := fun Γ A x y _ => x.WellFormed D Δ → ∀ (F G : LftSet) (y' : Value),
       LftCovers Γ A F G → SnapErasure D Γ F y y' →
       ∃ x', SnapErasure D Γ F x x' ∧ Subtype D Δ Γ G x' y')
@@ -1078,11 +1087,11 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse h hw F G y' hc hE
   case refl =>
       intros; rename_i he _ F G y' _ hE
@@ -1369,6 +1378,12 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       subst he₁
       rw [hE.inv_lit]
       exact ⟨_, .refl, .symbolicElim he₀ rfl⟩
+  case fnPtr =>
+      intros; rename_i he₀ he₁ hlen hs h _ _ _ F G y' _ hE
+      subst he₁
+      rw [hE.inv_fnPtr]
+      exact ⟨_, .refl, .fnPtr he₀ rfl hlen hs h⟩
+  case fFnPtr => intros; trivial
   case symbolicSubtype =>
       intros; rename_i he₀ he₁ _ ih _ F G y' hc hE
       subst he₁

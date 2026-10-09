@@ -171,7 +171,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | botBot he | botEnter he | shrLoanLeft he | adt he | cons he
   | resBorrow he | cyclicResBorrow he
   | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
-  | ifThenElseFalse he =>
+  | ifThenElseFalse he | fnPtr he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
 termination_by Γ' τ _ _ => sizeOf τ

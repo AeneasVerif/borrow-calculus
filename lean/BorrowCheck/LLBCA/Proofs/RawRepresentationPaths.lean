@@ -67,6 +67,10 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
         ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
+    | .fnPtr f αs τs τ_fn =>
+        ∃ τs' τ'_fn, w = .fnPtr f αs τs' τ'_fn ∧
+          (∃ hlen : τs.length = τs'.length,
+            ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) ∧ BC.Compat D τ_fn τ'_fn
     | .bot u τ =>
         ∃ u' τ', w = .bot u' τ' ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u' := by
   cases h with
@@ -96,6 +100,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; exact ⟨_, _, _, _, hw, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
+  | fnPtr hv hfn hw =>
+      subst v; exact ⟨_, _, hw, ⟨rfl, fun _ _ => BC.Compat.refl rfl⟩, hfn⟩
 
 /-- Backward runtime inversion, likewise retaining a separate source ADT list. -/
 theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
@@ -151,6 +157,10 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
         ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
+    | .fnPtr f αs τs' τ'_fn =>
+        ∃ τs τ_fn, v = .fnPtr f αs τs τ_fn ∧
+          (∃ hlen : τs.length = τs'.length,
+            ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) ∧ BC.Compat D τ_fn τ'_fn
     | .bot u' τ' =>
         ∃ u τ, v = .bot u τ ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u' := by
   cases h with
@@ -180,6 +190,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst w; exact ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
+  | fnPtr hv hfn hw =>
+      subst w; exact ⟨_, _, hv, ⟨rfl, fun _ _ => BC.Compat.refl rfl⟩, hfn⟩
 
 theorem EqModCompList.getElem? {D : BC.DeclCtx} {vs ws : List Value}
     (h : EqModCompList D vs ws) (i : Nat) :
@@ -215,6 +227,7 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; subst w; exact ⟨rfl, rfl⟩
   | bot hv hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
+  | fnPtr hv hfn hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | resLoan hv hw | resBorrow hv hw | activatedResLoan hv hw
   | activatedResBorrow hv hw | cyclicResLoan hv hw | cyclicResBorrow hv hw =>
       subst v; subst w; exact ⟨rfl, rfl⟩
@@ -239,6 +252,10 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
   | lit hv hw =>
+      subst v; subst w
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none
+  | fnPtr hv hfn hw =>
       subst v; subst w
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => exact .none

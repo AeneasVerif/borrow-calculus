@@ -34,6 +34,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       subst_vars
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
+  | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource
   | mutBorrowDead hsource htarget hmem' hp hc => cases hsource
   | mutBorrowLive hsource htarget hnot hp hc => cases hsource
@@ -69,6 +70,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
       subst_vars
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
+  | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource
   | mutBorrowDead hsource htarget hmem' hp hc => cases hsource
   | mutBorrowLive hsource htarget hnot hp hc => cases hsource
@@ -104,6 +106,7 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
       subst_vars
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
+  | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource
   | shrBorrowDead hsource htarget hmem' hinner => cases hsource
   | shrBorrowLive hsource htarget hnot hinner => cases hsource
@@ -508,7 +511,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | mutLoan htarget hbc =>
       injection htarget with _ _ _ hα hτf hτs
       subst hα
@@ -541,7 +544,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | virtualMutLoan htarget hbc hinner =>
       injection htarget with _ hβ hv hf hs
       subst hβ
@@ -582,6 +585,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
@@ -1086,7 +1090,7 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
     (hloan : EnvRead Ω (π_b ++ (PathElem.deref :: P_l))
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    (hcore : v.sharedCore = τ_c_0)
+    (hcore : (v.sharedCore D) = τ_c_0)
     (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
@@ -1149,7 +1153,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
      retained. This is what makes `Env.hardCountIn` decrease. -/
   have hclean_v := Value.hardCountIn_le_of_forall hclean_r
   let τ_c := v.toBC
-  let τ_c_0 := v.sharedCore
+  let τ_c_0 := (v.sharedCore D)
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd
   rw [← hto] at hend
@@ -1271,14 +1275,14 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     /- Step 2: the single environment write that creates the pair. -/
     obtain ⟨Ω₁, hwrite_b⟩ :=
       hborrow.write_exists
-        (new := .cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c)
+        (new := .cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c)
     have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₁ :=
       .mutBorrowCyclic hborrow (hπ_l ▸ hloan)
         hα₀ hsplit hwriteInner hwrite_b
     /- The stored types and the well-formedness of the new value. -/
     have hcmbSub :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-          (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).toBC
+          (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).toBC
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC := by
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hαPending) (.refl rfl)
@@ -1308,20 +1312,20 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hvUp : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC v'_c.toBC :=
       Value.write_subtype_forward hreadInner hwriteInner hcmlUp
     have hcoreBC := Value.sharedCore_toBC hD hvWf
-    have hcoreWf : BC.Value.WellFormed D Δ.toBC v.sharedCore :=
+    have hcoreWf : BC.Value.WellFormed D Δ.toBC (v.sharedCore D) :=
       (hcoreBC.wellFormed_iff hD).mpr hvWf.toBC
     have hcoreShared :
-        BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha) v.sharedCore v'_c.toBC :=
+        BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha) (v.sharedCore D) v'_c.toBC :=
       BC.SharedSubtype.trans hD hcoreWf hcoreBC (hvUp.toShared hD hvWf.toBC)
     have hcmbWf :
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).WellFormed
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=
       ⟨hretainedCompat.symm, .empty,
         BC.Subtype.refl rfl, hv'Wf,
         hborrowWf.2.2.2.2, hv'Wf.toBC, hborrowWf.2.2.1, hcoreShared, hcoreWf⟩
     have hcmbEnd :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).Endable D Δ (Γ.killSet Alpha) →
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).Endable
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).Endable
           D Δ (Γ.killSet Alpha) := by
       intro hold
       simp only [Value.Endable, BC.Value.Endable] at hold ⊢
@@ -1341,7 +1345,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).Frozen (Γ.killSet Alpha) →
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).Frozen
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).Frozen
           (Γ.killSet Alpha) := by
       intro hfrozen
       simp only [Value.Frozen] at hfrozen
@@ -1351,14 +1355,14 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcmbWfAt : ∀ {Α : BC.LftSet},
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WellFormed
           D Δ (Γ.killSet Alpha) Α true →
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).WellFormed
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) Α true :=
       fun _ => hcmbWf.of_empty_alpha
     have hcmbForget : ∀ {Α : BC.LftSet} {inside : Bool},
         Forgettable D Δ (Γ.killSet Alpha) Α inside
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
         Forgettable D Δ (Γ.killSet Alpha) Α inside
-          (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c) := by
+          (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
       intro Α inside hf
       exact transportForgettableBackward hD hcmbWf.of_empty_alpha
         rfl
@@ -1371,7 +1375,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hcmbWf (fun hold => hcmbEnd hold) hcmbFrozen hcmbSub
     /- Lifetime validity. -/
     have hcmbValid :
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p v.sharedCore v'_c.toBC v'_c).AllValidLifetimes Γ :=
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).AllValidLifetimes Γ :=
       ⟨trivial, fun _ h => by simp at h, hborrowValid.2.2.1, hborrowValid.2.2.2.1,
         Value.sharedCore_allLive hborrowValid.2.2.2.2,
         toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
@@ -1436,6 +1440,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
               exact hnot.elim
           | var hsource _ => cases hsource
           | lit hsource _ => cases hsource
+          | fnPtr hsource => cases hsource
           | tuple hsource _ _ _ => cases hsource
           | shrBorrowDead hsource _ _ _ => cases hsource
           | shrBorrowLive hsource _ _ _ => cases hsource
@@ -1464,7 +1469,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
             subst hmt
             exact hcmbWfAt),
           hcmbForget, hcmbEnd, hcmbFrozen, hcmbSub⟩
-    exact ⟨Ω₁, ℓ, τ_p_0, τ_p, v.sharedCore, v'_c.toBC, v'_c,
+    exact ⟨Ω₁, ℓ, τ_p_0, τ_p, (v.sharedCore D), v'_c.toBC, v'_c,
       ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
       ⟨hinv.group, hlocal.endable, hvalid₁,

@@ -101,7 +101,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hjmove
-  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩
+  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩ | ⟨_, _, _, heq⟩
   · injection heq with hname _
     rw [hmove] at hmove'
     injection hmove' with hCC
@@ -109,6 +109,8 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     have hij : i = j := getElem_name_inj hwfT.1.2.2.2.2.1 hi hj hname.symm
     subst hij
     exact Values.isMoveableSel_get hsel hC' hj'
+  · injection heq with _ hc
+    simp at hc
   · injection heq with _ hc
     simp at hc
 
@@ -137,6 +139,7 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hv => simp at hv
   | struct hv => simp at hv
   | bot hv => simp at hv
+  | fnPtr hv => simp at hv
   | symbolic hv => cases hv
   | ifThenElse hv => cases hv
 
@@ -178,6 +181,7 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
@@ -244,6 +248,7 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
@@ -318,6 +323,7 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
@@ -393,6 +399,7 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | refl he =>
@@ -424,7 +431,8 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
                   · cases hfalse
                   · exact Or.inr ⟨hd, hwitness⟩
               | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
-              | resLoan he | resBorrow he | box he | adt he | struct he | cons he | bot he => cases he
+              | resLoan he | resBorrow he | box he | adt he | struct he | cons he | bot he
+              | fnPtr he => cases he
               | symbolic he => cases he
               | ifThenElse he => cases he
             · rcases hd with rfl | hd
@@ -488,6 +496,7 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
@@ -576,6 +585,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
         | literalValue he => cases he
         | symbolicElim he => cases he
         | symbolicLeft he => cases he
+        | fnPtr he => cases he
         | symbolicSubtype he => cases he
         | ifThenElse he => cases he
         | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he

@@ -14,6 +14,7 @@ mutual
 noncomputable def Value.pendingCount
     (Γ : BC.LftCtx) : Value → Nat
   | .lit _ _ => 0
+  | .fnPtr .. => 0
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
@@ -165,7 +166,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         simp [Value.pendingCount, hi, Value.noLifetimeFor, and_assoc]
     | resBorrow | cyclicResBorrow =>
         simp [Value.pendingCount, Value.noLifetimeFor, and_assoc]
-    | lit =>
+    | lit | fnPtr =>
         simp [Value.pendingCount, Value.noLifetimeFor]
     | var name w =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
@@ -326,6 +327,7 @@ private theorem Value.noLifetimeFor_noHardPending
     | resBorrow =>
         simp only [Value.noLifetimeFor] at hnone
         exact ⟨hnone.1, hnone.2.1, hnone.2.2.1⟩
+    | fnPtr => simp [Value.NoHardPendingIn]
     | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPendingIn Γ
@@ -525,6 +527,7 @@ private theorem Value.pendingCount_pos_ready_read
           refine ⟨[], _, .base rfl rfl, .resLoan rfl ?_, hz⟩
           rintro ⟨ha, ha', hb, hb'⟩
           simp [Value.pendingCount, ha, ha', hb, hb', hz] at hpos
+    | fnPtr => simp [Value.pendingCount] at hpos
     | resBorrow =>
         refine ⟨[], _, .base rfl rfl, .resBorrow rfl ?_, trivial⟩
         rintro ⟨ha, ha', hb, hb'⟩

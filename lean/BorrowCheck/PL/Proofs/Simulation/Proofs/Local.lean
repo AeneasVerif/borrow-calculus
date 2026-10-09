@@ -24,6 +24,7 @@ variable {D : BC.DeclCtx} {H : Heap} {Ω : LLBC.Env} {σ : IdSubst}
 def LocalShape (D : BC.DeclCtx) (H : Heap) (Ω : LLBC.Env) (σ : IdSubst) (π : Path)
     (v_l : Value) : LLBC.Value → Prop
   | .lit lv => v_l = .lit lv
+  | .fnPtr f τs => v_l = .fnPtr f τs
   | .tuple vs => ∃ vs_l, v_l = .tuple vs_l ∧ vs_l.length = vs.length
   | .adt T c τs vs => ∃ vs_l, v_l = .adt T c τs vs_l ∧ vs_l.length = vs.length
   | .bot τ => v_l.Compatible D τ
@@ -196,7 +197,7 @@ theorem current_loans_sub {v_b v : LLBC.Value} {ℓ : LLBC.LoanId}
       simp only [LLBC.Value.loans, List.mem_cons]
       exact .inr hℓ'
   | lit | tuple | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrLoan
-  | shrBorrow | box | adt | bot =>
+  | shrBorrow | box | adt | bot | fnPtr =>
       cases h
 
 theorem exclusive_mem_loans {w : LLBC.Value} {ℓ : LLBC.LoanId} (h : exclusive w = some ℓ) :
@@ -206,7 +207,7 @@ theorem exclusive_mem_loans {w : LLBC.Value} {ℓ : LLBC.LoanId} (h : exclusive 
       cases h
       simp [LLBC.Value.loans]
   | lit | tuple | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan | shrLoan
-  | shrBorrow | box | adt | bot =>
+  | shrBorrow | box | adt | bot | fnPtr =>
       cases h
 
 theorem exclusiveLoan_mem_loans {w : LLBC.Value} {ℓ : LLBC.LoanId}
@@ -216,7 +217,7 @@ theorem exclusiveLoan_mem_loans {w : LLBC.Value} {ℓ : LLBC.LoanId}
       cases h
       simp [LLBC.Value.loans]
   | lit | tuple | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow | shrLoan
-  | shrBorrow | box | adt | bot =>
+  | shrBorrow | box | adt | bot | fnPtr =>
       cases h
 
 theorem BorrowDep.target_mem {ℓ ℓ' : LLBC.LoanId} {k : Nat} (h : BorrowDep Ω ℓ ℓ' k) :
@@ -409,6 +410,7 @@ theorem Rel.ofLocal {Ω_l : Env} (henv : EnvInv D Ω)
           cases HeapRead.deterministic hl' hl
           cases v_r with
           | lit lv => exact .literal rfl hshape rfl hlc
+          | fnPtr f τs => exact .fnPtr rfl hshape rfl hlc
           | tuple vs =>
               obtain ⟨vs_l, hvl, hlen⟩ := hshape
               subst hvl
@@ -593,6 +595,9 @@ theorem Rel.localOK {n : Nat} {π : Path} {v_l : Value} {v_r : LLBC.Value}
   | literal _ hl hr hc =>
       subst hr
       exact ⟨hc, hl⟩
+  | fnPtr _ hl hr hc =>
+      subst hr
+      exact ⟨hc, hl⟩
   | tuple _ hl hr hlen _ hc =>
       subst hr
       exact ⟨hc, _, hl, hlen⟩
@@ -649,7 +654,7 @@ theorem Rel.resBorrow_full {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanI
       cases hr
       cases Nat.succ.inj hm
       exact ⟨_, _, _, _, _, _, hl, hσ, hloan, hread, hcompat, hrel⟩
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | cyclicResBorrow _ _ hr
   | shrBorrow _ _ hr =>
@@ -1116,7 +1121,7 @@ theorem LocalOK.transport {Ω' : LLBC.Env} {σ' : IdSubst} {R : LLBC.Value → L
   | refl hv =>
       subst hv
       cases u with
-      | lit | bot | cyclicMutBorrow => exact hshape
+      | lit | bot | cyclicMutBorrow | fnPtr => exact hshape
       | tuple vs => exact hshape
       | adt => exact hshape
       | shrLoan ℓ w => exact hσ _ _ hshape

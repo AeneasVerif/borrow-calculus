@@ -83,6 +83,8 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | botSkip hs h ih => exact .botSkip hs ih
   | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
   | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
+  | fnPtr hs ht hshape hsub hvalid =>
+      exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
 
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its

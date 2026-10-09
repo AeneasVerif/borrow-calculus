@@ -181,6 +181,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) rv τ Ω_r')
+    (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -253,6 +254,19 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
         rvNew_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
+  | fnPtr hrv hfd hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ =>
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim_of_permutation η
+        (.fnPtr hrv hfd hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ)
+        hinv hsym
+      have he₀ := he
+      subst hrv
+      cases he with
+      | fnPtr hrv' hfd' hlα' hlτ' hwτ' hτ' hv' hΩ' =>
+          subst hv'; subst hΩ'
+          exact ⟨_, _, he₀, hi, hb, ht, .of_outFrames_eq rfl,
+            consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads])) hvars⟩
+      | op he' | mutBorrow he' | resBorrow he' | shrBorrowFresh he' | shrBorrowBorrow he'
+      | shrBorrowLoan he' | boolNeg he' | u32Add he' | new he' => cases he'
 
 theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
@@ -260,6 +274,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
+    (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -269,6 +284,6 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
     rvalue_sim_framed_of_permutation (Equiv.refl SymbolId) hf hcs hty
-      (by simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id] using hbc) hinv hvars
+      (by simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id] using hbc) hsym hinv hvars
 
 end BorrowCheck.LLBCA.Call

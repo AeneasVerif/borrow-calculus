@@ -71,7 +71,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResLoan hv
   | activatedResLoan hv | activatedResLoanSkip hv | shrLoan hv | box hv | botBot hv
-  | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+  | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv =>
       intro he hΓ
       cases hv
       cases he
@@ -179,7 +179,7 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | shrLoan hv | box hv | botBot hv
-  | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+  | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv =>
       intro he hΓ
       cases hv
       cases he

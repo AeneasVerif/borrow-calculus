@@ -28,6 +28,11 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact .lit he
+  | fnPtr hv =>
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', hτs, rfl⟩ := he
+      exact .fnPtr rfl
   | var hv h ih =>
       subst hv
       rw [ToLLBC.cases_iff] at he

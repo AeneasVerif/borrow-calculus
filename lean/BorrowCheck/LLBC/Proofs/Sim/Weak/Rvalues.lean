@@ -50,6 +50,13 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst hv
       have hheld := hop.closed_preserves hc
       exact hheld.tail_consAnon.consAnon hheld.head_consAnon.box
+  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
+      subst hv; subst hΩ
+      refine hc.consAnon (Value.ClosedCycles.of_children trivial ?_)
+      intro e w hch
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse =>
+          simp [Value.childAt] at hch
 
 theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
@@ -134,6 +141,10 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hheld := hop.weak_bindings_preserves hD hΔ hb
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
+  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
+      subst hv hΩ hτ
+      exact WeakOperands.bindings_cons hb
+        ⟨hwτ, BC.FunDecl.sig_wellFormed hD hf hlτ hwτ, _, hf, .refl rfl, by simpa only [List.length_map] using hlα, hlτ⟩
 
 theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
@@ -146,7 +157,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       exact Env.freshMutable_weak hs.1 hp.read_at_output
         (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hc hw
   | op he | resBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNeg he | u32Add he | new he => cases he
+  | boolNeg he | u32Add he | new he | fnPtr he => cases he
 
 theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
@@ -159,7 +170,7 @@ theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       exact Env.freshReserved_weak hs.1 hp.read_at_output
         (by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh) hpc hpf hw
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNeg he | u32Add he | new he => cases he
+  | boolNeg he | u32Add he | new he | fnPtr he => cases he
 
 end BorrowCheck.LLBCA
 

@@ -153,7 +153,7 @@ private theorem SharedSubtype.adt_pullback_form
   | mutLoan α v => exact (hmut _ _ rfl).elim
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot => cases hh
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | fnPtr => cases hh
 
 theorem SharedSubtype.box_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
@@ -171,7 +171,7 @@ theorem SharedSubtype.box_source
   | mutLoan α v => exact (hmut _ _ rfl).elim
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | adt | cons | bot =>
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
       simp [accessFields] at ha
 
 theorem SharedSubtype.mutBorrow_source
@@ -206,7 +206,7 @@ theorem SharedSubtype.mutBorrow_source
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreservedLoan α p current β f rfl).elim
   | resBorrow α p β f => exact (hreservedBorrow α p β f rfl).elim
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot =>
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr =>
       simp [accessFields] at ha
 
 theorem SharedSubtype.shrBorrow_source
@@ -235,7 +235,7 @@ theorem SharedSubtype.shrBorrow_source
   | mutLoan α v => exact (hmut _ _ rfl).elim
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
-  | lit | var | tuple | box | mutBorrow | resBorrow | adt | cons | bot =>
+  | lit | var | tuple | box | mutBorrow | resBorrow | adt | cons | bot | fnPtr =>
       simp [accessFields] at ha
 
 theorem SharedSubtype.tuple_source
@@ -256,7 +256,7 @@ theorem SharedSubtype.tuple_source
   | mutLoan α v => exact (hmut _ _ rfl).elim
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
-  | lit | var | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot =>
+  | lit | var | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
       simp [accessFields] at ha
 
 /-- Pull constructor-only information into a second, already narrower view,
@@ -681,6 +681,26 @@ decreasing_by
     | apply Prod.Lex.right
       omega
 
+/-- A type reachable from a function-pointer type by shared subtyping has no
+    constructor-sensitive observation head. -/
+theorem Value.FnReachable.not_constructorHead :
+    ∀ {τ : Value}, τ.FnReachable → ¬ τ.ConstructorHead
+  | .mutLoan none τ, hr, hh => Value.FnReachable.not_constructorHead (τ := τ) hr hh
+  | .shrLoan _ τ, hr, hh => Value.FnReachable.not_constructorHead (τ := τ) hr hh
+  | .resLoan _ _ _ none τ, hr, hh => Value.FnReachable.not_constructorHead (τ := τ) hr hh
+  | .mutLoan (some _) _, _, hh => by
+      simp [Value.ConstructorHead, Value.ObservationHead] at hh
+  | .resLoan _ _ _ (some _) _, _, hh => by
+      simp [Value.ConstructorHead, Value.ObservationHead] at hh
+  | .fnPtr _ _, _, hh => by
+      simp [Value.ConstructorHead, Value.ObservationHead] at hh
+  | .bot _, _, hh => by
+      simp [Value.ConstructorHead, Value.ObservationHead] at hh
+  | .lit _, hr, _ | .symbolic _ _, hr, _ | .var _, hr, _ | .box _, hr, _ | .tuple _, hr, _
+  | .mutBorrow _ _ _, hr, _ | .shrBorrow _ _, hr, _ | .resBorrow _ _ _ _, hr, _
+  | .adt _ _ _, hr, _ | .cons _ _ _ _, hr, _ | .ifThenElse _ _ _, hr, _ => by
+      simp [Value.FnReachable] at hr
+
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
@@ -733,7 +753,7 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
   | cyclicResBorrow hv | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv
   | botBot hv | botEnter hv | shrLoanLeft hv | adt hv | cons hv | symbolicElim hv
-  | symbolicSubtype hv =>
+  | symbolicSubtype hv | fnPtr hv =>
       intro s b child pin other he
       rw [hv] at he
       cases he
@@ -765,6 +785,9 @@ theorem SharedSubtypeVT.constructor_source
   cases h with
   | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht
   | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht; trivial
+  | fnPtr hv ht =>
+      subst hv
+      exact ((Value.WellFormed.fnPtr_sharedView hw ht).not_constructorHead hh).elim
   | var hv ht hx | adt hv ht hd hα hlenτ hc hi hf hlen hs
   | fakeMutLoan hv ht hle hs | shrLoan hv ht hs | botBot hv ht hc
   | bot ht hc | mutLoanRight ht hs | shrLoanRight ht hs =>
@@ -815,7 +838,7 @@ theorem SharedSubtypeVT.constructor_source
           | some =>
               have hd := hs.constructor_resBorrow_dead htl trivial
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
-      | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot => trivial
+      | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot | fnPtr => trivial
   | cyclicResLoan hv hb hm hs =>
       subst v
       have hd := hs.constructor_mutLoan_dead rfl htl hh
@@ -874,7 +897,7 @@ theorem SharedSubtypeVT.box_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.mutBorrow_components
@@ -893,7 +916,7 @@ theorem SharedSubtypeVT.mutBorrow_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.cmb_components
@@ -912,7 +935,7 @@ private theorem SharedSubtypeVT.cmb_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.crb_components
@@ -937,7 +960,7 @@ private theorem SharedSubtypeVT.crb_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.shrBorrow_components
@@ -954,7 +977,7 @@ theorem SharedSubtypeVT.shrBorrow_components
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
   | adt | cons | bot | shrLoanLeft | mutLoanRight | shrLoanRight
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResBorrowSkip | resBorrowRight
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight =>
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.lift_cons_pullback
@@ -1040,7 +1063,7 @@ private theorem SharedSubtypeVT.adt_pullback_form
   | mutLoan α v => exact (hmut _ _ rfl).elim
   | shrLoan α v => exact (hshared _ _ rfl).elim
   | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
-  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot => cases hh
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | fnPtr => cases hh
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 600000 in
@@ -1226,6 +1249,10 @@ theorem SharedSubtypeVT.constructor_pullback
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
               | botBot he ht | adt he ht | cons he ht => cases ht
+              | fnPtr he ht =>
+                  subst v
+                  exact ((Value.WellFormed.fnPtr_sharedView hvw ht).not_constructorHead
+                    hheadI).elim
               | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
     · cases β with
       | none => exact hheadI.elim
@@ -1266,6 +1293,10 @@ theorem SharedSubtypeVT.constructor_pullback
             | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
             | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
             | botBot he ht | adt he ht | cons he ht => cases ht
+            | fnPtr he ht =>
+                subst v
+                have hr := Value.WellFormed.fnPtr_sharedView hvw ht
+                simp [BC.Value.FnReachable] at hr
             | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
           have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p) (.resBorrow α p (some β) f) :=
             .transRule (.resBorrowRight rfl rfl)

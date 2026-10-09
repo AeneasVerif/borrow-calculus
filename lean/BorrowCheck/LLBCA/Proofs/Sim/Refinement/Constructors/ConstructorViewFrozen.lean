@@ -136,6 +136,15 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       exact BCValueAllFrozenDeep.substDecl (hnone.2 υ hυ)
         (fun a ha => hlft a (.inr (BC.Values.mem_foldl_allLifetimes hυ ha))) hty
   | bot σ => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+  | fnPtr σs σ =>
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep,
+        BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢
+      refine ⟨fun η hη => ?_, ?_⟩
+      · obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hη
+        have hsize := List.sizeOf_lt_of_mem hυ
+        exact BCValueAllFrozenDeep.substDecl (hnone.1 υ hυ)
+          (fun a ha => hlft a (.inl (BC.Values.mem_foldl_allLifetimes hυ ha))) hty
+      · exact BCValueAllFrozenDeep.substDecl hnone.2 (fun a ha => hlft a (.inr ha)) hty
 termination_by sizeOf ρ
 decreasing_by
   all_goals

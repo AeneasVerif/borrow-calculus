@@ -40,7 +40,7 @@ theorem loan_mem_loans {w : LLBC.Value} {ℓ' : LLBC.LoanId} (h : loan w = some 
       cases h
       simp [LLBC.Value.loans]
   | lit | tuple | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow | shrBorrow | box
-  | adt | bot =>
+  | adt | bot | fnPtr =>
       cases h
 
 theorem Write.loan_eq {u₀ w u : LLBC.Value} {R : LLBC.PathElems} (hw : LLBC.Write u₀ R w u)
@@ -495,7 +495,7 @@ theorem borrowOf_mem_loans {w : LLBC.Value} {ℓ' : LLBC.LoanId} (h : borrowOf w
       cases h
       simp [LLBC.Value.loans]
   | lit | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | resLoan | cyclicResLoan | shrLoan
-  | box | adt | bot =>
+  | box | adt | bot | fnPtr =>
       cases h
 
 theorem FSetup.reach_bwd (h : FSetup D Ω Ω' π ℓ v) {ρ : LLBC.Path} (hr : Reach Ω' ρ) :

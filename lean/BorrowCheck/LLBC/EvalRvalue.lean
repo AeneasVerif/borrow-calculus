@@ -22,6 +22,8 @@ inductive Copy (D : BC.DeclCtx) : Value → Value → Prop where
       Copy D v w
   | shrLoan : ∀ {v w v₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ → Copy D v₀ w → Copy D v w
+  | fnPtr : ∀ {v w : Value} {f : String} {τs : List BC.Value},
+      v = .fnPtr f τs → w = .fnPtr f τs → Copy D v w
 
 @[rules "LLBC moveability rules", "Moveable",
   typst "llbcMoveable" [true, true] false]
@@ -57,6 +59,8 @@ inductive Moveable : Env → Value → Prop where
       EnvWrite Ω π_l (.bot τ) Ω' →
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ τ_b v_c) →
       Moveable Ω' v_c → Moveable Ω v
+  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {τs : List BC.Value},
+      v = .fnPtr f τs → Moveable Ω v
 
 mutual
 
@@ -187,11 +191,21 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       rv = .new op → EvalOp D Ω op v_c Ω' →
       id_box ∉ Ω'.boxSet ∪ v_c.boxSet → v = .box id_box v_c →
       EvalRv D Ω rv v Ω'
+  | fnPtr : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} {f : String}
+      {f_d : BC.FunDecl} {αs : List BC.Lifetime} {τs : List BC.Value},
+      rv = .fnPtr f αs τs →
+      D.HasFunDecl f f_d →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      v = .fnPtr f τs →
+      Ω' = Ω →
+      EvalRv D Ω rv v Ω'
 
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
+attribute [docRule "FnPtr"] Copy.fnPtr
 attribute [docRule "Literal"] Moveable.lit
 attribute [docRule "Tuple"] Moveable.tuple
 attribute [docRule "Adt"] Moveable.adt
@@ -204,6 +218,7 @@ attribute [docRule "Box"] Moveable.box
 attribute [docRule "Bottom"] Moveable.bot
 attribute [docRule "SharedLoan"] Moveable.shrLoan
 attribute [docRule "CyclicMutableLoan"] Moveable.cyclicMutLoan
+attribute [docRule "FnPtr"] Moveable.fnPtr
 attribute [docRule "Eval"] EvalOps.eval
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
@@ -219,6 +234,7 @@ attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new
+attribute [docRule "FnPtr"] EvalRv.fnPtr
 
 end BorrowCheck.LLBC
 

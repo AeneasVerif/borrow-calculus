@@ -25,6 +25,9 @@ theorem BC.Value.AllFrozen.mono
   induction τ using BC.Value.induct with
   | lit | symbolic | var | bot =>
       simp only [BC.Value.AllFrozen]
+  | fnPtr τs τ ihs ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨fun τ' hmem => ihs τ' hmem (h.1 τ' hmem), ih h.2⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BC.Value.AllFrozen] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
@@ -310,6 +313,10 @@ private theorem symbols_lifetimes_commute (σ : SymbolId → SymbolId)
   induction v using BC.Value.induct with
   | lit | var | symbolic | bot =>
       simp only [BC.Value.substLifetimes, BC.Value.substSymbols]
+  | fnPtr τs τ ihs ih =>
+      simp only [BC.Value.substLifetimes, BC.Value.substSymbols, List.map_map, ih]
+      congr 1
+      exact List.map_congr_left ihs
   | mutBorrow α p c ihp ihc =>
       simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihp, ihc]
   | resBorrow α p β f ihp ihf =>

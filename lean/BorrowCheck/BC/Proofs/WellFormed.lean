@@ -63,6 +63,11 @@ its recursive equations without unfolding the recursion machinery. -/
     (Value.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
   rw [Value.WellFormed]
 
+@[simp] theorem Value.WellFormed.fnPtr_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
+    {τ : Value} :
+    (Value.fnPtr τs τ).WellFormed D Δ ↔ (∀ τ' ∈ τs, τ'.WellFormed D Δ) ∧ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
 @[simp] theorem Value.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
     (Value.lit l).WellFormed D Δ ↔ True := by
   rw [Value.WellFormed]

@@ -136,7 +136,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hto : current.toBC = τ_c)
-    (hcore : current.sharedCore = τ_c_0)
+    (hcore : (current.sharedCore D) = τ_c_0)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -185,7 +185,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
         (Value.returnMutBorrow_sharedView hD hfixed hto hcore hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutBorrow hsource hτ hle hpromise hinner =>
       /- The ended borrow pins the shared core of the borrowed value as its
@@ -238,7 +238,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
     (hto : current.toBC = τ_c)
-    (hcore : current.sharedCore = τ_c_0)
+    (hcore : (current.sharedCore D) = τ_c_0)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -383,7 +383,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutLoan hsource hle hmem hshared =>
       injection hsource
@@ -571,7 +571,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
         (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | shrBorrow hsource hτ hle hshared =>
       /- The ended borrow keeps the stored initial view `τ₀` as its pin. -/

@@ -148,6 +148,34 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .callBodyStop hs rfl hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts
             htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) hne) hstop
+  case callPtrOutOfFuel =>
+      intros
+      rename_i _ _ ho _ _ hne
+      exact absurd ho hne
+  case callPtrBodyReturn =>
+      intros
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs hlfts htys hops
+        hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o
+        hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
+        hwrite_dest hΩ'₆ hreorg' ho ih m hle hne
+      cases m with
+      | zero => exact absurd hle (by omega)
+      | succ m' =>
+          exact .callPtrBodyReturn hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs
+            hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
+            (ih m' (by omega) (by simp))
+            hΓ'le hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame hΩ'₄
+            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' ho
+  case callPtrBodyStop =>
+      intros
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs hlfts htys hops
+        hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hstop ih m hle hne
+      cases m with
+      | zero => exact absurd hle (by omega)
+      | succ m' =>
+          exact .callPtrBodyStop hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs
+            hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
+            (ih m' (by omega) hne) hstop
   case empty =>
       intros
       rename_i hb hreorg ho _ _ _
@@ -192,6 +220,9 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callOutOfFuel => intros; trivial
   case callBodyReturn => intros; trivial
   case callBodyStop => intros; trivial
+  case callPtrOutOfFuel => intros; trivial
+  case callPtrBodyReturn => intros; trivial
+  case callPtrBodyStop => intros; trivial
   case empty =>
       intros
       rename_i hb hreorg ho _ _ _

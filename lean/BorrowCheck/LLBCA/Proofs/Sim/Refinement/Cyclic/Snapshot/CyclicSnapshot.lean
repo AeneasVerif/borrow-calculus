@@ -85,6 +85,7 @@ mutual
 noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) : Value → Value
   | .lit q lv => .lit q lv
+  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.cyclicSnapshot bases hidden A) τ_i_0 τ
   | .var x v => .var x (v.cyclicSnapshot bases hidden A)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden A vs)
@@ -367,7 +368,7 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
           exact ⟨_, by simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt], .refl rfl⟩
       | var | deref | bot | cycle | loan | field => cases hc
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
   | var =>

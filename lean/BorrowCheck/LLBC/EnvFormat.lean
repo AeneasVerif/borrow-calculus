@@ -231,6 +231,7 @@ def Value.fmt : Value → String
     s!"Adt {T} {n} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
       ({String.intercalate ", " (vs.map Value.fmt)})"
   | .bot τ => s!"⊥({τ})"
+  | .fnPtr f τs => s!"FnPtr {f} ⟨{String.intercalate ", " (τs.map BC.Value.fmt)}⟩"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v

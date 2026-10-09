@@ -240,7 +240,7 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
-  | ifThenElseTrue hv | ifThenElseFalse hv =>
+  | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
       intro α β p c f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -289,7 +289,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | adt hv | cons hv
   | botBot hv | botEnter hv | shrLoanLeft hv | symbolicElim hv | symbolicSubtype hv
-  | ifThenElseTrue hv | ifThenElseFalse hv =>
+  | ifThenElseTrue hv | ifThenElseFalse hv | fnPtr hv =>
       intro α β p f v Γwf Α ad he hw
       rw [hv] at he
       cases he
@@ -338,6 +338,74 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       intro Α Λ v v' hv fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v'
       exact hshared
+    case fnPtr =>
+      intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' hshape hsubFn fuel
+      have hsubWhole : Subtype D Δ Γ Α Λ v v' := .fnPtr hv hv' hshape hsubFn
+      induction fuel
+      case zero =>
+        intro Γ' τ hsize
+        omega
+      rename_i fuel ihFuel
+      intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
+      subst v
+      subst v'
+      cases hshared with
+      | fnPtr hv hs =>
+          injection hv
+          subst_vars
+          exact .fnPtr rfl hs
+      | symbolicElim hv _ _ => simp at hv
+      | symbolicSubtype hv _ _ => simp at hv
+      | ifThenElseTrue hv _ _ _ => simp at hv
+      | ifThenElseFalse hv _ _ _ => simp at hv
+      | resLoanDeadRight ht hd hp hf hi =>
+          exact .resLoanDeadRight ht hd hp hf
+            (ihFuel _ _ (by have hlt := resLoanRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resBorrowRight ht hi =>
+          exact .resBorrowRight ht
+            (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
+      | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+      | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+      | activatedResBorrowSkip hv => cases hv
+      | var hv hτ hcontains => cases hv
+      | box hv _ _ => simp at hv
+      | bot hτ hcompat =>
+          exact .bot hτ (hcompat.subtype_of_le hD hΓwf hret hsubWhole hwf)
+      | mutLoanRight hτ hinner =>
+          refine .mutLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
+            omega)
+            (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _))
+            (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
+            Αw hret hwf hinner
+      | shrLoanRight hτ hinner =>
+          refine .shrLoanRight hτ ?_
+          exact ihFuel _ _ (by
+            rw [hτ] at hsize
+            simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
+            omega) hΓΓ' hWfΓ' Αw hret hwf hinner
+      | lit hv _ => simp at hv
+      | tuple hv _ _ _ => simp at hv
+      | mutBorrow hv _ _ _ _ => simp at hv
+      | deadMutBorrow hv _ _ _ _ => simp at hv
+      | shrBorrow hv _ _ _ => simp at hv
+      | deadShrBorrow hv _ _ _ => simp at hv
+      | mutLoan hv _ _ _ => simp at hv
+      | virtualMutLoan hv _ _ _ => simp at hv
+      | fakeMutLoan hv _ _ _ => simp at hv
+      | virtualMutLoanSkip hv _ => simp at hv
+      | fakeMutLoanSkip hv _ => simp at hv
+      | shrLoan hv _ _ => simp at hv
+      | botBot hv _ _ => simp at hv
+      | botEnter hv _ => simp at hv
+      | shrLoanLeft hv _ => simp at hv
+      | adt hv _ _ => simp at hv
+      | cons hv _ _ _ _ => simp at hv
+      | cyclicMutLoan hv _ _ => simp at hv
+      | cyclicMutBorrow hv _ _ _ _ => simp at hv
+    case fnPtr => intros; trivial
     case transRule =>
       intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
         fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
@@ -361,6 +429,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           cases hsource
           exact .lit rfl hτ hs
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -421,6 +490,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       cases hshared with
+      | fnPtr hv _ => simp at hv
       | symbolicElim hsource hτ hs =>
           cases hsource
           exact .symbolicElim rfl hτ hs
@@ -487,6 +557,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       cases hshared with
+      | fnPtr hv _ => simp at hv
       | symbolicElim hsource hτ hs =>
           cases hsource
           exact .symbolicElim rfl hτ
@@ -572,6 +643,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hWfΓ' Αw hret hwf.1 hs)
       | lit hv _ _ => simp at hv
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | resLoanDeadRight ht hd hp hf hi =>
           exact .resLoanDeadRight ht hd hp hf
@@ -633,6 +705,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -709,6 +782,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .deadMutBorrow rfl rfl hα hpromise hcurrent
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -778,6 +852,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -850,6 +925,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .deadShrBorrow rfl rfl hα hstored
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -921,6 +997,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .mutLoan rfl rfl hα hprefix hseq hdead
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -998,6 +1075,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .cyclicMutLoan rfl rfl hα hprefix hseq hdead
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1083,6 +1161,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .cyclicMutBorrow rfl rfl hα hpromise hcurrent
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1152,6 +1231,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1232,6 +1312,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1325,6 +1406,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (hsubs i (Nat.lt_of_succ_le hi))
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1425,6 +1507,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1547,6 +1630,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | false => exact hret γ hγ
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1633,6 +1717,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1707,6 +1792,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1779,6 +1865,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .tuple rfl rfl hlen hsubs
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1866,6 +1953,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .botBotEmpty rfl rfl hcompat
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -1937,6 +2025,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .botBotValue rfl rfl hcompat hsubInner hforget hinnerCompat
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -2055,6 +2144,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .adt rfl rfl hshape hshape' hlenτ hcompatτ hbcsub hlen hfieldsub hfieldTypes
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
+      | fnPtr hv _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
       | ifThenElseFalse hv _ _ _ => simp at hv
@@ -2151,6 +2241,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
           cases hshared with
           | symbolicElim hv _ _ => simp at hv
+          | fnPtr hv _ => simp at hv
           | symbolicSubtype hv _ _ => simp at hv
           | ifThenElseTrue hv _ _ _ => simp at hv
           | ifThenElseFalse hv _ _ _ => simp at hv
@@ -2197,6 +2288,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
           cases hshared with
           | symbolicElim hv _ _ => simp at hv
+          | fnPtr hv _ => simp at hv
           | symbolicSubtype hv _ _ => simp at hv
           | ifThenElseTrue hv _ _ _ => simp at hv
           | ifThenElseFalse hv _ _ _ => simp at hv
@@ -2239,6 +2331,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
           cases hshared with
           | symbolicElim hv _ _ => simp at hv
+          | fnPtr hv _ => simp at hv
           | symbolicSubtype hv _ _ => simp at hv
           | ifThenElseTrue hv _ _ _ => simp at hv
           | ifThenElseFalse hv _ _ _ => simp at hv
@@ -2281,6 +2374,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
           cases hshared with
           | symbolicElim hv _ _ => simp at hv
+          | fnPtr hv _ => simp at hv
           | symbolicSubtype hv _ _ => simp at hv
           | ifThenElseTrue hv _ _ _ => simp at hv
           | ifThenElseFalse hv _ _ _ => simp at hv

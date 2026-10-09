@@ -259,12 +259,13 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α₀ α f ts hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -1082,12 +1083,13 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α₀ β f ts hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -1905,12 +1907,13 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_1 := fun Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutBorrowTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q ℓ α₀ α p₀ p c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -2692,12 +2695,13 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     (motive_1 := fun _ _ source target _ =>
       source.MutBorrowOrigins target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q ℓ α₀ α p₀ p c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -3463,12 +3467,13 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     (motive_1 := fun _ Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     constructor
     intro Q vis ℓ α c hr
     exact (hr.no_owned_read_of_loanFree rfl (by simp [Value.loans])).elim
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars
@@ -4777,7 +4782,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ source target _ => source.CyclicLinks target)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     apply Value.CyclicLinks.leaf
@@ -4789,6 +4794,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
       | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt]
     · trivial
     · trivial
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars

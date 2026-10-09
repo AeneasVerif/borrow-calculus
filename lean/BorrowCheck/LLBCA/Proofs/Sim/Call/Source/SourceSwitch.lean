@@ -111,6 +111,13 @@ theorem normalize_literal_place
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | fnPtr hv hs =>
+      subst hv
+      rw [← htarget] at hs
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
+      simp [BC.Value.FnReachable] at hreach
 
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
@@ -146,7 +153,7 @@ theorem source_literalPlace_layout
   | refl he => subst τ; exact source_literalPlace hinj hi ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-  | adt he he' | cons he he' | bot he he' | ifThenElse he he' => cases he'
+  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
 
 theorem literal_branch_symbols {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {tag : BC.Literal.Val} {b : BC.Block} (hm : branches[tag]? = some b) :
@@ -163,7 +170,7 @@ theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
   cases τ with
   | lit ty => exact ⟨ty, rfl⟩
   | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-  | resLoan | box | adt | cons | bot | symbolic | ifThenElse =>
+  | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
       simp only [BC.Value.IsLitType] at h
 
 theorem source_symbolicPlace
@@ -300,6 +307,13 @@ theorem normalize_symbolic_place
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
+  | fnPtr hv hs =>
+      subst hv
+      rw [← htarget] at hs
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
+      simp [BC.Value.FnReachable] at hreach
 
 /-- `source_symbolicPlace`, additionally exposing the physical tag of the
     observed Boolean literal: it is the guard's preimage `s_r`. -/
@@ -353,7 +367,7 @@ theorem source_symbolicPlace_layout
   | refl he => subst τ; exact source_symbolicPlace hinj hi ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-  | adt he he' | cons he he' | bot he he' | ifThenElse he he' => cases he'
+  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
 
 theorem source_guard_not_imported
     {Γ : BC.LftCtx} {Ω : BC.Env}

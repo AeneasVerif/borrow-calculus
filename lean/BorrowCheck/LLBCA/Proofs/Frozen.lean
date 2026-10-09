@@ -48,6 +48,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
+  | .fnPtr .. => True
   | .ifThenElse _ _ v _ _ => v.MutLoansLive Γ
 
 def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
@@ -176,6 +177,19 @@ theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
             exact hvals υs h (by simp at hsize ⊢; omega)
+        | fnPtr τs τ =>
+            have hvals : ∀ τs : List BC.Value,
+                BC.Values.AllValidLifetimes Γ τs → sizeOf τs < n →
+                BC.Values.AllValidLifetimes Γ' τs := by
+              intro τs
+              induction τs with
+              | nil => intro _ _; trivial
+              | cons τ τs ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            exact ⟨hvals τs h.1 (by simp at hsize ⊢; omega),
+              ih τ (by simp at hsize; omega) h.2⟩
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
 theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
@@ -347,6 +361,13 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                 exact ih v (by
                   simp [Value.bot.sizeOf_spec] at hsize ⊢
                   omega) h
+        | fnPtr f αs τs τ_fn =>
+            refine ⟨fun α hα => ?_,
+              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
+              BC.Value.AllValidLifetimes.monoLive hlive h.2.2⟩
+            cases α with
+            | none => trivial
+            | some α => exact hlive α (h.1 (some α) hα)
         | adt T n? cns αs τs vs =>
             have hlft : ∀ γs : List (Option Lifetime),
                 (∀ α ∈ γs, BC.LftLiveOpt Γ α) →

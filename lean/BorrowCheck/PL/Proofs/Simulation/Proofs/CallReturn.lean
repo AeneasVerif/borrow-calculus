@@ -46,14 +46,14 @@ theorem Overwritable.not_cml {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {τ : BC.Value}
   intro h
   cases h with
   | lit h | bot h | tuple h | adt h | box h | mutBorrow h | shrBorrow h | cyclicMutBorrow h
-  | resBorrow h | cyclicResBorrow h | shrLoan h => cases h
+  | resBorrow h | cyclicResBorrow h | shrLoan h | fnPtr h => cases h
 
 theorem Overwritable.not_rl {Ω : LLBC.Env} {ℓ : LLBC.LoanId} {v : LLBC.Value} {τ : BC.Value} :
     ¬ LLBC.Overwritable Ω (.resLoan ℓ v τ) := by
   intro h
   cases h with
   | lit h | bot h | tuple h | adt h | box h | mutBorrow h | shrBorrow h | cyclicMutBorrow h
-  | resBorrow h | cyclicResBorrow h | shrLoan h => cases h
+  | resBorrow h | cyclicResBorrow h | shrLoan h | fnPtr h => cases h
 
 /-- The LLBC move of the output variable: it is a callee root, written with `⊥`. -/
 theorem moveOut_inv {Ω₁ Ω₂ : LLBC.Env} {v_out : LLBC.Value} {Rc₁ R : List LLBC.EnvElem}

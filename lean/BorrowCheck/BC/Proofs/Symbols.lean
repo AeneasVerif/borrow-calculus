@@ -55,6 +55,9 @@ namespace BC
   case cons =>
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, ihv]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Value.substSymbols, id_eq, ih₀, ih₁]
@@ -94,6 +97,9 @@ theorem Value.substSymbols_comp (σ ρ : SymbolId → SymbolId) (v : Value) :
   case cons =>
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, ihv]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Value.substSymbols, Function.comp_apply, ih₀, ih₁]
@@ -148,6 +154,10 @@ theorem Value.substSymbols_congr (v : Value) {σ ρ : SymbolId → SymbolId}
     intro T n ts vs iht ihv h
     simp only [Value.symbols] at h
     simp only [Value.substSymbols, ihv h]
+  case fnPtr =>
+    intro τs τ ihs ih h
+    simp only [Value.symbols, Finset.mem_union, or_imp, forall_and] at h
+    simp only [Value.substSymbols, ihs h.1, ih h.2]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ h
     have hs := h s (by simp [Value.symbols])
@@ -192,6 +202,9 @@ theorem Value.symbols_substSymbols (σ : SymbolId → SymbolId) (v : Value) :
   case cons =>
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, Value.symbols, ihv]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.substSymbols, Value.symbols, ihs, ih, Finset.image_union]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Value.substSymbols, Value.symbols, ih₀, ih₁, Finset.image_union, Finset.image_singleton]
@@ -417,6 +430,7 @@ theorem Copyable.substSymbols {Δ : TyVarCtx} {v : Value}
       subst hv
       simp only [Value.substSymbols]
       exact .ifThenElse rfl ih₀ ih₁
+  | fnPtr hv => subst hv; simp only [Value.substSymbols]; exact .fnPtr rfl
 
 theorem Copy.substSymbols {Δ : TyVarCtx} {v w : Value}
     (h : Copy Δ v w) (σ : SymbolId → SymbolId) :
@@ -441,6 +455,10 @@ theorem Copy.substSymbols {Δ : TyVarCtx} {v w : Value}
       subst hv; subst hw
       simp only [Value.substSymbols]
       exact .ifThenElse rfl rfl ih₀ ih₁
+  | fnPtr hv hw =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      exact .fnPtr rfl rfl
 
 theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
     (hinj : Function.Injective σ) (s : SymbolId) (b : Bool) (v : Value) :
@@ -475,6 +493,9 @@ theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
   case cons =>
     intro T n ts vs iht ihv
     simp only [Value.expand, Value.substSymbols, ihv]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.expand, Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s' τ₀ τ₁ ih₀ ih₁
     by_cases he : s = s'

@@ -5,6 +5,26 @@ The evaluation of rvalues uses the same judgement as operands: $#jeval($cal(D)$,
 Note that operands are also rvalues: there is therefore no rule to state here.
 We only show an excerpt of the rules for unary and binary operations.
 
+*Definition (instantiated signature):* given a function $f$ with
+$#dlookup($cal(D)$, $f$) = f_d$ and $#dfield($f_d$, "inputs") = #ov($(x_k, tau_k)$)$,
+and arguments $#ov($alpha^?_i$)$ and $#ov($tau'_j$)$ of the proper lengths, we
+write $#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$ for the signature of
+$f$ instantiated with these arguments. It gathers the type of a pointer to $f$
+instantiated with these arguments, and the instantiated lifetime constraints of $f$.
+Writing $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha^?_i,
+#dat($f_d$, "typeVars", $j$) |-> tau'_j}$ for the substitution of the parameters of $f_d$
+by the lifetime and type arguments, we define:
+$
+  #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$, "type") &::=
+    #tfnptr($#ov($#tsubst($sigma$, $tau_k$)$)$, $#tsubst($sigma$, $#dfield($f_d$, "output")$)$) \
+  #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$, "constraints") &::=
+    {#tsubst($sigma$, $alpha$) <= #tsubst($sigma$, $beta$) |
+      (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints")}
+$
+Given a set of constraints $C$ between optional lifetimes, we write
+$Gamma tack.r C$ when $Gamma tack.r alpha^? <= beta^?$ for every
+$(alpha^? <= beta^?) in C$.
+
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
 in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
 
@@ -64,6 +84,28 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad #jallvalid($Gamma$, $tau_c$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-FnPtr],
+      $#dlookup($cal(D)$, $f$) = f_d
+        quad #ov($alpha_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $s = #tfnsig($cal(D)$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$)
+        quad tau_"fn" = #dfield($s$, "type")$,
+      $forall i, thin #jlftlive($Gamma$, $alpha_i$)
+        quad forall j, thin #jalllive($Gamma$, $tau_j$)
+        quad forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
+      $Gamma tack.r #dfield($s$, "constraints")$,
+      $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
+        #pmoveable($cal(D)$, $Delta$, $tau_j$)
+        quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
+        #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
+        #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
+      $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#efnptr($f$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
+    ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
@@ -83,6 +125,10 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
+
+Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) requires the
+same conditions as calling the function (_Eval-Call_, @sec-statements), except
+that the input and output types must be `Callable`.
 
 #info[
 We used to allow creating shared reborrows from shared loans hidden inside shared borrows.

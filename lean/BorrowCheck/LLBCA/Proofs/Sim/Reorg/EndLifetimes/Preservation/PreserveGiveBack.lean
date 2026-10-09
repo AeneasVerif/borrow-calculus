@@ -51,7 +51,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | mutLoan htarget hbc =>
       injection htarget with _ _ _ hα hτf hτs
       subst hα
@@ -99,6 +99,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   | cons htarget hlenα hlenτ hn hlenυ hfields => simp at htarget
   | struct htarget hlenα hlenτ hone hfields hfieldsF => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -116,7 +117,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hαPending : BC.LftDead (Γ.killSet Alpha) α)
     (htoCurrent : current.toBC = τ_c)
-    (htoCore : current.sharedCore = τ_c_0)
+    (htoCore : (current.sharedCore D) = τ_c_0)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (htoRestored :
@@ -322,7 +323,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ ∃ β ∈ Alpha, α = some β)
     (htoCurrent : current.toBC = τ_c)
-    (htoCore : current.sharedCore = τ_c_0)
+    (htoCore : (current.sharedCore D) = τ_c_0)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
@@ -366,7 +367,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hαPending : BC.LftDead (Γ.killSet Alpha) α)
     (htoCurrent : current.toBC = τ_c)
-    (htoCore : current.sharedCore = τ_c_0)
+    (htoCore : (current.sharedCore D) = τ_c_0)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hsequence : subtypedValSequence D Δ
@@ -607,7 +608,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ ∃ β ∈ Alpha, α = some β)
     (htoCurrent : current.toBC = τ_c)
-    (htoCore : current.sharedCore = τ_c_0)
+    (htoCore : (current.sharedCore D) = τ_c_0)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hsequence : subtypedValSequence D Δ
       (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) Ω.loanSet current

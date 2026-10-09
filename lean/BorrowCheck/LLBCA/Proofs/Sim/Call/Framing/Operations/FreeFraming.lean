@@ -80,7 +80,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
     hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
   obtain ⟨v, rfl, hto_v⟩ :=
-    (toBC_box_inv hto_box).resolve_right
+    (toBC_box_inv hwf_box.fnPtrShaped hto_box).resolve_right
       (fun h => by
         rcases h with hm | hc | hs | hr
         · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inl hm)

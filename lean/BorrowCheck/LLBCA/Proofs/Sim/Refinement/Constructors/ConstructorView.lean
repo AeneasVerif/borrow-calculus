@@ -227,27 +227,35 @@ theorem SharedSubtype.unfold_constructor
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
-    (hτ : ∀ j (hj : j < τs.length),
+    (hτc : ∀ j (hj : j < τs.length), T_d.callableClause j = true →
+      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hτ : ∀ j (hj : j < τs.length), T_d.callableClause j = false →
       SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     SharedSubtype D Δ Γ
       (.cons T c τs (T_d.fieldTypes c αs τs))
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hhead : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') :=
-    .adt rfl rfl hT hlenα hα hlenτ hτ
+    .adt rfl rfl hT hlenα hα hlenτ hτc hτ
   have hwf' := (hhead.wellFormed_iff hD).mp hwf
   obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hwf
   obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormed.adt_iff.mp hwf'
   obtain rfl := hT.unique hd₀
   obtain rfl := hT.unique hd₁
+  have hτsh : ∀ j (hj : j < τs.length),
+      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] := by
+    intro j hj
+    cases hc : T_d.callableClause j with
+    | true => exact (hτc j hj hc).toShared hD (hargs _ (List.getElem_mem hj))
+    | false => exact hτ j hj hc
   have hok : SubstWfOk D T_d Δ τs τs' :=
-    ⟨hD, hlt, hlt', hargs, hargs', SharedSubtypeV.map_shape hlenτ hτ⟩
+    ⟨hD, hlt, hlt', hargs, hargs', SharedSubtypeV.map_shape hlenτ hτsh⟩
   refine .cons rfl rfl hlenτ ?_ (by simp [TypeDecl.fieldTypes]) ?_
   · intro j hj
     exact Compat.ofShape (hargs _ (List.getElem_mem hj))
-      (hargs' _ (List.getElem_mem (by omega))) (hτ j hj).toShape
+      (hargs' _ (List.getElem_mem (by omega))) (hτsh j hj).toShape
   · exact TypeDecl.fieldTypes_sharedSubtype
       (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
-      hok hlenα hα hlenτ hτ
+      (hD.fnVars_callable hT) hok hlenα hα hlenτ hτc hτ
 
 /-- At a folded ADT leaf, specialize the INITIAL header at its own arguments
     to obtain a genuine common refinement. The selected CURRENT header need
@@ -263,7 +271,9 @@ theorem SharedSubtype.constructor_common_refinement
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
-    (hτ : ∀ j (hj : j < τs.length),
+    (hτc : ∀ j (hj : j < τs.length), T_d.callableClause j = true →
+      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hτ : ∀ j (hj : j < τs.length), T_d.callableClause j = false →
       SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs)) (.adt T αs τs) ∧
     SharedSubtype D Δ Γ
@@ -277,7 +287,7 @@ theorem SharedSubtype.constructor_common_refinement
     exact ha.symm
   refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
     (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)),
-    SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτ, ?_⟩
+    SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτc hτ, ?_⟩
   intro Γ' hl
   exact live_of_mem
     (fun τ hτ => TypeDecl.fieldTypes_allLive hl.1 hl.2 c (τ := τ) hτ)

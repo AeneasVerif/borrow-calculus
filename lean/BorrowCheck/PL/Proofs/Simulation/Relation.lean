@@ -58,6 +58,12 @@ inductive Rel (D : BC.DeclCtx) (H : Heap) (Ω : LLBC.Env) (σ : IdSubst) :
         Rel D H Ω σ (n + 1) (π ++ [PathElem.field i]) vs_l[i] vs_r[i]) →
       LayoutCompat D w_l w_r →
       Rel D H Ω σ m π w_l w_r
+  /-- Rel-FnPtr -/
+  | fnPtr : ∀ {m n : Nat} {π : Path} {w_l : Value} {w_r : LLBC.Value}
+      {f : String} {τs : List BC.Value},
+      m = n + 1 → w_l = .fnPtr f τs → w_r = .fnPtr f τs →
+      LayoutCompat D w_l w_r →
+      Rel D H Ω σ m π w_l w_r
   /-- Rel-Bottom -/
   | bottom : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r : LLBC.Value}
       {τ : BC.Value},

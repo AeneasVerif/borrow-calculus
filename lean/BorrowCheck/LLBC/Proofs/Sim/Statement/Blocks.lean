@@ -48,7 +48,8 @@ theorem EvalStmt.return_outcome {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outco
   | abort hs | nop hs | «break» hs | «continue» hs | assign hs | free hs
   | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs
   | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs
-  | callBodyStop hs => cases hs
+  | callBodyStop hs | callPtrOutOfFuel hs | callPtrBodyReturn hs
+  | callPtrBodyStop hs => cases hs
 
 /-- A legal continuation fragment: put reorganization before the final return,
     not after a standalone return statement or inside a new call-rule slot. -/

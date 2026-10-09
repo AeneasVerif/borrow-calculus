@@ -82,6 +82,9 @@ theorem allValidLifetimes_substSymbols (ρ : SymbolId → SymbolId)
     intro T n ts vs iht ihv
     simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ihv
   case bot => intro v ih; simp only [BC.Value.substSymbols]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihs, ih]
   case symbolic =>
     intro s l
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes]

@@ -14,6 +14,7 @@ theorem instantiatedCheckingBodyMap
     (hD : D.WellFormed) (hρ : Function.Injective ρ)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
+    (hσsym : ∀ a, (σ.applyTy a).symbols = ∅)
     (hσ : ∀ v : BC.Value, v.WellFormed D f_d.tyVarCtx → (v.subst σ).WellFormed D Δ)
     (hm : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (κ Ξ))
@@ -32,6 +33,13 @@ theorem instantiatedCheckingBodyMap
       BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
         (.call p f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
+        {.abort, .state .unit (κ Ξ) (substEnv σ E')})
+    (hcallPtr : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+      ∀ {E E' : BC.Env} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
+      (∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      BC.EvalStmt D f_d.tyVarCtx Ξ E (.callPtr p op ops) {.abort, .state .unit Ξ E'} →
+      BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
+        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (κ Ξ) (substEnv σ E')})
     (hforget : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ v : BC.Value, ∀ inside, v.WellFormed D f_d.tyVarCtx →
@@ -104,7 +112,7 @@ theorem instantiatedCheckingBodyMap
     | some b => rfl
   · intro p bs
     simp only [S, statementWithSymbols, instantiateStatementWithSymbols, hCtor]
-  · intro Ξ Ω Ω_a s Out hatomic he hsig hw hwa hr
+  · intro Ξ Ω Ω_a s Out hatomic hsymS he hsig hw hwa hr
     have hsource := he
     have single (r : BC.Result) (E E_a : BC.Env)
         (hOut : Out = {.state r Ξ E})
@@ -123,7 +131,9 @@ theorem instantiatedCheckingBodyMap
         subst s
         obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
           evalAssign_instantiateRenamed_layout ν ρ σ η hη hD (hm Ξ hsig)
-            (hlive Ξ hsig) hσ (hrv Ξ hsig) (hforget Ξ hsig) hsource hw Ω_a hwa hr
+            (hlive Ξ hsig) hσ (hrv Ξ hsig) (hforget Ξ hsig) hsource
+            (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymS))
+            hσsym hw Ω_a hwa hr
         exact single .unit E E_a hOut he hrel hwE hwE_a
     | free hs =>
         subst s
@@ -171,6 +181,18 @@ theorem instantiatedCheckingBodyMap
         apply single _ Ω Ω_a hOut ?_ hr hw hwa
         simp only [S, statementWithSymbols, instantiateStatementWithSymbols]
         exact .continue rfl rfl
+    | callPtr hs =>
+        subst s
+        obtain ⟨E, E_a, hOut, he, hrel, hwE, hwE_a⟩ :=
+          evalCallPtr_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcallPtr Ξ hsig)
+            hsource hw Ω_a hwa hr
+        refine ⟨_, he, ?_⟩
+        intro o ho
+        rcases Set.mem_insert_iff.mp ho with rfl | ho
+        · exact .abort (hOut ▸ Set.mem_insert _ _)
+        · obtain rfl := Set.mem_singleton_iff.mp ho
+          exact .state (hOut ▸ Set.mem_insert_of_mem _ (Set.mem_singleton _))
+            hrel hsig hwE hwE_a
     | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
         subst s
         cases hatomic
@@ -195,7 +217,7 @@ theorem instantiatedCheckingBodyMap
         obtain rfl := hv.eq_of_lit_right
         exact ha_a
     | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-    | resLoan | box | adt | cons | bot | symbolic | ifThenElse => cases hlit
+    | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr => cases hlit
   · intro Ξ Ω Ω_a p π T n ts vs ha hsig hw hwa hr
     have ha_i := envAccess_instantiateWithSymbols ν σ η hη
       (hm Ξ hsig) (hlive Ξ hsig) (ha.substSymbols ρ)
@@ -287,6 +309,10 @@ theorem instantiateRvalue_identity (rv : BC.Rvalue) :
   cases rv with
   | op op | unOp u op | new op =>
       simp only [instantiateRvalueWithSymbols, instantiateOperand_identity]
+  | fnPtr f αs τs =>
+      have hl : (BC.Subst.mk id BC.Value.var).applyLft = id := rfl
+      have hv : BC.Value.subst ⟨id, BC.Value.var⟩ = id := funext value_subst_identity
+      simp only [instantiateRvalueWithSymbols, hl, hv, List.map_id]
   | binOp o a b =>
       simp only [instantiateRvalueWithSymbols, instantiateOperand_identity]
   | mutBorrow p | shrBorrow p | resBorrow p => rfl
@@ -307,6 +333,10 @@ theorem instantiateStatement_identity (s : BC.Statement) :
       have ho : instantiateOperandWithSymbols id ⟨id, BC.Value.var⟩ = id :=
         funext instantiateOperand_identity
       simp only [instantiateStatementWithSymbols, hl, hv, ho, List.map_id]
+  | callPtr p op ops =>
+      have ho : instantiateOperandWithSymbols id ⟨id, BC.Value.var⟩ = id :=
+        funext instantiateOperand_identity
+      simp only [instantiateStatementWithSymbols, ho, List.map_id, id_eq]
   | switch p bs fallback =>
       rw [instantiateStatementWithSymbols, instantiateLiteralBranches_identity bs,
         instantiateFallback_identity fallback]
@@ -393,6 +423,8 @@ theorem renamedCheckingBodyMap
       simp only [BC.Subst.applyTy, BC.Value.substSymbols]
     · intro s a
       simp [BC.Subst.applyTy, BC.Value.symbols]
+    · intro a
+      simp only [BC.Subst.applyTy, BC.Value.symbols]
     · intro v hw
       simpa only [value_subst_identity] using hw
     · intro Ξ hs
@@ -404,6 +436,8 @@ theorem renamedCheckingBodyMap
       simpa only [substEnv_identity, hrv, value_subst_identity, id_eq] using he
     · intro Ξ hs E E' p f αs ts ops hw he
       simpa only [substEnv_identity, hl, hv, hop, List.map_id, id_eq] using he
+    · intro Ξ hs E E' p o ops hw he
+      simpa only [substEnv_identity, hop, List.map_id, id_eq] using he
     · intro Ξ hs v inside hw he
       simpa only [value_subst_identity, id_eq] using he
     · intro Ξ Ξ' Ω Ω' hs hw he
@@ -508,6 +542,9 @@ theorem checking_statement_fixed (ρ : SymbolId → SymbolId) (s : BC.Statement)
           _ = ts := List.map_id ts
       have ho : operandWithSymbols ρ = id := funext (operandWithSymbols_eq_self ρ)
       simp only [statementWithSymbols, hvs, ho, List.map_id]
+  | callPtr p op ops =>
+      have ho : operandWithSymbols ρ = id := funext (operandWithSymbols_eq_self ρ)
+      simp only [statementWithSymbols, ho, List.map_id, id_eq]
   | switch p bs fallback =>
       have hb := checking_literalBranches_fixed ρ bs
         (fun a ha => h a (Finset.mem_union_left _ ha))

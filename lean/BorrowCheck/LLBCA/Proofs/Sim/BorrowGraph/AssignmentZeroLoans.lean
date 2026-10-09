@@ -52,6 +52,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm hwf.2.1 hal.2.2.1
       (hc.read_without_cycle (.activatedResBorrow rfl rfl (.base rfl rfl)) (by simp))
   case lit => intros; rfl
+  case fnPtr => intros; rfl
   case ifThenElse =>
     intro s b v τ_i_0 τ ih hm hwf hal hc
     simp only [Value.StructMoveable] at hm
@@ -153,7 +154,8 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | mutBorrow hv
   | cyclicMutBorrow hv
   | shrBorrow hv
-  | box hv => subst hv; rfl
+  | box hv
+  | fnPtr hv => subst hv; rfl
   | ifThenElse hv hm ih =>
       subst hv
       exact ih hwf.1 hal.1
@@ -216,7 +218,8 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
   | lit hv hw
   | literalValue hv hw
-  | shrBorrow hv hw hs hl => subst hw; rfl
+  | shrBorrow hv hw hs hl
+  | fnPtr hv hw => subst hw; rfl
   | symbolicElim hv hw hi ih => subst hw; rfl
   | ifThenElseSkip hv hi ih => exact ih
   | var hv hw hcopy hinner ih => subst hw; exact ih
@@ -278,6 +281,7 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | boolNeg hrv hop hview hv
   | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

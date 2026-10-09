@@ -20,7 +20,7 @@ def Value.mutBorrowViews : Value → List (LoanId × BC.Shape)
   | .tuple vs | .adt _ _ _ _ _ vs => Values.mutBorrowViews vs
   | .lit _ _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ => []
+  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => []
 termination_by v => sizeOf v
 
 def Values.mutBorrowViews : List Value → List (LoanId × BC.Shape)
@@ -163,7 +163,7 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       exact ⟨.field i :: P, α₀, α, τ₀, τ, w,
         .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr, ht⟩
   | lit tag l | mutLoan vis k α₀ α tf ts | cyclicMutLoan vis k Α_c α tf ts
-  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow => simp [mutBorrowViews] at h
+  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow | fnPtr => simp [mutBorrowViews] at h
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -181,6 +181,13 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ v v' he
     subst v'
     rfl
+  case fnPtr =>
+    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' _ hs
+    subst v; subst v'
+    simp only [Value.mutBorrowViews]
+  case fnPtr =>
+    intros
+    trivial
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₀.trans ih₁

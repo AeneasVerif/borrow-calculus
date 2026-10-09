@@ -623,7 +623,7 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           exact congrArg (Value.mutBorrow ℓ α₀ α τ₀ τ) he
       | deadMutBorrow α τ_p_0 τp τ_c_0 τc => rfl
       | cyclicMutLoan => rfl
-      | resBorrow | cyclicResBorrow => rfl
+      | resBorrow | cyclicResBorrow | fnPtr => rfl
       | activatedResBorrow α p β f v =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (Value.activatedResBorrow α p β f) he

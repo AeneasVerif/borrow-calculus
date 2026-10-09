@@ -27,6 +27,7 @@ def varPayloads : Value → List Value
   | .shrLoan _ _ _ v => varPayloads v
   | .shrBorrow _ _ _ _ _ => []
   | .deadShrBorrow _ _ _ => []
+  | .fnPtr .. => []
   | .box v => varPayloads v
   | .adt _ _ _ _ _ vs => vs.flatMap varPayloads
   | .bot none _ => []
@@ -167,6 +168,11 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case shrBorrow => intros; trivial
   case deadShrBorrow => intros; trivial
   case shrLoan => intros; trivial
+  case fnPtr =>
+    intros
+    subst_vars
+    simp only [varPayloads]
+  case fnPtr => intros; trivial
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
@@ -182,7 +188,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read v h
       exact ⟨name, .ifThenElse :: P, .ifThenElse rfl rfl hr⟩
-  | resBorrow | cyclicResBorrow => simp only [varPayloads, List.not_mem_nil] at h
+  | resBorrow | cyclicResBorrow | fnPtr => simp only [varPayloads, List.not_mem_nil] at h
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h

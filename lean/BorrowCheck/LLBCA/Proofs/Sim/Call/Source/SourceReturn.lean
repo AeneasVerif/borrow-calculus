@@ -131,7 +131,7 @@ theorem return_bottom_lookup_namespace
   cases τ_raw with
   | bot τ' => exact ⟨τ', hraw⟩
   | lit | var | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow
-  | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons =>
+  | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | fnPtr =>
       simp only [BC.Value.substSymbols, BC.Value.isBot, Bool.false_eq_true] at hb
 
 theorem held_namespace_wellFormed

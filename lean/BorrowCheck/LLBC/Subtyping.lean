@@ -15,6 +15,8 @@ inductive Overwritable : Env → Value → Prop where
       v = .lit lv → Overwritable Ω v
   | bot : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot τ → Overwritable Ω v
+  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {τs : List BC.Value},
+      v = .fnPtr f τs → Overwritable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
       v = .tuple vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat}
@@ -89,6 +91,7 @@ inductive Subtype : Finset LoanId → Value → Value → Prop where
 
 attribute [docRule "Literal"] Overwritable.lit
 attribute [docRule "Bottom"] Overwritable.bot
+attribute [docRule "FnPtr"] Overwritable.fnPtr
 attribute [docRule "Tuple"] Overwritable.tuple
 attribute [docRule "Adt"] Overwritable.adt
 attribute [docRule "Box"] Overwritable.box

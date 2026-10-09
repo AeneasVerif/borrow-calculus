@@ -37,6 +37,8 @@ inductive Value where
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
   | ptr : Path → BC.Value → Value
+  /-- `FnPtr f ⟨τ⃗⟩`: a function pointer, with its type arguments. -/
+  | fnPtr : String → List BC.Value → Value
   deriving Inhabited
 
 inductive Block where
@@ -85,6 +87,7 @@ attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "plAdt" [true, true, true, true]] Value.adt
 attribute [typst "vbot" [true] false] Value.bot
 attribute [typst "plPtr" [true, true]] Value.ptr
+attribute [typst "vfnptr" [true, true] false] Value.fnPtr
 attribute [typst "plBlockValue" [true] false] Block.value
 attribute [typst "plFreed"] Block.freed
 attribute [typst "ebinding" [true, true]] EnvElem.binding

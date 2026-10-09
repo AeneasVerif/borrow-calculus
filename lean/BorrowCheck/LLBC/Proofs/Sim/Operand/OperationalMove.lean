@@ -26,6 +26,12 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact .lit he
+  | fnPtr hv =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', hτs, rfl⟩ := he
+      exact .fnPtr rfl
   | var hv hm ih =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv

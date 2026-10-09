@@ -215,7 +215,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     {j : Nat} (hj : j < U_d.typeVars.length)
     (hvj : U_d.forget[j]? = some true) :
     U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.2.2 j hj hvj
+  have h := (hD.1 U U_d hd).2.2.2.2.2.2 j hj hvj
   simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
     Option.getD_some] using h
 
@@ -388,6 +388,7 @@ private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}
   | box he hc => cases he
   | adt he hd hlenα hlft hlenτ hargs => cases he
   | cons he hfields => cases he
+  | fnPtr he _ _ => cases he
   | bot he => cases he
 
 /-- **The `Forgettable` half of `Subtype.substDeclTrans`, standalone.**
@@ -410,7 +411,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
          Forgettable D Δ Γ₀ Α₀ ins₀ (f.substDecl T_d αs τs)) ∧
       (Variance.contravariant ≤ p → g₀ = f.substDecl T_d αs τs →
          Forgettable D Δ Γ₀ Α₀ ins₀ (f.substDecl T_d αs' τs')) := by
-  refine Forgettable.rec
+  refine Forgettable.recSub
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ' Α ins g _ =>
@@ -424,16 +425,54 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot
+    ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
     ?fsymbolic ?fifThenElse d
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case ffnPtr =>
+      intro Γ' Α₀ ins v τs τ he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .fnPtr he
+      subst he
+      cases f with
+      | fnPtr fs f₀ =>
+          exact ⟨fun _ _ => by simp only [Value.substDecl]; exact .fnPtr rfl,
+            fun _ _ => by simp only [Value.substDecl]; exact .fnPtr rfl⟩
+      | var a => exact hdr.varForget hΓ hf d
+      | lit l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | tuple vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutBorrow α τp τc => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrBorrow α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | mutLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | shrLoan α τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resBorrow α τp β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | resLoan α τp τc β τf => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | box τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | adt T αs vs => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | cons T n vs ws => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | bot τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | symbolic s l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | ifThenElse s τ₀ τ₁ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
   case fsymbolic =>
       intro Γ' Α₀ ins v s l he hΓ p f hf
       have d : Forgettable D Δ Γ' Α₀ ins v := .symbolic he
@@ -467,6 +506,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           fun _ he => by simp [Value.substDecl] at he⟩
       | bot τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
+      | fnPtr fs f₀ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
       | ifThenElse s τ₀ τ₁ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
   case fifThenElse =>
@@ -499,6 +540,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | cons T n vs ws => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
       | bot τ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+          fun _ he => by simp [Value.substDecl] at he⟩
+      | fnPtr fs f₀ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩
       | symbolic s l => exact ⟨fun _ he => by simp [Value.substDecl] at he,
           fun _ he => by simp [Value.substDecl] at he⟩

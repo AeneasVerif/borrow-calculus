@@ -341,6 +341,7 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | boolNeg he hop ht hv => exact scope_op hop
   | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
+  | fnPtr he hd hal htl hwτ hτ hv hΩ => exact congrArg envScope hΩ
 
 private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω)) :
     ∃ r', o = .state r' Γ Ω := by
@@ -452,6 +453,25 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans (congrArg envScope hzero))))
   | callBodyStop hs hn hd hal htl hwargs hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
+      rcases hstop with ha | hf
+      · simp [hout, Outcome.isAbort] at ha
+      · simp [hout, Outcome.isOutOfFuel] at hf
+  | callPtrOutOfFuel hs hn ho => simp [ho] at hout
+  | callPtrBodyReturn hs hn hr₀ hop hγ hd hm hi hal htl hσl hσt hops hinputs hwfσ hcons hf hg
+      ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
+      hfinal hr₁ ho =>
+      rw [ho] at hout
+      cases hout
+      have hbefore := (scope_op hmove).trans
+        ((scope_write hwout).trans ((scope_block hb rfl).trans (scope_subtype ht)))
+      have hpopScope := scope_pop_of_entry hbefore
+      have hargsScope := scope_operands hm hops
+      refine (scope_reorg hr₁).trans ?_
+      rw [hfinal, scope_pushAnon]
+      exact (scope_write hwDest).trans
+        ((congrArg envScope hpop).trans
+          (hpopScope.trans (hargsScope.trans ((scope_op hop).trans (scope_reorg hr₀)))))
+  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

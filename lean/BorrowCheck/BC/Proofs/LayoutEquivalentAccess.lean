@@ -134,6 +134,14 @@ theorem Value.LayoutEquivalent.access {D : DeclCtx} {v w : Value}
           exact ⟨_, .base hP rfl hPi, .bot rfl rfl hc⟩
       | derefBox he | derefMutBorrow he | derefSharedBorrow he | enterMutableLoan he
       | enterSharedLoan he | enterReservedLoan he | fieldTuple he | fieldCons he => cases he
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      cases ha with
+      | base hP ht hPi =>
+          subst ht
+          exact ⟨_, .base hP rfl hPi, .fnPtr rfl rfl hlen hs h⟩
+      | derefBox he | derefMutBorrow he | derefSharedBorrow he | enterMutableLoan he
+      | enterSharedLoan he | enterReservedLoan he | fieldTuple he | fieldCons he => cases he
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       cases ha with

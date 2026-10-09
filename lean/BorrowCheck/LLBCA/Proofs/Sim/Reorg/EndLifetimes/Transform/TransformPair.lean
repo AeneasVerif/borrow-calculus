@@ -76,7 +76,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
       exact .resBorrowRight rfl
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | tuple hsource hτ hlen hcomponents =>
       injection hsource with hvalues
@@ -647,7 +648,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       exact .resBorrowRight rfl
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | adt hsource hτv hd hα hlenτ hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6

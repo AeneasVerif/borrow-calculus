@@ -35,6 +35,7 @@ mutual
     identifier `ℓ₀`, with `v_f` the restored value written back at the loan. -/
 noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → Value
   | .lit q l => .lit q l
+  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       .resLoan res ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) vis b₀ β f ts
   | .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f => .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f
@@ -162,6 +163,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
               (fun hr => hloan (.cyclicResLoan rfl rfl hr)) (fun hr => hborrow (.cyclicResLoan rfl rfl hr))
             simp only [Value.dissolveAt, hc]
         | lit q lv => rfl
+        | fnPtr f αs τs τ_fn => rfl
         | ifThenElse s b inner τ_i_0 τ =>
             have hc := ih (v := inner) (by simp at hsize; omega)
               (fun hr => hloan (.ifThenElse rfl rfl hr))
@@ -500,6 +502,7 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             exact ⟨hfrozen.1, hfrozen.2.1, ih (by simp at hsize; omega) hwf.2.2.2.1
               (fun hr => hunique (.cyclicResLoan rfl rfl hr)) hfrozen.2.2.1, hfrozen.2.2.2⟩
         | lit q lv => exact hfrozen
+        | fnPtr f αs τs τ_fn => exact hfrozen
         | ifThenElse s b inner τ_i_0 τ =>
             exact ⟨ih (by simp at hsize; omega) hwf.1
               (fun hr => hunique (.ifThenElse rfl rfl hr)) hfrozen.1, hfrozen.2⟩
@@ -695,7 +698,7 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
           simp only [Value.dissolveAt, Value.toBC]
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hc _) (.refl rfl)
   | resBorrow | cyclicResBorrow => exact .refl rfl
-  | activatedResLoan | activatedResBorrow | var | virtualMutLoan =>
+  | activatedResLoan | activatedResBorrow | var | virtualMutLoan | fnPtr =>
       exact .refl (by simp only [Value.dissolveAt, Value.toBC])
   | cyclicResLoan vis =>
       cases vis with
@@ -803,6 +806,7 @@ private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
@@ -891,6 +895,10 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
       subst hv
       simp only [Value.dissolveAt]
       exact .lit rfl
+  | fnPtr hv =>
+      subst hv
+      simp only [Value.dissolveAt]
+      exact .fnPtr rfl
   | @tuple _ _ _ vs hv hcomponents =>
       subst hv
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
@@ -1179,6 +1187,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           cases vis with
           | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
       | lit q lv => exact ⟨hwf, .refl rfl⟩
+      | fnPtr f αs τs τ_fn => exact ⟨hwf, .refl rfl⟩
       | ifThenElse s b inner τ_i_0 τ =>
           have hinner := ihw (sizeOf inner) (by simp at hsize; omega) hwf.1
             (fun hr => hunique (.ifThenElse rfl rfl hr)) rfl
@@ -1586,6 +1595,10 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       intro _ _
       subst hv
       exact .lit rfl hτ hsub
+  | fnPtr hv hs =>
+      intro _ _
+      subst hv
+      exact .fnPtr rfl hs
   | var hv hτ hcontains =>
       intro _ _
       subst hv

@@ -70,7 +70,7 @@ theorem SharedSubtype.preserves_accessFields
     (h : SharedSubtype D Δ Γ v w) :
     ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w) := by
   classical
-  apply SharedSubtype.rec (t := h)
+  apply SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ v w _ =>
       ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
@@ -79,6 +79,9 @@ theorem SharedSubtype.preserves_accessFields
       exact accessFieldsBelow_none (by simp [hw, Literal.Val.toType, accessFields])
   case symbolicElim =>
       intro Γ v₀ v₁ s τ_lit hv hw kind
+      exact accessFieldsBelow_none (by simp only [hw, accessFields])
+  case fnPtr =>
+      intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hins hout kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case symbolicSubtype =>
       intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
@@ -182,7 +185,7 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, accessFields] using ih kind
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih kind
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih kind
@@ -545,7 +548,7 @@ private theorem box_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem tuple_source_without_loans
@@ -566,7 +569,7 @@ private theorem tuple_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | box | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | box | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem mutBorrow_source_without_loans
@@ -598,7 +601,7 @@ private theorem mutBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem shrBorrow_source_without_loans
@@ -627,7 +630,7 @@ private theorem shrBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | mutBorrow | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | box | mutBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem initial_access_fuel

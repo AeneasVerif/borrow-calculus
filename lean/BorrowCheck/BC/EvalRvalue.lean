@@ -5,6 +5,8 @@ public import BorrowCheck.BC.Rvalue
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Moveable
+public import BorrowCheck.BC.Callable
+public import BorrowCheck.BC.Endable
 
 @[expose] public section
 
@@ -158,6 +160,9 @@ inductive Copyable : TyVarCtx → Value → Prop where
       Copyable Δ τ₀ →
       Copyable Δ τ₁ →
       Copyable Δ v
+  | fnPtr : ∀ {Δ : TyVarCtx} {v : Value} {τs : List Value} {τ : Value},
+      v = .fnPtr τs τ →
+      Copyable Δ v
 
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
 inductive Copy : TyVarCtx → Value → Value → Prop where
@@ -191,6 +196,10 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
       v' = .ifThenElse s τ'₀ τ'₁ →
       Copy Δ τ₀ τ'₀ →
       Copy Δ τ₁ τ'₁ →
+      Copy Δ v v'
+  | fnPtr : ∀ {Δ : TyVarCtx} {v v' : Value} {τs : List Value} {τ : Value},
+      v = .fnPtr τs τ →
+      v' = .fnPtr τs τ →
       Copy Δ v v'
 
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
@@ -369,6 +378,33 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalOp D Δ Γ Ω op τ_inner Ω' →
       τ = .box τ_inner →
       EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-FnPtr: creating a function pointer requires the same conditions as
+      calling the function (`Eval-Call`), except for the conditions on the
+      arguments; the resulting function pointer type must be callable. The
+      reference names the resulting type `τ_fn`; it is bound here through the
+      result-type index `τ`. -/
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω'} {f : String} {f_d : FunDecl}
+      {αs : List Lifetime} {τs : List Value} {s : FnSig} {τ_fn : Value},
+      rv = .fnPtr f αs τs →
+      D.HasFunDecl f f_d →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      s = f_d.sig (αs.map some) τs →
+      τ_fn = s.type →
+      (∀ α ∈ αs, LftLive Γ α) →
+      (∀ τ_j ∈ τs, Value.AllLiveLifetimes Γ τ_j) →
+      (∀ τ_j ∈ τs, Value.WellFormed D Δ τ_j) →
+      Γ.Satisfies s.constraints →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+        τ_j.isMoveable D Δ) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+        Forgettable D Δ Γ ∅ false τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+        τ_j.Callable D Δ Γ) →
+      τ_fn.Callable D Δ Γ →
+      τ = τ_fn →
+      Ω' = Ω →
+      EvalRv D Δ Γ Ω rv τ Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Base"] Access.base
@@ -388,6 +424,7 @@ attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
 attribute [docRule "Symbolic"] Copyable.symbolic
 attribute [docRule "IfThenElse"] Copyable.ifThenElse
+attribute [docRule "FnPtr"] Copyable.fnPtr
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
@@ -395,6 +432,7 @@ attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "Symbolic"] Copy.symbolic
 attribute [docRule "IfThenElse"] Copy.ifThenElse
+attribute [docRule "FnPtr"] Copy.fnPtr
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
@@ -410,6 +448,7 @@ attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new
+attribute [docRule "FnPtr"] EvalRv.fnPtr
 
 end BorrowCheck.BC
 

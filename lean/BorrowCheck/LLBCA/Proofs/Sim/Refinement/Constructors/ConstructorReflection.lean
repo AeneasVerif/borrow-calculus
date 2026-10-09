@@ -117,7 +117,7 @@ private theorem SharedReservedRoot.not_observation
       cases α with
       | none => cases ho
       | some α => exact hr.not_live hl.1
-  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases ho
+  | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr => cases ho
 
 private theorem Value.cyclicSnapshot_arb_shared
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -313,6 +313,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
       | mutLoanRight | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | fnPtr he hs =>
+          subst v
+          obtain ⟨_, hf, _⟩ := hw
+          have hsh := hs.toShape
+          rw [hf.fnSig_eq] at hsh
+          simp [BC.FunDecl.sig, BC.Value.shape] at hsh
     unfold BC.ConstructorRefines at hcf
     split at hcf
     case h_1 =>
@@ -362,6 +368,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
       | mutLoanRight | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | fnPtr he hs =>
+          subst v
+          obtain ⟨_, hf, _⟩ := hw
+          have hsh := hs.toShape
+          rw [hf.fnSig_eq] at hsh
+          simp [BC.FunDecl.sig, BC.Value.shape] at hsh
     case h_2 =>
       obtain ⟨rfl, rfl, hcf⟩ := hcf
       rename_i old α promise new
@@ -431,6 +443,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
       | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | fnPtr he hs =>
+          subst v
+          obtain ⟨_, hf, _⟩ := hw
+          have hsh := hs.toShape
+          rw [hf.fnSig_eq] at hsh
+          simp [BC.FunDecl.sig, BC.Value.shape] at hsh
     case h_3 =>
       obtain ⟨rfl, hcf⟩ := hcf
       rename_i old α new
@@ -472,6 +490,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
       | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | fnPtr he hs =>
+          subst v
+          obtain ⟨_, hf, _⟩ := hw
+          have hsh := hs.toShape
+          rw [hf.fnSig_eq] at hsh
+          simp [BC.FunDecl.sig, BC.Value.shape] at hsh
     case h_4 =>
       rename_i old new
       have hi := BC.SharedSubtype.trans hD hw.toBC himage
@@ -551,6 +575,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
       | mutLoanRight | shrLoanRight =>
           simp_all only [reduceCtorEq]
+      | fnPtr he hs =>
+          subst v
+          obtain ⟨_, hf, _⟩ := hw
+          have hsh := hs.toShape
+          rw [hf.fnSig_eq] at hsh
+          simp [BC.FunDecl.sig, BC.Value.shape] at hsh
     case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, hcf⟩ := hcf
       rename_i olds T n τs news
@@ -646,6 +676,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResLoan he ht
               | box he ht | tuple he ht | botBot he ht | adt he ht | cons he ht => cases ht
+              | fnPtr he ht => cases he
               | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
               | mutLoan he | virtualMutLoan he | activatedResBorrow he
               | activatedResLoanSkip he | activatedResBorrowSkip he
@@ -789,6 +820,26 @@ theorem Value.cyclicSnapshot_constructor_reflection
             exact himage.resBorrow_nonloan_to_mutBorrow hl.2.1
               (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
               (by intros; simp [Value.toBC]) (by intros; simp [Value.toBC])
+        | fnPtr f αs τs τ_fn =>
+            apply False.elim
+            apply hmutable
+            refine himage.resBorrow_nonloan_to_mutBorrow hl.2.1 ?_ ?_ ?_ ?_
+            · intro α c he
+              simp only [Value.toBC] at he
+              subst he
+              exact (hw.fnPtr_visible_absurd rfl).elim
+            · intro α c he
+              simp only [Value.toBC] at he
+              subst he
+              exact (hw.fnPtr_visible_absurd rfl).elim
+            · intro α p c β f he
+              simp only [Value.toBC] at he
+              subst he
+              exact (hw.fnPtr_visible_absurd rfl).elim
+            · intro α p β f he
+              simp only [Value.toBC] at he
+              subst he
+              exact (hw.fnPtr_visible_absurd rfl).elim
         | adt T n cons αs τs values =>
             have hshape := himage.toShape
             cases cons with

@@ -26,7 +26,7 @@ theorem Value.LoanBot.layout {D : BC.DeclCtx} {τ : BC.Value} {v : Value}
       have hl := h.layout (D := D)
       simpa only [Value.HasLayout, Value.layout] using hl
   | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | box | adt | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan =>
+  | shrBorrow | box | adt | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | fnPtr =>
       simp only [Value.LoanBot] at h
 termination_by sizeOf v
 

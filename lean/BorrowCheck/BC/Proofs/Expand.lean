@@ -52,6 +52,10 @@ theorem Value.expand_eq_self (s : SymbolId) (b : Bool) (v : Value) :
     intro T n ts vs iht ihv hs
     simp only [Value.symbols] at hs
     simp only [Value.expand, ihv hs]
+  case fnPtr =>
+    intro τs τ ihs ih hs
+    simp only [Value.symbols, Finset.mem_union, not_or] at hs
+    simp only [Value.expand, ihs hs.1, ih hs.2]
   case ifThenElse =>
     intro symbol left right ihl ihr hs
     simp only [Value.symbols, Finset.mem_union, Finset.mem_singleton, not_or] at hs
@@ -110,6 +114,10 @@ theorem Value.symbols_expand_subset (s : SymbolId) (b : Bool) (v : Value) :
     intro T n ts vs iht ihv
     simp only [Value.expand, Value.symbols]
     exact foldl_symbols_map_subset _ ihv
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [Value.expand, Value.symbols]
+    exact Finset.union_subset_union (foldl_symbols_map_subset _ ihs) ih
   case ifThenElse =>
     intro symbol left right ihl ihr
     by_cases hs : s = symbol
@@ -184,6 +192,10 @@ theorem Value.AllValidLifetimes.expand {Γ : LftCtx} (s : SymbolId) (b : Bool)
     intro T n ts vs iht ihv h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
     exact ihv h
+  case fnPtr =>
+    intro τs τ ihs ih h
+    simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
+    exact ⟨ihs h.1, ih h.2⟩
   case ifThenElse =>
     intro symbol left right ihl ihr h
     simp only [Value.AllValidLifetimes] at h

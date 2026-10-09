@@ -40,10 +40,14 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w) :
     D.WellFormed → v.WellFormed D Δ → ∀ n,
       constructorTag D w = some n → constructorTag D v = some n := by
-  apply BC.SharedSubtype.rec (t := h)
+  apply BC.SharedSubtype.recShared (t := h)
     (motive_1 := fun _ v w _ => D.WellFormed → v.WellFormed D Δ → ∀ n,
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
+  case fnPtr =>
+    intro Γ v₀ v₁ τs τs' τ τ' h₀ h₁ hlen hins hout hD hw n hn
+    subst h₁
+    simp [constructorTag] at hn
   case refl =>
     intros
     subst_vars
@@ -100,7 +104,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn
     exact ih hD hsrc n hn
   case adt =>
-    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt ht ih hD hsrc n hn
+    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt htc ht ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn
@@ -177,7 +181,7 @@ private theorem SharedSubtypeVT.cons_transparent
       exact (hn hs.mutLoan_cons_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
-  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
+  | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
@@ -199,7 +203,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
-  | shrLoanLeft | mutLoanRight | shrLoanRight =>
+  | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
       simp_all only [reduceCtorEq]
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
   | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -222,7 +226,7 @@ private theorem SharedSubtypeVT.conditional_cons
   | shrLoan hv | shrLoanLeft hv | box hv | botBot hv | botEnter hv | adt hv | cons hv
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
-  | activatedResBorrowSkip hv => cases hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
 
 /-- Two supported constructor views of the same actual value have the same
     index. At a cyclic loan, both observations have the actual retained image
@@ -247,7 +251,7 @@ theorem SharedSubtypeVT.cons_index_eq
       | shrBorrow | deadShrBorrow
       | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
       | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | bot
-      | shrLoanLeft | mutLoanRight | shrLoanRight =>
+      | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr =>
           simp_all only [reduceCtorEq]
       | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
       | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
@@ -316,6 +320,11 @@ theorem SharedSubtypeVT.cons_index_eq
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
   | mutLoanRight | shrLoanRight =>
       simp_all only [reduceCtorEq]
+  | fnPtr hv hsub =>
+      subst v
+      obtain ⟨_, hw⟩ := hΩ.wellFormed_of_envRead hr
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hsub
+      simp [BC.Value.FnReachable] at hreach
   | cyclicResBorrow | activatedResLoan | activatedResBorrow
   | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 termination_by sizeOf v

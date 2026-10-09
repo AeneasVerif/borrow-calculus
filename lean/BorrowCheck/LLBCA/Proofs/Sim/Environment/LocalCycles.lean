@@ -122,7 +122,8 @@ theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
   | cyclicResBorrow => exact h.cyclicResBorrow_elim
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resLoan
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | adt | bot => trivial
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | adt | bot
+  | fnPtr => trivial
 
 private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
     (hroot : w.notCycleTarget)
@@ -269,6 +270,14 @@ private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime} {p₀ p 
 
 private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ₀ τ : BC.Value} :
     (Value.deadShrBorrow α τ₀ τ).ClosedCycles := by
+  refine .of_children trivial ?_
+  intro e w hc
+  cases e with
+  | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+
+private theorem Value.ClosedCycles.fnPtr {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value} :
+    (Value.fnPtr f αs τs τ_fn).ClosedCycles := by
   refine .of_children trivial ?_
   intro e w hc
   cases e with
@@ -609,6 +618,10 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     intros
     subst_vars
     exact Value.ClosedCycles.deadShrBorrow
+  case fnPtr =>
+    intros
+    subst_vars
+    exact Value.ClosedCycles.fnPtr
   case mutLoan =>
     intros
     subst_vars
@@ -762,7 +775,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
+  | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse => intros; trivial
 
 end BorrowCheck.LLBCA
 

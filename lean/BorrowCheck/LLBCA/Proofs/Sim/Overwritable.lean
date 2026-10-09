@@ -20,7 +20,8 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       · cases hfalse
       · exact hdead
   | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
-  | box he | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he => cases he
+  | box he | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
+  | fnPtr he => cases he
 
 /-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
@@ -44,6 +45,7 @@ theorem Forgettable.overwritable_of_wellFormed
     | succ n ih =>
         intro v π hsize hwf hal hc hr hf
         cases hf with
+        | fnPtr hv => exact .fnPtr hv
         | resLoan hv hf ht hfuture =>
             subst hv
             exact (((bc_forgettable_mutLoan_dead hfuture).leDead hwf.2.1).not_live hal.2.2.1).elim
@@ -232,6 +234,7 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
     v.ClosedCycles → Overwritable Ω v := by
   induction h with
   | lit hv => intro _; exact .lit hv
+  | fnPtr hv => intro _; exact .fnPtr hv
   | @var _ _ v_inner name hv _ ih =>
       subst hv
       intro hc

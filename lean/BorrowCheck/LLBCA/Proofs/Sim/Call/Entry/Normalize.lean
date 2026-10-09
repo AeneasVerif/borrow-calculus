@@ -21,16 +21,118 @@ theorem endable_empty (Γ : BC.LftCtx) : BC.EndableLifetimeCtx Γ ∅ := by
   rintro ⟨α, hα, hdead⟩
   exact hdead.not_live (Γ.frozenLive hα)
 
+mutual
+/-- `endable_dying` only constrains heads whose concrete lifetime is dead, and
+    `no_lifetime(Γ, v)` makes every such lifetime live. -/
+private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} :
+    ∀ {Α : BC.LftSet} {inside : Bool} (v : Value), v.noLifetimeFor Γ →
+      v.EndableDying D Δ Γ Α inside
+  | _, _, .lit _ _, _ => by simp only [Value.EndableDying]
+  | _, _, .var _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h
+  | _, _, .tuple vs, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Values.endableDying_of_noLifetimeFor vs h
+  | _, _, .mutLoan _ _ _ _ _ _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact fun hd => absurd h.1 hd.not_live
+  | _, _, .mutBorrow _ _ _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact ⟨fun hd => absurd h.1 hd.not_live,
+        Value.endableDying_of_noLifetimeFor v h.2.2⟩
+  | _, _, .deadMutBorrow .., _ => by simp only [Value.EndableDying]
+  | _, _, .cyclicMutLoan .., _ => by simp only [Value.EndableDying]
+  | _, _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2
+  | _, _, .virtualMutLoan _ _ v _ _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2.2
+  | _, _, .fakeMutLoan _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2
+  | _, _, .shrLoan _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2
+  | _, _, .shrBorrow .., _ => by simp only [Value.EndableDying]
+  | _, _, .deadShrBorrow .., _ => by simp only [Value.EndableDying]
+  | _, _, .resBorrow .., h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact ⟨fun hd => absurd h.1 hd.not_live, fun hd => absurd h.2.2.1 hd.not_live⟩
+  | _, _, .activatedResBorrow _ _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2.2
+  | _, _, .cyclicResBorrow .., h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact fun hd => absurd h.1 hd.not_live
+  | _, _, .resLoan _ _ _ _ _ v _ _ _ _ _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact ⟨fun hd => absurd h.1 hd.2.not_live, fun hd => absurd h.2.2.1 hd.not_live,
+        Value.endableDying_of_noLifetimeFor v h.2.2.2.2⟩
+  | _, _, .activatedResLoan _ _ _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h.2.2
+  | _, _, .cyclicResLoan _ _ _ _ _ _ _ v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact ⟨fun hd => absurd h.1 hd.not_live, Value.endableDying_of_noLifetimeFor v h.2.2⟩
+  | _, _, .box v, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h
+  | _, _, .adt _ _ _ _ _ vs, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Values.endableDying_of_noLifetimeFor vs h
+  | _, _, .bot none _, _ => by simp only [Value.EndableDying]
+  | _, _, .bot (some v) _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h
+  | _, _, .fnPtr .., _ => by simp only [Value.EndableDying]
+  | _, _, .ifThenElse _ _ v _ _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Value.endableDying_of_noLifetimeFor v h
+
+private theorem Values.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} :
+    ∀ {Α : BC.LftSet} {inside : Bool} (vs : List Value), (∀ v ∈ vs, v.noLifetimeFor Γ) →
+      Values.EndableDying D Δ Γ Α inside vs
+  | _, _, [], _ => by simp only [Values.EndableDying]
+  | _, _, v :: vs, h => by
+      simp only [Values.EndableDying]
+      exact ⟨Value.endableDying_of_noLifetimeFor v (h v (List.mem_cons_self ..)),
+        Values.endableDying_of_noLifetimeFor vs (fun w hw => h w (List.mem_cons_of_mem _ hw))⟩
+end
+
 /-- Empty-seed ending can normalize metadata without a source simulation
-    invariant. Endability and phase-exit cleanliness are still real premises. -/
+    invariant. Endability of the dying borrows is vacuous because no concrete
+    lifetime is dead; phase-exit cleanliness is still a real premise. -/
 theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hendable : Endable D Δ Γ Ω)
+    {Ω Ω' : Env}
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' := by
-  have hendableTarget : Endable D Δ (Γ.killSet ∅) Ω := by
+  have hendableTarget : Env.EndableDying D Δ (Γ.killSet ∅) Ω := by
     rw [killSet_empty]
-    exact hendable
+    intro p hp
+    exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
   apply Relation.ReflTransGen.single
   refine .endLifetimes (Alpha := ∅) (Ωe := Ω) (endable_empty Γ)
     hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
@@ -44,13 +146,12 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hweak : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (hendable : Endable D Δ Γ Ω)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧
       Env.EndLifetimes D Γ Ω Ω' ∧ Ω'.toBC = Ω'_r := by
   obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hweak hnone hend
-  exact ⟨Ω', reorg_empty_ending hendable hnone hclosed hmeta, hmeta, himage⟩
+  exact ⟨Ω', reorg_empty_ending hnone hclosed hmeta, hmeta, himage⟩
 
 /-- Normalize raw call-entry annotations into the unchanged full invariant.
     Endability is an operational obligation, not inferred from metadata
@@ -59,7 +160,6 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
-    (hendable : Endable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r) :
@@ -69,7 +169,7 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨Ω', hreorg, hmeta, himage⟩ :=
     normalize_with_image
       (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
-      hendable hnone hclosed hend
+      hnone hclosed hend
   have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.killSet ∅) Ω := by
     simpa only [killSet_empty] using hwf
   have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.killSet ∅) Ω := by
@@ -128,7 +228,7 @@ private theorem rvalueWithSymbols_id (rv : BC.Rvalue) :
   cases rv with
   | op op | new op | unOp op a | binOp op a b =>
       simp only [rvalueWithSymbols, operandWithSymbols_id]
-  | mutBorrow | shrBorrow | resBorrow => rfl
+  | mutBorrow | shrBorrow | resBorrow | fnPtr => rfl
 
 mutual
 private theorem statementWithSymbols_id (s : BC.Statement) :
@@ -142,6 +242,9 @@ private theorem statementWithSymbols_id (s : BC.Statement) :
         funext BC.Value.substSymbols_id
       have hops : operandWithSymbols id = id := funext operandWithSymbols_id
       simp only [statementWithSymbols, htypes, hops, List.map_id]
+  | callPtr p op ops =>
+      have hops : operandWithSymbols id = id := funext operandWithSymbols_id
+      simp only [statementWithSymbols, hops, List.map_id, id]
   | switch p bs fallback =>
       rw [statementWithSymbols, literalBranchesWithSymbols_id bs,
         fallbackWithSymbols_id fallback]
@@ -218,7 +321,6 @@ theorem Call.body_sim_of_normalizable_entry
     {Out : Set BC.Outcome}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
-    (hendable : Endable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r)
@@ -226,7 +328,7 @@ theorem Call.body_sim_of_normalizable_entry
     (hbody : ∀ Ω', BlockSim D Δ Γ.freeze n Ω' b) :
     ∃ out, EvalBlock D Δ Γ.freeze Ω n b out ∧ Outcome.Sim D Δ Out out := by
   obtain ⟨Ω', hreorg, hinv, hmeta, himage⟩ :=
-    normalize_entry hwf hdrop hendable hnone hclosed hacyc hend
+    normalize_entry hwf hdrop hnone hclosed hacyc hend
   have hbc' : BC.EvalBlock D Δ.toBC Γ.freeze Ω'.toBC b Out := by
     rw [himage]
     exact hbc

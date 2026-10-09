@@ -35,7 +35,7 @@ private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | deadShrBorrow | resLoan | resBorrow
     | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
-    | ifThenElse => trivial
+    | ifThenElse | fnPtr => trivial
 
 private theorem child_unary {P : Value → Prop} {v c : Value} {e : PathElem}
     (hv : P v) (hchild : ∀ e', v.childAt e' = if e' = e then some c else none)
@@ -113,13 +113,14 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty
-  | literalValue | symbolicElim | symbolicSubtype =>
+  | literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     apply child_leaf trivial
     intro e
     cases e with
     | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  case fnPtr => intros; trivial
   case resLoan =>
     intros
     subst_vars

@@ -48,6 +48,10 @@ private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       simp only [BC.Value.WellFormed.cons_iff] at h ⊢
       exact ⟨fun v hv => iht v hv (h.1 v hv), h.2.1,
         fun v hv => ihv v hv (h.2.2 v hv)⟩
+  | fnPtr τs τ ihs ih =>
+      intro h
+      simp only [BC.Value.WellFormed.fnPtr_iff] at h ⊢
+      exact ⟨fun v hv => ihs v hv (h.1 v hv), ih h.2⟩
 
 private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)}
@@ -118,7 +122,7 @@ theorem declared_types_subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ) :
     ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ := by
-  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hc, hall, hne, hmov⟩
+  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hcall, hc, hall, hne, hmov⟩
   intro τ hτ
   apply subst_wellFormed hD ht hlenτ hσty hargsWF (hall τ hτ)
   simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ

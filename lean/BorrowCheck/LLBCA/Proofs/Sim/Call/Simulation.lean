@@ -31,6 +31,7 @@ theorem call_simulation_framed
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (hs : s = .call p f αs τs ops)
+    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf : Γ₀.frozen ⊆ Γ.frozen) (hc : Γ₀.constraints ⊆ Γ.constraints)
     (hi : Env.SimInvariant D Δ Γ [] Ω)
@@ -40,13 +41,14 @@ theorem call_simulation_framed
       Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out :=
   call_realization_step hD hbchk
     (fun m _ => callee_body_simulation hD hbchk m)
-    hs hty hf hc hi hv hbc
+    hs hτsym hty hf hc hi hv hbc
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {f : String}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     (hs : s = .call p f αs τs ops)
+    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
@@ -59,7 +61,7 @@ theorem call_simulation
   obtain ⟨out, he, ho, hnamespace, hf⟩ :=
     call_frozen_induction_step hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
-      hinj hi.core.wellFormedAndLive.tyVarsWf
+      hinj hτsym hi.core.wellFormedAndLive.tyVarsWf
       (fun _ h => h) (fun _ h => h) hi hv hbc
   exact ⟨out, he, ho⟩
 

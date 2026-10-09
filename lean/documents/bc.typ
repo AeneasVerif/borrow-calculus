@@ -28,6 +28,11 @@
       $#tyvarconstraint($"name"$, $#tycapforget$) in Delta."constraints"$,
       $#jtyforget($Delta$, $"name"$)$,
     ) $,
+    $ #nrule(
+      name: [TyVar-Callable],
+      $#tyvarconstraint($"name"$, $#tycapcallable$) in Delta."constraints"$,
+      $#jtycallable($Delta$, $"name"$)$,
+    ) $,
   )
 ],
   caption: [Type-variable constraint rules],
@@ -178,6 +183,11 @@
       $#jcompat($D$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $,
     $ #nrule(
+      name: [Compat-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall k < #kw("len")\(tau s\), #jcompat($D$, $tau s_(k)$, $tau s'_(k)$)$, $#jcompat($D$, $tau$, $tau'$)$),
+      $#jcompat($D$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s'$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
       name: [Compat-Symbolic],
       $#jcompat($D$, $#tlit($tau_("lit")$)$, $tau$)$,
       $#jcompat($D$, $#tsymb($s$, $tau_("lit")$)$, $tau$)$,
@@ -316,7 +326,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #vssubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #dcallableclause($T_(d)$, $j$) arrow.r.double #vsubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$, $forall j < #kw("len")\(tau s\), not (#dcallableclause($T_(d)$, $j$)) arrow.r.double #vssubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
@@ -336,6 +346,12 @@
       name: [SharedSubtype-Adt-Struct],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $#kw("len")\(tau f\) = #kw("len")\(upsilon s\) quad forall k < #kw("len")\(tau f\), #jssubtype($D$, $Delta$, $Gamma$, $tau f_(k)$, $upsilon s_(k)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtype-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall k < #kw("len")\(tau s\), #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau s'_(k)$, $tau s_(k)$)$, $#jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$),
+      $#jssubtype($D$, $Delta$, $Gamma$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s'$, $tau'$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -525,6 +541,12 @@
       $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
     ) $)
   #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Subtype-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall k < #kw("len")\(tau s\), #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau s'_(k)$, $tau s_(k)$)$, $#jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$),
+      $#jsubtype($D$, $Delta$, $Gamma$, $Α$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
   #grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -640,6 +662,11 @@
       name: [Forgettable-Bot],
       $$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tbot($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-FnPtr],
+      $$,
+      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tfnptr($tau s$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Symbolic],
@@ -913,6 +940,11 @@
       $#jcopyable($Delta$, $tau_(0)$) quad #jcopyable($Delta$, $tau_(1)$)$,
       $#jcopyable($Delta$, $#tite($s$, $tau_(0)$, $tau_(1)$)$)$,
     ) $,
+    $ #nrule(
+      name: [Copyable-FnPtr],
+      $$,
+      $#jcopyable($Delta$, $#tfnptr($tau s$, $tau$)$)$,
+    ) $,
   )
 ],
   caption: [Copyable types],
@@ -960,6 +992,11 @@
       name: [Copy-IfThenElse],
       $#jcopy($Delta$, $tau_(0)$, $tau'_(0)$) quad #jcopy($Delta$, $tau_(1)$, $tau'_(1)$)$,
       $#jcopy($Delta$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-FnPtr],
+      $$,
+      $#jcopy($Delta$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s$, $tau$)$)$,
     ) $,
   )
 ],
@@ -1072,6 +1109,12 @@
       $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rnew($"op"$)$, $#tbox($tau_("inner")$)$, $Omega'$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau_(j) in tau s, #jalllive($Gamma$, $tau_(j)$) quad forall tau_(j) in tau s, #pwellformed($D$, $Delta$, $tau_(j)$)$, $#lftsatisfies($Gamma$, $#fnsigconstraints($#tfnsigdecl($f_(d)$, $alpha s$, $tau s$)$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dcallableclause($f_(d)$, $j$) arrow.r.double #pcallable($D$, $Delta$, $Gamma$, $tau_(j)$)$, $#pcallable($D$, $Delta$, $Gamma$, $#fnsigtype($#tfnsigdecl($f_(d)$, $alpha s$, $tau s$)$)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $alpha s$, $tau s$)$, $#fnsigtype($#tfnsigdecl($f_(d)$, $alpha s$, $tau s$)$)$, $Omega$)$,
+    ) $)
 ],
   caption: [Rvalue evaluation rules],
 )
@@ -1152,10 +1195,16 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Eval-Call],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall tau in tau s, #pendable($D$, $Delta$, $Gamma$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_(j)$) quad Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jalllive($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dcallableclause($f_(d)$, $j$) arrow.r.double #pcallable($D$, $Delta$, $Gamma$, $tau_(j)$) quad Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
   & quad arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $tau_(k)$)$)$, $#jplaceg($Gamma$, $Omega s \(#kw("len")\("ops"\)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$)$, $#jcompat($D$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $tau_("dest")$) quad #jenvwrite($Omega s \(#kw("len")\("ops"\)\)$, $π_("dest")$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $Omega'$)$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
     ) $))
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Eval-CallPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $Omega s \(0\) = Omega quad #jevalop($D$, $Delta$, $Gamma$, $Omega s \(0\)$, $"op"$, $#tfnptr($tau s$, $tau_("out")$)$, $Omega s \(1\)$) quad #pcallable($D$, $Delta$, $Gamma$, $#tfnptr($tau s$, $tau_("out")$)$)$, $#kw("len")\("ops"\) = #kw("len")\(tau s\)$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \((k + 1)\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 2)\)$)$, $forall k < #kw("len")\("ops"\), forall tau_(k), tau s_(k) = tau_(k) arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $tau_(k)$)$, $#jplaceg($Gamma$, $Omega s \((#kw("len")\("ops"\) + 1)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($D$, $tau_("out")$, $tau_("dest")$)$, $#jenvwrite($Omega s \((#kw("len")\("ops"\) + 1)\)$, $π_("dest")$, $tau_("out")$, $Omega'$)$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
+    ) $)
   #v(1.4em)
   #grid(
     columns: 2,
@@ -1285,6 +1334,11 @@
       name: [End-Bottom],
       $#jcompat($D$, $tau_(0)$, $tau'_(0)$)$,
       $#jend($D$, $Gamma$, $#tbot($tau_(0)$)$, $#tbot($tau'_(0)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [End-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall k < #kw("len")\(tau s\), #jend($D$, $Gamma$, $tau s_(k)$, $tau s'_(k)$)$, $#jend($D$, $Gamma$, $tau_(0)$, $tau'_(0)$)$),
+      $#jend($D$, $Gamma$, $#tfnptr($tau s$, $tau_(0)$)$, $#tfnptr($tau s'$, $tau'_(0)$)$)$,
     ) $,
   )
   #v(1.4em)
@@ -1433,6 +1487,16 @@
       $#jstrongend($D$, $Gamma$, $#tbot($tau_(b)$)$, $#tbot($tau'_(b)$)$)$,
     ) $,
     $ #nrule(
+      name: [StrongEnd-FnPtr-Dead],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#phasdeadborrow($Gamma$, $#tfnptr($tau s$, $tau_(0)$)$)$, $#jcompat($D$, $tau_(b)$, $#tfnptr($tau s$, $tau_(0)$)$)$),
+      $#jstrongend($D$, $Gamma$, $#tfnptr($tau s$, $tau_(0)$)$, $#tbot($tau_(b)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [StrongEnd-FnPtr-Live],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $not (#phasdeadborrow($Gamma$, $#tfnptr($tau s$, $tau_(0)$)$))$, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall k < #kw("len")\(tau s\), #jstrongend($D$, $Gamma$, $tau s_(k)$, $tau s'_(k)$)$, $#jstrongend($D$, $Gamma$, $tau_(0)$, $tau'_(0)$)$),
+      $#jstrongend($D$, $Gamma$, $#tfnptr($tau s$, $tau_(0)$)$, $#tfnptr($tau s'$, $tau'_(0)$)$)$,
+    ) $,
+    $ #nrule(
       name: [StrongEnd-Adt-Dead],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#phasdeadborrow($Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $#jcompat($D$, $tau_(b)$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$),
       $#jstrongend($D$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tbot($tau_(b)$)$)$,
@@ -1492,6 +1556,9 @@
     $ #phasdeadborrow($Gamma$, $#tmutl($a^?$, $tau$)$) &::= #phasdeadborrow($Gamma$, $tau$) $,
     $ #phasdeadborrow($Gamma$, $#tshrl($a^?$, $tau$)$) &::= #phasdeadborrow($Gamma$, $tau$) $,
     $ #phasdeadborrow($Gamma$, $#tbot($a$)$) &::= #llfalse $,
+    $ & #phasdeadborrow($Gamma$, $#tfnptr($tau s$, $tau$)$) ::= \
+  & quad (exists k, exists x, #phasdeadborrow($Gamma$, $tau s_(k)$)) \
+  & quad or #phasdeadborrow($Gamma$, $tau$) $,
     $ & #phasdeadborrow($Gamma$, $#tresb($a^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$) ::= \
   & quad #jlftdead($Gamma$, $beta^?$) \
   & quad or #phasdeadborrow($Gamma$, $tau_(p)$) \
@@ -1537,6 +1604,11 @@
     $ #pstrongendable($D$, $Delta$, $Gamma$, $#tmutl($a^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $tau$) $,
     $ #pstrongendable($D$, $Delta$, $Gamma$, $#tshrl($a^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $tau$) $,
     $ #pstrongendable($D$, $Delta$, $Gamma$, $#tbot($a$)$) &::= #lltrue $,
+    $ & #pstrongendable($D$, $Delta$, $Gamma$, $#tfnptr($tau s$, $tau$)$) ::= \
+  & quad #kw("if") thin #phasdeadborrow($Gamma$, $#tfnptr($tau s$, $tau$)$) \
+  & quad #kw("then") #lltrue \
+  & quad #kw("else") (forall tau_(k) in tau s, #pstrongendable($D$, $Delta$, $Gamma$, $tau_(k)$)) \
+  & quad and #pstrongendable($D$, $Delta$, $Gamma$, $tau$) $,
     $ & #pstrongendable($D$, $Delta$, $Gamma$, $#tresb($a^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$) ::= \
   & quad #jlftle($Gamma$, $a^?$, $beta^?$) \
   & quad and #kw("if") thin #jlftdead($Gamma$, $a^?$) \
@@ -1708,7 +1780,7 @@
   #align(center, text(size: 8pt, $ #nrule(
       name: [WfVariance-Adt],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $U$, $U_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(U_(d)."lifetimes"\)$, $& forall i < #kw("len")\(#ov($alpha^?$)\), exists l, exists "hl", #ov($alpha^?$)_(i) = T_(d)."lifetimes"_(l)."name" \
-  & quad and #vcompose($p$, $#dlftvariance($U_(d)$, $i$)$) <= T_(d)."lifetimes"_(l)."variance"$, $#kw("len")\(tau s\) = #kw("len")\(U_(d)."typeVars"\)$, $forall j < #kw("len")\(tau s\), #pwfvariance($D$, $"shared"$, $#vcompose($p$, $#dtyvariance($U_(d)$, $j$)$)$, $T_(d)$, $tau s_(j)$)$),
+  & quad and #vcompose($p$, $#dlftvariance($U_(d)$, $i$)$) <= T_(d)."lifetimes"_(l)."variance"$, $#kw("len")\(tau s\) = #kw("len")\(U_(d)."typeVars"\)$, $forall j < #kw("len")\(tau s\), #pwfvariance($D$, $#bandalso($"shared"$, $not #dcallableclause($U_(d)$, $j$)$)$, $#vcompose($p$, $#dtyvariance($U_(d)$, $j$)$)$, $T_(d)$, $tau s_(j)$)$),
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tadt($U$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $))
   #v(1.4em)
@@ -1716,6 +1788,12 @@
       name: [WfVariance-Cons],
       $forall k < #kw("len")\(upsilon s\), #pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $upsilon s_(k)$)$,
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tcons($U$, $n$, $tau s$, $upsilon s$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [WfVariance-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < #kw("len")\(tau s\), #pwfvariance($D$, $#llfalse$, $#vreverse($p$)$, $T_(d)$, $tau s_(k)$)$, $#pwfvariance($D$, $#llfalse$, $p$, $T_(d)$, $tau_(0)$)$),
+      $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tfnptr($tau s$, $tau_(0)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -1903,6 +1981,12 @@
       $#jtollbc($D$, $Delta$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $w$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [ToLLBC-FnPtr],
+      $#kw("map")\(#terase, tau s'\) = #kw("map")\((tau |-> #terase($#tsubst($#llbcTyVarSubst($Delta$)$, $tau$)$)), tau s\)$,
+      $#jtollbc($D$, $Delta$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#vfnptr($f$, $tau s'$)$)$,
+    ) $)
 ],
   caption: [Conversion from LLBCα values to LLBC],
 )
@@ -2178,6 +2262,11 @@
       $#poverwritable($Omega$, $#vbot($tau$)$)$,
     ) $,
     $ #nrule(
+      name: [Overwritable-FnPtr],
+      $$,
+      $#poverwritable($Omega$, $#vfnptr($f$, $tau s$)$)$,
+    ) $,
+    $ #nrule(
       name: [Overwritable-Tuple],
       $forall w in "vs", #poverwritable($Omega$, $w$)$,
       $#poverwritable($Omega$, $#ttuple($"vs"$)$)$,
@@ -2320,6 +2409,11 @@
       $#llbcCopy($D$, $v_(0)$, $w$)$,
       $#llbcCopy($D$, $#vsl($ell$, $v_(0)$)$, $w$)$,
     ) $,
+    $ #nrule(
+      name: [Copy-FnPtr],
+      $$,
+      $#llbcCopy($D$, $#vfnptr($f$, $tau s$)$, $#vfnptr($f$, $tau s$)$)$,
+    ) $,
   )
 ],
   caption: [LLBC copy rules],
@@ -2392,6 +2486,11 @@
       name: [Moveable-CyclicMutableLoan],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(l)$, $#vcml($ell$, $tau$)$) quad #jenvwrite($Omega$, $π_(l)$, $#vbot($tau$)$, $Omega'$)$, $#jenvread($Omega'$, $π_(b)$, $#vcmb($ell$, $tau_(b)$, $v_(c)$)$) quad #llbcMoveable($Omega'$, $v_(c)$)$),
       $#llbcMoveable($Omega$, $#vcml($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-FnPtr],
+      $$,
+      $#llbcMoveable($Omega$, $#vfnptr($f$, $tau s$)$)$,
     ) $,
   )
 ],
@@ -2495,6 +2594,11 @@
       name: [Rv-New],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"$, $v_(c)$, $Omega'$)$, $"id"_("box") in.not #fsetunion($#boxesOf($Omega'$)$, $#boxesOf($v_(c)$)$)$),
       $#llbcEval($D$, $Omega$, $#rnew($"op"$)$, $#vbox($"id"_("box")$, $v_(c)$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$),
+      $#llbcEval($D$, $Omega$, $#efnptr($f$, $alpha s$, $tau s$)$, $#vfnptr($f$, $tau s$)$, $Omega$)$,
     ) $,
   )
 ],
@@ -2681,6 +2785,21 @@
       name: [Eval-Call-Body-Stop],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcCallInit($D$, $Omega$, $f$, $alpha s$, $tau s$, $"ops"$, $b$, $Omega_(e)$)$, $#llbcEvalStmt($D$, $Omega_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
       $#llbcEvalStmt($D$, $Omega$, $n' + 1$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $o$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-OutOfFuel],
+      $$,
+      $#llbcEvalStmt($D$, $Omega$, $0$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#ooutoffuel$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Return],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcReorg($D$, $Omega$, $Omega'_(0)$) quad #llbcEval($D$, $Omega'_(0)$, $"op"$, $#vfnptr($f$, $tau s$)$, $Omega_(0)$)$, $#dlookupeq($D$, $f$, $f_(d)$)$, $#llbcCallInit($D$, $Omega_(0)$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $b$, $Omega_(e)$)$, $#llbcEvalStmt($D$, $Omega_(e)$, $n'$, $b$, $#llbcState($#rreturn$, $Omega_(1)$)$)$, $forall "bv" in #ebindings($#ecurframe($Omega_(1)$)$), #poverwritable($Omega_(1)$, $"bv"."snd"$)$, $#llbcEval($D$, $Omega_(1)$, $#omove($#xout$)$, $v_("out")$, $Omega_(2)$)$, $#jplace($#epopframe($Omega_(2)$)$, $p$, $#kmut$, $v_("dest")$, $π$)$, $#poverwritable($#econsanon($v_("out")$, $#epopframe($Omega_(2)$)$)$, $v_("dest")$)$, $#llbcValuesCompatible($D$, $v_("out")$, $v_("dest")$)$, $#jenvwrite($#epopframe($Omega_(2)$)$, $π$, $v_("out")$, $Omega_(4)$)$, $#llbcReorg($D$, $#epushanon($Omega_(4)$, $v_("dest")$)$, $Omega'$)$),
+      $#llbcEvalStmt($D$, $Omega$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#llbcState($#runit$, $Omega'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Stop],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcReorg($D$, $Omega$, $Omega'_(0)$) quad #llbcEval($D$, $Omega'_(0)$, $"op"$, $#vfnptr($f$, $tau s$)$, $Omega_(0)$)$, $#dlookupeq($D$, $f$, $f_(d)$)$, $#llbcCallInit($D$, $Omega_(0)$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $b$, $Omega_(e)$)$, $#llbcEvalStmt($D$, $Omega_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
+      $#llbcEvalStmt($D$, $Omega$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $o$)$,
     ) $,
   )
 ],
@@ -3249,6 +3368,7 @@
     $ #tobc($(#avadt($Τ$, $a$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$, $tau s$, $a_(1)$))$) &::= #tadt($Τ$, $#ov($alpha^?$)$, $tau s$) $,
     $ #tobc($(#avadt($Τ$, $a$, $#llfalse$, $#pnone$, $tau s$, $a_(1)$))$) &::= #tadt($Τ$, $#nil$, $tau s$) $,
     $ #tobc($#avbot($a^?$, $tau$)$) &::= #tbot($tau$) $,
+    $ #tobc($#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$) &::= tau_("fn") $,
     $ #tobc($#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$) &::= #kw("if") thin b thin #kw("then") thin #tite($s$, $#tobc($v$)$, $tau$) thin #kw("else") thin #tite($s$, $tau$, $#tobc($v$)$) $,
   )
 ],
@@ -3260,35 +3380,37 @@
 #figure(
 [
   #grid(columns: 1, align: left, row-gutter: 0.6em,
-    $ #psharedcore($#avlit($#pnone$, $"lv"$)$) &::= #tlit($#tlit($"lv"."lit"$)$) $,
-    $ #psharedcore($#avlit($#psome($(s, "vis")$)$, $"lv"$)$) &::= #tsymb($s$, $#tlit($"lv"."lit"$)$) $,
-    $ #psharedcore($#avvar($a$, $v$)$) &::= #tvar($a$) $,
-    $ #psharedcore($#ttuple($"vs"$)$) &::= #ttuple($#kw("map")\(#psharedcore, "vs"\)$) $,
-    $ #psharedcore($#tbox($v$)$) &::= #tbox($#psharedcore($v$)$) $,
-    $ #psharedcore($#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) &::= #tmutb($alpha_(0)$, $tau_(p,0)$, $#psharedcore($v_(c)$)$) $,
-    $ #psharedcore($#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$) &::= #tmutb($alpha^?$, $tau_(p,0)$, $tau_(c,0)$) $,
-    $ #psharedcore($#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$) &::= #tmutb($alpha^?$, $tau_(p,0)$, $tau_(c,0)$) $,
-    $ #psharedcore($#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$) &::= #tshrb($alpha_(0)$, $tau_(0)$) $,
-    $ #psharedcore($#avdsb($alpha^?$, $tau_(0)$, $tau$)$) &::= #tshrb($alpha^?$, $tau_(0)$) $,
-    $ #psharedcore($#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau s$)$) &::= #tmutl($alpha_(0)$, $tau_(f)$) $,
-    $ #psharedcore($#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau s$)$) &::= tau_(f) $,
-    $ #psharedcore($#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$) &::= #tresb($alpha_(0)$, $tau_(p)$, $beta_(0)$, $tau_(f,0)$) $,
-    $ #psharedcore($#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$) &::= #tmutb($beta_(0)$, $tau_(f,0)$, $tau_(p)$) $,
-    $ & #psharedcore($#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$) ::= \
-  & quad #tresl($alpha_(0)$, $tau_(p)$, $#psharedcore($v_(c)$)$, $beta_(0)$, $tau_(f)$) $,
-    $ #psharedcore($#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$) &::= #tmutl($beta_(0)$, $tau_(f)$) $,
-    $ #psharedcore($#avvml($alpha_(0)$, $alpha$, $v$, $tau_(f)$, $tau s$)$) &::= #psharedcore($v$) $,
-    $ #psharedcore($#avfml($alpha^?$, $v$)$) &::= #psharedcore($v$) $,
-    $ #psharedcore($#avsl($"vis"$, $ell$, $alpha^?$, $v$)$) &::= #psharedcore($v$) $,
-    $ #psharedcore($#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v$)$) &::= #psharedcore($v$) $,
-    $ #psharedcore($#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v$)$) &::= #psharedcore($v$) $,
-    $ #psharedcore($#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$)$) &::= #tcons($T$, $n$, $tau s$, $#kw("map")\(#psharedcore, upsilon s\)$) $,
-    $ #psharedcore($#avbot($#pnone$, $tau$)$) &::= #tbot($tau$) $,
-    $ #psharedcore($#avbot($#psome($v$)$, $tau$)$) &::= #psharedcore($v$) $,
-    $ & #psharedcore($#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$) ::= \
+    $ #psharedcore($D$, $#avlit($#pnone$, $"lv"$)$) &::= #tlit($#tlit($"lv"."lit"$)$) $,
+    $ #psharedcore($D$, $#avlit($#psome($(s, "vis")$)$, $"lv"$)$) &::= #tsymb($s$, $#tlit($"lv"."lit"$)$) $,
+    $ #psharedcore($D$, $#avvar($a$, $v$)$) &::= #tvar($a$) $,
+    $ #psharedcore($D$, $#ttuple($"vs"$)$) &::= #ttuple($#kw("map")\(#psharedcore($D$), "vs"\)$) $,
+    $ #psharedcore($D$, $#tbox($v$)$) &::= #tbox($#psharedcore($D$, $v$)$) $,
+    $ #psharedcore($D$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) &::= #tmutb($alpha_(0)$, $tau_(p,0)$, $#psharedcore($D$, $v_(c)$)$) $,
+    $ #psharedcore($D$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$) &::= #tmutb($alpha^?$, $tau_(p,0)$, $tau_(c,0)$) $,
+    $ #psharedcore($D$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$) &::= #tmutb($alpha^?$, $tau_(p,0)$, $tau_(c,0)$) $,
+    $ #psharedcore($D$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$) &::= #tshrb($alpha_(0)$, $tau_(0)$) $,
+    $ #psharedcore($D$, $#avdsb($alpha^?$, $tau_(0)$, $tau$)$) &::= #tshrb($alpha^?$, $tau_(0)$) $,
+    $ #psharedcore($D$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau s$)$) &::= #tmutl($alpha_(0)$, $tau_(f)$) $,
+    $ #psharedcore($D$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau s$)$) &::= tau_(f) $,
+    $ #psharedcore($D$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$) &::= #tresb($alpha_(0)$, $tau_(p)$, $beta_(0)$, $tau_(f,0)$) $,
+    $ #psharedcore($D$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$) &::= #tmutb($beta_(0)$, $tau_(f,0)$, $tau_(p)$) $,
+    $ & #psharedcore($D$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$) ::= \
+  & quad #tresl($alpha_(0)$, $tau_(p)$, $#psharedcore($D$, $v_(c)$)$, $beta_(0)$, $tau_(f)$) $,
+    $ #psharedcore($D$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$) &::= #tmutl($beta_(0)$, $tau_(f)$) $,
+    $ #psharedcore($D$, $#avvml($alpha_(0)$, $alpha$, $v$, $tau_(f)$, $tau s$)$) &::= #psharedcore($D$, $v$) $,
+    $ #psharedcore($D$, $#avfml($alpha^?$, $v$)$) &::= #psharedcore($D$, $v$) $,
+    $ #psharedcore($D$, $#avsl($"vis"$, $ell$, $alpha^?$, $v$)$) &::= #psharedcore($D$, $v$) $,
+    $ #psharedcore($D$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v$)$) &::= #psharedcore($D$, $v$) $,
+    $ #psharedcore($D$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v$)$) &::= #psharedcore($D$, $v$) $,
+    $ & #psharedcore($D$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$)$) ::= \
+  & quad #tcons($T$, $n$, $tau s$, $#kw("map")\(#psharedcore($D$), upsilon s\)$) $,
+    $ #psharedcore($D$, $#avbot($#pnone$, $tau$)$) &::= #tbot($tau$) $,
+    $ #psharedcore($D$, $#avbot($#psome($v$)$, $tau$)$) &::= #psharedcore($D$, $v$) $,
+    $ #psharedcore($D$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$) &::= #fnsigtype($#tfnsig($D$, $f$, $#ov($alpha^?$)$, $tau s$)$) $,
+    $ & #psharedcore($D$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$) ::= \
   & quad #kw("if") thin b \
-  & quad #kw("then") #tite($s$, $#psharedcore($v$)$, $tau_(i,0)$) \
-  & quad #kw("else") #tite($s$, $tau_(i,0)$, $#psharedcore($v$)$) $,
+  & quad #kw("then") #tite($s$, $#psharedcore($D$, $v$)$, $tau_(i,0)$) \
+  & quad #kw("else") #tite($s$, $tau_(i,0)$, $#psharedcore($D$, $v$)$) $,
   )
 ],
   caption: [Shared core view of LLBCα values],
@@ -3460,6 +3582,11 @@
       name: [SharedSubtype-Tuple],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\(tau s\)$, $forall i < #kw("len")\("vs"\), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(i)$, $tau s_(i)$)$),
       $#jshared_type($D$, $Delta$, $Gamma$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-FnPtr],
+      $#jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $#fnsigtype($#tfnsig($D$, $f$, $#ov($alpha^?$)$, $tau s$)$)$, $tau'$)$,
+      $#jshared_type($D$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot-Bot],
@@ -3713,6 +3840,18 @@
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#tbox($v_("inner")$)$, $(#tbox($v'_("inner")$))$)$,
     ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Subtype-FnPtr],
+      $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $tau_("fn")$, $#tfnptr($tau s'$, $tau'$)$)$,
+      $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $#tfnptr($tau s'$, $tau'$)$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [Subtype-Bot],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $#llfalse$, $v'_("inner")$)$, $#jcompat($D$, $v'_("inner")$, $tau_(b)$)$),
@@ -3926,6 +4065,11 @@
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avbot($v_("inner")^?$, $tau$)$)$,
     ) $,
     $ #nrule(
+      name: [Forgettable-FnPtr],
+      $$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-Tuple],
       $forall i < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $"vs"_(i)$)$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#ttuple($"vs"$)$)$,
@@ -4063,6 +4207,11 @@
       $#poverwritable($Omega$, $#avbot($#pnone$, $tau$)$)$,
     ) $,
     $ #nrule(
+      name: [Overwritable-FnPtr],
+      $$,
+      $#poverwritable($Omega$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$)$,
+    ) $,
+    $ #nrule(
       name: [Overwritable-Bottom-Some],
       $#poverwritable($Omega$, $v_(0)$)$,
       $#poverwritable($Omega$, $#avbot($#psome($v_(0)$)$, $tau$)$)$,
@@ -4186,6 +4335,12 @@
       name: [Copy-IfThenElse],
       $#jacopy($D$, $Delta$, $Gamma$, $v$, $v'$) quad #jcompat($D$, $tau$, $tau'$) quad #jallvalid($Gamma$, $tau'$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, $#avite($s$, $b$, $v'$, $tau'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Copy-FnPtr],
+      $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#fnsigtype($#tfnsig($D$, $f$, $#ov($alpha^?$)$, $tau s$)$)$, $#tfnptr($tau s'$, $tau'$)$) quad #jallvalid($Gamma$, $#tfnptr($tau s'$, $tau'$)$)$,
+      $#jacopy($D$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $#tfnptr($tau s'$, $tau'$)$)$)$,
     ) $)
 ],
   caption: [Copy rules],
@@ -4314,6 +4469,11 @@
       name: [Moveable-IfThenElse],
       $#pamoveable($D$, $Delta$, $Omega$, $v$)$,
       $#pamoveable($D$, $Delta$, $Omega$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-FnPtr],
+      $$,
+      $#pamoveable($D$, $Delta$, $Omega$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$)$,
     ) $,
   )
 ],
@@ -4464,6 +4624,12 @@
   & quad arrow.r.double #ov($alpha^?$) = #ov($alpha'^?$)$, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #prawcyclicrepr($D$, $upsilon s$, $upsilon s'$)$),
       $#prawcyclicrepr($D$, $#avadt($Τ$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$)$, $#avadt($Τ$, $n$, $"cons"'$, $#ov($alpha'^?$)^?$, $tau s'$, $upsilon s'$)$)$,
     ) $))
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [EqModComp-FnPtr],
+      $#jcompat($D$, $tau_("fn")$, $tau'_("fn")$)$,
+      $#prawcyclicrepr($D$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau'_("fn")$)$)$,
+    ) $)
   #v(1.4em)
   #grid(
     columns: 2,
@@ -4670,6 +4836,12 @@
       $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rnew($o$)$, $#tbox($v_("inner")$)$, $Omega'$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $forall tau in tau s, #pwellformed($D$, $#tobc($Delta$)$, $tau$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $alpha s$, $tau s$)$, $#avfnptr($f$, $alpha s$, $tau s$, $#fnsigtype($#tfnsigdecl($f_(d)$, $alpha s$, $tau s$)$)$)$, $Omega$)$,
+    ) $)
 ],
   caption: [Rvalue evaluation rules],
 )
@@ -4773,6 +4945,31 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $forall tau in tau s, #pwellformed($D$, $#tobc($Delta$)$, $tau$) quad #kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\)$, $forall i, forall alpha, f_(d)."lifetimes"_(i) = alpha arrow.r.double alpha s_(i) = #tsubst($sigma$, $alpha$)$, $forall j, forall a, f_(d)."typeVars"_(j) = a arrow.r.double tau s_(j) = #tsubst($sigma$, $a$) quad Omega s \(0\) = Omega$, $& forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) \
   & quad arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \(k\)\)$, $"op"_(k)$, $upsilon s \(k\)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \((k + 1)\)\)$)$, $forall k < #kw("len")\("ops"\), forall x, forall tau, f_(d)."inputs"_(k) = (x, tau) arrow.r.double #phas_type($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubst($sigma$, $tau$)$)$, $#psubstfresh($sigma$, $f_(d)$, $Gamma$, $alpha s$, $tau s$, $Omega s \(#kw("len")\("ops"\)\)$)$, $#jsubenv($D$, $Delta$, $#lfreezeall($Gamma$)$, $#epushcallframe($#denvcall($f_(d)$, $sigma$, $upsilon s$)$, $Omega s \(#kw("len")\("ops"\)\)$)$, $#epushcallframe($Omega_(c)$, $Omega s \(#kw("len")\("ops"\)\)$)$)$, $#jevalblockfuel($D$, $Delta$, $#lfreezeall($Gamma$)$, $#epushcallframe($Omega_(c)$, $Omega s \(#kw("len")\("ops"\)\)$)$, $n'$, $#tsubst($sigma$, $f_(d)."body"$)$, $o$) quad #oisabort($o$) or #oisoutoffuel($o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n' + 1$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $o$)$,
+    ) $))
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-CallPtr-OutOfFuel],
+      $$,
+      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $0$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#ooutoffuel$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [Eval-CallPtr-Body-Return],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma_(0)$, $Omega'_(0)$) quad #jevalop($D$, $Delta$, $Gamma_(0)$, $Omega'_(0)$, $"op"$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $Omega s \(1\)$) quad #jlftlive($Gamma_(0)$, $gamma$)$, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $forall i, forall alpha, forall alpha^?, f_(d)."lifetimes"_(i) = alpha arrow.r.double #ov($alpha^?$)_(i) = alpha^? arrow.r.double #tsubst($sigma$, $alpha$) = #lsubstempty($gamma$, $alpha^?$)$, $forall j, forall a, forall tau, f_(d)."typeVars"_(j) = a arrow.r.double tau s_(j) = tau arrow.r.double #tsubst($sigma$, $a$) = #tsubstempty($gamma$, $tau$)$, $& forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) \
+  & quad arrow.r.double #jevalop($D$, $Delta$, $Gamma_(0)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \((k + 1)\)\)$, $"op"_(k)$, $upsilon s \(k\)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \((k + 2)\)\)$)$, $forall k < #kw("len")\("ops"\), forall x, forall tau, f_(d)."inputs"_(k) = (x, tau) arrow.r.double #phas_type($D$, $Delta$, $Gamma_(0)$, $emptyset$, $upsilon s \(k\)$, $#tsubst($sigma$, $tau$)$)$, $forall a in f_(d)."typeVars", #pwellformed($D$, $#tobc($Delta$)$, $#tsubst($sigma$, $a$)$) quad forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma_(0)$, $#tsubst($sigma$, $c."shorter"$)$, $#tsubst($sigma$, $c."longer"$)$)$, $#psubstfresh($sigma$, $f_(d)$, $Gamma_(0)$, $#kw("map")\(#tsubst($sigma$), f_(d)."lifetimes"\)$, $#kw("map")\(#tsubst($sigma$), f_(d)."typeVars"\)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $#jsubenv($D$, $Delta$, $#lfreezeall($Gamma_(0)$)$, $#epushcallframe($#denvcall($f_(d)$, $sigma$, $upsilon s$)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $#epushcallframe($Omega_(c)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$)$, $#jevalblockfuel($D$, $Delta$, $#lfreezeall($Gamma_(0)$)$, $#epushcallframe($Omega_(c)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $n'$, $#tsubst($sigma$, $f_(d)."body"$)$, $#ostate($#rreturn$, $Gamma'$, $Omega'_(1)$)$) quad #jlftctxle($Gamma'$, $#lfreezeall($Gamma_(0)$)$)$, $#jplaceg($Gamma'$, $Omega'_(1)$, $#xout$, $#kmut$, $v_(o)$, $π_(o)$) quad #jsubv($D$, $Delta$, $Gamma'$, $emptyset$, $#loansOf($Omega'_(1)$)$, $v_(o)$, $v_("out")$) quad #jenvwrite($Omega'_(1)$, $π_(o)$, $v_("out")$, $Omega'_(2)$)$, $forall "bv" in #ebindings($#ecurframe($Omega'_(2)$)$), #poverwritable($Omega'_(2)$, $"bv"."snd"$) quad #jevalop($D$, $Delta$, $Gamma'$, $Omega'_(2)$, $#omove($#xout$)$, $v_("out")$, $Omega'_(3)$)$, $forall "bv" in #ebindings($#ecurframe($Omega'_(3)$)$), #jforgetv($D$, $Delta$, $Gamma'$, $emptyset$, $#llfalse$, $"bv"."snd"$) quad #jplaceg($Gamma_(0)$, $#epopframe($Omega'_(3)$)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$)$, $#jcompat($D$, $v_("out")$, $v_("dest")$) quad #jforgetv($D$, $Delta$, $Gamma_(0)$, $emptyset$, $#llfalse$, $v_("dest")$) quad #poverwritable($#econsanon($v_("out")$, $#epopframe($Omega'_(3)$)$)$, $v_("dest")$)$, $#jenvwrite($#epopframe($Omega'_(3)$)$, $π_("dest")$, $v_("out")$, $Omega'_(5)$) quad #jreorg($D$, $Delta$, $Gamma_(0)$, $#epushanon($Omega'_(5)$, $v_("dest")$)$, $Gamma$, $Omega''$)$),
+      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+    ) $))
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [Eval-CallPtr-Body-Stop],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma_(0)$, $Omega'_(0)$) quad #jevalop($D$, $Delta$, $Gamma_(0)$, $Omega'_(0)$, $"op"$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $Omega s \(1\)$) quad #jlftlive($Gamma_(0)$, $gamma$)$, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $forall i, forall alpha, forall alpha^?, f_(d)."lifetimes"_(i) = alpha arrow.r.double #ov($alpha^?$)_(i) = alpha^? arrow.r.double #tsubst($sigma$, $alpha$) = #lsubstempty($gamma$, $alpha^?$)$, $forall j, forall a, forall tau, f_(d)."typeVars"_(j) = a arrow.r.double tau s_(j) = tau arrow.r.double #tsubst($sigma$, $a$) = #tsubstempty($gamma$, $tau$)$, $& forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) \
+  & quad arrow.r.double #jevalop($D$, $Delta$, $Gamma_(0)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \((k + 1)\)\)$, $"op"_(k)$, $upsilon s \(k\)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("map")\(upsilon s, #kw("range")\(k\)\)\), Omega s \((k + 2)\)\)$)$, $forall k < #kw("len")\("ops"\), forall x, forall tau, f_(d)."inputs"_(k) = (x, tau) arrow.r.double #phas_type($D$, $Delta$, $Gamma_(0)$, $emptyset$, $upsilon s \(k\)$, $#tsubst($sigma$, $tau$)$)$, $forall a in f_(d)."typeVars", #pwellformed($D$, $#tobc($Delta$)$, $#tsubst($sigma$, $a$)$) quad forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma_(0)$, $#tsubst($sigma$, $c."shorter"$)$, $#tsubst($sigma$, $c."longer"$)$)$, $#psubstfresh($sigma$, $f_(d)$, $Gamma_(0)$, $#kw("map")\(#tsubst($sigma$), f_(d)."lifetimes"\)$, $#kw("map")\(#tsubst($sigma$), f_(d)."typeVars"\)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $#jsubenv($D$, $Delta$, $#lfreezeall($Gamma_(0)$)$, $#epushcallframe($#denvcall($f_(d)$, $sigma$, $upsilon s$)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $#epushcallframe($Omega_(c)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$)$, $#jevalblockfuel($D$, $Delta$, $#lfreezeall($Gamma_(0)$)$, $#epushcallframe($Omega_(c)$, $Omega s \((#kw("len")\("ops"\) + 1)\)$)$, $n'$, $#tsubst($sigma$, $f_(d)."body"$)$, $o$) quad #oisabort($o$) or #oisoutoffuel($o$)$),
+      $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $o$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
@@ -4975,6 +5172,12 @@
       $#jend($D$, $Gamma$, $#avadt($T$, $n$, $#lltrue$, $#pnone$, $tau s$, $upsilon s$)$, $#avadt($T$, $n$, $#lltrue$, $#pnone$, $rho s$, $upsilon s'$)$)$,
     ) $)
   #v(1.4em)
+  #align(center, $ #nrule(
+      name: [EndValue-FnPtr],
+      $#jend($D$, $Gamma$, $tau_("fn")$, $tau'_("fn")$)$,
+      $#jend($D$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#avfnptr($f$, $#endlftargs($Gamma$, $#ov($alpha^?$)$)$, $#kw("map")\(#tenddead($Gamma$), tau s\)$, $tau'_("fn")$)$)$,
+    ) $)
+  #v(1.4em)
   #grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -5053,7 +5256,7 @@
     ) $,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$)$, $#jreorgend($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega e$) quad #pnolft($#lkillset($Gamma$, $Alpha$)$, $Omega e$)$, $#pclosedcycles($Omega e$) quad #jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega e$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendabledyingenv($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$)$, $#jreorgend($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega e$) quad #pnolft($#lkillset($Gamma$, $Alpha$)$, $Omega e$)$, $#pclosedcycles($Omega e$) quad #jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega e$, $Omega'$)$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lkillset($Gamma$, $Alpha$)$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -5118,7 +5321,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ReorgEnd-MutableBorrow-Kill],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) quad #jenvread($Omega$, $π_(l)$, $#avml($"vis"_(l)$, $ell$, $alpha_(0)$, $alpha_(l)$, $tau_(f)$, $tau s$)$) quad #pdisjoint($π_(b)$, $π_(l)$)$, $#jlftdead($Gamma$, $alpha_(0)$) quad #jlftlive($Gamma$, $alpha_(l)$) and alpha'_(l)^? = #psome($alpha_(l)$) or #jlftdead($Gamma$, $alpha_(l)$) and alpha'_(l)^? = emptyset$, $#jenvwrite($Omega$, $π_(b)$, $#avdmb($emptyset$, $tau_(p,0)$, $tau_(p)$, $#psharedcore($v_(c)$)$, $#tobc($v_(c)$)$)$, $Omega_(1)$) quad #jenvread($Omega$, $π_("src")$, $v_("src")$)$, $#jouterloans($Gamma$, $Omega$, $emptyset$, $π_("src")$, $v_("src")$, $P_("src")$, $Α_(l)$, $π_(l)$) quad #psubtyped_val_sequence($D$, $Delta$, $Gamma$, $Α_(l)$, $#loansOf($Omega$)$, $v_(c)$, $tau_(f) :: tau s$, $v_(f)$)$, $#jenvwrite($Omega_(1)$, $π_(l)$, $#kw("if") thin "vis"_(l) thin #kw("then") thin (#avfml($alpha'_(l)^?$, $v_(f)$)) thin #kw("else") thin v_(f)$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) quad #jenvread($Omega$, $π_(l)$, $#avml($"vis"_(l)$, $ell$, $alpha_(0)$, $alpha_(l)$, $tau_(f)$, $tau s$)$) quad #pdisjoint($π_(b)$, $π_(l)$)$, $#jlftdead($Gamma$, $alpha_(0)$) quad #jlftlive($Gamma$, $alpha_(l)$) and alpha'_(l)^? = #psome($alpha_(l)$) or #jlftdead($Gamma$, $alpha_(l)$) and alpha'_(l)^? = emptyset$, $#jenvwrite($Omega$, $π_(b)$, $#avdmb($emptyset$, $tau_(p,0)$, $tau_(p)$, $#psharedcore($D$, $v_(c)$)$, $#tobc($v_(c)$)$)$, $Omega_(1)$) quad #jenvread($Omega$, $π_("src")$, $v_("src")$)$, $#jouterloans($Gamma$, $Omega$, $emptyset$, $π_("src")$, $v_("src")$, $P_("src")$, $Α_(l)$, $π_(l)$) quad #psubtyped_val_sequence($D$, $Delta$, $Gamma$, $Α_(l)$, $#loansOf($Omega$)$, $v_(c)$, $tau_(f) :: tau s$, $v_(f)$)$, $#jenvwrite($Omega_(1)$, $π_(l)$, $#kw("if") thin "vis"_(l) thin #kw("then") thin (#avfml($alpha'_(l)^?$, $v_(f)$)) thin #kw("else") thin v_(f)$, $Omega'$)$),
       $#jreorgend($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $)
   #v(1.4em)
@@ -5151,7 +5354,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ReorgEnd-MutableBorrow-Cyclic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) quad #jenvread($Omega$, $π_(b) plus.double (#pderef :: π_(l))$, $#avml($"vis"_(l)$, $ell$, $alpha_(0)$, $alpha_(l)$, $tau_(f)$, $tau s$)$)$, $#jlftdead($Gamma$, $alpha_(0)$) quad #jlftlive($Gamma$, $alpha_(l)$) and alpha'_(l)^? = #psome($alpha_(l)$) or #jlftdead($Gamma$, $alpha_(l)$) and alpha'_(l)^? = emptyset$, $#jwritety($v_(c)$, $π_(l)$, $#avcml($"vis"_(l)$, $ell$, $Α_(c)$, $alpha'_(l)^?$, $tau_(f)$, $tau s$)$, $v'_(c)$)$, $#jenvwrite($Omega$, $π_(b)$, $#avcmb($ell$, $Α_(c)$, $emptyset$, $tau_(p,0)$, $tau_(p)$, $#psharedcore($v_(c)$)$, $#tobc($v'_(c)$)$, $v'_(c)$)$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$) quad #jenvread($Omega$, $π_(b) plus.double (#pderef :: π_(l))$, $#avml($"vis"_(l)$, $ell$, $alpha_(0)$, $alpha_(l)$, $tau_(f)$, $tau s$)$)$, $#jlftdead($Gamma$, $alpha_(0)$) quad #jlftlive($Gamma$, $alpha_(l)$) and alpha'_(l)^? = #psome($alpha_(l)$) or #jlftdead($Gamma$, $alpha_(l)$) and alpha'_(l)^? = emptyset$, $#jwritety($v_(c)$, $π_(l)$, $#avcml($"vis"_(l)$, $ell$, $Α_(c)$, $alpha'_(l)^?$, $tau_(f)$, $tau s$)$, $v'_(c)$)$, $#jenvwrite($Omega$, $π_(b)$, $#avcmb($ell$, $Α_(c)$, $emptyset$, $tau_(p,0)$, $tau_(p)$, $#psharedcore($D$, $v_(c)$)$, $#tobc($v'_(c)$)$, $v'_(c)$)$, $Omega'$)$),
       $#jreorgend($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $)
   #v(1.4em)
@@ -5478,6 +5681,11 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"_(0)$, $#avlit($#lvu32($n$)$)$)$, $#plEvalOp($D$, $S$, $"op"_(1)$, $#avlit($#lvu32($m$)$)$)$),
       $#plEvalRv($D$, $S$, $#rbinop($#badd$, $"op"_(0)$, $"op"_(1)$)$, $#avlit($#lvu32($(n + m)$)$)$, $S$)$,
     ) $,
+    $ #nrule(
+      name: [Rv-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$),
+      $#plEvalRv($D$, $S$, $#efnptr($f$, $alpha s$, $tau s$)$, $#vfnptr($f$, $tau s$)$, $S$)$,
+    ) $,
   )
 ],
   caption: [PL rvalue evaluation rules],
@@ -5584,6 +5792,21 @@
       name: [Eval-Call-Body-Stop],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
       $#plEvalStmt($D$, $S$, $n' + 1$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $o$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-OutOfFuel],
+      $$,
+      $#plEvalStmt($D$, $S$, $0$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#ooutoffuel$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Return],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"$, $#vfnptr($f$, $tau s$)$) quad #dlookupeq($D$, $f$, $f_(d)$)$, $#plCallInit($D$, $S$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $#llbcState($#rreturn$, $S_(1)$)$)$, $#plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $v_("out")$) quad #plPopFrame($S_(1)$, $S_(2)$)$, $#plPlace($D$, $S_(2)$, $p$, $v_("dest")$, $π$)$, $#llbcValuesCompatible($D$, $v_("out")$, $v_("dest")$)$, $#plWrite($D$, $S_(2)$, $π$, $v_("out")$, $S_(3)$)$),
+      $#plEvalStmt($D$, $S$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $#llbcState($#runit$, $S_(3)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Stop],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalOp($D$, $S$, $"op"$, $#vfnptr($f$, $tau s$)$) quad #dlookupeq($D$, $f$, $f_(d)$)$, $#plCallInit($D$, $S$, $f$, $#erased-args($f_(d)$)$, $tau s$, $"ops"$, $S_(e)$, $b$)$, $#plEvalStmt($D$, $S_(e)$, $n'$, $b$, $o$) quad o = #oabort or o = #ooutoffuel$),
+      $#plEvalStmt($D$, $S$, $n' + 1$, $#ecallptr($p$, $"op"$, $"ops"$)$, $o$)$,
     ) $,
   )
 ],

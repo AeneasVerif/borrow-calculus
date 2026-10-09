@@ -19,6 +19,7 @@ inductive Shape where
   | shrBorrow : Shape → Shape
   | box : Shape → Shape
   | adt : String → List Shape → Shape
+  | fnPtr : List Shape → Shape → Shape
 
 /-- Singleton literal types have their scalar layout. -/
 def Literal.Ty.shape : Literal.Ty → Literal.Ty
@@ -43,6 +44,7 @@ def Value.shape : Value → Shape
   | .adt T _ τs => .adt T (τs.map Value.shape)
   | .cons T _ τs _ => .adt T (τs.map Value.shape)
   | .bot τ => τ.shape
+  | .fnPtr τs τ => .fnPtr (τs.map Value.shape) τ.shape
   | .symbolic _ l => .lit l.shape
   | .ifThenElse _ τ₀ _ => τ₀.shape
 
@@ -94,6 +96,14 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ihArgs j (by simpa using hj)
+  | fnPtr he0 he1 hlen _ _ ihs ih =>
+      subst he0
+      subst he1
+      simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro k hk hk'
+        simpa only [List.getElem_map] using ihs k (by simpa using hk)
   | symbolic he0 _ ih => subst he0; simpa only [Value.shape] using ih
   | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Value.shape] using ih₀
 

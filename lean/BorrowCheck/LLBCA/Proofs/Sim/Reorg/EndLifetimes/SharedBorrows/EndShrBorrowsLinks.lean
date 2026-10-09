@@ -25,6 +25,9 @@ private theorem Values.endHardShrBorrows_eq_map
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => rfl
   | lit => rfl
+  | fnPtr =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse => rfl
   | ifThenElse =>
       cases e with
       | var | deref | loan | bot | cycle | field | ifThenElse => rfl

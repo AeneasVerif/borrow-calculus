@@ -171,6 +171,9 @@ theorem CyclicRepr.toBC_subtype_empty
   | lit l =>
       rw [h.invert]
       exact .refl rfl
+  | fnPtr f αs τs τ_fn =>
+      rw [h.invert]
+      exact .refl rfl
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨τs', rfl, xs, -, hx⟩ := h.invert
       cases vis with
@@ -404,6 +407,9 @@ theorem CyclicRepr.toBC_sharedSubtype
           simp only [Value.toBC]
           exact .mutLoan rfl rfl (.refl rfl) hxs
   | lit l =>
+      rw [h.invert]
+      exact .refl rfl
+  | fnPtr f αs τs τ_fn =>
       rw [h.invert]
       exact .refl rfl
   | mutLoan vis ℓ α₀ α τ_f τs =>

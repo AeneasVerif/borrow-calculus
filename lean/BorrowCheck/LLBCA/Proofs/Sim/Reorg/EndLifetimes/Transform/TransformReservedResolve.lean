@@ -574,7 +574,7 @@ private theorem Value.reservedDescriptor_owned {v : Value} {d : ReservedDescript
   | resBorrow | cyclicResBorrow => cases hd; exact .inr rfl
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | bot => cases hd
+  | activatedResBorrow | activatedResLoan | box | adt | bot | fnPtr => cases hd
 
 theorem Value.reservedDescriptor_owner {v : Value} {d : ReservedDescriptor}
     (hd : v.reservedDescriptor = some d) :

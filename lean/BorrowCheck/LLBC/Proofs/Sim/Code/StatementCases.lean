@@ -99,6 +99,15 @@ theorem callOutOfFuel_case {p : BC.Place} {f : String} {αs : List Lifetime}
   obtain ⟨αs_l, τs_l, ops_l, rfl, hα, hτ, hops⟩ := Program.statement_erasure_inv hcode
   exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, .outOfFuel rfl rfl, trivial⟩
 
+theorem callPtrOutOfFuel_case {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
+    (he : s = .callPtr p op ops) (hn : n = 0) (ho : o = .outOfFuel) :
+    StatementCodeSimulation D Δ Γ Ω n s o := by
+  subst s; subst n; subst o
+  intro sl hcode hs Ω_l hEnv
+  rw [BC.Statement.subst] at hcode
+  obtain ⟨op_l, ops_l, rfl, hop, hops⟩ := Program.statement_erasure_inv hcode
+  exact ⟨.outOfFuel, .callPtrOutOfFuel rfl rfl rfl, .outOfFuel rfl rfl, trivial⟩
+
 theorem assign_case {Ω₁ Ω₂ Ω' : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π : Path}
     (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)

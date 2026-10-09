@@ -51,7 +51,11 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           ∃ τs' ws, w = .adt T n τs' ws ∧
             List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs τs' ∧
             List.Forall₂ (ToLLBC D Δ) vs ws
-      | .bot none τ => ∃ τ', w = .bot τ' ∧ BC.Compat D (τ.subst Δ.layoutSubst) τ' := by
+      | .bot none τ => ∃ τ', w = .bot τ' ∧ BC.Compat D (τ.subst Δ.layoutSubst) τ'
+      | .fnPtr f _ τs _ =>
+          ∃ τs', τs'.map BC.Value.eraseLifetimes =
+              τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes) ∧
+            w = .fnPtr f τs' := by
   constructor
   · intro h
     cases h with
@@ -83,6 +87,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           List.forall₂_of_length_eq_of_get hvlen (fun i hi hj => hs i hi)⟩
     | botNone hv hc hw => subst hv; exact ⟨_, hw, hc⟩
     | botSome hv h => subst hv; exact h
+    | fnPtr hv he hw => subst hv; exact ⟨_, he, hw⟩
   · cases v with
     | lit q lv => intro h; exact .lit rfl h
     | ifThenElse s b v τ_i_0 τ => intro h; exact .ifThenElse rfl h
@@ -130,6 +135,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
         cases ov with
         | none => rintro ⟨τ', hw, hc⟩; exact .botNone rfl hc hw
         | some v => intro h; exact .botSome rfl h
+    | fnPtr f αs τs τ_fn => rintro ⟨τs', he, hw⟩; exact .fnPtr rfl he hw
 
 theorem ToLLBC.list_lookup {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {ws : List LLBC.Value} (h : List.Forall₂ (ToLLBC D Δ) vs ws)
@@ -196,6 +202,7 @@ theorem ToLLBC.loans_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.V
   | adt hv ht hvlen htypes hs hw ih => subst hv; subst hw; exact loans_of_pointwise hvlen ih
   | botNone hv hc hw => subst hv; subst hw; rfl
   | botSome hv h ih => subst hv; exact ih
+  | fnPtr hv he hw => subst hv; subst hw; rfl
 
 theorem ToLLBC.list_loans_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {ws : List LLBC.Value} (h : List.Forall₂ (ToLLBC D Δ) vs ws) :
@@ -635,6 +642,8 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       | some v =>
           obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
           exact ⟨w, .botSome rfl h⟩
+  | fnPtr f αs τs τ_fn =>
+      exact ⟨.fnPtr f (τs.map (BC.Value.subst Δ.layoutSubst)), .fnPtr rfl (by simp) rfl⟩
 termination_by sizeOf v
 
 theorem ToLLBC.list_exists (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) :

@@ -26,7 +26,7 @@ theorem target_read_correct {v u : LLBC.Value} {P : LLBC.PathElems}
       | mutLoan ℓ τ => simp [targetRead] at h
       | cyclicMutLoan ℓ τ => simp [targetRead] at h
       | bot τ => simp [targetRead] at h
-      | resBorrow | cyclicResBorrow => simp [targetRead] at h
+      | resBorrow | cyclicResBorrow | fnPtr => simp [targetRead] at h
       | resLoan ℓ v τ =>
           cases e with
           | loan => exact .resLoan rfl rfl (ih (by simpa only [targetRead] using h))
@@ -429,7 +429,7 @@ theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hmb := hm.read hb
   have hmc := hmb.read (.derefMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨τ_b, hLayout, hCompat⟩ :=
-    OperandPreservation.LayoutTree.compatible hmb.layout (.mutBorrow rfl hr_c rfl)
+    OperandPreservation.LayoutTree.compatible hm.declsWf hmb.layout (.mutBorrow rfl hr_c rfl)
   simp only [Value.toBC, hto] at hCompat
   have htype : (BC.Value.mutBorrow none τ_p τ_c).WellFormed D Δ.toBC := by
     simpa only [Value.toBC, hto, BC.Value.WellFormed] using hmb.root.layout.bcWf
@@ -536,7 +536,7 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hPiEq := Option.some.inj (hPi'.symm.trans hPi_l)
   subst Pi'_l_l
   obtain ⟨τ_b, hLayout, hCompat⟩ :=
-    OperandPreservation.LayoutTree.compatible (hm.read hb).layout (.mutBorrow rfl hr_c rfl)
+    OperandPreservation.LayoutTree.compatible hm.declsWf (hm.read hb).layout (.mutBorrow rfl hr_c rfl)
   have hσ := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf
     (hm.read hb).root.layout.bcWf.arityOk hheader
   have hrelNew : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c)

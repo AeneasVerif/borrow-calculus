@@ -102,6 +102,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
       v = .bot inner τ_inner → τ = .bot τ_inner → P)
+    (fnPtr : ∀ {f αs τs τ_fn},
+      v = .fnPtr f αs τs τ_fn → τ = τ_fn → P)
     (ifThenElseTrue : ∀ {s inner τ_inner τ_i_0 τ_other},
       v = .ifThenElse s true inner τ_i_0 τ_other → inner.toBC = τ_inner →
       τ = .ifThenElse s τ_inner τ_other → P)
@@ -185,6 +187,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           simpa only [Value.toBC] using h.symm
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
+  | fnPtr f αs τs τ_fn =>
+      exact fnPtr rfl (by simpa only [Value.toBC] using h.symm)
   | ifThenElse s b inner τ_i_0 τ_other =>
       cases b with
       | false =>
@@ -421,6 +425,9 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           omega
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
+      omega
+  | fnPtr f αs τs τ_fn =>
+      simp only [Value.toBC, Value.fnPtr.sizeOf_spec]
       omega
   | ifThenElse s b inner τ_i_0 τ_other =>
       have h := Value.toBC_sizeOf_le inner

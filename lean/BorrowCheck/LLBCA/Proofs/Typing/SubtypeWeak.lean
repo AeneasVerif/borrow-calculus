@@ -126,6 +126,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     simp only [Value.toBC, Literal.toBC]
     exact ⟨trivial, .literalValue rfl rfl⟩
+  case fnPtr =>
+    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' _ hs hw
+    subst hv; subst hv'
+    simp only [Value.toBC]
+    obtain ⟨hτs, hτ, f_d, hf, hc, hlα, hlτ⟩ := hw
+    have hc' := BC.Subtype.toCompat hD hs hτ
+    exact ⟨⟨hτs, (hs.wellFormed_iff hD).mp hτ, f_d, hf, hc.trans hc', hlα, hlτ⟩, hc'⟩
+  case fnPtr => intros; trivial
   case symbolicElim =>
     intros
     subst_vars

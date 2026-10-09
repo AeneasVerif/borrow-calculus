@@ -19,7 +19,7 @@ def Value.CyclicBaseShape : Value → Prop
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.CyclicBaseShape
   | .bot ov _ => ∀ v, ov = some v → v.CyclicBaseShape
   | .deadMutBorrow .. | .deadShrBorrow .. | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow ..
-  | .cyclicResBorrow .. => True
+  | .cyclicResBorrow .. | .fnPtr .. => True
 
 theorem Value.CyclicBaseShape.read {v u : Value} {P : PathElems}
     (h : v.CyclicBaseShape) (hr : Read v P u) : u.CyclicBaseShape := by
@@ -59,6 +59,7 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
       simp only [Value.CyclicBaseShape]
       exact of_reads (fun hr => h (.ifThenElse rfl rfl hr))
   | lit tag lv => simp [Value.CyclicBaseShape]
+  | fnPtr => simp [Value.CyclicBaseShape]
   | mutLoan vis ℓ α₀ α τ ts => simp [Value.CyclicBaseShape]
   | shrBorrow ℓ α₀ τ₀ α τ => simp [Value.CyclicBaseShape]
   | resBorrow | cyclicResBorrow => simp [Value.CyclicBaseShape]
@@ -189,10 +190,11 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ v v' _ => v.CyclicBaseShape → v'.CyclicBaseShape)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     simp only [Value.CyclicBaseShape]
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih h
     subst source; subst target

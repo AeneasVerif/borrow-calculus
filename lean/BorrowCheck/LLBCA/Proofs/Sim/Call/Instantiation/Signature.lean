@@ -213,6 +213,20 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
       simp only [BC.Value.typeVars] at ht
       simpa only [BC.Value.subst, BC.Value.substDecl] using
         congrArg BC.Value.bot (ih hl ht)
+  | fnPtr vs τ ihv ih =>
+      intro hl ht
+      simp only [BC.Value.allLifetimes] at hl
+      simp only [BC.Value.typeVars] at ht
+      have hv : vs.map (BC.Value.subst σ) =
+          vs.map (BC.Value.substDecl T_d αs τs) := by
+        apply List.map_congr_left
+        intro v hv
+        exact ihv v hv
+          (support_list (fun β hb => hl β (Finset.mem_union_left _ hb)) hv)
+          (support_list (fun a ha => ht a (Finset.mem_union_left _ ha)) hv)
+      have hτ := ih (fun β hb => hl β (Finset.mem_union_right _ hb))
+        (fun a ha => ht a (Finset.mem_union_right _ ha))
+      simp only [BC.Value.subst, BC.Value.substDecl, hv, hτ]
 
 /-- The two call substitutions coincide on scoped signature types. This does
     not require injective actual lifetime arguments, nor does it assert that
@@ -288,6 +302,15 @@ theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst} (τ : BC.Valu
   | bot τ ih =>
       intro _ _
       simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+  | fnPtr τs τ ihs ih =>
+      intro hl ht
+      simp only [BC.Value.allLifetimes] at hl
+      simp only [BC.Value.typeVars] at ht
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      refine ⟨allValid_map (fun τ' hτ' => ?_), ih (fun β hb => hl β (Finset.mem_union_right _ hb))
+        (fun a ha => ht a (Finset.mem_union_right _ ha))⟩
+      exact ihs τ' hτ' (support_list (fun β hb => hl β (Finset.mem_union_left _ hb)) hτ')
+        (support_list (fun a ha => ht a (Finset.mem_union_left _ ha)) hτ')
   | tuple τs ih =>
       intro hl ht
       simp only [BC.Value.allLifetimes] at hl

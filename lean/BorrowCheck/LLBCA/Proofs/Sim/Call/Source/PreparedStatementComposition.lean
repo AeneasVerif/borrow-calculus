@@ -249,6 +249,7 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     ∀ p ∈ (Φ Ω).bindings, p.2.WellFormed D Δ
   atomic : ∀ Ξ Ω Ω_a s Out,
     compoundSourceStatement s = false →
+    statementSymbols s = ∅ →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
@@ -326,6 +327,30 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
         (∀ p ∈ (Ω.expand symbol b).bindings,
           p.2.WellFormed D f_d.tyVarCtx)
 
+theorem literalBranchSymbols_get {bs : BC.PartialMap BC.Literal.Val BC.Block}
+    {lv : BC.Literal.Val} {b : BC.Block} (h : literalBranchSymbols bs = ∅)
+    (hg : bs[lv]? = some b) : blockSymbols b = ∅ := by
+  obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hg
+  cases bs with
+  | mk dom get =>
+      rw [literalBranchSymbols] at h
+      apply Finset.subset_empty.mp
+      rw [← h]
+      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbols (get k.1 k.2))
+        (Finset.mem_attach _ ⟨lv, hk⟩)
+
+theorem constructorBranchSymbols_get {bs : BC.PartialMap Nat BC.Block}
+    {k : Nat} {b : BC.Block} (h : constructorBranchSymbols bs = ∅)
+    (hg : bs[k]? = some b) : blockSymbols b = ∅ := by
+  obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hg
+  cases bs with
+  | mk dom get =>
+      rw [constructorBranchSymbols] at h
+      apply Finset.subset_empty.mp
+      rw [← h]
+      exact Finset.le_sup (f := fun k : {x // x ∈ dom} => blockSymbols (get k.1 k.2))
+        (Finset.mem_attach _ ⟨k, hk⟩)
+
 mutual
 
 theorem CheckingBodyMap.statement
@@ -334,7 +359,7 @@ theorem CheckingBodyMap.statement
     {S : BC.Statement → BC.Statement} {B : BC.Block → BC.Block}
     (hD : D.WellFormed) (M : CheckingBodyMap D Δ f_d κ Φ S B)
     {Ξ : BC.LftCtx} {Ω : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome}
-    (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out)
+    (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out) (hsym : statementSymbols s = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ)
@@ -343,15 +368,16 @@ theorem CheckingBodyMap.statement
       ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
   classical
   by_cases hsimple : compoundSourceStatement s = false
-  · exact M.atomic Ξ Ω Ω_a s Out hsimple he hsig hw hwa hr
+  · exact M.atomic Ξ Ω Ω_a s Out hsimple hsym he hsig hw hwa hr
   · cases he with
     | assign hs | abort hs | nop hs | «return» hs | «break» hs | «continue» hs
-    | free hs | call hs =>
+    | free hs | call hs | callPtr hs =>
         subst s
         exact (hsimple rfl).elim
     | @switch Ξ Ω s Out p π τ_lit branches fallback outs out_other
         hs ha hlit hcover hbranches hsubsets hfallback hfsubset =>
         subst s
+        simp only [statementSymbols, Finset.union_eq_empty] at hsym
         have ha_a := M.literal Ξ Ω Ω_a p π τ_lit ha hlit hsig hw hwa hr
         have hbranches' : ∀ lv : BC.Literal.Val, ∃ C, ∀ b, branches[lv]? = some b →
             BC.EvalBlock D Δ (κ Ξ) Ω_a (B b) C ∧
@@ -363,7 +389,8 @@ theorem CheckingBodyMap.statement
               intro b hb
               cases hb
           | some b =>
-              obtain ⟨C, he, hC⟩ := M.block hD (hbranches lv b hget) hsig hw Ω_a hwa hr
+              obtain ⟨C, he, hC⟩ := M.block hD (hbranches lv b hget)
+                (literalBranchSymbols_get hsym.1 hget) hsig hw Ω_a hwa hr
               refine ⟨C, ?_⟩
               intro b' hb'
               cases hb'
@@ -378,7 +405,8 @@ theorem CheckingBodyMap.statement
               intro b hb
               cases hb
           | some b =>
-              obtain ⟨C, he, hC⟩ := M.block hD (hfallback b hfb) hsig hw Ω_a hwa hr
+              obtain ⟨C, he, hC⟩ := M.block hD (hfallback b hfb)
+                (by simpa only [hfb, fallbackSymbols] using hsym.2) hsig hw Ω_a hwa hr
               refine ⟨C, ?_⟩
               intro b' hb'
               cases hb'
@@ -405,13 +433,15 @@ theorem CheckingBodyMap.statement
     | @switchSymbolic Ξ Ω s Out p π symbol branches b_true b_false
         Out_true Out_false hs hdom htrue hfalse ha hbody_true hbody_false hsubset =>
         subst s
+        simp only [statementSymbols, Finset.union_eq_empty] at hsym
         obtain ⟨symbol_a, ha_a, hbranch⟩ :=
           M.symbolic Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
         obtain ⟨hr_true, hw_true, hws_true⟩ := hbranch true
         obtain ⟨hr_false, hw_false, hws_false⟩ := hbranch false
-        obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true hsig hws_true
+        obtain ⟨C_true, he_true, hC_true⟩ := M.block hD hbody_true (literalBranchSymbols_get hsym.1 htrue) hsig hws_true
           _ hw_true hr_true
-        obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false hsig hws_false
+        obtain ⟨C_false, he_false, hC_false⟩ := M.block hD hbody_false (literalBranchSymbols_get hsym.1 hfalse) hsig
+          hws_false
           _ hw_false hr_false
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
@@ -430,7 +460,9 @@ theorem CheckingBodyMap.statement
         subst s
         obtain ⟨τs_a, υs_a, ha_a⟩ := M.constructor Ξ Ω Ω_a p π T n τs υs
           ha hsig hw hwa hr
-        obtain ⟨C, heval, hC⟩ := M.block hD hbody hsig hw Ω_a hwa hr
+        obtain ⟨C, heval, hC⟩ := M.block hD hbody
+          (constructorBranchSymbols_get (by simpa only [statementSymbols] using hsym) hget)
+          hsig hw Ω_a hwa hr
         refine ⟨C, ?_, fun o ho => (hC o ho).mono hsubset⟩
         rw [M.match_eq]
         refine .matchCons rfl ha_a ?_ heval (fun _ h => h)
@@ -451,7 +483,9 @@ theorem CheckingBodyMap.statement
               cases hb
           | some b =>
               obtain ⟨-, hr_k, hwa_k, hw_k⟩ := hEs k b hget
-              obtain ⟨C, he, hC⟩ := M.block hD (hbranches k b hget) hsig hw_k (Es k) hwa_k hr_k
+              obtain ⟨C, he, hC⟩ := M.block hD (hbranches k b hget)
+                (constructorBranchSymbols_get (by simpa only [statementSymbols] using hsym) hget)
+                hsig hw_k (Es k) hwa_k hr_k
               refine ⟨C, ?_⟩
               intro b' hb'
               cases hb'
@@ -478,7 +512,8 @@ theorem CheckingBodyMap.statement
         have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
           fun α ha => hctx.2.1 α (hsig α ha)
         have hw_f := envSubtype_wellFormed hD hsub hw
-        obtain ⟨C, heval, hC⟩ := M.block hD hbody hsig_f hw_f
+        obtain ⟨C, heval, hC⟩ := M.block hD hbody
+          (by simpa only [statementSymbols] using hsym) hsig_f hw_f
           (Φ Ω_f) (M.wellFormed Ω_f hw_f) (.refl _)
         rw [M.loop_eq]
         apply loop_mapped (M.context Ξ Ξ_f hsig hctx)
@@ -500,7 +535,7 @@ theorem CheckingBodyMap.block
     {S : BC.Statement → BC.Statement} {B : BC.Block → BC.Block}
     (hD : D.WellFormed) (M : CheckingBodyMap D Δ f_d κ Φ S B)
     {Ξ : BC.LftCtx} {Ω : BC.Env} {b : BC.Block} {Out : Set BC.Outcome}
-    (he : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out)
+    (he : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out) (hsym : blockSymbols b = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
     (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ)
@@ -520,12 +555,13 @@ theorem CheckingBodyMap.block
         exact .state (Set.mem_singleton _) hr' hsig' hw' hwE
   | seq hb hreorg hstmt htail hexit hOut =>
       subst b; subst Out
+      simp only [blockSymbols, Finset.union_eq_empty] at hsym
       obtain ⟨E, he, hr', hwE, hsig', hw'⟩ := M.reorg _ _ _ _ Ω_a hreorg hsig hw hwa hr
-      obtain ⟨C, heval, hC⟩ := M.statement hD hstmt hsig' hw' E hwE hr'
+      obtain ⟨C, heval, hC⟩ := M.statement hD hstmt hsym.1 hsig' hw' E hwE hr'
       rw [M.block_cons]
       apply blockSeq_mapped he heval hC ?_ hexit
       intro Ξ_s Ω_s Ω_t hm hsig_s hw_s hw_t hr_t
-      exact M.block hD (htail _ hm Ξ_s Ω_s rfl) hsig_s hw_s Ω_t hw_t hr_t
+      exact M.block hD (htail _ hm Ξ_s Ω_s rfl) hsym.2 hsig_s hw_s Ω_t hw_t hr_t
 termination_by BC.Statement.blockRank b
 decreasing_by
   all_goals

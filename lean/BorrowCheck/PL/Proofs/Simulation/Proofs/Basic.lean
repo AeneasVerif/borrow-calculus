@@ -32,6 +32,7 @@ theorem Rel.layoutCompat {n : Nat} {π : Path} {v_l : Value} {v_r : LLBC.Value}
   | cyclicResLoan _ _ _ _ hc => exact hc
   | cyclicResBorrow _ _ _ _ _ _ _ _ hc => exact hc
   | box _ _ _ _ _ _ hc => exact hc
+  | fnPtr _ _ _ hc => exact hc
 
 theorem Rel.lit_inv {n : Nat} {π : Path} {v_l : Value} {lv : BC.Literal.Val}
     (h : Rel D H Ω σ (n + 1) π v_l (.lit lv)) : v_l = .lit lv := by
@@ -41,6 +42,19 @@ theorem Rel.lit_inv {n : Nat} {π : Path} {v_l : Value} {lv : BC.Literal.Val}
       cases hr
       exact hl
   | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+  | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr | cyclicMutBorrow _ hr
+  | cyclicResLoan _ hr | mutBorrow _ _ hr | resBorrow _ _ hr
+  | cyclicResBorrow _ _ hr | box _ _ hr | fnPtr _ _ hr =>
+      cases hr
+
+theorem Rel.fnPtr_inv {n : Nat} {π : Path} {v_l : Value} {f : String} {τs : List BC.Value}
+    (h : Rel D H Ω σ (n + 1) π v_l (.fnPtr f τs)) : v_l = .fnPtr f τs := by
+  cases h with
+  | zero hm => exact absurd hm (Nat.succ_ne_zero n)
+  | fnPtr _ hl hr _ =>
+      cases hr
+      exact hl
+  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
   | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr | cyclicMutBorrow _ hr
   | cyclicResLoan _ hr | mutBorrow _ _ hr | resBorrow _ _ hr
   | cyclicResBorrow _ _ hr | box _ _ hr =>
@@ -60,7 +74,7 @@ theorem Rel.tuple_inv {n : Nat} {π : Path} {v_l : Value} {vs_r : List LLBC.Valu
   | literal _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
   | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr | cyclicMutBorrow _ hr
   | cyclicResLoan _ hr | mutBorrow _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr | box _ _ hr =>
+  | cyclicResBorrow _ _ hr | box _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.adt_inv {n : Nat} {π : Path} {v_l : Value} {T : String} {c : Nat}
@@ -78,7 +92,7 @@ theorem Rel.adt_inv {n : Nat} {π : Path} {v_l : Value} {T : String} {c : Nat}
   | literal _ _ hr | tuple _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
   | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr | cyclicMutBorrow _ hr
   | cyclicResLoan _ hr | mutBorrow _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr | box _ _ hr =>
+  | cyclicResBorrow _ _ hr | box _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.box_inv {n : Nat} {π : Path} {v_l : Value} {b : LLBC.BoxId}
@@ -94,7 +108,7 @@ theorem Rel.box_inv {n : Nat} {π : Path} {v_l : Value} {b : LLBC.BoxId}
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
   | mutLoan _ hr | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | mutBorrow _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.mutBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -110,7 +124,7 @@ theorem Rel.mutBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
   | mutLoan _ hr | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.shrBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -127,7 +141,7 @@ theorem Rel.shrBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.cyclicResBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -144,7 +158,7 @@ theorem Rel.cyclicResBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | shrBorrow _ _ hr =>
+  | shrBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.shrLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -159,7 +173,7 @@ theorem Rel.shrLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.resLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -175,7 +189,7 @@ theorem Rel.resLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | shrLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 theorem Rel.cyclicMutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
@@ -191,7 +205,7 @@ theorem Rel.cyclicMutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.Lo
   | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | mutLoan _ hr | mutBorrow _ _ hr | shrLoan _ hr | resLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
-  | cyclicResBorrow _ _ hr =>
+  | cyclicResBorrow _ _ hr | fnPtr _ _ hr =>
       cases hr
 
 end BorrowCheck.PL.Sim

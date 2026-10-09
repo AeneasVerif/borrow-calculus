@@ -1087,7 +1087,7 @@ theorem localOK
       exact hh.transfer (hHo _ h1 h2)
     refine ⟨u₀, x_l, hu, hx', hok.transportPL (R := fun a c => a = c) (.refl rfl)
       (LayRel.refl _) (PLayRel.refl _) (fun _ _ _ _ => rfl) (fun vs' _ he => ⟨vs', he, rfl⟩)
-      (fun _ _ _ vs' _ he => ⟨vs', he, rfl⟩) (fun _ _ _ => rfl)
+      (fun _ _ _ vs' _ he => ⟨vs', he, rfl⟩) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
       (fun ℓ _ hp => by simp [mrlσ, hp])
       (fun ℓ π' τ' _ hp hxp => by
         have := (hnp _ _ _ (hxp ▸ hx)).1

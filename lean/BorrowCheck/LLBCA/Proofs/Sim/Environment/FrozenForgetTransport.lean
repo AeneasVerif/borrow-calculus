@@ -107,6 +107,9 @@ theorem allFrozen_killRel {Γ : BC.LftCtx} {τ : BC.Value}
   | tuple τs ih =>
       rw [BC.Value.AllFrozen] at h
       exact killRels_self (fun τ hτ => ih τ hτ (h τ hτ))
+  | fnPtr τs τ ihs ih =>
+      rw [BC.Value.AllFrozen] at h
+      exact ⟨killRels_self (fun τ hτ => ihs τ hτ (h.1 τ hτ)), ih h.2⟩
   | mutBorrow α τ_p τ_c ihp ihc =>
       rw [BC.Value.AllFrozen] at h
       exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩

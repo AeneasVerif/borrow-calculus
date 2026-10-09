@@ -88,6 +88,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | cyclicMutBorrow hv _ _ _ hw => subst hv; subst hw; rfl
   | virtualMutLoan hv _ _ _ hw => subst hv; subst hw; rfl
   | fakeMutLoan hv _ hw => subst hv; subst hw; rfl
+  | fnPtr hv _ hw => subst hv; subst hw; rfl
   | shrLoan hv _ hw => subst hv; subst hw; rfl
   | shrBorrow hv _ _ hw => subst hv; subst hw; rfl
   | deadShrBorrow hv _ hw => subst hv; subst hw; rfl

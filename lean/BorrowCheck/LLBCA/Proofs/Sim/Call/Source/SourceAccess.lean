@@ -95,6 +95,6 @@ theorem source_matchPlace_cons
       exact matchPlace_cons hi hi.borrowDepAcyclic hraw
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-  | adt he he' | bot he he' | ifThenElse he he' => cases he'
+  | adt he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
 
 end BorrowCheck.LLBCA.Call

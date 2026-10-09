@@ -29,6 +29,7 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | cons hv => simp at hv
   | struct hv => simp at hv
   | bot hv => simp at hv
+  | fnPtr hv => simp at hv
   | resLoan hv | resBorrow hv => cases hv
 
 /-- For a consistent source, annotated forgettability implies BC-image
@@ -51,6 +52,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr =>
+      intro Α inside v f αs τs τ_fn hv Αwf allowDead hwf
+      subst hv
+      obtain ⟨τs', τ', hτ⟩ := hwf.fnPtr_shape
+      simp only [Value.toBC]
+      exact .fnPtr hτ
   case ifThenElse =>
       intro Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf
       subst source

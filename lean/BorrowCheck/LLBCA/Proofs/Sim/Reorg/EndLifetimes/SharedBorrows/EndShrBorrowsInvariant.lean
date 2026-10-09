@@ -63,6 +63,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
         intro v hsize hfrozen
         cases v with
         | lit annotation literal => rfl
+        | fnPtr => rfl
         | ifThenElse s b child τ_i_0 τ =>
             simp only [Value.endHardShrBorrows]
             rw [ih (by simp_all; omega) hfrozen.1]
@@ -269,6 +270,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | lit annotation lv =>
         exact ⟨trivial, .refl rfl,
           Value.SharedTransform.refl (Α := Α) (v := .lit annotation lv) trivial⟩
+    | fnPtr f αs τs τ_fn =>
+        exact ⟨hwf, .refl rfl,
+          Value.SharedTransform.refl (Α := Α) (v := .fnPtr f αs τs τ_fn) hwf.to_allowDead⟩
     | var name inner =>
         have hwrapWf : (Value.var name inner).WellFormed D Δ Γ Α allowDead := hwf
         obtain ⟨_, _, _, _, hfrozen, _⟩ := hwf

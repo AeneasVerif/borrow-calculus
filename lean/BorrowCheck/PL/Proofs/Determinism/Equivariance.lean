@@ -210,6 +210,8 @@ theorem EvalRv.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
         rwa [Value.rename_lit] at this
       · have := EvalOp.rename σ hop₁
         rwa [Value.rename_lit] at this
+  | fnPtr hrv hdecl hαs hτs hv hS' =>
+      exact EvalRv.fnPtr hrv hdecl hαs hτs (by rw [hv, Value.rename_fnPtr]) (by rw [hS'])
 
 /-! ## Frames -/
 
@@ -345,6 +347,22 @@ theorem EvalStmt.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
       rcases hstop with hstop | hstop
       · exact Or.inl (by rw [hstop]; rfl)
       · exact Or.inr (by rw [hstop]; rfl)
+  | callPtrOutOfFuel hs hn ho => exact EvalStmt.callPtrOutOfFuel hs hn (by rw [ho]; rfl)
+  | callPtrBodyReturn hs hn hop hdecl hinit hbody hout hpop hplace hcompat hwrite ho ih =>
+      rw [Outcome.rename_state] at ih
+      have hop' := EvalOp.rename σ hop
+      rw [Value.rename_fnPtr] at hop'
+      exact EvalStmt.callPtrBodyReturn hs hn hop' hdecl (CallInit.rename σ hinit) ih
+        (EvalOp.rename σ hout) (PopFrame.rename σ hpop)
+        (Place.rename σ hplace) (ValuesCompatible.rename hcompat)
+        (StateWrite.rename σ hwrite) (by rw [ho]; rfl)
+  | callPtrBodyStop hs hn hop hdecl hinit hbody hstop ih =>
+      have hop' := EvalOp.rename σ hop
+      rw [Value.rename_fnPtr] at hop'
+      refine EvalStmt.callPtrBodyStop hs hn hop' hdecl (CallInit.rename σ hinit) ih ?_
+      rcases hstop with hstop | hstop
+      · exact Or.inl (by rw [hstop]; rfl)
+      · exact Or.inr (by rw [hstop]; rfl)
   | empty hb ho => exact EvalBlock.empty hb (by rw [ho]; rfl)
   | seqContinue hb hstmt hblock ih₁ ih₂ =>
       rw [Outcome.rename_state] at ih₁
@@ -412,6 +430,22 @@ theorem EvalBlock.rename (σ : BlockRenaming) {D : BC.DeclCtx} {S : State}
         (StateWrite.rename σ hwrite) (by rw [ho]; rfl)
   | callBodyStop hs hn hinit hbody hstop ih =>
       refine EvalStmt.callBodyStop hs hn (CallInit.rename σ hinit) ih ?_
+      rcases hstop with hstop | hstop
+      · exact Or.inl (by rw [hstop]; rfl)
+      · exact Or.inr (by rw [hstop]; rfl)
+  | callPtrOutOfFuel hs hn ho => exact EvalStmt.callPtrOutOfFuel hs hn (by rw [ho]; rfl)
+  | callPtrBodyReturn hs hn hop hdecl hinit hbody hout hpop hplace hcompat hwrite ho ih =>
+      rw [Outcome.rename_state] at ih
+      have hop' := EvalOp.rename σ hop
+      rw [Value.rename_fnPtr] at hop'
+      exact EvalStmt.callPtrBodyReturn hs hn hop' hdecl (CallInit.rename σ hinit) ih
+        (EvalOp.rename σ hout) (PopFrame.rename σ hpop)
+        (Place.rename σ hplace) (ValuesCompatible.rename hcompat)
+        (StateWrite.rename σ hwrite) (by rw [ho]; rfl)
+  | callPtrBodyStop hs hn hop hdecl hinit hbody hstop ih =>
+      have hop' := EvalOp.rename σ hop
+      rw [Value.rename_fnPtr] at hop'
+      refine EvalStmt.callPtrBodyStop hs hn hop' hdecl (CallInit.rename σ hinit) ih ?_
       rcases hstop with hstop | hstop
       · exact Or.inl (by rw [hstop]; rfl)
       · exact Or.inr (by rw [hstop]; rfl)

@@ -1637,11 +1637,12 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoan | cyclicResBorrow | box | adt | bot =>
+        | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
             simp [Value.childAt] at hc
     | var =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | var _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
@@ -1666,6 +1667,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | deref =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
         | mutBorrow _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
@@ -1690,6 +1692,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | loan =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
         | virtualMutLoan _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
@@ -1726,6 +1729,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | bot =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | bot v _ =>
             cases v with
             | none => simp [Value.childAt] at hc
@@ -1752,6 +1756,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | cycle =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicMutBorrow rfl rfl hr
@@ -1775,6 +1780,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | field i =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
+        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
         | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
         | lit _ _ => simp [Value.childAt] at hc

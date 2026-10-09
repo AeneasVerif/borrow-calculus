@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorOb
 namespace BorrowCheck.BC
 
 def Value.CurrentRefinementOpaque : Value → Prop
-  | .lit _ | .var _ | .bot _ | .mutBorrow none _ _ | .shrBorrow none _
+  | .lit _ | .var _ | .bot _ | .fnPtr _ _ | .mutBorrow none _ _ | .shrBorrow none _
   | .mutLoan (some _) _ | .resLoan none _ _ (some _) _ | .resBorrow _ _ none _ => True
   | _ => False
 
@@ -16,7 +16,7 @@ private theorem Value.CurrentRefinementOpaque.not_head {v : Value}
     (h : v.CurrentRefinementOpaque) : ¬ v.ConstructorHead := by
   cases v with
   | symbolic | ifThenElse => cases h
-  | lit | var | bot => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
+  | lit | var | bot | fnPtr => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
   | mutBorrow a p c =>
       cases a with
       | none => simp only [Value.ConstructorHead, Value.ObservationHead, not_false_eq_true]
@@ -94,7 +94,7 @@ theorem SourceConstructorRefines.box_inv
           rw [ConstructorRefines] at h
           exact ⟨c, rfl, .legacy h⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | box h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -124,7 +124,7 @@ theorem SourceConstructorRefines.shrBorrow_inv
               obtain ⟨rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | shrBorrow h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -151,7 +151,7 @@ theorem SourceConstructorRefines.mutLoan_none_inv
           | none => rw [ConstructorRefines] at h; exact ⟨_, rfl, .legacy h⟩
           | some a => simp only [ConstructorRefines] at h; cases h
       | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | mutLoan h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -178,7 +178,7 @@ theorem SourceConstructorRefines.shrLoan_inv
           obtain ⟨rfl, hc⟩ := h
           exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resLoan | resBorrow
-      | box | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | shrLoan h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -208,7 +208,7 @@ theorem SourceConstructorRefines.resLoan_none_inv
               obtain ⟨rfl, rfl, rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-      | box | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | resLoanFuture h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -238,7 +238,7 @@ theorem SourceConstructorRefines.resBorrow_some_inv
               obtain ⟨rfl, rfl, rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
-      | box | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | resBorrowCurrent h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -265,7 +265,7 @@ theorem SourceConstructorRefines.tuple_inv
           rw [ConstructorRefines] at h
           exact ⟨ns, rfl, h.1, fun i hi hi' => .legacy (h.2 i hi' hi)⟩
       | lit | var | box | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | cons | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | @tuple_at vs i new hi h ih =>
       cases he
       refine ⟨_, rfl, by simp, ?_⟩
@@ -302,7 +302,7 @@ theorem SourceConstructorRefines.cons_inv
           obtain ⟨rfl, rfl, rfl, hlen, hs⟩ := h
           exact ⟨ns, rfl, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | bot => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | @cons_at T n args vs i new hi h ih =>
       cases he
       refine ⟨_, rfl, by simp, ?_⟩
@@ -343,7 +343,7 @@ theorem SourceConstructorRefines.adt_inv
           obtain ⟨rfl, rfl, Td, hT, hc, hlen, hs⟩ := h
           exact .inr ⟨n, fields, Td, rfl, hT, hc, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | bot =>
+      | adt | bot | fnPtr =>
           exact .inl (by simpa only [ConstructorRefines] using h)
   | trans h₀ h₁ ih₀ ih₁ =>
       rcases ih₀ he with hm | ⟨n, fields, Td, hm, hT, hc, hlen, hs⟩

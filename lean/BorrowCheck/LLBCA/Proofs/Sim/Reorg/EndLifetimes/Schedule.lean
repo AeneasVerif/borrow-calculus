@@ -166,6 +166,8 @@ private theorem Value.hardCount_pos_ready_read
         exact ⟨.loan :: Q, r, .activatedResBorrow rfl rfl hr, hh, hf⟩
     | lit =>
         simp at hpos
+    | fnPtr =>
+        simp [Value.hardCountIn, Value.endingLifetimes] at hpos
     | var name inner =>
         simp only [Value.hardCountIn_var] at hpos
         obtain ⟨Q, r, hr, hh, hf⟩ :=
@@ -432,7 +434,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents =>
       injection htarget
@@ -466,7 +468,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | adt htarget _ _ _ _ _ _ hfields =>
       injection htarget
       subst_vars
@@ -561,6 +563,7 @@ private def BCValueChildSources
       ∀ k (hk : k < υs.length),
         BCValueEndableSource D Δ Γ Alpha υs[k]
   | .bot _ => True
+  | .fnPtr _ _ => True
 
 private theorem BCValueChildSources.symbolic_iff {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {s : SymbolId} {τ : BC.Literal.Ty} :
@@ -589,6 +592,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
     BCValueChildSources D Δ Γ Alpha τ := by
   cases hforget with
   | symbolic hv => subst hv; trivial
+  | fnPtr hv => subst hv; trivial
   | ifThenElse hv h₀ h₁ =>
       subst hv
       exact ⟨BCValueEndableSource_of_forgettable h₀,
@@ -606,10 +610,10 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
               exact BCValueEndableSource_of_forgettable hff
           | var hv | box hv | tuple hv | lit hv | mutBorrow hv | shrBorrow hv | shrLoan hv
           | resLoan hv | resBorrow hv | adt hv | cons hv | struct hv | bot hv
-          | symbolic hv | ifThenElse hv => cases hv
+          | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv
       | resLoan hv | resBorrow hv | adt hv | cons hv | struct hv | bot hv
-      | symbolic hv | ifThenElse hv => cases hv
+      | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resBorrow hv hf =>
       subst_vars
       cases hf with
@@ -618,7 +622,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
           exact BCValueEndableSource_of_forgettable hfc
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv
       | resLoan hv | resBorrow hv | adt hv | cons hv | struct hv | bot hv
-      | symbolic hv | ifThenElse hv => cases hv
+      | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | var htarget hconstraint =>
       subst_vars
       trivial
@@ -682,6 +686,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
     BCValueChildSources D Δ Γ Alpha τ := by
       cases τ with
       | symbolic => trivial
+      | fnPtr => trivial
       | ifThenElse s τ₀ τ₁ =>
           exact ⟨BCValueEndableSource_of_endable hend.1 hlive.1,
             BCValueEndableSource_of_endable hend.2 hlive.2⟩
@@ -781,7 +786,7 @@ private theorem BCValueDeepSources.childSources {Δ : TyVarCtx}
   | .shrLoan _ _ => exact h.1
   | .resLoan .. => exact h.1
   | .lit _ | .symbolic .. | .ifThenElse .. | .var _ | .tuple _ | .mutBorrow .. | .shrBorrow ..
-  | .box _ | .adt .. | .cons .. | .bot _ | .resBorrow .. => exact h
+  | .box _ | .adt .. | .cons .. | .bot _ | .resBorrow .. | .fnPtr .. => exact h
 
 /-- A loan payload is below the loan, so anything the loan is below, the payload
     is below too. -/
@@ -836,7 +841,7 @@ private theorem endable_live_deepSources {Δ : TyVarCtx}
         ih hwf hend hlive.2⟩
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _
   | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
-  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ =>
+  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro hwf hend hlive
       exact endable_live_childSources hD hwf hend hlive
 
@@ -847,7 +852,7 @@ private theorem BC.Forgettable.mutLoan_inv' {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -874,7 +879,7 @@ private theorem BC.Forgettable.shrLoan_inv' {Δ : BC.TyVarCtx}
     BC.Forgettable D Δ Γ Α inside τ ∧
       (inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ) := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | shrLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -901,7 +906,7 @@ private theorem BC.Forgettable.mutBorrow_inv' {Δ : BC.TyVarCtx}
     BC.Subtype D Δ (Γ.kill β) ∅ τ_c τ_p ∧
       BC.Forgettable D Δ Γ ∅ true τ_c := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
+  | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutBorrow htarget hsub hinner =>
       injection htarget with hβ hp hc
@@ -944,7 +949,7 @@ private theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
           exact ihf hwf_f (BC.Forgettable.mutLoan_inv' hl).1
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv | mutBorrow hv
       | resBorrow hv | adt hv | cons hv | struct hv | bot hv
-      | symbolic hv | ifThenElse hv => cases hv
+      | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resBorrow α p β f ihp ihf =>
       intro Α inside hwf hf
       exact BCValueChildSources_of_forgettable hD hwf hf
@@ -966,7 +971,7 @@ private theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
         ih hwf hinner⟩
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _
   | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
-  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ =>
+  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro Α inside hwf hforget
       exact BCValueChildSources_of_forgettable hD hwf hforget
 
@@ -986,7 +991,7 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
     BCValueDeepSources D Δ Γ Alpha target →
     BC.Value.WellFormed D Δ.toBC source →
     BCValueDeepSources D Δ Γ Alpha source := by
-  apply BC.Subtype.rec (t := hsub)
+  apply BC.Subtype.recSub (t := hsub)
     (motive_1 := fun ctx _Α₀ source target _ =>
       ctx = Γ.killSet Alpha →
       BCValueEndableSource D Δ Γ Alpha target →
@@ -995,7 +1000,7 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       BCValueDeepSources D Δ Γ Alpha source)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
       intros
       subst_vars
       trivial
@@ -1216,8 +1221,9 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
   case covariant | contravariant | invariant => intros; trivial
   /- The remaining alternatives are `Forgettable`'s, which shares constructor
      names with `Subtype`; the third motive is `True`. -/
-  case var | box | tuple | lit | symbolic | ifThenElse | mutBorrow | shrBorrow
-  | mutLoan | shrLoan | bot | adt | cons | struct | resLoan | resBorrow => intros; trivial
+  case fVar | fBox | fTuple | fLit | fSymbolic | fIfThenElse | fMutBorrow | fShrBorrow
+  | fMutLoan | fShrLoan | fBot | fAdt | fCons | fStruct | fResLoan | fResBorrow | fFnPtr =>
+      intros; trivial
   case a => rfl
 
 private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
@@ -1309,7 +1315,7 @@ private theorem endable_live_deadBorrow {Δ : TyVarCtx}
       simp only [BC.Value.AllValidLifetimes] at hlive
       exact ih (BC.Value.WellFormed.shrLoan_iff.mp hw) hend hlive.2
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
-  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ =>
+  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro _ _ _
       trivial
 
@@ -1335,7 +1341,7 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
             exact ihf (BC.Forgettable.mutLoan_inv' hl).1
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv | mutBorrow hv
       | resBorrow hv | adt hv | cons hv | struct hv | bot hv
-      | symbolic hv | ifThenElse hv => cases hv
+      | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | resBorrow α p β f ihp ihf =>
       intro Α inside hf
       cases hf with
@@ -1346,7 +1352,7 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
           simpa only [BC.LftCtx.kill_eq_of_dead hd] using hs
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv | mutBorrow hv
       | resLoan hv | adt hv | cons hv | struct hv | bot hv
-      | symbolic hv | ifThenElse hv => cases hv
+      | symbolic hv | ifThenElse hv | fnPtr hv => cases hv
   | mutBorrow α τ_p τ_c _ _ =>
       intro Α inside hforget hdead
       obtain ⟨hsub, _⟩ := BC.Forgettable.mutBorrow_inv' hforget
@@ -1358,7 +1364,7 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
       intro Α inside hforget
       exact ih (BC.Forgettable.shrLoan_inv' hforget).1
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
-  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ =>
+  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro _ _ _
       trivial
 
@@ -1373,7 +1379,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
     (hsub : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α₁ source target) :
     BCValueDeadBorrow D Δ Γ Alpha target →
     BCValueDeadBorrow D Δ Γ Alpha source := by
-  apply BC.Subtype.rec (t := hsub)
+  apply BC.Subtype.recSub (t := hsub)
     (motive_1 := fun ctx _Α₀ source target _ =>
       ctx = Γ.killSet Alpha →
       source.WellFormed D Δ.toBC →
@@ -1381,7 +1387,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       BCValueDeadBorrow D Δ Γ Alpha source)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype | ifThenElse =>
+  case literalValue | symbolicElim | symbolicSubtype | ifThenElse | fnPtr =>
       intros
       subst_vars
       trivial
@@ -1473,8 +1479,9 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       subst_vars
       trivial
   case covariant | contravariant | invariant => intros; trivial
-  case var | box | tuple | lit | symbolic | ifThenElse | mutBorrow | shrBorrow
-  | mutLoan | shrLoan | bot | adt | cons | struct | resLoan | resBorrow => intros; trivial
+  case fVar | fBox | fTuple | fLit | fSymbolic | fIfThenElse | fMutBorrow | fShrBorrow
+  | fMutLoan | fShrLoan | fBot | fAdt | fCons | fStruct | fResLoan | fResBorrow | fFnPtr =>
+      intros; trivial
   case a => rfl
   exact hsourceWf
 

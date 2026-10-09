@@ -69,6 +69,7 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | cons hv _ _ _ _ _ => simp at hv
   | struct hv _ _ _ _ _ => simp at hv
   | bot hv => simp at hv
+  | fnPtr hv => simp at hv
 
 /-- A BC shared loan forgettable outside a mutable borrow or box has a dead lifetime. -/
 private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
@@ -96,6 +97,7 @@ private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
   | cons hv _ _ _ _ _ => simp at hv
   | struct hv _ _ _ _ _ => simp at hv
   | bot hv => simp at hv
+  | fnPtr hv => simp at hv
 
 /-- The two ways `BC.Subtype.isMoveable_inv_*` certifies a loan's lifetime — it
     is empty, or it is dead — are both deadness, `∅` being dead. -/
@@ -158,6 +160,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .deadMutBorrow _ _ _ _ _ => True
   -- A cyclic mutable borrow remains an opaque borrow boundary.
   | .cyclicMutBorrow .. => True
+  | .fnPtr .. => True
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ _ => True
   | .box _ => True
@@ -217,6 +220,9 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v hsize hwf hal h
         cases h with
+        | fnPtr hv =>
+            subst hv
+            simp only [Value.StructMoveable]
         | ifThenElse hv hi ht =>
             subst hv
             simp only [Value.StructMoveable]
@@ -413,6 +419,7 @@ private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
                   exact ⟨fun hb => ih (by simp at hsz; omega) (hσs.1 hb),
                     ihTail bs (by simp at hsz; omega) hσs.2⟩
         cases τ with
+        | fnPtr => simp only [BC.Value.isMoveable]
         | symbolic => simp only [BC.Value.isMoveable]
         | ifThenElse s τ₀ τ₁ =>
             simp only [BC.Value.isMoveable] at h ⊢
@@ -486,6 +493,7 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro target hs h hm
         cases h with
+        | fnPtr hv => cases hv
         | refl he =>
             cases he
             exact Or.inr ⟨⟨τ₀, .refl rfl, hm.1⟩, ⟨τ₁, .refl rfl, hm.2⟩⟩
@@ -571,6 +579,11 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
           fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hto hf)
         apply Value.toBC_cases hto
+        case fnPtr =>
+            intros
+            rename_i hv he
+            subst hv
+            simp only [Value.StructMoveable]
         case litVisible =>
             intros
             rename_i hv he
@@ -924,6 +937,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .mutLoan _ _ _ _ _ _ => 0
   | .mutBorrow _ _ _ _ _ v => v.cyclicMutLoanCount
   | .deadMutBorrow _ _ _ _ _ => 0
+  | .fnPtr .. => 0
   | .cyclicMutLoan _ _ _ _ _ _ => 1
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.cyclicMutLoanCount
   | .virtualMutLoan _ _ v _ _ => v.cyclicMutLoanCount
@@ -1564,6 +1578,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
         | .resLoan .. | .cyclicResLoan .. =>
             simp only [Value.StructMoveable] at hsm
         | .resBorrow .. => exact .resBorrow rfl
+        | .fnPtr .. => exact .fnPtr rfl
         | .cyclicResBorrow .. => exact .cyclicResBorrow rfl
         | .activatedResLoan α p c β f w =>
             simp only [Value.StructMoveable] at hsm

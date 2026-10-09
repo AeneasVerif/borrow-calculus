@@ -167,6 +167,9 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     | box τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ih hτ
+    | fnPtr τs τ ihs ih =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨fun τ' hτ' => ihs τ' hτ' (hτ.1 τ' hτ'), ih hτ.2⟩
     | adt T αs τs ihs =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),

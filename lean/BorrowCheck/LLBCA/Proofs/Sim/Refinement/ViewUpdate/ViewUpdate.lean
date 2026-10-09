@@ -413,6 +413,13 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | activatedResLoan | activatedResBorrow | cyclicResBorrow
   | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
+  | fnPtr hv hs =>
+      subst hv
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
+      rw [← htarget] at hreach
+      simp [BC.Value.FnReachable] at hreach
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]
@@ -577,6 +584,13 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
     | bot | mutLoanRight | shrLoanRight =>
         simp_all only [reduceCtorEq]
+    | fnPtr hv hs =>
+        subst hv
+        obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+        obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
+        have hreach := Value.WellFormed.fnPtr_sharedView hw hs
+        rw [← htarget] at hreach
+        simp [BC.Value.FnReachable] at hreach
 
 /-- Existing BC constructor access realizes the same concrete constructor
     under the source simulation's existing well-formedness and acyclicity. -/
@@ -821,6 +835,13 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
   | var | bot | activatedResBorrow =>
       exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+  | fnPtr f αs' τs' τ_fn =>
+      obtain ⟨τs_fn, τ_ret, rfl⟩ := hw.fnPtr_shape
+      simp only [Value.toBC] at ha
+      cases ha with
+      | base hp ht hPi => cases ht
+      | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
+      | enterSharedLoan hv | fieldTuple hv | fieldCons hv | enterReservedLoan hv => cases hv
   | resBorrow res =>
       cases res with
       | false => exact ((hw.2.2.2.1 rfl).not_live hl.2.1).elim
@@ -1330,6 +1351,11 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         intro ℓ a₀ a p current b₀ b f ts hv hτ
         subst w
         exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
+    case fnPtr =>
+        intro f αs' τs' τ_fn hv hτ
+        subst w
+        obtain ⟨τs_fn, τ_ret, rfl⟩ := hwf.fnPtr_shape
+        cases hτ
   · exact Or.inr hshared
 
 /-- A completed physical branch is a checked refinement preserving the full

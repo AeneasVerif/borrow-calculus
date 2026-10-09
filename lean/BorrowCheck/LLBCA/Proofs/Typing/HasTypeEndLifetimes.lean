@@ -38,7 +38,8 @@ private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
       exact ⟨_, _, _, by simpa only [ha, hb, BC.endLifetime] using ho, hp, hc, hf⟩
   | lit hv | var hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv
   | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
-  | shrLoanDead hv | shrLoanLive hv | resBorrow hv | box hv | adt hv | cons hv | bot hv =>
+  | shrLoanDead hv | shrLoanLive hv | resBorrow hv | box hv | adt hv | cons hv | bot hv
+  | fnPtr hv =>
       cases hv
 
 private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
@@ -53,7 +54,8 @@ private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
       exact ⟨_, _, by simpa only [ha, hb, BC.endLifetime] using ho, hp, hf⟩
   | lit hv | var hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv
   | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
-  | shrLoanDead hv | shrLoanLive hv | resLoan hv | box hv | adt hv | cons hv | bot hv =>
+  | shrLoanDead hv | shrLoanLive hv | resLoan hv | box hv | adt hv | cons hv | bot hv
+  | fnPtr hv =>
       cases hv
 
 theorem latestFuture.endLifetimes
@@ -91,7 +93,7 @@ private theorem bcConditionalEnd_inv {D : BC.DeclCtx} {Ξ : LftCtx}
   | lit he | var he | tuple he | box he | bot he | adt he | cons he | symbolic he
   | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
   | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-  | resLoan he | resBorrow he => cases he
+  | resLoan he | resBorrow he | fnPtr he => cases he
 
 /-- Ending a value is compatible with ending its deterministic BC view,
     up to ordinary subtyping. -/
@@ -412,6 +414,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | adt hsource _ _ _ => cases hsource
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
+      | fnPtr hsource _ _ _ _ => cases hsource
   | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
       subst_vars
       simp only [Value.toBC] at hwf hbc ⊢
@@ -435,6 +438,10 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by simpa only [Value.toBC] using hwf)).2.2
           υs[k].toBC
           (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb
+  | fnPtr hsource hout _ hτ =>
+      subst_vars
+      simp only [Value.toBC] at hwf hbc ⊢
+      exact (hτ.related hD hwf hbc).1
   | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -547,6 +554,31 @@ theorem BC.Value.existsEndLifetimes
       obtain ⟨τ', hτ⟩ := ih
       exact ⟨.box τ', .box rfl rfl hτ⟩
   | bot τ ih => exact ⟨.bot τ, .bot rfl rfl (BC.Compat.refl rfl)⟩
+  | fnPtr τs τ ihs ih =>
+      have listExists :
+          ∃ τs' : List BC.Value,
+            ∃ hlen : τs.length = τs'.length,
+            ∀ i (hi : i < τs.length),
+              BC.Value.EndLifetimes D Ξ τs[i] τs'[i] := by
+        induction τs with
+        | nil =>
+            refine ⟨[], rfl, ?_⟩
+            intro i hi
+            simp at hi
+        | cons τ₀ τs ihTail =>
+            obtain ⟨τ', hτ⟩ := ihs τ₀ (by simp)
+            obtain ⟨τs', hlen, hends⟩ :=
+              ihTail (fun source hmem => ihs source (by simp [hmem]))
+            refine ⟨τ' :: τs', by simp [hlen], ?_⟩
+            intro i hi
+            cases i with
+            | zero => exact hτ
+            | succ i =>
+                simpa only [List.getElem_cons_succ] using
+                  hends i (by simpa using hi)
+      obtain ⟨τs', hlen, hends⟩ := listExists
+      obtain ⟨τ', hτ⟩ := ih
+      exact ⟨.fnPtr τs' τ', .fnPtr rfl rfl hlen hends hτ⟩
   | adt T αs τs ihs =>
       obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Ξ τs ihs
       exact ⟨.adt T (BC.endLftArgs Ξ αs) τs', .adt rfl rfl hlen hends⟩

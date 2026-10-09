@@ -125,7 +125,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     dropDeadHidden_framed hw' hd' hc'
       (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup hi.endable rfl hsteps hnone hclosed hmetadata)
+    Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosed hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩
 
 end BorrowCheck.LLBCA.Call

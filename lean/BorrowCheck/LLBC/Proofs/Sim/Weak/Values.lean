@@ -49,6 +49,13 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | lit hv ht hs =>
       subst hv; subst ht
       exact (Value.literal_toBC_compat D _ _).trans (hs.toCompat hD (by simp))
+  | fnPtr hv hs =>
+      subst hv
+      obtain ⟨-, hwτ, f_d, hf, hc, -⟩ := hw
+      rw [hf.fnSig_eq] at hs
+      have hwsig := (BC.Compat.wellFormed_iff hD hc).mpr hwτ
+      simp only [Value.toBC]
+      exact hc.symm.trans (hs.toCompat hD hwsig)
   | symbolicElim hv ht hs ih =>
       rename_i Γ source target s vis lv lt
       subst hv; subst ht
@@ -388,6 +395,14 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | lit hv hv' =>
       subst hv; subst hv'
       exact ⟨trivial, .refl rfl⟩
+  | fnPtr hv hv' hshape hsub hvalid =>
+      subst hv; subst hv'
+      obtain ⟨hτs, hwτ, f_d, hf, hc, hlα, hlτ⟩ := hw
+      have hwsig := (BC.Compat.wellFormed_iff hD hc).mpr hwτ
+      rw [hf.fnSig_eq] at hsub
+      have hc' := hsub.toCompat hD hwsig
+      exact ⟨⟨hτs, (hsub.wellFormed_iff hD).mp hwsig, f_d, hf, hc', hlα, hlτ⟩,
+        by simpa only [Value.toBC] using hc.symm.trans hc'⟩
   | var hv hv' hcopy hc ih =>
       subst hv; subst hv'
       obtain ⟨τ, hl, ht, hcompat, hiw⟩ := hw

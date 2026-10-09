@@ -625,7 +625,7 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
-  | .bot none _ => rfl
+  | .bot none _ | .fnPtr .. => rfl
 
 theorem Values.loans_eraseCyclicSets :
     (vs : List Value) → Values.loans (Values.eraseCyclicSets vs) = Values.loans vs

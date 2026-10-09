@@ -11,14 +11,14 @@ private theorem Value.ObservationHead.accessHead_eq {v : Value} (h : v.Observati
     accessHead v = v := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => rfl
-  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
 private theorem Value.ObservationHead.constructorHead {v : Value} (h : v.ObservationHead) :
     v.ConstructorHead := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => exact h
-  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot =>
+  | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
 theorem SubtypeTF.normalize_observation
@@ -44,7 +44,7 @@ theorem SubtypeTF.normalize_observation
   | tuple hs ht hn hc | adt hs ht hd hnα ha hnτ hc
   | cons hs ht hnτ hc hn hf | consAdt hs ht hd hnα hnτ hc hn he hlen hf
   | adtStruct hs ht hd hnα hn hnτ hc he hlen hf
-  | adtStructAdt hs ht hd hn hnα hnα' hnτ hc hf =>
+  | adtStructAdt hs ht hd hn hnα hnα' hnτ hc hf | fnPtr hs ht =>
       subst hs
       simp only [accessHead]
       exact ⟨.refl rfl, original, .refl rfl⟩

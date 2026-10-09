@@ -96,7 +96,9 @@ def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
         (T_d.lftArg αs' c.longer)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
-seen through a shared borrow). It only depends on `Compat`, not on `Subtype`. Note that
+seen through a shared borrow). Apart from `SharedSubtype-FnPtr`, which compares the
+types manipulated by a function pointer with the regular subtyping judgement, it only
+depends on `Compat`, not on `Subtype`. Note that
 the lifetimes of shared loans are unconstrained: in exchange, we forbid creating shared
 reborrows out of shared loans hidden behind a shared borrow. It is mutually defined with
 its variance-indexed version, used by the ADT rules. -/
@@ -263,7 +265,11 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (∀ i (hi : i < αs.length),
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length),
+      -- the type arguments of the parameters marked as callable are compared
+      -- with the *regular* subtyping judgement, the others with shared subtyping
+      (∀ j (hj : j < τs.length), T_d.callableClause j = true →
+        SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callableClause j = false →
         SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
@@ -308,6 +314,16 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
+  /-- SharedSubtype-FnPtr: inputs are compared contravariantly and the output
+      covariantly, with the *regular* subtyping judgement at `Α = ∅`. -/
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+      {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr τs τ →
+      v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), Subtype D Δ Γ ∅ τs'[k] τs[k]) →
+      Subtype D Δ Γ ∅ τ τ' →
+      SharedSubtype D Δ Γ v₀ v₁
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
@@ -346,11 +362,10 @@ inductive SharedSubtypeV :
       SharedSubtype D Δ Γ τ' τ →
       SharedSubtypeV D Δ Γ .invariant τ τ'
 
-end
-
-/-! Subtyping `D, Δ, Γ, Α ⊢ τ ≤ τ'` and forgettability
-    `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. -/
-mutual
+-- Subtyping `D, Δ, Γ, Α ⊢ τ ≤ τ'` and forgettability
+-- `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. They are mutually defined with shared
+-- subtyping because `SharedSubtype-FnPtr` compares the inputs and the output
+-- of function pointers with the *regular* subtyping judgement.
 
 @[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true, true]]
 inductive Subtype :
@@ -579,6 +594,16 @@ inductive Subtype :
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Subtype D Δ Γ Α τf[k] υs[k]) →
       Subtype D Δ Γ Α v₀ v₁
+  /-- Subtype-FnPtr: inputs are compared contravariantly and the output
+      covariantly, at `Α = ∅`. -/
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr τs τ →
+      v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), Subtype D Δ Γ ∅ τs'[k] τs[k]) →
+      Subtype D Δ Γ ∅ τ τ' →
+      Subtype D Δ Γ Α v₀ v₁
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
@@ -738,6 +763,11 @@ inductive Forgettable :
       {v τ : Value},
       v = .bot τ →
       Forgettable D Δ Γ Α inside v
+  /-- Forgettable-FnPtr -/
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
+      {v : Value} {τs : List Value} {τ : Value},
+      v = .fnPtr τs τ →
+      Forgettable D Δ Γ Α inside v
   | symbolic : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {inside : Bool} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
@@ -780,12 +810,47 @@ def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
       (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs
   | .cons _ _ _ υs => Values.AllValidLifetimes Γ υs
   | .bot _ => True
+  | .fnPtr τs τ => Values.AllValidLifetimes Γ τs ∧ τ.AllValidLifetimes Γ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.AllValidLifetimes Γ ∧ τ₁.AllValidLifetimes Γ
 
 def Values.AllValidLifetimes (Γ : LftCtx) : List Value → Prop
   | [] => True
   | τ :: τs => Value.AllValidLifetimes Γ τ ∧ Values.AllValidLifetimes Γ τs
+end
+
+mutual
+/-- `Γ ⊢ live(τ)` — like `Value.AllValidLifetimes`, except that every lifetime
+    occurrence inspected in `τ` must be *live* (in particular, not `∅`) under `Γ`.
+    See `doc/BC/04-lifetimes.typ`. -/
+@[typst "jalllive" [true, true]]
+def Value.AllLiveLifetimes (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => Values.AllLiveLifetimes Γ τs
+  | .mutBorrow α τ_p τ_c =>
+      LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ_p ∧ Value.AllLiveLifetimes Γ τ_c
+  | .shrBorrow α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .mutLoan α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .shrLoan α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .resBorrow α τ_p β τ_f =>
+      LftLiveNonempty Γ α ∧ LftLiveNonempty Γ β ∧
+        τ_p.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftLiveNonempty Γ α ∧ LftLiveNonempty Γ β ∧
+        τ_p.AllLiveLifetimes Γ ∧ τ_c.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
+  | .box τ => Value.AllLiveLifetimes Γ τ
+  | .adt _ αs τs =>
+      (∀ α ∈ αs, LftLiveNonempty Γ α) ∧ Values.AllLiveLifetimes Γ τs
+  | .cons _ _ _ υs => Values.AllLiveLifetimes Γ υs
+  | .bot _ => True
+  | .fnPtr τs τ => Values.AllLiveLifetimes Γ τs ∧ τ.AllLiveLifetimes Γ
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.AllLiveLifetimes Γ ∧ τ₁.AllLiveLifetimes Γ
+
+def Values.AllLiveLifetimes (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => Value.AllLiveLifetimes Γ τ ∧ Values.AllLiveLifetimes Γ τs
 end
 
 /-- `frozen_lifetimes(Γ, τ)` — every lifetime occurrence of `τ` is empty or
@@ -824,6 +889,7 @@ attribute [docRule "Adt"] SharedSubtype.adt
 attribute [docRule "Cons"] SharedSubtype.cons
 attribute [docRule "Cons-Adt"] SharedSubtype.consAdt
 attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
+attribute [docRule "FnPtr"] SharedSubtype.fnPtr
 attribute [docRule "Symbolic-Elim"] SharedSubtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtype.symbolicSubtype
 attribute [docRule "IfThenElse"] SharedSubtype.ifThenElse
@@ -856,6 +922,7 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Cons"] Subtype.cons
 attribute [docRule "Cons-Adt"] Subtype.consAdt
 attribute [docRule "Adt-Struct"] Subtype.adtStruct
+attribute [docRule "FnPtr"] Subtype.fnPtr
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
@@ -876,6 +943,7 @@ attribute [docRule "Adt"] Forgettable.adt
 attribute [docRule "Cons"] Forgettable.cons
 attribute [docRule "Struct"] Forgettable.struct
 attribute [docRule "Bot"] Forgettable.bot
+attribute [docRule "FnPtr"] Forgettable.fnPtr
 attribute [docRule "Symbolic"] Forgettable.symbolic
 attribute [docRule "IfThenElse"] Forgettable.ifThenElse
 

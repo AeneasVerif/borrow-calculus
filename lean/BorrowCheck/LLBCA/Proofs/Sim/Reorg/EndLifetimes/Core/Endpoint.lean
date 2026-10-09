@@ -84,7 +84,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-          | resBorrow hs | box hs | bot hs | symbolic hs => cases hs
+          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
       | true =>
           simp only [Value.toBC] at hend ⊢
           cases hend with
@@ -94,7 +94,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-          | resBorrow hs | box hs | bot hs | symbolic hs => cases hs
+          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
   | @resLoan source new out c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
@@ -112,7 +112,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
-          | box hs | bot hs | symbolic hs | ifThenElse hs => cases hs
+          | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simpa only [Value.toBC] using hend
@@ -393,7 +393,7 @@ private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
   | shrLoanDead hs | shrLoanLive hs | resBorrow hs | box hs | bot hs
-  | symbolic hs | ifThenElse hs => cases hs
+  | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
     {α α' β β' : Option Lifetime} {p f target : BC.Value}
@@ -408,7 +408,7 @@ private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
   | shrLoanDead hs | shrLoanLive hs | resLoan hs | box hs | bot hs
-  | symbolic hs | ifThenElse hs => cases hs
+  | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 theorem DirectSimpleEnd.endTarget
     {Γ : BC.LftCtx}

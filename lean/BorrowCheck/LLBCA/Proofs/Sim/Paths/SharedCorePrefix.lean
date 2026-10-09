@@ -87,8 +87,8 @@ theorem EnvRead.sharedCore_facts
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) :
-    v.sharedCore.WellFormed D Δ.toBC ∧ v.sharedCore.AllValidLifetimes Γ ∧
-      BC.AccessCoherent D Δ.toBC Γ v.sharedCore := by
+    (v.sharedCore D).WellFormed D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
+      BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D) := by
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hc := v.sharedCore_shared D Δ Γ hw
   exact ⟨hc.wellFormed hwf.declsWf hw, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),
@@ -100,7 +100,7 @@ theorem PlaceEval.sharedCorePrefix
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
     (hr : EnvRead Ω pre v) :
-    BC.SharedCorePrefix D Δ.toBC Γ v.sharedCore out.sharedCore := by
+    BC.SharedCorePrefix D Δ.toBC Γ (v.sharedCore D) (out.sharedCore D) := by
   induction hp with
   | @ifThenElse pre endPath source child out s b pin other P k hv hp ih =>
       subst hv
@@ -160,9 +160,9 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFormed)
     (v : Value) {τ : BC.Value} {n : Nat} {Α : BC.LftSet} {allow : Bool}
     (hs : SharedSubtypeVT D Δ Γ v τ) (hw : v.WellFormed D Δ Γ Α allow)
-    (hvl : v.AllValidLifetimes Γ) (hco : BC.AccessCoherent D Δ.toBC Γ v.sharedCore)
+    (hvl : v.AllValidLifetimes Γ) (hco : BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D))
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
-    v.sharedCore.sourceDepth = some n :=
+    (v.sharedCore D).sourceDepth = some n :=
   (hs.toSharedCore hD hw).sourceDepth hD ((v.sharedCore_shared D Δ Γ hw).wellFormed hD hw)
     (Value.sharedCore_allLive hvl) htl hco hd
 
@@ -172,7 +172,7 @@ private theorem EnvRead.sharedCore_sourceDepth
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ Γ v τ)
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
-    v.sharedCore.sourceDepth = some n :=
+    (v.sharedCore D).sourceDepth = some n :=
   hs.sharedCore_sourceDepth hwf.declsWf v (Env.wellFormed_read_at hwf.bindingsWf hr)
     (hwf.allLive_of_envRead hr) (hr.sharedCore_facts hwf hacyc).2.2 htl hd
 

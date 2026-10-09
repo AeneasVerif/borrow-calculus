@@ -292,6 +292,8 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | some v =>
           obtain ⟨hc, hv, hτ⟩ := h
           simpa only [Value.toBC, BC.Value.WellFormed] using hτ
+  | fnPtr f αs τs τ_fn =>
+      simpa only [Value.toBC] using h.2.1
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -336,7 +338,7 @@ mutual
     BC image. This is the weak counterpart of `Value.sharedCore_toBC`, used to
     re-establish the weak pin conjuncts when a pin is created from a shared core. -/
 theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : BC.Compat D v.sharedCore v.toBC := by
+    (h : v.WeakWellFormed D Δ) : BC.Compat D (v.sharedCore D) v.toBC := by
   cases v with
   | lit q lv =>
       obtain ⟨transparent, lit⟩ := lv
@@ -441,9 +443,9 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨hv, hcp, hpf, -, hf, hs⟩ := h
       have hcore := Value.WeakWellFormed.sharedCore_compat hv
       have hfl := (weak_latestFuture hf hs).2
-      have hsf : BC.Compat D v_c.sharedCore τ_f := hcore.trans (hcp.trans hpf)
-      have hres : BC.Compat D (.resLoan (some α₀) τ_p v_c.sharedCore (some β₀) τ_f)
-          v_c.sharedCore :=
+      have hsf : BC.Compat D (v_c.sharedCore D) τ_f := hcore.trans (hcp.trans hpf)
+      have hres : BC.Compat D (.resLoan (some α₀) τ_p (v_c.sharedCore D) (some β₀) τ_f)
+          (v_c.sharedCore D) :=
         .resLoan rfl (hcp.symm.trans hcore.symm) hsf (.refl rfl)
       cases res with
       | true =>
@@ -505,7 +507,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           simp only [Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
           simp only [Value.sharedCore, Value.toBC]
-          have hcore : BC.Compat D (.cons T n ts (vs.map Value.sharedCore))
+          have hcore : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
               (.adt T (List.replicate Td.lifetimes.length none) ts) := by
             refine .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
               (by simpa only [List.length_map] using hlen) ?_
@@ -531,6 +533,11 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           simp only [Value.sharedCore, Value.toBC]
           exact (Value.WeakWellFormed.sharedCore_compat hv).trans
             (hc.trans (.symm (.bot rfl (.refl rfl))))
+  | fnPtr f αs τs τ_fn =>
+      obtain ⟨-, -, f_d, hf, hc, -⟩ := h
+      unfold BC.DeclCtx.HasFunDecl at hf
+      simp only [Value.sharedCore, Value.toBC, BC.DeclCtx.fnSig, hf]
+      exact hc
   | ifThenElse s b v τ_i_0 τ =>
       obtain ⟨hv, -, hc, hic, -⟩ := h
       have hcore := (Value.WeakWellFormed.sharedCore_compat hv).trans hc
@@ -547,7 +554,7 @@ termination_by sizeOf v
 
 theorem Values.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} (h : Values.WeakWellFormed D Δ vs) :
-    ∀ v ∈ vs, BC.Compat D v.sharedCore v.toBC := by
+    ∀ v ∈ vs, BC.Compat D (v.sharedCore D) v.toBC := by
   cases vs with
   | nil => simp
   | cons v vs =>

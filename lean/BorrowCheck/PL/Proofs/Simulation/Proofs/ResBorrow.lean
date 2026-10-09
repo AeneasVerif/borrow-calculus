@@ -785,7 +785,7 @@ theorem current_excl {u c : LLBC.Value} {a : LLBC.LoanId} (h : current u = some 
       obtain ⟨rfl, _⟩ := h
       exact .inr rfl
   | lit | tuple | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrLoan | shrBorrow
-  | box | adt | bot => cases h
+  | box | adt | bot | fnPtr => cases h
 
 section Acyclic
 
@@ -1153,6 +1153,7 @@ theorem LocalOK.swap {H₀ : Heap} {φ : BlockId} {b₁ b₂ : Block} {Ω : LLBC
       obtain ⟨i, τ', v', hvl, hs, hread⟩ := hshape
       exact ⟨i, τ', v', hvl, hs, HeapRead.swap (hp _ _ hvl) hread⟩
   | lit => exact hshape
+  | fnPtr => exact hshape
   | tuple => exact hshape
   | adt => exact hshape
   | bot => exact hshape

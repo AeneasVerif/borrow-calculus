@@ -29,6 +29,8 @@ inductive Statement where
   /-- `p := f⟨α⃗, τ⃗⟩(op⃗)`: a call to the function `f`. As for `Operand.cons`, the
       lifetime arguments are *concrete*: a call never passes an empty lifetime. -/
   | call : Place → String → List Lifetime → List Value → List Operand → Statement
+  /-- `p := op(op⃗)`: a call through the function pointer given by `op`. -/
+  | callPtr : Place → Operand → List Operand → Statement
   /-- `return` -/
   | «return» : Statement
   /-- `break n`: break out of the `n`-th enclosing loop. -/
@@ -60,6 +62,7 @@ attribute [typst "eassign" [false, true] false] Statement.assign
 attribute [typst "eabort"] Statement.abort
 attribute [typst "efree" [false] false] Statement.free
 attribute [typst "ecall" [false, true, true, true, true] false] Statement.call
+attribute [typst "ecallptr" [false, false, true] false] Statement.callPtr
 attribute [typst "ereturn"] Statement.return
 attribute [typst "ebreak" [true] false] Statement.break
 attribute [typst "econtinue" [true] false] Statement.continue

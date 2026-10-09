@@ -142,6 +142,12 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModCompList D υs υs' →
       v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
+  | fnPtr : ∀ {v v' : Value} {f : String} {αs : List (Option Lifetime)}
+      {τs : List BC.Value} {τ_fn τ'_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      BC.Compat D τ_fn τ'_fn →
+      v' = .fnPtr f αs τs τ'_fn →
+      EqModComp D v v'
   | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Value},
       v = .bot w τ → BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .bot w' τ' → EqModComp D v v'
@@ -153,7 +159,7 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ τ' →
       EqModComp D source target
 
-@[rules_ext EqModComp "EqModComp" 23,
+@[rules_ext EqModComp "EqModComp" 24,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop where
   | nil : ∀ {vs vs' : List Value},
@@ -162,7 +168,7 @@ inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop wh
       vs = v :: v_s → EqModComp D v v' → EqModCompList D v_s v'_s →
       vs' = v' :: v'_s → EqModCompList D vs vs'
 
-@[rules_ext EqModComp "EqModComp" 25,
+@[rules_ext EqModComp "EqModComp" 26,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop where
   | none : ∀ {v v' : Option Value},
@@ -172,7 +178,7 @@ inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop
       v' = some w' → EqModCompOpt D v v'
 end
 
-@[rules_ext EqModComp "EqModComp" 27,
+@[rules_ext EqModComp "EqModComp" 28,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EnvEqModComp (D : BC.DeclCtx) : Env → Env → Prop where
   | empty : ∀ {Ω Ω' : Env},
@@ -207,6 +213,7 @@ attribute [docRule "ReservedLoan"] EqModComp.resLoan
 attribute [docRule "ActivatedReservedLoan"] EqModComp.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] EqModComp.cyclicResLoan
 attribute [docRule "Adt"] EqModComp.adt
+attribute [docRule "FnPtr"] EqModComp.fnPtr
 attribute [docRule "Bottom"] EqModComp.bot
 attribute [docRule "IfThenElse"] EqModComp.ifThenElse
 attribute [docRule "List-Nil"] EqModCompList.nil

@@ -240,6 +240,13 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       (∀ i (hi : i < vs.length),
         SharedSubtypeVT D Δ Γ vs[i] τs[i]) →
       SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-FnPtr: the instantiated signature (the shared core of the
+      function pointer) is compared with the BC shared subtyping judgement. -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ' : BC.Value}
+      {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      BC.SharedSubtype D Δ.toBC Γ (D.fnSig f αs τs).type τ' →
+      SharedSubtypeVT D Δ Γ v τ'
   /-- SharedSubtype-Bot-Bot -/
   | botBot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {v_inner : Option Value} {τ₀ τ_b : BC.Value},
@@ -613,6 +620,16 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       v' = .box v'_inner →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-FnPtr: only the visible type changes, and stays a function
+      pointer type. -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {f : String} {αs : List (Option Lifetime)}
+      {τs : List BC.Value} {τ_fn τ'_fn : BC.Value} {τs' : List BC.Value} {τ' : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      v' = .fnPtr f αs τs τ'_fn →
+      τ'_fn = .fnPtr τs' τ' →
+      BC.Subtype D Δ.toBC Γ ∅ τ_fn τ'_fn →
+      Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {τ_b : BC.Value},
@@ -893,6 +910,12 @@ inductive Forgettable :
       {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
       Forgettable D Δ Γ Α inside v
+  /-- Forgettable-FnPtr -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+      {v : Value} {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
+      {τ_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      Forgettable D Δ Γ Α inside v
   /-- Forgettable-Tuple -/
   | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {vs : List Value},
@@ -992,6 +1015,7 @@ attribute [docRule "ActivatedReservedLoan"] Subtype.activatedResLoan
 attribute [docRule "ActivatedReservedLoan-Left"] Subtype.activatedResLoanLeft
 attribute [docRule "ActivatedReservedLoan-Right"] Subtype.activatedResLoanRight
 attribute [docRule "Box"] Subtype.box
+attribute [docRule "FnPtr"] Subtype.fnPtr
 attribute [docRule "Bot"] Subtype.bot
 attribute [docRule "Bot-Bot-Empty"] Subtype.botBotEmpty
 attribute [docRule "Bot-Bot-Value"] Subtype.botBotValue
@@ -1023,6 +1047,7 @@ attribute [docRule "ActivatedReservedLoan"] Forgettable.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] Forgettable.cyclicResLoan
 attribute [docRule "Box"] Forgettable.box
 attribute [docRule "Bottom"] Forgettable.bot
+attribute [docRule "FnPtr"] Forgettable.fnPtr
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "Adt"] Forgettable.adt
@@ -1053,6 +1078,7 @@ attribute [docRule "ActivatedReservedLoan-Skip"] SharedSubtypeVT.activatedResLoa
 attribute [docRule "ReservedLoan-Dead-Right"] SharedSubtypeVT.resLoanDeadRight
 attribute [docRule "Box"] SharedSubtypeVT.box
 attribute [docRule "Tuple"] SharedSubtypeVT.tuple
+attribute [docRule "FnPtr"] SharedSubtypeVT.fnPtr
 attribute [docRule "Bot-Bot"] SharedSubtypeVT.botBot
 attribute [docRule "Bot-Enter"] SharedSubtypeVT.botEnter
 attribute [docRule "Bot"] SharedSubtypeVT.bot

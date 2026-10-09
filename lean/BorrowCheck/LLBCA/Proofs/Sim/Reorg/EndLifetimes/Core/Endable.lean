@@ -56,6 +56,7 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
   induction τ using BC.Value.induct with
   | lit => simp only [BC.Value.Endable]
   | symbolic => simp only [BC.Value.Endable]
+  | fnPtr => simp only [BC.Value.Endable]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.WellFormed] at hwf
@@ -148,6 +149,8 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
         intro v Α allowDead hsize hwf hfrozen
         cases v with
         | lit =>
+            simp only [Value.Endable]
+        | fnPtr =>
             simp only [Value.Endable]
         | ifThenElse s b inner τ_i_0 τ =>
             simp only [Value.Endable]
@@ -335,6 +338,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
   | h n ih =>
       cases v with
       | lit => simp only [Value.Endable]
+      | fnPtr => simp only [Value.Endable]
       | ifThenElse s b inner τ_i_0 τ =>
           simp only [Value.Endable]
           have hsz : sizeOf inner < n := by
@@ -485,6 +489,13 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
     | succ n ih =>
         intro v Α hsize hwf hend
         cases v with
+        | fnPtr f αs τs τ_fn =>
+            simp only [Value.toBC]
+            cases τ_fn with
+            | fnPtr | bot | var => simp only [BC.Value.Endable]
+            | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
+            | box | adt | cons | symbolic | ifThenElse =>
+                exact (Value.WellFormed.fnPtr_visible_absurd hwf rfl).elim
         | lit q lv =>
             cases q with
             | none => simp only [Value.toBC, BC.Value.Endable]

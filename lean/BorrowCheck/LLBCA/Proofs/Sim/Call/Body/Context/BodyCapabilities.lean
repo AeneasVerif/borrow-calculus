@@ -78,6 +78,7 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       simp only [BC.Value.subst, BC.Value.isMoveable]
       exact moveable_map ihυ h
   | bot τ ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  | fnPtr τs τ ihs ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
 
 theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {v : BC.Value}
@@ -87,11 +88,13 @@ theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   apply moveable_subst ?_ h
   intro a ha
   simp only [BC.TyVarMove, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
+  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩ | ⟨i, hi, hcl, he⟩
   · injection he with hn hc
     have hget := hσ i _ (List.getElem?_eq_getElem hi)
     rw [← hn] at hget
     exact hargs i _ hget (by simp [BC.FunDecl.moveClause, hm])
+  · have hc := congrArg BC.TyVarConstraint.capability he
+    cases hc
   · have hc := congrArg BC.TyVarConstraint.capability he
     cases hc
 
@@ -99,7 +102,9 @@ theorem funDecl_not_copy (f_d : BC.FunDecl) (a : String) :
     ¬ BC.TyVarCopy f_d.tyVarCtx a := by
   intro h
   simp only [BC.TyVarCopy, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
+  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩ | ⟨i, hi, hcl, he⟩
+  · have hc := congrArg BC.TyVarConstraint.capability he
+    cases hc
   · have hc := congrArg BC.TyVarConstraint.capability he
     cases hc
   · have hc := congrArg BC.TyVarConstraint.capability he
@@ -138,12 +143,16 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       subst hv
       simp only [BC.Value.subst]
       exact .shrLoan rfl ih
+  | fnPtr hv ho =>
+      subst hv; subst ho
+      simp only [BC.Value.subst]
+      exact .fnPtr rfl rfl
 
 private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Value} (h : BC.Copy Δ v v') :
     v.WellFormed D Δ → v'.WellFormed D Δ ∧ BC.Compat D v v' := by
   induction h with
-  | lit hv ho | symbolic hv ho | var hv ho hc | shrBorrow hv ho =>
+  | lit hv ho | symbolic hv ho | var hv ho hc | shrBorrow hv ho | fnPtr hv ho =>
       subst hv; subst ho
       exact fun hw => ⟨hw, .refl rfl⟩
   | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>

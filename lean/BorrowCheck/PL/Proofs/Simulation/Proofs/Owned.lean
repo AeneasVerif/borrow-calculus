@@ -78,7 +78,7 @@ theorem _root_.BorrowCheck.LLBC.Overwritable.inv {Ω₀ : LLBC.Env} {u : LLBC.Va
       LLBC.Overwritable Ω₀ w := by
   cases h with
   | lit hv | bot hv | tuple hv | adt hv | box hv | mutBorrow hv | shrBorrow hv
-  | cyclicMutBorrow hv | resBorrow hv | cyclicResBorrow hv =>
+  | cyclicMutBorrow hv | resBorrow hv | cyclicResBorrow hv | fnPtr hv =>
       subst hv
       exact .inl trivial
   | shrLoan hv hno hw =>
@@ -115,7 +115,7 @@ theorem _root_.BorrowCheck.LLBC.Overwritable.child {Ω₀ : LLBC.Env} {u x : LLB
           cases hv'
           exact hall _ (List.mem_of_getElem? hf)
       | lit hv' | bot hv' | adt hv' | box hv' | mutBorrow hv' | shrBorrow hv'
-      | cyclicMutBorrow hv' | resBorrow hv' | cyclicResBorrow hv' | shrLoan hv' =>
+      | cyclicMutBorrow hv' | resBorrow hv' | cyclicResBorrow hv' | shrLoan hv' | fnPtr hv' =>
           cases hv'
   | fieldAdt hv hf hP hQ =>
       subst hv
@@ -126,7 +126,7 @@ theorem _root_.BorrowCheck.LLBC.Overwritable.child {Ω₀ : LLBC.Env} {u x : LLB
           cases hv'
           exact hall _ (List.mem_of_getElem? hf)
       | lit hv' | bot hv' | tuple hv' | box hv' | mutBorrow hv' | shrBorrow hv'
-      | cyclicMutBorrow hv' | resBorrow hv' | cyclicResBorrow hv' | shrLoan hv' =>
+      | cyclicMutBorrow hv' | resBorrow hv' | cyclicResBorrow hv' | shrLoan hv' | fnPtr hv' =>
           cases hv'
 
 theorem _root_.BorrowCheck.LLBC.Overwritable.read_ip {Ω₀ : LLBC.Env} {u x : LLBC.Value} {X : LLBC.PathElems}
@@ -148,7 +148,7 @@ theorem _root_.BorrowCheck.LLBC.Overwritable.root {Ω_l : Env} {Ω₀ : LLBC.Env
     ∃ L c, IPElems L ∧ LLBC.EnvRead Ω (ρ ++ L) c ∧ ConcreteCell c ∧ Loc Ω_l Ω σ (ρ ++ L) q := by
   induction h generalizing ρ with
   | lit hv | bot hv | tuple hv | adt hv | box hv | mutBorrow hv | shrBorrow hv
-  | cyclicMutBorrow hv | resBorrow hv | cyclicResBorrow hv =>
+  | cyclicMutBorrow hv | resBorrow hv | cyclicResBorrow hv | fnPtr hv =>
       subst hv
       rw [← Sim.Path.append_nil ρ] at hr hl
       exact ⟨[], _, .nil, hr, trivial, hl⟩
@@ -222,7 +222,7 @@ theorem Separated.owned {Ω_l : Env} (henv : EnvInv D Ω) (hsep : Separated Ω_l
         exact ⟨m, .refl, hin.inReg ⟨L, hL, rfl⟩ ⟨c, hrc, hovc⟩⟩
       · cases x with
         | lit | tuple | adt | bot | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow
-        | shrBorrow | box =>
+        | shrBorrow | box | fnPtr =>
             exact (hc trivial).elim
         | shrLoan ℓ w =>
             have ht : TransparentLoan (.shrLoan ℓ w) := .inl ⟨_, _, rfl⟩
@@ -349,7 +349,7 @@ theorem LocalOK.transportH {H H' : Heap} {Ω' : LLBC.Env} {σ' : IdSubst}
   | refl hv =>
       subst hv
       cases u with
-      | lit | bot | cyclicMutBorrow => exact hshape
+      | lit | bot | cyclicMutBorrow | fnPtr => exact hshape
       | tuple vs => exact hshape
       | adt => exact hshape
       | shrLoan ℓ w => exact hσ _ _ hshape

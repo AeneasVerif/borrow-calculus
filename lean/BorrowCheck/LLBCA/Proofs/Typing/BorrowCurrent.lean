@@ -28,7 +28,7 @@ theorem Value.borrowCurrent_allValid {Γ : LftCtx} {source current : Value}
       exact h.2.2.1
   | mutLoan α c | shrLoan α c => exact Value.borrowCurrent_allValid h.2 he
   | resLoan α p c β f => exact Value.borrowCurrent_allValid h.2.2.2.2 he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot => cases he
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => cases he
 termination_by sizeOf source
 
 theorem Value.borrowCurrent_frozen {Γ : LftCtx} {source current : Value}
@@ -50,7 +50,7 @@ theorem Value.borrowCurrent_frozen {Γ : LftCtx} {source current : Value}
   | resLoan α p c β f =>
       simp only [LLBCA.BCValueAllFrozenDeep] at h
       exact Value.borrowCurrent_frozen h.2.2.2.2 he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot => cases he
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => cases he
 termination_by sizeOf source
 
 /-- Invert a live borrow subtype when the source's loan-spine projection exists. -/
@@ -107,7 +107,8 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRight hs ho | mutLoanSame hs ho | shrLoanRight hs ho
-  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho =>
+  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
+  | fnPtr hs ho =>
       cases ht.trans ho
   | covariant hi ih | contravariant hi ih | invariant hi hi' ih ih' => trivial
 
@@ -190,7 +191,8 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow hs ho | mutLoan hs ho | shrLoan hs ho | resLoan hs ho | resBorrow hs ho
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRight hs ho | mutLoanSame hs ho | shrLoanRight hs ho
-  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho =>
+  | adt hs ho | cons hs ho | consAdt hs ho | adtStruct hs ho | adtStructAdt hs ho
+  | fnPtr hs ho =>
       cases ht.trans ho
   | covariant hi ih | contravariant hi ih | invariant hi hi' ih ih' => trivial
 
@@ -225,7 +227,7 @@ private theorem CurrentObservation.backward
     (ho : CurrentObservation D Δ Γ observer promise current target) :
     CurrentObservation D Δ Γ observer promise current source := by
   revert ho
-  induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -282,7 +284,8 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | bot hs ht hc
+  | fnPtr hs ht =>
       subst ht
       intro ho
       exact ho.elim
@@ -300,7 +303,7 @@ private theorem CurrentObservation.project
   | mutLoan α c => exact CurrentObservation.project (source := c) h.2
   | shrLoan α c => exact CurrentObservation.project (source := c) h
   | resLoan α p c β f => exact CurrentObservation.project (source := f) h.2
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.borrowCurrent
@@ -356,7 +359,7 @@ private theorem CurrentObservation.ready
   | mutLoan α c => exact ⟨h.1, CurrentObservation.ready h.2⟩
   | shrLoan α c => exact CurrentObservation.ready (source := c) h
   | resLoan α p c β f => exact ⟨h.1, CurrentObservation.ready h.2⟩
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.borrowReady

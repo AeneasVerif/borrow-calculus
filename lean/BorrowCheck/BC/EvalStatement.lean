@@ -182,15 +182,16 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       m = ops.length →
       m = f_d.inputs.length →
       (∀ α ∈ αs, LftLive Γ α) →
-      (∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) →
+      (∀ τ ∈ τs, Value.AllLiveLifetimes Γ τ) →
       (∀ τ ∈ τs, Value.WellFormed D Δ τ) →
-      (∀ τ ∈ τs, τ.Endable D Δ Γ) →
       (∀ c ∈ f_d.lifetimeConstraints,
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ ∅ false τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+        τ_j.Callable D Δ Γ) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →
@@ -201,6 +202,29 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_out τ_dest →
       EnvWrite (Ωs m) π_dest τ_out Ω' →
+      Out = {.abort, .state .unit Γ Ω'} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
+      arguments. The function pointer type must be callable; there is no
+      condition on the instantiation, which is not visible in the type (it was
+      checked by `Rv-FnPtr`). -/
+  | callPtr : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p op ops m τ_out τ_dest π_dest Ω'} {τs : List Value}
+      {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op ops →
+      Ωs 0 = Ω →
+      EvalOp D Δ Γ (Ωs 0) op (.fnPtr τs τ_out) (Ωs 1) →
+      (Value.fnPtr τs τ_out).Callable D Δ Γ →
+      m = ops.length →
+      m = τs.length →
+      (∀ k < m, ∀ op_k, ops[k]? = some op_k →
+        EvalOp D Δ Γ (Ωs (k + 1)) op_k (υs k) (Ωs (k + 2))) →
+      (∀ k < m, ∀ τ_k, τs[k]? = some τ_k →
+        Subtype D Δ Γ ∅ (υs k) τ_k) →
+      EnvAccess Γ (Ωs (m + 1)) p .mut τ_dest π_dest →
+      Forgettable D Δ Γ ∅ false τ_dest →
+      Compat D τ_out τ_dest →
+      EnvWrite (Ωs (m + 1)) π_dest τ_out Ω' →
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/
@@ -285,6 +309,7 @@ attribute [docRule "Match-Cons"] EvalStmt.matchCons
 attribute [docRule "Match-Adt"] EvalStmt.matchAdt
 attribute [docRule "Loop"] EvalStmt.loop
 attribute [docRule "Call"] EvalStmt.call
+attribute [docRule "CallPtr"] EvalStmt.callPtr
 attribute [docRule "Switch-Symbolic"] EvalStmt.switchSymbolic
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq"] EvalBlock.seq

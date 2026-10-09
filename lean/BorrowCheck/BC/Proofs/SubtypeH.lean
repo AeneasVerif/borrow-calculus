@@ -315,6 +315,17 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
       SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
 
+  /-- Subtype-FnPtr -/
+  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {τs τs' : List Value} {τ τ' : Value} {ns : List Nat} {n : Nat},
+      v₀ = .fnPtr τs τ →
+      v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (hlenn : ns.length = τs.length) →
+      (∀ k (hk : k < τs.length),
+        SubtypeH D Δ (ns[k]'(by omega)) Γ ∅ τs'[k] τs[k]) →
+      SubtypeH D Δ n Γ ∅ τ τ' →
+      SubtypeH D Δ (1 + ns.sum + n) Γ Α v₀ v₁
   /-- Subtype-Symbolic-Elim -/
   | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {s : SymbolId} {τ_lit : Literal.Ty},
@@ -432,6 +443,8 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ hs =>
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
+  | fnPtr he₀ he₁ hlen _ hs h =>
+      exact .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toSubtype) h.toSubtype
 
 termination_by n
 decreasing_by
@@ -570,6 +583,10 @@ theorem SubtypeH.monoAlpha {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
   | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn hs =>
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => (hs k hk).monoAlpha hΓΓ' hΑ)
+  | fnPtr he₀ he₁ hlen hlenn hs h =>
+      exact .fnPtr he₀ he₁ hlen hlenn
+        (fun k hk => (hs k hk).monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+        (h.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
 
 termination_by n
 decreasing_by
@@ -607,7 +624,7 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 
 The direction that matters: an arbitrary derivation can be *entered* into the
 sized world. `Subtype` is a `Prop` and the motive `∃ n, SubtypeH n …` is a
-`Prop` too, so this goes through `Subtype.rec` without needing large
+`Prop` too, so this goes through `Subtype.recSub` without needing large
 elimination — which is exactly why the index has to be reconstructed rather
 than read off. -/
 
@@ -736,6 +753,13 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
          `Compat`, so this step is independent of it. -/
       exact fun _ => ⟨1, .bot rfl rfl (.bot rfl)
         (Compat.symm (Compat.bot rfl (Compat.refl rfl)))⟩
+  | fnPtr τs τ ihs ih =>
+      intro Α
+      obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
+        (fun k n => ∀ (hk : k < τs.length), SubtypeH D Δ n Γ ∅ τs[k] τs[k])
+        (fun k hk => (ihs τs[k] (List.getElem_mem hk) ∅).imp (fun _ h _ => h))
+      obtain ⟨n, h⟩ := ih ∅
+      exact ⟨1 + ns.sum + n, .fnPtr rfl rfl rfl hlen (fun k hk => hs k hk hk) h⟩
 
 /-- **Every derivation has a size.**  Together with `SubtypeH.toSubtype` this
     makes `SubtypeH` an exact stand-in for `Subtype` in proofs that need to
@@ -743,7 +767,7 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) :
     ∃ n, SubtypeH D Δ n Γ Α v₀ v₁ := by
-  refine Subtype.rec
+  refine Subtype.recSub
     (motive_1 := fun Γ Α v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
@@ -752,11 +776,11 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse h
   case literalValue =>
       intros; rename_i he₀ he₁
@@ -906,6 +930,17 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => hns k hk hk)⟩
+  case fnPtr =>
+      intro Γ _ _ _ τs τs' _ _ he₀ he₁ hlen _ _ ihs ih
+      obtain ⟨ns, hlenn, hns⟩ :=
+        Values.exists_natList τs.length
+          (fun k n => ∀ (hk : k < τs.length),
+            SubtypeH D Δ n Γ ∅ τs'[k] τs[k])
+          (fun k hk => by
+            obtain ⟨n, hn⟩ := ihs k hk
+            exact ⟨n, fun _ => hn⟩)
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨_, .fnPtr he₀ he₁ hlen hlenn (fun k hk => hns k hk hk) hn⟩
   case covariant =>
       intro _ _ _ _ ih
       obtain ⟨n, hn⟩ := ih
@@ -921,7 +956,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨_, .invariant hn hn'⟩
   case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fResLoan | fResBorrow
-    | fAdt | fCons | fStruct | fBot =>
+    | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
 
 /-- The `SubtypeV` companion of `Subtype.exists_sized`. -/

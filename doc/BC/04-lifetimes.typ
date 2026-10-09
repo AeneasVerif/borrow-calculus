@@ -116,7 +116,7 @@ $
 #plftvalid($Gamma$, $alpha^?$) ::= (alpha^? = emptyset) or #jlftlive($Gamma$, $alpha^?$).
 $
 
-*Definition (all valid lifetimes):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
+*Definition (all lifetimes are valid):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
 occurring in the type $tau$ is _valid_ under $Gamma$ (be careful: it doesn't mean the lifetimes
 are _live_: the type may use $emptyset$).
 This predicate ignores the type carried by a $bot$ and the type arguments of an
@@ -143,19 +143,26 @@ $
     &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
       and #jallvalid($Gamma$, $tau_f$) \
   #jallvalid($Gamma$, $#tbox($tau$)$) &::= #jallvalid($Gamma$, $tau$) \
-  #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
+  #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
     &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
       and forall j. #jallvalid($Gamma$, $tau_j$) \
   #jallvalid($Gamma$,
-      $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+      $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
     &::= forall k. #jallvalid($Gamma$, $upsilon_k$) \
   #jallvalid($Gamma$, $#tbot($tau$)$) &::= top \
+  #jallvalid($Gamma$, $#tfnptr($#ov($tau_i$)$, $tau$)$)
+    &::= forall i. #jallvalid($Gamma$, $tau_i$) and #jallvalid($Gamma$, $tau$) \
   #jallvalid($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
   #jallvalid($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
     &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$).
 $
 
-We lift this predicate to lists of types pointwise, and to environments by:
+We define $#jalllive($Gamma$, $tau$)$ (all lifetimes are live) exactly as
+$#jallvalid($Gamma$, $tau$)$, except that every lifetime occurring in $tau$ must
+be _live_ (rather than valid) under $Gamma$: it replaces every premise
+$#plftvalid($Gamma$, $alpha^?$)$ above by $#jlftlive($Gamma$, $alpha^?$)$.
+
+We lift $#jallvalid($Gamma$, $tau$)$ to lists of types pointwise, and to environments by:
 $
   #jallvalid($Gamma$, $Omega$)
   &::= forall (x arrow.r.bar tau) in Omega, #jallvalid($Gamma$, $tau$).

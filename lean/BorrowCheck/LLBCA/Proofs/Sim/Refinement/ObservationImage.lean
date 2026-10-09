@@ -40,7 +40,7 @@ theorem SharedSubtype.observed_head
         | some α =>
             have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
             exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
-    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
+    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
   · obtain ⟨α, as, ha, _, _⟩ := h.preserves_accessFields kind β bs ht
@@ -82,7 +82,7 @@ theorem SharedSubtype.observation_source
       rcases hv with hv | ⟨kind, β, bs, hv⟩
       · cases hv
       · cases hv
-  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse => trivial
+  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => trivial
 
 open Classical in
 /-- The promise slot of a live mutable-borrow view (possibly seen through
@@ -116,9 +116,13 @@ theorem SharedSubtype.preserves_promiseField
     (h : SharedSubtype D Δ Γ v w) :
     PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w) := by
   classical
-  apply SharedSubtype.rec (t := h)
+  apply SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
+  case fnPtr =>
+      intro Γ v₀ v₁ τs τs' τ τ' hv hw
+      intros
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case literalValue =>
       intro Γ v₀ v₁ lit hv hw
       exact promiseFieldBelow_none (by simp [hw, Literal.Val.toType, promiseField])
@@ -209,7 +213,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
@@ -354,7 +358,7 @@ theorem Value.no_opaque_observation
               | none => cases ho
               | some a => exact hh.not_live hl.1
           | box | tuple | adt | cons => exact hh
-          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse => cases ho
+          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1
@@ -363,7 +367,7 @@ theorem Value.no_opaque_observation
           exact (hs.observation_source ho hl).1.not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
   | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ Α_c α τ_f τs
-  | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial
+  | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs | fnPtr => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1

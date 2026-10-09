@@ -3,13 +3,6 @@
 
 We define a function declaration as follows:
 
-A function declaration binds a list of lifetimes and a list of type variables,
-declares its input variables with their types and its output type, and gives its
-body as a block, preceded by the declaration of the local variables. It is
-followed by a #kw("where") block gathering the _moveability_ and
-_forgettability_ clauses of its type parameters together with its lifetime
-constraints.
-
 $
   #kw("fn") thin f chevron.l #ov($alpha$), #ov($a$) chevron.r
     (#ov($x$)_#kw("arg") : #ov($tau$)) &arrow.r tau_#kw("out")
@@ -17,6 +10,7 @@ $
   #kw("where") quad
     & #ov($#kw("move_clause")$) \
     & #ov($#kw("forget_clause")$) \
+    & #ov($#kw("callable_clause")$) \
     & #ov($#kw("lifetime_constraint")$)
 $
 
@@ -28,16 +22,19 @@ where:
 - $#ov($x$)_#kw("local")$: local variables (excluding the special #xout variable
   that is reserved for the output value)
 
-The moveability and forgettability clauses, and the lifetime constraints, are
+The moveability, forgettability and callability clauses, and the lifetime constraints, are
 the same as for type declarations (@sec-type-declarations):
 $
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
   #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
+  #kw("callable_clause") ::=& a : #kw("Callable") | a : emptyset
+    && "callability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
 $
 
-They must be discharged upon calling a function (#link(<sec-statements>)[_Eval-Call_]).
+They must be discharged upon calling a function (#link(<sec-statements>)[_Eval-Call_])
+or creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]).
 
 The output variable of a function is a distinguished variable named #xout: this variable
 must be assigned before reaching a $#ereturn$. It is not part of $#dfield($f_d$, "locals")$.
@@ -59,11 +56,15 @@ gives the function declaration $f_d$. Given a function declaration $f_d$ we writ
   $#dat($f_d$, "forget", $j$)$ the boolean stating whether the type parameter
   of index $j$ must satisfy #kw("Forget"), that is, forgettability with
   $#kw("inside") = #kw("false")$; $a_j : emptyset$ imposes no condition;
+- $#dfield($f_d$, "callable")$: its callability clauses, with
+  $#dat($f_d$, "callable", $j$)$ the boolean stating whether the type parameter
+  of index $j$ must be callable (@sec-callable);
 - $#dfield($f_d$, "lifetimeConstraints")$: its lifetime constraints.
 
 We write $#dtyvarctx($f_d$)$ for the *type-variable context of* $f_d$: it binds
 the type variables of $f_d$, carrying the #kw("Move") constraints of its move
-clause and the #kw("Forget") constraints of its forget clause.
+clause, the #kw("Forget") constraints of its forget clause and the
+#kw("Callable") constraints of its callable clause.
 
 == Well-formed function declarations
 
@@ -75,13 +76,13 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
 - its input and local variables have pairwise distinct names, all distinct from
   the reserved name $#xout$;
 - every lifetime and every type variable referred to in an input type or in the
-  output type is bound by $f_d$;
-- every type variable referred to in the type of a local variable is bound by $f_d$;
+  output type is bound in $f_d$;
+- every type variable referred to in the type of a local variable is bound in $f_d$;
 - every type variable referred to anywhere in its body, including type arguments
-  of calls and constructors, is bound by $f_d$;
+  of calls, function pointer creations and constructors, is bound in $f_d$;
 - no symbolic identifier occurs in its signature (including the clauses) or body,
   ignoring layout annotations;
-- the moveability and the forgettability clause each have one entry per bound
+- the moveability, the forgettability and the callability clause each have one entry per bound
   type variable;
 - every lifetime and every type variable referred to by a clause or by a lifetime
   constraint is bound in $f_d$;

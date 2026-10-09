@@ -69,6 +69,22 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     w.WeakWellFormed D Δ := by
   revert hw hn
   induction h with
+  | fnPtr hv hw hτs hτ =>
+      intro hweak hno
+      subst hv; subst hw; subst hτs
+      obtain ⟨hwτs, hwτ, f_d, hf, hc, hlα, hlτ⟩ := hweak
+      have hwsig := (BC.Compat.wellFormed_iff hD hc).mpr hwτ
+      have hend := BC.DeclCtx.fnSig_endLifetimes hD (Γ := Γ) (by rw [hf.fnSig_eq]; exact hwsig)
+      rw [hf.fnSig_eq, hf.fnSig_eq] at hend
+      have hc₁ := (hend.wellFormed_compat hD).2 hwsig
+      have hc₂ := (hτ.wellFormed_compat hD).2 hwτ
+      refine ⟨?_, (hτ.wellFormed_compat hD).1.mp hwτ, f_d, hf, hc₁.symm.trans (hc.trans hc₂), ?_, ?_⟩
+      rotate_left
+      · simpa only [BC.endLftArgs, List.length_map] using hlα
+      · simpa only [List.length_map] using hlτ
+      intro τ' hτ'
+      obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
+      exact BC.Value.WellFormed.endDeadLifetimes hD (hwτs σ hσ)
   | resBorrow hv hw hp hlen hs hf₀ hf =>
       intro hweak hno
       subst hv; subst hw
@@ -329,7 +345,7 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
       | loan => exact .some he
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt]
   | lit hv hw | mutLoan hv hw | cyclicMutLoan hv hw | shrBorrow hv hw
-  | deadMutBorrow hv hw | deadShrBorrow hv hw | botNone hv hw =>
+  | deadMutBorrow hv hw | deadShrBorrow hv hw | botNone hv hw | fnPtr hv hw =>
       subst hv; subst hw
       simp [Value.childAt]
   | ifThenElse hv hw he ht =>
@@ -422,7 +438,7 @@ theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | shrBorrow hv hw | deadShrBorrow hv hw
   | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
   | resBorrow hv hw | activatedResBorrow hv hw | cyclicResBorrow hv hw
-  | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
+  | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw | fnPtr hv hw =>
       subst hv; subst hw
       exact ⟨rfl, rfl⟩
 
@@ -452,7 +468,7 @@ theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrow hv hw | box hv hw | adt hv hw | cons hv hw
   | botNone hv hw | botSome hv hw | resBorrow hv hw | activatedResBorrow hv hw
-  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
+  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw | fnPtr hv hw =>
       subst hv; trivial
 
 theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
@@ -480,7 +496,7 @@ theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrow hv hw | box hv hw | adt hv hw | cons hv hw
   | botNone hv hw | botSome hv hw | resBorrow hv hw | activatedResBorrow hv hw
-  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
+  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw | fnPtr hv hw =>
       subst hw; trivial
 
 private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
@@ -500,7 +516,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : B
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
   | shrBorrow hv hw | deadShrBorrow hv hw
   | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
-  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw =>
+  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | fnPtr hv hw =>
       subst hv; trivial
 
 private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
@@ -520,7 +536,7 @@ private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {�
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
   | shrBorrow hv hw | deadShrBorrow hv hw
   | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
-  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw =>
+  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | fnPtr hv hw =>
       subst hw; trivial
 
 theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
@@ -647,7 +663,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | shrBorrow hv ht | deadShrBorrow hv ht
         | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
         | activatedResBorrow hv ht | cyclicResBorrow hv ht | resLoan hv ht
-        | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+        | activatedResLoan hv ht | cyclicResLoan hv ht | fnPtr hv ht => cases ht
     | lit hv ht | ifThenElse hv ht
     | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
     | deadMutBorrow hv ht | cyclicMutLoan hv ht
@@ -655,7 +671,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | shrBorrow hv ht | deadShrBorrow hv ht
     | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
     | resBorrow hv ht | activatedResBorrow hv ht | cyclicResBorrow hv ht
-    | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+    | activatedResLoan hv ht | cyclicResLoan hv ht | fnPtr hv ht => cases ht
   · intros; rename_i hl hb
     obtain ⟨vl, hl₀, hel⟩ := h.read_inv hl
     obtain ⟨vb, hb₀, heb⟩ := h.read_inv hb
@@ -687,7 +703,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | shrBorrow hv ht | deadShrBorrow hv ht
         | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
         | resBorrow hv ht | activatedResBorrow hv ht | resLoan hv ht
-        | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+        | activatedResLoan hv ht | cyclicResLoan hv ht | fnPtr hv ht => cases ht
     | lit hv ht | ifThenElse hv ht
     | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
     | deadMutBorrow hv ht | cyclicMutLoan hv ht
@@ -695,7 +711,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     | shrBorrow hv ht | deadShrBorrow hv ht
     | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
     | resBorrow hv ht | activatedResBorrow hv ht | cyclicResBorrow hv ht
-    | resLoan hv ht | activatedResLoan hv ht => cases ht
+    | resLoan hv ht | activatedResLoan hv ht | fnPtr hv ht => cases ht
 
 theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') (hc : Ω.ClosedCycles) : Ω'.ClosedCycles := by

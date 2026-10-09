@@ -275,7 +275,7 @@ private theorem activationEndpoint_nonempty {v : Value} {side : Bool} {k : LoanI
   | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | shrLoan | resLoan
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp only [Value.activationEndpoint, reduceCtorEq] at he
   | lit | var | tuple | box | adt | bot | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow
-  | deadShrBorrow | activatedResBorrow | activatedResLoan =>
+  | deadShrBorrow | activatedResBorrow | activatedResLoan | fnPtr =>
       simp only [Value.reservedSideId, Value.loanId, Value.mutBorrowId, ite_self, reduceCtorEq] at hi
 
 private theorem activationEndpoint_owner {v w : Value} {side : Bool}

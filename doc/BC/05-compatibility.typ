@@ -59,9 +59,9 @@ end(x);
     ) $,
     $ #nrule(
       name: [Compat-Tuple],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad jcompat(cal(D), tau_i, tau'_i)$,
-      $jcompat(cal(D), (#ov($tau$)), (#ov($tau'$)))$,
+      $jcompat(cal(D), (#ov($tau_i$)), (#ov($tau'_i$)))$,
     ) $,
     $ #nrule(
       name: [Compat-Literal-Value],
@@ -113,45 +113,49 @@ end(x);
       $#jcompat($cal(D)$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
     ) $,
-    [],
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Adt],
-      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
-        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
-      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
-    ) $),
+      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$], #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'_j$)$])$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha'^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k. quad jcompat(cal(D), upsilon_k,
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
       $jcompat(cal(D),
-        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
-        #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+        #tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
+        #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$])$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Compat-FnPtr],
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
+        quad forall k. quad jcompat(cal(D), tau_k, tau'_k)
+        quad jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tfnptr($#ov($tau_k$)$, $tau$), #tfnptr($#ov($tau'_k$)$, $tau'$))$,
     ) $),
     $ #nrule(
       name: [Compat-Symbolic],
       $#jcompat($cal(D)$, $tau_"lit"$, $tau$)$,
       $#jcompat($cal(D)$, $#tsymb($s$, $tau_"lit"$)$, $tau$)$,
     ) $,
-    [],
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-IfThenElse],
       $#jcompat($cal(D)$, $tau_0$, $tau'$)
         quad #jcompat($cal(D)$, $tau_1$, $tau'$)$,
       $#jcompat($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
-    ) $),
+    ) $,
     ),
   caption: [Compatibility rules],
 )

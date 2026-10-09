@@ -128,6 +128,10 @@ inductive Value where
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
+  /-- Function pointer `FnPtr f ⟨α?⃗, τ⃗⟩ (τ_fn)`: the function `f`, the
+      instantiation of its lifetime and type parameters (the lifetimes are set
+      to `∅` when they end), and its visible type `τ_fn` (the type BC sees). -/
+  | fnPtr : String → List (Option Lifetime) → List BC.Value → BC.Value → Value
   /-- Conditional value `if s : b (v, τ_(i,0), τ)`: `b` records which branch
       contains `v`; `τ` is the other branch's BC type and `τ_(i,0)` its pinned
       initial view, unchanged by subtyping. -/
@@ -160,6 +164,7 @@ def Value.loans : Value → List LoanId
   | .adt _ _ _ _ _ vs => Values.loans vs
   | .bot none _ => []
   | .bot (some v) _ => v.loans
+  | .fnPtr .. => []
   | .ifThenElse _ _ v _ _ => v.loans
 
 def Values.loans : List Value → List LoanId
@@ -261,6 +266,9 @@ def Value.lifetimes : Value → Finset Lifetime
   | .box v => v.lifetimes
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes
+  | .fnPtr _ αs τs τ_fn =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪ τ_fn.lifetimes
   | .ifThenElse _ _ v τ_i_0 τ => v.lifetimes ∪ τ_i_0.lifetimes ∪ τ.lifetimes
 
 /-- `lifetimes(v)`: every lifetime occurring in an LLBC^α value, *including* the
@@ -319,6 +327,9 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .box v => v.allLifetimes
   | .bot none τ => τ.allLifetimes
   | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
+  | .fnPtr _ αs τs τ_fn =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪ τ_fn.allLifetimes
   | .ifThenElse _ _ v τ_i_0 τ => v.allLifetimes ∪ τ_i_0.allLifetimes ∪ τ.allLifetimes
 
 /-- Symbols in all concrete payloads and non-layout BC annotations. -/
@@ -355,6 +366,7 @@ def Value.symbols : Value → Finset SymbolId
         vs.foldl (fun acc v => acc ∪ v.symbols) ∅
   | .bot none _ => ∅
   | .bot (some v) _ => v.symbols
+  | .fnPtr _ _ τs τ_fn => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪ τ_fn.symbols
   | .ifThenElse s _ v τ_i_0 τ => {s} ∪ v.symbols ∪ τ_i_0.symbols ∪ τ.symbols
 
 /-- Rename physical identities and non-layout annotations without changing runtime data. -/
@@ -405,6 +417,8 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
         (vs.map (Value.substSymbols σ))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (v.substSymbols σ)) τ
+  | .fnPtr f αs τs τ_fn =>
+      .fnPtr f αs (τs.map (BC.Value.substSymbols σ)) (τ_fn.substSymbols σ)
   | .ifThenElse s b v τ_i_0 τ =>
       .ifThenElse (σ s) b (v.substSymbols σ) (τ_i_0.substSymbols σ) (τ.substSymbols σ)
 
@@ -457,6 +471,8 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
         (vs.map (expand s b))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expand s b v)) τ
+  | .fnPtr f αs τs τ_fn =>
+      .fnPtr f αs τs (τ_fn.expand s b)
   | .ifThenElse s' b' v τ_i_0 τ =>
       if s = s' then expand s b v
       else .ifThenElse s' b' (expand s b v) (τ_i_0.expand s b) (τ.expand s b)
@@ -666,6 +682,7 @@ attribute [typst "avcrl" [true, true, true, true, true, true, true, true]] Value
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot
+attribute [typst "avfnptr" [true, true, true, true] false] Value.fnPtr
 attribute [typst "avite" [true, true, true, true, true] false] Value.ifThenElse
 attribute [typst "lvbool" [false] false] BorrowCheck.BC.Literal.Val.bool
 attribute [typst "lvu32" [false] false] BorrowCheck.BC.Literal.Val.u32

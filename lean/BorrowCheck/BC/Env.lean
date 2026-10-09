@@ -58,6 +58,9 @@ inductive Value where
       The type arguments record layout only; `υ⃗` are the current field types. -/
   | cons : String → Nat → List Value → List Value → Value
   | bot : Value → Value
+  /-- `fn(τ⃗) → τ`: a function pointer, with its input types and its output type
+      (step 1: it binds no lifetime). -/
+  | fnPtr : List Value → Value → Value
   | symbolic : SymbolId → Literal.Ty → Value
   | ifThenElse : SymbolId → Value → Value → Value
   deriving Inhabited
@@ -105,6 +108,7 @@ def Value.lifetimes : Value → Finset Lifetime
   | .cons _ _ _ υs =>
       υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
   | .bot _ => ∅
+  | .fnPtr τs τ => τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪ τ.lifetimes
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.lifetimes ∪ τ₁.lifetimes
 
@@ -141,6 +145,7 @@ def Value.allLifetimes : Value → Finset Lifetime
       τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
   | .bot τ => τ.allLifetimes
+  | .fnPtr τs τ => τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪ τ.allLifetimes
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes ∪ τ₁.allLifetimes
 
@@ -154,6 +159,7 @@ def Value.symbols : Value → Finset SymbolId
   | .shrBorrow _ τ | .mutLoan _ τ | .shrLoan _ τ | .box τ => τ.symbols
   | .resBorrow _ τ_p _ τ_f => τ_p.symbols ∪ τ_f.symbols
   | .resLoan _ τ_p τ_c _ τ_f => τ_p.symbols ∪ τ_c.symbols ∪ τ_f.symbols
+  | .fnPtr τs τ => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪ τ.symbols
   | .symbolic s _ => {s}
   | .ifThenElse s τ₀ τ₁ => {s} ∪ τ₀.symbols ∪ τ₁.symbols
 
@@ -174,6 +180,7 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .adt T αs τs => .adt T αs (τs.map (substSymbols σ))
   | .cons T n τs υs => .cons T n τs (υs.map (substSymbols σ))
   | .bot τ => .bot τ
+  | .fnPtr τs τ => .fnPtr (τs.map (substSymbols σ)) (substSymbols σ τ)
   | .symbolic s τ => .symbolic (σ s) τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbols σ τ₀) (substSymbols σ τ₁)
 
@@ -195,6 +202,7 @@ def Value.expand (s : SymbolId) (b : Bool) : Value → Value
   | .adt T αs τs => .adt T αs (τs.map (expand s b))
   | .cons T n τs υs => .cons T n τs (υs.map (expand s b))
   | .bot τ => .bot τ
+  | .fnPtr τs τ => .fnPtr (τs.map (expand s b)) (expand s b τ)
   | .symbolic s' τ => .symbolic s' τ
   | .ifThenElse s' τ₀ τ₁ =>
       if s = s' then
@@ -265,6 +273,7 @@ attribute [typst "tbox" [true]] Value.box
 attribute [typst "tadt" [true, true, true]] Value.adt
 attribute [typst "tcons" [true, true, true, false]] Value.cons
 attribute [typst "tbot" [true] false] Value.bot
+attribute [typst "tfnptr" [true, false]] Value.fnPtr
 attribute [typst "tsymb" [true, true] false] Value.symbolic
 attribute [typst "tite" [true, true, true] false] Value.ifThenElse
 attribute [typst "tbool"] Literal.Ty.bool

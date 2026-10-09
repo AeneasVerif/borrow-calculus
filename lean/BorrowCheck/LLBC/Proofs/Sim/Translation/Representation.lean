@@ -51,6 +51,13 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | lit hv hv' =>
       subst v; subst v'
       exact ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+  | fnPtr hv hfn hv' =>
+      subst v; subst v'
+      cases hr with
+      | fnPtr hv₀ hargs hw₀ =>
+          cases hv₀
+          exact .fnPtr rfl hargs hw₀
+      | _ => simp only [reduceCtorEq] at *
   | var hv hc hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢

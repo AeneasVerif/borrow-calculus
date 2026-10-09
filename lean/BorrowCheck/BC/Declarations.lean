@@ -71,9 +71,9 @@ structure Constructor where
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability and forgettability clauses
-    as sets of constraints on named parameters (`a : Move`,
-    `a : Forget`, `a : ∅`); here each clause is a *list* with one boolean entry
+    content. The reference writes the moveability, forgettability and
+    callability clauses as sets of constraints on named parameters (`a : Move`,
+    `a : Forget`, `a : Callable`, `a : ∅`); here each clause is a *list* with one boolean entry
     per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
     `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
@@ -93,6 +93,14 @@ structure TypeDecl where
   forget : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
+  /-- The mandatory callability clause: one boolean per type parameter,
+      marking the type parameters that may be used inside a function pointer
+      (`doc/BC/14-adt.typ`). -/
+  callable : List Bool
+  /-- The optional `has Callable` marker: when present, the type is callable
+      if its lifetimes are live and the marked type parameters are callable;
+      its absence means the type is *not* callable (`doc/BC/09-callable.typ`). -/
+  hasCallable : Bool
 
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
@@ -102,6 +110,13 @@ structure TypeDecl where
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
   (T_d.constructors[n]?).getD ⟨[]⟩
+
+/-- `T_d.callable[j]`: whether the `j`-th type parameter is marked as callable
+    by the callability clause. Total, as `TypeDecl.ctor`: an out-of-range index
+    is not marked. -/
+@[typst "dcallableclause" [true, true] false]
+def TypeDecl.callableClause (T_d : TypeDecl) (j : Nat) : Bool :=
+  (T_d.callable[j]?).getD false
 
 /-! ### Function declarations
 
@@ -148,6 +163,8 @@ structure FunDecl where
   forget : List Bool
   /-- The lifetime constraints declared by the function. -/
   lifetimeConstraints : Set LftConstraint
+  /-- The callability clauses: one boolean per type parameter. -/
+  callable : List Bool
 
 /-- `f_d.move[j]`: whether the `j`-th type parameter must be moveable.
 
@@ -163,6 +180,12 @@ def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
 @[typst "dforgetclause" [true, true] false]
 def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Bool :=
   (f_d.forget[j]?).getD false
+
+/-- `f_d.callable[j]`: whether the `j`-th type parameter must be callable.
+    Total, as `FunDecl.moveClause`. -/
+@[typst "dcallableclause" [true, true] false]
+def FunDecl.callableClause (f_d : FunDecl) (j : Nat) : Bool :=
+  (f_d.callable[j]?).getD false
 
 /-- A declaration context `𝒟`: the type declarations and the function
     declarations. -/
@@ -183,6 +206,8 @@ def TypeDecl.default : TypeDecl where
   move := none
   forget := []
   lifetimeConstraints := ∅
+  callable := []
+  hasCallable := false
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
 
@@ -288,6 +313,8 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
         (υs.map (Value.substDecl T_d αs τs))
         (ws.map (Value.substDecl T_d αs τs))
   | .bot τ => .bot (τ.substDecl T_d αs τs)
+  | .fnPtr υs τ =>
+      .fnPtr (υs.map (Value.substDecl T_d αs τs)) (τ.substDecl T_d αs τs)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
@@ -358,6 +385,59 @@ def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
     (τ : Value) : Value :=
   τ.substDecl f_d.binders (αs.map some) τs
 
+/-- The signature of a function instantiated with lifetime and type arguments
+    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)): the type of
+    a pointer to the function, and its instantiated lifetime constraints. -/
+structure FnSig where
+  /-- `s.type`: the type of a pointer to the instantiated function. -/
+  type : Value
+  /-- `s.constraints`: the instantiated lifetime constraints, between optional
+      lifetimes; the pair `(α?, β?)` stands for `α? ≤ β?`. -/
+  constraints : Set (Option Lifetime × Option Lifetime)
+
+attribute [typst "fnsigtype" [true] false] FnSig.type
+attribute [typst "fnsigconstraints" [true] false] FnSig.constraints
+
+/-- `Γ ⊢ C`: every constraint `α? ≤ β?` of `C` holds in `Γ`
+    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). -/
+@[typst "lftsatisfies" [true, true] false]
+def LftCtx.Satisfies (Γ : LftCtx) (C : Set (Option Lifetime × Option Lifetime)) :
+    Prop :=
+  ∀ c ∈ C, LftLe Γ c.1 c.2
+
+/-- `sig_𝒟(f, α?⃗, τ⃗)` for `𝒟[f] = f_d`: the signature of `f` instantiated
+    with the optional lifetime arguments `αs` and the type arguments `τs`
+    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)):
+    `.type ::= fn(σ(τ⃗_k)) → σ(f_d.output)` and
+    `.constraints ::= {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`, where
+    `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}`.
+
+    As for `Value.substFunDecl`, `σ` is `Value.substDecl` (resp.
+    `TypeDecl.lftArg`) at `f_d.binders`, so a lifetime that `f_d` does not bind
+    is mapped to `∅`; `FunDecl.WellFormed` rules that case out for the
+    signature. The signature is a function of the declaration rather than of
+    the name: the lookup `𝒟[f] = f_d` is a separate premise of the rules that
+    use it. -/
+@[typst "tfnsigdecl" [true, true, true] false]
+def FunDecl.sig (f_d : FunDecl) (αs : List (Option Lifetime)) (τs : List Value) :
+    FnSig where
+  type := .fnPtr (f_d.inputs.map (fun p => p.2.substDecl f_d.binders αs τs))
+    (f_d.output.substDecl f_d.binders αs τs)
+  constraints := { c | ∃ c₀ ∈ f_d.lifetimeConstraints,
+    c = (f_d.binders.lftArg αs c₀.shorter, f_d.binders.lftArg αs c₀.longer) }
+
+/-- `sig_𝒟(f, α⃗?, τ⃗)`: the signature of the function `f` declared in `𝒟`,
+    instantiated with `α⃗?` and `τ⃗` (`FunDecl.sig`). The lookup is total: an
+    undeclared function yields the default type and no constraints. The rules
+    using it only apply it to functions whose declaration exists (well-formed
+    function pointers), so the default is never observed. -/
+@[typst "tfnsig" [true, true, true, true] false]
+def DeclCtx.fnSig (D : DeclCtx) (f : String) (αs : List (Option Lifetime))
+    (τs : List Value) : FnSig :=
+  match D.funs f with
+  | some f_d => f_d.sig αs τs
+  | none => { type := default, constraints := ∅ }
+
 /-- `σ(α)`: the actual lifetime argument substituted for a lifetime bound by
     `f_d`. A lifetime that `f_d` does not bind is mapped to `∅`; `FunDecl.WellFormed`
     rules that case out for the input, output and local types. -/
@@ -369,11 +449,13 @@ def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
   | none => none
 
 /-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
-    type variables, with the `Move` constraints of its move clause and the
-    `Forget` constraints of its forget clause. As for `TypeDecl.tyVarCtx`, one
-    context carries both clauses: moveability only ever reads `Move` constraints
-    and the forgettable judgement only ever reads `Forget` constraints, so neither
-    clause is observable by the other condition. -/
+    type variables, with the `Move` constraints of its move clause, the
+    `Forget` constraints of its forget clause and the `Callable` constraints of
+    its callable clause. As for `TypeDecl.tyVarCtx`, one context carries all the
+    clauses: moveability only ever reads `Move` constraints, the forgettable
+    judgement only ever reads `Forget` constraints and callability only ever
+    reads `Callable` constraints, so no clause is observable by another
+    condition. -/
 @[typst "dtyvarctx" [true] false]
 def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
   { names := { a | a ∈ f_d.typeVars }
@@ -383,7 +465,10 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
             f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
         (∃ i, ∃ _ : i < f_d.typeVars.length,
             f_d.forget[i]? = some true ∧
-            c = ⟨f_d.typeVars[i], .forget⟩) } }
+            c = ⟨f_d.typeVars[i], .forget⟩) ∨
+        (∃ i, ∃ _ : i < f_d.typeVars.length,
+            f_d.callable[i]? = some true ∧
+            c = ⟨f_d.typeVars[i], .callable⟩) } }
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
     signature lifetimes are live *and frozen*: they must outlive the body.

@@ -31,7 +31,7 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
       | none => []
       | some v => v.namespaceAtoms
   | .deadMutBorrow .. | .deadShrBorrow .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
-  | .cyclicResBorrow .. => []
+  | .cyclicResBorrow .. | .fnPtr .. => []
 
 private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -50,7 +50,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
   case literalValue | cyclicMutBorrow | shrBorrow
     | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty
-    | activatedResBorrowRight | activatedResLoanRight =>
+    | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
       intros
       subst_vars
       simpa only [Value.namespaceAtoms] using List.Subset.refl _
@@ -122,7 +122,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | box | bot | tuple | mutBorrow
-    | adt | ifThenElse =>
+    | adt | ifThenElse | fnPtr =>
       intros
       trivial
 
@@ -233,7 +233,7 @@ private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
             (.fieldAdt rfl (by simpa only [he] using List.getElem?_eq_getElem hi)
               rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
-      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+      | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
           simp [Value.namespaceAtoms] at ha
 
 private theorem Read.namespaceAtoms {v w : Value} {P : PathElems}
@@ -2251,7 +2251,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow
       | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-      | shrBorrow | deadShrBorrow | adt | bot | ifThenElse =>
+      | shrBorrow | deadShrBorrow | adt | bot | ifThenElse | fnPtr =>
           simp [Value.loanKindIdx] at h
 
 private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
@@ -2573,7 +2573,7 @@ private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
   | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | box | adt | bot | ifThenElse =>
+  | cyclicResLoan | cyclicResBorrow | box | adt | bot | ifThenElse | fnPtr =>
       cases ha
 
 private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -2591,7 +2591,7 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | box | adt | bot =>
+  | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
       cases ha
 
 theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}

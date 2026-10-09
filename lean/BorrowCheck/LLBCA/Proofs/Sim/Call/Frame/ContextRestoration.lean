@@ -72,6 +72,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         value_wf_restore hΓ hdead (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
         h.2.2.mono hΓ⟩
   | lit q l => trivial
+  | fnPtr f αs τs τ_fn => exact Value.WellFormed.fnPtr_mono hΓ (fun _ => hdead) h
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hΓ hdead (fun hr => hvars (.var rfl rfl hr)) hw

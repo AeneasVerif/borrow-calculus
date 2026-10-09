@@ -152,6 +152,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       source = .ifThenElse s b v τ_i_0 τ →
       Moveable D Δ Ω v →
       Moveable D Δ Ω source
+  /-- Moveable-FnPtr -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {f : String}
+      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn → Moveable D Δ Ω v
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
     former always carries a non-empty lifetime, the latter hides a value that is
@@ -244,6 +248,18 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Compat D τ τ' →
       BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
+  /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
+      above the instantiated signature (BC may copy a function pointer through a
+      shared borrow, at the type given by the shared view). -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value} {f : String}
+      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ'_fn τ' : BC.Value}
+      {τs' : List BC.Value},
+      v = .fnPtr f αs τs τ_fn →
+      v' = .fnPtr f αs τs τ'_fn →
+      τ'_fn = .fnPtr τs' τ' →
+      BC.Subtype D Δ.toBC Γ ∅ (D.fnSig f αs τs).type τ'_fn →
+      BC.Value.AllValidLifetimes Γ τ'_fn →
+      Copy D Δ Γ v v'
 
 /-! ### Operand evaluation
 
@@ -458,6 +474,20 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω o v_inner Ω' →
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
+  /-- Rv-FnPtr: the conditions on the instantiation are checked by BC
+      (`Rv-FnPtr`); the function pointer records the function, its
+      instantiation and its visible type. -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω'} {f : String} {f_d : BC.FunDecl}
+      {αs : List Lifetime} {τs : List BC.Value} {τ_fn : BC.Value},
+      rv = .fnPtr f αs τs →
+      D.HasFunDecl f f_d →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
+      τ_fn = (f_d.sig (αs.map some) τs).type →
+      v = .fnPtr f (αs.map some) τs τ_fn →
+      Ω' = Ω →
+      EvalRv D Δ Γ Ω rv v Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Moveable.lit
@@ -479,6 +509,7 @@ attribute [docRule "FakeMutableLoan"] Moveable.fakeMutLoan
 attribute [docRule "CyclicMutableLoan"] Moveable.cyclicMutLoan
 attribute [docRule "SharedLoan"] Moveable.shrLoan
 attribute [docRule "IfThenElse"] Moveable.ifThenElse
+attribute [docRule "FnPtr"] Moveable.fnPtr
 attribute [docRule "Var"] Copy.var
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Literal-Value"] Copy.literalValue
@@ -493,6 +524,7 @@ attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Symbolic-Elim"] Copy.symbolicElim
 attribute [docRule "IfThenElse-Skip"] Copy.ifThenElseSkip
 attribute [docRule "IfThenElse"] Copy.ifThenElse
+attribute [docRule "FnPtr"] Copy.fnPtr
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
@@ -508,6 +540,7 @@ attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new
+attribute [docRule "FnPtr"] EvalRv.fnPtr
 
 end BorrowCheck.LLBCA
 

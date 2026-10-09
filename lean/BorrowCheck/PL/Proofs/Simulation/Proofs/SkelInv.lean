@@ -54,7 +54,7 @@ theorem current_children {v w : LLBC.Value} {ℓ : LLBC.LoanId}
       subst hw
       rfl
   | lit | tuple | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrLoan | shrBorrow
-  | box | adt | bot =>
+  | box | adt | bot | fnPtr =>
       cases h
 
 theorem Skel.current_bwd (hns : NodeStep D N) {v v' w' : LLBC.Value} {ℓ : LLBC.LoanId}

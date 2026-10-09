@@ -56,7 +56,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | adt | bot | ifThenElse => simp [Value.ReservedImage] at h
+  | deadShrBorrow | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 /-- Plain observations cannot come from a reserved runtime origin once the
     actual source WF and liveness are available. This includes empty ML. -/
@@ -114,8 +114,40 @@ def Value.HiddenShrLoan (v : Value) (τ : BC.Value) : Prop :=
   ∃ (ℓ : LoanId) (α : Option Lifetime) (v_inner : Value),
     v = .shrLoan false ℓ α v_inner ∧ v_inner.toBC = τ
 
+/-- A value whose top-level function pointer (if any) has a function-pointer
+    shaped visible type; implied by well-formedness (`Value.WellFormed`). -/
+def Value.FnPtrShaped (v : Value) : Prop :=
+  ∀ (f : String) (αs : List (Option Lifetime)) (τs : List BC.Value) (τ_fn : BC.Value),
+    v = .fnPtr f αs τs τ_fn → ∃ τs' τ', τ_fn = .fnPtr τs' τ'
+
+theorem Value.WellFormed.fnPtrShaped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    (h : v.WellFormed D Δ Γ Α allowDead) : v.FnPtrShaped := by
+  intro f αs τs τ_fn hv
+  subst hv
+  exact h.fnPtr_shape
+
+/-- A value with a child has no function pointer at its top. -/
+theorem Value.FnPtrShaped.of_childAt {v c : Value} {e : PathElem}
+    (h : v.childAt e = some c) : v.FnPtrShaped := by
+  intro f αs τs τ_fn hv
+  subst hv
+  simp [Value.childAt] at h
+
+private def structuralHead : BC.Value → Bool
+  | .box _ | .tuple _ | .cons .. | .mutBorrow .. | .shrBorrow ..
+  | .mutLoan .. | .shrLoan .. => true
+  | _ => false
+
+private theorem fnPtr_visible_structural_absurd {v : Value} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (hfn : v.FnPtrShaped)
+    (hv : v = .fnPtr f αs τs τ_fn) (hhead : structuralHead τ_fn = true) : False := by
+  obtain ⟨τs', τ', rfl⟩ := hfn f αs τs τ_fn hv
+  simp [structuralHead] at hhead
+
 theorem toBC_box_inv {v : Value} {τ : BC.Value}
-    (h : v.toBC = .box τ) :
+    (hfn : v.FnPtrShaped) (h : v.toBC = .box τ) :
     (∃ v', v = .box v' ∧ v'.toBC = τ) ∨
     v.HiddenMutLoan (.box τ) ∨
     v.HiddenCyclicMutLoan (.box τ) ∨
@@ -145,6 +177,9 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
@@ -155,7 +190,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     conversion ignores. Only a separate WF premise forces that list to None. -/
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {τs μs : List BC.Value}
-    (h : v.toBC = .cons T n τs μs) :
+    (hfn : v.FnPtrShaped) (h : v.toBC = .cons T n τs μs) :
     (∃ (αs? : Option (List (Option Lifetime))) (vs : List Value),
       v = .adt T n true αs? τs vs ∧
       vs.length = μs.length ∧
@@ -189,6 +224,9 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
@@ -196,7 +234,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     simp only [reduceCtorEq] at *
 
 theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
-    (h : v.toBC = .tuple τs) :
+    (hfn : v.FnPtrShaped) (h : v.toBC = .tuple τs) :
     (∃ vs, v = .tuple vs ∧
       vs.length = τs.length ∧
       ∀ i (hi : i < vs.length) (hi' : i < τs.length),
@@ -229,6 +267,9 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
@@ -236,7 +277,7 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     simp only [reduceCtorEq] at *
 
 theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
-    {τ_p τ_c : BC.Value} (h : v.toBC = .mutBorrow α τ_p τ_c) :
+    {τ_p τ_c : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutBorrow α τ_p τ_c) :
     (∃ ℓ α₀ τ_p₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p₀ τ_p v_cur ∧ v_cur.toBC = τ_c) ∨
     (∃ τ_p_0 τ_c_0, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) ∨
@@ -277,6 +318,9 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutLoanVisible | adt | cons | virtualMutLoan
       | cyclicMutLoanVisible | fakeMutLoan | shrLoanVisible | shrBorrow
       | deadShrBorrow | box | bot =>
@@ -284,7 +328,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     simp only [reduceCtorEq] at *
 
 theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
-    {τ : BC.Value} (h : v.toBC = .mutLoan α τ) :
+    {τ : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .mutLoan α τ) :
     (∃ ℓ α₀ α' τ_f τs,
       v = .mutLoan true ℓ α₀ α' τ_f τs ∧
       α = some α' ∧ latestFuture τ_f τs = τ) ∨
@@ -336,13 +380,16 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩))))))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
       | cyclicMutBorrow | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
     intros
     simp only [reduceCtorEq] at *
 
 theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
-    {τ : BC.Value} (h : v.toBC = .shrLoan α τ) :
+    {τ : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrLoan α τ) :
     (∃ ℓ v_inner, v = .shrLoan true ℓ α v_inner ∧ v_inner.toBC = τ) ∨
     v.HiddenMutLoan (.shrLoan α τ) ∨
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
@@ -372,6 +419,9 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩)))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrBorrow | deadShrBorrow | box | bot =>
@@ -379,7 +429,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     simp only [reduceCtorEq] at *
 
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
-    {τ_b : BC.Value} (h : v.toBC = .shrBorrow α τ_b) :
+    {τ_b : BC.Value} (hfn : v.FnPtrShaped) (h : v.toBC = .shrBorrow α τ_b) :
     (∃ ℓ α₀ τ₀, v = .shrBorrow ℓ α₀ τ₀ α τ_b) ∨
     (∃ τ_b_0, v = .deadShrBorrow α τ_b_0 τ_b) ∨
     v.HiddenMutLoan (.shrBorrow α τ_b) ∨
@@ -414,6 +464,9 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     intros
     subst_vars
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, trivial⟩))))
+  case fnPtr =>
+    intro f αs τs τ_fn hv hτ
+    exact (fnPtr_visible_structural_absurd hfn hv (by rw [← hτ]; rfl)).elim
   case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | box | bot =>

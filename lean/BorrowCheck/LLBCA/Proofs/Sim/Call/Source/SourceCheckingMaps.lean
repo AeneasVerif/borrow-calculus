@@ -89,6 +89,14 @@ theorem instantiate_source_value_checking_map
       hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩)))
     simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
       congrArg BC.Value.tuple hvs
+  case fnPtr =>
+    intro τs τ ihs ih hw hm
+    rw [BC.Value.WellFormed.fnPtr_iff] at hw
+    simp only [BC.Value.symbols] at hm
+    have hτs := ihs hw.1 (fun v hv s hs => hm s (Finset.mem_union_left _
+      ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))))
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, List.map_map] at hτs ⊢
+    rw [hτs, ih hw.2 (fun s hs => hm s (Finset.mem_union_right _ hs))]
   case mutBorrow =>
     intro α p c ihp ihc hw hm
     obtain ⟨hc, hp, hcw⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hw

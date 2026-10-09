@@ -262,7 +262,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     ∀ {Q ℓ α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ α₀ τ₀ α τ) →
       ∃ R β₀ σ₀ β σ, Read v R (.shrBorrow ℓ β₀ σ₀ β σ) ∧ BC.Compat D σ₀ τ₀ := by
   induction h with
-  | lit hv hv' | literalValue hv hv' =>
+  | lit hv hv' | literalValue hv hv' | fnPtr hv hv' =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv'
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2

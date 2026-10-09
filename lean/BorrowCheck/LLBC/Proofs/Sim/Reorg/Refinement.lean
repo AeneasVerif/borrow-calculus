@@ -16,7 +16,8 @@ def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
   | .resLoan _ v _ | .cyclicResLoan _ _ v =>
       v.SharedBorrowTypes P
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.SharedBorrowTypes P
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .resBorrow .. | .cyclicResBorrow .. => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .resBorrow .. | .cyclicResBorrow ..
+  | .fnPtr .. => True
 
 def Env.SharedBorrowTypes (P : BC.Value → Prop) (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.SharedBorrowTypes P

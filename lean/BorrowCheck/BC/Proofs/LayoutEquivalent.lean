@@ -26,6 +26,8 @@ theorem Value.LayoutEquivalent.symm {D : DeclCtx} {v w : Value}
       exact .cons hw hv hlent.symm (fun i hi => (ht i (by omega)).symm)
         hlenv.symm (fun i hi => ih i (by omega))
   | bot hv hw hc => exact .bot hw hv hc.symm
+  | fnPtr hv hw hlen hs h ihs ih =>
+      exact .fnPtr hw hv hlen.symm (fun i hi => ihs i (by omega)) ih
   | ifThenElse hv hw ha hb iha ihb => exact .ifThenElse hw hv iha ihb
 
 theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
@@ -41,7 +43,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .tuple rfl hu (hlen.trans hlen') (fun i hi => ih i hi (hs' i (by omega)))
       | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | resBorrow he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
       cases h' with
@@ -50,7 +52,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .mutBorrow rfl hu (ihp hp') (ihc hc')
       | tuple he | shrBorrow he | mutLoan he | shrLoan he | resBorrow he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
       cases h' with
@@ -59,7 +61,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .shrBorrow rfl hu (ih h')
       | tuple he | mutBorrow he | mutLoan he | shrLoan he | resBorrow he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | mutLoan hv hw h ih =>
       subst hv; subst hw
       cases h' with
@@ -68,7 +70,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .mutLoan rfl hu (ih h')
       | tuple he | mutBorrow he | shrBorrow he | shrLoan he | resBorrow he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | shrLoan hv hw h ih =>
       subst hv; subst hw
       cases h' with
@@ -77,7 +79,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .shrLoan rfl hu (ih h')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | resBorrow he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
       cases h' with
@@ -86,7 +88,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .resBorrow rfl hu (ihp hp') (ihf hf')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resLoan he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
       cases h' with
@@ -95,7 +97,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .resLoan rfl hu (ihp hp') (ihc hc') (ihf hf')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | box he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resBorrow he | box he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | box hv hw h ih =>
       subst hv; subst hw
       cases h' with
@@ -104,7 +106,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .box rfl hu (ih h')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | adt he | cons he | bot he | ifThenElse he => cases he
+      | resBorrow he | resLoan he | adt he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
       cases h' with
@@ -113,7 +115,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .adt rfl hu hd (hlen.trans hlen') (fun i hi => ih i hi (hs' i (by omega)))
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | box he | cons he | bot he | ifThenElse he => cases he
+      | resBorrow he | resLoan he | box he | cons he | bot he | ifThenElse he | fnPtr he => cases he
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       cases h' with
@@ -124,7 +126,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
             (fun i hi => (ht i hi).trans (ht' i (by omega)))
             (hlen.trans hlen') (fun i hi => ih i hi (hs' i (by omega)))
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | box he | adt he | bot he | ifThenElse he => cases he
+      | resBorrow he | resLoan he | box he | adt he | bot he | ifThenElse he | fnPtr he => cases he
   | bot hv hw hc =>
       subst hv; subst hw
       cases h' with
@@ -133,7 +135,18 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .bot rfl hu (hc.trans hc')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | box he | adt he | cons he | ifThenElse he => cases he
+      | resBorrow he | resLoan he | box he | adt he | cons he | ifThenElse he | fnPtr he => cases he
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      cases h' with
+      | refl he => exact .fnPtr rfl he.symm hlen hs h
+      | fnPtr he hu hlen' hs' h' =>
+          cases he
+          exact .fnPtr rfl hu (hlen.trans hlen') (fun i hi => ihs i hi (hs' i (by omega)))
+            (ih h')
+      | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
+      | resBorrow he | resLoan he | box he | adt he | cons he | bot he
+      | ifThenElse he => cases he
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       cases h' with
@@ -142,7 +155,7 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
           cases he
           exact .ifThenElse rfl hu (iha ha') (ihb hb')
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
-      | resBorrow he | resLoan he | box he | adt he | cons he | bot he => cases he
+      | resBorrow he | resLoan he | box he | adt he | cons he | bot he | fnPtr he => cases he
 
 private theorem fold_symbols_eq {vs ws : List Value}
     (hlen : vs.length = ws.length)
@@ -197,6 +210,9 @@ theorem Value.LayoutEquivalent.symbols {D : DeclCtx} {v w : Value}
   | bot hv hw hc =>
       subst hv; subst hw
       simp only [Value.symbols]
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      simp only [Value.symbols, ih, fold_symbols_eq hlen ihs]
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       simp only [Value.symbols, iha, ihb]
@@ -216,6 +232,7 @@ theorem Value.LayoutEquivalent.isBot {D : DeclCtx} {v w : Value}
   | adt hv hw => subst hv; subst hw; rfl
   | cons hv hw => subst hv; subst hw; rfl
   | bot hv hw => subst hv; subst hw; rfl
+  | fnPtr hv hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 
 /-- Only binding values vary; names and their order are retained. -/

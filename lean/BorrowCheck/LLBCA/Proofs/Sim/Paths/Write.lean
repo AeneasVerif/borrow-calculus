@@ -480,7 +480,7 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
       | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.ImagePathStep] at hs
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | ifThenElse =>
+  | ifThenElse | fnPtr =>
       simp [Value.ReservedImage] at hr
 
 private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
@@ -526,7 +526,7 @@ private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c
       | true => simp [Value.toBC] at hto
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | box | adt | bot | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse =>
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
       simp [Value.ImagePathStep] at hs
 
 /-- **Peel the leading hidden shared loans off a write.**
@@ -664,7 +664,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨v_inner, rfl, hto_inner⟩ :=
-        (toBC_box_inv hto_old).resolve_right
+        (toBC_box_inv (.of_childAt hchild) hto_old).resolve_right
           (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst hchild
@@ -714,7 +714,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-      rcases toBC_mutLoan_inv hto_old with
+      rcases toBC_mutLoan_inv (.of_childAt hchild) hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
@@ -787,7 +787,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-      rcases toBC_mutBorrow_inv hto_old with
+      rcases toBC_mutBorrow_inv (.of_childAt hchild) hto_old with
         ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
@@ -890,7 +890,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
         simp only [BC.PathElem.toLLBCA] at hchild hread hwl
         obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
-          (toBC_shrLoan_inv hto_old).resolve_right
+          (toBC_shrLoan_inv (.of_childAt hchild) hto_old).resolve_right
             (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
@@ -946,7 +946,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨vs, rfl, hlen, htos⟩ :=
-        (toBC_tuple_inv hto_old).resolve_right
+        (toBC_tuple_inv (.of_childAt hchild) hto_old).resolve_right
           (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
       simp only [Value.childAt] at hchild
       obtain ⟨hiType, hgetType⟩ :=
@@ -1025,7 +1025,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       obtain ⟨αs?, vs, rfl, hlen, htos⟩ :=
-        (toBC_cons_inv hto_old).resolve_right
+        (toBC_cons_inv (.of_childAt hchild) hto_old).resolve_right
           (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
       simp only [Value.childAt] at hchild
       obtain ⟨hiType, hgetType⟩ :=

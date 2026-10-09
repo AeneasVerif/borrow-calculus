@@ -24,6 +24,7 @@ theorem Value.ind {motive : Value → Prop}
       (∀ v ∈ vs, motive v) → motive (.adt T n τs vs))
     (bot : ∀ τ, motive (.bot τ))
     (ptr : ∀ π τ, motive (.ptr π τ))
+    (fnPtr : ∀ f τs, motive (.fnPtr f τs))
     (v : Value) : motive v := by
   induction v using Value.rec (motive_2 := fun vs => ∀ v ∈ vs, motive v) with
   | lit lv => exact lit lv
@@ -31,6 +32,7 @@ theorem Value.ind {motive : Value → Prop}
   | adt T n τs vs ih => exact adt T n τs vs ih
   | bot τ => exact bot τ
   | ptr π τ => exact ptr π τ
+  | fnPtr f τs => exact fnPtr f τs
   | nil =>
       rename_i w hw
       simp at hw
@@ -48,6 +50,9 @@ theorem Value.ind {motive : Value → Prop}
 
 @[simp] theorem Value.ids_ptr (π : Path) (τ : BC.Value) :
     (Value.ptr π τ).ids = {π.id_block} := rfl
+
+@[simp] theorem Value.ids_fnPtr (f : String) (τs : List BC.Value) :
+    (Value.fnPtr f τs).ids = ∅ := rfl
 
 @[simp] theorem Value.ids_tuple (vs : List Value) :
     (Value.tuple vs).ids = Values.ids vs := rfl
@@ -106,6 +111,10 @@ theorem Path.rename_mk (σ : BlockRenaming) (id_block : BlockId)
     (Value.ptr π τ).rename σ = .ptr (π.rename σ) τ := by
   simp only [Value.rename]
 
+@[simp] theorem Value.rename_fnPtr (σ : BlockRenaming) (f : String) (τs : List BC.Value) :
+    (Value.fnPtr f τs).rename σ = .fnPtr f τs := by
+  simp only [Value.rename]
+
 @[simp] theorem Value.rename_tuple (σ : BlockRenaming) (vs : List Value) :
     (Value.tuple vs).rename σ = .tuple (vs.map (Value.rename σ)) := by
   simp only [Value.rename]
@@ -121,6 +130,7 @@ theorem Value.rename_congr {σ τ : BlockRenaming} (v : Value)
   induction v using Value.ind with
   | lit lv => simp
   | bot t => simp
+  | fnPtr f τs => simp
   | ptr π t =>
       simp only [Value.rename_ptr, Path.rename, Value.ids_ptr] at *
       change Value.ptr ⟨σ π.id_block, π.projs⟩ t =
@@ -142,6 +152,7 @@ theorem Value.rename_congr {σ τ : BlockRenaming} (v : Value)
   induction v using Value.ind with
   | lit lv => simp
   | bot t => simp
+  | fnPtr f τs => simp
   | ptr π t => simp
   | tuple vs ih =>
       have h : ∀ w ∈ vs, Value.rename (1 : BlockRenaming) w = id w := ih
@@ -161,6 +172,7 @@ theorem Value.rename_rename (σ τ : BlockRenaming) (v : Value) :
   induction v using Value.ind with
   | lit lv => simp
   | bot t => simp
+  | fnPtr f τs => simp
   | ptr π t => simp [Path.rename_rename]
   | tuple vs ih =>
       simp only [Value.rename_tuple, List.map_map]
@@ -174,6 +186,7 @@ theorem Value.ids_rename (σ : BlockRenaming) (v : Value) :
   induction v using Value.ind with
   | lit lv => simp
   | bot t => simp
+  | fnPtr f τs => simp
   | ptr π t => simp
   | tuple vs ih =>
       simp only [Value.rename_tuple, Value.ids_tuple]
@@ -209,6 +222,7 @@ theorem Value.layout_rename (D : BC.DeclCtx) (σ : BlockRenaming) (v : Value) :
   induction v using Value.ind with
   | lit lv => simp [Value.layout]
   | bot t => simp [Value.layout]
+  | fnPtr f τs => simp
   | ptr π t => simp [Value.layout]
   | tuple vs ih =>
       simp only [Value.rename_tuple, Value.layout]

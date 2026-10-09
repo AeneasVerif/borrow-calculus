@@ -307,6 +307,12 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
       cases hw with
       | base hS' _ => exact (hS hS').elim
       | _ => simp_all
+  | fnPtr hv =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | _ => simp_all
   | var hv hτ hc =>
       intro S v' hS hr hw
       subst hv

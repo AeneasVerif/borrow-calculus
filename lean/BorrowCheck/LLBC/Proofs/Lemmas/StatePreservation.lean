@@ -15,7 +15,7 @@ def Value.borrowWeight : Value → Nat
   | .cyclicResBorrow .. => 3
   | .shrLoan _ v | .box _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.borrowWeight
   | .tuple vs | .adt _ _ _ vs => (vs.map Value.borrowWeight).sum
-  | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan .. => 0
+  | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan .. | .fnPtr .. => 0
 
 def EnvElem.borrowWeight : EnvElem → Nat
   | .binding _ v => v.borrowWeight
@@ -483,6 +483,7 @@ theorem Moveable.stripSharedLoans {Ω : Env} {v : Value} (h : Moveable Ω v) :
     Moveable Ω.stripSharedLoans v.stripSharedLoans := by
   induction h with
   | lit he => subst he; simp only [Value.stripSharedLoans]; exact .lit rfl
+  | fnPtr he => subst he; simp only [Value.stripSharedLoans]; exact .fnPtr rfl
   | tuple he hm ih =>
       subst he
       simp only [Value.stripSharedLoans]
@@ -570,7 +571,8 @@ theorem EvalStmt.free_borrowWeight {D : BC.DeclCtx} {Ω Ω' : Env} {n : Nat}
   | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs
   | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs
   | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs
-  | callBodyStop hs => cases hs
+  | callBodyStop hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs =>
+      cases hs
 
 end BorrowCheck.LLBC
 

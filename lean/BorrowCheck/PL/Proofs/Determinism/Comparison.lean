@@ -353,7 +353,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | operand hrv hop hS₁ =>
       cases h' with
       | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
-      | boolNeg hrv' | u32Add hrv' =>
+      | boolNeg hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | operand hrv' hop' hS₁' =>
           rw [hrv] at hrv'
@@ -366,7 +366,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | mutBorrow hrv hplace hlayout hτ hv hS₁ =>
       cases h' with
       | operand hrv' | resBorrow hrv' | shrBorrow hrv' | new hrv'
-      | boolNeg hrv' | u32Add hrv' =>
+      | boolNeg hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | mutBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -383,7 +383,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | resBorrow hrv hplace hlayout hτ hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | shrBorrow hrv' | new hrv'
-      | boolNeg hrv' | u32Add hrv' =>
+      | boolNeg hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | resBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -400,7 +400,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | shrBorrow hrv hplace hlayout hτ hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | new hrv'
-      | boolNeg hrv' | u32Add hrv' =>
+      | boolNeg hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | shrBorrow hrv' hplace' hlayout' hτ' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -417,7 +417,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | @new S₁₀ rv op v v_op id_block π τ τ_op hrv hop hfresh hπ hlayout hτ hS₁ hv =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | boolNeg hrv' | u32Add hrv' =>
+      | boolNeg hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | @new S₁₁ rv' op' v'' v_op' id_block' π' τ' τ_op' hrv' hop' hfresh' hπ'
           hlayout' hτ' hS₁' hv' =>
@@ -454,7 +454,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | boolNeg hrv hop hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | u32Add hrv' =>
+      | new hrv' | u32Add hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | boolNeg hrv' hop' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -470,7 +470,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
   | u32Add hrv hop₀ hop₁ hv hS₁ =>
       cases h' with
       | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
-      | new hrv' | boolNeg hrv' =>
+      | new hrv' | boolNeg hrv' | fnPtr hrv' =>
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | u32Add hrv' hop₀' hop₁' hv' hS₁' =>
           rw [hrv] at hrv'
@@ -485,6 +485,19 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
           injection hlitb with hnb
           subst hna
           subst hnb
+          refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
+          · rw [Value.rename_one, hv, hv']
+          · rw [State.rename_one, hS₁, hS₁']
+  | fnPtr hrv hdecl hαs hτs hv hS₁ =>
+      cases h' with
+      | operand hrv' | mutBorrow hrv' | resBorrow hrv' | shrBorrow hrv'
+      | new hrv' | boolNeg hrv' | u32Add hrv' =>
+          rw [hrv] at hrv'; exact absurd hrv' (by simp)
+      | fnPtr hrv' hdecl' hαs' hτs' hv' hS₁' =>
+          rw [hrv] at hrv'
+          injection hrv' with hf _ hτ
+          subst hf
+          subst hτ
           refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩
           · rw [Value.rename_one, hv, hv']
           · rw [State.rename_one, hS₁, hS₁']

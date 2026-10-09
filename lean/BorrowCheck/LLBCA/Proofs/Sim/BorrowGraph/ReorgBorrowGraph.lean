@@ -50,7 +50,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
-    | adt T n cons bs ts vs | bot v τ => cases hbid
+    | adt T n cons bs ts vs | bot v τ | fnPtr f αs τs τ_fn => cases hbid
   have hloanMem : ℓ ∈ loan.zeroLoans :=
     (Read.base (v := loan) rfl rfl).mem_zeroLoans rfl hlid
   obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hsequence
@@ -312,6 +312,10 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv
       subst hw
       exact ⟨rfl, id⟩
+  | fnPtr hv hw =>
+      subst hv
+      subst hw
+      exact ⟨rfl, id⟩
   | var hv hw hinner ih
   | virtualMutLoan hv hw hinner hf hlen hviews ih
   | fakeMutLoan hv hw hinner ih
@@ -425,6 +429,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
     exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   case lit => intros; simp only [Value.substLifetimes]; exact ⟨trivial, id⟩
+  case fnPtr => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case mutLoan => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case cyclicMutLoan => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩
   case shrBorrow => intros; simp only [Value.substLifetimes]; exact ⟨rfl, id⟩

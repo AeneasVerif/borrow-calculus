@@ -24,7 +24,7 @@ theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
   cases hf with
   | mutBorrow he ht hc => cases he; exact ⟨ht, hc⟩
   | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
-  | resBorrow he | resLoan he | adt he | cons he | struct he | bot he => cases he
+  | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
   | symbolic he => cases he
   | ifThenElse he => cases he
 

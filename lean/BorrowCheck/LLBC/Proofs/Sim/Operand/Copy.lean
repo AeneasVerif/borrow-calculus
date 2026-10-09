@@ -48,6 +48,12 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at he
       subst w
       exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
+  | fnPtr hv hv' =>
+      intro hD w hw he
+      subst hv; subst hv'
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', hτs, rfl⟩ := he
+      exact ⟨_, .fnPtr rfl rfl, .fnPtr rfl hτs rfl⟩
   | var hv hv' hc h ih =>
       intro hD w hw he
       subst hv; subst hv'

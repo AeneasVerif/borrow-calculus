@@ -25,7 +25,7 @@ private theorem CurrentReservedRoot.backward
     (ho : CurrentReservedRoot D Δ Γ observer promise current futureLifetime future target) :
     CurrentReservedRoot D Δ Γ observer promise current futureLifetime future source := by
   revert ho
-  induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -82,6 +82,9 @@ private theorem CurrentReservedRoot.backward
       subst ht
       intro ho
       exact ho.elim
+  | fnPtr hs ht =>
+      subst ht
+      exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 theorem SharedSubtype.live_reserved_current
@@ -128,7 +131,7 @@ theorem SharedSubtype.live_reserved_source
   | resLoan a p c b f => exact .inl ⟨a, p, c, b, f, rfl⟩
   | mutLoan a c => exact .inr (.inl ⟨a, c, rfl⟩)
   | shrLoan a c => exact .inr (.inr ⟨a, c, rfl⟩)
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot => exact ho.elim
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr => exact ho.elim
 
 end BorrowCheck.BC
 

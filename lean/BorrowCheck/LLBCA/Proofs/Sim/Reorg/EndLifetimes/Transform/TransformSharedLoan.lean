@@ -76,7 +76,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .resBorrowRight rfl
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hinner =>
       injection hv

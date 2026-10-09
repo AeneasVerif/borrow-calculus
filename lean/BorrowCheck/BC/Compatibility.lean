@@ -112,6 +112,14 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁
+  /-- Compat-FnPtr: function pointers are compared pointwise. -/
+  | fnPtr : ∀ {D : DeclCtx} {v₀ v₁ : Value} {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr τs τ →
+      v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), Compat D τs[k] τs'[k]) →
+      Compat D τ τ' →
+      Compat D v₀ v₁
   /-- Compat-Symbolic: symbolic identity does not affect memory layout. -/
   | symbolic : ∀ {D : DeclCtx} {v₀ τ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit →
@@ -140,6 +148,7 @@ attribute [docRule "ReservedLoan"] Compat.resLoan
 attribute [docRule "Bot"] Compat.bot
 attribute [docRule "Adt"] Compat.adt
 attribute [docRule "Cons-Adt"] Compat.consAdt
+attribute [docRule "FnPtr"] Compat.fnPtr
 attribute [docRule "Symbolic"] Compat.symbolic
 attribute [docRule "IfThenElse"] Compat.ifThenElse
 

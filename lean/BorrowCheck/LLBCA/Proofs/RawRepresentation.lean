@@ -372,6 +372,11 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hw : (Value.adt T n cons αs? ts vs).WeakWellFormed D Δ :=
         ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
       exact ⟨hw', (repr_adt_fold hd hw).trans (hheader.trans (repr_adt_fold hd hw').symm)⟩
+  | @fnPtr v w f αs τs τ_fn τ'_fn hv hfn hw' =>
+      subst v; subst w
+      obtain ⟨hτs, hτ, f_d, hf, hc, hlα, hlτ⟩ := hw
+      exact ⟨⟨hτs, (BC.Compat.wellFormed_iff hD hfn).mp hτ, f_d, hf, hc.trans hfn, hlα, hlτ⟩,
+        by simpa only [Value.toBC] using hfn⟩
   | bot hv hc hr hw' =>
       subst v; subst w
       cases hr with

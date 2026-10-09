@@ -72,7 +72,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       exact .resBorrowRight rfl
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutBorrow hv hτ hle hpromise hinner =>
       injection hv

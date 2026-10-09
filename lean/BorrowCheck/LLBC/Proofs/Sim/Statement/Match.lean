@@ -27,6 +27,9 @@ theorem EvalStmt.return_inv {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outcome}
   | callOutOfFuel hs hn ho => cases hs
   | callBodyReturn hs hn hi hb hm he hp hd hc hw he' ho => cases hs
   | callBodyStop hs hn hi hb ho => cases hs
+  | callPtrOutOfFuel hs => cases hs
+  | callPtrBodyReturn hs => cases hs
+  | callPtrBodyStop hs => cases hs
 
 theorem EvalBlock.return_reorg {D : BC.DeclCtx} {Ω : Env} {n : Nat} {o : Outcome}
     (he : EvalBlock D Ω n [.return] o) :
@@ -76,6 +79,9 @@ theorem EvalStmt.match_return_reorg {D : BC.DeclCtx} {Ω : Env} {n c : Nat}
   | callOutOfFuel hs hn ho => cases hs
   | callBodyReturn hs hn hi hb hm he hp hd hc hw he' ho => cases hs
   | callBodyStop hs hn hi hb ho => cases hs
+  | callPtrOutOfFuel hs => cases hs
+  | callPtrBodyReturn hs => cases hs
+  | callPtrBodyStop hs => cases hs
 
 end BorrowCheck.LLBC
 

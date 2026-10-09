@@ -21,6 +21,11 @@ theorem layout_compat_of_wellFormed
       subst hw'
       simp only [BC.Value.WellFormed] at hw
       exact .tuple rfl rfl hlen (fun i hi => ih i hi (hw _ (List.getElem_mem hi)))
+  | fnPtr hv hw' hlen hs h ihs ih =>
+      subst hv
+      subst hw'
+      rw [BC.Value.WellFormed.fnPtr_iff] at hw
+      exact .fnPtr rfl rfl hlen (fun i hi => ihs i hi (hw.1 _ (List.getElem_mem hi))) (ih hw.2)
   | mutBorrow hv hw' hp hc ihp ihc =>
       subst hv
       subst hw'

@@ -62,6 +62,7 @@ def Value.toBC : Value → BC.Value
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
+  | .fnPtr f αs τs τ_fn => τ_fn
   | .ifThenElse s b v τ_i_0 τ =>
       if b then .ifThenElse s v.toBC τ else .ifThenElse s τ v.toBC
 
@@ -71,19 +72,20 @@ set_option linter.unusedVariables false in
     borrows were created. Borrows use their initial lifetime and pinned
     initial views, loans their initial lifetime and base future type, and
     wrappers that are invisible to BC are transparent. Literals keep their
-    actual value, and the inactive branch of a conditional value uses its
-    pinned initial view.
+    actual value, the inactive branch of a conditional value uses its
+    pinned initial view, and a function pointer uses its instantiated
+    signature.
 
     See `doc/Proofs/llbca.typ` (§ Shared core view). -/
 @[equations "Shared core view of LLBCα values",
-  typst "psharedcore" [true] false]
-def Value.sharedCore : Value → BC.Value
+  typst "psharedcore" [true, true] false]
+def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .lit none lv => .lit (.val lv.lit)
   | .lit (some (s, vis)) lv => .symbolic s (.val lv.lit)
   | .var a v => .var a
-  | .tuple vs => .tuple (vs.map Value.sharedCore)
-  | .box v => .box v.sharedCore
-  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 v_c.sharedCore
+  | .tuple vs => .tuple (vs.map (Value.sharedCore D))
+  | .box v => .box (v.sharedCore D)
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .mutBorrow α τ_p_0 τ_c_0
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
@@ -94,18 +96,19 @@ def Value.sharedCore : Value → BC.Value
       .resBorrow (some α₀) τ_p (some β₀) τ_f_0
   | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => .mutBorrow (some β₀) τ_f_0 τ_p
   | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
-      .resLoan (some α₀) τ_p v_c.sharedCore (some β₀) τ_f
+      .resLoan (some α₀) τ_p (v_c.sharedCore D) (some β₀) τ_f
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c => .mutLoan (some β₀) τ_f
-  | .virtualMutLoan α₀ α v τ_f τs => v.sharedCore
-  | .fakeMutLoan α v => v.sharedCore
-  | .shrLoan vis ℓ α v => v.sharedCore
-  | .activatedResBorrow α τ_p β τ_f v => v.sharedCore
-  | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore
-  | .adt T n cons αs τs υs => .cons T n τs (υs.map Value.sharedCore)
+  | .virtualMutLoan α₀ α v τ_f τs => v.sharedCore D
+  | .fakeMutLoan α v => v.sharedCore D
+  | .shrLoan vis ℓ α v => v.sharedCore D
+  | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
+  | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
+  | .adt T n cons αs τs υs => .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
-  | .bot (some v) τ => v.sharedCore
+  | .bot (some v) τ => v.sharedCore D
+  | .fnPtr f αs τs τ_fn => (D.fnSig f αs τs).type
   | .ifThenElse s b v τ_i_0 τ =>
-      if b then .ifThenElse s v.sharedCore τ_i_0 else .ifThenElse s τ_i_0 v.sharedCore
+      if b then .ifThenElse s (v.sharedCore D) τ_i_0 else .ifThenElse s τ_i_0 (v.sharedCore D)
 termination_by v => sizeOf v
 
 /-- Convert using the symbolic namespace chosen by the simulation. -/

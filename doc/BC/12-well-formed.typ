@@ -13,19 +13,19 @@ compatible with the types declared by the type declaration.
 $
 #pwellformed($cal(D)$, $Delta$, $tau_"lit"$) &::= #kw("true") \
 #pwellformed($cal(D)$, $Delta$, $a$) &::= #tyvarcontains($Delta$, $a$) \
-#pwellformed($cal(D)$, $Delta$, $(#ov($tau_i$)$)) &::=
+#pwellformed($cal(D)$, $Delta$, $(#ov($tau_i$))$) &::=
   forall i, #pwellformed($cal(D)$, $Delta$, $tau_i$) \
-#pwellformed($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
+#pwellformed($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$) &::=
   exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
-  & quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length") and \
+  & quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") and \
   & quad forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$) \
-#pwellformed($cal(D)$, $Delta$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
+#pwellformed($cal(D)$, $Delta$, $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)$) &::=
   (forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$)) and \
   & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-  & quad quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length") and \
+  & quad quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") and \
   & quad quad n < #dfield($T_d$, "constructors").#kw("length") and \
-  & quad quad #dfield(dcons($T_d$, $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length") and \
+  & quad quad #dfield(dcons($T_d$, $n$), "fields").#kw("length") = #ov($upsilon_k$).#kw("length") and \
   & quad quad #kw("let") sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
     #dat($T_d$, "typeVars", $j$) |-> tau_j} #kw("in") \
   & quad quad quad forall k. thin jcompat(cal(D), #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), upsilon_k) and \
@@ -50,6 +50,9 @@ $
   & quad #pwellformed($cal(D)$, $Delta$, $tau_c$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_f$) \
 #pwellformed($cal(D)$, $Delta$, $#tbot($tau$)$) &::= #pwellformed($cal(D)$, $Delta$, $tau$) \
+#pwellformed($cal(D)$, $Delta$, $#tfnptr($#ov($tau_k$)$, $tau$)$) &::=
+  (forall k, #pwellformed($cal(D)$, $Delta$, $tau_k$))
+  and #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$) &::= #kw("true") \
 #pwellformed($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$)
   &::= #jcompat($cal(D)$, $tau_0$, $tau_1$) and \

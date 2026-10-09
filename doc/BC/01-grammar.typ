@@ -17,6 +17,7 @@ $
     & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) && "reserved loan" \
     & #tbot($tau$) && "bottom (invalid) value" \
+    & #tfnptr($#ov($tau$)$, $tau$) && "function pointer" \
     & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
     & #tite($s$, $tau_0$, $tau_1$) && "conditional type" \
 $
@@ -33,7 +34,8 @@ $
 different types (e.g., #tbool and #tu32): we consider that symbolic ids used for
 different types belong to different namespaces.]
 
-The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
+The first types are the obvious Rust types: literal types, variables, tuples, borrows, box, ADTs,
+and function pointers (we described function pointer below).
 We write $#pislit($tau$)$ when $tau$ is one of the literal types:
 $
   #pislit($#tbool$) &::= top \
@@ -57,6 +59,11 @@ The types specific to our system:
   $tau_p$ upon activation (when lifetime $alpha^?$ ends), at which point it turns
   into a #tmutl($beta^?$, $tau_f$).
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
+- #tfnptr($#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
+  output type $tau$ (it does not bind lifetimes for now). Function pointers are subject
+  to constraints: because ending a lifetime makes us loose information about the types,
+  they can not manipulate _any_ BC type, and can only be called when their type is _callable_ (@sec-callable)
+  (note that callable subsumes all the types expressible in safe Rust today).
 - #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor Note that the types #ov($tau$) are only used for layout information (and in contrast with folded ADTs, constructors do not receive lifetime parameters).
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
@@ -115,6 +122,7 @@ $
     & #tpbrw($p$) && "reserved (two-phase) borrow" \
     & !o p | o p + o p | o p - o p | ... && "operators" \
     & #enew($o p$) && "new" \
+    & #efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$) && "function pointer creation" \
 $
 
 *Statements:*
@@ -124,6 +132,7 @@ $
     & #eabort && "stop the execution of the program" \
     & #efree($p$) && "free a box" \
     & #ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$) && "function call" \
+    & #ecallptr($p$, $o p$, $#ov($o p$)$) && "function pointer call" \
     & #ereturn && "return" \
     & #ebreak($n$) && "break out of the " n "-th enclosing loop" \
     & #econtinue($n$) && "continue the " n "-th enclosing loop" \
@@ -162,7 +171,7 @@ $
 $
 
 #todo[Higher-ranked lifetimes.]
-#todo[Function pointers, higher-order functions. This will require thinking about subtyping, etc.]
+#todo[Function pointers with locally bound (higher-ranked) lifetimes and lifetime clauses.]
 
 We defer the complete definition of type and function declarations (type variable
 and lifetime constraints, well-formedness conditions, etc.)

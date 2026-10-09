@@ -38,6 +38,9 @@ theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
   | tuple τs ih =>
       simp only [BCValueAllFrozenDeep] at h
       exact bc_values_valid_iff.mpr (fun τ ht => ih τ ht (h τ ht))
+  | fnPtr τs τ ihs ih =>
+      simp only [BCValueAllFrozenDeep] at h
+      exact ⟨bc_values_valid_iff.mpr (fun τ' ht => ihs τ' ht (h.1 τ' ht)), ih h.2⟩
   | mutBorrow α τp τc ihp ihc =>
       simp only [BCValueAllFrozenDeep] at h
       exact ⟨frozen_opt_valid h.1, ihp h.2.1, ihc h.2.2⟩
@@ -92,6 +95,10 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
   | tuple τs ih =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact fun τ ht => ih τ ht (hf τ ht) (bc_values_valid_iff.mp hv τ ht)
+  | fnPtr τs τ ihs ih =>
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨fun τ' ht => ihs τ' ht (hf.1 τ' ht) (bc_values_valid_iff.mp hv.1 τ' ht),
+        ih hf.2 hv.2⟩
   | mutBorrow α τp τc ihp ihc =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨frozen_opt_intersection hf.1 hv.1, ihp hf.2.1 hv.2.1,

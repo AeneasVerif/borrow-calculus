@@ -132,6 +132,9 @@ theorem Rel.normσ {n : Nat} {π : Path} {v_l : Value} {X : LLBC.Value}
   | literal hm hl hr hc =>
       intro _ _ _
       exact .literal hm hl hr hc
+  | fnPtr hm hl hr hc =>
+      intro _ _ _
+      exact .fnPtr hm hl hr hc
   | tuple hm hl hr hlen _ hc ih =>
       intro ρ hread hreach
       subst hr
@@ -279,6 +282,11 @@ theorem Rel.mono {m : Nat} {π : Path} {v_l : Value} {X : LLBC.Value}
       cases k with
       | zero => exact .zero rfl
       | succ k => exact .literal rfl hl hr hc
+  | fnPtr hm hl hr hc =>
+      intro k hk
+      cases k with
+      | zero => exact .zero rfl
+      | succ k => exact .fnPtr rfl hl hr hc
   | tuple hm hl hr hlen _ hc ih =>
       intro k hk
       cases k with
@@ -362,7 +370,7 @@ theorem Rel.mutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId} 
       cases hr
       cases Nat.succ.inj hm
       exact ⟨hσ, _, _, hborrow, hrel⟩
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | shrLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | box _ _ hr | resBorrow _ _ hr
   | cyclicResBorrow _ _ hr =>
@@ -377,7 +385,7 @@ theorem Rel.cyclicResLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.Lo
       cases hr
       cases Nat.succ.inj hm
       exact ⟨hσ, hrel⟩
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | shrLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | mutLoan _ hr | box _ _ hr | resBorrow _ _ hr
   | cyclicResBorrow _ _ hr =>
@@ -393,7 +401,7 @@ theorem Rel.resBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId
       cases hr
       cases Nat.succ.inj hm
       exact ⟨_, _, _, _, _, hσ, hloan, hrel⟩
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrBorrow _ _ hr
   | shrLoan _ hr | mutBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | mutLoan _ hr | box _ _ hr | cyclicResLoan _ hr
   | cyclicResBorrow _ _ hr =>
@@ -405,7 +413,7 @@ theorem Rel.loan_defined {n : Nat} {π : Path} {v_l : Value} {X : LLBC.Value} {�
     ∃ p, σ.loan ℓ = some p := by
   cases h with
   | zero hm => exact absurd hm (Nat.succ_ne_zero n)
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | cyclicMutBorrow _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | cyclicMutBorrow _ hr
   | box _ _ hr =>
       subst hr
       simp [loan, borrowOf] at hX
@@ -626,7 +634,7 @@ theorem borrowOf_cases {v : LLBC.Value} {ℓ : LLBC.LoanId} (h : borrowOf v = so
       cases h
       exact .inr ⟨τ, rfl⟩
   | lit | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | resLoan | cyclicResLoan
-  | shrLoan | box | adt | bot =>
+  | shrLoan | box | adt | bot | fnPtr =>
       cases h
 
 theorem HasField.read {v : LLBC.Value} {i : Nat} (h : HasField v i) :

@@ -76,7 +76,7 @@ private theorem FutureObservation.backward
     (h : SharedSubtype D Δ Γ source target) (ho : FutureObservation D Δ Γ future target) :
     FutureObservation D Δ Γ future source := by
   revert ho
-  induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -146,9 +146,9 @@ private theorem FutureObservation.backward
       subst ht
       intro ho
       exact ho.elim
-  | adt hs ht hT hlenα hα hlenτ hτ ih =>
+  | adt hs ht hT hlenα hα hlenτ hτc hτ _ =>
       subst hs; subst ht
-      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτ) ho
+      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτc hτ) ho
   | cons hs ht hlenτ hτ hlenf hf ih =>
       subst hs; subst ht
       exact fun ho => .transRule (.cons rfl rfl hlenτ hτ hlenf hf) ho
@@ -158,6 +158,9 @@ private theorem FutureObservation.backward
   | adtStruct hs ht hT hα hone hlenτ hτ hfields hlenf hf ih =>
       subst hs; subst ht
       exact fun ho => .transRule (.adtStruct rfl rfl hT hα hone hlenτ hτ hfields hlenf hf) ho
+  | fnPtr hs ht =>
+      subst ht
+      exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 private theorem FutureObservation.toShared
@@ -182,7 +185,7 @@ private theorem FutureObservation.toShared
   | mutBorrow | shrBorrow => exact h.2
   | resBorrow => exact h.2.2
   | box | tuple | adt | cons => exact h
-  | lit | var | bot => exact h.elim
+  | lit | var | bot | fnPtr => exact h.elim
 termination_by sizeOf source
 
 private theorem FutureObservation.along
@@ -213,7 +216,7 @@ theorem InitialLoanPath.project_observation
         cases α with
         | none => cases ho
         | some α => exact ⟨fun hd => hd.not_live hl.1, .refl rfl⟩
-    | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot => cases ho
+    | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr => cases ho
   exact (FutureObservation.along hp (FutureObservation.backward h ht)).toShared (hp.wellFormed hw)
 
 theorem InitialLoanPath.borrowCurrent_eq {Γ : LftCtx} {source target : Value}
@@ -248,7 +251,7 @@ private theorem LiveInitialLoan.backward
     (ho : LiveInitialLoan D Δ Γ observer promise current future target) :
     LiveInitialLoan D Δ Γ observer promise current future source := by
   revert ho
-  induction h using SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | literalValue hs ht =>
       subst ht
       intro ho
@@ -305,6 +308,9 @@ private theorem LiveInitialLoan.backward
       subst ht
       intro ho
       exact ho.elim
+  | fnPtr hs ht =>
+      subst ht
+      exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 private theorem LiveInitialLoan.extract
@@ -328,7 +334,8 @@ private theorem LiveInitialLoan.extract
   | shrLoan α c =>
       obtain ⟨a, p, c', b, f, hp, hrest⟩ := LiveInitialLoan.extract (source := c) h
       exact ⟨a, p, c', b, f, .shrLoan rfl hp, hrest⟩
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot => exact h.elim
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
+      exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.resLoan_initial_projection
@@ -363,7 +370,8 @@ private theorem LiveInitialLoan.toShared
   | shrLoan α c =>
       exact .shrLoanLeft rfl rfl
         (LiveInitialLoan.toShared (source := c) h (Value.WellFormed.shrLoan_iff.mp hw))
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot => exact h.elim
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
+      exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.resLoan_initial_lens

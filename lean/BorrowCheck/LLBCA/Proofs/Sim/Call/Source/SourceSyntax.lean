@@ -39,6 +39,12 @@ theorem instantiate_source_value_namespace
       simp only [BC.Value.symbols] at hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
       exact congrArg BC.Value.tuple (ih (BC.Value.WellFormed.tuple_iff.mp hw) hs)
+  case fnPtr =>
+      intro τs τ ihs ih hw hs
+      rw [BC.Value.WellFormed.fnPtr_iff] at hw
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at hs
+      simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
+        ihs hw.1 hs.1, ih hw.2 hs.2]
   case mutBorrow =>
       intro α p c ihp ihc hw hs
       simp only [BC.Value.symbols] at hs
@@ -154,7 +160,8 @@ theorem source_call_arguments_wellFormed
       subst hτ
       exact hw
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he =>
+  | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
+  | callPtr he =>
       cases he
 
 theorem source_call_namespace

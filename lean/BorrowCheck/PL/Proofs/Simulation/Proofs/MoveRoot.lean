@@ -111,6 +111,7 @@ theorem Moveable.consBot {b : LLBC.Binder} {τ : BC.Value} {v : LLBC.Value}
     (h : LLBC.Moveable Ω v) : LLBC.Moveable (Ω.cons b (.bot τ)) v := by
   induction h with
   | lit hv => exact .lit hv
+  | fnPtr hv => exact .fnPtr hv
   | tuple hv _ ih => exact .tuple hv ih
   | adt hv _ ih => exact .adt hv ih
   | mutBorrow hv => exact .mutBorrow hv
@@ -1016,7 +1017,7 @@ theorem localOK
     intro q' hσq
     refine hok.transportPL hroot hlay (PLayRel.refl _) (fun _ _ _ _ => rfl)
       (fun vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ => rfl)
-      hσq (fun ℓ π' _ hb hp _ => by rw [mvσ_not (h.not_regLoan_borrow hu₀ hb)]; exact hp)
+      (fun _ _ _ _ => rfl) hσq (fun ℓ π' _ hb hp _ => by rw [mvσ_not (h.not_regLoan_borrow hu₀ hb)]; exact hp)
       (fun _ _ hb => hb) ?_ ?_ ?_ ?_ ?_ (fun _ _ _ _ _ _ _ _ hh => ⟨_, hh⟩)
       (fun _ _ _ _ _ _ _ _ _ _ _ hh => ⟨_, hh, PLayRel.refl _⟩)
       (fun _ _ _ _ _ _ _ _ hh => ⟨_, hh, PLayRel.refl _⟩)

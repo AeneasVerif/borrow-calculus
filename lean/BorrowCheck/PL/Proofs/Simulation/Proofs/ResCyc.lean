@@ -221,7 +221,7 @@ theorem ResCyc.relNode {D : BC.DeclCtx} {H : Heap} {σ : IdSubst} {Ω Ω' : LLBC
         exact .cyclicResLoan hm rfl hσ
           (hrel _ hw (hnd.read (.cyclicResLoan rfl rfl (.base rfl rfl))))
           (hc.layRel (he.layRel hns (fun h => (h : False).elim)))
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
     | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
         cases hr
@@ -243,7 +243,7 @@ theorem ResCyc.relNode {D : BC.DeclCtx} {H : Heap} {σ : IdSubst} {Ω Ω' : LLBC
               (.cyclicResLoan rfl rfl (.base rfl rfl))))
             (hc.layRel (he.layRel hns (fun h => (h : False).elim)))
         · exact hJ.elim
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
     | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
         cases hr

@@ -21,6 +21,21 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSu
 
 namespace BorrowCheck.LLBCA
 
+
+/-- Place evaluation stops at a function pointer: it has no projection. -/
+private theorem PlaceEval.fnPtr_inv {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value} {P : Projs}
+    {k : Capa} {w : Value}
+    (h : PlaceEval Γ Ω π (.fnPtr f αs τs τ_fn) P k w π') :
+    P = [] ∧ w = .fnPtr f αs τs τ_fn := by
+  cases h with
+  | base hP hv => exact ⟨hP, hv⟩
+  | ifThenElse hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+  | derefShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+  | cyclicMutLoan hv | enterVirtualBottom hv | enterActivatedResBorrow hv
+  | cyclicResBorrow hv | enterReservedLoan hv | enterActivatedResLoan hv
+  | fieldTuple hv | fieldAdt hv => cases hv
+
 private theorem BC.Write.nil_output
     {σ new out : BC.Value} (h : BC.Write σ [] new out) : out = new :=
   h.nil_inv
@@ -98,7 +113,7 @@ private def conditionalReach (Γ : BC.LftCtx) : BC.Value → Prop
 private theorem conditionalReach_forward
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v w : BC.Value}
     (h : BC.SharedSubtype D Δ Γ v w) : conditionalReach Γ v → conditionalReach Γ w := by
-  induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun hc => ih₁ (ih₀ hc)
   | literalValue hs ht => subst hs; exact fun hc => hc.elim
@@ -133,7 +148,7 @@ private theorem conditionalReach_forward
       subst hs; subst ht
       exact fun hr => ⟨hd, hr⟩
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht
-  | symbolicElim hs ht | symbolicSubtype hs ht =>
+  | symbolicElim hs ht | symbolicSubtype hs ht | fnPtr hs ht =>
       subst hs
       exact fun hc => hc.elim
   | bot hs ht =>
@@ -540,6 +555,10 @@ private theorem shared_access_preparation_fuel_supported
                       | cyclicResBorrow | activatedResBorrow | resBorrowRight
                       | mutLoanRight | shrLoanRight =>
                           simp_all only [reduceCtorEq]
+                      | fnPtr hfe =>
+                          subst hfe
+                          obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+                          simp_all only [reduceCtorEq]
             · obtain ⟨α, initial, rfl⟩ := hml
               have hd := hsub.live_reserved_mutLoan_dead hlive
               have hn : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α initial) initial :=
@@ -595,7 +614,7 @@ private theorem shared_access_preparation_fuel_supported
               fun Γ' hf => hf.constructor hD hT hc hw,
               .legacy (BC.ConstructorRefines.fold hT hc)⟩
         | lit l | var name | tuple fields | box inner
-        | mutBorrow α promise current | shrBorrow α inner | bot inner | resBorrow =>
+        | mutBorrow α promise current | shrBorrow α inner | bot inner | resBorrow | fnPtr =>
             have hh := sharedAdtHead_back hsub rfl
             cases hh
         | resLoan α promise current β future =>
@@ -772,6 +791,10 @@ private theorem shared_access_preparation_fuel_supported
             | resLoanDeadRight | resBorrowRight
             | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
+            | fnPtr hfe =>
+                subst hfe
+                obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+                simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
                 subst v
                 exact (UsableSharedLifetime.not_dead
@@ -843,7 +866,7 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | tuple fields | mutBorrow α promise inner | shrBorrow α inner
-        | adt U βs τs | cons U n τs fields | bot inner =>
+        | adt U βs τs | cons U n τs fields | bot inner | fnPtr =>
             obtain ⟨_, he, _⟩ := hsub.box_source (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
     | derefMutBorrow hv hQ hPi hk hacc =>
@@ -995,6 +1018,10 @@ private theorem shared_access_preparation_fuel_supported
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowRight =>
                   simp_all only [reduceCtorEq]
+                | fnPtr hfe =>
+                    subst hfe
+                    obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+                    simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (UsableSharedLifetime.not_dead
@@ -1086,7 +1113,7 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | tuple fields | box inner | shrBorrow α inner
-        | adt U βs τs | cons U n τs fields | bot inner =>
+        | adt U βs τs | cons U n τs fields | bot inner | fnPtr =>
             obtain ⟨_, _, _, he, _⟩ := hsub.mutBorrow_source hw hl.1
               (by intros; simp) (by intros; simp)
               (by intros; simp) (by intros; simp)
@@ -1248,6 +1275,10 @@ private theorem shared_access_preparation_fuel_supported
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
                 | cyclicResBorrow | activatedResBorrow | activatedResLoan
                 | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
+                | fnPtr hfe =>
+                    subst hfe
+                    obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+                    simp_all only [reduceCtorEq]
                 | resBorrow hv hle hge hm hc hs =>
                     subst v
                     exact (UsableSharedLifetime.not_dead
@@ -1322,7 +1353,7 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | tuple fields | box inner | mutBorrow α promise inner
-        | adt U βs τs | cons U n τs fields | bot inner =>
+        | adt U βs τs | cons U n τs fields | bot inner | fnPtr =>
             obtain ⟨_, _, he, _⟩ := hsub.shrBorrow_source hl.1
               (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
@@ -1468,6 +1499,10 @@ private theorem shared_access_preparation_fuel_supported
             | resLoanDeadRight | resBorrowRight
             | mutLoanRight | shrLoanRight =>
                 simp_all only [reduceCtorEq]
+            | fnPtr hfe =>
+                subst hfe
+                obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+                simp_all only [reduceCtorEq]
             | resBorrow hv hle hge hm hc hs =>
                 subst v
                 exact (UsableSharedLifetime.not_dead
@@ -1544,7 +1579,7 @@ private theorem shared_access_preparation_fuel_supported
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | box inner | mutBorrow α promise inner | shrBorrow α inner
-        | adt U βs τs | cons U n τs fields | bot inner =>
+        | adt U βs τs | cons U n τs fields | bot inner | fnPtr =>
             obtain ⟨_, he, _⟩ := hsub.tuple_source (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
     | @fieldCons _ _ currentChild rootT rootN currentτs currentFields i
@@ -1692,6 +1727,10 @@ private theorem shared_access_preparation_fuel_supported
           | resLoanDeadRight | resBorrowRight
           | mutLoanRight | shrLoanRight =>
               simp_all only [reduceCtorEq]
+          | fnPtr hfe =>
+              subst hfe
+              obtain ⟨hP, hv⟩ := PlaceEval.fnPtr_inv hp
+              simp_all only [reduceCtorEq]
           | resBorrow hv hle hge hm hc hs =>
               subst v
               exact (UsableSharedLifetime.not_dead
@@ -1799,7 +1838,7 @@ private theorem shared_access_preparation_fuel_supported
             obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hl₀.2.2.2.2 hn
               hctor hr₁ hv₁ ht
             exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
-        | lit | var | mutBorrow | shrBorrow | box | tuple | bot | resBorrow =>
+        | lit | var | mutBorrow | shrBorrow | box | tuple | bot | resBorrow | fnPtr =>
             have hh := sharedAdtHead_back hsub rfl
             cases hh
 termination_by (Q.length, fuel, sizeOf τ₀ + sizeOf σ + sizeOf v, reservedInitialRank τ₀)

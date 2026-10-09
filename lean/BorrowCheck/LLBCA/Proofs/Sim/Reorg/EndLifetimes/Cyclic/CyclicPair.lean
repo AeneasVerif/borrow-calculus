@@ -1145,7 +1145,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .resBorrowRight rfl
         (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | mutLoan hsource _ hmem hshared =>
       injection hsource with _ _ _ _ hτf hτs
       subst_vars
@@ -1237,7 +1238,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
     {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
-    (hcore : v.sharedCore = τ_c_0)
+    (hcore : (v.sharedCore D) = τ_c_0)
     (hsourceWf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).WellFormed D Δ Γ Α true)
@@ -1273,7 +1274,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       exact .resBorrowRight rfl
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | mutBorrow hsource hτ hle hpromise hinner =>
       /- The cyclic borrow pins the shared core of the original borrowed
          value as its initial current view, and every shared view of that
@@ -1324,7 +1326,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
-    (hcore : v.sharedCore = τ_c_0)
+    (hcore : (v.sharedCore D) = τ_c_0)
     (hsourceWf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).WellFormed D Δ Γ Α true)
     (htargetWf :
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).WellFormed D Δ Γ Α true)
@@ -1684,7 +1686,7 @@ theorem Env.cyclicPairCreated
     (hloan : EnvRead Ω (π_b ++ (PathElem.deref :: P_l))
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
-    (hcore : v.sharedCore = τ_c_0)
+    (hcore : (v.sharedCore D) = τ_c_0)
     (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)

@@ -15,6 +15,7 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
   | ifThenElse s b v τ_i_0 τ =>
       exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩
   | lit => trivial
+  | fnPtr => exact ⟨h.2.1, h.1⟩
   | var name v =>
       obtain ⟨τ, hl, hw, hc, hv⟩ := h
       exact ⟨⟨τ, hl, hw⟩, Value.WeakWellFormed.bcWellFormed hv⟩
@@ -117,6 +118,9 @@ theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
       simp only [BC.Value.noLifetimeFor]
       exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | box p ih => simpa only [BC.Value.noLifetimeFor] using ih h
+  | fnPtr ts t ihs ih =>
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨fun v hv => ihs v hv (bc_valid_mem h.1 hv), ih h.2⟩
   | adt T αs ts ih =>
       simp only [BC.Value.noLifetimeFor]
       exact ⟨h.1, fun t ht => ih t ht (bc_valid_mem h.2 ht)⟩
@@ -134,6 +138,21 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
       exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.1)
         (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | lit => exact .lit rfl rfl
+  | fnPtr f αs τs τ_fn =>
+      have hargs : BC.endLftArgs Ξ αs = αs := by
+        unfold BC.endLftArgs
+        conv_rhs => rw [← List.map_id αs]
+        apply List.map_congr_left
+        intro α hα
+        cases α with
+        | none => simp
+        | some a =>
+            have hlive : BC.LftLiveNonempty Ξ (some a) :=
+              (BC.LftLiveOpt.iff_none_or_liveNonempty.mp (hl.1 _ hα)).resolve_left (by simp)
+            rw [if_neg hlive.not_dead]
+            rfl
+      have hτs := fnPtrArgs_endDead_self hl.2.1
+      exact .fnPtr rfl (by rw [hargs]) hτs.symm (bc_end_self hl.2.2)
   | var name v =>
       obtain ⟨τ, ht, hτ, hc, hv⟩ := hw
       exact .var rfl rfl (Value.EndLifetimes.refl_of_valid hv hl)

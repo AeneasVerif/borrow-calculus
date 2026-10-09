@@ -52,6 +52,7 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResBorrow α p β f c =>
       exact ⟨rfl, .refl rfl, CyclicRepr.refl c⟩
   | lit q l => exact ⟨rfl, rfl⟩
+  | fnPtr f αs τs τ_fn => exact ⟨rfl, rfl, rfl, rfl⟩
   | var x v => exact ⟨rfl, CyclicRepr.refl v⟩
   | tuple vs => exact CyclicReprList.refl vs
   | box v => exact CyclicRepr.refl v
@@ -209,7 +210,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d τ', w = .ifThenElse s b d τ_i_0 τ' ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
-          CyclicRepr D Δ Γ c d := by
+          CyclicRepr D Δ Γ c d
+    | .fnPtr f αs τs τ_fn => w = .fnPtr f αs τs τ_fn := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -261,7 +263,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_23 =>
       obtain ⟨rfl, rfl, rfl, hτ, hc⟩ := h
       exact ⟨_, _, rfl, hτ, hc⟩
-  case h_24 => cases h
+  case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+  case h_25 => cases h
 
 mutual
 /-- Translate checked view bounds at the same runtime endpoints. Source weak
@@ -310,6 +313,9 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | lit q l =>
       rw [show w = .lit q l from h.invert]
       exact .lit rfl rfl
+  | fnPtr f αs τs τ_fn =>
+      rw [show w = .fnPtr f αs τs τ_fn from h.invert]
+      exact .fnPtr rfl (.refl rfl) rfl
   | var x v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
@@ -494,7 +500,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c τ₀, v = .ifThenElse s b c τ_i_0 τ₀ ∧ (∃ F, BC.SnapErasure D Γ F τ₀ τ) ∧
-          CyclicRepr D Δ Γ c d := by
+          CyclicRepr D Δ Γ c d
+    | .fnPtr f αs τs τ_fn => v = .fnPtr f αs τs τ_fn := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -546,7 +553,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_23 =>
       obtain ⟨rfl, rfl, rfl, hτ, hc⟩ := h
       exact ⟨_, _, rfl, hτ, hc⟩
-  case h_24 => cases h
+  case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+  case h_25 => cases h
 
 theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
@@ -561,7 +569,8 @@ theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_17 | h_19 | h_20 | h_21 => cases h.1; rfl
   case h_18 | h_22 => cases h.1; rfl
   case h_23 => rfl
-  case h_24 => cases h
+  case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+  case h_25 => cases h
 
 theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) (e : PathElem) :
@@ -634,7 +643,10 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | ifThenElse => exact .some h.2.2.2.2
       | var | deref | loan | cycle | bot | field => exact .none
-  case h_24 => cases h
+  case h_24 =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
+  case h_25 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w r : Value} {P : PathElems} (h : CyclicRepr D Δ Γ v w)

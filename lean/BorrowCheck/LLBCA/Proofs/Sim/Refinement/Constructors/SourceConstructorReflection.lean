@@ -105,6 +105,13 @@ private theorem source_constructor_reflection_exact
       exact snapshot_source_bound hwf.declsWf hw hv hb
   | var a child => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | bot child τ => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+  | fnPtr f αs τs τ_fn =>
+      cases τ_fn with
+      | fnPtr | bot | var =>
+          exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+      | lit | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
+      | resBorrow | resLoan | box | adt | cons =>
+          exact (hw.fnPtr_visible_absurd rfl).elim
   | box child =>
       simp only [Value.toBC] at hcf
       obtain ⟨new, rfl, hc⟩ := hcf.box_inv
@@ -365,8 +372,8 @@ private theorem source_constructor_reflection_exact
       intro i hi
       have hiv : i < vs.length := by simpa only [List.length_map, Values.cyclicSnapshot_length] using hi
       have hif : i < fields.length := by omega
-      have hiκ : i < (vs.map Value.sharedCore).length := by simp only [List.length_map]; omega
-      have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx vs[i].sharedCore fields[i] := by
+      have hiκ : i < (vs.map (Value.sharedCore D)).length := by simp only [List.length_map]; omega
+      have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx (vs[i].sharedCore D) fields[i] := by
         simpa only [List.getElem_map] using hfields i hiκ
       have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw i hiv)).trans
         hwf.declsWf (Values.WellFormed.get hw i hiv) hcurrent
@@ -399,8 +406,8 @@ private theorem source_constructor_reflection_exact
           intro i hi
           have hiv : i < vs.length := by simpa only [List.length_map, Values.cyclicSnapshot_length] using hi
           have hif : i < fields.length := by omega
-          have hiκ : i < (vs.map Value.sharedCore).length := by simp only [List.length_map]; omega
-          have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx vs[i].sharedCore fields[i] := by
+          have hiκ : i < (vs.map (Value.sharedCore D)).length := by simp only [List.length_map]; omega
+          have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx (vs[i].sharedCore D) fields[i] := by
             simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
           have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw.2.1 i hiv)).trans
             hwf.declsWf (Values.WellFormed.get hw.2.1 i hiv) hcurrent
@@ -443,9 +450,9 @@ private theorem source_constructor_reflection_exact
                   SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
                 have hib : i < (Td.fieldTypes n as args).length := by omega
                 have hif : i < fields.length := by omega
-                have hiκ : i < (vs.map Value.sharedCore).length := by
+                have hiκ : i < (vs.map (Value.sharedCore D)).length := by
                   simp only [List.length_map]; omega
-                have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx vs[i].sharedCore fields[i] := by
+                have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx (vs[i].sharedCore D) fields[i] := by
                   simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
                 have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hvalues i hiv)).trans
                   hwf.declsWf (Values.WellFormed.get hvalues i hiv) hcurrent

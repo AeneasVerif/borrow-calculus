@@ -59,6 +59,9 @@ inductive Overwritable : Env → Value → Prop where
       v = .deadShrBorrow α τ₀ τ → Overwritable Ω v
   | botNone : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot none τ → Overwritable Ω v
+  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {αs : List (Option Lifetime)}
+      {τs : List BC.Value} {τ_fn : BC.Value},
+      v = .fnPtr f αs τs τ_fn → Overwritable Ω v
   | botSome : ∀ {Ω : Env} {v v₀ : Value} {τ : BC.Value},
       v = .bot (some v₀) τ → Overwritable Ω v₀ → Overwritable Ω v
   | virtualMutLoan : ∀ {Ω : Env} {v v₀ : Value} {α₀ α : Lifetime}
@@ -92,6 +95,7 @@ attribute [docRule "ActivatedReservedLoan"] Overwritable.activatedResLoan
 attribute [docRule "DeadMutableBorrow"] Overwritable.deadMutBorrow
 attribute [docRule "DeadSharedBorrow"] Overwritable.deadShrBorrow
 attribute [docRule "Bottom-None"] Overwritable.botNone
+attribute [docRule "FnPtr"] Overwritable.fnPtr
 attribute [docRule "Bottom-Some"] Overwritable.botSome
 attribute [docRule "VirtualMutableLoan"] Overwritable.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Overwritable.fakeMutLoan

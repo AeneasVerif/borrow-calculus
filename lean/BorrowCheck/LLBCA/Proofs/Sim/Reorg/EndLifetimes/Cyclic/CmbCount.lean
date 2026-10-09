@@ -53,6 +53,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .adt _ _ _ _ _ vs => Values.cmbCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cmbCount
+  | .fnPtr .. => 0
 
 /-- The number of cyclic mutable borrows a list of values carries. -/
 noncomputable def Values.cmbCount : List Value → Nat
@@ -122,10 +123,11 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     exact Nat.le_refl _
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intros
     subst_vars

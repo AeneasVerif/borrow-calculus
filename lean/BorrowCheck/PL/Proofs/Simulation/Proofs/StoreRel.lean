@@ -47,6 +47,7 @@ theorem LocalOK.transportPL {H' : Heap} {Ω' : LLBC.Env} {σ' : IdSubst}
     (hadt : ∀ T c τs vs, ConcreteCell u₀ → x_l = .adt T c τs vs →
       ∃ vs', x'_l = .adt T c τs vs' ∧ vs'.length = vs.length)
     (hlit : ∀ lv, ConcreteCell u₀ → x_l = .lit lv → x'_l = x_l)
+    (hfn : ∀ f τs, ConcreteCell u₀ → x_l = .fnPtr f τs → x'_l = x_l)
     (hσq : ∀ ℓ, loan u₀ = some ℓ → σ.loan ℓ = some q₀ → σ'.loan ℓ = some q)
     (hσp : ∀ ℓ π' τ, borrowOf u₀ = some ℓ → σ.loan ℓ = some π' → x_l = .ptr π' τ →
       σ'.loan ℓ = some π')
@@ -98,6 +99,7 @@ theorem LocalOK.transportPL {H' : Heap} {Ω' : LLBC.Env} {σ' : IdSubst}
       subst hv
       cases u with
       | lit lv => exact (hlit lv trivial hshape).trans hshape
+      | fnPtr f τs => exact (hfn f τs trivial hshape).trans hshape
       | bot τ => exact hpl.compatible hshape
       | cyclicMutBorrow ℓ τ w => exact hpl.compatible hshape
       | tuple vs =>
@@ -207,19 +209,19 @@ theorem HeapRead.below {H : Heap} {π : Path} {R : PathElems} {v x : Value}
 theorem Write.shape {v w v' : Value} {R : PathElems} (h : Write D v R w v') (hR : R ≠ []) :
     (∀ vs, v = .tuple vs → ∃ vs', v' = .tuple vs' ∧ vs'.length = vs.length) ∧
     (∀ T c τs vs, v = .adt T c τs vs → ∃ vs', v' = .adt T c τs vs' ∧ vs'.length = vs.length) ∧
-    (∀ π τ, v ≠ .ptr π τ) ∧ (∀ lv, v ≠ .lit lv) := by
+    (∀ π τ, v ≠ .ptr π τ) ∧ (∀ lv, v ≠ .lit lv) ∧ (∀ f τs, v ≠ .fnPtr f τs) := by
   cases h with
   | empty hP => exact absurd hP hR
   | fieldTuple hv _ _ _ hv' =>
       subst hv hv'
       refine ⟨fun vs he => ?_, fun _ _ _ _ he => (by cases he), fun _ _ he => (by cases he),
-        fun _ he => (by cases he)⟩
+        fun _ he => (by cases he), fun _ _ he => (by cases he)⟩
       cases he
       exact ⟨_, rfl, List.length_set⟩
   | fieldAdt hv _ _ _ hv' =>
       subst hv hv'
       refine ⟨fun _ he => (by cases he), fun T c τs vs he => ?_, fun _ _ he => (by cases he),
-        fun _ he => (by cases he)⟩
+        fun _ he => (by cases he), fun _ _ he => (by cases he)⟩
       cases he
       exact ⟨_, rfl, List.length_set⟩
 
@@ -364,7 +366,7 @@ theorem exclusiveLoan_not_ov {Ω₀ : LLBC.Env} {x : LLBC.Value} {ℓ : LLBC.Loa
   · cases x with
     | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan => exact hc
     | lit | tuple | adt | bot | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow
-    | shrBorrow | box | shrLoan => cases hx
+    | shrBorrow | box | shrLoan | fnPtr => cases hx
   · cases hx
 
 section LocalW
@@ -452,9 +454,10 @@ theorem WSetup.localOK (h : WSetup D Ω₁ Ω₂ tmp ρ v v_dest) (hw : WHeap D 
       (∀ T c τs vs, ConcreteCell u₀ → x_l = .adt T c τs vs →
         ∃ vs', x' = .adt T c τs vs' ∧ vs'.length = vs.length) →
       (∀ lv, ConcreteCell u₀ → x_l = .lit lv → x' = x_l) →
+      (∀ f τs, ConcreteCell u₀ → x_l = .fnPtr f τs → x' = x_l) →
       LocalOK D Hr₂ (Ω₂.pushAnon v_dest) (relσ σ φ π) (rl φ π q₀) x' u := by
-    intro x' hpl hptr htup hadt hlit
-    refine hok.transportPL hroot hlay hpl hptr htup hadt hlit
+    intro x' hpl hptr htup hadt hlit hfn
+    refine hok.transportPL hroot hlay hpl hptr htup hadt hlit hfn
       (fun ℓ _ hp => by simp [relσ, hp])
       (fun ℓ π' τ _ hp hxp => by simp [relσ, hp, rl_of_ne (hnp π' τ hxp)])
       (fun _ _ hb => hb) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
@@ -533,7 +536,7 @@ theorem WSetup.localOK (h : WSetup D Ω₁ Ω₂ tmp ρ v v_dest) (hw : WHeap D 
           exact hr'
     refine ⟨u, x_l, hu, by rw [rl_of_eq]; exact hw.write.read_below hY, ?_⟩
     exact key x_l (PLayRel.refl _) hsame (fun vs _ he => ⟨vs, he, rfl⟩)
-      (fun _ _ _ vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ => rfl)
+      (fun _ _ _ vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
   · have hxr : HeapRead Hr q₀ x_l := (HeapRead.update_ne hq).mp hx
     by_cases hc : q₀.id_block = π.id_block ∧ π.projs <+: q₀.projs
     · obtain ⟨Y, hY⟩ := prefix_path hc.1 hc.2
@@ -548,16 +551,18 @@ theorem WSetup.localOK (h : WSetup D Ω₁ Ω₂ tmp ρ v v_dest) (hw : WHeap D 
       refine ⟨u, v_l, hu, by rw [rl_of_ne hq]; exact hb, ?_⟩
       exact key v_l hw.lay (fun _ _ hc' => absurd hc' hnc) (fun _ hc' => absurd hc' hnc)
         (fun _ _ _ _ hc' => absurd hc' hnc) (fun _ hc' => absurd hc' hnc)
+        (fun _ _ hc' => absurd hc' hnc)
     · obtain ⟨x', hx', hc'⟩ := hw.write.read_old hxr hc
       rcases hc' with ⟨R, hR, hne, hW⟩ | rfl
-      · obtain ⟨htup, hadt, hptr, hlit⟩ := Write.shape hW hne
+      · obtain ⟨htup, hadt, hptr, hlit, hfnp⟩ := Write.shape hW hne
         refine ⟨u, x', hu, by rw [rl_of_ne hq]; exact hx', ?_⟩
         exact key x' (hW.layRel (HeapRead.below hxr (hR ▸ hw.dest)) hw.lay)
           (fun π' τ _ he => absurd he (hptr π' τ)) (fun vs _ he => htup vs he)
           (fun T c τs vs _ he => hadt T c τs vs he) (fun lv _ he => absurd he (hlit lv))
+          (fun f τs _ he => absurd he (hfnp f τs))
       · refine ⟨u, x', hu, by rw [rl_of_ne hq]; exact hx', ?_⟩
         exact key x' (PLayRel.refl _) hsame (fun vs _ he => ⟨vs, he, rfl⟩)
-          (fun _ _ _ vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ => rfl)
+          (fun _ _ _ vs _ he => ⟨vs, he, rfl⟩) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
 
 theorem Aligned.uncons {Ω_l : Env} {es : List LLBC.EnvElem} {x : String} {i : BlockId}
     {v : LLBC.Value} (h : Aligned (.binding x i :: Ω_l) (.binding (.named x) v :: es)) :

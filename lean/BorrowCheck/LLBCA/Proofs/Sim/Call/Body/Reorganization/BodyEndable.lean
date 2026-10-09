@@ -128,6 +128,7 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       obtain ⟨T_d, hd, hlen, hτs, hυs⟩ := ha
       exact endable_all_subst (fun υ hυ => ihυ υ hυ (hυs.mem hυ)) he
   | bot τ ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
+  | fnPtr τs τ ihs ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
 
 /-- The caller-context argument check suffices for actual callee-local
 ending. All morphism, variable and guard obligations come from the call site. -/

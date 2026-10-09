@@ -63,6 +63,7 @@ noncomputable def Value.liveTransportWork : Value → Nat
       3 + sizeOf T + sizeOf n + sizeOf αs + bcListWork ts + Values.liveTransportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.liveTransportWork + sizeOf τ
+  | .fnPtr _ αs τs τ_fn => 1 + sizeOf αs + bcListWork τs + bcValueWork τ_fn
 
 noncomputable def Values.liveTransportWork : List Value → Nat
   | [] => 0
@@ -77,7 +78,7 @@ mutual
 def Value.resTrueCount : Value → Nat
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
   | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
-  | .bot none _ => 0
+  | .bot none _ | .fnPtr .. => 0
   | .ifThenElse _ _ v _ _ | .var _ v | .mutBorrow _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
@@ -414,7 +415,7 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit => trivial
+      | lit | fnPtr => trivial
       | ifThenElse s b w τ_i_0 τ =>
           exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.1 rfl
       | var name w | box w =>
@@ -538,7 +539,7 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hs | shrBorrow hs | mutLoan hs | shrLoan hs | resLoan hs | resBorrow hs
   | resLoanLeft hs | resBorrowLeft hs | shrLoanSubsumed hs | box hs | tuple hs
   | mutLoanDeadLeft hs | shrLoanDeadLeft hs | adt hs | cons hs | consAdt hs
-  | adtStruct hs | adtStructAdt hs => cases hs
+  | adtStruct hs | adtStructAdt hs | fnPtr hs => cases hs
   | bot hs ht | mutLoanRight hs ht | mutLoanSame hs ht | shrLoanRight hs ht => cases ht
   | resLoanRight ht | resBorrowRight ht => cases ht
 
@@ -709,6 +710,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
             intro s l hτ hcont
             subst hτ
             apply Value.toBC_cases hto
+            case fnPtr =>
+                intro _ _ _ _ hv he
+                subst hv
+                exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
             case litVisible =>
                 intro s' lv hv he
                 subst hv
@@ -778,6 +783,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource; subst htarget
               rename_i actual
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litUntagged =>
                   intro lv hv he
                   subst hv
@@ -842,6 +851,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
           | symbolicSubtype hsource htarget hinner =>
               subst hsource; subst htarget
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible =>
                   intro s' lv hv he
                   subst hv
@@ -898,6 +911,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
           | ifThenElse hsource htarget h₀ h₁ =>
               subst hsource; subst htarget
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case ifThenElseTrue =>
                   intro s inner τinner τ_i_0 τother hv htoInner he
                   subst hv
@@ -1028,6 +1045,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' c c' f f'
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -1146,6 +1167,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' f f'
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -1282,9 +1307,14 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     exact ⟨hs, hf⟩
                 | lit he | var he | tuple he | box he | shrBorrow he
                     | mutLoan he | shrLoan he | resBorrow he | resLoan he
-                    | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he =>
+                    | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
+                    | fnPtr he =>
                     cases he
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -1455,6 +1485,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource
               rename_i α β p f
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -1704,6 +1738,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
                 (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ').2.2
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -1957,6 +1995,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               have hwfI' : BC.Value.WellFormed D Δ.toBC τ'_inner :=
                 BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -2060,6 +2102,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -2587,6 +2633,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -2700,6 +2750,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i τb τb'
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -2793,10 +2847,96 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hsubBC
+          | fnPtr hsource htarget hlen hins hout =>
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible =>
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case cyclicMutBorrow =>
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case fnPtr =>
+                  intro f αs τs τ_fn hv he
+                  subst hv
+                  subst he
+                  have hsubV : Subtype D Δ Γ Α Λ (.fnPtr f αs τs (.fnPtr _ _))
+                      (.fnPtr f αs τs (.fnPtr _ _)) :=
+                    .fnPtr rfl rfl rfl (.fnPtr rfl rfl hlen hins hout)
+                  exact ⟨_, hsubV, by simp only [Value.toBC], Value.WellFormed.subtype hD hwf hsubV,
+                    by
+                      simp only [Value.liveTransportWork]
+                      omega, ⟨hvalid.1, hvalid.2.1, hallτ'⟩,
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
+              case shrLoanHidden =>
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | box | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hsubBC
           | tuple hsource htarget hlen hcomponents =>
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3041,6 +3181,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3277,6 +3421,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3393,6 +3541,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3491,6 +3643,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3676,6 +3832,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource; subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3791,6 +3951,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hfieldTypes
               clear ih hsize
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -3914,6 +4078,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he
@@ -4207,6 +4375,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst htarget
               subst hftypes
               apply Value.toBC_cases hto
+              case fnPtr =>
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
               case litVisible | ifThenElseTrue | ifThenElseFalse =>
                   intros
                   rename_i he

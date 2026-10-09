@@ -55,6 +55,9 @@ theorem instantiateValueWithSymbols_conjugate
     intro τs ih
     simpa only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols] using
       congrArg BC.Value.tuple ih
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ihs, ih]
   case mutBorrow =>
     intro α p c ihp ihc
     simp only [BC.Value.substSymbols, BC.Value.subst, instantiateValueWithSymbols, ihp, ihc,

@@ -273,7 +273,7 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse => trivial
+  | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => trivial
 
 theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)

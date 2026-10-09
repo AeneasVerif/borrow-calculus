@@ -57,6 +57,7 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
   | .adt .. => False
   | .cons .. => False
   | .bot _ => False
+  | .fnPtr _ _ => True
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.CopyableD Γ Δ ∧ τ₁.CopyableD Γ Δ
 
@@ -129,6 +130,7 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
       subst he
       simp only [Value.AllFrozen] at hfrozen
       exact ih hfrozen.2
+  | fnPtr he => subst he; trivial
 
 private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
@@ -171,6 +173,7 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   | adt _ _ _ _ => intro _ h; exact h.elim
   | cons _ _ _ _ _ _ => intro _ h; exact h.elim
   | bot _ _ => intro _ h; exact h.elim
+  | fnPtr _ _ _ _ => intro _ _; exact .fnPtr rfl
 
 /-! ### The backward transport
 
@@ -192,7 +195,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     {μ τ : Value} (h : Subtype D Δ Γ Α μ τ) :
     (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
-  refine Subtype.rec (t := h)
+  refine Subtype.recSub (t := h)
     (motive_1 := fun Γ₀ _ μ τ _ =>
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
@@ -203,10 +206,10 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
     ?fSymbolic ?fIfThenElse
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
@@ -307,9 +310,10 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       rename_i he₀ he₁ _ ih hkill hc
       subst he₀; subst he₁
       exact ih hkill hc
+  case fnPtr => intros; subst_vars; trivial
   case covariant | contravariant | invariant
   | fVar | fBox | fTuple | fLit | fMutBorrow
-  | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
+  | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
 
 set_option maxHeartbeats 1000000 in
@@ -329,7 +333,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     {μ τ : Value} (h : SharedSubtype D Δ Γ μ τ) :
     (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
-  refine SharedSubtype.rec (t := h)
+  refine SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ₀ μ τ _ =>
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
@@ -338,7 +342,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     ?resBorrow ?resBorrowActivate ?resBorrowRight
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanLeft
-    ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
     ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
   case literalValue => intros; subst_vars; trivial
@@ -426,6 +430,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       rename_i he₀ he₁ _ ih hkill hc
       subst he₀; subst he₁
       exact ih hkill hc
+  case fnPtr => intros; subst_vars; trivial
   case covariant | contravariant | invariant =>
       intros; trivial
 

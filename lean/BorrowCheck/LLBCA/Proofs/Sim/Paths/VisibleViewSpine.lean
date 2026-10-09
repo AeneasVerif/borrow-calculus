@@ -72,7 +72,7 @@ theorem VisibleViewSpine.toWriteRead
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-      | ifThenElse =>
+      | ifThenElse | fnPtr =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 

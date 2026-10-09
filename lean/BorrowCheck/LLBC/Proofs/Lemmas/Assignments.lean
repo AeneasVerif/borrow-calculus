@@ -10,7 +10,8 @@ def Value.NoCyclicBorrow : Value → Prop
   | .cyclicMutBorrow .. | .cyclicResBorrow .. => False
   | .box _ v | .mutBorrow _ v | .shrLoan _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoCyclicBorrow
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.NoCyclicBorrow
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ | .resBorrow .. => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ | .resBorrow ..
+  | .fnPtr .. => True
 
 def Env.NoCyclicBorrow (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.NoCyclicBorrow
@@ -124,6 +125,7 @@ theorem Moveable.cyclicMutLoan_false {Ω : Env} {ℓ : LoanId} {τ : BC.Value}
   | shrBorrow hv => cases hv
   | box hv => cases hv
   | bot hv => cases hv
+  | fnPtr hv => cases hv
   | shrLoan hv hn hm => cases hv
   | cyclicMutLoan hv hl hw hb hm =>
       have hcut := hw.noCyclicBorrow hΩ (by simp [Value.NoCyclicBorrow])

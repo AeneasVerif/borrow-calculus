@@ -102,6 +102,14 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro i hi
     simpa only [List.getElem_map] using
       ihv i (by simpa using hi) (hwf.2.2 _ (List.getElem_mem (by simpa using hi)))
+  case fnPtr =>
+    intro τs τ ihs ih hw
+    rw [BC.Value.WellFormed.fnPtr_iff] at hw
+    simp only [BC.Value.expand]
+    refine .fnPtr rfl rfl (List.length_map ..) ?_ (ih hw.2)
+    intro i hi
+    simpa only [List.getElem_map] using
+      ihs i (by simpa using hi) (hw.1 _ (List.getElem_mem (by simpa using hi)))
   case ifThenElse =>
     intro s left right ihl ihr hw
     simp only [BC.Value.WellFormed] at hw
@@ -340,6 +348,8 @@ private theorem substLifetimes_eq_subst (f : Lifetime → Lifetime) (v : BC.Valu
     v.substLifetimes f = v.subst ⟨f, BC.Value.var⟩ := by
   induction v using BC.Value.induct with
   | lit | var | symbolic => simp only [BC.Value.substLifetimes, BC.Value.subst]
+  | fnPtr τs τ ihs ih =>
+      simp only [BC.Value.substLifetimes, BC.Value.subst, ih, List.map_congr_left ihs]
   | mutBorrow α p c ihp ihc =>
       simp only [BC.Value.substLifetimes, BC.Value.subst, ihp, ihc]
   | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih | box v ih | bot v ih =>
@@ -369,7 +379,7 @@ private theorem substLifetimes_symbols (f : Lifetime → Lifetime) (v : BC.Value
         vs.foldl (fun acc v => acc ∪ v.symbols) ∅)
     (t := v)
   case lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
-      | resBorrow | resLoan | box | adt | bot | symbolic | ifThenElse =>
+      | resBorrow | resLoan | box | adt | bot | symbolic | ifThenElse | fnPtr =>
       intros
       simp_all only [BC.Value.substLifetimes, BC.Value.symbols]
   case cons =>
@@ -409,7 +419,7 @@ private theorem env_substLifetimes_symbolic_root (f : Lifetime → Lifetime)
   have hs' : v = .symbolic s l := by
     cases v with
     | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-    | resLoan | box | adt | cons | bot | ifThenElse =>
+    | resLoan | box | adt | cons | bot | ifThenElse | fnPtr =>
         simp only [BC.Value.substLifetimes, reduceCtorEq] at hs
     | symbolic =>
         simpa only [BC.Value.substLifetimes] using hs
@@ -617,6 +627,10 @@ private theorem expand_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value)
       intro T n ts vs iht ihv hs
       simp only [BC.Value.symbols] at hs
       simp only [BC.Value.expand, ihv hs]
+  case fnPtr =>
+      intro τs τ ihs ih hs
+      simp only [BC.Value.symbols, Finset.mem_union, not_or] at hs
+      simp only [BC.Value.expand, ihs hs.1, ih hs.2]
   case ifThenElse =>
       intro symbol left right ihl ihr hs
       simp only [BC.Value.symbols, Finset.mem_union, Finset.mem_singleton, not_or] at hs
@@ -681,6 +695,10 @@ private theorem subst_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro T n ts vs iht ihv hw
       have hwv := (BC.Value.WellFormed.cons_iff.mp hw).2.2
       simp only [BC.Value.expand, BC.Value.subst, ihv hwv]
+  case fnPtr =>
+      intro τs τ ihs ih hw
+      rw [BC.Value.WellFormed.fnPtr_iff] at hw
+      simp only [BC.Value.expand, BC.Value.subst, ihs hw.1, ih hw.2]
   case ifThenElse =>
       intro symbol left right ihl ihr hw
       simp only [BC.Value.WellFormed] at hw
@@ -757,6 +775,16 @@ theorem callee_evalStmt_subst
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
+        {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+  (hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (op : BC.Operand)
+    (ops : List BC.Operand) (Out : Set BC.Outcome),
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op ops) Out →
+    ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
+      BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
       ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
   (hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
@@ -877,12 +905,12 @@ theorem callee_evalStmt_subst
       apply switch_subst ha' hlit hcover
       · intro lv b_i hget
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
-          hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
+          hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
           (hbranches lv b_i hget) hsig hw
         exact ⟨C, he, fun o ho => (hwC o ho).mono (hsubsets lv b_i hget)⟩
       · intro b hf
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
-          hD hm hop hrv hcall hforget henvsub hle hvalid hreorg (hfallback b hf) hsig hw
+          hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg (hfallback b hf) hsig hw
         exact ⟨C, he, fun o ho => (hwC o ho).mono (hfsubset b hf)⟩
   | @switchSymbolic Ξ Ω stmt Out p π symbol branches b_true b_false
       Out_true Out_false hstmt hdom htrue hfalse ha hbody_true hbody_false hsubset =>
@@ -892,10 +920,10 @@ theorem callee_evalStmt_subst
       have hw_branch_true := expand_wellFormed hD symbol true _ hw
       have hw_branch_false := expand_wellFormed hD symbol false _ hw
       obtain ⟨C_true, heval_true, hsource_true⟩ := callee_evalBlock_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
         hbody_true hsig hw_branch_true
       obtain ⟨C_false, heval_false, hsource_false⟩ := callee_evalBlock_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
         hbody_false hsig hw_branch_false
       have himages := type_image_symbols_of_transport (σ := σ)
         (fun α hd => by simpa only [Option.map_some] using (hm Ξ hsig).dead hd)
@@ -920,7 +948,7 @@ theorem callee_evalStmt_subst
       he ha hget hbody hsubset =>
       subst s
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg hbody hsig hw
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg hbody hsig hw
       have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
       refine ⟨C, ?_, fun o ho => (hwC o ho).mono hsubset⟩
@@ -935,7 +963,7 @@ theorem callee_evalStmt_subst
       apply matchAdt_subst hD (hm Ξ hsig) hw ha hd hbounds hcover hwrites
       intro k b_k hget hwk
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
         (hbranches k b_k hget) hsig hwk
       exact ⟨C, heval, fun o ho => (hwC o ho).mono (hsubsets k b_k hget)⟩
   | @loop Ξ Ω s Out b Ξ_f Ω_f Out_b he hctx hsub hall hbody hnonunit hback hOut =>
@@ -944,7 +972,7 @@ theorem callee_evalStmt_subst
         fun α ha => hctx.2.1 α (hsig α ha)
       have hw_f := envSubtype_wellFormed hD hsub hw
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg hbody hsig_f hw_f
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg hbody hsig_f hw_f
       simp only [BC.Statement.subst]
       apply loop_subst (hle Ξ Ξ_f hsig hctx) (henvsub Ξ Ω Ω_f hsig hw hsub)
         (hvalid Ξ_f Ω_f hall) heval hwC hnonunit
@@ -958,6 +986,17 @@ theorem callee_evalStmt_subst
       obtain ⟨Ω₁, hOut₁, heval, hw₁⟩ := hcall Ξ Ω p g βs υs ops Out hsig hw hsource
       refine ⟨{.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω₁)}, ?_, ?_⟩
       · simpa only [BC.Statement.subst, hL] using heval
+      · intro o ho
+        rcases Set.mem_insert_iff.mp ho with rfl | ho
+        · exact .abort (by simp [hOut₁])
+        · obtain rfl := Set.mem_singleton_iff.mp ho
+          exact .state (by simp [hOut₁]) hsig hw₁
+  | @callPtr Ξ Ω s Out p op ops m τ_out τ_dest π_dest Ω' τs Ωs values
+      he hzero hop₀ hcl hmops hmτs hops hargs ha hdrop hc hwrite hOut =>
+      subst s
+      obtain ⟨Ω₁, hOut₁, heval, hw₁⟩ := hcallPtr Ξ Ω p op ops Out hsig hw hsource
+      refine ⟨{.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω₁)}, ?_, ?_⟩
+      · simpa only [BC.Statement.subst] using heval
       · intro o ho
         rcases Set.mem_insert_iff.mp ho with rfl | ho
         · exact .abort (by simp [hOut₁])
@@ -996,6 +1035,16 @@ theorem callee_evalBlock_subst
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
+        {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+  (hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (op : BC.Operand)
+    (ops : List BC.Operand) (Out : Set BC.Outcome),
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op ops) Out →
+    ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
+      BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
       ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
   (hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
@@ -1041,10 +1090,10 @@ theorem callee_evalBlock_subst
       subst b; subst Out
       obtain ⟨hr', hsig_h, hw_h⟩ := hreorg Ξ Ξ_h Ω Ω_h hsig hw hr
       obtain ⟨Out_s', hs', hw_s⟩ := callee_evalStmt_subst
-        hD hm hop hrv hcall hforget henvsub hle hvalid hreorg hs hsig_h hw_h
+        hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg hs hsig_h hw_h
       apply blockSeq_subst hr' hs' hw_s ?_ hx
       intro Ξ₀ Ω₀ hmem hsig₀ hw₀
-      exact callee_evalBlock_subst hD hm hop hrv hcall hforget henvsub hle hvalid hreorg
+      exact callee_evalBlock_subst hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
         (ht (.state .unit Ξ₀ Ω₀) hmem Ξ₀ Ω₀ rfl) hsig₀ hw₀
 termination_by BC.Statement.blockRank b
 decreasing_by

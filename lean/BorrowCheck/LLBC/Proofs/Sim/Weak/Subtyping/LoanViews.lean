@@ -30,7 +30,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
       | i :: Q =>
           if hi : i < vs.length then vs[i].mutLoanView Q else none
   | .lit .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ => none
+  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => none
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -156,7 +156,7 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
               congrArg (i :: ·) hP⟩
           · simp [mutLoanView, hi] at h
   | lit tag l | cyclicMutLoan vis k Α_c α tf ts
-  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow =>
+  | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow | fnPtr =>
       simp [mutLoanView] at h
 termination_by sizeOf v
 decreasing_by
@@ -180,6 +180,13 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ v v' he Q
     subst v'
     rfl
+  case fnPtr =>
+    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' _ hs Q
+    subst v; subst v'
+    simp only [Value.mutLoanView]
+  case fnPtr =>
+    intros
+    trivial
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ Q
     exact (ih₀ Q).trans (ih₁ Q)

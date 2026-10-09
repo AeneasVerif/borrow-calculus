@@ -34,6 +34,33 @@
 #let tycapcopy = raw("Copy")
 #let tycapmove = raw("Move")
 #let tycapforget = raw("Forget")
+#let tycapcallable = raw("Callable")
+
+// Function pointers. The reference writes `sig_𝒟(f, α⃗?, τ⃗)` (taking the function
+// name), `{∅ ↦ γ}(τ)` with `tsubst`, and "up to lifetimes" in prose; the Lean
+// definitions take the declaration, or are named functions.
+#let tfnsigdecl(fd, l, t) = $#helpers.kw("sig")_(#fd) (#l, #t)$
+// The fields of an instantiated signature, `s.type` and `s.constraints`, and
+// `Γ ⊢ C` (every constraint of `C` holds in `Γ`), written inline in the reference.
+#let fnsigtype(s) = helpers.dfield(s, "type")
+#let fnsigconstraints(s) = helpers.dfield(s, "constraints")
+#let lftsatisfies(g, c) = $#g tack.r #c$
+#let lsubstempty(g, a) = helpers.tsubst(${emptyset |-> #g}$, a)
+#let tsubstempty(g, t) = helpers.tsubst(${emptyset |-> #g}$, t)
+#let terase(t) = $#helpers.kw("erase") (#t)$
+#let erased-args(fd) = $(#helpers.ov($#helpers.lerased$))_(#helpers.dfield(fd, "lifetimes").#helpers.kw("length"))$
+
+// `BC.Value.endDeadLifetimes Γ τ`: the reference writes the substitution
+// `{β ↦ ∅ | Γ ⊢ dead(β)}(τ)` inline in EndValue-FnPtr.
+#let tenddead(g, ..args) = {
+  let s = ${beta |-> emptyset | #g tack.r #helpers.ldead($beta$)}$
+  if args.pos().len() == 0 { s } else { helpers.tsubst(s, args.pos().at(0)) }
+}
+
+// `LLBCA.Value.sharedCore` takes 𝒟 (a function pointer's shared core is its
+// signature `sig_𝒟(f, α⃗?, τ⃗)`), but the reference writes `sharedCore(v)` and
+// leaves 𝒟 implicit: drop the leading 𝒟.
+#let psharedcore(..args) = helpers.psharedcore(args.pos().last())
 
 // `BC.Path.Disjoint`. The reference writes `disjoint(π_b, π_l)` inline in
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.

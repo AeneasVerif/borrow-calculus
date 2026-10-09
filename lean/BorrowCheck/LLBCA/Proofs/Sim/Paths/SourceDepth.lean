@@ -12,7 +12,7 @@ theorem Value.sourceDepth_zero_iff (v : Value) :
   cases v with
   | symbolic | ifThenElse =>
       simp only [Value.sourceDepth, Value.ConstructorHead, Value.ObservationHead, reduceCtorEq]
-  | lit | var | tuple | box | adt | cons | bot =>
+  | lit | var | tuple | box | adt | cons | bot | fnPtr =>
       simp only [Value.sourceDepth, Value.ConstructorHead, Value.ObservationHead, reduceCtorEq]
   | mutBorrow a p c | shrBorrow a c =>
       cases a with
@@ -77,7 +77,7 @@ theorem Value.sourceDepth_succ
       cases b with
       | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
       | some => simp [Value.sourceDepth] at hd
-  | lit | var | tuple | box | adt | cons | bot => simp [Value.sourceDepth] at hd
+  | lit | var | tuple | box | adt | cons | bot | fnPtr => simp [Value.sourceDepth] at hd
 termination_by sizeOf v
 
 theorem SharedSubtype.sourceDepth

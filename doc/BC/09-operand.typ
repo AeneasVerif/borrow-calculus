@@ -33,7 +33,7 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copyable-Tuple],
       $forall i. quad #pcopyable($Delta$, $tau_i$)$,
-      $#pcopyable($Delta$, $(#ov($tau$))$)$,
+      $#pcopyable($Delta$, $(#ov($tau_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Loan],
@@ -51,6 +51,11 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
       $#pcopyable($Delta$, $tau_0$) quad #pcopyable($Delta$, $tau_1$)$,
       $#pcopyable($Delta$, $#tite($s$, $tau_0$, $tau_1$)$)$,
     ) $),
+    $ #nrule(
+      name: [Copyable-FnPtr],
+      $$,
+      $#pcopyable($Delta$, $#tfnptr($#ov($tau$)$, $tau$)$)$,
+    ) $,
   ),
   caption: [Copyable types],
 )
@@ -101,6 +106,11 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
       $#jcopy($Delta$, $#tite($s$, $tau_0$, $tau_1$)$,
         $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
+    $ #nrule(
+      name: [Copy-FnPtr],
+      $$,
+      $#jcopy($Delta$, $#tfnptr($#ov($tau_i$)$, $tau$)$, $#tfnptr($#ov($tau_i$)$, $tau$)$)$,
+    ) $,
   ),
   caption: [Copy rules],
 )
@@ -143,13 +153,14 @@ $
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbox($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tfnptr($#ov($tau$)$, $tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
-&#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) = \
+&#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$) = \
 &quad exists T_d, C. thin #dlookup($cal(D)$, $Tau$) = T_d and
   #dfield($T_d$, "move") = #psome($C$) and \
 &quad quad forall j. thin C[j] arrow.r.double #pmoveable($cal(D)$, $Delta$, $tau_j$) \
 &#pmoveable($cal(D)$, $Delta$,
-  tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)) =
+  tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)) =
   quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
 &#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) =
   alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$) \
@@ -213,8 +224,8 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
       name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")$,
-      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha_i$).#kw("length")$,
+      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
@@ -223,8 +234,8 @@ A reserved loan is moveable if both is activation and mutable loan lifetimes are
       $forall k. quad #jcompat($cal(D)$,
         tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
-        $#dcons($Tau$, $n$) chevron.l #ov($alpha$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
-        tcons($Tau$, $n$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
+        $#dcons($Tau$, $n$) chevron.l #ov($alpha_i$), #ov($tau_j$) chevron.r (o p_1, ..., o p_m)$,
+        tcons($Tau$, $n$, $#ov($tau_j$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],

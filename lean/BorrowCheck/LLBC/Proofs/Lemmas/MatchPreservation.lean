@@ -11,7 +11,8 @@ def Value.NoAdt : Value → Prop
   | .box _ v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
   | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoAdt
   | .tuple vs => ∀ v ∈ vs, v.NoAdt
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ | .resBorrow .. | .cyclicResBorrow .. => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ | .resBorrow ..
+  | .cyclicResBorrow .. | .fnPtr .. => True
 
 def Env.NoAdt (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.NoAdt

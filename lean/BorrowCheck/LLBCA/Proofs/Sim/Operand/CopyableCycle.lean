@@ -84,6 +84,7 @@ private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
   | shrLoan hv _ ih => exact .shrLoan hv ih
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv h₀ h₁ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+  | fnPtr hv => exact .fnPtr hv
 
 /-- A `BC.Copy` derivation exhibits its source as `BC.Copyable`. -/
 theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
@@ -96,6 +97,7 @@ theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
   | shrLoan hv _ ih => exact .shrLoan hv ih
   | symbolic hv ht => exact .symbolic hv
   | ifThenElse hv ht h₀ h₁ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+  | fnPtr hv _ => exact .fnPtr hv
 
 private theorem bcValues_allValid_get {Γ : LftCtx} :
     ∀ {τs : List BC.Value}, BC.Values.AllValidLifetimes Γ τs →
@@ -145,6 +147,9 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       subst heq
       simp only [BC.Value.CopyableD]
       exact ⟨ih₀ hal.1, ih₁ hal.2⟩
+  | fnPtr heq =>
+      subst heq
+      trivial
 
 /-! ## The core lemma
 

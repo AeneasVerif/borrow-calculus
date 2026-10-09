@@ -46,6 +46,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .box v => .box (v.operandLayout D Δ)
   | .adt T _ _ αs τs _ => (BC.Value.adt T (Value.operandLifetimes D T αs) τs).subst Δ.layoutSubst
   | .bot none τ => τ.subst Δ.layoutSubst
+  | .fnPtr _ _ _ τ_fn => τ_fn.subst Δ.layoutSubst
 termination_by v => sizeOf v
 
 namespace OperandPreservation
@@ -69,7 +70,7 @@ private theorem bcAdtArity_compat {D : BC.DeclCtx} {v w : BC.Value}
   | symm h ih => exact ih.symm
   | trans h₁ h₂ ih₁ ih₂ => exact ih₁.trans ih₂
   | tuple hv hw hlen hs ih | mutBorrow hv hw hp hc ihp ihc
-  | shrBorrow hv hw hc ih | box hv hw hc ih =>
+  | shrBorrow hv hw hc ih | box hv hw hc ih | fnPtr hv hw =>
       simp only [hv, hw, bcAdtArity]
   | mutLoan hv hc ih | shrLoan hv hc ih | bot hv hc ih =>
       simpa only [hv, bcAdtArity] using ih
@@ -117,14 +118,41 @@ theorem Declared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   obtain ⟨⟨T_d, hd, hshape, hα, rest⟩, hvs, hfold⟩ := hw.read hr
   exact ⟨T_d, hd, operandLifetimes_length hd hα⟩
 
+/-- The function pointers inside a value are weakly well formed (in a well-formed
+    type-variable context): the facts the layout of a converted function pointer
+    depends on. -/
+def FnDeclared (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
+  ∀ {P f αs τs τ_fn}, Read v P (.fnPtr f αs τs τ_fn) →
+    (Value.fnPtr f αs τs τ_fn).WeakWellFormed D Δ ∧ ∃ Γ, TyVarCtx.WellFormed D Δ Γ
+
+theorem FnDeclared.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : PathElems}
+    (h : FnDeclared D Δ v) (hr : Read v P u) : FnDeclared D Δ u := by
+  intro Q f αs τs τ_fn hq
+  exact h (hr.append hq)
+
+theorem FnDeclared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
+    (hΔ : TyVarCtx.WellFormed D Δ Γ) (hw : v.WellFormed D Δ Γ Α allowDead) :
+    FnDeclared D Δ v := by
+  intro P f αs τs τ_fn hr
+  obtain ⟨Α', hu⟩ := hw.read hr
+  exact ⟨hu.weak hD, Γ, hΔ⟩
+
+theorem FnDeclared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+    (hΔ : TyVarCtx.WellFormed D Δ Γ) (hw : v.WeakWellFormed D Δ) : FnDeclared D Δ v := by
+  intro P f αs τs τ_fn hr
+  exact ⟨hw.read hr, Γ, hΔ⟩
+
 mutual
 
 theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
-    (hd : Declared D v) (he : ToLLBC D Δ v w) : w.Compatible D (v.operandLayout D Δ) := by
+    (hD : D.WellFormed) (hd : Declared D v) (hfn : FnDeclared D Δ v) (he : ToLLBC D Δ v w) :
+    w.Compatible D (v.operandLayout D Δ) := by
   cases v with
   | ifThenElse s b child τ_i_0 other =>
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.ifThenElse rfl rfl (.base rfl rfl)))
+      exact layout_of_related hD (hd.read (.ifThenElse rfl rfl (.base rfl rfl)))
+        (hfn.read (.ifThenElse rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
   | resBorrow ℓ α₀ α τ ts β₀ β tf | cyclicResBorrow ℓ Α_c β₀ β tf τ ts =>
       obtain ⟨τ_l, rfl, hc⟩ := ToLLBC.cases_iff.mp he
@@ -137,12 +165,20 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       exact ⟨τ_l, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], hc.symm⟩
   | activatedResBorrow α p β f v =>
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+      exact layout_of_related hD (hd.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (hfn.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
   | activatedResLoan α p c β f v =>
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+      exact layout_of_related hD (hd.read (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (hfn.read (.activatedResLoan rfl rfl (.base rfl rfl)))
         (ToLLBC.cases_iff.mp he)
+  | fnPtr f αs τs τ_fn =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', hτs, rfl⟩ := he
+      obtain ⟨hw, Γ, hΔ⟩ := hfn (.base rfl rfl)
+      simp only [Value.operandLayout]
+      exact fnPtr_layout_toLLBC_weak hD hΔ hw hτs
   | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w
@@ -152,7 +188,8 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
   | var a v =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.var rfl rfl (.base rfl rfl))) he
+      exact layout_of_related hD (hd.read (.var rfl rfl (.base rfl rfl)))
+        (hfn.read (.var rfl rfl (.base rfl rfl))) he
   | tuple vs =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ws, rfl, he⟩ := he
@@ -161,7 +198,11 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
         intro v hm
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         exact hd.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
-      obtain ⟨τs, hl, hc⟩ := layouts_of_related hds he
+      have hfns : ∀ v ∈ vs, FnDeclared D Δ v := by
+        intro v hm
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+        exact hfn.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+      obtain ⟨τs, hl, hc⟩ := layouts_of_related hD hds hfns he
       refine ⟨.tuple τs, ?_, .tuple rfl rfl hc.length_eq ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
       · intro i hi
@@ -175,7 +216,8 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       obtain ⟨τ_l, hl, hc⟩ :=
-        layout_of_related (hd.read (.derefMutBorrow rfl rfl (.base rfl rfl))) he
+        layout_of_related hD (hd.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
+          (hfn.read (.derefMutBorrow rfl rfl (.base rfl rfl))) he
       simp only [Value.operandLayout]
       refine ⟨.mutBorrow none τ_l τ_l, ?_, .mutBorrow rfl rfl hc hc⟩
       simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime] at hl ⊢
@@ -198,17 +240,20 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
   | virtualMutLoan α₀ α v τ ts =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.virtualMutLoan rfl rfl (.base rfl rfl))) he
+      exact layout_of_related hD (hd.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
+        (hfn.read (.virtualMutLoan rfl rfl (.base rfl rfl))) he
   | fakeMutLoan α v =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.operandLayout]
-      exact layout_of_related (hd.read (.fakeMutLoan rfl rfl (.base rfl rfl))) he
+      exact layout_of_related hD (hd.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
+        (hfn.read (.fakeMutLoan rfl rfl (.base rfl rfl))) he
   | shrLoan vis ℓ α v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
       simpa only [Value.operandLayout, LLBC.Value.Compatible, LLBC.Value.HasLayout,
         LLBC.Value.layout] using
-        layout_of_related (hd.read (.shrLoan rfl rfl (.base rfl rfl))) he
+        layout_of_related hD (hd.read (.shrLoan rfl rfl (.base rfl rfl)))
+          (hfn.read (.shrLoan rfl rfl (.base rfl rfl))) he
   | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hc⟩ := he
@@ -223,7 +268,8 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
   | box v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨id_box, wc, rfl, he⟩ := he
-      obtain ⟨τ_l, hl, hc⟩ := layout_of_related (hd.read (.derefBox rfl rfl (.base rfl rfl))) he
+      obtain ⟨τ_l, hl, hc⟩ := layout_of_related hD (hd.read (.derefBox rfl rfl (.base rfl rfl)))
+        (hfn.read (.derefBox rfl rfl (.base rfl rfl))) he
       simp only [Value.operandLayout]
       refine ⟨.box τ_l, ?_, .box rfl rfl hc⟩
       simp only [LLBC.Value.HasLayout] at hl
@@ -252,19 +298,22 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       | some v =>
           rw [ToLLBC.cases_iff] at he
           simp only [Value.operandLayout]
-          exact layout_of_related (hd.read (.bot rfl rfl (.base rfl rfl))) he
+          exact layout_of_related hD (hd.read (.bot rfl rfl (.base rfl rfl)))
+            (hfn.read (.bot rfl rfl (.base rfl rfl))) he
 termination_by sizeOf v
 
 theorem layouts_of_related {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {vs : List Value} {ws : List LLBC.Value}
-    (hd : ∀ v ∈ vs, Declared D v) (he : List.Forall₂ (ToLLBC D Δ) vs ws) :
+    {vs : List Value} {ws : List LLBC.Value} (hD : D.WellFormed)
+    (hd : ∀ v ∈ vs, Declared D v) (hfn : ∀ v ∈ vs, FnDeclared D Δ v)
+    (he : List.Forall₂ (ToLLBC D Δ) vs ws) :
     ∃ τs, ws.mapM (LLBC.Value.layout D) = some τs ∧
       List.Forall₂ (BC.Compat D) τs (vs.map (Value.operandLayout D Δ)) := by
   cases he with
   | nil => exact ⟨[], rfl, .nil⟩
   | @cons v w vs ws hv hs =>
-      obtain ⟨τ, hl, hc⟩ := layout_of_related (hd v (by simp)) hv
-      obtain ⟨τs, hls, hcs⟩ := layouts_of_related (fun v hm => hd v (by simp [hm])) hs
+      obtain ⟨τ, hl, hc⟩ := layout_of_related hD (hd v (by simp)) (hfn v (by simp)) hv
+      obtain ⟨τs, hls, hcs⟩ := layouts_of_related hD (fun v hm => hd v (by simp [hm]))
+        (fun v hm => hfn v (by simp [hm])) hs
       refine ⟨τ :: τs, ?_, .cons hc hcs⟩
       simp only [LLBC.Value.HasLayout] at hl
       simp [List.mapM_cons, hl, hls]
@@ -280,6 +329,11 @@ structure LayoutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   /-- The retained reserved current agrees with its stored future layout. -/
   reservedCopyView : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
     v = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f
+  /-- A function pointer is weakly well formed (in a well-formed type-variable
+      context). -/
+  fnDeclared : ∀ {f αs τs τ_fn}, v = .fnPtr f αs τs τ_fn →
+    (Value.fnPtr f αs τs τ_fn).WeakWellFormed D Δ ∧ ∃ Γ, TyVarCtx.WellFormed D Δ Γ := by
+    intros; contradiction
 
 def LayoutTree (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   ∀ {P u}, Read v P u → LayoutFacts D Δ u
@@ -298,11 +352,11 @@ theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hw : v.WellFormed D Δ Γ Α allowDead) : LayoutFacts D Δ v := by
   obtain ⟨w, he⟩ := ToLLBC.exists D Δ v
-  obtain ⟨τ, hl, hc⟩ := layout_of_related (Declared.of_wf hw) he
+  obtain ⟨τ, hl, hc⟩ := layout_of_related hD (Declared.of_wf hw) (FnDeclared.of_wf hD hΔ hw) he
   obtain ⟨τ', hl', hc'⟩ := hw.layout_toLLBC hD hΔ he
   have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
   subst τ'
-  refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_⟩
+  refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_, ?_⟩
   · intro ℓ α₀ τ₀ α τ heq
     subst v
     exact ⟨hw.2.2.1, hw.2.1.toCompat hD hw.2.2.1⟩
@@ -310,6 +364,9 @@ theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst v
     have hw' := hw.weak hD
     exact hw'.2.1.trans hw'.2.2.1
+  · intro f αs τs τ_fn heq
+    subst v
+    exact ⟨hw.weak hD, Γ, hΔ⟩
 
 theorem LayoutTree.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
@@ -323,17 +380,20 @@ theorem LayoutFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hw : v.WeakWellFormed D Δ) : LayoutFacts D Δ v := by
   obtain ⟨w, he⟩ := ToLLBC.exists D Δ v
-  obtain ⟨τ, hl, hc⟩ := layout_of_related (Declared.of_weak hw) he
+  obtain ⟨τ, hl, hc⟩ := layout_of_related hD (Declared.of_weak hw) (FnDeclared.of_weak hΔ hw) he
   obtain ⟨τ', hl', hc'⟩ := hw.layout_toLLBC hD hΔ he
   have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
   subst τ'
-  refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_⟩
+  refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_, ?_⟩
   · intro ℓ α₀ τ₀ α τ heq
     subst v
     exact ⟨hw.2.1, hw.1⟩
   · intros; rename_i heq
     subst v
     exact hw.2.1.trans hw.2.2.1
+  · intro f αs τs τ_fn heq
+    subst v
+    exact ⟨hw, Γ, hΔ⟩
 
 theorem LayoutTree.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
@@ -368,10 +428,16 @@ theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
         hlookup, Option.map_some, List.length_map, Option.some.injEq,
         Prod.mk.injEq, true_and] using ha
 
+theorem LayoutTree.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : LayoutTree D Δ v) : FnDeclared D Δ v := by
+  intro P f αs τs τ_fn hr
+  exact (h hr).fnDeclared rfl
+
 theorem LayoutTree.compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {v : Value} {w : LLBC.Value} (h : LayoutTree D Δ v) (he : ToLLBC D Δ v w) :
+    {v : Value} {w : LLBC.Value} (hD : D.WellFormed) (h : LayoutTree D Δ v)
+    (he : ToLLBC D Δ v w) :
     w.Compatible D (v.toBC.subst Δ.layoutSubst) := by
-  obtain ⟨τ, hl, hc⟩ := layout_of_related h.declared he
+  obtain ⟨τ, hl, hc⟩ := layout_of_related hD h.declared h.fnDeclared he
   exact ⟨τ, hl, hc.trans h.root.aligned⟩
 
 private theorem list_compat_set {D : BC.DeclCtx} {α : Type} (f : α → BC.Value)
@@ -617,8 +683,22 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
         subst hout
         cases heq
+  have hfn : ∀ {f αs τs τ_fn}, out = .fnPtr f αs τs τ_fn →
+      (Value.fnPtr f αs τs τ_fn).WeakWellFormed D Δ ∧ ∃ Γ, TyVarCtx.WellFormed D Δ Γ := by
+    intro f αs τs τ_fn heq
+    cases hw with
+    | base hP hout => subst hout; exact hn.fnDeclared heq
+    | ifThenElse hv hp hout hw => subst hout; cases heq
+    | resLoan hv hP hout hw => subst hout; cases heq
+    | var hv hP hout | derefBox hv hP hout | derefMutBorrow hv hP hout
+    | cyclicMutBorrow hv hP hout
+    | virtualMutLoan hv hP hout | fakeMutLoan hv hP hout | bot hv hP hout
+    | shrLoan hv hP hout | activatedResBorrow hv hP hout | activatedResLoan hv hP hout
+    | cyclicResLoan hv hP hout | fieldTuple hv hg hP hout | fieldAdt hv hg hP hout =>
+        subst hout
+        cases heq
   refine ⟨(BC.Compat.wellFormed_iff hD hroot).mp ht.root.bcWf,
-    hl.symm.trans (ht.root.aligned.trans hs), ?_, hreserved⟩
+    hl.symm.trans (ht.root.aligned.trans hs), ?_, hreserved, hfn⟩
   intro ℓ α₀ τ₀ α τ heq
   cases hw with
   | ifThenElse hv hp hout hw => subst hout; cases heq
@@ -693,7 +773,7 @@ theorem LayoutTree.of_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
 theorem LayoutTree.lit {D : BC.DeclCtx} {Δ : TyVarCtx} (lv : Literal) :
     LayoutTree D Δ (.lit none lv) := by
   apply LayoutTree.of_leaf
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simp [Value.toBC]
     · simpa only [Value.operandLayout, Value.toBC, BC.Value.subst] using literal_layout_compat (D := D) lv
     · intro ℓ α₀ τ₀ α τ he
@@ -709,7 +789,7 @@ theorem LayoutTree.taggedLit {D : BC.DeclCtx} {Δ : TyVarCtx}
   | some tag =>
       obtain ⟨s, vis⟩ := tag
       apply LayoutTree.of_leaf
-      · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+      · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
         · cases vis with
           | false => simp [Value.toBC]
           | true => simp [Value.toBC]
@@ -728,7 +808,7 @@ theorem LayoutTree.taggedLit {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem LayoutTree.bot {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Value}
     (hw : τ.WellFormed D Δ.toBC) : LayoutTree D Δ (.bot none τ) := by
   apply LayoutTree.of_leaf
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simpa only [Value.toBC, BC.Value.WellFormed] using hw
     · simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
       exact (BC.Compat.bot rfl (.refl rfl)).symm
@@ -742,7 +822,7 @@ theorem LayoutTree.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw₀ : τ₀.WellFormed D Δ.toBC) (hw : τ.WellFormed D Δ.toBC)
     (hc : BC.Compat D τ₀ τ) : LayoutTree D Δ (.shrBorrow ℓ α₀ τ₀ α τ) := by
   apply LayoutTree.of_leaf
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simpa only [Value.toBC, BC.Value.WellFormed] using hw
     · simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
       exact .shrBorrow rfl rfl (.refl rfl)
@@ -755,7 +835,7 @@ theorem LayoutTree.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem LayoutTree.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
     (h : ∀ v ∈ vs, LayoutTree D Δ v) : LayoutTree D Δ (.tuple vs) := by
   apply LayoutTree.of_children
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simp only [Value.toBC, BC.Value.WellFormed, List.mem_map]
       intro τ ht
       obtain ⟨v, hv, rfl⟩ := ht
@@ -784,7 +864,7 @@ theorem LayoutTree.var {D : BC.DeclCtx} {Δ : TyVarCtx} {a : String} {v v' : Val
     (hc : BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ)) :
     LayoutTree D Δ (.var a v') := by
   apply LayoutTree.of_children
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simpa only [Value.toBC] using h.root.bcWf
     · have ha : BC.Compat D (v.operandLayout D Δ) ((BC.Value.var a).subst Δ.layoutSubst) := by
         simpa only [Value.operandLayout, Value.toBC] using h.root.aligned
@@ -840,7 +920,8 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           ((Value.ifThenElse s b child' other' other').operandLayout D Δ) := by
         simpa only [Value.operandLayout] using hl
       refine ⟨LayoutTree.of_children ?_ ?_, hlayout, ?_⟩
-      · refine ⟨hw'.toBC, hlayout.symm.trans (ht.root.aligned.trans hsubst), ?_, ?_⟩
+      · refine ⟨hw'.toBC, hlayout.symm.trans (ht.root.aligned.trans hsubst), ?_, ?_,
+          by intros; contradiction⟩
         · intro ℓ α₀ τ₀ α τ he
           cases he
         · intro res vis ℓ α₀ α p c β₀ β f ts he
@@ -907,6 +988,40 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at he
       subst w
       exact ⟨_, .lit rfl rfl, .lit rfl rfl⟩
+  | fnPtr hv hv' hshape hsub hvalid =>
+      intro ht hw
+      subst hv; subst hv'
+      have hwk := ((Copy.fnPtr rfl rfl hshape hsub hvalid).weak_preserves_value hD hw).1
+      have hΔ := (ht.root.fnDeclared rfl).2
+      obtain ⟨-, hwτ, f_d, hf, hc, -⟩ := hw
+      have hwsig := (BC.Compat.wellFormed_iff hD hc).mpr hwτ
+      rw [hf.fnSig_eq] at hsub
+      have hc' := hsub.toCompat hD hwsig
+      have hwτ' := (hsub.wellFormed_iff hD).mp hwsig
+      refine ⟨?_, ?_, ?_⟩
+      · intro P u hr
+        cases P with
+        | nil =>
+            obtain rfl := hr.det (.base rfl rfl)
+            refine ⟨by simpa only [Value.toBC] using hwτ', ?_, ?_, ?_, ?_⟩
+            · simp only [Value.operandLayout, Value.toBC]
+              exact .refl rfl
+            · intro ℓ α₀ τ₀ α τ he
+              cases he
+            · intro res vis ℓ α₀ α p c β₀ β f ts he
+              cases he
+            · intro f' αs' τs' τ_fn' he
+              cases he
+              exact ⟨hwk, hΔ⟩
+        | cons e P =>
+            obtain ⟨c, hc, _⟩ := Read.cons_iff.mp hr
+            simp [Value.childAt] at hc
+      · simp only [Value.operandLayout]
+        exact Call.compat_subst hD hwτ.arityOk (hc.symm.trans hc')
+      · intro w he
+        rw [ToLLBC.cases_iff] at he
+        obtain ⟨τs', hτs, rfl⟩ := he
+        exact ⟨_, .fnPtr rfl rfl, .fnPtr rfl hτs rfl⟩
   | var hv hv' hcopy hc ih =>
       intro ht hw
       subst hv; subst hv'
@@ -1388,7 +1503,7 @@ private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     OperandSafety.Mutable D Δ Γ v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
   induction h with
-  | lit hv ht | literalValue hv ht | shrBorrow hv ht =>
+  | lit hv ht | literalValue hv ht | shrBorrow hv ht | fnPtr hv ht =>
       subst ht
       refine ⟨by simp [OperandSafety.Mutable, wrapperSafe], owners_none_of_children ⟨rfl, rfl⟩ ?_⟩
       intro e u he
@@ -1688,7 +1803,7 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
   have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hroot.arityOk hfoldEmpty
   have hlookup : D.types T = some T_d := hd
   apply LayoutTree.of_children
-  · refine ⟨?_, ?_, ?_, by intros; contradiction⟩
+  · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
     · simpa only [Value.toBC] using hroot
     · simpa only [Value.operandLayout, Value.operandLifetimes, hlookup,
         Option.map_some, Option.getD_some, Option.getD_none, Value.toBC] using hfold'.symm

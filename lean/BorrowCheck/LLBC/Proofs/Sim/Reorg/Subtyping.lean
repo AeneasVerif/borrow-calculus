@@ -604,12 +604,14 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hs : Subtype D Δ Γ Α Λ v v') (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ)
     (hm : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hc : ValueChange D Λ w w')
-    (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ) :
+    (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
+    (hfnCtx : ∀ {f αs τs τ_fn}, v' = .fnPtr f αs τs τ_fn → ∃ Γ, TyVarCtx.WellFormed D Δ Γ := by
+      intro _ _ _ _ h; cases h) :
     SubtypeResult D Δ Λ v' w := by
   have hw' := (hs.weak_compat hD hw).1
   refine ⟨w', hr', hc, ?_⟩
   apply Value.MemoryWf.of_subtype_layout hD ?_ hs hm hr hr' hc.layout
-    hw'.toBC hw'.annotationsWf (hw'.ctorWf hD) ?_ hchildren hw ?_
+    hw'.toBC hw'.annotationsWf (hw'.ctorWf hD) ?_ hchildren hw ?_ ?_
   · intro T tag cons αs ts vs he
     subst v'
     exact OperandPreservation.Declared.of_weak hw' (.base rfl rfl)
@@ -619,6 +621,10 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intros; rename_i he
     subst v'
     exact hw'.2.1.trans hw'.2.2.1
+  · intro f αs τs τ_fn he
+    have hΓ := hfnCtx he
+    subst v'
+    exact ⟨hw', hΓ⟩
 
 theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -643,6 +649,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       hD hweak hm hr hr' (.refl D Λ w)
     intro e u he
     simp [Value.childAt] at he
+  case fnPtr =>
+    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' hshape hsub hm w hr hweak
+    subst v; subst v'
+    have hr' : ToLLBC D Δ (.fnPtr f αs τs τ'_fn) w :=
+      ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
+    exact subtype_result (Γ := Γ) (Α := Α) (.fnPtr rfl rfl hshape hsub)
+      hD hweak hm hr hr' (.refl D Λ w) (fun he => by simp [Value.childAt] at he)
+      (fun _ => (hm.root.layout.fnDeclared rfl).2)
+  case fnPtr => intros; trivial
   case symbolicElim =>
     intro Α Λ v v' s lit hv hv' hm w hr hweak
     subst v; subst v'

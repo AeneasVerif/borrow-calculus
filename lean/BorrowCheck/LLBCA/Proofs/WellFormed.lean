@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.BC.Proofs.Callable
 public import BorrowCheck.LLBCA.WellFormed
 
 @[expose] public section
@@ -206,6 +207,244 @@ theorem CyclicCover.mono {Γ Γ' : LftCtx} {Α Α_c : BC.LftSet} {allowDead : Bo
       · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
     · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
 
+/-- The visible type of a well-formed function pointer is a well-formed BC
+    type. -/
+theorem Value.WellFormed.fnPtr_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) :
+    BC.Value.WellFormed D Δ.toBC τ_fn := by
+  obtain ⟨_, _, _, _, _, hwf, _⟩ := h
+  exact hwf
+
+/-- The visible type of a well-formed function pointer is a function-pointer
+    type. -/
+theorem Value.WellFormed.fnPtr_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) :
+    ∃ τs' τ', τ_fn = .fnPtr τs' τ' := by
+  obtain ⟨_, _, _, _, hshape, _⟩ := h
+  exact hshape
+
+/-- Ending the dead lifetimes of the type arguments of a function pointer whose
+    lifetimes are valid changes nothing (layout annotations are left alone). -/
+theorem fnPtrArgs_endDead_self {Γ : LftCtx} {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) :
+    τs.map (BC.Value.endDeadLifetimes Γ) = τs := by
+  have hg : ∀ α, BC.LftLiveOpt Γ α → (if BC.LftDead Γ α then none else α) = α := by
+    intro α hα
+    by_cases hd : BC.LftDead Γ α
+    · cases α with
+      | none => simp
+      | some a => exact (hd.not_live hα).elim
+    · rw [if_neg hd]
+  exact (List.map_congr_left (fun τ hτ =>
+    BC.Value.mapOptLifetimesNoLayout_eq_self hg τ (h τ hτ))).trans (List.map_id _)
+
+/-- Lifetime arguments that are valid are not changed by ending. -/
+theorem endLftArgs_self {Γ : LftCtx} {αs : List (Option Lifetime)}
+    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ α) : BC.endLftArgs Γ αs = αs := by
+  refine (List.map_congr_left (fun α hα => ?_)).trans (List.map_id _)
+  by_cases hd : BC.LftDead Γ α
+  · cases α with
+    | none => simp
+    | some a => exact ((hd.not_live) (h _ hα)).elim
+  · simp only [if_neg hd, id]
+
+/-- The conditions marked (*) of the function-pointer well-formedness, for a
+    given instantiation. -/
+def FnPtrStar (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (f_d : BC.FunDecl)
+    (αs : List (Option Lifetime)) (τs : List BC.Value) : Prop :=
+  (f_d.sig αs τs).type.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ) ∧
+  (∀ c ∈ f_d.lifetimeConstraints,
+    BC.LftLe Γ (f_d.binders.lftArg αs c.shorter) (f_d.binders.lftArg αs c.longer)) ∧
+  (∀ τ_j ∈ τs, τ_j.AllValidLifetimes Γ) ∧
+  (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+    τ_j.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ))
+
+/-- The (*) conditions survive replacing the lifetimes dead in `Ξ` by `∅`. -/
+theorem FnPtrStar.endDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx}
+    {f_d : BC.FunDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hlive : ∀ α, BC.LftLiveOpt Γ α →
+      BC.LftLiveOpt Γ' (if BC.LftDead Ξ α then none else α))
+    (hle : ∀ {α β}, BC.LftLe Γ α β →
+      BC.LftLe Γ' (BC.endLifetime Ξ α) (BC.endLifetime Ξ β))
+    (h : FnPtrStar D Δ Γ f_d αs τs) :
+    FnPtrStar D Δ Γ' f_d (BC.endLftArgs Ξ αs) (τs.map (BC.Value.endDeadLifetimes Ξ)) := by
+  let g : Option Lifetime → Option Lifetime := fun α => if BC.LftDead Ξ α then none else α
+  have hg : g none = none := by simp [g]
+  have hvalid : ∀ τ τ', BC.Value.LftMapRel g τ τ' → τ.AllValidLifetimes Γ →
+      τ'.AllValidLifetimes Γ' :=
+    fun _ _ hr hv => BC.Value.AllValidLifetimes.lftMapRel hlive hr hv
+  have hcall : ∀ τ τ', BC.Value.LftMapRel g τ τ' →
+      τ.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ) →
+      τ'.CallableAt D Δ.toBC (BC.LftLiveOpt Γ') (BC.Value.AllValidLifetimes Γ') :=
+    fun _ _ hr hc => BC.Value.CallableAt.lftMapRel hlive hvalid hr hc
+  obtain ⟨hsig, hcons, hval, hcl⟩ := h
+  refine ⟨hcall _ _ (BC.FunDecl.sig_lftMapRel hg f_d αs τs) hsig, ?_, ?_, ?_⟩
+  · intro c hc
+    have he := hle (hcons c hc)
+    have hl : ∀ x, BC.endLifetime Ξ (f_d.binders.lftArg αs x) =
+        f_d.binders.lftArg (BC.endLftArgs Ξ αs) x :=
+      fun x => BC.TypeDecl.lftArg_map (f := g) hg
+    rwa [hl, hl] at he
+  · intro τ hτ
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact hvalid _ _ (BC.Value.LftMapRel.noLayout g τ₀) (hval τ₀ hτ₀)
+  · intro j τ_j hj hm
+    rw [List.getElem?_map] at hj
+    cases hτ₀ : τs[j]? with
+    | none => simp [hτ₀] at hj
+    | some τ₀ =>
+        simp only [hτ₀, Option.map_some, Option.some.injEq] at hj
+        subst hj
+        exact hcall _ _ (BC.Value.LftMapRel.noLayout g τ₀) (hcl j τ₀ hτ₀ hm)
+
+/-- The (*) conditions are monotone in the liveness of the context. -/
+theorem FnPtrStar.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {f_d : BC.FunDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Γ' x)
+    (hle : ∀ x y, BC.LftLe Γ (f_d.binders.lftArg αs x) (f_d.binders.lftArg αs y) →
+      BC.LftLe Γ' (f_d.binders.lftArg αs x) (f_d.binders.lftArg αs y))
+    (h : FnPtrStar D Δ Γ f_d αs τs) : FnPtrStar D Δ Γ' f_d αs τs := by
+  have hliveOpt : ∀ α, BC.LftLiveOpt Γ α → BC.LftLiveOpt Γ' α := by
+    intro α hα
+    cases α with
+    | none => trivial
+    | some α => exact hlive α hα
+  obtain ⟨hcall, hcons, hvalid, hcallc⟩ := h
+  exact ⟨BC.Value.CallableAt.mono hliveOpt
+      (fun _ h => BC.Value.AllValidLifetimes.monoLive hlive h) _ hcall,
+    fun c hc => hle _ _ (hcons c hc),
+    fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hvalid τ hτ),
+    fun j τ hj hc => BC.Value.CallableAt.mono hliveOpt
+      (fun _ h => BC.Value.AllValidLifetimes.monoLive hlive h) _ (hcallc j τ hj hc)⟩
+
+/-- For valid instantiations the mode of the (*) conditions is irrelevant. -/
+theorem FnPtrStar.ofValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {allowDead : Bool}
+    {f_d : BC.FunDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) :
+    FnPtrStar D Δ Γ f_d (if allowDead then BC.endLftArgs Γ αs else αs)
+      (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs) =
+    FnPtrStar D Δ Γ f_d αs τs := by
+  cases allowDead with
+  | false => rfl
+  | true => simp only [if_true, endLftArgs_self hαs, fnPtrArgs_endDead_self hτs]
+
+/-- The (*) conditions read off a well-formed function pointer, for the
+    instantiation of its mode. -/
+theorem Value.WellFormed.fnPtr_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value} {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d)
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) :
+    FnPtrStar D Δ Γ f_d (if allowDead then BC.endLftArgs Γ αs else αs)
+      (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs) := by
+  obtain ⟨f_d', hf', -, -, -, -, -, hcall, hcons, -, -, hvalid, -, -, hcallc⟩ := h
+  have he : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
+  subst he
+  exact ⟨hcall, BC.FunDecl.satisfies_sig_iff.mp hcons, hvalid, hcallc⟩
+
+/-- Rebuild a function-pointer well-formedness from its non-(*) components and
+    the (*) conditions of the instantiation of the target mode. -/
+theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α Α' : BC.LftSet} {allowDead allowDead' : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value} {f_d : BC.FunDecl}
+    (hf : D.HasFunDecl f f_d)
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ (f_d.sig αs τs).type τ_fn →
+      BC.Subtype D Δ.toBC Γ' ∅ (f_d.sig αs τs).type τ_fn)
+    (hforget : ∀ (j : Nat) (τ_j : BC.Value), τs[j]? = some τ_j →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ_j →
+      BC.Forgettable D Δ.toBC Γ' ∅ false τ_j)
+    (hstar : FnPtrStar D Δ Γ' f_d (if allowDead' then BC.endLftArgs Γ' αs else αs)
+      (if allowDead' then τs.map (BC.Value.endDeadLifetimes Γ') else τs)) :
+    (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ' Α' allowDead' := by
+  obtain ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hs, -, -, hwfs, hsym, -, hmove, hf'', -⟩ := h
+  have he : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
+  subst he
+  exact ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hsub hs, hstar.1,
+    BC.FunDecl.satisfies_sig_iff.mpr hstar.2.1, hwfs, hsym, hstar.2.2.1, hmove,
+    fun j τ hj hc => hforget j τ hj (hf'' j τ hj hc), hstar.2.2.2⟩
+
+/-- A well-formed function pointer may be re-annotated with any well-formed
+    function-pointer type above its instantiated signature. -/
+theorem Value.WellFormed.fnPtr_retype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ'_fn : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
+    (hshape : ∃ τs' τ', τ'_fn = .fnPtr τs' τ') (hwτ : BC.Value.WellFormed D Δ.toBC τ'_fn)
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ (D.fnSig f αs τs).type τ'_fn) :
+    (Value.fnPtr f αs τs τ'_fn).WellFormed D Δ Γ Α allowDead := by
+  obtain ⟨f_d, hf, hlα, hlτ, -, -, -, hcall, hcons, hwfs, hsym, hvalid, hmove, hforget,
+    hcallc⟩ := h
+  rw [hf.fnSig_eq] at hsub
+  exact ⟨f_d, hf, hlα, hlτ, hshape, hwτ, hsub, hcall, hcons, hwfs, hsym, hvalid, hmove,
+    hforget, hcallc⟩
+
+/-- The permissive mode is weaker, for a function pointer: the (*) conditions of
+    the instantiation survive replacing the dead lifetimes by `∅`. -/
+theorem Value.WellFormed.fnPtr_toPermissive {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) :
+    (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α true := by
+  obtain ⟨f_d, hf, -⟩ := id h
+  have hstar := Value.WellFormed.fnPtr_star hf h
+  refine Value.WellFormed.fnPtr_of_star hf h id (fun _ _ _ hτ => hτ) ?_
+  cases allowDead with
+  | true => exact hstar
+  | false =>
+      simp only [Bool.false_eq_true, if_false] at hstar
+      simp only [if_true]
+      refine FnPtrStar.endDead ?_ (fun hab => BC.LftLe.endLifetime hab) hstar
+      intro α hα
+      by_cases hd : BC.LftDead Γ α
+      · rw [if_pos hd]
+        trivial
+      · rw [if_neg hd]
+        exact hα
+
+/-- The heads a function-pointer visible type cannot have: everything but a
+    function-pointer type, a bottom, or a type variable. -/
+def fnPtrForeignHead : BC.Value → Bool
+  | .fnPtr .. | .bot _ | .var _ => false
+  | _ => true
+
+/-- A well-formed function pointer is never seen by BC through a structural,
+    borrow, loan, literal, symbolic or conditional type: its visible type is a
+    function-pointer type. -/
+theorem Value.WellFormed.fnPtr_visible_absurd {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
+    (hhead : fnPtrForeignHead τ_fn = true) : False := by
+  obtain ⟨τs', τ', rfl⟩ := h.fnPtr_shape
+  simp [fnPtrForeignHead] at hhead
+
+/-- A shared view of a well-formed function pointer is reachable from a
+    function-pointer type: a function pointer, `⊥` or a type-level loan around
+    one. -/
+theorem Value.WellFormed.fnPtr_sharedView {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ' : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
+    (hs : BC.SharedSubtype D Δ.toBC Γ' (D.fnSig f αs τs).type τ') : τ'.FnReachable := by
+  obtain ⟨f_d, hf, _⟩ := h
+  rw [hf.fnSig_eq] at hs
+  exact hs.fnReachable (by simp [BC.FunDecl.sig, BC.Value.FnReachable])
+
+/-- Context-sensitive version of `fnPtr_sharedView`: a shared view of a
+    well-formed function pointer is a function-pointer view (`BC.Value.FnView`). -/
+theorem Value.WellFormed.fnPtr_sharedFnView {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ' : BC.Value}
+    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
+    (hs : BC.SharedSubtype D Δ.toBC Γ' (D.fnSig f αs τs).type τ') : τ'.FnView Γ' := by
+  obtain ⟨f_d, hf, _⟩ := h
+  rw [hf.fnSig_eq] at hs
+  exact hs.fnView (by simp [BC.FunDecl.sig, BC.Value.FnView])
+
 /-- **The permissive mode is weaker.** `allowDead` occurs only positively — it
     guards the deadness disjunct of the hidden shared loan's justification, and
     nowhere else — so strict well-formedness implies permissive
@@ -246,6 +485,7 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
             exact listKey vs hwf (by
               simp only [Value.tuple.sizeOf_spec] at hsize; omega)
         | mutLoan _ _ _ _ _ _ => exact hwf
+        | fnPtr _ _ _ _ => exact hwf.fnPtr_toPermissive
         | mutBorrow _ _ _ _ _ w =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1, ih hwf.2.2.2.1 (by simp_all; omega),
               hwf.2.2.2.2⟩
@@ -825,6 +1065,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
       intros; rename_i he hv ht ih Α' hΑ
       exact .ifThenElse he (ih Α' hΑ) (ht.change_alpha hΑ)
@@ -1052,6 +1294,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         have hΑ' : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ := hΑ
         cases v with
         | lit q lv => trivial
+        | fnPtr _ _ _ _ => exact hwf
         | ifThenElse s b v τ_i_0 τ =>
             exact ⟨ih hwf.1 hΑ (by simp at hsize; omega), hwf.2⟩
         | var name w =>
@@ -1280,6 +1523,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
       intros; rename_i he hv ht ih
       exact .ifThenElse he ih (ht.mono hΓΓ')
@@ -1410,6 +1655,82 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     rename_i hv hf
     exact .cyclicResBorrow hv (hf.mono hΓΓ')
 
+/-- Context weakening preserves the well-formedness of a function pointer.
+
+    In the strict mode (`allowDead = false`) no lifetime dies (`hDeadBack`),
+    and every conjunct of the `fnPtr` case is monotone. In the permissive mode
+    the conditions marked (*) are stated for the instantiation whose dead
+    lifetimes are replaced by `∅`; the lifetimes dead in `Γ` are dead in `Γ'`,
+    so the weaker instantiation of `Γ'` is obtained by ending once more. -/
+theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hDeadBack : allowDead = false →
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (hwf : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) :
+    (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ' Α allowDead := by
+  obtain ⟨f_d, hf, -⟩ := id hwf
+  have hstar := Value.WellFormed.fnPtr_star hf hwf
+  refine Value.WellFormed.fnPtr_of_star hf hwf (fun h => h.mono hΓΓ')
+    (fun _ _ _ h => h.mono hΓΓ') ?_
+  cases allowDead with
+  | false =>
+      simp only [Bool.false_eq_true, if_false] at hstar ⊢
+      have hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Γ' x := by
+        intro x hx
+        by_contra hn
+        exact (hDeadBack rfl _ (.mem hn)).not_live hx
+      have hliveOpt : ∀ α, BC.LftLiveOpt Γ α → BC.LftLiveOpt Γ' α := by
+        intro α hα
+        cases α with
+        | none => trivial
+        | some α => exact hlive α hα
+      obtain ⟨hcall, hcons, hvalid, hcallc⟩ := hstar
+      exact ⟨BC.Value.CallableAt.mono hliveOpt
+          (fun _ h => BC.Value.AllValidLifetimes.monoLive hlive h) _ hcall,
+        fun c hc => hΓΓ'.lftLe (hcons c hc),
+        fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hvalid τ hτ),
+        fun j τ hj hc => BC.Value.CallableAt.mono hliveOpt
+          (fun _ h => BC.Value.AllValidLifetimes.monoLive hlive h) _ (hcallc j τ hj hc)⟩
+  | true =>
+      simp only [if_true] at hstar ⊢
+      have hlive : ∀ α, BC.LftLiveOpt Γ α →
+          BC.LftLiveOpt Γ' (if BC.LftDead Γ' α then none else α) := by
+        intro α _
+        by_cases hd : BC.LftDead Γ' α
+        · rw [if_pos hd]
+          trivial
+        · rw [if_neg hd]
+          cases α with
+          | none => trivial
+          | some a =>
+              by_contra hn
+              exact hd (.mem hn)
+      have h' := FnPtrStar.endDead hlive
+        (fun hab => BC.LftLe.endLifetime (hΓΓ'.lftLe hab)) hstar
+      have hcomp : ∀ α : Option Lifetime,
+          (if BC.LftDead Γ' (if BC.LftDead Γ α then none else α) then none
+            else (if BC.LftDead Γ α then none else α)) =
+          (if BC.LftDead Γ' α then none else α) := by
+        intro α
+        by_cases hd : BC.LftDead Γ α
+        · rw [if_pos hd, if_pos (hΓΓ'.lftDead hd), if_pos BC.LftDead.empty]
+        · rw [if_neg hd]
+      have hα : BC.endLftArgs Γ' (BC.endLftArgs Γ αs) = BC.endLftArgs Γ' αs := by
+        simp only [BC.endLftArgs, List.map_map]
+        exact List.map_congr_left (fun α _ => hcomp α)
+      have hτ : (τs.map (BC.Value.endDeadLifetimes Γ)).map (BC.Value.endDeadLifetimes Γ') =
+          τs.map (BC.Value.endDeadLifetimes Γ') := by
+        simp only [List.map_map]
+        refine List.map_congr_left (fun τ _ => ?_)
+        simp only [Function.comp_apply, BC.Value.endDeadLifetimes,
+          BC.Value.mapOptLifetimesNoLayout_comp]
+        congr 1
+        funext α
+        exact hcomp α
+      rwa [hα, hτ] at h'
+
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
 private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
     (hΓΓ' : Γ.frozen ⊆ Γ'.frozen)
@@ -1457,6 +1778,9 @@ private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
   | cons _ _ τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact fun υ hυ => ihυ υ hυ (h υ hυ)
+  | fnPtr τs τ ihs ih =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨fun τ hτ => ihs τ hτ (h.1 τ hτ), ih h.2⟩
 
 /-- Frozen LLBCα values remain frozen when the frozen set grows. -/
 theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
@@ -1479,6 +1803,10 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
         intro v h hsize
         cases v with
         | lit q lv => trivial
+        | fnPtr f αs τs τ_fn =>
+            exact ⟨fun α hα => hopt (h.1 α hα),
+              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.2.1 τ hτ),
+              BCValueAllFrozenDeep.mono hΓΓ' h.2.2⟩
         | ifThenElse s b v τ_i_0 τ =>
             exact ⟨ih h.1 (by simp at hsize; omega), BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2⟩
@@ -1655,6 +1983,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
         intro v Α allowDead hDeadBack hwf hsize
         cases v with
         | lit q lv => trivial
+        | fnPtr f αs τs τ_fn => exact Value.WellFormed.fnPtr_mono hΓΓ' hDeadBack hwf
         | ifThenElse s b v τ_i_0 τ =>
             exact ⟨ih hDeadBack hwf.1 (by simp at hsize; omega), hwf.2.1, hwf.2.2.1,
               hwf.2.2.2.1.mono hΓΓ', hwf.2.2.2.2⟩
@@ -1883,6 +2212,7 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | ifThenElseTrue hv hτ hs hc ih => exact .ifThenElseTrue hv hτ (ih hΓΓ') (hc.mono hΓΓ')
   | ifThenElseFalse hv hτ hc hs ih => exact .ifThenElseFalse hv hτ (hc.mono hΓΓ') (ih hΓΓ')
   | var hv hτ hcontains => exact .var hv hτ hcontains
+  | fnPtr hv hs => exact .fnPtr hv (hs.mono hΓΓ')
   | tuple hv hτ hlen _ ih =>
       exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΓ')
   | mutBorrow hv hτ hα hcompat _ ih =>
@@ -1980,6 +2310,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun _ _ v v' _ =>
       v.MutLoansLive Γ → v'.MutLoansLive Γ)
     (motive_2 := fun _ _ _ _ => True)
+  case fnPtr => intros; subst_vars; trivial
+  case fnPtr => intros; trivial
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -2205,6 +2537,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v Α hwf hsize
         cases v with
+        | fnPtr f αs τs τ_fn => simpa only [Value.toBC] using Value.WellFormed.fnPtr_visible hwf
         | lit q lv =>
             cases q with
             | none => simp [Value.toBC]
@@ -2533,6 +2866,8 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .fakeMutLoan _ v => v.BCWellFormed D Δ
+  | .fnPtr _ _ τs τ_fn =>
+      BC.Value.WellFormed D Δ.toBC τ_fn ∧ ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .shrLoan _ _ _ v => v.BCWellFormed D Δ
   | .shrBorrow _ _ τ₀ _ τ =>
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
@@ -2617,6 +2952,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
               exact ⟨ih hws.1 (by simp at hsz; omega),
                 ihTail hws.2 (by simp at hsz; omega)⟩
         cases v with
+        | fnPtr f αs τs τ_fn =>
+            obtain ⟨_, _, _, _, _, hvis, _, _, _, hwfτ, _⟩ := hwf
+            exact ⟨hvis, hwfτ⟩
         | lit q lv => simp only [Value.BCWellFormed]
         | ifThenElse s b v τ_i_0 τ =>
             exact ⟨ih hwf.1 (by simp at hsize; omega), hwf.2.1, hwf.2.2.1, hwf.2.2.2.2⟩
@@ -2720,6 +3058,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     | succ n ih =>
         intro v hwf hsize
         cases v with
+        | fnPtr f αs τs τ_fn => simpa only [Value.toBC] using hwf.1
         | lit q lv =>
             cases q with
             | none => simp [Value.toBC]
@@ -2897,6 +3236,7 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
+      | fnPtr f αs τs τ_fn => simpa only [Value.toBC] using hfrozen.2.2
       | ifThenElse s b v τ_i_0 τ =>
           have hv := ih (sizeOf v) (by simp at hsize; omega) hfrozen.1 rfl
           cases b with

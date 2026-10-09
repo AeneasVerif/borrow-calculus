@@ -24,7 +24,7 @@ theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
     {a : String} (hb : TyVarForget T_d.tyVarCtx a) :
     Forgettable D Δ Γ Α false ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
+  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩ | ⟨i, hi, _, _, _⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, and_true] at heq
     have hname := heq
@@ -42,7 +42,7 @@ theorem Values.EndableSel.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (ha : TyVarForget T_d.tyVarCtx a) :
     Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
+  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩ | ⟨i, hi, _, _, _⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, and_true] at heq
     subst a
@@ -124,6 +124,14 @@ private theorem Value.lifetimes_allLive {Γ : LftCtx} :
       rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
       · simp at ha
       · exact ih w hw (Values.AllValidLifetimes.mem h hw) a haw
+  | fnPtr τs τ ihs ih =>
+      intro h a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha
+      rcases ha with ha | ha
+      · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
+        · simp at ha
+        · exact ihs w hw (Values.AllValidLifetimes.mem h.1 hw) a haw
+      · exact ih h.2 a ha
   | adt U βs τs ih =>
       intro h a ha
       simp only [Value.lifetimes, Finset.mem_union] at ha
@@ -210,6 +218,14 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
       intro h
       refine Values.AllValidLifetimes.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
       simpa only [Value.lifetimes] using Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩)
+  | fnPtr τs τ ihs ih =>
+      intro h
+      refine ⟨Values.AllValidLifetimes.of_mem (fun w hw => ihs w hw (fun a ha => h a ?_)),
+        ih (fun a ha => h a ?_)⟩
+      · simp only [Value.lifetimes]
+        exact Finset.mem_union_left _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
+      · simp only [Value.lifetimes]
+        exact Finset.mem_union_right _ ha
   | adt U βs τs ih =>
       intro h
       refine ⟨hlist (fun a ha => h a (by
@@ -301,6 +317,14 @@ private theorem Value.noEmptyLifetime_substDecl {T_d : TypeDecl}
       rintro _ ⟨f, hf, rfl⟩
       exact ih f hf (hne f hf)
         (fun a ha => hb a (Values.mem_foldl_allLifetimes hf ha))
+  | fnPtr fs f ihs ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime, List.mem_map]
+      refine ⟨?_, ih hne.2 (fun a ha => hb a (Finset.mem_union_right _ ha))⟩
+      rintro _ ⟨g, hg, rfl⟩
+      exact ihs g hg (hne.1 g hg)
+        (fun a ha => hb a (Finset.mem_union_left _ (Values.mem_foldl_allLifetimes hg ha)))
   | mutBorrow β p c ihp ihc =>
       intro hne hb
       simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
@@ -460,7 +484,7 @@ private theorem Forgettable.substDecl_endable_equiv
     | .mutBorrow _ _ τ_c => P τ_c
     | _ => True
   suffices h : P f ∧ Q f from h.1 Γ_d
-  refine Forgettable.rec (t := hf)
+  refine Forgettable.recSub (t := hf)
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ f _ => P f ∧ Q f)
@@ -469,16 +493,25 @@ private theorem Forgettable.substDecl_endable_equiv
     ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
-    ?adt ?cons ?consAdt ?adtStruct ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?covariant ?contravariant ?invariant
     ?forgetVar ?forgetBox ?forgetTuple ?forgetLit ?forgetMutBorrow ?forgetShrBorrow
     ?forgetMutLoan ?forgetShrLoan ?forgetResBorrow ?forgetResLoan
-    ?forgetAdt ?forgetCons ?forgetStruct ?forgetBot
+    ?forgetAdt ?forgetCons ?forgetStruct ?forgetBot ?forgetFnPtr
     ?forgetSymbolic ?forgetIfThenElse
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case forgetFnPtr =>
+      intro Γ_d Α inside f τs τ ht
+      subst_vars
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
+      exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
+        by simp only [Value.substDecl, Value.Endable],
+        Value.substDecl_allLive hαs hτs _⟩
   case forgetSymbolic =>
       intros; rename_i he
       subst_vars
@@ -838,6 +871,13 @@ private theorem Value.lifetimes_subset_allLifetimes (f : Value) :
       · simp at ha
       · exact Values.mem_foldl_allLifetimes hg (ihf g hg hag)
   | bot τ ih => simp only [Value.lifetimes, Finset.empty_subset]
+  | fnPtr fs f ihs ih =>
+      simp only [Value.lifetimes, Value.allLifetimes]
+      refine Finset.union_subset_union ?_ ih
+      intro a ha
+      rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨g, hg, hag⟩
+      · simp at ha
+      · exact Values.mem_foldl_allLifetimes hg (ihs g hg hag)
 
 /-- A field of a non-pending endable ADT has an equivalent endable,
 source-live witness. Struct unfolding may be needed; literal field
@@ -864,7 +904,7 @@ theorem TypeDecl.fieldTypes_endable_equiv {D : DeclCtx} (hD : D.WellFormed)
   have hcon := (hD.1 T T_d hd).1
   apply Forgettable.substDecl_endable_equiv hD hαs hτs
     (fun a ha => Values.EndableSel.tyArg hcon.2.2.2.2.1 hlenτ hsel ha)
-    ((hD.1 T T_d hd).2.2.2.2.1 _ hctor f hf)
+    ((hD.1 T T_d hd).2.2.2.2.2.1 _ hctor f hf)
   · intro a ha hdead
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp
       (TypeDecl.lftArg_mem ha hlenα)

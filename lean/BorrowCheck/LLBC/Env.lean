@@ -62,12 +62,15 @@ inductive Value where
   | box : BoxId → Value → Value
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
+  /-- `FnPtr f ⟨τ⃗⟩`: a pointer to the function `f`, with its type arguments
+      (but no lifetime arguments). -/
+  | fnPtr : String → List BC.Value → Value
   deriving Inhabited
 
 mutual
 /-- All loan and borrow identifiers, including identifiers in nested values. -/
 def Value.loans : Value → List LoanId
-  | .lit _ | .bot _ => []
+  | .lit _ | .bot _ | .fnPtr .. => []
   | .tuple vs | .adt _ _ _ vs => Values.loans vs
   | .mutLoan ℓ _ | .cyclicMutLoan ℓ _ | .shrBorrow ℓ _ => [ℓ]
   | .mutBorrow ℓ v | .cyclicMutBorrow ℓ _ v | .shrLoan ℓ v => ℓ :: v.loans
@@ -87,7 +90,7 @@ def Value.loanSet (v : Value) : Finset LoanId :=
 mutual
 /-- Box identifiers in every nested value, independently of loan identifiers. -/
 def Value.boxes : Value → List BoxId
-  | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan ..
+  | .lit _ | .bot _ | .fnPtr .. | .mutLoan .. | .cyclicMutLoan ..
   | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => []
   | .tuple vs | .adt _ _ _ vs => Values.boxes vs
   | .mutBorrow _ v | .cyclicMutBorrow _ _ v | .shrLoan _ v
@@ -219,6 +222,7 @@ attribute [typst "vsb" [true, true]] Value.shrBorrow
 attribute [typst "vbox" [true, false]] Value.box
 attribute [typst "vadt" [true, true, true, true]] Value.adt
 attribute [typst "vbot" [true] false] Value.bot
+attribute [typst "vfnptr" [true, true] false] Value.fnPtr
 attribute [typst "ebinding" [true, true]] EnvElem.binding
 attribute [typst "eframe"] EnvElem.frame
 attribute [typst "llbcEnv" [true] false] Env.mk

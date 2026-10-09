@@ -138,6 +138,14 @@ theorem Value.substDecl_layout_args
     simp only [Value.WellFormed] at hw
     simp only [Value.substDecl]
     exact .ifThenElse rfl rfl (ihl hw.2.1) (ihr hw.2.2)
+  case fnPtr =>
+    intro τs τ ihs ih hw
+    rw [WellFormed.fnPtr_iff] at hw
+    simp only [Value.substDecl]
+    refine .fnPtr rfl rfl (by simp only [List.length_map]) ?_ (ih hw.2)
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using ihs _ (List.getElem_mem hi) (hw.1 _ (List.getElem_mem hi))
   case nil =>
     intro v hv
     cases hv
@@ -178,7 +186,7 @@ theorem Value.LayoutEquivalent.cons_head
       exact ⟨_, _, hv⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw
-  | bot hv hw | ifThenElse hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
 
 theorem Value.LayoutEquivalent.adt_right
     {D : DeclCtx} {v : Value} {T : String} {αs : List (Option Lifetime)} {ts : List Value}
@@ -192,7 +200,7 @@ theorem Value.LayoutEquivalent.adt_right
       exact ⟨_, hlen, hv, hs⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
 
 theorem Value.LayoutEquivalent.expand
     {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (symbol : SymbolId) (b : Bool) :
@@ -258,6 +266,12 @@ theorem Value.LayoutEquivalent.expand
         | true => simpa only [Value.expand, ↓reduceIte] using iha
       · simp only [Value.expand, hs, ↓reduceIte]
         exact .ifThenElse rfl rfl iha ihb
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      simp only [Value.expand]
+      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ ih
+      intro i hi
+      simpa only [List.getElem_map] using ihs i (by simpa only [List.length_map] using hi)
 
 theorem Env.LayoutEquivalent.expand
     {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (symbol : SymbolId) (b : Bool) :
@@ -329,6 +343,9 @@ theorem instantiateRenamed_expand
   case cons =>
     intro T n ts vs iht ihv
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihv]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand, ihs, ih]
   case ifThenElse =>
     intro t left right ihl ihr
     by_cases hs : s = t

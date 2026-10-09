@@ -64,6 +64,10 @@ private theorem statementWithSymbols_congr (s : Statement)
       apply h a
       exact Finset.mem_union_left _ ((mem_foldl_union
         (fun τ : BC.Value => τ.symbols) τs ∅ a).mpr (Or.inr ⟨τ, hτ, ha⟩))
+  | callPtr p op ops =>
+      have he (η : SymbolId → SymbolId) : operandWithSymbols η = id :=
+        funext (Call.operandWithSymbols_eq_self η)
+      simp only [statementWithSymbols, he, List.map_id, id_eq]
   | switch p bs fallback =>
       exact congrArg₂ (Statement.switch p)
         (literalBranchesWithSymbols_congr bs
@@ -214,15 +218,54 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hinv Out hbc
   cases s with
-  | assign p rv => exact assign_sim rfl hD ν hinj hinv Out hbc
-  | call p f αs τs ops => exact Call.call_simulation rfl hD hbchk ν hinj hinv Out hbc
+  | assign p rv =>
+      exact assign_sim rfl (RvalueFnArgsSymbolFree.of_symbols (by simpa only [statementSymbols] using hsymbols))
+        hD ν hinj hinv Out hbc
+  | call p f αs τs ops =>
+      have hτsym : ∀ τ ∈ τs, τ.symbols = ∅ := by
+        simp only [statementSymbols, Finset.union_eq_empty] at hsymbols
+        exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp hsymbols.1).2
+      exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv Out hbc
+  | callPtr p op ops =>
+      /- BLOCKED (`sorry`, blocker 23 in the function-pointer proof report,
+         Round 6): the goal is FALSE with the current rules, a rule change is
+         needed (owner decision).
+
+         `Eval-CallPtr-Body-Return` must return to `Γ` through a reorganization
+         `(Γ₀, Ω'₆) ⟹ (Γ, Ω'')`. When the stored instantiation contains `∅`
+         and the arguments are borrows of incomparable live lifetimes (e.g.
+         `f<'a>(x : &'a u32, y : &'a u32)` called through a pointer of visible
+         type `fn(&ρ₃ u32, &ρ₄ u32)`, ρ₃ and ρ₄ unrelated), no live lifetime of
+         `Γ` can instantiate `∅`, so `Γ₀` must contain a lifetime `γ` that is
+         not live in `Γ`. The only reorganization that removes a live lifetime
+         is `Reorg-EndLifetimes`, whose premise `Endable(Γ₀.killSet Α, Ω'₆)`
+         ranges over the whole environment. Environment endability is not an
+         invariant: `Reorg-Subtype` widens `mut_borrow ∅ (&β u32) (&β u32)` to
+         `mut_borrow ∅ (&β u32) (&∅ u32)`, which is not endable while `β` is
+         live (`Tests/CallPtrEndability.lean`: `widened_not_endable`,
+         `no_end_with_widened`, `no_llbca_end_with_widened`); with `β` frozen
+         nothing can ever be ended again. In such an environment BC
+         `Eval-CallPtr` returns a state while LLBCα has no derivation at
+         fuel `n + 1` once the callee returns (it has no `Body-Stop`
+         alternative), so `StmtSim` fails.
+
+         Proposed rule changes: (A) end `γ` in `Eval-CallPtr-Body-Return`
+         without the whole-environment endability premise (endability only
+         for the lifetimes killed by the step, i.e. borrows dying with `γ`);
+         (B) make `Value.Endable` check only newly dead lifetimes; (C) require
+         `Endable(Γ, Ω)` in BC `Eval-CallPtr`. The rest of the intended proof
+         (fresh-below `γ`, BC `Eval-Call` derivation at `Γ₀` reusing
+         `Call.call_frozen_induction_step`, argument typing against
+         `sig[∅ ↦ γ]`) is unaffected; see the report. -/
+      -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
+      sorry
   | abort =>
       cases hbc with
       | abort he hOut =>
           subst Out
           exact ⟨.abort, .abort rfl rfl, Set.mem_singleton _⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | nop =>
       cases hbc with
@@ -230,7 +273,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .nop rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | «return» =>
       cases hbc with
@@ -238,7 +281,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .return rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | «break» m =>
       cases hbc with
@@ -248,7 +291,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .break rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «return» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | «continue» m =>
       cases hbc with
@@ -258,7 +301,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .continue rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «return» he | «break» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | free p =>
       cases hbc with
@@ -277,7 +320,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
           simp only [Set.mem_singleton_iff, himage]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
   | switch p branches fallback =>
       have hparts : literalBranchSymbols branches = ∅ ∧ fallbackSymbols fallback = ∅ := by
@@ -361,7 +404,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           exact ⟨out, .switchSymbolic rfl hdom hget_true hget_false hrawAccess hplace heval,
             hresult.mono hsub⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | matchCons he | matchAdt he | loop he | call he => cases he
+      | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
   | «match» p branches =>
       simp only [statementWithSymbols, constructorBranchesWithSymbols_eq_map] at hbc
       cases hbc with
@@ -418,7 +461,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           exact ⟨out, .match rfl hplace hget₀ (href.toRaw hD hinv) hebody,
             hresult.mono (hout c _ hget)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | switch he | switchSymbolic he | loop he | call he => cases he
+      | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
       cases n with
       | zero => exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, trivial⟩
@@ -485,7 +528,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   exact ⟨next, .loopContinue rfl rfl hle hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he =>
+          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
               cases he
 termination_by (n, BC.Statement.rank s)
 decreasing_by

@@ -984,6 +984,10 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ tag lv, v = .lit tag lv ∧
       (tag = none ∨ ∃ s₀, tag = some (s₀, false)) ∧ lv.toBC = τ := by
   apply Value.toBC_cases hto
+  case fnPtr =>
+    intro f αs τs τ_fn hv he
+    subst hv
+    exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he, fnPtrForeignHead])).elim
   case litUntagged =>
     intro lv he ht
     exact ⟨none, lv, he, Or.inl rfl, (BC.Value.lit.inj ht).symm⟩

@@ -30,6 +30,12 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
+  | fnPtr hv hw hlen hs h ihs ih =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ ih
+      intro i hi
+      simpa only [List.getElem_map] using ihs i (by simpa only [List.length_map] using hi)
   | adt hv hw hlen hs ih =>
       subst hv; subst hw
       simp only [Value.substSymbols]
@@ -136,7 +142,7 @@ theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
   induction v using Value.induct with
-  | lit | var | symbolic | bot | shrBorrow =>
+  | lit | var | symbolic | bot | shrBorrow | fnPtr =>
       simp only [Value.substSymbols, Value.Endable]
   | tuple vs ih =>
       simp only [Value.substSymbols, Value.Endable]

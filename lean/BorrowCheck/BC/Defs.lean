@@ -17,3 +17,5 @@ import BorrowCheck.BC.EvalStatement
 import BorrowCheck.BC.EvalStatementFormat
 import BorrowCheck.BC.Reorganization
 import BorrowCheck.BC.DeclWellFormed
+import BorrowCheck.BC.Callable
+import BorrowCheck.BC.Endable

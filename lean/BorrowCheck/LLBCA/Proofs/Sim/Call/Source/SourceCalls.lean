@@ -149,6 +149,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
     Function.Injective ν →
+    (∀ τ ∈ τs, τ.symbols = ∅) →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
@@ -170,6 +171,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
     Function.Injective ν →
+    (∀ τ ∈ τs, τ.symbols = ∅) →
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
@@ -183,7 +185,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj ht hf hc hi hv hbc
-  exact h ih hinj ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
+  intro n ih Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc
+  exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
 
 end BorrowCheck.LLBCA.Call

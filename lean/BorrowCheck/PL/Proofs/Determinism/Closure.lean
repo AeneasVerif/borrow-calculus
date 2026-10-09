@@ -293,6 +293,10 @@ theorem EvalRv.closed {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue} {v : Value}
       subst hS'
       subst hv
       exact ⟨hS, Finset.Subset.refl _, by simp⟩
+  | fnPtr hrv hdecl hαs hτs hv hS' =>
+      subst hS'
+      subst hv
+      exact ⟨hS, Finset.Subset.refl _, by simp⟩
 
 /-! ## Frames -/
 
@@ -483,6 +487,9 @@ theorem EvalStmt.closed {D : BC.DeclCtx} {S : State} {n : Nat}
   | callOutOfFuel hs hn ho =>
       subst ho
       exact ClosedStep.of_notState (fun r S' => by simp)
+  | callPtrOutOfFuel hs hn ho =>
+      subst ho
+      exact ClosedStep.of_notState (fun r S' => by simp)
   | callBodyReturn hs hn hinit hbody hout hpop hplace hcompat hwrite ho ih =>
       intro hclosed r S' hEq
       rw [ho] at hEq
@@ -496,7 +503,26 @@ theorem EvalStmt.closed {D : BC.DeclCtx} {S : State} {n : Nat}
       refine ⟨hclosed₃, ?_⟩
       rw [hdom₃, hdom₂]
       exact hdom_e.trans hdom₁
+  | callPtrBodyReturn hs hn _ _ hinit hbody hout hpop hplace hcompat hwrite ho ih =>
+      intro hclosed r S' hEq
+      rw [ho] at hEq
+      rw [← (Outcome.state.inj hEq).2]
+      obtain ⟨hclosed_e, hdom_e⟩ := CallInit.closed hclosed hinit
+      obtain ⟨hclosed₁, hdom₁⟩ := ih hclosed_e _ _ rfl
+      obtain ⟨hclosed₂, hdom₂⟩ := PopFrame.closed hpop hclosed₁
+      have hids := EvalOp.ids_subset hclosed₁ hout
+      rw [← hdom₂] at hids
+      obtain ⟨hclosed₃, hdom₃⟩ := StateWrite.closed hclosed₂ hids hwrite
+      refine ⟨hclosed₃, ?_⟩
+      rw [hdom₃, hdom₂]
+      exact hdom_e.trans hdom₁
   | callBodyStop hs hn hinit hbody hstop ih =>
+      rcases hstop with hstop | hstop
+      · subst hstop
+        exact ClosedStep.of_notState (fun r S' => by simp)
+      · subst hstop
+        exact ClosedStep.of_notState (fun r S' => by simp)
+  | callPtrBodyStop hs hn _ _ hinit hbody hstop ih =>
       rcases hstop with hstop | hstop
       · subst hstop
         exact ClosedStep.of_notState (fun r S' => by simp)
@@ -556,6 +582,9 @@ theorem EvalBlock.closed {D : BC.DeclCtx} {S : State} {n : Nat}
   | callOutOfFuel hs hn ho =>
       subst ho
       exact ClosedStep.of_notState (fun r S' => by simp)
+  | callPtrOutOfFuel hs hn ho =>
+      subst ho
+      exact ClosedStep.of_notState (fun r S' => by simp)
   | callBodyReturn hs hn hinit hbody hout hpop hplace hcompat hwrite ho ih =>
       intro hclosed r S' hEq
       rw [ho] at hEq
@@ -569,7 +598,26 @@ theorem EvalBlock.closed {D : BC.DeclCtx} {S : State} {n : Nat}
       refine ⟨hclosed₃, ?_⟩
       rw [hdom₃, hdom₂]
       exact hdom_e.trans hdom₁
+  | callPtrBodyReturn hs hn _ _ hinit hbody hout hpop hplace hcompat hwrite ho ih =>
+      intro hclosed r S' hEq
+      rw [ho] at hEq
+      rw [← (Outcome.state.inj hEq).2]
+      obtain ⟨hclosed_e, hdom_e⟩ := CallInit.closed hclosed hinit
+      obtain ⟨hclosed₁, hdom₁⟩ := ih hclosed_e _ _ rfl
+      obtain ⟨hclosed₂, hdom₂⟩ := PopFrame.closed hpop hclosed₁
+      have hids := EvalOp.ids_subset hclosed₁ hout
+      rw [← hdom₂] at hids
+      obtain ⟨hclosed₃, hdom₃⟩ := StateWrite.closed hclosed₂ hids hwrite
+      refine ⟨hclosed₃, ?_⟩
+      rw [hdom₃, hdom₂]
+      exact hdom_e.trans hdom₁
   | callBodyStop hs hn hinit hbody hstop ih =>
+      rcases hstop with hstop | hstop
+      · subst hstop
+        exact ClosedStep.of_notState (fun r S' => by simp)
+      · subst hstop
+        exact ClosedStep.of_notState (fun r S' => by simp)
+  | callPtrBodyStop hs hn _ _ hinit hbody hstop ih =>
       rcases hstop with hstop | hstop
       · subst hstop
         exact ClosedStep.of_notState (fun r S' => by simp)

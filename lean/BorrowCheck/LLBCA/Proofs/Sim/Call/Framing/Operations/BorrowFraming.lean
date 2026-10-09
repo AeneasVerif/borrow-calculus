@@ -60,6 +60,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | boolNeg he => cases he
   | u32Add he => cases he
   | new he => cases he
+  | fnPtr he => cases he
 
 theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
@@ -81,7 +82,7 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (write_var_frozen_no_var hvars hwrite hn
           (read_payloads_var_frozen hvars hr (by simp [varPayloads])))
   | op he | mutBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
-  | boolNeg he | u32Add he | new he => cases he
+  | boolNeg he | u32Add he | new he | fnPtr he => cases he
 
 theorem envRead_enterSharedLoan {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {v : Value} (h : EnvRead Ω π (.shrLoan vis ℓ α v)) :
@@ -236,5 +237,6 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | boolNeg he => cases he
   | u32Add he => cases he
   | new he => cases he
+  | fnPtr he => cases he
 
 end BorrowCheck.LLBCA.Call

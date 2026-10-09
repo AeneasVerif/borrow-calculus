@@ -66,6 +66,7 @@ $
     & #pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT value" \
     & #vbot($tau$) && "bottom (with layout)" \
     & #pvptr($pi$, $tau$) && "pointer (with layout)" \
+    & #vfnptr($f$, $#ov($tau$)$) && "function pointer (with its type arguments)" \
   id_"block" &&& "block identifier" \
   #kw("block") ::=& v | #kw("freed") && "valid or freed block" \
   H ::=& {#ov($id_"block" |-> #kw("block")$)} && "heap (finite partial map)" \
@@ -112,7 +113,10 @@ $
     &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
   #layout($#vbot($tau$)$) &:= tau \
-  #layout($#pvptr($pi$, $tau$)$) &:= tau
+  #layout($#pvptr($pi$, $tau$)$) &:= tau \
+  #layout($#vfnptr($f$, $#ov($tau$)$)$)
+    &:= #dfield($#tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$)$, "type")
+      quad ("where" #dlookup($cal(D)$, $f$) = f_d)
 $
 
 We overload compatibility to relate a PL value to a BC type:
@@ -162,14 +166,14 @@ $
     $ #nrule(name: [Write-Empty],
       $#vwrite($v$, $#pempty$, $w$, $w$)$) $,
     $ #nrule(name: [Write-FieldTuple],
-      $i < #ov($v$).#kw("length")$,
+      $i < #ov($v_i$).#kw("length")$,
       $#vwrite($v_i$, $Pi$, $w$, $v'_i$)$,
-      $#vwrite($(#ov($v$))$, $.i :: Pi$, $w$, $(#ov($v$) [i := v'_i])$)$) $,
+      $#vwrite($(#ov($v_i$))$, $.i :: Pi$, $w$, $(#ov($v_i$) [i := v'_i])$)$) $,
     $ #nrule(name: [Write-FieldAdt],
-      $i < #ov($v$).#kw("length")$,
+      $i < #ov($v_i$).#kw("length")$,
       $#vwrite($v_i$, $Pi$, $w$, $v'_i$)$,
-      $#vwrite($(#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$, $.i :: Pi$, $w$,
-        $#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$) [i := v'_i]$)$)$) $,
+      $#vwrite($(#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$))$, $.i :: Pi$, $w$,
+        $#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$) [i := v'_i]$)$)$) $,
   ),
   caption: [Path writes rules],
 )
@@ -248,24 +252,24 @@ duplicate the value as is, even if the value contains $bot$.
       $#place($S$, $p$, $v$, $pi$)$,
       $#evalop($S$, $#ecopy($p$)$, $v$)$) $,
     $ #nrule(name: [Op-Tuple],
-      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")$,
-      $forall i < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_i$, $v_i$)$,
-      $#evalop($S$, $(#ov($o p$))$, $(#ov($v$))$)$) $,
+      $m = #ov($o p_i$).#kw("length") = #ov($v_i$).#kw("length")$,
+      $forall i < m. thin #evalop($S$, $o p_i$, $v_i$)$,
+      $#evalop($S$, $(#ov($o p_i$))$, $(#ov($v_i$))$)$) $,
     grid.cell(colspan: 2,
     $ #nrule(name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#ov($alpha$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
-        quad #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
-      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")
-        quad #ov($v$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $forall k < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_k$, $v_k$)$,
+      $#ov($alpha_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
+        quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $m = #ov($o p_k$).#kw("length") = #ov($v_k$).#kw("length")
+        quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall k < m. thin #evalop($S$, $o p_k$, $v_k$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k < #ov($v$).#kw("length"). thin #compat($#layout($v_k$)$,
+      $forall k < m. thin #compat($#layout($v_k$)$,
         $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
-      $#evalop($S$, $#ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
-        $#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$) $),
+      $#evalop($S$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
+        $#pvadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$)$) $),
   ),
   caption: [Operand evaluation rules],
 )
@@ -289,6 +293,11 @@ Rvalues may allocate blocks, so their judgement update the state.
       $#place($S$, $p$, $v$, $pi$)$,
       $tau = #tmutb($#lerased$, $#layout($v$)$, $#layout($v$)$)$,
       $#eval($S$, $#tpbrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
+    $ #nrule(name: [Rv-FnPtr],
+      $#dlookup($cal(D)$, $f$) = f_d$,
+      $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")$,
+      $#ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $#eval($S$, $#efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$, $S$)$) $,
     $ #nrule(name: [Rv-New],
       $#evalop($S$, $o p$, $v$)
         quad id_"block" in.not #dom($#heap($S$)$)$,
@@ -385,7 +394,7 @@ meaning the block is invalid.
       $n_l = c$,
       $#stmt($S$, $n$, $b_l$, $o$)$,
       $#stmt($S$, $n$,
-        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$) $,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_l$) arrow.r b_l$)$)$, $o$)$) $,
     $ #nrule(name: [Eval-Block-Empty],
       $$,
       $#stmt($S$, $n$, $#bnil$, $(#runit, S)$)$) $,
@@ -466,14 +475,14 @@ $
       $#dlookup($cal(D)$, $f$) = f_d$,
       $#dfield($f_d$, "inputs") = #ov($x^k_"input" : tau^k_"input"$)$,
       $#dfield($f_d$, "locals") = #ov($x^l_"local" : tau^l_"local"$)$,
-      $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
-        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")
-        quad #ov($v$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
-      $forall k < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_k$, $v_k$)$,
+      $#ov($alpha_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $m = #ov($o p_k$).#kw("length") = #ov($v_k$).#kw("length")
+        quad #ov($v_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
+      $forall k < m. thin #evalop($S$, $o p_k$, $v_k$)$,
       $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k < #ov($v$).#kw("length"). thin #compat($#layout($v_k$)$,
+      $forall k < m. thin #compat($#layout($v_k$)$,
         $#tsubst($sigma$, $tau^k_"input"$)$)$,
       $#kw("vars") = #xout |->
         #vbot($#tsubst($sigma$, $#dfield($f_d$, "output")$)$),
@@ -482,7 +491,7 @@ $
           #vbot($#tsubst($sigma$, $tau^l_"local"$)$)$)$,
       $#allocframe($S$, $#kw("vars").#kw("reverse")$, $S_e$)
         quad b = #tsubst($sigma$, $#dfield($f_d$, "body")$)$,
-      $#callinit($S$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$) $,
+      $#callinit($S$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$, $S_e$, $b$)$) $,
     $ #nrule(name: [Eval-Call-OutOfFuel],
       $$,
       $#stmt($S$, $0$,
@@ -507,6 +516,35 @@ $
   caption: [Function calls],
 )
 
+Calling a function pointer first evaluates the operand that gives the function
+pointer, then proceeds like a regular call:
+
+#figure(
+  grid(columns: 1, row-gutter: 1.2em,
+    $ #nrule(name: [Eval-CallPtr-OutOfFuel],
+      $$,
+      $#stmt($S$, $0$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $#ooutoffuel$)$) $,
+    $ #nrule(name: [Eval-CallPtr-Body-Return],
+      $#evalop($S$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$)
+        quad #dlookup($cal(D)$, $f$) = f_d$,
+      $#callinit($S$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $(#rreturn, S_1)$)$,
+      $#evalop($S_1$, $#emove($#xout$)$, $v_"out"$)$,
+      $#pop($S_1$, $S_2$) quad #place($S_2$, $p$, $v_"dest"$, $pi$)$,
+      $#compat($#layout($v_"out"$)$, $#layout($v_"dest"$)$)
+        quad #swrite($S_2$, $pi$, $v_"out"$, $S_3$)$,
+      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $(#runit, S_3)$)$) $,
+    $ #nrule(name: [Eval-CallPtr-Body-Stop],
+      $#evalop($S$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$)
+        quad #dlookup($cal(D)$, $f$) = f_d$,
+      $#callinit($S$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $o$)
+        quad o in {#oabort, #ooutoffuel}$,
+      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $o$)$) $,
+  ),
+  caption: [Function pointer calls],
+)
+
 = Determinism up to block renaming
 
 == Closed states and block identifier substitutions
@@ -520,9 +558,10 @@ More formally, we note $#kw("ids") (v)$ the set of block identifiers occurring i
 $
   #kw("ids") (v_"lit") &:= nothing \
   #kw("ids") (#vbot($tau$)) &:= nothing \
+  #kw("ids") (#vfnptr($f$, $#ov($tau$)$)) &:= nothing \
   #kw("ids") (#pvptr($(id_"block", Pi)$, $tau$)) &:= {id_"block"} \
-  #kw("ids") ((#ov($v$))) &:= union.big_i #kw("ids") (v_i) \
-  #kw("ids") (#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))
+  #kw("ids") ((#ov($v_i$))) &:= union.big_i #kw("ids") (v_i) \
+  #kw("ids") (#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$))
     &:= union.big_i #kw("ids") (v_i).
 $
 A state $S = (H, Omega)$ is #kw("closed") if for every binding
@@ -537,6 +576,7 @@ $
   sigma(id_"block", Pi) &:= (sigma(id_"block"), Pi) \
   sigma(#vbot($tau$)) &:= #vbot($tau$) \
   sigma(#pvptr($pi$, $tau$)) &:= #pvptr($sigma(pi)$, $tau$) \
+  sigma(#vfnptr($f$, $#ov($tau$)$)) &:= #vfnptr($f$, $#ov($tau$)$) \
   sigma(H) &:= {sigma(id_"block") |-> sigma(#kw("block"))
     bar (id_"block" |-> #kw("block")) in H} \
   sigma(x |-> id_"block") &:= x |-> sigma(id_"block") \

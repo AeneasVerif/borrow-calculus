@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.RvalueNamespace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
@@ -67,8 +68,13 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
     (∃ q, ∃ lv : Literal, v = .lit q lv ∧ lv.toType = .lit τ_lit) ∨
     v.HiddenMutLoan (.lit τ_lit) ∨
     v.HiddenCyclicMutLoan (.lit τ_lit) ∨
-    v.HiddenShrLoan (.lit τ_lit) ∨ v.ReservedImage (.lit τ_lit) := by
+    v.HiddenShrLoan (.lit τ_lit) ∨ v.ReservedImage (.lit τ_lit) ∨
+    ∃ f αs τs, v = .fnPtr f αs τs (.lit τ_lit) := by
   apply Value.toBC_cases h
+  case fnPtr =>
+      intro f αs τs τ_fn hv hτ
+      subst hτ
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨f, αs, τs, hv⟩))))
   case litUntagged =>
       intro lv hv hτ
       exact Or.inl ⟨none, lv, hv, hτ.symm⟩
@@ -92,7 +98,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       intros
       rename_i hv ht
       subst hv
-      refine Or.inr (Or.inr (Or.inr (Or.inr ?_)))
+      refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ?_))))
       exact ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
   case resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable | activatedResLoan
       | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
@@ -111,15 +117,17 @@ theorem Env.SimInvariant.head_lit_inv {Δ : TyVarCtx}
     ∃ q lv, v = .lit q lv ∧ lv.toType = .lit τ := by
   apply (toBC_lit_inv hto).resolve_right
   intro hh
-  rcases hh with hm | hc | hs | hr
+  have hw := h.core.wellFormedAndLive.bindingsWf (.anon, v)
+    (by simp [Env.consAnonList, Env.consAnon])
+  rcases hh with hm | hc | hs | hr | ⟨f, αs, τs, hf⟩
   · exact h.head_hiddenMutLoan_elim (Or.inl hm)
   · exact h.head_hiddenMutLoan_elim (Or.inr (Or.inl hc))
   · exact h.head_hiddenMutLoan_elim (Or.inr (Or.inr hs))
-  · have hw := h.core.wellFormedAndLive.bindingsWf (.anon, v)
-      (by simp [Env.consAnonList, Env.consAnon])
-    have hl := h.core.wellFormedAndLive.allLive (.anon, v)
+  · have hl := h.core.wellFormedAndLive.allLive (.anon, v)
       (by simp [Env.consAnonList, Env.consAnon])
     exact hr.not_plain hw hl trivial
+  · subst hf
+    exact Value.WellFormed.fnPtr_visible_absurd hw rfl
 
 /-- A plain literal image under an injective namespace is already the same
 plain literal before renaming. This recovers the runtime scalar-operation guard. -/
@@ -734,7 +742,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     | base hlook _ => exact (hreal _ hlook).cycle_not_mem
   obtain ⟨Α_v, hwf_v⟩ := hwf.wellFormed_of_envRead hEl
   obtain ⟨ℓ, v_l, rfl, hto_l⟩ :=
-    (toBC_shrLoan_inv hto).resolve_right
+    (toBC_shrLoan_inv hwf_v.fnPtrShaped hto).resolve_right
       (fun hhidden => by
         rcases hhidden with hmut | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩ | hr
         · exact hiddenLoan_absurd hclosed hncl hEl
@@ -967,11 +975,103 @@ theorem rvShrBorrowLoan_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
     congrArg (BC.Value.substSymbols η) ht
 
+/-- The function pointer built by `Rv-FnPtr` is well formed. -/
+private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LftCtx}
+    {f : String} {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value}
+    (hD : D.WellFormed)
+    (hf : D.HasFunDecl f f_d) (hlα : αs.length = f_d.lifetimes.length)
+    (hlτ : τs.length = f_d.typeVars.length)
+    (hτv : ∀ τ_j ∈ τs, BC.Value.AllValidLifetimes Γ τ_j)
+    (hτw : ∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j)
+    (hτsym : ∀ τ_j ∈ τs, τ_j.symbols = ∅)
+    (hcons : Γ.Satisfies (f_d.sig (αs.map some) τs).constraints)
+    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+      τ_j.isMoveable D Δ.toBC)
+    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ_j)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      τ_j.Callable D Δ.toBC Γ)
+    (hsig : (f_d.sig (αs.map some) τs).type.Callable D Δ.toBC Γ) :
+    (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type).WellFormed D Δ Γ ∅ := by
+  refine ⟨f_d, hf, by simpa using hlα, hlτ, ⟨_, _, rfl⟩,
+    BC.FunDecl.sig_wellFormed hD hf hlτ hτw, .refl rfl,
+    hsig.callableAtValid, hcons, hτw, hτsym, hτv, hmove,
+    hforget, fun j τ_j hj hc => (hcall j τ_j hj hc).callableAtValid⟩
+
+private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {f : String} {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value}
+    (ν : SymbolId → SymbolId)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hf : D.HasFunDecl f f_d) (hlα : αs.length = f_d.lifetimes.length)
+    (hlτ : τs.length = f_d.typeVars.length)
+    (hαs : ∀ α ∈ αs, BC.LftLive Γ α)
+    (hτv : ∀ τ_j ∈ τs, BC.Value.AllValidLifetimes Γ τ_j)
+    (hτw : ∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j)
+    (hτsym : ∀ τ_j ∈ τs, τ_j.symbols = ∅)
+    (hcons : Γ.Satisfies (f_d.sig (αs.map some) τs).constraints)
+    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+      τ_j.isMoveable D Δ.toBC)
+    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ_j)
+    (hcall : ∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+      τ_j.Callable D Δ.toBC Γ)
+    (hsig : (f_d.sig (αs.map some) τs).type.Callable D Δ.toBC Γ)
+    (hsigSymb : (f_d.sig (αs.map some) τs).type.substSymbols ν = (f_d.sig (αs.map some) τs).type) :
+    ∃ Ω' v, EvalRv D Δ Γ Ω (.fnPtr f αs τs) v Ω' ∧
+      Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
+      v.toBCWithSymbols ν = (f_d.sig (αs.map some) τs).type := by
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  have hwt := Value.WellFormed.of_rvFnPtr hwf.declsWf hf hlα hlτ hτv hτw hτsym hcons hmove hforget
+    hcall hsig
+  have hal : Value.AllValidLifetimes Γ
+      (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type) := by
+    refine ⟨fun α hα => ?_, hτv, BC.FunDecl.sig_allValidLifetimes (fun α hα => by
+      obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+      exact hαs β hβ) hτv⟩
+    obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+    exact hαs β hβ
+  have leaf : ∀ {Q r},
+      Read (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type) Q r →
+      r = .fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type := by
+    intro Q r hr
+    cases Q with
+    | nil => exact hr.det (.base rfl rfl)
+    | cons e Q =>
+        obtain ⟨c, hc, _⟩ := Read.cons_iff.mp hr
+        simp [Value.childAt] at hc
+  have hwf' := wf_consAnon_loanFree hwf rfl hwt hal
+    (fun hr' => absurd (leaf hr') (by simp))
+    (fun hr' => absurd (leaf hr') (by simp))
+  have hcc : (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type).ClosedCycles := by
+    refine .of_children trivial ?_
+    intro e w hc
+    cases e with
+    | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
+  have hnb :
+      (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type).NoMutOrCyclicBorrow := by
+    intro Q w w_c ℓ hread
+    rw [leaf hread]
+    simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+  refine ⟨Ω, _, EvalRv.fnPtr rfl hf hlα hlτ hτw rfl rfl rfl,
+    ⟨⟨by simpa [Env.consAnonList] using hwf', hanon, hfrozen⟩, hclosed.consAnon hcc,
+      hacyc.consAnon_noMutOrCyclicBorrow hnb⟩, rfl, ?_⟩
+  simpa only [Value.toBCWithSymbols, Value.toBC] using hsigSymb
+
+/-- The instantiated signature of a function pointer at symbol-free type
+    arguments is fixed by every symbol renaming (declared signatures are symbol
+    free). -/
+private theorem fnPtr_sig_substSymbols_perm (η : SymbolId → SymbolId)
+    {f_d : BC.FunDecl} (hwf : f_d.WellFormed D) {αs : List Lifetime} {τs : List BC.Value}
+    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅) :
+    (f_d.sig (αs.map some) τs).type.substSymbols η = (f_d.sig (αs.map some) τs).type :=
+  BC.Value.substSymbols_eq_self_of_symbols _ (BC.FunDecl.sig_symbols hwf hτsym)
+
 theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
     (η : Equiv.Perm SymbolId)
     (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) rv τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsym : RvalueFnArgsSymbolFree rv) :
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ := by
   cases hbc with
@@ -1003,12 +1103,18 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   | new hrv ho hτ =>
       subst hrv; subst hτ
       exact rvNew_sim_of_namespace η.injective hinv ho
+  | fnPtr hrv hf hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ =>
+      subst hrv; subst hs; subst hsig; subst hτ; subst hΩ
+      have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
+      exact rvFnPtr_sim_of_namespace η hinv hf hlα hlτ hαs (fun τ hτ => (hτv τ hτ).allValid) hτw
+        hτsym hcons hmove hforget hcall hcallsig
+        (fnPtr_sig_substSymbols_perm η (hinv.1.1.declsWf.2 _ _ hf) hτsym)
 
 theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hD : D.WellFormed) :
+    (hD : D.WellFormed) (hsym : RvalueFnArgsSymbolFree rv) :
     RvSim D Δ Γ Ω rv τ Ω_r' := by
   cases hbc with
   | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
@@ -1049,6 +1155,15 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hrv
       subst hτ
       exact rvNew_sim hinv ho
+  | fnPtr hrv hf hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ =>
+      subst hrv
+      subst hs
+      subst hsig
+      subst hτ
+      subst hΩ
+      simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
+        rvFnPtr_sim_of_namespace id hinv hf hlα hlτ hαs (fun τ hτ => (hτv τ hτ).allValid) hτw
+          hsym hcons hmove hforget hcall hcallsig (BC.Value.substSymbols_id _)
 
 end BorrowCheck.LLBCA
 

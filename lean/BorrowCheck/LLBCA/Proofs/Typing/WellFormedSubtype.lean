@@ -118,6 +118,13 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     intros
     subst_vars
     trivial
+  case fnPtr =>
+    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' hshape hs Αw hret hwf
+    subst hv; subst hv'
+    obtain ⟨f_d, hf, hlα, hlτ, _, hwfτ, hsig, hrest⟩ := hwf
+    exact ⟨f_d, hf, hlα, hlτ, ⟨τs', τ', hshape⟩, (hs.wellFormed_iff hD).mp hwfτ,
+      .transRule hsig (hs.mono hΓΓ'), hrest⟩
+  case fnPtr => intros; trivial
   case ifThenElse =>
     intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hinner ht ih Αw hret hwf
     subst source; subst target

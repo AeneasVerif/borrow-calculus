@@ -34,7 +34,7 @@ theorem childPath_inj {v : LLBC.Value} {i j : Nat} {e : LLBC.PathElem}
           | zero => rfl
           | succ j => simp [childPath] at hj
       | succ i => simp [childPath] at hi
-  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot =>
+  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot | fnPtr =>
       simp [childPath] at hi
 
 theorem write_nil_inv {v w v' : LLBC.Value} (h : LLBC.Write v [] w v') : v' = w := by

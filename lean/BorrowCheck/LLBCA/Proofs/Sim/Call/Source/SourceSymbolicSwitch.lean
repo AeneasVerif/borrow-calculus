@@ -120,6 +120,10 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro vs ih hw
     simp only [BC.Value.WellFormed] at hw
     simp only [BC.Value.expand, instantiateValueWithSymbols, ih hw]
+  case fnPtr =>
+    intro τs τ ihs ih hw
+    rw [BC.Value.WellFormed.fnPtr_iff] at hw
+    simp only [BC.Value.expand, instantiateValueWithSymbols, ihs hw.1, ih hw.2]
   case mutBorrow =>
     intro α p c ihp ihc hw
     simp only [BC.Value.WellFormed] at hw

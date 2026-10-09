@@ -162,6 +162,12 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
+  | fnPtr hv hs =>
+      intro hwf
+      subst_vars
+      obtain ⟨_, hf, _, _, _, _, hsub, _⟩ := hwf
+      rw [hf.fnSig_eq] at hs
+      simpa only [Value.toBC] using hsub.toShape.symm.trans hs.toShape
   | tuple hv hτ hlen hsubs ih =>
       intro hwf
       subst_vars
@@ -416,6 +422,12 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       intro hwf
       subst_vars
       simp only [BC.Value.WellFormed]
+  | fnPtr hv hs =>
+      intro hwf
+      subst_vars
+      obtain ⟨_, hf, _, _, _, hwfτ, hsub, _⟩ := hwf
+      rw [hf.fnSig_eq] at hs
+      exact (hs.wellFormed_iff hD).mp ((hsub.wellFormed_iff hD).mpr hwfτ)
   | symbolicElim hv hτ hi ih | symbolicSubtype hv hτ hi ih =>
       intro hwf
       subst_vars

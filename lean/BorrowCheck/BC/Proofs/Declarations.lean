@@ -16,6 +16,13 @@ theorem DeclCtx.HasTypeDecl.unique {D : DeclCtx} {T : String} {T_d T_d' : TypeDe
   rw [h] at h'
   exact Option.some.inj h'
 
+/-- Function-declaration lookup is functional. -/
+theorem DeclCtx.HasFunDecl.unique {D : DeclCtx} {f : String} {f_d f_d' : FunDecl}
+    (h : D.HasFunDecl f f_d) (h' : D.HasFunDecl f f_d') : f_d = f_d' := by
+  unfold DeclCtx.HasFunDecl at h h'
+  rw [h] at h'
+  exact Option.some.inj h'
+
 end BorrowCheck.BC
 
 end

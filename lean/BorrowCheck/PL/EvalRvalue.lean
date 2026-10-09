@@ -84,6 +84,13 @@ inductive EvalRv (D : BC.DeclCtx) : State → BC.Rvalue → Value → State → 
       EvalOp D S op₀ (.lit (.u32 n)) →
       EvalOp D S op₁ (.lit (.u32 m)) →
       v = .lit (.u32 (n + m)) → S' = S → EvalRv D S rv v S'
+  | fnPtr : ∀ {S S' : State} {rv : BC.Rvalue} {v : Value} {f : String}
+      {f_d : BC.FunDecl} {αs : List BC.Lifetime} {τs : List BC.Value},
+      rv = .fnPtr f αs τs →
+      D.HasFunDecl f f_d →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      v = .fnPtr f τs → S' = S → EvalRv D S rv v S'
 
 attribute [docRule "Literal"] EvalOp.lit
 attribute [docRule "Move"] EvalOp.move
@@ -97,6 +104,7 @@ attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "New"] EvalRv.new
 attribute [docRule "BoolNeg"] EvalRv.boolNeg
 attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "FnPtr"] EvalRv.fnPtr
 
 end BorrowCheck.PL
 

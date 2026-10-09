@@ -38,6 +38,10 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
   case var | bot =>
     intros
     simp only [Value.toBC, BC.Value.symbols, Finset.empty_subset]
+  case fnPtr =>
+    intros
+    simp only [Value.toBC, Value.symbols]
+    exact Finset.subset_union_right
   case tuple =>
     intro vs ih
     simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using ih

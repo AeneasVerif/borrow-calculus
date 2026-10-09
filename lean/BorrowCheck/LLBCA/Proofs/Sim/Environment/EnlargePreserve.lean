@@ -34,6 +34,20 @@ theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Boo
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
+theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : v.eraseCyclicSets = .fnPtr f αs τs τ_fn) : v = .fnPtr f αs τs τ_fn := by
+  cases v with
+  | fnPtr => simpa only [Value.eraseCyclicSets] using h
+  | bot ov τ =>
+      cases ov with
+      | none => simp [Value.eraseCyclicSets] at h
+      | some w => simp [Value.eraseCyclicSets] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+  | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt | deadMutBorrow
+  | deadShrBorrow => simp [Value.eraseCyclicSets] at h
+
 theorem Value.eq_mutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : v.eraseCyclicSets = .mutLoan vis ℓ α₀ α τ_f τs) :
@@ -144,6 +158,11 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets →
         Forgettable D Δ Γ Α inside v')
   case literalValue => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr =>
+      intro Α inside v f αs τs τ_fn hv v' he
+      subst hv
+      exact .fnPtr (Value.eq_fnPtr_of_eraseCyclicSets he)
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
@@ -328,6 +347,10 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       intro v' he
       subst hv
       exact .lit (Value.eq_lit_of_eraseCyclicSets he) hτ hs
+  | fnPtr hv hs =>
+      intro v' he
+      subst hv
+      exact .fnPtr (Value.eq_fnPtr_of_eraseCyclicSets he) hs
   | symbolicElim hv hτ hs _ =>
       intro v' he
       subst hv
@@ -591,6 +614,10 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     | lit q l =>
         simp only [Value.eraseCyclicSets] at he
         rw [Value.eq_lit_of_eraseCyclicSets he]
+        exact hwf
+    | fnPtr f αs τs τ_fn =>
+        simp only [Value.eraseCyclicSets] at he
+        rw [Value.eq_fnPtr_of_eraseCyclicSets he]
         exact hwf
     | var name c =>
         simp only [Value.eraseCyclicSets] at he
@@ -1055,7 +1082,7 @@ theorem Value.eraseCyclicSets_eraseHidden :
       v.eraseCyclicSets.eraseHiddenLoanLifetimes
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
-  | .bot none _ => by
+  | .bot none _ | .fnPtr .. => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
   | .var _ v => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,

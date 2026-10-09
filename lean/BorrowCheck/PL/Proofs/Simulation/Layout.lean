@@ -41,6 +41,7 @@ def localLayout (D : BC.DeclCtx) : LLBC.Value → Prop
         BC.Compat D τ_p τ_c ∧ v.Compatible D τ_c
   | .resLoan _ v τ => v.Compatible D τ
   | .cyclicResLoan _ τ v => v.Compatible D τ
+  | .fnPtr f τs => ∃ f_d, D.HasFunDecl f f_d ∧ τs.length = f_d.typeVars.length
   | _ => True
 
 /-- `layout_wf_𝒟(v)`: `v` has a layout, all its children are well-formed, and

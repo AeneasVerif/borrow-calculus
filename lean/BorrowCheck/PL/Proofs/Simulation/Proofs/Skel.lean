@@ -130,7 +130,7 @@ theorem read_cons {v x : LLBC.Value} {e : LLBC.PathElem} {Q : LLBC.PathElems} {i
       simp only [childPath, Option.some.injEq] at hc
       subst hc
       exact .derefBox rfl rfl hr
-  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot =>
+  | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot | fnPtr =>
       simp [children] at hi
 
 /-! ## Refuting fields and transparent loans -/
@@ -595,6 +595,16 @@ theorem Skel.cyclicMutLoan_bwd {D : BC.DeclCtx} (hns : NodeStep D N) {ℓ : LLBC
 
 theorem Skel.lit_fwd {lv : BC.Literal.Val} {v' : LLBC.Value} (h : Skel N J (.lit lv) v') :
     v' = .lit lv ∨ Step N J (.lit lv) v' := by
+  cases h with
+  | refl hv => exact Or.inl hv
+  | jump hJ => exact Or.inr (Or.inr hJ)
+  | node hN hlen hch => exact Or.inr (Or.inl ⟨hN, hlen, hch⟩)
+  | tuple hv | adt hv | mutBorrow hv | cyclicMutBorrow hv | shrLoan hv | resLoan hv
+  | cyclicResLoan hv | box hv => cases hv
+
+theorem Skel.fnPtr_fwd {f : String} {τs : List BC.Value} {v' : LLBC.Value}
+    (h : Skel N J (.fnPtr f τs) v') :
+    v' = .fnPtr f τs ∨ Step N J (.fnPtr f τs) v' := by
   cases h with
   | refl hv => exact Or.inl hv
   | jump hJ => exact Or.inr (Or.inr hJ)

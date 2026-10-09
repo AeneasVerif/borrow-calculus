@@ -23,6 +23,7 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
   | adt _ _ _ => exact h.elim
   | cons _ _ _ _ => exact h.elim
   | bot _ => exact h.elim
+  | fnPtr _ _ => exact h.elim
   | symbolic _ _ => exact h.elim
   | ifThenElse _ _ _ => exact h.elim
 
@@ -55,6 +56,7 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | shrLoan hv _ ih => exact .shrLoan hv ih
   | symbolic hv _ => exact .symbolic hv
   | ifThenElse hv _ _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+  | fnPtr hv _ => exact .fnPtr hv
 
 end BorrowCheck.BC
 

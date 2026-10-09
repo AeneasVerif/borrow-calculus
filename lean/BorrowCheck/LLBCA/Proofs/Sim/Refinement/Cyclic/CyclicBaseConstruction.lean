@@ -228,7 +228,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
-      | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv =>
+      | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv | fnPtr hv =>
           cases hv
   | var hv hp hout hw ih =>
       subst_vars
@@ -239,7 +239,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | derefBox hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -249,7 +249,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -261,7 +261,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -276,7 +276,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -291,7 +291,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -301,7 +301,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -311,7 +311,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -323,7 +323,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -335,7 +335,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -347,7 +347,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | shrLoan hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -359,7 +359,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | bot hv hp hout hw ih =>
       subst_vars
       exact .bot rfl
@@ -388,7 +388,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
   | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -414,7 +414,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
-      | cyclicResBorrow hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv => cases hv
 
   | ifThenElse hv hp hout hw ih =>
       subst_vars
@@ -427,7 +427,7 @@ theorem Write.rebase_cyclicBase_forgettable
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv
       | box hv | adt hv | bot hv | resBorrow hv | resLoan hv | activatedResBorrow hv
-      | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv => cases hv
+      | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
 
 theorem Write.refine_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

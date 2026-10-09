@@ -181,6 +181,10 @@ theorem EvalRv.simV (hD : D.WellFormed)
       obtain ⟨φ', hφ', hvi'⟩ := VInv.boxWrap hvi hfresh hτ
       exact ⟨_, ⟨S.heap.update φ (.value v_l), S.env⟩, φ', .new rfl hev hφ rfl hτ rfl rfl rfl,
         rfl, hφ', hvi'⟩
+  | fnPtr hrv hf hlα hlτ hv hΩ =>
+      subst hrv hv hΩ
+      obtain ⟨φ, hφ, hvi⟩ := (VInv.init (tmp := tmp) hinv).pushFnPtr hf hlτ
+      exact ⟨_, S, φ, .fnPtr rfl hf hlα hlτ rfl rfl, rfl, hφ, hvi⟩
 
 end BorrowCheck.PL.Sim
 

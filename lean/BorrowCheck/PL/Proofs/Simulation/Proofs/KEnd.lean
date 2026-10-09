@@ -419,7 +419,7 @@ theorem KSetup.relNode (h : KSetup D Ω Ω' π Pi_b ℓ v_c v'_c τ_l τ_b τ_bo
         cases hr
         subst hm
         exact hM _ h.hvv (SideDeep.ofEnv h.hside h.newV)
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr
     | cyclicMutLoan _ hr | cyclicMutBorrow _ hr | shrLoan _ hr
     | cyclicResBorrow _ _ hr | box _ _ hr =>
@@ -434,7 +434,7 @@ theorem KSetup.relNode (h : KSetup D Ω Ω' π Pi_b ℓ v_c v'_c τ_l τ_b τ_bo
         rw [hl] at h₂
         cases h₂
         exact .bottom hm rfl ⟨τ₁, h₁, hcomp⟩ ⟨τ₁, τ_bot, h₁, by simp [LLBC.Value.layout], hcomp⟩
-    | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
+    | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | mutLoan _ hr
     | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr
     | cyclicMutLoan _ hr | cyclicMutBorrow _ hr | shrLoan _ hr
     | cyclicResLoan _ hr | box _ _ hr =>

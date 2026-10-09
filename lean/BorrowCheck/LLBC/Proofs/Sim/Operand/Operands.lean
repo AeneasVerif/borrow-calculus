@@ -35,7 +35,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
   | fakeMutLoan α v => simp [Value.operandNodes] at h
@@ -392,7 +392,7 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hr := hp.read_at_output
   have hm_l := hsafe hπ hr_l hrel
   have hc_l : w.Compatible D (τ.subst Δ.layoutSubst) := by
-    obtain ⟨μ, hl, hc'⟩ := ht.compatible hrel
+    obtain ⟨μ, hl, hc'⟩ := ht.compatible hD hrel
     have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hc
     exact ⟨μ, hl, hc'.trans hs⟩
   by_cases hz : v.operandNodes = 0
@@ -609,7 +609,7 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {w : LLBC.Value} {τ : BC.Value} (hD : D.WellFormed)
     (ht : OperandPreservation.LayoutTree D Δ v) (hc : CompatType D v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
-  obtain ⟨μ, hl, hview⟩ := ht.compatible he
+  obtain ⟨μ, hl, hview⟩ := ht.compatible hD he
   exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.arityOk hc)⟩
 
 /-- Transfer the actual operand trace with its weak state threaded separately

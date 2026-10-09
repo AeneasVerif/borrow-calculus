@@ -115,7 +115,7 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse =>
+  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr =>
       simp [Value.ReservedImage] at h
 
 /-- **BC `mut` access is matched by LLBCα place evaluation.**
@@ -155,7 +155,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_box_inv hto with ⟨v_inner, rfl, hto_inner⟩ | hhidden
+      rcases toBC_box_inv hwf.fnPtrShaped hto with ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_inner (pre ++ [PathElem.deref])
             (by
@@ -176,7 +176,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_mutBorrow_inv hto with
+      rcases toBC_mutBorrow_inv hwf.fnPtrShaped hto with
         ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
@@ -213,7 +213,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_mutLoan_inv hto with
+      rcases toBC_mutLoan_inv hwf.fnPtrShaped hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
@@ -291,6 +291,10 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       case litUntagged | litHidden =>
         intros; rename_i he ht
         simp only [reduceCtorEq] at ht
+      case fnPtr =>
+        intros; rename_i he ht
+        subst v
+        exact (Value.WellFormed.fnPtr_visible_absurd hwf (by rw [← ht]; rfl)).elim
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
@@ -309,7 +313,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_tuple_inv hto with ⟨vs, rfl, hlen, htos⟩ | hhidden
+      rcases toBC_tuple_inv hwf.fnPtrShaped hto with ⟨vs, rfl, hlen, htos⟩ | hhidden
       · obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
         have hiVs : component < vs.length := by omega
         have htoComponent := htos component hiVs hi
@@ -344,7 +348,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_cons_inv hto with ⟨αs?, vs, rfl, hlen, htos⟩ | hhidden
+      rcases toBC_cons_inv hwf.fnPtrShaped hto with ⟨αs?, vs, rfl, hlen, htos⟩ | hhidden
       · have hnone : αs? = none := by
           obtain ⟨Td, hd, hshape, _⟩ := hwf.1
           exact hshape.mp rfl

@@ -102,6 +102,9 @@ def Rvalue.fmt : Rvalue → String
   | .binOp bop o₁ o₂ => s!"{o₁.fmt} {bop.fmt} {o₂.fmt}"
   | .unOp uop o => s!"{uop.fmt}{o.fmt}"
   | .new o => s!"Box::new({o.fmt})"
+  | .fnPtr f αs τs =>
+      let args := (αs.map toString) ++ (τs.map Value.fmt)
+      s!"{f}⟨{String.intercalate ", " args}⟩"
 
 instance : Repr Rvalue where
   reprPrec r _ := r.fmt

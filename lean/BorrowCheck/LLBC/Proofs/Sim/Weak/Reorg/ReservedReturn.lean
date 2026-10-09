@@ -167,7 +167,7 @@ theorem EnvWrite.unwrap_loan_weak
       | mutLoan | cyclicMutLoan | mutBorrow | cyclicMutBorrow => exact hnotOrdinary.elim
       | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
       | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-      | cyclicResLoan | box | adt | bot => exact hordinary.elim
+      | cyclicResLoan | box | adt | bot | fnPtr => exact hordinary.elim
       | ifThenElse => exact hordinary.elim
     by_cases hp : π_l.IsPrefix π
     · obtain ⟨Q, he, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)

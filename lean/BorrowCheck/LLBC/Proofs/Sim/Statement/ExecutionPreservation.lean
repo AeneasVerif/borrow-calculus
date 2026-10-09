@@ -326,7 +326,8 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he
   | switchBranch he | switchFallback he | switchSymbolic he | «match» he
   | loopOutOfFuel he | loopContinue he | loopExit he | callOutOfFuel he
-  | callBodyReturn he | callBodyStop he => cases he
+  | callBodyReturn he | callBodyStop he | callPtrOutOfFuel he | callPtrBodyReturn he
+  | callPtrBodyStop he => cases he
 
 end BorrowCheck.LLBCA
 

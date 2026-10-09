@@ -69,6 +69,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .lit rfl hσ hs
+  | fnPtr hv hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .fnPtr rfl hs
   | var hv hσ hx =>
       rw [hv] at hrel
       rw [hrel.invert]

@@ -239,7 +239,7 @@ theorem RelF.resLo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
       | resLoan hm hr hσ hM hc =>
           cases hr
           exact Or.inr ⟨_, hm, hσ, hM, hc⟩
-      | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+      | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
       | mutBorrow _ _ hr | shrBorrow _ _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
       | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
           cases hr
@@ -249,7 +249,7 @@ theorem RelF.resLo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
       | cyclicResLoan hm hr hσ hM hc =>
           cases hr
           exact Or.inr ⟨_, hm, hσ, hM, hc⟩
-      | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+      | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
       | mutBorrow _ _ hr | shrBorrow _ _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
       | cyclicMutBorrow _ hr | resLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
           cases hr
@@ -269,7 +269,7 @@ theorem RelF.resBo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
       | resBorrow hm hl hr hσ hloan hheap _ hM hc =>
           cases hr
           exact Or.inr ⟨_, _, _, _, _, _, _, hm, hl, hσ, hloan, hheap, hM, hc⟩
-      | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+      | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
       | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
       | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
           cases hr
@@ -279,7 +279,7 @@ theorem RelF.resBo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
       | cyclicResBorrow hm hl hr hσ hloan hheap _ hM hc =>
           cases hr
           exact Or.inr ⟨_, _, _, _, _, _, _, hm, hl, hσ, hloan, hheap, hM, hc⟩
-      | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+      | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
       | mutBorrow _ _ hr | shrBorrow _ _ hr | resLoan _ hr | cyclicMutLoan _ hr
       | cyclicMutBorrow _ hr | cyclicResLoan _ hr | resBorrow _ _ hr | box _ _ hr =>
           cases hr

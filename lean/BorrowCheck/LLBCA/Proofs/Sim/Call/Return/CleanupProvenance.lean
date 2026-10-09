@@ -217,7 +217,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       | none => simp [Value.endHardShrBorrows] at he
       | some v => simp [Value.endHardShrBorrows] at he
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow
-  | activatedResLoan | activatedResBorrow => simp [Value.endHardShrBorrows] at he
+  | activatedResLoan | activatedResBorrow | fnPtr => simp [Value.endHardShrBorrows] at he
 
 theorem endHardShrBorrows_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {P : Value → Prop}

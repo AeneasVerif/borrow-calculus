@@ -39,6 +39,7 @@ def rvVars : BC.Rvalue → List String
   | .op o | .unOp _ o | .new o => opVars o
   | .mutBorrow p | .shrBorrow p | .resBorrow p => [p.var]
   | .binOp _ o₀ o₁ => opVars o₀ ++ opVars o₁
+  | .fnPtr _ _ _ => []
 
 theorem opsVars_getElem {ops : List BC.Operand} {k : Nat} (hk : k < ops.length) {x : String}
     (hx : x ∈ opVars ops[k]) : x ∈ opsVars ops := by
@@ -113,6 +114,9 @@ theorem Copy.layRel {v w : LLBC.Value} (h : LLBC.Copy D v w) : LayRel D v w := b
   | lit hv hw =>
       subst hv hw
       exact LayRel.refl _
+  | fnPtr hv hw =>
+      subst hv hw
+      exact LayRel.refl _
   | shrBorrow hv hw hc =>
       subst hv hw
       intro τ hτ
@@ -136,6 +140,7 @@ theorem Copy.layRel {v w : LLBC.Value} (h : LLBC.Copy D v w) : LayRel D v w := b
 theorem Copy.plain {v w : LLBC.Value} (h : LLBC.Copy D v w) : Plain w := by
   induction h with
   | lit _ hw => exact .lit hw
+  | fnPtr _ hw => exact .fnPtr hw
   | shrBorrow _ hw => exact .shrBorrow hw
   | tuple _ hw hlen _ ih =>
       subst hw
@@ -148,6 +153,9 @@ theorem Copy.layoutWf {v w : LLBC.Value} (h : LLBC.Copy D v w) (hwf : LayoutWf D
     LayoutWf D w := by
   induction h with
   | lit hv hw =>
+      subst hv hw
+      exact hwf
+  | fnPtr hv hw =>
       subst hv hw
       exact hwf
   | @shrBorrow _ _ _ _ τ' hv hw _ =>
@@ -177,6 +185,13 @@ theorem Copy.sb_bwd {v w : LLBC.Value} (h : LLBC.Copy D v w) :
         ∀ e ∈ X', e ≠ LLBC.PathElem.cycle := by
   induction h with
   | lit hv hw =>
+      subst hv hw
+      intro X ℓ τ' hr
+      cases hr with
+      | base _ he => cases he
+      | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
+      | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+  | fnPtr hv hw =>
       subst hv hw
       intro X ℓ τ' hr
       cases hr with
@@ -231,6 +246,12 @@ theorem Copy.rel {v w : LLBC.Value} (h : LLBC.Copy D v w) :
       have hl := hrel.lit_inv
       subst hl
       exact .literal rfl rfl rfl hrel.localOK.1
+  | fnPtr hv hw =>
+      subst hv hw
+      intro n π π' v_l hrel
+      have hl := hrel.fnPtr_inv
+      subst hl
+      exact .fnPtr rfl rfl rfl hrel.localOK.1
   | shrBorrow hv hw hc =>
       subst hv hw
       intro n π π' v_l hrel
@@ -291,6 +312,13 @@ theorem read_lit_inv {lv : BC.Literal.Val} {X : LLBC.PathElems} {x : LLBC.Value}
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
   | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
 
+theorem read_fnPtr_inv {f : String} {τs : List BC.Value} {X : LLBC.PathElems}
+    {x : LLBC.Value} (h : LLBC.Read (.fnPtr f τs) X x) : X = [] ∧ x = .fnPtr f τs := by
+  cases h with
+  | base hX hx => exact ⟨hX, hx⟩
+  | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv
+  | cyclicResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+
 theorem Reach.append {Ω : LLBC.Env} {X : LLBC.PathElems} :
     ∀ {ρ : LLBC.Path} {x : LLBC.Value}, Reach Ω ρ → LLBC.EnvRead Ω (ρ ++ X) x →
       (∀ e ∈ X, e ≠ LLBC.PathElem.cycle) → Reach Ω (ρ ++ X) := by
@@ -325,6 +353,29 @@ theorem VInv.pushLit {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp 
     (fun _ hu => by cases hu) trivial) (fun _ => .literal rfl rfl rfl ⟨lv.toType, lv.toType,
       by simp [Value.layout], by simp [LLBC.Value.layout], .refl rfl⟩)
     (fun _ _ _ hr => by cases (read_lit_inv hr).2) (fun _ _ _ hr => by cases (read_lit_inv hr).2)
+    (by simp)
+
+/-- Pushing a function pointer to a declared function. -/
+theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tmp Hv Ω_p Ω)
+    {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} (hf : D.HasFunDecl f f_d)
+    (hlen : τs.length = f_d.typeVars.length) :
+    ∃ φ, φ ∉ Hv.dom ∧ VInv D S tmp (Hv.update φ (.value (.fnPtr f τs)))
+      (.binding tmp φ :: Ω_p) (Ω.cons (.named tmp) (.fnPtr f τs)) := by
+  obtain ⟨σ, hn⟩ := h.nInv
+  have hlr : (LLBC.Value.fnPtr f τs).layout D =
+      some (f_d.sig (List.replicate f_d.lifetimes.length none) τs).type := by
+    simp only [LLBC.Value.layout]
+    rw [hf]
+    rfl
+  have hll : (Value.fnPtr f τs).layout D =
+      some (f_d.sig (List.replicate f_d.lifetimes.length none) τs).type := by
+    simp only [Value.layout]
+    rw [hf]
+    rfl
+  refine h.push hn (.fnPtr rfl) (.intro ⟨_, hlr⟩ (fun _ hu => by cases hu) ⟨f_d, hf, hlen⟩)
+    (fun _ => .fnPtr rfl rfl rfl ⟨_, _, hll, hlr, .refl rfl⟩)
+    (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
+    (fun _ _ _ hr => by cases (read_fnPtr_inv hr).2)
     (by simp)
 
 theorem EvalOp.simV (hD : D.WellFormed)

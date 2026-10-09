@@ -140,7 +140,7 @@ theorem SBErase.relNode {D : BC.DeclCtx} {H : Heap} {σ : IdSubst} {Ω Ω' : LLB
       subst h₂
       refine .bottom hm rfl ⟨τ₁, h₁, hcomp⟩ ⟨τ₁, _, h₁, ?_, hcomp⟩
       simp [LLBC.Value.layout]
-  | literal _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
+  | literal _ _ hr | fnPtr _ _ hr | tuple _ _ hr | adt _ _ hr | bottom _ hr | shrLoan _ hr | mutLoan _ hr
   | mutBorrow _ _ hr | resLoan _ hr | resBorrow _ _ hr | cyclicMutLoan _ hr
   | cyclicMutBorrow _ hr | cyclicResLoan _ hr | cyclicResBorrow _ _ hr | box _ _ hr =>
       cases hr

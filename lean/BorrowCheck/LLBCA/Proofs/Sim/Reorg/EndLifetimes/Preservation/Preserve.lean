@@ -49,6 +49,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vs : List Value}
@@ -76,6 +77,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime}
@@ -107,6 +109,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
@@ -137,6 +140,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β : Option Lifetime}
@@ -168,6 +172,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -201,6 +206,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {v : Value}
@@ -229,6 +235,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
@@ -261,6 +268,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {v : Value}
@@ -288,6 +296,7 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrow htarget => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat}
@@ -330,6 +339,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
   | bot htarget => simp at htarget
+  | fnPtr htarget => simp at htarget
 
 private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
@@ -343,7 +353,7 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | box hv | adt hv | bot hv => cases hv
+  | box hv | adt hv | bot hv | fnPtr hv => cases hv
 
 /-- Side condition of `Value.EndWritePreserves.forgettable`: the write position
     carries the well-formedness index `Α`, while the forgettability obligation
@@ -1904,7 +1914,7 @@ theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : 
       | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-      | box | adt | bot | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hchild
+      | box | adt | bot | ifThenElse | fnPtr => simp only [Value.childAt, reduceCtorEq] at hchild
 
 theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
@@ -3443,6 +3453,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | box => simp [Value.loanKindIdx] at h
   | bot => simp [Value.loanKindIdx] at h
   | ifThenElse => simp [Value.loanKindIdx] at h
+  | fnPtr => simp [Value.loanKindIdx] at h
 
 private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :

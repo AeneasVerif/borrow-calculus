@@ -294,6 +294,9 @@ def Value.fmt : Value → String
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"
+  | .fnPtr f αs τs τ_fn =>
+    let lfts := αs.map (fun α? => match α? with | none => "∅" | some α => s!"{α}")
+    s!"FnPtr {f} ⟨{String.intercalate ", " (lfts ++ τs.map BC.Value.fmt)}⟩ ({τ_fn})"
   | .ifThenElse s b v τ_i_0 τ => s!"if s{s.id}:{b} ({v.fmt}, {τ_i_0}, {τ})"
 
 instance : Repr Value where

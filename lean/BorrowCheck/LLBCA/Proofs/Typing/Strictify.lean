@@ -65,7 +65,7 @@ end
   | ifThenElse s b v τ_i_0 τ =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC v]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow =>
+  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
       simp only [Value.strictView]
   | mutBorrow ℓ α₀ α p₀ p c | virtualMutLoan α₀ α c f ts | fakeMutLoan α c
   | activatedResLoan α p cty β f c | activatedResBorrow α p β f c | box c =>
@@ -126,7 +126,7 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
   cases v with
   | ifThenElse s b v τ_i_0 τ => exact ⟨Value.strictView_allLive h.1, h.2⟩
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow => exact h
+  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr => exact h
   | mutBorrow =>
       exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Value.strictView_allLive h.2.2.2.2⟩
   | virtualMutLoan =>
@@ -212,6 +212,14 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | deadMutBorrow | deadShrBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
+      | fnPtr f αs τs τ_fn =>
+          /- The conditions (*) dropped by the permissive mode do not depend on
+             the visible type: they are recorded by the islands. -/
+          obtain ⟨τ', f_d', hf', _, _, _, _, _, hcall, hcons, _, _, hvalid, _, _, hcallc⟩ := hi
+          obtain ⟨f_d, hf, hlα, hlτ, hshape, hwfτ, hsub, _, _, hwfs, hsym, _, hmove, hforget, _⟩ := hw
+          obtain rfl := hf.unique hf'
+          exact ⟨⟨f_d, hf, hlα, hlτ, hshape, hwfτ, hsub, hcall, hcons, hwfs, hsym, hvalid, hmove,
+            hforget, hcallc⟩, fun Λ => .refl rfl⟩
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>

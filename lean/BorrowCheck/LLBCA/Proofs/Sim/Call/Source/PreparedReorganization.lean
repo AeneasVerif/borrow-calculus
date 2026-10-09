@@ -21,6 +21,9 @@ theorem value_substSymbols_substLifetimes (ρ : SymbolId → SymbolId)
   case tuple =>
     intro vs ih
     simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ih]
+  case fnPtr =>
+    intro τs τ ihs ih
+    simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihs, ih]
   case mutBorrow =>
     intro α p c ihp ihc
     simp only [BC.Value.substLifetimes, BC.Value.substSymbols, ihp, ihc]
@@ -233,6 +236,16 @@ theorem value_subst_avoids {σ : BC.Subst} {s : SymbolId}
       · exact Finset.notMem_empty s hs
       · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv'
         exact ihv w hw (fun hs => hv ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr
+          (.inr ⟨w, hw, hs⟩))) hs
+  | fnPtr τs τ ihs ih =>
+      simp only [BC.Value.subst, BC.Value.symbols, Finset.mem_union, not_or] at hv ⊢
+      refine ⟨?_, ih hv.2⟩
+      intro hs
+      obtain hs | ⟨v, hv', hs⟩ :=
+        (mem_foldl_union BC.Value.symbols (τs.map (BC.Value.subst σ)) ∅ s).mp hs
+      · exact Finset.notMem_empty s hs
+      · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv'
+        exact ihs w hw (fun hs => hv.1 ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr
           (.inr ⟨w, hw, hs⟩))) hs
 
 theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}

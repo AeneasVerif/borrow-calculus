@@ -67,7 +67,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv =>
       intro he hΓ
       cases hv
       cases he
@@ -177,7 +177,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | resLoan hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
-  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+  | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv =>
       intro he hΓ
       cases hv
       cases he

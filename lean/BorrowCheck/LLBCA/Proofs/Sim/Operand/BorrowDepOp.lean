@@ -44,7 +44,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
 /-! ### Values that can never be the source of a dependency edge -/
@@ -91,6 +91,15 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           injection hvalue with _ hv_inner
           subst hv_inner
           exact ih hreadInner
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | _ => simp only [reduceCtorEq] at *
+  | fnPtr hv hout =>
+      subst hv
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
       | base hQ hw =>
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]

@@ -47,6 +47,7 @@ $
     & #vbox($id_"box"$, $v$) && "box" \
     & #vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT" \
     & #vbot($tau$) && "bottom (with layout)" \
+    & #vfnptr($f$, $#ov($tau$)$) && "function pointer (with its type arguments)" \
   id_"box" &&& "box identifier"
 $
 $
@@ -55,6 +56,7 @@ $
 $
 
 ADTs carry a constructor index $n$ and receive type arguments but no lifetime arguments.
+Similarly, function pointers store the function and its type arguments, but no lifetime arguments.
 
 Environment positions count list elements, including frames. $#elookup($Omega$, $i$) = v$
 requires a binding at position $i$. Named lookup is restricted to the current
@@ -77,9 +79,9 @@ We define the set $#boxesOf($v$)$ of box identifiers used in $v$; we lift this
 function to environments:
 $
   #boxesOf($#vbox($id_"box"$, $v$)$) &:= {id_"box"} union #boxesOf($v$) \
-  #boxesOf($(#ov($v$))$) &:= union_(v_i in (#ov($v$))) #boxesOf($v_i$) \
-  #boxesOf($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
-    &:= union_(v_i in (#ov($v$))) #boxesOf($v_i$) \
+  #boxesOf($(#ov($v_i$))$) &:= union_i #boxesOf($v_i$) \
+  #boxesOf($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$)$)
+    &:= union_i #boxesOf($v_i$) \
   #boxesOf($#vmb($ell$, $v$)$) &:= #boxesOf($v$) \
   #boxesOf($#vcmb($ell$, $tau$, $v$)$) &:= #boxesOf($v$) \
   #boxesOf($#vrl($ell$, $v$, $tau$)$) &:= #boxesOf($v$) \
@@ -119,7 +121,10 @@ $
   #layout($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
     &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
-  #layout($#vbot($tau$)$) &:= tau
+  #layout($#vbot($tau$)$) &:= tau \
+  #layout($#vfnptr($f$, $#ov($tau$)$)$)
+    &:= #dfield($#tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$)$, "type")
+      quad ("where" #dlookup($cal(D)$, $f$) = f_d)
 $
 
 Layout comparisons use BC's `Compatibility` judgement $cal(D) tack.r tau ~ tau'$.
@@ -131,7 +136,10 @@ the type annotations (type annotations in LLBC are only used for layout,
 so when an LLBC value needs a BC type we allow picking any layout compatible type).
 The function $sigma_Delta$ substitutes $Delta[a]$ for each type variable $a$
 in the type annotation while leaving lifetimes unchanged.
-Type variables outside the domain of $Delta$ are left unchanged.
+Type variables outside the domain of $Delta$ are left unchanged. The type arguments of a function pointer are converted up to lifetimes
+($#kw("erase") (tau)$ replaces all the lifetimes of $tau$ with $emptyset$)
+(and not up to compatibility, as for ADTs), because they are substituted in the
+body of the function when calling it.
 For simulation, $sigma_Delta$ instantiates free type variables in the shared
 statement or block before LLBC evaluation; this is ordinary substitution, not
 a conversion of program syntax by `toLLBC`.
@@ -153,10 +161,16 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
       $#toLLBC($#avvar($a$, $v$)$, $w$)$,
     ) $,
     $ #nrule(
+      name: [ToLLBC-FnPtr],
+      $forall j. thin #kw("erase") (tau'_j) = #kw("erase") (#inst($tau_j$))$,
+      $#toLLBC($#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau_j$)$, $tau_"fn"$)$,
+        $#vfnptr($f$, $#ov($tau'_j$)$)$)$,
+    ) $,
+    $ #nrule(
       name: [ToLLBC-Tuple],
-      $#ov($v$).#kw("length") = #ov($w$).#kw("length")$,
+      $#ov($v_i$).#kw("length") = #ov($w_i$).#kw("length")$,
       $forall i. quad #toLLBC($v_i$, $w_i$)$,
-      $#toLLBC($(#ov($v$))$, $(#ov($w$))$)$,
+      $#toLLBC($(#ov($v_i$))$, $(#ov($w_i$))$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-MutableLoan],
@@ -263,13 +277,13 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     ) $,
     $ #nrule(
       name: [ToLLBC-Adt],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
-        quad #ov($v$).#kw("length") = #ov($w$).#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        quad #ov($v_k$).#kw("length") = #ov($w_k$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
       $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-        $#ov($tau$)$, $#ov($v$)$)$,
-        $#vadt($Tau$, $n$, $#ov($tau'$)$, $#ov($w$)$)$)$,
+        $#ov($tau_j$)$, $#ov($v_k$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-Bottom-None],
@@ -380,12 +394,12 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Read-FieldTuple],
       $#jreadty($v_f$, $Pi$, $w$)$,
-      $#jreadty($(#ov($v$))$, $.f :: Pi$, $w$)$,
+      $#jreadty($(#ov($v_f$))$, $.f :: Pi$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldAdt],
       $#jreadty($v_f$, $Pi$, $w$)$,
-      $#jreadty($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
+      $#jreadty($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_f$)$))$,
         $.f :: Pi$, $w$)$,
     ) $,
   ),
@@ -447,15 +461,15 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Write-FieldTuple],
       $#jwritety($v_f$, $Pi$, $w$, $v'$)$,
-      $#jwritety($(#ov($v$))$, $.f :: Pi$, $w$, $(#ov($v$) [f := v'])$)$,
+      $#jwritety($(#ov($v_f$))$, $.f :: Pi$, $w$, $(#ov($v_f$) [f := v'])$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-FieldAdt],
       $#jwritety($v_f$, $Pi$, $w$, $v'$)$,
-      $#jwritety($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
+      $#jwritety($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_f$)$))$,
         $.f :: Pi$, $w$,
-        $#vadt($Tau$, $n$, $#ov($tau$)$, $(#ov($v$) [f := v'])$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $(#ov($v_f$) [f := v'])$)$)$,
     ) $),
   ),
   caption: [LLBC write rules],
@@ -539,13 +553,13 @@ A CRL can not be traversed (it is essentially a mutable loan).
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
-      $#jvplace($Omega$, $pi$, $(#ov($v$))$, $.f :: P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $(#ov($v_f$))$, $.f :: P$, $k$, $w$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Adt],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
       $#jvplace($Omega$, $pi$,
-        $(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
+        $(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_f$)$))$,
         $.f :: P$, $k$, $w$, $pi'$)$,
     ) $,
   ),
@@ -578,10 +592,11 @@ outer shared loans that have corresponding borrows.
   align: top,
   [$#poverwritable($Omega$, $v_"lit"$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vbot($tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#poverwritable($Omega$, $(#ov($v$))$)$], [$::=$],
-    [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
-  [$#poverwritable($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$], [$::=$],
-    [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
+  [$#poverwritable($Omega$, $#vfnptr($f$, $#ov($tau$)$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $(#ov($v_i$))$)$], [$::=$],
+    [$forall i, #poverwritable($Omega$, $v_i$)$],
+  [$#poverwritable($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$)$)$], [$::=$],
+    [$forall i, #poverwritable($Omega$, $v_i$)$],
   [$#poverwritable($Omega$, $#vbox($id_"box"$, $v$)$)$], [$::=$],
     [$#kw("true")$],
   [$#poverwritable($Omega$, $#vmb($ell$, $v$)$)$], [$::=$], [$#kw("true")$],
@@ -664,22 +679,22 @@ Freshness is checked against $Lambda$ and the source value.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Tuple],
-      $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
+      $m = #ov($v_k$).#kw("length") = #ov($v'_k$).#kw("length")$,
       $forall k < m. quad #jvsub(
         $Lambda union loansOf({v_j | j != k})
           union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
-      $#jvsub($Lambda$, $(#ov($v$))$, $(#ov($v'$))$)$,
+      $#jvsub($Lambda$, $(#ov($v_k$))$, $(#ov($v'_k$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt],
-      $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
+      $m = #ov($v_k$).#kw("length") = #ov($v'_k$).#kw("length")$,
       $forall k < m. quad #jvsub(
         $Lambda union loansOf({v_j | j != k})
           union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
       $#jvsub($Lambda$,
-        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$,
-        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v'$)$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_k$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v'_k$)$)$)$,
     ) $),
   ),
   caption: [LLBC subtyping rules],
@@ -705,12 +720,17 @@ Freshness is checked against $Lambda$ and the source value.
     $ #nrule(
       name: [Copy-Tuple],
       $forall i. quad #jvcopy($v_i$, $v'_i$)$,
-      $#jvcopy($(#ov($v$))$, $(#ov($v'$))$)$,
+      $#jvcopy($(#ov($v_i$))$, $(#ov($v'_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedLoan],
       $#jvcopy($v$, $v'$)$,
       $#jvcopy($#vsl($ell$, $v$)$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-FnPtr],
+      $$,
+      $#jvcopy($#vfnptr($f$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$)$,
     ) $,
   ),
   caption: [LLBC copy rules],
@@ -735,12 +755,12 @@ RB and CRB are moveable like MB, while RL and CRL are not moveable, like ML.
     $ #nrule(
       name: [Moveable-Tuple],
       $forall i. quad #jvmove($Omega$, $v_i$)$,
-      $#jvmove($Omega$, $(#ov($v$))$)$,
+      $#jvmove($Omega$, $(#ov($v_i$))$)$,
     ) $,
     $ #nrule(
       name: [Moveable-Adt],
       $forall i. quad #jvmove($Omega$, $v_i$)$,
-      $#jvmove($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$,
+      $#jvmove($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-MutableBorrow],
@@ -792,6 +812,11 @@ RB and CRB are moveable like MB, while RL and CRL are not moveable, like ML.
       $$,
       $#jvmove($Omega$, $#vcrb($ell$, $tau$)$)$,
     ) $),
+    $ #nrule(
+      name: [Moveable-FnPtr],
+      $$,
+      $#jvmove($Omega$, $#vfnptr($f$, $#ov($tau$)$)$)$,
+    ) $,
   ),
   caption: [LLBC moveability rules],
 )
@@ -809,7 +834,7 @@ results in anonymous bindings.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Ops-Eval],
-      $Omega_0 = Omega quad m = #ov($o p$).#kw("length")$,
+      $Omega_0 = Omega quad m = #ov($o p_k$).#kw("length")$,
       $forall k < m. quad #jveval(
         $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$, $o p_k$, $v_k$,
         $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_(k+1))$)$,
@@ -843,16 +868,16 @@ results in anonymous bindings.
       name: [Op-Cons],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#ov($alpha$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
-        quad #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
-      $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v$))$, $Omega'$)
-        quad #ov($v$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($alpha_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
+        quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
+        quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r #layout($v_k$) ~
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
-      $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
-        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$, $Omega'$)$,
+      $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,
     ) $,
   ),
   caption: [LLBC operand evaluation rules],
@@ -908,6 +933,14 @@ Operands are also rvalues.
       $#jwrite($Omega$, $pi$, $#vsl($ell'$, $v$)$, $Omega'$)$,
       $#jveval($Omega$, $#ebrw($(p pconcat P)$)$,
         $#vsb($ell'$, $tau$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-FnPtr],
+      $#dlookup($cal(D)$, $f$) = f_d
+        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $#jveval($Omega$, $#efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$)$,
+        $#vfnptr($f$, $#ov($tau$)$)$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -1177,7 +1210,7 @@ $
         quad n_l = c$,
       $#jvblock($Omega_1$, $n$, $b_l$, $o$)$,
       $#jvstmt($Omega$, $n$,
-        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_l$) arrow.r b_l$)$)$, $o$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1271,18 +1304,18 @@ $
     $ #nrule(
       name: [Call-Init],
       $#dlookup($cal(D)$, $f$) = f_d$,
-      $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
-        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $#ov($alpha_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v$))$, $Omega_m$)
-        quad #jvsub($#loansOf($Omega_m$)$, $(#ov($v$))$, $(#ov($v'$))$)$,
-      $#ov($v'$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
+        quad #jvsub($#loansOf($Omega_m$)$, $(#ov($v$))$, $(#ov($v'_k$))$)$,
+      $#ov($v'_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r #layout($v'_k$) ~
         #tsubst($sigma$, $(#dat($f_d$, "inputs", $k$)).#kw("type")$)$,
-      $Omega_e = #denvcall($f_d$, $sigma$, $#ov($v'$)$), #eframe, Omega_m
+      $Omega_e = #denvcall($f_d$, $sigma$, $#ov($v'_k$)$), #eframe, Omega_m
         quad b = #tsubst($sigma$, $#dfield($f_d$, "body")$)$,
-      $#jcallinit($Omega$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
+      $#jcallinit($Omega$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
     ) $,
   ),
   caption: [LLBC function call initialization],
@@ -1331,4 +1364,53 @@ loans that are still borrowed.
     ) $,
   ),
   caption: [LLBC call evaluation rules],
+)
+
+Calling a function pointer first evaluates the operand giving the function pointer,
+then proceeds like a regular call, using erased lifetime arguments. As in
+#llbca, we allow reorganizations just before and just after the call (they
+simulate the reorganizations of the #llbca rules, which are used to introduce,
+then end, the lifetimes needed to instantiate the function).
+
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-CallPtr-OutOfFuel],
+      $$,
+      $#jvstmt($Omega$, $0$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $#ooutoffuel$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Return],
+      $#jvreorg($Omega$, $Omega'_0$)
+        quad #jveval($Omega'_0$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$, $Omega_0$)
+        quad #dlookup($cal(D)$, $f$) = f_d$,
+      $#jcallinit($Omega_0$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
+      $#jvblock($Omega_e$, $n$, $b$, $#vstate($#rreturn$, $Omega_1$)$)$,
+      $forall (#ebinding($b'$, $v$)) in #ebindings($#ecurframe($Omega_1$)$),
+        thin #poverwritable($Omega_1$, $v$)$,
+      $#jveval($Omega_1$, $#emove($#xout$)$, $v_"out"$, $Omega_2$)$,
+      $Omega_3 = #epopframe($Omega_2$)
+        quad #jplace($Omega_3$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
+      $#poverwritable($(\_ |-> v_"out", Omega_3)$, $v_"dest"$)
+        quad cal(D) tack.r #layout($v_"out"$) ~ #layout($v_"dest"$)$,
+      $#jwrite($Omega_3$, $pi$, $v_"out"$, $Omega_4$)
+        quad Omega_5 = #epushanon($Omega_4$, $v_"dest"$)
+        quad #jvreorg($Omega_5$, $Omega'$)$,
+      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$,
+        $#vstate($#runit$, $Omega'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-CallPtr-Body-Stop],
+      $#jvreorg($Omega$, $Omega'_0$)
+        quad #jveval($Omega'_0$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$, $Omega_0$)
+        quad #dlookup($cal(D)$, $f$) = f_d$,
+      $#jcallinit($Omega_0$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
+      $#jvblock($Omega_e$, $n$, $b$, $o$)
+        quad o in {#oabort, #ooutoffuel}$,
+      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $o$)$,
+    ) $,
+  ),
+  caption: [LLBC function pointer call evaluation rules],
 )

@@ -2488,7 +2488,7 @@ private theorem Value.giveBackLoanKind_reserved {v : Value} {d : ReservedDescrip
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse =>
+  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse | fnPtr =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescriptor}
@@ -2500,7 +2500,7 @@ private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescr
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse =>
+  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse | fnPtr =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackLoanKind_eq_three {v : Value}
@@ -2524,7 +2524,7 @@ private theorem Value.giveBackLoanKind_eq_three {v : Value}
   | box => simp [Value.giveBackLoanKind] at h
   | bot => simp [Value.giveBackLoanKind] at h
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | ifThenElse => simp [Value.giveBackLoanKind] at h
+  | cyclicResBorrow | ifThenElse | fnPtr => simp [Value.giveBackLoanKind] at h
 
 private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :

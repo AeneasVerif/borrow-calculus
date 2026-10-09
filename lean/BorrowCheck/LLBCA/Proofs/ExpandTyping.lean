@@ -49,6 +49,10 @@ theorem Forgettable.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     | succ m ih =>
       intro Γ Α inside v hsz hf hw hg
       cases hf with
+      | fnPtr he =>
+          subst he
+          simp only [Value.expand]
+          exact .fnPtr rfl
       | var he hforget =>
           subst he
           simp only [Value.expand]
@@ -315,6 +319,20 @@ private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId)
   obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
   exact (h τ₀ h₀).expand hD s c
 
+/-- The instantiated signature of a well-formed function pointer contains no
+    conditional on the simplified symbol: declared signatures and (by
+    well-formedness) the type arguments are symbol free. -/
+private theorem fnPtr_sig_expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {f : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ_fn : BC.Value} (hD : D.WellFormed)
+    (hw : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead) (s : SymbolId) (c : Bool) :
+    (D.fnSig f αs τs).type.expand s c = (D.fnSig f αs τs).type := by
+  obtain ⟨f_d, hf, -, -, -, -, -, -, -, -, hsym, -⟩ := hw
+  rw [hf.fnSig_eq]
+  apply BC.Value.expand_eq_self
+  rw [BC.FunDecl.sig_symbols (hD.2 f f_d hf) hsym]
+  exact Finset.notMem_empty s
+
 /-- **Simplification preserves local well-formedness** of values whose conditionals
     on the guard select the simplified branch. Type-variable concretizations are
     symbol free, hence unchanged. -/
@@ -345,6 +363,16 @@ theorem Value.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
               ihs (fun u hu => hsz' u (List.mem_cons_of_mem _ hu))
                 (fun u hu => hg' u (List.mem_cons_of_mem _ hu)) hws.2⟩
       cases v with
+      | fnPtr f αs τs τ_fn =>
+          have hsig := fnPtr_sig_expand hD hw s c
+          obtain ⟨f_d, hf, hlα, hlτ, ⟨τs', τ', hshape⟩, hwfτ, hsub, hrest⟩ := hw
+          subst hshape
+          have hsub' := hsub.expand hD s c ((hsub.wellFormed_iff hD).mpr hwfτ)
+          rw [← hf.fnSig_eq, hsig, hf.fnSig_eq] at hsub'
+          simp only [Value.expand]
+          exact ⟨f_d, hf, hlα, hlτ,
+            ⟨τs'.map (BC.Value.expand s c), τ'.expand s c, by simp only [BC.Value.expand]⟩,
+            hτ hwfτ, hsub', hrest⟩
       | lit q lv =>
           simp only [Value.expand]
           exact hw
@@ -617,6 +645,18 @@ theorem SharedSubtypeVT.expand {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.expand, BC.Value.expand]
       exact .var rfl rfl hc
+  | @fnPtr _ _ _ f αs τs τ_fn hv hs =>
+      intro Γwf Αwf allowDead hw hτ hg
+      subst hv
+      simp only [Value.expand]
+      have hsig := fnPtr_sig_expand hD hw s c
+      obtain ⟨f_d, hf, _, _, _, hwfτ, hsub, _⟩ := hw
+      have hwsig : (D.fnSig f αs τs).type.WellFormed D Δ.toBC := by
+        rw [hf.fnSig_eq]
+        exact (hsub.wellFormed_iff hD).mpr hwfτ
+      have hs' := hs.expand hD s c hwsig
+      rw [hsig] at hs'
+      exact .fnPtr rfl hs'
   | mutBorrow hv ht hge hc hin ih =>
       intro Γwf Αwf allowDead hw hτ hg
       subst hv; subst ht

@@ -138,6 +138,7 @@ theorem copy_symbols_subset {Δ : BC.TyVarCtx} {v w : BC.Value}
   | symbolic hv hw => subst hv; subst hw; exact Finset.Subset.rfl
   | shrBorrow hv hw => subst hv; subst hw; exact Finset.Subset.rfl
   | shrLoan hv h ih => subst hv; simpa only [BC.Value.symbols] using ih
+  | fnPtr hv hw => subst hv; subst hw; exact Finset.Subset.rfl
   | ifThenElse hv hw h₀ h₁ ih₀ ih₁ =>
       subst hv; subst hw
       simp only [BC.Value.symbols]

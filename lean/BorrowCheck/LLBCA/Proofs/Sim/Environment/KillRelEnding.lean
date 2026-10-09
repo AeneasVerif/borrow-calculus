@@ -53,6 +53,17 @@ theorem killRel_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx
             (hwa _ (List.getElem_mem hi))
             (hwb _ (List.getElem_mem (by simpa only [← hr.length] using hi)))
             (hr.get i hi (by simpa only [← hr.length] using hi))
+  | fnPtr ts t ihs ih =>
+      match b with
+      | .fnPtr ss u =>
+          simp only [BC.KillRel] at hr
+          simp only [BC.Value.WellFormed.fnPtr_iff] at hwa hwb
+          refine .fnPtr rfl rfl hr.1.length ?_ (ih hwa.2 hwb.2 hr.2)
+          intro i hi
+          exact ihs _ (List.getElem_mem hi)
+            (hwa.1 _ (List.getElem_mem hi))
+            (hwb.1 _ (List.getElem_mem (by simpa only [← hr.1.length] using hi)))
+            (hr.1.get i hi (by simpa only [← hr.1.length] using hi))
   | mutBorrow α p c ihp ihc =>
       match b with
       | .mutBorrow β p' c' =>

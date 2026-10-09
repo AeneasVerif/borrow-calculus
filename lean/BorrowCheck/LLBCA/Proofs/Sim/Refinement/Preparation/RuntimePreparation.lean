@@ -408,7 +408,7 @@ theorem SharedSubtypeVT.tuple_fields
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | box | botBot | botEnter | adt | cons | bot | shrLoanLeft | mutLoanRight
-  | shrLoanRight => simp_all only [reduceCtorEq]
+  | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -490,7 +490,7 @@ theorem SharedSubtypeVT.cons_fields
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | box | botBot | botEnter | adt | bot | shrLoanLeft | mutLoanRight
-  | shrLoanRight => simp_all only [reduceCtorEq]
+  | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {pre : Path}

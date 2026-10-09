@@ -28,7 +28,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (ha : SharedReservedRoot D Δ Γ observe observer current a) :
     SharedReservedRoot D Δ Γ observe observer current b := by
   revert ha
-  induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ha => ih₁ (ih₀ ha)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -68,7 +68,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
-  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs | fnPtr hs =>
       subst hs
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
@@ -135,7 +135,7 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
   induction hcp with
   | shrLoan hv hi ih => subst hv; exact ih hr hal.2
   | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
-  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ =>
+  | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ | fnPtr hv ho =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>

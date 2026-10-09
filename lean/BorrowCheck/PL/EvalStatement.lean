@@ -28,6 +28,17 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.continue 0) _ => none
   | .state (.continue (m + 1)) S => some (.state (.continue m) S)
 
+/-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
+    function pointer. The reference allows any lifetime for an erased lifetime;
+    `Call-Init` takes concrete lifetimes, so we pick a fixed one. -/
+@[typst "lerased"]
+def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
+
+/-- `erased-args(f_d)`: one erased lifetime per lifetime parameter of `f_d`. -/
+@[typst "erased-args" [true] false]
+def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
+  List.replicate f_d.lifetimes.length erasedLifetimeArg
+
 mutual
 
 @[rules "PL statement evaluation rules", "Eval",
@@ -117,6 +128,33 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       CallInit D S f αs τs ops S_e b →
       EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
       EvalStmt D S n s o
+  | callPtrOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
+      s = .callPtr p op ops → n = 0 → o = .outOfFuel →
+      EvalStmt D S n s o
+  | callPtrBodyReturn : ∀ {S S_e S₁ S₂ S₃ : State} {n n' : Nat}
+      {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
+      {ops : List BC.Operand} {f : String} {f_d : BC.FunDecl}
+      {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
+      s = .callPtr p op ops → n = n' + 1 →
+      EvalOp D S op (.fnPtr f τs) →
+      D.HasFunDecl f f_d →
+      CallInit D S f (FunDecl.erasedArgs f_d) τs ops S_e b →
+      EvalBlock D S_e n' b (.state .«return» S₁) →
+      EvalOp D S₁ (.move BC.outPlace) v_out →
+      PopFrame S₁ S₂ → Place D S₂ p v_dest π →
+      ValuesCompatible D v_out v_dest →
+      StateWrite D S₂ π v_out S₃ →
+      o = .state .unit S₃ → EvalStmt D S n s o
+  | callPtrBodyStop : ∀ {S S_e : State} {n n' : Nat} {s : BC.Statement}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
+      {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
+      s = .callPtr p op ops → n = n' + 1 →
+      EvalOp D S op (.fnPtr f τs) →
+      D.HasFunDecl f f_d →
+      CallInit D S f (FunDecl.erasedArgs f_d) τs ops S_e b →
+      EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
+      EvalStmt D S n s o
 
 @[rules "PL block evaluation rules", "Eval",
   typst "plEvalStmt" [true, true, true, true, true] false]
@@ -154,6 +192,9 @@ attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Call-OutOfFuel"] EvalStmt.callOutOfFuel
 attribute [docRule "Call-Body-Return"] EvalStmt.callBodyReturn
 attribute [docRule "Call-Body-Stop"] EvalStmt.callBodyStop
+attribute [docRule "CallPtr-OutOfFuel"] EvalStmt.callPtrOutOfFuel
+attribute [docRule "CallPtr-Body-Return"] EvalStmt.callPtrBodyReturn
+attribute [docRule "CallPtr-Body-Stop"] EvalStmt.callPtrBodyStop
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit

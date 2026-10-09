@@ -150,7 +150,8 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       split
       · simp only [BC.Value.shape, CyclicRepr.toBC_shape hc]
       · simp only [BC.Value.shape, hτs]
-  case h_24 => cases h
+  case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+  case h_25 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
@@ -248,6 +249,10 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .lit rfl hσ hs
+  | fnPtr hv hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .fnPtr rfl hs
   | var hv hσ hx =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hc⟩ := hrel.invert

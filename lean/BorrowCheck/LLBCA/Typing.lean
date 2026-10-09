@@ -78,6 +78,9 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
+  | .fnPtr _ αs τs τ_fn =>
+      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ τ_fn.AllValidLifetimes Γ
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.AllValidLifetimes Γ ∧ τ_i_0.AllValidLifetimes Γ ∧ τ.AllValidLifetimes Γ
 
@@ -119,7 +122,7 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
   | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
-  | v@(.cyclicResBorrow ..) | v@(.bot none _) => v
+  | v@(.cyclicResBorrow ..) | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseHiddenLoanLifetimes : List Value → List Value
   | [] => []
@@ -155,7 +158,7 @@ def Value.eraseCyclicSets : Value → Value
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseCyclicSets τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
   | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
-  | v@(.bot none _) => v
+  | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseCyclicSets : List Value → List Value
   | [] => []

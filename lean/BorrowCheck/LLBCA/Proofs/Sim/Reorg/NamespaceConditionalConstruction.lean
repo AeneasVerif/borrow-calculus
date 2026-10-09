@@ -23,7 +23,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
-  induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
   | refl he => exact he ▸ hw
   | transRule h₀ h₁ ih₀ ih₁ => exact ih₀ (ih₁ hw)
   | literalValue hs ht =>
@@ -41,7 +41,7 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | bot hs ht hc
   | adt hs ht hD hn hl hm hi ih
   | cons hs ht hn hc hm hi ih
-  | consAdt hs ht hD hα hn hc hi hf hm hr ihr =>
+  | consAdt hs ht hD hα hn hc hi hf hm hr ihr | fnPtr hs ht =>
       subst ht
       cases hw
   | mutLoan hs ht hl hi ih
@@ -93,7 +93,7 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | cyclicResBorrow hs | activatedResBorrow hs | activatedResBorrowSkip hs
   | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | shrLoanLeft hs
-  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs =>
+  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | mutLoanRight ht
   | shrLoanRight ht =>
@@ -125,6 +125,11 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | symbolicElim hs ht hi ih
   | ifThenElseTrue hs ht hi hj ih | ifThenElseFalse hs ht hi hj ih =>
       cases ht.symm.trans heq
+  | fnPtr hs hsub =>
+      subst hs heq
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
+      have hreach := Value.WellFormed.fnPtr_sharedView hw hsub
+      simp [BC.Value.FnReachable] at hreach
   | symbolicSubtype hs ht hi ih =>
       subst hs
       cases ht.symm.trans heq

@@ -148,6 +148,11 @@ theorem Value.EndLifetimes.refl_of_noLifetime
         (fun k hk => ihυ υs[k] (List.getElem_mem hk)
           (hnone υs[k] (List.getElem_mem hk)))
   | bot τ => exact .bot rfl rfl (Compat.refl rfl)
+  | fnPtr τs τ ihs ih =>
+      simp only [Value.noLifetimeFor] at hnone
+      exact .fnPtr rfl rfl rfl
+        (fun k hk => ihs τs[k] (List.getElem_mem hk) (hnone.1 τs[k] (List.getElem_mem hk)))
+        (ih hnone.2)
 
 private theorem Value.EndLifetimes.noLifetimeFor_right
     {Γ : LftCtx} :
@@ -233,6 +238,13 @@ private theorem Value.EndLifetimes.noLifetimeFor_right
   | bot hτ hτ' =>
       subst_vars
       simp only [Value.noLifetimeFor]
+  | fnPtr hτ hτ' hlen hends hend ihs ih =>
+      subst_vars
+      simp only [Value.noLifetimeFor]
+      refine ⟨fun out hmem => ?_, ih⟩
+      obtain ⟨k, hk, heq⟩ := List.getElem_of_mem hmem
+      subst heq
+      exact ihs k (by omega)
 
 private theorem allValid_list_of_forall {Γ : LftCtx} {τs : List Value}
     (h : ∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) :
@@ -293,6 +305,9 @@ private theorem allValid_of_noLifetime_mono {Γ Γ' : LftCtx}
   | cons T n τs υs iht ihυ =>
       simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
       exact allValid_list_of_forall (fun υ hυ => ihυ υ hυ (h υ hυ))
+  | fnPtr τs τ ihs ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨allValid_list_of_forall (fun τ hτ => ihs τ hτ (h.1 τ hτ)), ih h.2⟩
 
 theorem Value.noLifetimeFor.allValid {Γ : LftCtx} {τ : Value}
     (h : τ.noLifetimeFor Γ) : τ.AllValidLifetimes Γ :=
@@ -378,6 +393,13 @@ theorem Value.EndLifetimes.shape {Γ : LftCtx}
   | bot hτ hτ' hc =>
       subst_vars
       simpa only [Value.shape] using hc.toShape.symm
+  | fnPtr hτ hτ' hlen _ _ ihs ih =>
+      subst_vars
+      simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
+      apply List.ext_getElem
+      · simpa using hlen.symm
+      · intro k hk hk'
+        simpa only [List.getElem_map] using ihs k (by simpa using hk')
 
 /-- Optional validity preserves the field, including the legal empty field. -/
 theorem Value.EndLifetimes.mutBorrow_valid {D : DeclCtx} {Γ : LftCtx}
@@ -471,6 +493,21 @@ theorem Value.EndLifetimes.tuple_inv {Γ : LftCtx}
       injection hsource with hτ
       subst_vars
       exact ⟨_, rfl, hlen, hcomponents⟩
+  | _ => simp only [reduceCtorEq] at *
+
+theorem Value.EndLifetimes.fnPtr_inv {Γ : LftCtx}
+    {τs : List Value} {τ out : Value}
+    (h : (Value.fnPtr τs τ).EndLifetimes D Γ out) :
+    ∃ τe τ', out = .fnPtr τe τ' ∧
+      ∃ _hlen : τs.length = τe.length,
+        (∀ i (hi : i < τs.length),
+          τs[i].EndLifetimes D Γ (τe[i]'(by omega))) ∧
+        τ.EndLifetimes D Γ τ' := by
+  cases h with
+  | fnPtr hsource hout hlen hcomponents hinner =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, rfl, hlen, hcomponents, hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.box_inv {Γ : LftCtx}
@@ -775,6 +812,17 @@ theorem Value.EndLifetimes.wellFormed_compat (hD : D.WellFormed) {Δ : TyVarCtx}
       subst he; subst he'
       exact ⟨by simpa only [Value.WellFormed.bot_iff] using Compat.wellFormed_iff hD hc,
         fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm⟩
+  | @fnPtr _ _ _ _ τs τs' he he' hlen _ _ ihs ih =>
+      subst he; subst he'
+      refine ⟨?_, fun hw => .fnPtr rfl rfl hlen (fun k hk =>
+        (ihs k hk).2 ((Value.WellFormed.fnPtr_iff.mp hw).1 τs[k] (List.getElem_mem hk)))
+        (ih.2 (Value.WellFormed.fnPtr_iff.mp hw).2)⟩
+      simp only [Value.WellFormed.fnPtr_iff]
+      refine and_congr ⟨fun hw w hw' => ?_, fun hw w hw' => ?_⟩ ih.1
+      · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ihs i (by omega)).1.mp (hw τs[i] (List.getElem_mem (by omega)))
+      · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ihs i hi).1.mpr (hw τs'[i] (List.getElem_mem (by omega)))
 
 /-- Well-formedness is preserved by lifetime ending. -/
 theorem Value.EndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -882,6 +930,14 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
   | bot he he' hc =>
       subst he; subst he'
       exact (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm
+  | fnPtrDead he he' _ hc =>
+      subst he; subst he'
+      exact (Compat.bot rfl hc).symm
+  | @fnPtrLive _ _ _ _ τs τs' he he' _ hlen _ _ ihs ih =>
+      subst he; subst he'
+      have hr := Value.WellFormed.fnPtr_iff.mp hw
+      exact .fnPtr rfl rfl hlen (fun k hk => ihs k hk (hr.1 τs[k] (List.getElem_mem hk)))
+        (ih hr.2)
 
 /-- Well-formedness is preserved by strong lifetime ending. -/
 private theorem Value.StrongEndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}

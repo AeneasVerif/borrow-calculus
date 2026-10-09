@@ -46,7 +46,7 @@ private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
   | var he | lit he | tuple he | box he | mutBorrow he | shrBorrow he | mutLoan he
   | shrLoan he | resBorrow he | resLoan he | adt he | cons he | struct he | bot he
-  | symbolic he => cases he
+  | symbolic he | fnPtr he => cases he
 
 /-- BC forgettability of the exact functional image of a well-formed value
     implies LLBCα forgettability. -/
@@ -64,6 +64,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst τ
       cases v with
       | lit q lv => exact .lit rfl
+      | fnPtr f αs τs τ_fn => exact .fnPtr rfl
       | ifThenElse s b inner τ_i_0 τ =>
           cases b with
           | false =>
@@ -85,7 +86,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | tuple | box | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | tuple vs =>
           simp only [Value.toBC] at hforget
           cases hforget
@@ -101,7 +102,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | box | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | false =>
@@ -123,7 +124,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
           exact .deadMutBorrow rfl (by simpa only [Value.toBC] using hforget)
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
@@ -144,7 +145,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC] at hforget
           have hwhole := hforget
@@ -177,7 +178,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | box | mutBorrow | shrBorrow
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | fakeMutLoan α inner =>
           simp only [Value.toBC] at hforget
           cases hforget
@@ -190,7 +191,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | box | mutBorrow | shrBorrow
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | shrLoan vis ℓ α inner =>
           cases vis with
           | false =>
@@ -217,7 +218,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | bot | adt | struct | cons => contradiction
               case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse => contradiction
+              case symbolic | ifThenElse | fnPtr => contradiction
       | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
@@ -236,11 +237,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with
-              | symbolic | ifThenElse => contradiction
+              | symbolic | ifThenElse | fnPtr => contradiction
               | resLoan he hborrow hfuture =>
                   cases he
                   cases hborrow with
-                  | symbolic | ifThenElse => contradiction
+                  | symbolic | ifThenElse | fnPtr => contradiction
                   | mutBorrow he hsub hcurrent =>
                       cases he
                       have hc := ih (sizeOf inner) (by
@@ -258,7 +259,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with
-              | symbolic | ifThenElse => contradiction
+              | symbolic | ifThenElse | fnPtr => contradiction
               | resBorrow he hf =>
                   cases he
                   exact .resBorrow rfl hf
@@ -268,7 +269,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC] at hforget
           have hwhole := hforget
           cases hforget with
-          | symbolic | ifThenElse => contradiction
+          | symbolic | ifThenElse | fnPtr => contradiction
           | resLoan he hborrow hfuture =>
               cases he
               have hi := hwf.2.2.2.forgettable_left hD hwf.2.2.1.toBC hfuture
@@ -280,7 +281,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC] at hforget
           have hwhole := hforget
           cases hforget with
-          | symbolic | ifThenElse => contradiction
+          | symbolic | ifThenElse | fnPtr => contradiction
           | resBorrow he hf =>
               cases he
               have hi := hwf.2.2.forgettable_left hD hwf.2.1.toBC hf
@@ -312,7 +313,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
-          case symbolic | ifThenElse => contradiction
+          case symbolic | ifThenElse | fnPtr => contradiction
       | adt T m cons αs τs vs =>
           obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
@@ -335,7 +336,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | adt | struct => contradiction
               case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse => contradiction
+              case symbolic | ifThenElse | fnPtr => contradiction
           | false =>
               have hsome : ∃ lfts, αs = some lfts := by
                 cases αs with
@@ -382,7 +383,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | cons => contradiction
               case resLoan | resBorrow => contradiction
-              case symbolic | ifThenElse => contradiction
+              case symbolic | ifThenElse | fnPtr => contradiction
       | bot inner τ => exact .bot rfl
 
 end BorrowCheck.LLBCA

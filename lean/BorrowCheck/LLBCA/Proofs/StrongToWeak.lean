@@ -58,6 +58,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.1.weak hD, BC.Subtype.toCompat hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1⟩
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
+  | fnPtr f αs τs τ_fn =>
+      obtain ⟨f_d, hf, hlα, hlτ, -, hvis, hsub, -, -, hwfτ, -⟩ := h
+      exact ⟨hwfτ, hvis, f_d, hf,
+        hsub.toCompat hD (BC.FunDecl.sig_wellFormed hD hf hlτ hwfτ), hlα, hlτ⟩
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨h.2.1.toCompat hD h.2.2.1, h.2.2.1, h.2.2.2⟩

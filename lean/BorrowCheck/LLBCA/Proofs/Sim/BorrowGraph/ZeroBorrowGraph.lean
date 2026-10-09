@@ -97,7 +97,8 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
-  | bot v τ => cases hid
+  | bot v τ
+  | fnPtr f αs τs τ_fn => cases hid
 
 /-- Every binding obeys the same relation on zero-distance dependencies. -/
 def Env.BorrowBound (R : LoanId → LoanId → Prop) (Ω : Env) : Prop :=
@@ -155,6 +156,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
   case mutLoan => intros; trivial
   case cyclicMutLoan => intros; trivial
   case shrBorrow => intros; trivial
+  case fnPtr => intros; trivial
   case var =>
     intro name v ih h
     exact ih (fun hr => h (.var rfl rfl hr))
@@ -375,7 +377,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
-  case literalValue | symbolicElim | symbolicSubtype =>
+  case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>
     intros; subst_vars
@@ -477,6 +479,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case fnPtr => intros; trivial
 
 theorem Value.BorrowBound.mono {R S : LoanId → LoanId → Prop} {v : Value}
     (h : v.BorrowBound R) (hRS : ∀ {a b}, R a b → S a b) : v.BorrowBound S := by

@@ -49,44 +49,7 @@ $
 $
 
 #info[
-We used to enforce that outer borrows end before inner borrows.
-The purpose was to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
-```rust
-struct S {
-  'a,
-  x : mut_loan 'a u32,
-  p : &'a mut u32,
-}
-
-fn reborrow<'b>(s : &'b mut S) -> &'b mut u32 {
-  // s -> &'b mut S
-  // After unfolding:
-  // s -> &'b mut S {
-  //   'a,
-  //   x : mut_loan 'a u32,
-  //   p : &'a mut (u32|u32),
-  // }
-  &mut (*(*s).p);
-  // s -> &'b mut S {
-  //   'a,
-  //   x : mut_loan 'a u32,
-  //   p : &'a mut (u32|mut_loan 'b u32),
-  // }
-  // out -> &'b mut u32
-  //
-  // Now, we need the following to hold: `Gamma |- s <= bot`.
-  // The subtle part is the mut_loan 'b introduced by the reborrow.
-  // If we can assume that outer borrows end before inner borrows, then we can
-  // assume that 'b is dead when subtyping: `mut_loan 'b u32 <= bot`, which works.
-  // Otherwise, we might need to constraint the existentially quantified lifetime
-  // 'a, which we can't (it's existentially quantified, so it must never be constrained
-  // so that we can refold the type S in such a way that we can "forget" it).
-}
-```
-]
-
-#info[
-SharedSubtype-MutableBorrow is subtle as the lifetime of the mutable borrow may evole
+SharedSubtype-MutableBorrow is subtle as the lifetime of the mutable borrow may evolve
 independently of the lifetime we see through the shared view. For this reason, in the proof,
 we have to remember the original lifetime that the borrow and the loan agreed on when the
 borrow was created. Moreover, we do not check that the current type is a subtype of the
@@ -239,58 +202,70 @@ gives us).
     $ #nrule(
       name: [SharedSubtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
-        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length")
+        quad #ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
-      $forall j. quad vssubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
-      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
-        ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+      $forall j. quad #dat($T_d$, "callable", $j$) arrow.r.double
+        vsubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $forall j. quad not #dat($T_d$, "callable", $j$) arrow.r.double
+        vssubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
+        ssubtype #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Cons],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype upsilon'_k$,
       $cal(D), Delta, Gamma tack.r
-        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)
+        #tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)
         ssubtype
-        #tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$)$,
+        #tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Cons-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha'^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $cal(D), Delta, Gamma tack.r
-        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)
-        ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+        #tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)
+        ssubtype #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt-Struct],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($alpha^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
       $#dfield($T_d$, "constructors").#kw("length") = 1$,
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $0$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $0$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r
         #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) ssubtype upsilon_k$,
-      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
         ssubtype
-        #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
+        #tcons($Tau$, $0$, $#ov($tau'_j$)$, $#ov($upsilon_k$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-FnPtr],
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
+      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_k$, $tau_k$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tfnptr($#ov($tau_k$)$, $tau$)$, $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
     $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
@@ -298,14 +273,12 @@ gives us).
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
     ) $,
-    [],
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-SymbolicSubtype],
       $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$, $tau'_"lit"$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-IfThenElse],
@@ -316,6 +289,32 @@ gives us).
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
+
+#info[
+SharedSubtype-Adt compares the type arguments for the parameters that the type
+declaration marks as callable (@sec-type-declarations) with the _regular_
+subtyping judgement: these parameters may be used inside function pointers.
+]
+
+#info[
+We need to switch from shared subtyping to regular subtyping when diving into function
+pointers (see SharedSubtype-FnPtr), otherwise we might forget some shared loans that are
+otherwise necessary.
+
+Example:
+```rust
+// This subtyping is not valid:
+fn() -> &'a mut (shared_loan 'b u32) <=^& fn() -> &'a mut u32
+```
+
+Because ADTs can hide function pointers, we need to be careful when diving
+into type parameters. By default, we could use regular subtyping for all the
+parameters. We decided to be more precise than that: ADT declarations must
+declare as `Callable` all the type parameters that may be used inside function
+pointers; we use regular subtyping for these and shared subtyping for the others
+(see `SharedSubtype-Adt`). Note that in Rust, we can consider that all type parameters are
+declared as `Callable`.
+]
 
 #info[I considered adding subtyping rules that would allow:
 1. converting a mutable borrow to a shared borrow
@@ -500,73 +499,80 @@ p1 = &**p0;
     $ #nrule(
       name: [Subtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
-        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $#ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length")
+        quad #ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
       $forall j. quad vsubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
-      $cal(D), Delta, Gamma, Alpha tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
-        <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+      $cal(D), Delta, Gamma, Alpha tack.r #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
+        <= #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Cons],
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma, Alpha tack.r upsilon_k <= upsilon'_k$,
       $cal(D), Delta, Gamma, Alpha tack.r
-        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)
+        #tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)
         <=
-        #tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$)$,
+        #tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Cons-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha'^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma, Alpha tack.r upsilon_k <=
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $cal(D), Delta, Gamma, Alpha tack.r
-        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)
-        <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+        #tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)
+        <= #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt-Struct],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($alpha^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
       $#dfield($T_d$, "constructors").#kw("length") = 1$,
-      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $0$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $0$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma, Alpha tack.r
         #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) <= upsilon_k$,
-      $cal(D), Delta, Gamma, Alpha tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+      $cal(D), Delta, Gamma, Alpha tack.r #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
         <=
-        #tcons($Tau$, $0$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
+        #tcons($Tau$, $0$, $#ov($tau'_j$)$, $#ov($upsilon_k$)$)$,
     ) $),
     grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-FnPtr],
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
+      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_k$, $tau_k$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tfnptr($#ov($tau_k$)$, $tau$)$, $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+    ) $),
     $ #nrule(
       name: [Subtype-Symbolic-Elim],
       $$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tsymb($s$, $tau_"lit"$)$, $tau_"lit"$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Subtype-SymbolicSubtype],
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"lit"$, $tau'_"lit"$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tsymb($s$, $tau_"lit"$)$, $#tsymb($s$, $tau'_"lit"$)$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-IfThenElse],
@@ -709,7 +715,7 @@ The forgettable judgement
 $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$
 carries the same parameters as the subtyping judgement, together with the
 $#kw("inside")$ boolean that records whether the current type appears inside
-a mutable borrow or a box ((we need it for loans: a loan is forgettable
+a mutable borrow or a box (we need it for loans: a loan is forgettable
 only if it appears inside a mutable borrow or a box).
 
 A mutable borrow is forgettable when:
@@ -760,20 +766,24 @@ recursive.
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tbot($tau$)$)$,
     ) $,
-
+    $ #nrule(
+      name: [Forgettable-FnPtr],
+      $$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tfnptr($#ov($tau$)$, $tau$)$)$,
+    ) $,
     $ #nrule(
       name: [Forgettable-Tuple],
       $forall i. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_i$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $(#ov($tau_i$))$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableLoan],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)
         quad #kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutl($beta^?$, $tau$)$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-SharedLoan],
@@ -784,8 +794,6 @@ recursive.
         $#tshrl($beta^?$, $tau$)$)$,
     ) $),
 
-
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
       $cal(D), Delta, #lkill($Gamma$, $beta^?$), emptyset tack.r tau_c <= tau_p
@@ -793,15 +801,14 @@ recursive.
           $tau_c$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
@@ -817,13 +824,13 @@ recursive.
       name: [Forgettable-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
-        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
       $forall j. quad #dat($T_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau_j$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -831,24 +838,24 @@ recursive.
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
-      $#ov($upsilon$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
       $forall k. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$,
+        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Struct],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
-        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $#dfield($T_d$, "constructors").#kw("length") = 1$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         tsubst($sigma$, dconsfield($T_d$, $0$, $k$)))$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+        $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-Symbolic],
@@ -856,15 +863,13 @@ recursive.
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tsymb($s$, $tau_"lit"$)$)$,
     ) $,
-    [],
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-IfThenElse],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_0$)
         quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_1$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tite($s$, $tau_0$, $tau_1$)$)$,
-    ) $),),
+    ) $,),
   caption: [Forgettable rules (definition)],
 )
 
@@ -874,9 +879,9 @@ instantiated lifetime arguments themselves, but at arguments they may first be
 weakened to along the declared variances (essentially we allow leveraging this:
 $tau <= bot <-> exists tau', tau <= tau' and tau' <= bot$):
 $
-&#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
+&#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?_i$)$) ::= \
 &quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-&quad exists #ov($alpha'^?$). thin #ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length") and\
+&quad exists #ov($alpha'^?_i$). thin #ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length") and\
 &quad quad (forall i. thin #vlftcomp($Gamma$, dlftvariance($T_d$, $i$), $alpha^?_i$, $alpha'^?_i$)) and \
 &quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i} thin #kw("in") \
 &quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),

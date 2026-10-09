@@ -48,6 +48,17 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (vs : List Value) : Env :
       (fun p => EnvElem.binding (.named p.1.1) p.2)).reverse ++
     [EnvElem.binding (.named BC.outVar) (.bot (f_d.output.subst σ))]⟩
 
+/-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
+    function pointer. The reference allows "any lifetime" for an erased
+    lifetime; `Call-Init` takes concrete lifetimes, so we pick a fixed one. -/
+@[typst "lerased"]
+def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
+
+/-- `erased-args(f_d)`: one erased lifetime per lifetime parameter of `f_d`. -/
+@[typst "erased-args" [true] false]
+def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
+  List.replicate f_d.lifetimes.length erasedLifetimeArg
+
 @[rules "LLBC call initialization", "Call",
   typst "llbcCallInit" [true, true, true, true, true, true, true, true] false]
 inductive CallInit (D : BC.DeclCtx) :
@@ -174,6 +185,42 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EvalBlock D Ω_e n' b o →
       (o = .abort ∨ o = .outOfFuel) →
       EvalStmt D Ω n s o
+  | callPtrOutOfFuel : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
+      s = .callPtr p op ops → n = 0 → o = .outOfFuel →
+      EvalStmt D Ω n s o
+  | callPtrBodyReturn : ∀ {Ω Ω'₀ Ω₀ Ω_e Ω₁ Ω₂ Ω₃ Ω₄ Ω₅ Ω' : Env} {n n' : Nat}
+      {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
+      {ops : List BC.Operand} {f : String} {f_d : BC.FunDecl}
+      {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
+      s = .callPtr p op ops → n = n' + 1 →
+      Reorg D Ω Ω'₀ →
+      EvalOp D Ω'₀ op (.fnPtr f τs) Ω₀ →
+      D.HasFunDecl f f_d →
+      CallInit D Ω₀ f (FunDecl.erasedArgs f_d) τs ops b Ω_e →
+      EvalBlock D Ω_e n' b (.state .«return» Ω₁) →
+      (∀ bv ∈ Ω₁.curFrame.bindings, Overwritable Ω₁ bv.2) →
+      EvalOp D Ω₁ (.move BC.outPlace) v_out Ω₂ →
+      Ω₃ = Ω₂.popFrame →
+      Place Ω₃ p .mut v_dest π →
+      Overwritable (Env.consAnon v_out Ω₃) v_dest →
+      ValuesCompatible D v_out v_dest →
+      EnvWrite Ω₃ π v_out Ω₄ →
+      Ω₅ = Ω₄.pushAnon v_dest →
+      Reorg D Ω₅ Ω' →
+      o = .state .unit Ω' →
+      EvalStmt D Ω n s o
+  | callPtrBodyStop : ∀ {Ω Ω'₀ Ω₀ Ω_e : Env} {n n' : Nat} {s : BC.Statement}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
+      {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
+      s = .callPtr p op ops → n = n' + 1 →
+      Reorg D Ω Ω'₀ →
+      EvalOp D Ω'₀ op (.fnPtr f τs) Ω₀ →
+      D.HasFunDecl f f_d →
+      CallInit D Ω₀ f (FunDecl.erasedArgs f_d) τs ops b Ω_e →
+      EvalBlock D Ω_e n' b o →
+      (o = .abort ∨ o = .outOfFuel) →
+      EvalStmt D Ω n s o
 
 @[rules "LLBC block evaluation rules", "Eval",
   typst "llbcEvalStmt" [true, true, true, true, true] false]
@@ -218,6 +265,9 @@ attribute [docRule "Loop-Exit"] EvalStmt.loopExit
 attribute [docRule "Call-OutOfFuel"] EvalStmt.callOutOfFuel
 attribute [docRule "Call-Body-Return"] EvalStmt.callBodyReturn
 attribute [docRule "Call-Body-Stop"] EvalStmt.callBodyStop
+attribute [docRule "CallPtr-OutOfFuel"] EvalStmt.callPtrOutOfFuel
+attribute [docRule "CallPtr-Body-Return"] EvalStmt.callPtrBodyReturn
+attribute [docRule "CallPtr-Body-Stop"] EvalStmt.callPtrBodyStop
 attribute [docRule "Block-Empty"] EvalBlock.empty
 attribute [docRule "Block-Seq-Continue"] EvalBlock.seqContinue
 attribute [docRule "Block-Seq-Exit"] EvalBlock.seqExit

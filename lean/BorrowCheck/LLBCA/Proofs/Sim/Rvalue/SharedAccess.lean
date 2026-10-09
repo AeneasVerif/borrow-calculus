@@ -212,6 +212,16 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | @fnPtr Γf _ σ' f αs τs τ_fn hv hs =>
+      subst_vars
+      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
+      obtain ⟨f_d, hf, _⟩ := hw
+      have hview : σ'.FnView Γf := by
+        rw [hf.fnSig_eq] at hs
+        exact hs.fnView (by simp [BC.FunDecl.sig, BC.Value.FnView])
+      obtain ⟨hP, hστ⟩ := hacc.toAccess.fnView (D := D) (Δ := Δ.toBC) hview
+      subst hP
+      exact ⟨_, pre, PlaceEval.base rfl rfl, .fnPtr rfl (.transRule hs hστ), hal⟩
   | @var _ _ _ name v_inner hv hσ hcontains =>
       subst_vars
       cases hacc with

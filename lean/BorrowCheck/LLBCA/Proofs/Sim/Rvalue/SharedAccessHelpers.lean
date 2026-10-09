@@ -124,7 +124,10 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
     (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
   revert hb
-  induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  | fnPtr hv hw =>
+      subst hv
+      exact fun hb => by simp only [sharedAccessBlockedAux] at hb
   | resLoan hv hw ha hb hp hc hf ihc ihf =>
       subst hv; subst hw
       cases checkCurrent with
@@ -234,6 +237,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
       subst hs
       exact fun hal hb => ih hal.2 hb
   | symbolic hs ht | ifThenElse hs ht hc₀ hc₁ ih₀ ih₁ =>
+      subst hs
+      exact fun _ hb => hb
+  | fnPtr hs ht =>
       subst hs
       exact fun _ hb => hb
 
@@ -455,7 +461,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
     | shrBorrow α τ =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
-    | lit | var | tuple | box | adt | cons | symbolic | ifThenElse =>
+    | lit | var | tuple | box | adt | cons | symbolic | ifThenElse | fnPtr =>
         simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
 
 /-- A depth-indexed copy of `BC.Access`.
@@ -574,6 +580,33 @@ theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
       obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, .fieldTuple hv hl hp hp' hn⟩
   | fieldCons hv hl hp hp' _ ih =>
       obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, .fieldCons hv hl hp hp' hn⟩
+
+/-- BC accesses a function-pointer view without any projection: it can only
+    enter dead mutable loans and shared loans (a reserved loan of the view has
+    a dead reservation), each of which is a shared supertype of its content. -/
+theorem _root_.BorrowCheck.BC.Access.fnView {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (h : BC.Access Γ σ P k τ Pi) (hv : σ.FnView Γ) :
+    P = [] ∧ BC.SharedSubtype D Δ Γ σ τ := by
+  induction h with
+  | base hp hτ _ =>
+      subst hp hτ
+      exact ⟨rfl, .refl rfl⟩
+  | enterMutableLoan he hd hp _ _ ih =>
+      subst he hp
+      obtain ⟨hP, hs⟩ := ih (hv hd)
+      exact ⟨hP, .transRule (.mutLoanDeadLeft rfl rfl hd (.refl rfl)) hs⟩
+  | enterSharedLoan he _ hp _ _ ih =>
+      subst he hp
+      obtain ⟨hP, hs⟩ := ih hv
+      exact ⟨hP, .transRule (.shrLoanLeft rfl rfl (.refl rfl)) hs⟩
+  | enterReservedLoan he hl _ _ _ _ _ =>
+      subst he
+      exact (BC.LftDead.iff_not_liveNonempty.mp hv.1 hl).elim
+  | derefBox he _ _ _ _ | derefMutBorrow he _ _ _ _ _ | derefSharedBorrow he _ _ _ _ _
+  | fieldTuple he _ _ _ _ _ | fieldCons he _ _ _ _ _ =>
+      subst he
+      simp [BC.Value.FnView] at hv
 
 end BorrowCheck.LLBCA
 

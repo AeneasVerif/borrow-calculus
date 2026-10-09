@@ -64,6 +64,7 @@ def Value.Exposed : Value → Prop
   | .bot none _ => True
   | .bot (some v) _ => v.Exposed
   | .ifThenElse _ _ v _ _ => v.Exposed
+  | .fnPtr .. => True
 
 /-- Pointwise `Value.Exposed`. -/
 def Values.Exposed : List Value → Prop
@@ -253,6 +254,12 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he ⊢
       cases he
       exact .refl rfl
+  | fnPtr f αs τs τ_fn =>
+      refine ⟨_, .refl rfl, ?_, hs⟩
+      simp only [Value.toBC] at he ⊢
+      cases he with
+      | refl => exact .refl rfl
+      | _ => exact (Value.WellFormed.fnPtr_visible_absurd hs rfl).elim
   | shrBorrow ℓ α₀ τ₀ α τ =>
       refine ⟨_, .refl rfl, ?_, hs⟩
       simp only [Value.toBC] at he ⊢
@@ -1336,7 +1343,7 @@ theorem Value.Exposed.of_childAt {v : Value}
       {τs : List BC.Value} {vs : List Value}, v = .adt T n cons αs τs vs → cons = true)
     (hchild : ∀ e c, v.childAt e = some c → c.Exposed) : v.Exposed := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       simp only [Value.Exposed]
   | var x c => exact hchild .var c rfl
   | box c => exact hchild .deref c rfl
@@ -1367,7 +1374,7 @@ theorem Value.Exposed.of_childAt {v : Value}
 theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = some c) :
     sizeOf c < sizeOf v := by
   cases v with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
   | var x u =>

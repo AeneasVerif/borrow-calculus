@@ -21,7 +21,7 @@ theorem SourceConstructorRefines.reverse_subtype
   | symbolic | ifThenElse =>
       obtain ⟨n, hn⟩ := h.sourceDepth_of_ne he
       simp only [Value.sourceDepth, reduceCtorEq] at hn
-  | lit | var | bot => exact (he (h.eq_of_opaque trivial)).elim
+  | lit | var | bot | fnPtr => exact (he (h.eq_of_opaque trivial)).elim
   | box c =>
       obtain ⟨d, rfl, hc⟩ := h.box_inv
       obtain ⟨c', heq, hs'⟩ := hs.box_source (by intros; simp) (by intros; simp) (by intros; simp)

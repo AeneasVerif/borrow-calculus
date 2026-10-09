@@ -121,7 +121,7 @@ private theorem Value.constructorHead_of_observed
           rcases hh with hh | ⟨kind, γ, vs, hh⟩
           · cases hh
           · simp only [accessFields, if_pos LftDead.empty, ite_self, reduceCtorEq] at hh
-  | lit | var | bot | symbolic | ifThenElse =>
+  | lit | var | bot | symbolic | ifThenElse | fnPtr =>
       rcases hh with hh | ⟨kind, β, vs, hh⟩
       · cases hh
       · cases hh
@@ -157,7 +157,7 @@ private theorem Value.constructorHead_observed
       | some β =>
           have hd : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.2.1
           exact .inr ⟨2, some β, [p], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
-  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
       exact (SharedSubtype.refl (D := .empty) (Δ := .empty) rfl).observed_head hh hl
 termination_by sizeOf v
 
@@ -294,7 +294,7 @@ theorem SharedSubtypeVT.constructor_child
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
   | box hv ht hs ih | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
-  | cons hv ht hlenτ hc hlen hs ih =>
+  | cons hv ht hlenτ hc hlen hs ih | fnPtr hv =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
@@ -365,7 +365,7 @@ theorem SharedSubtypeVT.cml_constructor_base
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
-  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih =>
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih | fnPtr hv =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
@@ -399,7 +399,7 @@ theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       exact .cyclicResBorrow rfl rfl (.refl rfl) (List.mem_cons_self) (.refl rfl) (.refl rfl)
   | lit | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
   | deadShrBorrow | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | cyclicMutLoan
-  | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot => cases he
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot | fnPtr => cases he
 
 theorem SharedSubtypeVT.reserved_constructor_base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
@@ -462,7 +462,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
   | activatedResLoan hv ht hd hc hs hp ih | activatedResBorrow hv ht hs ih
-  | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih =>
+  | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih | fnPtr hv =>
       intro base Α allow he hw hD hl hh
       subst hv
       cases he
@@ -547,7 +547,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
   | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
   | resBorrow hv hle hge hm hc hs | cyclicResLoan hv hle hm hs
-  | cyclicResBorrow hv ht hge hm hc hs =>
+  | cyclicResBorrow hv ht hge hm hc hs | fnPtr hv =>
       intro child he hvl htl hh htw
       cases hv
       cases he
@@ -596,7 +596,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | botBot hv | botEnter hv | symbolicElim hv
-  | symbolicSubtype hv =>
+  | symbolicSubtype hv | fnPtr hv =>
       intro s b child pin other he hl hh
       cases hv
       cases he
@@ -691,9 +691,13 @@ private theorem SharedSubtype.accessReady_back
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (kind : Nat) :
     accessReady kind Γ w → accessReady kind Γ v := by
-  apply SharedSubtype.rec (t := h)
+  apply SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ v w _ => accessReady kind Γ w → accessReady kind Γ v)
     (motive_2 := fun _ _ _ _ _ => True)
+  case fnPtr =>
+    intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hs ht hh
+    subst hw
+    exact hh.elim
   case literalValue =>
     intros; subst_vars
     simp_all only [Literal.Val.toType, accessReady]
@@ -797,7 +801,7 @@ private theorem accessHead_subtype
           (.mutLoanDeadLeft rfl rfl hr.1 (accessHead_subtype hw.2.2.2.2 hr.2)))
   | resBorrow α p β f => exact .resBorrowActivate rfl rfl hr.2.1
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
-  | symbolic | ifThenElse => exact .refl rfl
+  | symbolic | ifThenElse | fnPtr => exact .refl rfl
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -824,7 +828,7 @@ private theorem accessHead_fields {Γ : LftCtx} {v : Value} {kind : Nat}
       intro k
       simp only [accessHead, accessFields]
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
-  | symbolic | ifThenElse => intro k; rfl
+  | symbolic | ifThenElse | fnPtr => intro k; rfl
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -847,7 +851,7 @@ private theorem accessHead_promiseField {Γ : LftCtx} {v : Value} {kind : Nat}
   | resBorrow α p β f =>
       simp only [accessHead, promiseField]
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
-  | symbolic | ifThenElse => rfl
+  | symbolic | ifThenElse | fnPtr => rfl
 termination_by sizeOf v
 
 private def AccessHeadForm (Γ : LftCtx) (kind : Nat) (v : Value) : Prop :=
@@ -890,7 +894,7 @@ private theorem accessHead_form {Γ : LftCtx} {v : Value} {kind : Nat}
   | mutLoan α c => exact accessHead_form (v := c) hr.2
   | shrLoan α c => exact accessHead_form (v := c) hr
   | resLoan α p c β f => exact accessHead_form (v := f) hr.2
-  | lit | var | adt | cons | bot | symbolic | ifThenElse => exact hr.elim
+  | lit | var | adt | cons | bot | symbolic | ifThenElse | fnPtr => exact hr.elim
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -991,7 +995,7 @@ theorem Value.accessHead_allLive {Γ : LftCtx} {v : Value}
   | resLoan α p c β f => exact accessHead_allLive (v := f) h.2.2.2.2
   | resBorrow α p β f => exact ⟨h.2.1, h.2.2.2, h.2.2.1⟩
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
-  | symbolic | ifThenElse => exact h
+  | symbolic | ifThenElse | fnPtr => exact h
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1014,7 +1018,7 @@ theorem Value.accessHead_size_le (v : Value) : sizeOf (accessHead v) ≤ sizeOf 
       simp only [accessHead]
       simp
       omega
-  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse =>
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
       exact Nat.le_refl _
 termination_by sizeOf v
 decreasing_by
@@ -1044,7 +1048,7 @@ private theorem constructorHead_ready {Γ : LftCtx} {v : Value}
       | none => exact hh.elim
       | some α => exact .inr ⟨3, rfl, fun hd => hd.not_live hl.1⟩
   | adt | cons => exact .inl rfl
-  | lit | var | resBorrow | resLoan | mutLoan | shrLoan | bot | symbolic | ifThenElse => exact hh.elim
+  | lit | var | resBorrow | resLoan | mutLoan | shrLoan | bot | symbolic | ifThenElse | fnPtr => exact hh.elim
 
 theorem SharedSubtype.constructor_resBorrow_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1132,7 +1136,7 @@ private theorem SharedSubtypeVT.activated_child
   | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
   | adt hv ht hd hα hlenτ hc hi hf hlen hs ih | cons hv ht hlenτ hc hlen hs ih
   | resLoan hv hge hle hc hs hm hb ih | resBorrow hv hle hge hm hc hs
-  | cyclicResLoan hv hle hm hs | cyclicResBorrow hv ht hge hm hc hs =>
+  | cyclicResLoan hv hle hm hs | cyclicResBorrow hv ht hge hm hc hs | fnPtr hv =>
       intro child he hl hh htw
       subst hv
       simp only [activatedChild, reduceCtorEq] at he

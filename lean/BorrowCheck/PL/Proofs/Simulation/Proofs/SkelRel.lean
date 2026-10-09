@@ -38,6 +38,10 @@ inductive RelF (M : Nat → Path → Value → LLBC.Value → Prop)
       (hlen : vs_l.length = vs_r.length) →
       (∀ i (hi : i < vs_l.length), M (n + 1) (π ++ [PathElem.field i]) vs_l[i] vs_r[i]) →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
+  | fnPtr : ∀ {m n : Nat} {π : Path} {w_l : Value} {w_r : LLBC.Value}
+      {f : String} {τs : List BC.Value},
+      m = n + 1 → w_l = .fnPtr f τs → w_r = .fnPtr f τs →
+      LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | bottom : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r : LLBC.Value} {τ : BC.Value},
       m = n + 1 → w_r = .bot τ → v_l.Compatible D τ → LayoutCompat D v_l w_r →
       RelF M MS D H Ω σ m π v_l w_r
@@ -197,6 +201,13 @@ theorem Rel.corr (hns : NodeStep D N) (hjl : ∀ {u u' : LLBC.Value}, J u u' →
         exact ih i hi _ (hall i (hlen ▸ hi))
           (hnd.read (.fieldAdt rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl)))
       · exact hnode hnc hnd (.adt hm hl rfl hlen ih hc)
+  | fnPtr hm hl hr hc =>
+      intro X' he hnd
+      subst hr
+      rcases he.fnPtr_fwd with hX' | hnc
+      · subst hX'
+        exact .fnPtr hm hl rfl hc
+      · exact hnode hnc hnd (.fnPtr hm hl rfl hc)
   | bottom hm hr hcompat hc =>
       intro X' he hnd
       subst hr

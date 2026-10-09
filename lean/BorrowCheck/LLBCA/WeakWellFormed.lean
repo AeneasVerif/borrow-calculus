@@ -101,6 +101,12 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.WeakWellFormed D Δ ∧ BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
       BC.Compat D τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
+  | .fnPtr f αs τs τ_fn =>
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) ∧ BC.Value.WellFormed D Δ.toBC τ_fn ∧
+      -- the instantiated signature is layout-compatible with the visible type
+      ∃ f_d, D.HasFunDecl f f_d ∧ BC.Compat D (f_d.sig αs τs).type τ_fn ∧
+        -- the instantiation has the proper lengths
+        αs.length = f_d.lifetimes.length ∧ τs.length = f_d.typeVars.length
 
 def Values.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
   match vs with

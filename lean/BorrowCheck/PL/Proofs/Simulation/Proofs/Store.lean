@@ -375,7 +375,7 @@ theorem current_read {u c : LLBC.Value} {ℓ : LLBC.LoanId} (h : current u = som
       obtain ⟨_, rfl⟩ := h
       exact ⟨_, .cyclicResLoan rfl rfl (.base rfl rfl)⟩
   | lit | tuple | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrLoan | shrBorrow
-  | box | adt | bot => cases h
+  | box | adt | bot | fnPtr => cases h
 
 theorem current_read_eq {u c x : LLBC.Value} {ℓ : LLBC.LoanId} {e : LLBC.PathElem}
     (h : current u = some (ℓ, c)) (hr : LLBC.Read u [e] x) : x = c := by
@@ -429,14 +429,14 @@ theorem Loc.content {Ω_l : Env} {Ω : LLBC.Env} {σ : IdSubst} {ρ_h : LLBC.Pat
       | base hP | derefBox hv | shrLoan hv | mutBorrow hv | cyclicMutBorrow hv | resLoan hv
       | fieldTuple hv | fieldAdt hv => first | cases hP | cases hv
   | lit | tuple | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrLoan | shrBorrow
-  | box | adt | bot => cases hc
+  | box | adt | bot | fnPtr => cases hc
 
 theorem exclusiveLoan_loan {w : LLBC.Value} {ℓ : LLBC.LoanId} (h : exclusiveLoan w = some ℓ) :
     loan w = some ℓ := by
   cases w with
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan => exact h
   | lit | tuple | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow | shrLoan
-  | shrBorrow | box | adt | bot => cases h
+  | shrBorrow | box | adt | bot | fnPtr => cases h
 
 section Acyclic
 
@@ -808,7 +808,7 @@ theorem ConcreteCell.loan {u : LLBC.Value} (h : ConcreteCell u) : loan u = none 
   cases u with
   | mutLoan | cyclicMutLoan | shrLoan | resLoan | cyclicResLoan => exact h.elim
   | lit | tuple | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow | shrBorrow
-  | box | adt | bot => rfl
+  | box | adt | bot | fnPtr => rfl
 
 theorem IPElems.deref_zero {X : LLBC.PathElems} (h : IPElems X) : pathDerefCount X = 0 := by
   induction X with

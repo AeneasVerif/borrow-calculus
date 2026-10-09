@@ -96,7 +96,7 @@ private theorem Value.resolveReservedAt_id {consumed : LoanId} {returned v : Val
       Values.resolveReservedAt consumed returned vs = vs)
     (motive_3 := fun ov => (∀ v, ov = some v → NoConsumedReserved consumed v) →
       ov.map (Value.resolveReservedAt consumed returned) = ov)
-  case lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow => intros; rfl
+  case lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | fnPtr => intros; rfl
   case ifThenElse =>
       intro s b child other₀ other ih hn
       have he := ih (hn.child (e := .ifThenElse) rfl)
@@ -417,6 +417,10 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .lit rfl ht hs
+  | fnPtr hv hs =>
+      intro hΓ π hr
+      subst hv
+      exact .fnPtr rfl hs
   | var hv ht hx =>
       intro hΓ π hr
       subst hv

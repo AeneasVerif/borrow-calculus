@@ -33,6 +33,9 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
   | lit hs ht =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
+  | fnPtr hs ht _ hτ =>
+      subst_vars
+      simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]
   | ifThenElse hs ht hi hi₀ ho ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢

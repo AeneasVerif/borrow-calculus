@@ -79,7 +79,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse => simp [Value.ReservedImage] at h
+  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
@@ -111,7 +111,7 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse => simp [Value.ReservedImage] at h
+  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
@@ -139,6 +139,9 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan a p₀ c₀ b f₀ l =>
       simp only [Value.toBC, BC.Value.resLoan.injEq] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim
+  | fnPtr f αs τs τ_fn =>
+      simp only [Value.toBC] at he
+      exact (Value.WellFormed.fnPtr_visible_absurd hw (by rw [he]; rfl)).elim
   | mutLoan vis =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hal.2.1).elim
