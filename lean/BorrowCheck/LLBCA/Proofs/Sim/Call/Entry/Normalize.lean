@@ -26,96 +26,96 @@ mutual
     `no_lifetime(Γ, v)` makes every such lifetime live. -/
 private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} :
-    ∀ {Α : BC.LftSet} {inside : Bool} (v : Value), v.noLifetimeFor Γ →
-      v.EndableDying D Δ Γ Α inside
-  | _, _, .lit _ _, _ => by simp only [Value.EndableDying]
-  | _, _, .var _ v, h => by
+    ∀ {Α : BC.LftSet} (v : Value), v.noLifetimeFor Γ →
+      v.EndableDying D Δ Γ Α
+  | _, .lit _ _, _ => by simp only [Value.EndableDying]
+  | _, .var _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h
-  | _, _, .tuple vs, h => by
+  | _, .tuple vs, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Values.endableDying_of_noLifetimeFor vs h
-  | _, _, .mutLoan _ _ _ _ _ _, h => by
+  | _, .mutLoan _ _ _ _ _ _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact fun hd => absurd h.1 hd.not_live
-  | _, _, .mutBorrow _ _ _ _ _ v, h => by
+  | _, .mutBorrow _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact ⟨fun hd => absurd h.1 hd.not_live,
         Value.endableDying_of_noLifetimeFor v h.2.2⟩
-  | _, _, .deadMutBorrow .., _ => by simp only [Value.EndableDying]
-  | _, _, .cyclicMutLoan .., _ => by simp only [Value.EndableDying]
-  | _, _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h => by
+  | _, .deadMutBorrow .., _ => by simp only [Value.EndableDying]
+  | _, .cyclicMutLoan .., _ => by simp only [Value.EndableDying]
+  | _, .cyclicMutBorrow _ _ _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2
-  | _, _, .virtualMutLoan _ _ v _ _, h => by
+  | _, .virtualMutLoan _ _ v _ _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2.2
-  | _, _, .fakeMutLoan _ v, h => by
+  | _, .fakeMutLoan _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2
-  | _, _, .shrLoan _ _ _ v, h => by
+  | _, .shrLoan _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2
-  | _, _, .shrBorrow .., _ => by simp only [Value.EndableDying]
-  | _, _, .deadShrBorrow .., _ => by simp only [Value.EndableDying]
-  | _, _, .resBorrow .., h => by
+  | _, .shrBorrow .., _ => by simp only [Value.EndableDying]
+  | _, .deadShrBorrow .., _ => by simp only [Value.EndableDying]
+  | _, .resBorrow .., h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact ⟨fun hd => absurd h.1 hd.not_live, fun hd => absurd h.2.2.1 hd.not_live⟩
-  | _, _, .activatedResBorrow _ _ _ _ v, h => by
+  | _, .activatedResBorrow _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2.2
-  | _, _, .cyclicResBorrow .., h => by
+  | _, .cyclicResBorrow .., h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact fun hd => absurd h.1 hd.not_live
-  | _, _, .resLoan _ _ _ _ _ v _ _ _ _ _, h => by
+  | _, .resLoan _ _ _ _ _ v _ _ _ _ _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact ⟨fun hd => absurd h.1 hd.2.not_live, fun hd => absurd h.2.2.1 hd.not_live,
         Value.endableDying_of_noLifetimeFor v h.2.2.2.2⟩
-  | _, _, .activatedResLoan _ _ _ _ _ v, h => by
+  | _, .activatedResLoan _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h.2.2
-  | _, _, .cyclicResLoan _ _ _ _ _ _ _ v, h => by
+  | _, .cyclicResLoan _ _ _ _ _ _ _ v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact ⟨fun hd => absurd h.1 hd.not_live, Value.endableDying_of_noLifetimeFor v h.2.2⟩
-  | _, _, .box v, h => by
+  | _, .box v, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h
-  | _, _, .adt _ _ _ _ _ vs, h => by
+  | _, .adt _ _ _ _ _ vs, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Values.endableDying_of_noLifetimeFor vs h
-  | _, _, .bot none _, _ => by simp only [Value.EndableDying]
-  | _, _, .bot (some v) _, h => by
+  | _, .bot none _, _ => by simp only [Value.EndableDying]
+  | _, .bot (some v) _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h
-  | _, _, .fnPtr .., _ => by simp only [Value.EndableDying]
-  | _, _, .ifThenElse _ _ v _ _, h => by
+  | _, .fnPtr .., _ => by simp only [Value.EndableDying]
+  | _, .ifThenElse _ _ v _ _, h => by
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Value.endableDying_of_noLifetimeFor v h
 
 private theorem Values.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} :
-    ∀ {Α : BC.LftSet} {inside : Bool} (vs : List Value), (∀ v ∈ vs, v.noLifetimeFor Γ) →
-      Values.EndableDying D Δ Γ Α inside vs
-  | _, _, [], _ => by simp only [Values.EndableDying]
-  | _, _, v :: vs, h => by
+    ∀ {Α : BC.LftSet} (vs : List Value), (∀ v ∈ vs, v.noLifetimeFor Γ) →
+      Values.EndableDying D Δ Γ Α vs
+  | _, [], _ => by simp only [Values.EndableDying]
+  | _, v :: vs, h => by
       simp only [Values.EndableDying]
       exact ⟨Value.endableDying_of_noLifetimeFor v (h v (List.mem_cons_self ..)),
         Values.endableDying_of_noLifetimeFor vs (fun w hw => h w (List.mem_cons_of_mem _ hw))⟩

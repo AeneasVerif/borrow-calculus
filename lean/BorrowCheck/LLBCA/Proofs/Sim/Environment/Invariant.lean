@@ -23,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 
 @[expose] public section
 
@@ -708,13 +709,28 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
     (hlen₂.trans hlen₁) huntouched
 
+/-- The relaxed endability of the lifetime-ending pipeline: every named binding
+    of the current frame is either endable (the reference's `endable`, which is
+    what a BC ending provides), or has no *hard* head at all (no borrow or loan
+    whose concrete lifetime dies), so that the ending never needs a give-back
+    fact inside it. The second option is used when ending the fresh lifetime of
+    `Eval-CallPtr-Body-Return`, where caller memory need not be endable. -/
+def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {x : String} {v : Value},
+    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ ∨ v.NoHardPendingIn Γ
+
+theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
+  fun hmem => Or.inl (h hmem)
+
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
     The ten conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
-    (`doc/Proofs/llbca.typ`, § Reorganizations), which looks at the named
+    (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
+    `NoHardPendingIn` (`Env.EndableOrNoHard`), and looks at the named
     bindings of the *current frame* only. Nothing more is needed: by
     `outerFrozen` a value outside the current frame has only `∅` or frozen
     lifetimes, while `group` keeps every frozen lifetime live after killing
@@ -730,8 +746,9 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
-  /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`. -/
-  endable : Endable D Δ (Γ.killSet Alpha) Ω
+  /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
+      "no hard head" (`Env.EndableOrNoHard`). -/
+  endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
   /-- The *outer frames are frozen* invariant. -/

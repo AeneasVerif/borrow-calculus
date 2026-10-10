@@ -537,81 +537,82 @@ def Endable
   ∀ {x : String} {v : Value},
     (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ
 
-/-- `endable_source(𝒟, Δ, Γ, Α, inside, τ)`: the BC type `τ` has an endable or
-    forgettable supertype (`doc/Proofs/llbca.typ`, § Reorganizations). -/
-@[typst "pendablesource" [true, true, true, true, true, true] false]
+/-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
+    forgettable supertype, forgettable at `inside = true` as in the premise of
+    `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+@[typst "pendablesource" [true, true, true, true, true] false]
 def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
-    (inside : Bool) (τ : BC.Value) : Prop :=
+    (τ : BC.Value) : Prop :=
   ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
-    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α inside τ')
+    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')
 
 mutual
-/-- `endable_dying(𝒟, Δ, Γ, Α, inside, v)`: every borrow of `v` whose concrete
+/-- `endable_dying(𝒟, Δ, Γ, Α, v)`: every borrow of `v` whose concrete
     lifetime is dead in `Γ` can give back (`doc/Proofs/llbca.typ`,
     § Reorganizations). `Α` is threaded as in `Value.WellFormed`; BC types are
     never entered. -/
-@[typst "pendabledying" [true, true, true, true, true, true] false]
+@[typst "pendabledying" [true, true, true, true, true] false]
 def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
-    (inside : Bool) (v : Value) : Prop :=
+    (v : Value) : Prop :=
   match v with
   | .lit _ _ => True
-  | .var _ v => v.EndableDying D Δ Γ Α inside
-  | .tuple vs => Values.EndableDying D Δ Γ Α inside vs
+  | .var _ v => v.EndableDying D Δ Γ Α
+  | .tuple vs => Values.EndableDying D Δ Γ Α vs
   | .mutBorrow _ α₀ _ _ τ_p v_c =>
       (LftDead Γ (some α₀) → BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p) ∧
-      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true
+      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
-  | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c true
+  | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
   | .mutLoan _ _ α₀ _ τ_f τs =>
-      LftDead Γ (some α₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)
+      LftDead Γ (some α₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)
   | .cyclicMutLoan .. => True
-  | .virtualMutLoan _ _ v _ _ => v.EndableDying D Δ Γ Α inside
-  | .fakeMutLoan _ v => v.EndableDying D Δ Γ Α inside
+  | .virtualMutLoan _ _ v _ _ => v.EndableDying D Δ Γ Α
+  | .fakeMutLoan _ v => v.EndableDying D Δ Γ Α
   | .shrLoan vis _ α v =>
-      v.EndableDying D Δ Γ (if vis then insert α Α else Α) inside
+      v.EndableDying D Δ Γ (if vis then insert α Α else Α)
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .resBorrow _ _ α₀ _ τ_p τs β₀ _ _ τ_f =>
       (LftDead Γ (some α₀) →
-        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) true
+        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)) ∧
       (LftDead Γ (some β₀) → BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f)
-  | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α inside
+  | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α
   | .cyclicResBorrow _ _ β₀ _ _ τ_f τ_p τs =>
       LftDead Γ (some β₀) →
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f ∧
-        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) true
+        EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
   | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
         BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
-      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)) ∧
-      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) true
-  | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α inside
+      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
+      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
+  | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α
   | .cyclicResLoan _ _ Α_c β₀ _ τ_f τs v_c =>
-      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α inside (latestFuture τ_f τs)) ∧
-      v_c.EndableDying D Δ Γ Α_c true
-  | .box v => v.EndableDying D Δ Γ Α true
+      (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
+      v_c.EndableDying D Δ Γ Α_c
+  | .box v => v.EndableDying D Δ Γ Α
   | .bot none _ => True
-  | .bot (some v) _ => v.EndableDying D Δ Γ Α inside
+  | .bot (some v) _ => v.EndableDying D Δ Γ Α
   | .fnPtr .. => True
-  | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α inside υs
-  | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α inside
+  | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α υs
+  | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α
 
 /-- Pointwise `endable_dying` of a list of values. -/
 def Values.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
-    (inside : Bool) (vs : List Value) : Prop :=
+    (vs : List Value) : Prop :=
   match vs with
   | [] => True
-  | v :: tl => v.EndableDying D Δ Γ Α inside ∧ Values.EndableDying D Δ Γ Α inside tl
+  | v :: tl => v.EndableDying D Δ Γ Α ∧ Values.EndableDying D Δ Γ Α tl
 end
 
 /-- `endable_dying(𝒟, Δ, Γ, Ω)`: every binding of `Ω`, named and anonymous, in
-    every frame, satisfies `endable_dying` at `Α = ∅` and `inside = false`
+    every frame, satisfies `endable_dying` at `Α = ∅`
     (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendabledyingenv" [true, true, true, true] false]
 def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ Γ ∅ false
+  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ Γ ∅
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]

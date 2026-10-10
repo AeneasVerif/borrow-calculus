@@ -227,38 +227,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp hsymbols.1).2
       exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv Out hbc
   | callPtr p op ops =>
-      /- BLOCKED (`sorry`, blocker 23 in the function-pointer proof report,
-         Round 6): the goal is FALSE with the current rules, a rule change is
-         needed (owner decision).
-
-         `Eval-CallPtr-Body-Return` must return to `Γ` through a reorganization
-         `(Γ₀, Ω'₆) ⟹ (Γ, Ω'')`. When the stored instantiation contains `∅`
-         and the arguments are borrows of incomparable live lifetimes (e.g.
-         `f<'a>(x : &'a u32, y : &'a u32)` called through a pointer of visible
-         type `fn(&ρ₃ u32, &ρ₄ u32)`, ρ₃ and ρ₄ unrelated), no live lifetime of
-         `Γ` can instantiate `∅`, so `Γ₀` must contain a lifetime `γ` that is
-         not live in `Γ`. The only reorganization that removes a live lifetime
-         is `Reorg-EndLifetimes`, whose premise `Endable(Γ₀.killSet Α, Ω'₆)`
-         ranges over the whole environment. Environment endability is not an
-         invariant: `Reorg-Subtype` widens `mut_borrow ∅ (&β u32) (&β u32)` to
-         `mut_borrow ∅ (&β u32) (&∅ u32)`, which is not endable while `β` is
-         live (`Tests/CallPtrEndability.lean`: `widened_not_endable`,
-         `no_end_with_widened`, `no_llbca_end_with_widened`); with `β` frozen
-         nothing can ever be ended again. In such an environment BC
-         `Eval-CallPtr` returns a state while LLBCα has no derivation at
-         fuel `n + 1` once the callee returns (it has no `Body-Stop`
-         alternative), so `StmtSim` fails.
-
-         Proposed rule changes: (A) end `γ` in `Eval-CallPtr-Body-Return`
-         without the whole-environment endability premise (endability only
-         for the lifetimes killed by the step, i.e. borrows dying with `γ`);
-         (B) make `Value.Endable` check only newly dead lifetimes; (C) require
-         `Endable(Γ, Ω)` in BC `Eval-CallPtr`. The rest of the intended proof
-         (fresh-below `γ`, BC `Eval-Call` derivation at `Γ₀` reusing
-         `Call.call_frozen_induction_step`, argument typing against
-         `sig[∅ ↦ γ]`) is unaffected; see the report. -/
-      -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
-      sorry
+      exact Call.callPtr_simulation rfl hD hbchk ν hinj hinv Out hbc
   | abort =>
       cases hbc with
       | abort he hOut =>

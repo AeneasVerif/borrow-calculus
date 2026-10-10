@@ -1753,7 +1753,7 @@ structure Env.EndWritePreserves
     (Ω : Env) (allowDead : Bool := false) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead
-  endable : Endable D Δ (Γ.killSet Alpha) Ω
+  endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
@@ -1767,7 +1767,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hall : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1781,6 +1781,9 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
+    (hnewNoHard :
+      old.NoHardPendingIn (Γ.killSet Alpha) →
+      new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen :
       PathElem.var ∈ π.projs →
       old.Frozen (Γ.killSet Alpha) →
@@ -1806,72 +1809,99 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
           /- The environment-level descent index is the value-level one taken
              from the binding the path names. -/
           simp only [Env.alphaAt, hlook] at hnewWf hnewForget
-          /- A position outside the current frame counts as *hidden*: the
-             reference's `endable` says nothing there, and nothing has to be
-             said, because the write leaves the current frame — the only part
-             `Endable` constrains — untouched. -/
-          have hsourceEndable :
-              ((match b with
-                | .anon => true
-                | .named _ => false) ||
-                !decide (π.pos < Ω.curFrame.bindings.length)) = false →
-                root.Endable D Δ (Γ.killSet Alpha) := by
-            intro hvisible
-            have hlt : π.pos < Ω.curFrame.bindings.length := by
-              by_contra hout
-              simp [hout] at hvisible
-            have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
-              rw [Env.curFrame_bindings_getElem? hlt]
-              exact hget
-            cases b with
-            | anon =>
-                simp at hvisible
-            | named x =>
-                exact hall (List.mem_of_getElem? hgetC)
-          have hpres :=
-            Value.endWrite_preserves_transport_var hD
-              hsourceWf hsourceEndable hreadValue
-              hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
-              hnewSubtype
-          refine {
-            bindingsWf :=
-              update_forall
-                (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-                hget hbindingsWf hpres.wellFormed
-            endable := ?_
-            anonDroppable := ?_
-          }
-          · intro x' v' hp
-            by_cases hlt : π.pos < Ω.curFrame.bindings.length
-            · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
-                rw [Env.curFrame_bindings_getElem? hlt]
-                exact hget
-              rw [Env.curFrame_bindings_update Ω π.pos out hgetC] at hp
+          /- A position outside the current frame, or inside a root without
+             hard heads, counts as *hidden*: the reference's `endable` is only
+             needed (and only re-established) for an endable root. -/
+          by_cases hEnd : root.Endable D Δ (Γ.killSet Alpha)
+          · have hpres :=
+              Value.endWrite_preserves_transport_var (hidden := false) hD
+                hsourceWf (fun _ => hEnd) hreadValue
+                hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
+                hnewSubtype
+            refine {
+              bindingsWf :=
+                update_forall
+                  (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+                  hget hbindingsWf hpres.wellFormed
+              endable := ?_
+              anonDroppable := ?_
+            }
+            · intro x' v' hp
+              by_cases hlt : π.pos < Ω.curFrame.bindings.length
+              · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
+                  rw [Env.curFrame_bindings_getElem? hlt]
+                  exact hget
+                rw [Env.curFrame_bindings_update Ω π.pos out hgetC] at hp
+                rcases List.mem_or_eq_of_mem_set hp with hp | heq
+                · exact hall hp
+                · injection heq with hbinder hvalue
+                  subst hvalue
+                  exact Or.inl (hpres.endable rfl)
+              · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
+                  (List.getElem?_eq_none (by omega))] at hp
+                exact hall hp
+            · intro b' v' hp hb'
+              rw [Env.bindings_update Ω π.pos out hget] at hp
               rcases List.mem_or_eq_of_mem_set hp with hp | heq
-              · exact hall hp
+              · exact hdrop hp hb'
               · injection heq with hbinder hvalue
-                subst hvalue
-                subst b
-                exact hpres.endable (by simp [hlt])
-            · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
-                (List.getElem?_eq_none (by omega))] at hp
-              exact hall hp
-          · intro b' v' hp hb'
-            rw [Env.bindings_update Ω π.pos out hget] at hp
-            rcases List.mem_or_eq_of_mem_set hp with hp | heq
-            · exact hdrop hp hb'
-            · injection heq with hbinder hvalue
-              subst b'
-              subst v'
-              have hb : b = .anon := hbinder.symm
-              have hsourceForget :
-                  Forgettable D Δ (Γ.killSet Alpha) ∅
-                    false root :=
-                hdrop (List.mem_of_getElem? hget) hb
-              exact transportForgettableBackward hD
-                hpres.wellFormed rfl
-                (hpres.subtype.forgettable_left hD
-                  hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
+                subst b'
+                subst v'
+                have hb : b = .anon := hbinder.symm
+                have hsourceForget :
+                    Forgettable D Δ (Γ.killSet Alpha) ∅
+                      false root :=
+                  hdrop (List.mem_of_getElem? hget) hb
+                exact transportForgettableBackward hD
+                  hpres.wellFormed rfl
+                  (hpres.subtype.forgettable_left hD
+                    hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
+          · have hpres :=
+              Value.endWrite_preserves_transport_var (hidden := true) hD
+                hsourceWf (fun h => by cases h) hreadValue
+                hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
+                hnewSubtype
+            refine {
+              bindingsWf :=
+                update_forall
+                  (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
+                  hget hbindingsWf hpres.wellFormed
+              endable := ?_
+              anonDroppable := ?_
+            }
+            · intro x' v' hp
+              by_cases hlt : π.pos < Ω.curFrame.bindings.length
+              · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
+                  rw [Env.curFrame_bindings_getElem? hlt]
+                  exact hget
+                rw [Env.curFrame_bindings_update Ω π.pos out hgetC] at hp
+                rcases List.mem_or_eq_of_mem_set hp with hp | heq
+                · exact hall hp
+                · injection heq with hbinder hvalue
+                  subst hvalue
+                  subst b
+                  have hroot : root.NoHardPendingIn (Γ.killSet Alpha) :=
+                    (hall (List.mem_of_getElem? hgetC)).resolve_left hEnd
+                  exact Or.inr (hroot.write (hnewNoHard (hroot.read hreadValue)) hwriteValue)
+              · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
+                  (List.getElem?_eq_none (by omega))] at hp
+                exact hall hp
+            · intro b' v' hp hb'
+              rw [Env.bindings_update Ω π.pos out hget] at hp
+              rcases List.mem_or_eq_of_mem_set hp with hp | heq
+              · exact hdrop hp hb'
+              · injection heq with hbinder hvalue
+                subst b'
+                subst v'
+                have hb : b = .anon := hbinder.symm
+                have hsourceForget :
+                    Forgettable D Δ (Γ.killSet Alpha) ∅
+                      false root :=
+                  hdrop (List.mem_of_getElem? hget) hb
+                exact transportForgettableBackward hD
+                  hpres.wellFormed rfl
+                  (hpres.subtype.forgettable_left hD
+                    hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
 
 /-- Preserve the existing unconditional-Frozen environment interface. -/
 theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
@@ -1880,7 +1910,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hbindingsWf : ∀ p ∈ Ω.bindings,
       p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hall : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
     (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
@@ -1891,11 +1921,14 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
+    (hnewNoHard :
+      old.NoHardPendingIn (Γ.killSet Alpha) →
+      new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
     (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_var hD hbindingsWf hall hdrop hread
-    hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype
+    hnewWf hnewForget hnewEndable hnewNoHard (fun _ => hnewFrozen) hnewSubtype
 
 theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hvars : ∀ {π name inner}, EnvRead Ω π (.var name inner) → inner.Frozen Γ)
@@ -1923,7 +1956,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hall : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1936,6 +1969,9 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
+    (hnewNoHard :
+      old.NoHardPendingIn (Γ.killSet Alpha) →
+      new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1943,7 +1979,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_side hD hbindingsWf hall hdrop hread
-    hnewWf (fun _ hf => hnewForget hf) hnewEndable hnewFrozen hnewSubtype
+    hnewWf (fun _ hf => hnewForget hf) hnewEndable hnewNoHard hnewFrozen hnewSubtype
 
 /-- The `∅`-indexed special case of `EnvWrite.endWrite_preserves_transport`. -/
 theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
@@ -1953,7 +1989,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hall : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1961,6 +1997,9 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
+    (hnewNoHard :
+      old.NoHardPendingIn (Γ.killSet Alpha) →
+      new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1980,7 +2019,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
         rfl
         (BC.Subtype.forgettable_left hD hnewWf.toBC
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread))))
-    hnewEndable hnewFrozen hnewSubtype
+    hnewEndable hnewNoHard hnewFrozen hnewSubtype
 
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}

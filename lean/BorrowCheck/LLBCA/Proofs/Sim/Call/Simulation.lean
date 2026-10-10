@@ -65,4 +65,28 @@ theorem call_simulation
       (fun _ h => h) (fun _ h => h) hi hv hbc
   exact ⟨out, he, ho⟩
 
+/-- **BC→LLBCα simulation of `Eval-CallPtr`.** -/
+theorem callPtr_simulation
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
+    (hs : s = .callPtr p op ops)
+    (hD : D.WellFormed)
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
+    StmtSim D Δ Γ n Ω s := by
+  intro ν hinj hi Out hbc
+  subst s
+  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
+    intro q hq P name w hr
+    exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
+  have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
+  simp only [statementWithSymbols, hopid, List.map_id] at hbc
+  obtain ⟨out, he, ho, -, -⟩ :=
+    callPtr_frozen_induction_step (call_frozen_induction_step hD hbchk) (n := n)
+      (protectedSymbols := ∅)
+      (fun m _ => callee_body_simulation hD hbchk m)
+      hinj hi.core.wellFormedAndLive.tyVarsWf
+      (fun _ h => h) (fun _ h => h) hi hv hbc
+  exact ⟨out, he, ho⟩
+
 end BorrowCheck.LLBCA.Call

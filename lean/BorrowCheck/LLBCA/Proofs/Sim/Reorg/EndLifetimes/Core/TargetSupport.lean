@@ -390,6 +390,151 @@ theorem Values.NoHardPendingIn.get {Γ : BC.LftCtx} {vs : List Value}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
+theorem Values.NoHardPendingIn.set
+    {Γ : BC.LftCtx} {vs : List Value}
+    {i : Nat} {v : Value}
+    (h : Values.NoHardPendingIn Γ vs)
+    (hi : i < vs.length) (hv : v.NoHardPendingIn Γ) :
+    Values.NoHardPendingIn Γ (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, h.2⟩
+      | succ i =>
+          exact ⟨h.1, ih h.2 (by simpa using hi)⟩
+
+theorem Value.NoHardPendingIn.read
+    {Γ : BC.LftCtx} {v r : Value}
+    {P : PathElems}
+    (h : v.NoHardPendingIn Γ) (hread : Read v P r) :
+    r.NoHardPendingIn Γ := by
+  induction hread with
+  | resLoan hv hp hi ih =>
+      subst hv
+      exact ih h.2.2.2
+  | cyclicResLoan hv hp hi ih =>
+      subst hv
+      exact ih h.2.2
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
+      subst hv
+      exact ih h
+  | base hP hv =>
+      subst hP
+      subst hv
+      exact h
+  | var hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | derefBox hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | derefMutBorrow hv hP hinner ih =>
+      subst hv
+      exact ih h.2
+  | cyclicMutBorrow hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | virtualMutLoan hv hP hinner ih =>
+      subst hv
+      exact ih h.2.2
+  | fakeMutLoan hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | bot hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | shrLoan hv hP hinner ih =>
+      subst hv
+      exact ih h
+  | fieldTuple hv hlookup hP hinner ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPendingIn.get h _ hi
+      rw [hget] at hcomponent
+      exact ih hcomponent
+
+  | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPendingIn.get h _ hi
+      rw [hget] at hcomponent
+      exact ih hcomponent
+
+theorem Value.NoHardPendingIn.write
+    {Γ : BC.LftCtx}
+    {v new out : Value} {P : PathElems}
+    (h : v.NoHardPendingIn Γ)
+    (hnew : new.NoHardPendingIn Γ)
+    (hwrite : Write v P new out) :
+    out.NoHardPendingIn Γ := by
+  induction hwrite with
+  | resLoan hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ⟨h.1, h.2.1, h.2.2.1, ih h.2.2.2 hnew⟩
+  | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ⟨h.1, h.2.1, ih h.2.2 hnew⟩
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih | ifThenElse hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ih h hnew
+  | base hP hout =>
+      subst hout
+      exact hnew
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | derefBox hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ⟨h.1, ih h.2 hnew⟩
+  | cyclicMutBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | virtualMutLoan hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ⟨h.1, h.2.1, ih h.2.2 hnew⟩
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | bot hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | shrLoan hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | fieldTuple hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPendingIn.get h _ hi
+      rw [hget] at hcomponent
+      exact Values.NoHardPendingIn.set h hi
+        (ih hcomponent hnew)
+
+  | fieldAdt hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPendingIn.get h _ hi
+      rw [hget] at hcomponent
+      exact Values.NoHardPendingIn.set h hi
+        (ih hcomponent hnew)
+
 open Classical in
 theorem Values.hardCountIn_eq_countP (Γ : BC.LftCtx) (vs : List Value) :
     Values.hardCountIn Γ vs =

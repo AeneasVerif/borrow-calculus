@@ -450,12 +450,13 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : EnvWrite Ω π new Ω') (hD : D.WellFormed)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hbindings : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
-    (hendable : Endable D Δ (Γ.killSet Alpha) Ω)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hr : EnvRead Ω π old)
     (hn : new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true)
     (hto : new.toBC = old.toBC)
-    (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha)) :
+    (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
+    (hnoHard : ¬ old.NoHardPendingIn (Γ.killSet Alpha)) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
@@ -483,7 +484,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    hforget he (fun hf => (hnotFrozen hf).elim) (.refl hto)
+    hforget he (fun h => (hnoHard h).elim) (fun hf => (hnotFrozen hf).elim) (.refl hto)
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime}
@@ -555,6 +556,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
             | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
         | true => simp only [↓reduceIte, Value.toBC])
     (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1))
+    (fun h => hdead.not_live h.1)
 
 theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
@@ -588,6 +590,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_local {D : BC.DeclCtx} {Δ : TyV
         | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
         | true => simp only [↓reduceIte, Value.toBC])
     (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1))
+    (fun h => hdead.not_live h.1)
   exact ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩
 
 theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -643,6 +646,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
                 Value.activationCyclicResLoan_toBC]
         | true => simp only [↓reduceIte, Value.toBC, hto])
     (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1))
+    (fun h => hdead.not_live h.1)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 theorem Value.resLoan_activated_lifetimes {Γ : BC.LftCtx} {res vis : Bool} {ℓ : LoanId}

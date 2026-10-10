@@ -172,13 +172,13 @@ caller representation changes only in hidden-loan lifetimes and stored cyclic
 sets (runtime cleanup and metadata ending, `HiddenEq`) and by the existing
 functional dead-hidden cleanup, after the caller metadata has been selected
 legally. -/
-theorem reorganization_endLifetimes_caller_framed
+theorem reorganization_endLifetimes_caller_framed_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
@@ -187,7 +187,7 @@ theorem reorganization_endLifetimes_caller_framed
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden := by
-  have hi := hinv.toReorgInvariant hgroup hall hend
+  have hi := hinv.toReorgInvariantOf hgroup hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hi hclosed hvars
@@ -207,5 +207,23 @@ theorem reorganization_endLifetimes_caller_framed
     Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosedf hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,
     Ω'.outFrames, hframe.trans hmetaFrame, dropDeadHidden_outFrames Ω'⟩
+
+theorem reorganization_endLifetimes_caller_framed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+      (∀ b ∈ Ω'.bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden :=
+  reorganization_endLifetimes_caller_framed_of hf hinv hgroup
+    (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
 
 end BorrowCheck.LLBCA.Call

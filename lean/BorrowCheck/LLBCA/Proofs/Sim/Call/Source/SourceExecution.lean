@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 
 @[expose] public section
 
@@ -644,17 +645,41 @@ private theorem source_statement_step
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
   | callPtr p op ops =>
-      /- BLOCKED (`sorry`, blocker 23 in the function-pointer proof report,
-         Round 6): a call through a function pointer inside a callee body
-         needs the BC→LLBCα simulation of `Eval-CallPtr`, which is FALSE with
-         the current rules: the final reorganization of
-         `Eval-CallPtr-Body-Return` must end the fresh lifetime `γ`, and
-         `Reorg-EndLifetimes` requires the whole (current-frame) environment
-         to be endable, which `Reorg-Subtype` can break for good (counterexample
-         and proposed rule changes at the `callPtr` case of `statement_sim`,
-         `Tests/CallPtrEndability.lean`). -/
-      -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
-      sorry
+      have hsempty : statementSymbols (.callPtr p op ops) = ∅ := by
+        simp [statementSymbols, operandSymbols_empty]
+      have hsyntax (η : SymbolId → SymbolId) :
+          statementWithSymbols η (.callPtr p op ops) = .callPtr p op ops := by
+        apply checking_statement_fixed
+        intro s hs
+        rw [hsempty] at hs
+        exact (Finset.notMem_empty s hs).elim
+      rw [hsyntax ν₀] at hbc
+      obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
+        Ξ Ω_s (E.toBCWithSymbols ν) (.callPtr p op ops) Out hinj₀ himported
+        (by rw [hsempty]; exact Finset.empty_subset _) hprotectedEmpty hprepared hbc hsig hw
+        (actual_source_wellFormed hinv ν) hb
+      have hoperand : instantiateOperandWithSymbols ν₀ σ = BC.Operand.subst σ :=
+        funext (instantiateOperandWithSymbols_eq_subst ν₀ σ)
+      rw [hsyntax ρ] at htarget
+      simp only [instantiateStatementWithSymbols, hoperand] at htarget
+      have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
+        fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
+      have hcs : Γ₀.constraints ⊆ (liftContext Γ Ξ σ.applyLft).constraints :=
+        fun c hc => Finset.mem_union_left _ (hcs₀ hc)
+      simp only [BC.Statement.subst]
+      obtain ⟨out, he, hi, hn, hframe⟩ :=
+        callPtr_frozen_induction_step hcall
+          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (protectedSymbols := imported ∪ protectedSymbols)
+          hinj hty hf hcs hinv hv htarget
+      have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
+        cases out with
+        | outOfFuel => trivial
+        | abort => exact hn
+        | state r Ξ' E' =>
+            obtain ⟨ν', hn', ha', hm⟩ := hn
+            exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
+      exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
 
 /-- The source block chooses a prepared reorganization before its head. -/
 private theorem source_block_step

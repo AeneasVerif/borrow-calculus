@@ -906,11 +906,11 @@
 
 #let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
-/// endable_source(𝒟, Δ, Γ, Α, inside, τ): τ has an endable or forgettable BC supertype
-#let pendablesource(dctx, delta, gamma, alpha, inside, tau) = $#box[#raw("endable_source")] thin (#dctx, #delta, #gamma, #alpha, #inside, #tau)$
+/// endable_source(𝒟, Δ, Γ, Α, τ): τ has an endable or forgettable BC supertype
+#let pendablesource(dctx, delta, gamma, alpha, tau) = $#box[#raw("endable_source")] thin (#dctx, #delta, #gamma, #alpha, #tau)$
 
-/// endable_dying(𝒟, Δ, Γ, Α, inside, v): every borrow of v that dies in Γ can give back
-#let pendabledying(dctx, delta, gamma, alpha, inside, v) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #alpha, #inside, #v)$
+/// endable_dying(𝒟, Δ, Γ, Α, v): every borrow of v that dies in Γ can give back
+#let pendabledying(dctx, delta, gamma, alpha, v) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #alpha, #v)$
 
 /// endable_dying(𝒟, Δ, Γ, Ω): lifted to environments
 #let pendabledyingenv(dctx, delta, gamma, omega) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #omega)$

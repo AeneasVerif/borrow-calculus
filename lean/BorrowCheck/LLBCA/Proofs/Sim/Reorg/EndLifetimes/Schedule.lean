@@ -2047,7 +2047,8 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {target : Value}
     (htarget : EnvRead Ω π target)
-    (hcur : π.pos < Ω.curFrame.bindings.length) :
+    (hcur : π.pos < Ω.curFrame.bindings.length)
+    (hhard : ¬ target.NoHardPendingIn (Γ.killSet Alpha)) :
     target.EndableEvidence D Δ Γ Alpha := by
   cases htarget with
   | @base root hlook hinner =>
@@ -2071,7 +2072,9 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
         subst root'
         cases binder with
         | named x =>
-            exact .endable rfl (hinv.endable hmemCur)
+            rcases hinv.endable hmemCur with hend | hnh
+            · exact .endable rfl hend
+            · exact absurd (hnh.read hinner) hhard
         | anon =>
             have hanon : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
               hinv.anonDroppable
@@ -2086,9 +2089,10 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {π : Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length)
+    (hhard : ¬ target.NoHardPendingIn (Γ.killSet Alpha))
     (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target :=
-  (hinv.envRead_endableEvidence htarget hcur).targetFact hinv.wellFormed.declsWf
+  (hinv.envRead_endableEvidence htarget hcur hhard).targetFact hinv.wellFormed.declsWf
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf htarget)
     (hinv.allValid.read htarget) hshape
 
@@ -2097,13 +2101,14 @@ private theorem Env.ReorgInvariant.endableEvidence_of_deadReal {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
-    (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen) :
+    (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen)
+    (hnh : v.NoHardPendingIn (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
     v.EndableEvidence D Δ Γ Alpha := by
   have hcur : π.pos < Ω.curFrame.bindings.length := by
     by_contra hout
     have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
     exact hd.not_live (hinv.group.frozen_live (hreal hf))
-  exact hinv.envRead_endableEvidence hr hcur
+  exact hinv.envRead_endableEvidence hr hcur (fun h => hd.not_live (hnh h))
 
 private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2118,7 +2123,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
   cases res with
   | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
   | true =>
-      have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1)
+      have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1) (fun h => h.1)
       have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
       have hs' : BCValueEndableSource D Δ Γ Alpha
           (.resLoan α p current.toBC β (latestFuture f ts)) := by
@@ -2138,7 +2143,7 @@ private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀)) :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
-  have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.2.2.1)
+  have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.2.2.1) (fun h => h.2.2)
   have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
   cases res_b with
   | false =>
@@ -2163,7 +2168,7 @@ private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀)) :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
-  have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1)
+  have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1) (fun h => h)
   have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
   have hs' : BCValueEndableSource D Δ Γ Alpha
       (.mutBorrow β f (latestFuture p ts)) := by
@@ -2207,7 +2212,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
       hinv.outerFrozen hread hout
     exact hα₀ (hinv.group.frozen_live hfrozen.1)
   have htarget :=
-    hinv.envRead_endableTargetFact hread hcur
+    hinv.envRead_endableTargetFact hread hcur (fun h => hα₀ h.1)
       (Or.inl ⟨α₀, α, τ_p_0, τ_p, v, rfl⟩)
   have hpromise :
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_p := by

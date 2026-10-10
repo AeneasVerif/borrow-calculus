@@ -3350,99 +3350,98 @@ can only speak about what BC can see.
 )
 
 *Definition ($#box[#raw("endable_source")]$):* a BC type, located where the
-enclosing shared loans are $Alpha$ and the inside flag is $#kw("inside")$, is an
-*endable source* if it has an endable or forgettable supertype:
+enclosing shared loans are $Alpha$, is an *endable source* if it has an endable or
+forgettable supertype (forgettable at $#kw("inside") = #kw("true")$, as in the premise of
+`Subtype-MutableLoan-Right`):
 $
-  #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$) ::= &
+  #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$) ::= &
     exists tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
     and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$) \
-  & quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$, $tau'$))
+  & quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
 $
 
 *Definition ($#box[#raw("endable_dying")]$):* every borrow that dies can give
 back. Whether a borrow dies is decided by its concrete lifetimes only ($alpha_0$,
 $beta_0$); the definition is used with $Gamma$ the killed context. As in the
-local well-formedness, $Alpha$ is the set of enclosing shared loans and,
-$#kw("inside")$ records whether we are inside a mutable borrow, a box, the
-current value of a reserved loan or a cyclic retained value. BC types are never entered.
+local well-formedness, $Alpha$ is the set of enclosing shared loans. BC types are never entered.
 #[
   #show math.equation: set block(breakable: true)
 $
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avvar($a$, $v$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $(#ov($v_i$))$)
-    ::= forall i, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_i$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvar($a$, $v$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $(#ov($v_i$))$)
+    ::= forall i, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
   & quad ::= ((Gamma tack.r #ldead($alpha_0$)) arrow.r.double
       #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$)) \
-  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $#kw("true")$, $v_c$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
+  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) \
-  & quad ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $#kw("true")$, $v_c$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$) \
+  & quad ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $v_c$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) \
   & quad ::= (Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#platest($tau_f$, $tau_s$)$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$)
+      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avfml($alpha^?$, $v$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfml($alpha^?$, $v$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) \
   & quad ::= #pendabledying($cal(D)$, $Delta$, $Gamma$,
-      $(#kw("if") #kw("vis") #kw("then") Alpha union {alpha^?} #kw("else") Alpha)$, $#kw("inside")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+      $(#kw("if") #kw("vis") #kw("then") Alpha union {alpha^?} #kw("else") Alpha)$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsb($ell$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$,
       $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
         $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$) \
   & quad ::= ((Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $#kw("true")$,
+      #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $#platest($tau_p$, $tau_s$)$)) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
         $#platest($tau_p$, $tau_s$)$, $tau_f$)) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_b$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_b$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) \
   & quad ::= (Gamma tack.r #ldead($beta_0$)) arrow.r.double
       (#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
         $#platest($tau_p$, $tau_s$)$, $tau_f$) \
-  & quad quad and #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $#kw("true")$,
+  & quad quad and #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $#platest($tau_p$, $tau_s$)$)) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$,
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
   & quad ::= ((#kw("res") and Gamma tack.r #ldead($alpha_0$)) arrow.r.double
       (#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$) \
   & quad quad quad and #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$))) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
-      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#platest($tau_f$, $tau_s$)$)) \
-  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $#kw("true")$, $v_c$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \
+  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_l$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$,
       $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$) \
   & quad ::= ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
-      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#platest($tau_f$, $tau_s$)$)) \
-  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $#kw("true")$, $v_c$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbox($v$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbot($#pnone$, $tau$)$)
+      #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \
+  & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $v_c$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbox($v$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#pnone$, $tau$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbot($#psome($v$)$, $tau$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)
     ::= #kw("true") \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) \
-  & quad ::= forall k, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
-    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) \
+  & quad ::= forall k, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$) \
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
+    ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)
 $
 ]
 
@@ -3453,7 +3452,7 @@ For environments, *all* the bindings are checked, named and anonymous, in every 
   column-gutter: 0.5em,
   [#pendabledyingenv($cal(D)$, $Delta$, $Gamma$, $Omega$)], [$::=$],
   [$forall (#ebinding($b$, $v$)) in #ebindings($Omega$),
-    thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)$],
+    thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v$)$],
 )
 
 #info[
@@ -3469,9 +3468,9 @@ For environments, *all* the bindings are checked, named and anonymous, in every 
   frozen, which would prevent ending the fresh lifetime introduced by
   `Eval-CallPtr-Body-Return`. On the loan side, the given-back value is
   reshaped to the latest future type, hence the condition
-  $#pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#platest($tau_f$, $tau_s$)$)$, at the position of the loan. For (cyclic) reserved borrows, the latest type becomes
+  $#pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)$, at the position of the loan. For (cyclic) reserved borrows, the latest type becomes
   the content of a mutable borrow, hence
-  $#plftfilter($Gamma$, $beta_0$, $Alpha$)$ and $#kw("inside") = #kw("true")$.
+  $#plftfilter($Gamma$, $beta_0$, $Alpha$)$.
 ]
 
 Reorganization is closed under reflexivity and transitivity.

@@ -33,19 +33,19 @@ a cyclic mutable loan out of its partner borrow whenever the loan sits inside
 the value being given back. The environment's closedness at entry establishes
 local closedness of each Var payload, which is maintained during cleanup;
 whole-environment closedness is re-established later. -/
-theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
+theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
-    hinv.toReorgInvariant hgroup hall hend
+    hinv.toReorgInvariantOf hgroup hendable hend
   have hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α) :=
     fun _ hα => BC.LftDead.mem hα
@@ -124,6 +124,22 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       hendLift)).trans
       hdropStep,
     hsim'', by rw [hto'', hto]⟩
+
+/-- The regular entry: BC's own `Reorg-EndLifetimes` premise makes every named
+    binding endable. -/
+theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    ∃ Ω',
+      Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
+      Ω'.toBC = Ω'_r :=
+  reorganization_endLifetimes_sim_of hinv hgroup
+    (hinv.toReorgInvariant hgroup hall hend).endable hend
 
 end BorrowCheck.LLBCA
 

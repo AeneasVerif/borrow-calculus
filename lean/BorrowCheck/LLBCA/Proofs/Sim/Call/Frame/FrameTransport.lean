@@ -97,6 +97,27 @@ theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
   | exact h
   | exact h.symm
 
+theorem reorganization_endLifetimes_frameTransport_of
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
+      (∀ b ∈ Ω'.bindings, ∀ {P name w},
+        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      FrameTransport Ω.outFrames Ω'.outFrames := by
+  obtain ⟨Ω', he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
+    reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
+  refine ⟨Ω', he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
+  rw [hframe]
+  exact FrameTransport.dropDeadHidden Ω₁
+
 theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
@@ -111,11 +132,8 @@ theorem reorganization_endLifetimes_frameTransport
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      FrameTransport Ω.outFrames Ω'.outFrames := by
-  obtain ⟨Ω', he, hi, hb, hv, Ω₁, hhidden, hframe⟩ :=
-    reorganization_endLifetimes_caller_framed hf hinv hgroup hall hend hvars
-  refine ⟨Ω', he, hi, hb, hv, (FrameTransport.of_hiddenEq hhidden).trans ?_⟩
-  rw [hframe]
-  exact FrameTransport.dropDeadHidden Ω₁
+      FrameTransport Ω.outFrames Ω'.outFrames :=
+  reorganization_endLifetimes_frameTransport_of hf hinv hgroup
+    (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
 
 end BorrowCheck.LLBCA.Call

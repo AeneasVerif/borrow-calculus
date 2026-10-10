@@ -413,7 +413,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       have he : mode = true := hm rfl
       subst mode
       exact hnewWf)
-    hforget hendable hfrozen hback
+    hforget hendable (fun h => absurd h.1 hdead.not_live) hfrozen hback
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

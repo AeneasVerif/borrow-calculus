@@ -33,6 +33,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
+    (hnewNoHard :
+      old.NoHardPendingIn (Γ.killSet Alpha) →
+      new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -55,7 +58,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
-      hread hnewWf hnewForget hnewEndable hnewFrozen hback
+      hread hnewWf hnewForget hnewEndable hnewNoHard hnewFrozen hback
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →

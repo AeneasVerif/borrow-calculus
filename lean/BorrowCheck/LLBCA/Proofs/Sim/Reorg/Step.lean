@@ -134,7 +134,7 @@ private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Option.some.injEq] at he
       exact he ▸ hv
 
-private theorem reorganization_subtype_sim {Δ : TyVarCtx}
+theorem reorganization_subtype_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -260,14 +260,13 @@ private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     (DirectReorg.freshLifetime hfresh rfl rfl),
     Env.SimInvariant.addLive hfresh hinv, rfl⟩
 
-private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
+/-- Adding a constraint between live lifetimes preserves the simulation
+    invariant: it only adds orderings and never kills a lifetime. -/
+theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω' ∧
-      Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω' ∧
-      Ω'.toBC = Ω.toBC := by
+    Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω := by
   let Γ' := Γ.addConstraint ⟨α, β⟩
   have hctx : BC.Ctx.Le Γ Γ' :=
     BC.Ctx.Le.addConstraint ⟨α, β⟩
@@ -296,17 +295,25 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
         refine BC.LftDead.mem (fun hlive => ?_)
         exact hdead.not_live
           (by simpa [Γ', BC.LftCtx.addConstraint, BC.LftLive] using hlive)
-  exact ⟨Ω, Reorg.single
-    (DirectReorg.addConstraint hα hβ rfl rfl),
-    hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
-      (fun hlookup => by
-        exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
-          (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
-      (fun hconstraint => by
-        obtain ⟨τ, hlookup, hforget⟩ :=
-          hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-        exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩),
-    rfl⟩
+  exact hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
+    (fun hlookup => by
+      exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
+        (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
+    (fun hconstraint => by
+      obtain ⟨τ, hlookup, hforget⟩ :=
+        hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
+      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+
+private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
+    ∃ Ω',
+      Reorg D Δ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω' ∧
+      Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω' ∧
+      Ω'.toBC = Ω.toBC :=
+  ⟨Ω, Reorg.single (DirectReorg.addConstraint hα hβ rfl rfl), hinv.addConstraint hα hβ, rfl⟩
+
 private theorem symbols_lifetimes_commute (σ : SymbolId → SymbolId)
     (ρ : Lifetime → Lifetime) (v : BC.Value) :
     (v.substLifetimes ρ).substSymbols σ = (v.substSymbols σ).substLifetimes ρ := by

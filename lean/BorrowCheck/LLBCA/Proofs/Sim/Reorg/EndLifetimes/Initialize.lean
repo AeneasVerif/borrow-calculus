@@ -120,12 +120,14 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
-theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
+/-- Entry into the lifetime-ending phase, given the relaxed endability of the
+    named bindings directly (`Env.EndableOrNoHard`). -/
+theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -206,7 +208,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
       rw [hpos]
   exact ⟨hgroup,
-    Env.SimInvariant.endable_of_toBC hwf hgroup hall,
+    hendable,
     hwf.allLive,
     hinv.core.outerFrozen,
     ⟨Ω.toBC, rfl, hend⟩,
@@ -232,6 +234,19 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic⟩
+
+theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
+  hinv.toReorgInvariantOf hgroup
+    (Endable.endableOrNoHard (Env.SimInvariant.endable_of_toBC
+      (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hall))
+    hend
 
 end BorrowCheck.LLBCA
 

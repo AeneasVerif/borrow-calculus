@@ -850,7 +850,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       exact .mutLoan rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
-        (fun _ => hlocalTransform) hnewForget hback hendable_r (by
+        (fun _ => hlocalTransform) hnewForget hback hendable_r
+        (fun h => absurd h.1 hα₀.not_live) (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
           exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim) hvalid₁
@@ -947,7 +948,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback (fun hold => by
           simpa only [Value.Endable] using
-            hendable_r hold) (by
+            hendable_r hold) (fun h => absurd h.1 hα₀.not_live) (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
           exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim) hvalid₁
@@ -1372,7 +1373,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       hwrite_b.endWrite_preserves hD
         hinv.wellFormed.bindingsWf hinv.endable
         hinv.anonDroppable hborrow
-        hcmbWf (fun hold => hcmbEnd hold) hcmbFrozen hcmbSub
+        hcmbWf (fun hold => hcmbEnd hold) (fun h => absurd h.1 hα₀.not_live)
+        hcmbFrozen hcmbSub
     /- Lifetime validity. -/
     have hcmbValid :
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).AllValidLifetimes Γ :=

@@ -61,7 +61,8 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       out.hardCount Α ≤ current.hardCount Α)
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out)
     (hfrozen : ¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out)
-    (hnoVar : PathElem.var ∉ π_b.projs) :
+    (hnoVar : PathElem.var ∉ π_b.projs)
+    (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -133,8 +134,14 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
   have he₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow
       (by intro target hold; simpa only [Value.toBC, hto] using hold)
+  have houtNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → out.NoHardPendingIn (Γ.killSet Alpha) := by
+    intro hβ₀
+    rw [← Value.hardCountIn_eq_zero_iff_noHard]
+    have hle := Value.hardCountIn_le_of_forall hclean
+    have hz := Value.hardCountIn_eq_zero_iff_noHard.mpr (hcurNoHard hβ₀)
+    omega
   have hlocal := hinv.preserve_cyclicResBorrow_local
-    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar
+    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
@@ -232,7 +239,8 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
-    (hdisj : Path.Disjoint π_l π_b) (hnoVar : PathElem.var ∉ π_b.projs) :
+    (hdisj : Path.Disjoint π_l π_b) (hnoVar : PathElem.var ∉ π_b.projs)
+    (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -246,7 +254,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
     hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar hcurNoHard
 
 /-- No-hard current support discharges the restored sequence without generic
     ending transport; both same-ID updated reads and all preservation fields
@@ -277,7 +285,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
   obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
     hinv.restore_cyclicResBorrow_at_noHard hloan hborrow hcurrent hnh
   exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
-    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar (fun _ => hnh)
 
 /-- A hard disjoint cyclic reservation first resolves, then gives back the
     resulting ordinary borrow. Only the second phase must decrease hardCount. -/
@@ -304,6 +312,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     hinv.resolve_cyclicResBorrow_checked hnosb hloan hborrow hcurrent hfuture hdisj
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
         (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+      (fun hβ₀ => absurd hβ₀ hdead.not_live)
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅ out f_l := by
     unfold HasType
     rw [hto]
@@ -472,12 +481,6 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       | false =>
           show Value.FrozenLifetimes Γ v_f
           exact hfrozen_r hcur
-  obtain ⟨hinv₂, hnosb₂⟩ :=
-    hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
-      hsequence hto_r hwf_r hendable_r hlinks_r hwrite_l
-      hvalid₂ hfrozen₂ htarget₂
-  /- No hard obligation is reintroduced: the value written back carries no more
-     of them than the retained value did, which carried none. -/
   have hborrowNoHard := hhard.read hborrow
   have hretainedNoHard : v_c.NoHardPendingIn (Γ.killSet Alpha) := hborrowNoHard
   have hrestoredNoHard : v_f.NoHardPendingIn (Γ.killSet Alpha) := by
@@ -486,6 +489,12 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     have hzero : v_c.hardCountIn (Γ.killSet Alpha) = 0 :=
       Value.hardCountIn_eq_zero_iff_noHard.mpr hretainedNoHard
     omega
+  obtain ⟨hinv₂, hnosb₂⟩ :=
+    hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
+      hsequence hto_r hwf_r hendable_r hrestoredNoHard hlinks_r hwrite_l
+      hvalid₂ hfrozen₂ htarget₂
+  /- No hard obligation is reintroduced: the value written back carries no more
+     of them than the retained value did, which carried none. -/
   have hdeadNoHard :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).NoHardPendingIn (Γ.killSet Alpha) := trivial
   have hhard₁ : Ω₁.AllNoHard (Γ.killSet Alpha) :=
