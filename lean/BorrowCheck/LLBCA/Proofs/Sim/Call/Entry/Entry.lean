@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryRoots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution

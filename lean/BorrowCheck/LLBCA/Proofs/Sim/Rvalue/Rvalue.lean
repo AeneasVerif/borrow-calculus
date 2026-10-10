@@ -981,7 +981,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed)
     (hf : D.HasFunDecl f f_d) (hlα : αs.length = f_d.lifetimes.length)
     (hlτ : τs.length = f_d.typeVars.length)
-    (hτv : ∀ τ_j ∈ τs, BC.Value.AllValidLifetimes Γ τ_j)
+    (hτl : ∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j)
     (hτw : ∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j)
     (hτsym : ∀ τ_j ∈ τs, τ_j.symbols = ∅)
     (hcons : Γ.Satisfies (f_d.sig (αs.map some) τs).constraints)
@@ -995,8 +995,9 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LftCtx}
     (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type).WellFormed D Δ Γ ∅ := by
   refine ⟨f_d, hf, by simpa using hlα, hlτ, ⟨_, _, rfl⟩,
     BC.FunDecl.sig_wellFormed hD hf hlτ hτw, .refl rfl,
-    hsig.callableAtValid, hcons, hτw, hτsym, hτv, hmove,
-    hforget, fun j τ_j hj hc => (hcall j τ_j hj hc).callableAtValid⟩
+    hsig.callableAtValid, hcons, hτw, hτsym, fun τ hτ => (hτl τ hτ).allValid, hmove,
+    hforget, fun j τ_j hj hc => (hcall j τ_j hj hc).callableAtValid,
+    FnPtrFresh.of_live hD hτw hτl hmove hforget⟩
 
 private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {f : String} {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value}
@@ -1005,7 +1006,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
     (hf : D.HasFunDecl f f_d) (hlα : αs.length = f_d.lifetimes.length)
     (hlτ : τs.length = f_d.typeVars.length)
     (hαs : ∀ α ∈ αs, BC.LftLive Γ α)
-    (hτv : ∀ τ_j ∈ τs, BC.Value.AllValidLifetimes Γ τ_j)
+    (hτl : ∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j)
     (hτw : ∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j)
     (hτsym : ∀ τ_j ∈ τs, τ_j.symbols = ∅)
     (hcons : Γ.Satisfies (f_d.sig (αs.map some) τs).constraints)
@@ -1022,7 +1023,8 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       Ω'.toBCWithSymbols ν = Ω.toBCWithSymbols ν ∧
       v.toBCWithSymbols ν = (f_d.sig (αs.map some) τs).type := by
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
-  have hwt := Value.WellFormed.of_rvFnPtr hwf.declsWf hf hlα hlτ hτv hτw hτsym hcons hmove hforget
+  have hτv : ∀ τ_j ∈ τs, BC.Value.AllValidLifetimes Γ τ_j := fun τ hτ => (hτl τ hτ).allValid
+  have hwt := Value.WellFormed.of_rvFnPtr hwf.declsWf hf hlα hlτ hτl hτw hτsym hcons hmove hforget
     hcall hsig
   have hal : Value.AllValidLifetimes Γ
       (Value.fnPtr f (αs.map some) τs (f_d.sig (αs.map some) τs).type) := by
@@ -1106,7 +1108,7 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
   | fnPtr hrv hf hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ =>
       subst hrv; subst hs; subst hsig; subst hτ; subst hΩ
       have hτsym : ∀ τ ∈ _, BC.Value.symbols τ = ∅ := hsym
-      exact rvFnPtr_sim_of_namespace η hinv hf hlα hlτ hαs (fun τ hτ => (hτv τ hτ).allValid) hτw
+      exact rvFnPtr_sim_of_namespace η hinv hf hlα hlτ hαs hτv hτw
         hτsym hcons hmove hforget hcall hcallsig
         (fnPtr_sig_substSymbols_perm η (hinv.1.1.declsWf.2 _ _ hf) hτsym)
 
@@ -1162,7 +1164,7 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hτ
       subst hΩ
       simpa only [RvSim, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
-        rvFnPtr_sim_of_namespace id hinv hf hlα hlτ hαs (fun τ hτ => (hτv τ hτ).allValid) hτw
+        rvFnPtr_sim_of_namespace id hinv hf hlα hlτ hαs hτv hτw
           hsym hcons hmove hforget hcall hcallsig (BC.Value.substSymbols_id _)
 
 end BorrowCheck.LLBCA

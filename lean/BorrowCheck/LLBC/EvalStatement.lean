@@ -50,7 +50,9 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (vs : List Value) : Env :
 
 /-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
     function pointer. The reference allows "any lifetime" for an erased
-    lifetime; `Call-Init` takes concrete lifetimes, so we pick a fixed one. -/
+    lifetime; `Call-Init` takes concrete lifetimes, so we pick a fixed one.
+    It renders as `'_`, like the layout lifetime `LLBC.erasedLifetime`, and is
+    duplicated in PL as `PL.erasedLifetimeArg`. -/
 @[typst "lerased"]
 def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
 

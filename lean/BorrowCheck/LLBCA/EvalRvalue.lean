@@ -78,8 +78,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Moveable D Δ Ω v
   /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
+      {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -474,8 +474,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω o v_inner Ω' →
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-FnPtr: the conditions on the instantiation are checked by BC
-      (`Rv-FnPtr`); the function pointer records the function, its
+  /-- Rv-FnPtr: the remaining conditions on the instantiation are checked by
+      BC (`Rv-FnPtr`); the function pointer records the function, its
       instantiation and its visible type. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω'} {f : String} {f_d : BC.FunDecl}
       {αs : List Lifetime} {τs : List BC.Value} {τ_fn : BC.Value},

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.GiveBackReserved

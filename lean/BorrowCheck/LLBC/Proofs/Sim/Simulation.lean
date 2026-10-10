@@ -148,29 +148,81 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rename_i hs hn ho
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
-    /- BLOCKED (`sorry`, blocker 24 in the function-pointer proof report):
-       effort only (proof architecture), no rule change needed any more. The
-       two LLBCα reorganizations are now matched by the LLBC ones of
-       `Eval-CallPtr-Body-*` (`Reorg.execution_transfer`), and the operand by
-       `EvalOp.toLLBC`. What is missing is the callee: `Call.initialized_body`
-       relates the callee bodies through the proof-side code observation
-       `Program.eraseLifetimes`, a `BC.Subst` that keeps `∅` and non-empty
-       lifetimes apart, whereas the instantiation `σ(a) = τ_j[∅ ↦ γ]` of the
-       LLBCα rule and the LLBC type arguments `τs'` of the pointer value are
-       only related up to `BC.Value.eraseLifetimes` (`ToLLBC-FnPtr`), which maps
-       every lifetime to `∅`; e.g. `τ_j = &∅ u32` gives `&γ u32` on the LLBCα
-       side while `τs'_j` may be `&∅ u32`. Closing this needs a code
-       observation up to optional lifetimes (`Statement.mapOptLifetimes (·↦∅)`)
-       throughout `LLBC/Proofs/Sim/Code/*` and a variant of
-       `Call.initialized_body` for `CallInit` at `FunDecl.erasedArgs`. -/
     intros
-    -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
-    sorry
+    rename_i hs hn hr hop hγ hd hm hi hα hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+      hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
+      hOverwriteDest hwDest hfinal hr' ho ih
+    intro sl hcode hstate Ω_l hEnv
+    rw [hs, BC.Statement.subst] at hcode
+    obtain ⟨op_l, ops_l, rfl, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
+    obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
+    obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
+      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀
+    have hstate₁ : ExecutionState D Δ _ _ :=
+      WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀).1
+    rw [ToLLBC.cases_iff] at hfn
+    obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
+    obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
+      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+        (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
+    obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
+    simp only [Outcome.ExecutionState] at hbody_state
+    obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
+      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+    have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
+    obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
+      EvalOp.toLLBC hstate_p hEnv_p hmove
+    simp only [BC.Operand.subst] at hmove_l
+    have hframe_l : ∀ bv ∈ Ω_p_l.curFrame.bindings, LLBC.Overwritable Ω_p_l bv.2 := by
+      intro bv hbv
+      have hrel := hEnv_p.curFrame.bindings
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hbv
+      obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hrel
+      exact (hoverFrame _ (List.getElem_mem (hlen ▸ hk))).toLLBC hEnv_p
+        (hget k (hlen ▸ hk) hk).2
+    have hheld := (hmove.weak_preserves hstate_p).1
+    subst hpop
+    have hEnv_pop := hEnv_m.popFrame
+    have hsDest : ExecutionState D Δ _ _ :=
+      ⟨hheld.1.popFrame.recontextualize hstate₁.1.tyVarsWf,
+        Env.ClosedCycles.popFrame hheld.2⟩
+    obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
+    simp only [Capa.toLLBC] at hp_l
+    have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
+    have hleft : OperandPreservation.LayoutTree D Δ _ := OperandPreservation.EnvLayout.read hsDest.layout
+      (EnvRead.base (π := ⟨0, []⟩) rfl (.base rfl rfl))
+    have hright : OperandPreservation.LayoutTree D Δ _ := OperandPreservation.EnvLayout.read
+      (OperandPreservation.EnvLayout.tail hsDest.layout) hpDest.read_at_output
+    have hcompat := hcDest.toLLBC_layout hsDest.declsWf hleft hright hOut hDest
+    obtain ⟨π'_l, Ω_f_l, hπ', hw_l, hEnv_f⟩ := hwDest.toLLBC hEnv_pop hOut
+    have heπ := Option.some.inj (hπ'.symm.trans hπ)
+    subst π'_l
+    subst hfinal
+    subst ho
+    obtain ⟨Ω''_l, hr'_l, hEnv'', hstate''⟩ :=
+      hr'.execution_transfer (hsDest.store hpDest hcDest hwDest) (hEnv_f.pushAnon hDest)
+    refine ⟨.state .unit Ω''_l, ?_, .state rfl rfl hEnv'', hstate''⟩
+    exact .callPtrBodyReturn rfl hn hr_l hop_l hd hinit_l hbody_p hframe_l hmove_l rfl hp_l
+      hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
-    /- BLOCKED (`sorry`, blocker 24): as `callPtrBodyReturn`. -/
     intros
-    -- TODO(fnptr-step1): blocked, see the BLOCKED note of this declaration.
-    sorry
+    rename_i hs hn hr hop hγ hd hm hi hα hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+      hframe hbody hstop ih
+    intro sl hcode hstate Ω_l hEnv
+    rw [hs, BC.Statement.subst] at hcode
+    obtain ⟨op_l, ops_l, rfl, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
+    obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
+    obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
+      OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀
+    have hstate₁ : ExecutionState D Δ _ _ :=
+      WeakOperands.tail_fnPtr (hop.weak_preserves hstate₀).1
+    rw [ToLLBC.cases_iff] at hfn
+    obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
+    obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
+      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+        (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
+    exact ⟨o_b_l, .callPtrBodyStop rfl hn hr_l hop_l hd hinit_l hbody_l
+      (hbody_rel.stop hstop), hbody_rel, hbody_state⟩
   case empty =>
     intros
     rename_i hb hr ho

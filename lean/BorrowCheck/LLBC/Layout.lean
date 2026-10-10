@@ -7,7 +7,10 @@ public import BorrowCheck.BC.Compatibility
 
 namespace BorrowCheck.LLBC
 
-/-- An erased lifetime used only in layout witnesses. -/
+/-- An erased lifetime used only in layout witnesses. It renders as `'_`, like
+    the erased lifetime *argument* `LLBC.erasedLifetimeArg` (and its PL
+    counterpart `PL.erasedLifetimeArg`); the two are kept distinct because this
+    one is an optional lifetime (`none`) while the argument is a concrete one. -/
 @[typst "lerased"]
 def erasedLifetime : Option BC.Lifetime := none
 

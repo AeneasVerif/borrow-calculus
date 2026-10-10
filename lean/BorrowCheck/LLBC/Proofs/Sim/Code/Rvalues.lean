@@ -7,41 +7,10 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.Blockers
 
 namespace BorrowCheck.LLBCA
 
-/-- Erasing all lifetimes forgets the code-erasure renaming of lifetimes. -/
-private theorem eraseLifetimes_subst_code (τ : BC.Value) :
-    (τ.subst Program.eraseLifetimes).eraseLifetimes = τ.eraseLifetimes := by
-  unfold BC.Value.eraseLifetimes
-  induction τ using BC.Value.induct with
-  | lit | symbolic => simp only [BC.Value.subst]
-  | var a => simp only [BC.Value.subst, Program.eraseLifetimes]
-  | tuple τs ih =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def]
-      exact congrArg BC.Value.tuple (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, ihp, ihc]
-  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih | box τ ih | bot τ ih =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, ih]
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, ihp, ihf]
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, ihp, ihc, ihf]
-  | adt T αs τs ih =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def,
-        List.map_congr_left ih]
-  | cons T n τs υs ihτ ihυ =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def,
-        List.map_congr_left ihτ, List.map_congr_left ihυ]
-  | fnPtr τs τ ihs ih =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def,
-        List.map_congr_left ihs, ih]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.subst, BC.Value.mapOptLifetimes, ih₀, ih₁]
-
 theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω')
-    (hcode : (rv.subst Δ.layoutSubst).subst Program.eraseLifetimes =
-      rv_l.subst Program.eraseLifetimes)
+    (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l rv_l w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω' Ω'_l := by
@@ -62,9 +31,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [List.length_map] at hlen hlenτ
       refine ⟨_, Ω_l, .fnPtr rfl hf (hlen.symm.trans hlα) (hlenτ.symm.trans hlτ) rfl rfl,
         .fnPtr rfl ?_ rfl, hEnv⟩
-      have he := congrArg (List.map BC.Value.eraseLifetimes) hts
-      simp only [List.map_map, Function.comp_def, eraseLifetimes_subst_code] at he
-      exact he.symm
+      simpa only [List.map_map, Function.comp_def] using hts.symm
   | mutBorrow hrv | resBorrow hrv | shrBorrowFresh hrv | shrBorrowBorrow hrv | shrBorrowLoan hrv =>
       subst hrv
       rw [BC.Rvalue.subst] at hcode

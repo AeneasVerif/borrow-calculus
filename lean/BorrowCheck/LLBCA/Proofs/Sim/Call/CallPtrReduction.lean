@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.DeepTF.SubstEmpty
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 
 @[expose] public section
@@ -270,10 +271,9 @@ theorem Value.wellFormed_substEmpty {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : B
 /-- `∅ ↦ γ` turns a type callable when `∅` is considered live into a callable type. -/
 theorem Value.callable_substEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {γ : Lifetime} (hγ : BC.LftLive Γ γ) {τ : BC.Value}
-    (h : τ.CallableAt D Δ (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ)) :
+    (h : τ.CallableAt D Δ (BC.LftLiveOpt Γ)) :
     (τ.substEmpty γ).Callable D Δ Γ :=
-  BC.Value.CallableAt.mapOpt (LftLiveOpt.substEmpty hγ)
-    (fun _ hτ => allValid_mapOpt_allLive (LftLiveOpt.substEmpty hγ) _ hτ) τ h
+  BC.Value.CallableAt.mapOpt (LftLiveOpt.substEmpty hγ) τ h
 
 /-- In `Γ.freshBelow γ`, mapping `∅ ↦ γ` preserves the order between valid
     lifetimes: `γ` lies below every live lifetime. -/
@@ -491,10 +491,9 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 
 /-- A callable type has valid lifetimes. -/
 theorem Value.CallableAt.allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {live : Option Lifetime → Prop} {allLive : BC.Value → Prop}
-    (hlive : ∀ α, live α → BC.LftLiveOpt Γ α)
-    (hall : ∀ τ, allLive τ → τ.AllValidLifetimes Γ) :
-    ∀ τ : BC.Value, τ.CallableAt D Δ live allLive → τ.AllValidLifetimes Γ := by
+    {live : Option Lifetime → Prop}
+    (hlive : ∀ α, live α → BC.LftLiveOpt Γ α) :
+    ∀ τ : BC.Value, τ.CallableAt D Δ live → τ.AllValidLifetimes Γ := by
   intro τ
   induction τ using BC.Value.induct with
   | lit | var | bot | symbolic =>
@@ -523,9 +522,9 @@ theorem Value.CallableAt.allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
   | adt T αs τs ih =>
       intro h
       simp only [BC.Value.CallableAt] at h
-      obtain ⟨_, _, _, hαs, hτs, _⟩ := h
+      obtain ⟨_, _, _, hαs, hτs⟩ := h
       rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff]
-      exact ⟨fun α hα => hlive α (hαs α hα), fun τ hτ => hall τ (hτs τ hτ)⟩
+      exact ⟨fun α hα => hlive α (hαs α hα), fun τ hτ => ih τ hτ (hτs τ hτ)⟩
   | cons T n τs υs _ ihυ =>
       intro h
       simp only [BC.Value.CallableAt] at h
@@ -540,8 +539,7 @@ theorem Value.CallableAt.allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
 /-- A callable type has valid lifetimes. -/
 theorem Value.Callable.allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ : BC.Value} (h : τ.Callable D Δ Γ) : τ.AllValidLifetimes Γ :=
-  Value.CallableAt.allValid (fun _ hα => BC.LftLiveNonempty.liveOpt hα)
-    (fun τ hτ => BC.Value.AllLiveLifetimes.allValid τ hτ) τ h
+  Value.CallableAt.allValid (fun _ hα => BC.LftLiveNonempty.liveOpt hα) τ h
 
 /-- Writing along a path does not depend on the written value. -/
 theorem write_exists {v a b o : BC.Value} {P : BC.PathElems} (h : BC.Write v P a o) :
@@ -834,43 +832,92 @@ theorem envWrite_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyV
               · simp only [List.get_eq_getElem, List.getElem_set_ne (Ne.symm hi)]
                 exact ⟨trivial, .refl rfl⟩
 
-/-- **The `∅ ↦ γ` instantiation lemma** (`Eval-CallPtr-Body-Return`): once the `∅`
-    lifetimes of the instantiation of a function pointer are replaced by the fresh
-    `γ`, the instantiated signature is still a subtype of the (callable) visible
-    type, and the move and forget clauses still hold, in `Γ₀ = Γ.freshBelow γ`. -/
+/-- **The move and forget clauses after `∅ ↦ γ`** (`Eval-CallPtr-Body-Return`):
+    once the `∅` lifetimes of the instantiation of a well-formed function pointer
+    are replaced by the lifetime `γ` of `Γ₀ = Γ.freshBelow γ`, the move and forget
+    clauses still hold in `Γ₀`. This is the last (*) condition of the
+    function-pointer well-formedness, whose fresh lifetime is renamed into `γ`
+    (`FnPtrFresh.below`). -/
+theorem callPtr_substEmpty_clauses {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {γ : Lifetime} {f : String} {αs : List (Option Lifetime)}
+    {τs_v : List BC.Value} {τ_fn : BC.Value} {f_d : BC.FunDecl} (hD : D.WellFormed)
+    (hwfv : (Value.fnPtr f αs τs_v τ_fn).WellFormed D Δ (Γ.freshBelow γ) ∅)
+    (hvalid : (Value.fnPtr f αs τs_v τ_fn).AllValidLifetimes (Γ.freshBelow γ))
+    (hdecl : D.HasFunDecl f f_d) :
+    (∀ j τ_j, (τs_v.map (BC.Value.substEmpty γ))[j]? = some τ_j →
+      f_d.moveClause j = true → τ_j.isMoveable D Δ.toBC) ∧
+    (∀ j τ_j, (τs_v.map (BC.Value.substEmpty γ))[j]? = some τ_j →
+      f_d.forgetClause j = true → BC.Forgettable D Δ.toBC (Γ.freshBelow γ) ∅ false τ_j) := by
+  have hstar := Value.WellFormed.fnPtr_star hdecl hwfv
+  simp only [Bool.false_eq_true, if_false] at hstar
+  obtain ⟨-, -, -, -, -, -, -, -, -, hwτs, -⟩ := hwfv
+  have hbelow : ∀ l, BC.LftLive (Γ.freshBelow γ) l →
+      BC.LftLe (Γ.freshBelow γ) (some γ) (some l) := by
+    intro l hl
+    rcases Finset.mem_insert.mp hl with rfl | hl
+    · exact .refl rfl
+    · exact BC.LftLe.freshBelow_fresh hl
+  have hcl := FnPtrFresh.below hD (Finset.mem_insert_self _ _) hbelow hwτs hvalid.2.1
+    hstar.2.2.2.2
+  refine ⟨fun j τ_j hj hm => ?_, fun j τ_j hj hf => ?_⟩
+  · simp only [List.getElem?_map, Option.map_eq_some_iff] at hj
+    obtain ⟨τ₀, hτ₀, rfl⟩ := hj
+    exact (hcl j τ₀ hτ₀).1 hm
+  · simp only [List.getElem?_map, Option.map_eq_some_iff] at hj
+    obtain ⟨τ₀, hτ₀, rfl⟩ := hj
+    exact (hcl j τ₀ hτ₀).2 hf
+
+/-- **The `∅ ↦ γ` instantiation lemma for the signature**
+    (`Eval-CallPtr-Body-Return`): once the `∅` lifetimes of the instantiation of a
+    function pointer are replaced by the fresh `γ`, the instantiated signature is
+    still a subtype of the (callable) visible type, in `Γ₀ = Γ.freshBelow γ`.
+
+    The subtyping between the signature and the visible type is normalized into a
+    deep trans-free derivation (`Subtype.toDeepTF`), in which, between a source
+    callable when `∅` is considered live and a callable target, no type contains a
+    loan; `∅` is then only ever compared with a target lifetime from below, and
+    `γ`, below every live lifetime of `Γ₀`, can replace it
+    (`SubtypeDTF.substEmpty`). -/
 theorem callPtr_substEmpty_signature {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolId → SymbolId} {f : String} {αs : List (Option Lifetime)}
     {τs_v : List BC.Value} {τ_fn : BC.Value} {τs : List BC.Value} {τ_out : BC.Value}
-    {f_d : BC.FunDecl}
-    (hfresh : Γ.fresh γ)
+    {f_d : BC.FunDecl} (hD : D.WellFormed)
     (hwfv : (Value.fnPtr f αs τs_v τ_fn).WellFormed D Δ (Γ.freshBelow γ) ∅)
-    (hvalid : (Value.fnPtr f αs τs_v τ_fn).AllValidLifetimes (Γ.freshBelow γ))
     (hτfn : τ_fn.substSymbols ν = .fnPtr τs τ_out)
     (hcallable : (BC.Value.fnPtr τs τ_out).Callable D Δ.toBC Γ)
     (hdecl : D.HasFunDecl f f_d) :
     BC.Subtype D Δ.toBC (Γ.freshBelow γ) ∅
       (f_d.sig ((αs.map (BC.Lifetime.substEmpty γ)).map some)
-        (τs_v.map (BC.Value.substEmpty γ))).type (.fnPtr τs τ_out) ∧
-    (∀ j τ_j, (τs_v.map (BC.Value.substEmpty γ))[j]? = some τ_j →
-      f_d.moveClause j = true → τ_j.isMoveable D Δ.toBC) ∧
-    (∀ j τ_j, (τs_v.map (BC.Value.substEmpty γ))[j]? = some τ_j →
-      f_d.forgetClause j = true → BC.Forgettable D Δ.toBC (Γ.freshBelow γ) ∅ false τ_j) := by
-  -- TODO(b23-subst-empty): FALSE in general (report P3.0). The polarity argument
-  -- (`∅` faces a live lifetime of the callable visible type contravariantly, and
-  -- `γ ≤ λ` for every live `λ`) works on the lifetimes of the signature, but not
-  -- under the rules with an `LftDead` premise (Subtype-MutableLoan-Dead-Left,
-  -- -SharedLoan-Dead-Left, ReservedBorrow activation, and the loan clauses of
-  -- `Forgettable`/`isMoveable`), which `∅` satisfies and `γ` does not. `callable`
-  -- does not exclude them inside non-clause ADT type arguments, and neither
-  -- `FunDecl.WellFormed` nor `Value.WellFormed` excludes loans in signature types.
-  -- Counterexample: `enum E<T> { A, B }` (T contravariant, `has Callable`, not in the
-  -- clause), `fn f<'a>(x : E<mut_loan 'a u32>)`, `αs = [∅]`, `τ_fn = fn(E<u32>)`:
-  -- `E<u32> ≤ E<mut_loan ∅ u32>` holds, `E<u32> ≤ E<mut_loan γ u32>` does not.
-  -- Options (owner decision): forbid loans / reserved borrows / `⊥` in signature
-  -- types and in function-pointer type arguments (then this lemma is the polarity
-  -- induction on `SubtypeTF`), or reduce `Eval-CallPtr` to `Eval-Call` at the LLBCα
-  -- level (unfolding the arguments) instead of through BC `Eval-Call`.
-  sorry
+        (τs_v.map (BC.Value.substEmpty γ))).type (.fnPtr τs τ_out) := by
+  obtain ⟨f_d', hdecl', hlenα, hlenτ, -, -, hsub, hcall, -, hwτs, hsym, -⟩ := id hwfv
+  cases hdecl.unique hdecl'
+  simp only [Bool.false_eq_true, if_false] at hcall
+  -- the source: the instantiated signature, symbol free and well formed
+  have hwA : (f_d.sig αs τs_v).type.WellFormed D Δ.toBC :=
+    BC.FunDecl.sig_wellFormed hD hdecl hlenτ hwτs
+  have hsymA : (f_d.sig αs τs_v).type.symbols = ∅ :=
+    BC.FunDecl.sig_symbols (hD.2 f f_d hdecl) hsym
+  have hsubν := BC.Subtype.substSymbols_of_compat (ρ := ν) hD
+    (fun hw => hw.compat_substSymbols ν) hsub hwA
+  rw [BC.Value.substSymbols_eq_self_of_symbols _ hsymA, hτfn] at hsubν
+  have hwB : (BC.Value.fnPtr τs τ_out).WellFormed D Δ.toBC :=
+    (hsubν.wellFormed_iff hD).mp hwA
+  -- the polarity lemma, in `Γ.freshBelow γ`
+  have hS : BC.SubstEmptyCtx (Γ.freshBelow γ) γ (BC.LftLiveNonempty Γ) := by
+    refine ⟨fun β hβ => ?_, fun β hβ hd => ?_⟩
+    · cases β with
+      | none => exact hβ.elim
+      | some l => exact .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hβ, rfl⟩))
+    · cases β with
+      | none => exact hβ.elim
+      | some l =>
+          cases hd with
+          | mem hn => exact hn (Finset.mem_insert_of_mem hβ)
+  have hsrc : BC.CallWF D Δ.toBC (fun _ => True) (f_d.sig αs τs_v).type :=
+    ⟨BC.Value.CallableAt.mono (fun _ _ => trivial) _ hcall, hwA⟩
+  have hres := ((hsubν.toDeepTF hD hwA).substEmpty hD hS).1 hsrc ⟨hcallable, hwB⟩
+  rw [BC.FunDecl.sig_substEmpty hD hdecl hlenα] at hres
+  simpa only [List.map_map, Function.comp_def] using hres
 
 end BorrowCheck.LLBCA.Call
 

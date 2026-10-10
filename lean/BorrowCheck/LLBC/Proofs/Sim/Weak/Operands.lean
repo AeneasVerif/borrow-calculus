@@ -186,6 +186,40 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       exact h.1.crlCrbCompat (read_succ hl) (read_succ hb)
   · exact h.2.tail_consAnon
 
+/-- Dropping an anonymous function pointer preserves the invariant. -/
+theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
+    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f αs τs τ_fn) Ω)) : LLBC.SimInv D Δ Γ Ω := by
+  constructor
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro p hp
+      exact h.1.bindingsWf p (by simp only [Env.bindings_consAnon, List.mem_cons]; exact Or.inr hp)
+    · intro π π' ℓ v v' hr hr' hid hid'
+      exact succPath_injective (h.1.loanUnique (read_succ hr) (read_succ hr') hid hid')
+    · intro π π' ℓ v v' hr hr' hid hid'
+      exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
+    · intro π vis ℓ α₀ α τ ts hr
+      obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
+      obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
+      exact ⟨σ', β₀, β, tp₀, tp, vc, hb', ht⟩
+    · intro π ℓ α₀ α tp₀ tp vc hr
+      obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
+      obtain ⟨σ', he, hl'⟩ := read_fnPtr_tail hl (by intro he; cases he)
+      exact ⟨σ', vis, β₀, β, τ, ts, hl', ht⟩
+    · intro π vis ℓ Α_c α τ ts hr
+      obtain ⟨σ, β, tp₀, tp, tc₀, tc, vc, hb, ht⟩ := h.1.cmlToCmb (read_succ hr)
+      obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
+      exact ⟨σ', β, tp₀, tp, tc₀, tc, vc, hb', ht⟩
+    · intro π ℓ Α_c β tp₀ tp tc₀ tc vc hr
+      obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_succ hr)
+      obtain ⟨σ', he, hl'⟩ := read_fnPtr_tail hl (by intro he; cases he)
+      exact ⟨σ', vis, α, τ, ts, hl', ht⟩
+    · intros; rename_i hl hb
+      exact h.1.rlRbCompat (read_succ hl) (read_succ hb)
+    · intros; rename_i hl hb
+      exact h.1.crlCrbCompat (read_succ hl) (read_succ hb)
+  · exact h.2.tail_consAnon
+
 theorem bindings_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
     (h : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (hv : v.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω).bindings, p.2.WeakWellFormed D Δ := by

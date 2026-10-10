@@ -632,7 +632,7 @@ private theorem source_statement_step
         obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
         exact value_subst_symbols_empty ht.argsSymbolFree
           (((BC.Values.foldl_symbols_eq_empty τs ∅).mp hs₀.1).2 τ₀ h₀)
-      obtain ⟨out, he, hi, hn, hframe⟩ :=
+      obtain ⟨out, he, hi, hn, hframe, -⟩ :=
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hτsym hty hf hcs hinv hv htarget

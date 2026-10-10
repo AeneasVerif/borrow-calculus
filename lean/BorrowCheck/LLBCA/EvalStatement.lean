@@ -370,18 +370,24 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       `∅`). A reorganization before the call introduces the lifetimes and
       constraints needed (in practice: a fresh lifetime `γ`), the `∅` lifetimes
       of the instantiation are replaced by `γ`, and a reorganization after the
-      call goes back to the original lifetime context `Γ`. The initial
-      environment `Ω₀` of the reference is the index `Ω`. -/
+      call goes back to the original lifetime context `Γ`.
+
+      Environments follow the reference: `Ω` is the initial environment, `Ω_r`
+      the result of the reorganization, `Ω_0` the environment after evaluating
+      the function-pointer operand `op_f` (here `op`), and `Ω_k` the
+      environment after evaluating the first `k` arguments. The Lean family
+      `Ωs` is shifted by one: `Ωs (k + 1)` is the reference `Ω_k` (so `Ωs 1` is
+      `Ω_0` and `Ωs (m + 1)` is `Ω_m`); `Ωs 0` is unconstrained. -/
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p op f f_d n' σ Γ₀ Ω'₀ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
       {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op ops →
       n = n' + 1 →
-      Reorg D Δ Γ Ω Γ₀ Ω'₀ →
-      EvalOp D Δ Γ₀ Ω'₀ op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      Reorg D Δ Γ Ω Γ₀ Ω_r →
+      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f αs τs τ_fn) (Ωs 1) →
       BC.LftLive Γ₀ γ →
       D.HasFunDecl f f_d →
       m = ops.length →
@@ -429,15 +435,18 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       o = .state .unit Γ Ω'' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
-      outcome is transmitted to the caller unchanged. -/
+      outcome is transmitted to the caller unchanged. The environments are named
+      as in `Eval-CallPtr-Body-Return`: `Ω` initial, `Ω_r` after the
+      reorganization, and `Ωs (k + 1)` the reference `Ω_k` (`Ωs 1` is `Ω_0`,
+      after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p op f f_d n' σ Γ₀ Ω'₀ Γ₁} {γ : Lifetime} {m : Nat}
+      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
       {Ω_c Ω_e : Env} {αs : List (Option Lifetime)} {τs : List BC.Value}
       {τ_fn : BC.Value} {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op ops →
       n = n' + 1 →
-      Reorg D Δ Γ Ω Γ₀ Ω'₀ →
-      EvalOp D Δ Γ₀ Ω'₀ op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      Reorg D Δ Γ Ω Γ₀ Ω_r →
+      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f αs τs τ_fn) (Ωs 1) →
       BC.LftLive Γ₀ γ →
       D.HasFunDecl f f_d →
       m = ops.length →

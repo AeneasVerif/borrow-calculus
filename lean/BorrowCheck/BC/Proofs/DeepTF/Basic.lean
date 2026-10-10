@@ -1,0 +1,388 @@
+/-
+  BorrowCheck.BC.Proofs.DeepTF.Basic — elementary facts about the deep trans-free
+  forms: retargeting the shared-loan index, compatibility and well-formedness
+  through soundness, the composition package at variance-indexed premises, and
+  variance-indexed smart constructors. Deep counterparts of the corresponding
+  sections of `TransFree.lean`.
+-/
+module
+
+public import BorrowCheck.BC.Proofs.DeepTF.Height
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- **Weakening in `Α`.** -/
+private theorem SubtypeDTF.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : LftSet} {v₀ v₁ : Value}
+    (h : SubtypeDTF D Δ Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
+    SubtypeDTF D Δ Γ Α' v₀ v₁ :=
+  h.retarget_alpha (AlphaRetarget.of_subset hsub)
+
+/-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
+theorem SubtypeDTF.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ ∅ v₀ v₁) :
+    SubtypeDTF D Δ Γ Α v₀ v₁ :=
+  h.mono_alpha (Finset.empty_subset Α)
+
+/-- Moving the innermost element of the index up the lifetime order. -/
+theorem SubtypeDTF.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {β β' : Option Lifetime} {v₀ v₁ : Value}
+    (h : SubtypeDTF D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
+    SubtypeDTF D Δ Γ (insert β' Α) v₀ v₁ :=
+  h.retarget_alpha (AlphaRetarget.same.insert_le hle)
+
+/-! ### Variance-indexed projections for `SharedVDTF` -/
+
+theorem SharedVDTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SharedVDTF D Δ Γ .covariant τ τ') : SharedDTF D Δ Γ τ τ' := by
+  cases h with | covariant h₀ => exact h₀
+
+theorem SharedVDTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SharedVDTF D Δ Γ .contravariant τ τ') : SharedDTF D Δ Γ τ' τ := by
+  cases h with | contravariant h₀ => exact h₀
+
+theorem SharedVDTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SharedVDTF D Δ Γ .invariant τ τ') :
+    SharedDTF D Δ Γ τ τ' ∧ SharedDTF D Δ Γ τ' τ := by
+  cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
+
+theorem SharedVDTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p q : Variance} {τ τ' : Value}
+    (hpq : p ≤ q) (h : SharedVDTF D Δ Γ q τ τ') : SharedVDTF D Δ Γ p τ τ' := by
+  rcases Variance.le_elim hpq with rfl | rfl
+  · cases h with
+    | invariant h₀ h₁ =>
+        cases p
+        · exact .covariant h₀
+        · exact .contravariant h₁
+        · exact .invariant h₀ h₁
+  · exact h
+
+theorem SharedVDTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : SharedVDTF D Δ Γ p.reverse τ τ') : SharedVDTF D Δ Γ p τ' τ := by
+  cases p
+  · cases h with | contravariant h₀ => exact .covariant h₀
+  · cases h with | covariant h₀ => exact .contravariant h₀
+  · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
+
+theorem SharedVDTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : SharedDTF D Δ Γ τ τ') (h' : SharedDTF D Δ Γ τ' τ) :
+    SharedVDTF D Δ Γ p τ τ' := by
+  cases p
+  · exact .covariant h
+  · exact .contravariant h'
+  · exact .invariant h h'
+
+theorem SharedVDTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {τ : Value} : SharedVDTF D Δ Γ p τ τ :=
+  SharedVDTF.of_both (.refl rfl) (.refl rfl)
+
+/-! ### Compatibility and well-formedness, routed through soundness -/
+
+theorem SubtypeDTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
+    (h₀ : v₀.WellFormed D Δ) : Compat D v₀ v₁ :=
+  h.toSubtype.toCompat hD h₀
+
+/-- `SubtypeDTF.toCompat` read from the target. -/
+theorem SubtypeDTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
+    (h₁ : v₁.WellFormed D Δ) : Compat D v₀ v₁ :=
+  h.toSubtype.toCompat_target hD h₁
+
+/-- Trans-free subtyping preserves well-formedness. -/
+theorem SubtypeDTF.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁) :
+    v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ :=
+  h.toSubtype.wellFormed_iff hD
+
+/-! ### The composition package carried at variance-indexed premises
+
+Mirror of `SharedSubtypeV.Comp`: at a variance-indexed premise `a ≤_q b` the
+four one-sided compositions are recorded separately, each guarded by the
+polarity that makes it available. This is the shape the `Subtype-Adt` case
+composes. -/
+
+/-- The composition package for a variance-indexed trans-free premise. The
+    premise itself sits at the empty index — that is where `SubtypeV`'s three
+    constructors put theirs — but the *partner* is arbitrary: composing against
+    a derivation at `∅` imposes no constraint on the ambient index, since
+    `AlphaRetarget Γ ∅ Α` holds for every `Α`. `SubstHdrDTF` needs that
+    generality. -/
+def SubtypeVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
+    (a b : Value) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+      SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+      SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
+
+/-- Compose the package on the left of a variance-indexed partner. -/
+private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {q : Variance} {a b c : Value}
+    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
+    (g : SubtypeVDTF D Δ Γ' q b c) : SubtypeVDTF D Δ Γ' q a c := by
+  cases g with
+  | covariant g => exact .covariant (h.1 Variance.le_refl hΓ g)
+  | contravariant g => exact .contravariant (h.2.2.2 Variance.le_refl hΓ g)
+  | invariant g g' =>
+      exact .invariant (h.1 Variance.le_invariant hΓ g)
+        (h.2.2.2 Variance.le_invariant hΓ g')
+
+/-- Compose the package on the right of a variance-indexed partner. -/
+private theorem SubtypeVDTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {q : Variance} {a b c : Value}
+    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
+    (g : SubtypeVDTF D Δ Γ' q c a) : SubtypeVDTF D Δ Γ' q c b := by
+  cases g with
+  | covariant g => exact .covariant (h.2.1 Variance.le_refl hΓ g)
+  | contravariant g => exact .contravariant (h.2.2.1 Variance.le_refl hΓ g)
+  | invariant g g' =>
+      exact .invariant (h.2.1 Variance.le_invariant hΓ g)
+        (h.2.2.1 Variance.le_invariant hΓ g')
+
+/-! ### Variance-indexed smart constructors for `SubtypeVDTF`
+
+Trans-free mirrors of the `SubtypeV.*` congruence combinators in
+`BC/Proofs/Variance.lean`. These are the building blocks of the trans-free
+declared-field-type transport `WfVariance.substDeclDTF` below. -/
+
+theorem SubtypeVDTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p q : Variance} {τ τ' : Value}
+    (hpq : p ≤ q) (h : SubtypeVDTF D Δ Γ q τ τ') : SubtypeVDTF D Δ Γ p τ τ' := by
+  rcases Variance.le_elim hpq with rfl | rfl
+  · cases h with
+    | invariant h₀ h₁ =>
+        cases p
+        · exact .covariant h₀
+        · exact .contravariant h₁
+        · exact .invariant h₀ h₁
+  · exact h
+
+theorem SubtypeVDTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : SubtypeVDTF D Δ Γ p.reverse τ τ') : SubtypeVDTF D Δ Γ p τ' τ := by
+  cases p
+  · cases h with | contravariant h₀ => exact .covariant h₀
+  · cases h with | covariant h₀ => exact .contravariant h₀
+  · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
+
+theorem SubtypeVDTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SubtypeVDTF D Δ Γ .covariant τ τ') : SubtypeDTF D Δ Γ ∅ τ τ' := by
+  cases h with | covariant h₀ => exact h₀
+
+theorem SubtypeVDTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SubtypeVDTF D Δ Γ .contravariant τ τ') : SubtypeDTF D Δ Γ ∅ τ' τ := by
+  cases h with | contravariant h₀ => exact h₀
+
+theorem SubtypeVDTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+    (h : SubtypeVDTF D Δ Γ .invariant τ τ') :
+    SubtypeDTF D Δ Γ ∅ τ τ' ∧ SubtypeDTF D Δ Γ ∅ τ' τ := by
+  cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
+
+private theorem SubtypeVDTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : SubtypeDTF D Δ Γ ∅ τ τ') (h' : SubtypeDTF D Δ Γ ∅ τ' τ) :
+    SubtypeVDTF D Δ Γ p τ τ' := by
+  cases p
+  · exact .covariant h
+  · exact .contravariant h'
+  · exact .invariant h h'
+
+theorem SubtypeVDTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {τ : Value} : SubtypeVDTF D Δ Γ p τ τ :=
+  SubtypeVDTF.of_both (.refl rfl) (.refl rfl)
+
+theorem SubtypeVDTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} (hc : Compat D a b) :
+    SubtypeVDTF D Δ Γ p (.bot a) (.bot b) :=
+  SubtypeVDTF.of_both
+    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)))
+    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
+
+theorem SubtypeVDTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {τ τ' : Value} (h : SubtypeVDTF D Δ Γ p τ τ') :
+    SubtypeVDTF D Δ Γ p (.box τ) (.box τ') := by
+  cases p
+  · exact .covariant (.box rfl rfl h.out_cov)
+  · exact .contravariant (.box rfl rfl h.out_contra)
+  · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
+
+theorem SubtypeVDTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    (h : ∀ i (hi : i < τs.length), SubtypeVDTF D Δ Γ p τs[i] τs'[i]) :
+    SubtypeVDTF D Δ Γ p (.tuple τs) (.tuple τs') := by
+  cases p
+  · exact .covariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_cov)
+  · exact .contravariant
+      (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_contra)
+  · exact .invariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_inv.1)
+      (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
+
+theorem SubtypeVDTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
+    (hlft : LftComp Γ p α β)
+    (hp : SubtypeVDTF D Δ Γ p.reverse τ_p τ'_p)
+    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c) :
+    SubtypeVDTF D Δ Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+  cases p
+  · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha)
+  · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha)
+  · exact .invariant
+      (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1.of_empty_alpha)
+      (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha)
+
+theorem SubtypeVDTF.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
+    (hp : SubtypeVDTF D Δ Γ p.reverse τ_p τ'_p)
+    (hc : SubtypeVDTF D Δ Γ p τ_c τ'_c) (hf : SubtypeVDTF D Δ Γ p τ_f τ'_f) :
+    SubtypeVDTF D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
+  cases p with
+  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov.of_empty_alpha hf.out_cov)
+  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra.of_empty_alpha hf.out_contra)
+  | invariant =>
+      exact .invariant
+        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1.of_empty_alpha hf.out_inv.1)
+        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2)
+
+theorem SubtypeVDTF.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
+    (hp : SubtypeVDTF D Δ Γ p τ_p τ'_p) (hf : SubtypeVDTF D Δ Γ p.reverse τ_f τ'_f) :
+    SubtypeVDTF D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+  cases p with
+  | covariant =>
+      exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra)
+  | contravariant =>
+      exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra.of_empty_alpha hf.out_cov)
+  | invariant =>
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2)
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1)
+
+theorem SubtypeVDTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {α β : Option Lifetime} {τ τ' : Value}
+    (hlft : LftComp Γ p α β) (h : SharedVDTF D Δ Γ p τ τ') :
+    SubtypeVDTF D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
+  cases p
+  · exact .covariant (.shrBorrow rfl rfl hlft h.out_cov)
+  · exact .contravariant (.shrBorrow rfl rfl hlft h.out_contra)
+  · exact .invariant (.shrBorrow rfl rfl hlft.2 h.out_inv.1)
+      (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
+
+theorem SubtypeVDTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {α β : Option Lifetime} {τ τ' : Value}
+    (hlft : LftComp Γ p.reverse α β) (h : SubtypeVDTF D Δ Γ p τ τ') :
+    SubtypeVDTF D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
+  cases p
+  · exact .covariant (.mutLoan rfl rfl hlft h.out_cov)
+  · exact .contravariant (.mutLoan rfl rfl hlft h.out_contra)
+  · exact .invariant (.mutLoan rfl rfl hlft.1 h.out_inv.1)
+      (.mutLoan rfl rfl hlft.2 h.out_inv.2)
+
+theorem SubtypeVDTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {α β : Option Lifetime} {τ τ' : Value}
+    (hlft : LftComp Γ p.reverse α β) (h : SubtypeVDTF D Δ Γ p τ τ') :
+    SubtypeVDTF D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
+  /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
+     premise sits at `insert β ∅`; `SubtypeDTF.of_empty_alpha` puts it there. -/
+  cases p
+  · exact .covariant (.shrLoan rfl rfl hlft h.out_cov.of_empty_alpha)
+  · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra.of_empty_alpha)
+  · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1.of_empty_alpha)
+      (.shrLoan rfl rfl hlft.2 h.out_inv.2.of_empty_alpha)
+
+theorem SubtypeVDTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {U : String} {U_d : TypeDecl}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hd : D.HasTypeDecl U U_d)
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVDTF D Δ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+    SubtypeVDTF D Δ Γ p (.adt U αs τs) (.adt U αs' τs') := by
+  cases p
+  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ)
+  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+    · intro i hi
+      exact LftComp.of_reverse (hα i (by omega))
+    · intro j hj
+      exact SubtypeVDTF.of_reverse (hτ j (by omega))
+  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_)
+      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+    · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
+    · exact fun j hj => SubtypeVDTF.of_le Variance.le_invariant (hτ j hj)
+    · exact fun i hi =>
+        LftComp.of_reverse (p := U_d.lftVariance i)
+          (LftComp.of_le Variance.le_invariant (hα i (by omega)))
+    · exact fun j hj =>
+        SubtypeVDTF.of_reverse (p := U_d.tyVarVariance j)
+          (SubtypeVDTF.of_le Variance.le_invariant (hτ j (by omega)))
+
+theorem SubtypeVDTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {U : String} {n : Nat}
+    {τs τs' υs υs' : List Value}
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hlen : υs.length = υs'.length)
+    (h : ∀ k (hk : k < υs.length), SubtypeVDTF D Δ Γ p υs[k] υs'[k]) :
+    SubtypeVDTF D Δ Γ p (.cons U n τs υs) (.cons U n τs' υs') := by
+  cases p with
+  | covariant =>
+      exact .covariant (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_cov)
+  | contravariant =>
+      exact .contravariant (.cons rfl rfl hlenτ.symm
+        (fun j hj => (hτ j (by omega)).symm) hlen.symm
+        fun k hk => (h k (by omega)).out_contra)
+  | invariant =>
+      exact .invariant
+        (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_inv.1)
+        (.cons rfl rfl hlenτ.symm (fun j hj => (hτ j (by omega)).symm)
+          hlen.symm fun k hk => (h k (by omega)).out_inv.2)
+
+/-- Equal shapes of two argument lists related pointwise by `SubtypeVDTF`. -/
+theorem SubtypeVDTF.fnPtrV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {τs τs' : List Value} {τ τ' : Value}
+    (hlen : τs.length = τs'.length)
+    (hs : ∀ k (hk : k < τs.length), SubtypeVDTF D Δ Γ p.reverse τs[k] τs'[k])
+    (h : SubtypeVDTF D Δ Γ p τ τ') :
+    SubtypeVDTF D Δ Γ p (.fnPtr τs τ) (.fnPtr τs' τ') := by
+  cases p with
+  | covariant =>
+      exact .covariant (.fnPtr rfl rfl hlen
+        (fun k hk => SubtypeVDTF.out_contra (hs k hk)) h.out_cov)
+  | contravariant =>
+      exact .contravariant (.fnPtr rfl rfl hlen.symm
+        (fun k hk => SubtypeVDTF.out_cov (hs k (by omega)))
+        h.out_contra)
+  | invariant =>
+      obtain ⟨h₀, h₁⟩ := h.out_inv
+      exact .invariant
+        (.fnPtr rfl rfl hlen
+          (fun k hk => (SubtypeVDTF.out_inv (hs k hk)).2) h₀)
+        (.fnPtr rfl rfl hlen.symm
+          (fun k hk => (SubtypeVDTF.out_inv (hs k (by omega))).1) h₁)
+
+theorem SubtypeVDTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ps : Nat → Variance} {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVDTF D Δ Γ (ps j) τs[j] (τs'[j]'(by omega))) :
+    τs.map Value.shape = τs'.map Value.shape := by
+  refine List.ext_getElem (by simp [hlen]) (fun i h₀ h₁ => ?_)
+  simp only [List.length_map] at h₀ h₁
+  simp only [List.getElem_map]
+  exact (hτ i h₀).toSubtypeV.toShape
+
+
+end BorrowCheck.BC
+
+end

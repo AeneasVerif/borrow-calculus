@@ -212,11 +212,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
       BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
-  /- Function pointers: see `doc/Proofs/llbca.typ`, § Function pointers. In
-     the intermediate states of the lifetime-ending reorganization
-     (`allowDead`), the conditions marked (*) in the reference are required
-     for the instantiation in which the dead lifetimes are replaced with `∅`
-     (as computed by `EndValue-FnPtr`). -/
+  /- Function pointers: see `doc/Proofs/llbca.typ`, § Function pointers, which
+     lists these conditions and marks some of them with (*). In the
+     intermediate states of the lifetime-ending reorganization (`allowDead`),
+     the (*) conditions are required for the instantiation in which the dead
+     lifetimes are replaced with `∅` (as computed by `EndValue-FnPtr`). The
+     last (*) condition is what lets `Eval-CallPtr-Body-Return` and
+     `Eval-CallPtr-Body-Stop` be simulated by BC `Eval-Call`, which checks the
+     clauses after the `∅` lifetimes are instantiated with a fresh `γ`. -/
   | .fnPtr f αs τs τ_fn =>
       let αs' := if allowDead then BC.endLftArgs Γ αs else αs
       let τs' := if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs
@@ -230,8 +233,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         -- the instantiated signature is a subtype of the visible type
         BC.Subtype D Δ.toBC Γ ∅ (f_d.sig αs τs).type τ_fn ∧
         -- (*) the instantiated signature is callable, considering `∅` as live
-        (f_d.sig αs' τs').type.CallableAt D Δ.toBC (BC.LftLiveOpt Γ)
-          (BC.Value.AllValidLifetimes Γ) ∧
+        (f_d.sig αs' τs').type.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) ∧
         -- (*) the lifetime constraints of `f_d` hold for the instantiation
         Γ.Satisfies (f_d.sig αs' τs').constraints ∧
         -- the conditions of `Rv-FnPtr` (BC) on the type arguments that survive
@@ -245,9 +247,16 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
           τ_j.isMoveable D Δ.toBC) ∧
         (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
           BC.Forgettable D Δ.toBC Γ ∅ false τ_j) ∧
-        -- (*) the callable clause of `f_d`, considering `∅` as live
+        /- (*) the type arguments marked as callable are callable, considering `∅`
+           as live -/
         (∀ j τ_j, τs'[j]? = some τ_j → f_d.callableClause j = true →
-          τ_j.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ))
+          τ_j.CallableAt D Δ.toBC (BC.LftLiveOpt Γ)) ∧
+        /- (*) for every fresh lifetime `γ` added below every live lifetime, the move
+           and forget clauses of `f_d` hold for the type arguments `{∅ ↦ γ}(τ_j)` -/
+        (∀ γ, Γ.fresh γ → ∀ j τ_j, τs'[j]? = some τ_j →
+          (f_d.moveClause j = true → (τ_j.substEmpty γ).isMoveable D Δ.toBC) ∧
+          (f_d.forgetClause j = true →
+            BC.Forgettable D Δ.toBC (Γ.freshBelow γ) ∅ false (τ_j.substEmpty γ)))
 
 def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (vs : List Value) (allowDead : Bool := false) : Prop :=

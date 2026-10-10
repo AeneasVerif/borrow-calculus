@@ -452,7 +452,7 @@ theorem call_frozen_induction_step
   intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
   cases n with
   | zero =>
-      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
+      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
   | succ n =>
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
@@ -529,8 +529,7 @@ theorem call_frozen_induction_step
           have hcallRaw : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
               τ.Callable D Δ.toBC Γ := by
             intro j τ hget hclause
-            exact callableAt_of_substSymbols ν
-              (fun τ h => (BC.Value.AllLiveLifetimes.substSymbols_iff ν τ).mp h) τ
+            exact callableAt_of_substSymbols ν τ
               (hcl j _ (by rw [List.getElem?_map, hget]; rfl) hclause)
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
           have hcontext := callee_context_morphism hwf hσlft hconstraints hfresh
@@ -612,7 +611,7 @@ theorem call_frozen_induction_step
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial⟩
+                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
           | abort =>
               have hm : BC.Outcome.abort ∈ Out := by
                 rw [hOut]
@@ -623,7 +622,7 @@ theorem call_frozen_induction_step
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial⟩
+                  (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial, trivial⟩
           | state r Γ_b Ω_b =>
               classical
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
@@ -772,9 +771,25 @@ theorem call_frozen_induction_step
                     hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ⟨hi_final, ν, hinj, hmember⟩,
-                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ?_, hv_final⟩
-                rw [hframes_final]
-                simpa only [hargFrame] using hreturn_frame
+                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_⟩
+                · rw [hframes_final]
+                  simpa only [hargFrame] using hreturn_frame
+                · have hargsCaller : CallerTransport Ω (Ωls ops.length) := by
+                    rw [← hlstart]
+                    exact CallerTransport.of_chain (fun k hk =>
+                      EvalOp.callerTransport (hchain k hk ops[k] (List.getElem?_eq_getElem hk)))
+                  have hout_mem : (BC.Binder.anon, v_out) ∈
+                      (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
+                    rw [Env.bindings_consAnonList]
+                    exact List.mem_append_left _ (by simp)
+                  have hPv : CallOutputValue D Δ Γ ν f αs τs v_out := by
+                    refine ⟨held_value_wellFormed hi_return (List.mem_singleton_self _),
+                      hi_return.core.wellFormedAndLive.allLive _ hout_mem, ?_⟩
+                    intro f_d' hdecl'
+                    obtain rfl := hdecl.unique hdecl'
+                    rw [hreturned, hout]
+                  intro x u' hmem
+                  exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hPv hmem
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
       | callPtr he =>

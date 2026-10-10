@@ -1928,10 +1928,15 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (hwfs τ (List.mem_of_getElem? hj))
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh (hτv' τ (List.mem_of_getElem? hj)))
       hfg) ?_
-  rw [FnPtrStar.ofValid (fun β hβ => hliveOpt β (hαs β hβ))
-    (fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hτv' τ hτ))]
+  have hτv'' : ∀ τ ∈ τs, τ.AllValidLifetimes (Γ.addLive α) :=
+    fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hτv' τ hτ)
+  have hfresh' := FnPtrFresh.endDead (Γ := Γ) (Γ' := Γ.addLive α) hD
+    (fun _ hc => .assum hc) hwfs hτv' hstar.2.2.2.2
+  rw [fnPtrArgs_endDead_self hτv''] at hfresh'
+  rw [FnPtrStar.ofValid (fun β hβ => hliveOpt β (hαs β hβ)) hτv'']
   exact FnPtrStar.mono hlive
     (fun _ _ hab => BC.LftLe.addLive_of_ne hfresh (BC.TypeDecl.lftArg_ne_of_mem hne) hab) hstar
+    hfresh'
 
 private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {allowDead : Bool} {v : Value}

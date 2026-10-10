@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
@@ -139,10 +140,9 @@ theorem Value.LayoutEquivalent.allLiveLifetimes
     applications; `⊥` is never callable), so it is invariant under layout
     equivalence, for any notion of liveness invariant under it. -/
 theorem Value.LayoutEquivalent.callableAt
-    {D : DeclCtx} {Δ : TyVarCtx} {live : Option Lifetime → Prop} {allLive : Value → Prop}
-    (hall : ∀ a b, LayoutEquivalent D a b → (allLive a ↔ allLive b))
+    {D : DeclCtx} {Δ : TyVarCtx} {live : Option Lifetime → Prop}
     {v w : Value} (h : LayoutEquivalent D v w) :
-    v.CallableAt D Δ live allLive ↔ w.CallableAt D Δ live allLive := by
+    v.CallableAt D Δ live ↔ w.CallableAt D Δ live := by
   induction h with
   | refl he => subst he; rfl
   | tuple hv hw hlen hs ih =>
@@ -176,18 +176,13 @@ theorem Value.LayoutEquivalent.callableAt
   | @adt v w T T_d αs vs ws hv hw hT hlen hs ih =>
       subst hv; subst hw
       simp only [Value.CallableAt]
-      have hlive : (∀ a ∈ vs, allLive a) ↔ (∀ b ∈ ws, allLive b) :=
-        forall_mem_iff_of_get hlen (fun i hi => hall _ _ (hs i hi))
+      have hcall : (∀ a ∈ vs, a.CallableAt D Δ live) ↔ (∀ b ∈ ws, b.CallableAt D Δ live) :=
+        forall_mem_iff_of_get hlen ih
       constructor
-      · rintro ⟨T_d', hT', hC, hα, hal, hτ⟩
-        refine ⟨T_d', hT', hC, hα, hlive.mp hal, ?_⟩
-        intro j hj hc
-        have hj' : j < vs.length := by omega
-        exact (ih j hj').mp (hτ j hj' hc)
-      · rintro ⟨T_d', hT', hC, hα, hal, hτ⟩
-        refine ⟨T_d', hT', hC, hα, hlive.mpr hal, ?_⟩
-        intro j hj hc
-        exact (ih j hj).mpr (hτ j (by omega) hc)
+      · rintro ⟨T_d', hT', hC, hα, hτ⟩
+        exact ⟨T_d', hT', hC, hα, hcall.mp hτ⟩
+      · rintro ⟨T_d', hT', hC, hα, hτ⟩
+        exact ⟨T_d', hT', hC, hα, hcall.mpr hτ⟩
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       simp only [Value.CallableAt]
@@ -206,7 +201,7 @@ theorem Value.LayoutEquivalent.callableAt
 theorem Value.LayoutEquivalent.callable
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value} (h : LayoutEquivalent D v w) :
     v.Callable D Δ Γ ↔ w.Callable D Δ Γ :=
-  h.callableAt (fun _ _ hab => hab.allLiveLifetimes Γ)
+  h.callableAt
 
 theorem Value.LayoutEquivalent.endLifetimes_left
     {D : DeclCtx} {v w u : Value} (h : LayoutEquivalent D v w)
@@ -1922,9 +1917,7 @@ theorem evalCall_renameSymbols_layout
       · intro j τ hj hjcall
         rw [List.getElem?_map] at hj
         obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp hj
-        exact callableAt_substSymbols ρ
-          (fun τ h => (BC.Value.AllLiveLifetimes.substSymbols_iff ρ τ).mpr h) v
-          (hcl j v hv hjcall)
+        exact callableAt_substSymbols ρ v (hcl j v hv hjcall)
       · simpa [E] using hEs
       · intro k hk op hget
         rw [List.getElem?_map, List.getElem?_eq_getElem (by omega)] at hget
@@ -1997,8 +1990,7 @@ theorem evalCallPtr_renameSymbols_layout
         evalOp_renameSymbols_layout ρ hD hop hw₀ Ω_a hwa (by simpa only [hzero] using hr)
       have hcl_a : v₀.Callable D Δ Γ := by
         apply (hv₀.callable).mpr
-        exact callableAt_substSymbols ρ
-          (fun τ h => (BC.Value.AllLiveLifetimes.substSymbols_iff ρ τ).mpr h) _ hcl
+        exact callableAt_substSymbols ρ _ hcl
       simp only [BC.Value.substSymbols] at hv₀
       obtain ⟨τs', τ_out', rfl, hlenτ', hτs', hτ_out'⟩ := hv₀.fnPtr_right
       have hwv₀' := BC.Value.WellFormed.fnPtr_iff.mp hwv₀

@@ -307,11 +307,11 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_inner : Value}
     {α₀ α : Lifetime} {τ_f : BC.Value}
-    {τ_seq : List BC.Value}
-    (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_seq)
+    {τ_s : List BC.Value}
+    (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_s)
     (hdead : LftDead Γ (some α))
     (hseq : subtypedValSequence D Δ Γ Α Λ v_inner
-      (τ_f :: τ_seq) v') :
+      (τ_f :: τ_s) v') :
     Subtype D Δ Γ Α Λ v v' := by
   obtain ⟨vl, hlen, hfirst, hlast, hsub, hto⟩ :=
     subtypedValSequence.exists_chain hseq

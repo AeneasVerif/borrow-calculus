@@ -12,8 +12,8 @@ theorem argument_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hsteps : ∀ k < m, ∀ op, ops[k]? = some op →
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map values).reverse (Ωs k))
         op (values k) (Env.consAnonList ((List.range k).map values).reverse (Ωs (k + 1))))
-    (hcode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map (BC.Operand.subst Program.eraseLifetimes) =
-      ops_l.map (BC.Operand.subst Program.eraseLifetimes))
+    (hcode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map Program.eraseOp =
+      ops_l.map Program.eraseOp)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ ws Ω'_l, LLBC.EvalOps D Ω_l ops_l ws Ω'_l ∧
       List.Forall₂ (ToLLBC D Δ) ((List.range m).map values) ws ∧

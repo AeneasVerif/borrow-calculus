@@ -20,12 +20,11 @@ theorem mapped_getElem {α β : Type} {f : α → β} {xs : List α}
     live lifetimes, ADT type arguments with live lifetimes to ones with live
     lifetimes, and callable type variables to callable types. -/
 theorem callableAt_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {σ : BC.Subst}
-    {live_d live : Option Lifetime → Prop} {allLive_d allLive : BC.Value → Prop}
+    {live_d live : Option Lifetime → Prop}
     (hl : ∀ α, live_d α → live (α.map σ.lft))
-    (ha : ∀ τ, allLive_d τ → allLive (τ.subst σ))
-    (hv : ∀ a, BC.TyVarCallable Δ_d a → (σ.ty a).CallableAt D Δ live allLive) :
-    ∀ τ : BC.Value, τ.CallableAt D Δ_d live_d allLive_d →
-      (τ.subst σ).CallableAt D Δ live allLive := by
+    (hv : ∀ a, BC.TyVarCallable Δ_d a → (σ.ty a).CallableAt D Δ live) :
+    ∀ τ : BC.Value, τ.CallableAt D Δ_d live_d →
+      (τ.subst σ).CallableAt D Δ live := by
   intro τ
   induction τ using BC.Value.induct with
   | lit => intro _; simp only [BC.Value.subst, BC.Value.CallableAt]
@@ -57,19 +56,15 @@ theorem callableAt_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {σ : BC.Subst
   | adt T αs τs ih =>
       intro h
       simp only [BC.Value.CallableAt] at h
-      obtain ⟨T_d, hT, hC, hα, hall, hτ⟩ := h
+      obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
       simp only [BC.Value.subst, BC.Value.CallableAt]
-      refine ⟨T_d, hT, hC, ?_, ?_, ?_⟩
+      refine ⟨T_d, hT, hC, ?_, ?_⟩
       · intro β hβ
         obtain ⟨α, hα', rfl⟩ := List.mem_map.mp hβ
         exact hl α (hα α hα')
       · intro τ' hτ'
         obtain ⟨τ, hτm, rfl⟩ := List.mem_map.mp hτ'
-        exact ha τ (hall τ hτm)
-      · intro j hj hc
-        simp only [List.getElem_map]
-        have hj' : j < τs.length := by simpa only [List.length_map] using hj
-        exact ih _ (List.getElem_mem hj') (hτ j hj' hc)
+        exact ih τ hτm (hτ τ hτm)
   | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.CallableAt] at h
@@ -107,10 +102,9 @@ theorem callableAt_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {σ : BC.Subst
 
 /-- Renaming symbols preserves callability. -/
 theorem callableAt_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {live : Option Lifetime → Prop} {allLive : BC.Value → Prop} (ρ : SymbolId → SymbolId)
-    (ha : ∀ τ, allLive τ → allLive (τ.substSymbols ρ)) :
-    ∀ τ : BC.Value, τ.CallableAt D Δ live allLive →
-      (τ.substSymbols ρ).CallableAt D Δ live allLive := by
+    {live : Option Lifetime → Prop} (ρ : SymbolId → SymbolId) :
+    ∀ τ : BC.Value, τ.CallableAt D Δ live →
+      (τ.substSymbols ρ).CallableAt D Δ live := by
   intro τ
   induction τ using BC.Value.induct with
   | lit => intro _; simp only [BC.Value.substSymbols, BC.Value.CallableAt]
@@ -139,16 +133,12 @@ theorem callableAt_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | adt T αs τs ih =>
       intro h
       simp only [BC.Value.CallableAt] at h
-      obtain ⟨T_d, hT, hC, hα, hall, hτ⟩ := h
+      obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
       simp only [BC.Value.substSymbols, BC.Value.CallableAt]
-      refine ⟨T_d, hT, hC, hα, ?_, ?_⟩
-      · intro τ' hτ'
-        obtain ⟨τ, hτm, rfl⟩ := List.mem_map.mp hτ'
-        exact ha τ (hall τ hτm)
-      · intro j hj hc
-        simp only [List.getElem_map]
-        have hj' : j < τs.length := by simpa only [List.length_map] using hj
-        exact ih _ (List.getElem_mem hj') (hτ j hj' hc)
+      refine ⟨T_d, hT, hC, hα, ?_⟩
+      intro τ' hτ'
+      obtain ⟨τ, hτm, rfl⟩ := List.mem_map.mp hτ'
+      exact ih τ hτm (hτ τ hτm)
   | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.CallableAt] at h
@@ -186,10 +176,9 @@ theorem callableAt_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- Callability does not depend on symbol names. -/
 theorem callableAt_of_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {live : Option Lifetime → Prop} {allLive : BC.Value → Prop} (ρ : SymbolId → SymbolId)
-    (ha : ∀ τ, allLive (τ.substSymbols ρ) → allLive τ) :
-    ∀ τ : BC.Value, (τ.substSymbols ρ).CallableAt D Δ live allLive →
-      τ.CallableAt D Δ live allLive := by
+    {live : Option Lifetime → Prop} (ρ : SymbolId → SymbolId) :
+    ∀ τ : BC.Value, (τ.substSymbols ρ).CallableAt D Δ live →
+      τ.CallableAt D Δ live := by
   intro τ
   induction τ using BC.Value.induct with
   | lit => intro _; simp only [BC.Value.CallableAt]
@@ -217,15 +206,9 @@ theorem callableAt_of_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | adt T αs τs ih =>
       intro h
       simp only [BC.Value.substSymbols, BC.Value.CallableAt] at h
-      obtain ⟨T_d, hT, hC, hα, hall, hτ⟩ := h
+      obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
       simp only [BC.Value.CallableAt]
-      refine ⟨T_d, hT, hC, hα, fun τ hτm => ha τ (hall _ (List.mem_map_of_mem hτm)), ?_⟩
-      intro j hj hc
-      have hj' : j < (τs.map (BC.Value.substSymbols ρ)).length := by
-        simpa only [List.length_map] using hj
-      have := hτ j hj' hc
-      simp only [List.getElem_map] at this
-      exact ih _ (List.getElem_mem hj) this
+      exact ⟨T_d, hT, hC, hα, fun τ hτm => ih τ hτm (hτ _ (List.mem_map_of_mem hτm))⟩
   | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.substSymbols, BC.Value.CallableAt, List.mem_map] at h
@@ -259,19 +242,16 @@ theorem callableAt_of_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [BC.Value.substSymbols, BC.Value.CallableAt] at h
 
 /-- A callee type is callable after instantiation when the caller checked the
-    callability clause of every instantiated type parameter, and every
-    instantiated type parameter has live lifetimes (a callable ADT needs live
-    lifetimes in *all* its type arguments, `doc/BC/09-callable.typ`). -/
+    callability clause of every instantiated type parameter. -/
 theorem callee_callable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {Ξ Γ Γ' : BC.LftCtx}
     {v : BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true → τ.Callable D Δ Γ)
-    (hallSubst : ∀ τ : BC.Value, τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ')
     (hcaller : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ' (σ.applyLft α))
     (h : v.Callable D f_d.tyVarCtx Ξ) : (v.subst σ).Callable D Δ Γ' := by
-  apply callableAt_subst ?_ hallSubst ?_ v h
+  apply callableAt_subst ?_ ?_ v h
   · intro α hα
     cases α with
     | none => exact hα.elim
@@ -286,8 +266,7 @@ theorem callee_callable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     · injection he with hn hc
       have hget := hσ i _ (List.getElem?_eq_getElem hi)
       rw [← hn] at hget
-      refine BC.Value.CallableAt.mono (fun α hα => ?_)
-        (fun τ hτ => BC.Value.AllLiveLifetimes.monoLive hcaller τ hτ) _
+      refine BC.Value.CallableAt.mono (fun α hα => ?_) _
         (hargs i _ hget (by simp [BC.FunDecl.callableClause, hcl]))
       cases α with
       | none => exact hα.elim

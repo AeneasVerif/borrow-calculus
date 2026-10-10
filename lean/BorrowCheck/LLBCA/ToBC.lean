@@ -76,7 +76,8 @@ set_option linter.unusedVariables false in
     pinned initial view, and a function pointer uses its instantiated
     signature.
 
-    See `doc/Proofs/llbca.typ` (§ Shared core view). -/
+    See `doc/Proofs/llbca.typ` (§ Conversion from LLBCα to BC,
+    Definition (shared core view)). -/
 @[equations "Shared core view of LLBCα values",
   typst "psharedcore" [true, true] false]
 def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value

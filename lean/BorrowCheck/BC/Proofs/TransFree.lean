@@ -1356,7 +1356,7 @@ private theorem SubtypeVTFHeight.widen {D : DeclCtx} {Δ : TyVarCtx}
   | contravariant h => exact .contravariant (h.widen (by omega))
   | invariant h h' => exact .invariant (h.widen (by omega)) (h'.widen (by omega))
 
-private theorem finiteUniformBound {N : Nat} {P : Fin N → Nat → Prop}
+theorem finiteUniformBound {N : Nat} {P : Fin N → Nat → Prop}
     (hmono : ∀ i n m, n ≤ m → P i n → P i m)
     (h : ∀ i, ∃ n, P i n) : ∃ n, ∀ i, P i n := by
   induction N with
@@ -2371,7 +2371,7 @@ private theorem tfStructureRegression {Δ : TyVarCtx} :
     `Subtype-Bot`/`-*-Dead-Right`/`-MutableLoan-Right` cases transport their
     `Forgettable` premise with `Forgettable.of_subtype`; `Subtype-SharedBorrow`
     reuses `SharedSubtype.substDeclTrans` on its shared inner. -/
-private theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
+theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
     {α β : Option Lifetime} {gp gc gf : Value}
     (h : WfDeclTy D false p T_d (.resLoan α gp gc β gf)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length, ∃ j, ∃ hj : j < T_d.lifetimes.length,
@@ -2388,7 +2388,7 @@ private theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Varia
         ⟨hp rfl, hw.2.2.1⟩, ⟨hc, hw.2.2.2.1⟩, ⟨hf, hw.2.2.2.2⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
-private theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
+theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
     {α β : Option Lifetime} {gp gf : Value}
     (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length, ∃ j, ∃ hj : j < T_d.lifetimes.length,
@@ -2405,7 +2405,7 @@ private theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Var
   | _ => simp only [reduceCtorEq] at *
 
 /-- A reservation guard survives strengthening its promise. -/
-private theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p p' e : Value} (hg : Forgettable D Δ Γ ∅ false (.mutBorrow none p' e))
     (hp : Subtype D Δ Γ ∅ p' p) :
     Forgettable D Δ Γ ∅ false (.mutBorrow none p e) := by
@@ -2415,7 +2415,7 @@ private theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl (Subtype.trans hs (by simpa [LftCtx.kill] using hp)) hf
   | _ => rename_i he; cases he
 
-private theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Variance}
+theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Variance}
     {T_d : TypeDecl} {f : Value} (h : WfVariance D shared p T_d f) :
     match f with
     | .symbolic _ _ => False
@@ -2438,7 +2438,7 @@ private theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Varianc
   | fnPtr he _ _ => subst he; trivial
   | bot he => subst he; trivial
 
-private theorem WfVariance.fnPtr_invTF {D : DeclCtx} {shared : Bool} {p : Variance}
+theorem WfVariance.fnPtr_invTF {D : DeclCtx} {shared : Bool} {p : Variance}
     {T_d : TypeDecl} {fs : List Value} {f₀ : Value}
     (h : WfVariance D shared p T_d (.fnPtr fs f₀)) :
     (∀ k (hk : k < fs.length), WfVariance D false p.reverse T_d fs[k]) ∧
@@ -4014,11 +4014,11 @@ private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     (fun j hj => (hc j hj).2.1) (fun j hj => (hc j hj).2.2.2)
     (fun j hj => (hc j hj).1) (fun j hj => (hc j hj).2.2.1)
 
-private def TypeDecl.headerTemplate (T_d : TypeDecl) (T : String) : Value :=
+def TypeDecl.headerTemplate (T_d : TypeDecl) (T : String) : Value :=
   .adt T (T_d.lifetimes.map (fun b => some b.name))
     (T_d.typeVars.map (fun b => .var b.name))
 
-private theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
+theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) :
     WfDeclTy D false .covariant T_d (T_d.headerTemplate T) := by
   constructor
@@ -4043,7 +4043,7 @@ private theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : Typ
       simp only [TypeDecl.boundTypeVars, List.mem_toFinset]
       exact List.mem_map_of_mem hb)
 
-private theorem TypeDecl.headerTemplate_subst {T_d : TypeDecl} {T : String}
+theorem TypeDecl.headerTemplate_subst {T_d : TypeDecl} {T : String}
     (hndα : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndτ : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs : List (Option Lifetime)} {τs : List Value}
@@ -4096,7 +4096,7 @@ private theorem SubtypeTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
   · intro hq
     exact False.elim (Variance.contravariant_not_le_covariant hq)
 
-private theorem natLex_right_of_eq {a b c d : Nat} (he : a = c) (hlt : b < d) :
+theorem natLex_right_of_eq {a b c d : Nat} (he : a = c) (hlt : b < d) :
     Prod.Lex Nat.lt Nat.lt (a, b) (c, d) := by
   subst he
   exact Prod.Lex.right _ hlt

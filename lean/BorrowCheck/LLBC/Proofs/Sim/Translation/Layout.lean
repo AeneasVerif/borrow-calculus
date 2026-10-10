@@ -256,7 +256,7 @@ private theorem bc_mapOpt_compat_rev {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 
 /-- Types equal up to lifetimes are compatible, reading the well-formedness of
     one side. -/
-private theorem compat_of_eraseLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
+theorem compat_of_eraseLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) {τ τ' : BC.Value} (hw : τ.WellFormed D δ)
     (he : τ'.eraseLifetimes = τ.eraseLifetimes) :
     τ'.WellFormed D δ ∧ BC.Compat D τ' τ := by

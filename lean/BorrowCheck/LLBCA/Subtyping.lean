@@ -485,16 +485,16 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
   /-- Subtype-VirtualMutableLoan-Dead-Left -/
   | virtualMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner : Value} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τ_seq : List BC.Value} (vl : List Value),
-      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
+      {τ_f : BC.Value} {τ_s : List BC.Value} (vl : List Value),
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_s →
       LftDead Γ (some α) →
-      (hlen : vl.length = (τ_f :: τ_seq).length + 1) →
+      (hlen : vl.length = (τ_f :: τ_s).length + 1) →
       vl[0] = v_inner →
-      vl[(τ_f :: τ_seq).length] = v' →
-      (∀ i (hi : i < (τ_f :: τ_seq).length),
+      vl[(τ_f :: τ_s).length] = v' →
+      (∀ i (hi : i < (τ_f :: τ_s).length),
         Subtype D Δ Γ Α (accumulatedLoanSet Λ vl i) vl[i] vl[i + 1]) →
-      (∀ i (hi : i < (τ_f :: τ_seq).length),
-        vl[i + 1].toBC = (τ_f :: τ_seq)[i]) →
+      (∀ i (hi : i < (τ_f :: τ_s).length),
+        vl[i + 1].toBC = (τ_f :: τ_s)[i]) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan-Dead-Left -/
   | fakeMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -810,9 +810,9 @@ inductive Forgettable :
       lifetime. The obligation uses the stored current type `τ_c`, not a new
       conversion of the retained value. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c →
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       BC.Subtype D Δ.toBC Γ ∅ τ_c τ_p →
       BC.Forgettable D Δ.toBC Γ Α true τ_c →
       Forgettable D Δ Γ Α inside v

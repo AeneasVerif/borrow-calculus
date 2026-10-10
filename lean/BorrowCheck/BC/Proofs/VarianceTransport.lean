@@ -424,7 +424,7 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle, hg⟩ := h.variance.mutLoan_inv
   exact ⟨i, hi, hα, hle, ⟨hg, Value.WellFormed.mutLoan_iff.mp h.wf⟩⟩
 
-private theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option Lifetime} {g : Value}
+theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option Lifetime} {g : Value}
     (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g :=
   ⟨h.variance.shrLoan_inv, Value.WellFormed.shrLoan_iff.mp h.wf⟩
 
@@ -469,7 +469,7 @@ theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
   exact ⟨hargs, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk)⟩⟩
 
 /-- The `shared = true` weakening, lifted to the bundle. -/
-private theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
+theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
   ⟨h.variance.shared_mono, h.wf⟩
 
@@ -880,7 +880,7 @@ private theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDec
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
-private theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
+theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
     {p : Variance} {U : String} {U_d : TypeDecl}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hd : D.HasTypeDecl U U_d)

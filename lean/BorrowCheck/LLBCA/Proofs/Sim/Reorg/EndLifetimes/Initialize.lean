@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
@@ -86,7 +87,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset hDeadBack
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hFrozenSubset hDeadBack
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread

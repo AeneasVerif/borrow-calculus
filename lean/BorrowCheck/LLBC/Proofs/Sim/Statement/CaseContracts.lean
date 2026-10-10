@@ -25,16 +25,14 @@ def BlockSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 
 def StatementCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) (n : Nat) (s : BC.Statement) (o : Outcome) : Prop :=
-  ∀ s_l, (s.subst Δ.layoutSubst).subst Program.eraseLifetimes =
-    s_l.subst Program.eraseLifetimes →
+  ∀ s_l, Program.eraseStmt (s.subst Δ.layoutSubst) = Program.eraseStmt s_l →
     ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
       ∃ o_l, LLBC.EvalStmt D Ω_l n s_l o_l ∧
         OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
 
 def BlockCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) (n : Nat) (b : BC.Block) (o : Outcome) : Prop :=
-  ∀ b_l, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst b) =
-    BC.Block.subst Program.eraseLifetimes b_l →
+  ∀ b_l, Program.eraseBlock (BC.Block.subst Δ.layoutSubst b) = Program.eraseBlock b_l →
     ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
       ∃ o_l, LLBC.EvalBlock D Ω_l n b_l o_l ∧
         OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ

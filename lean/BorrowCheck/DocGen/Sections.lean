@@ -28,6 +28,8 @@ def documentSections : List (String × List Lean.Name) :=
   [ ("Borrow Calculus (BC)",
       [ ``BC.TyVarCopy,
         ``BC.LftLe, ``BC.LftDead,
+        /- `BC.SharedSubtypeV` and `BC.SubtypeV` are deliberately omitted: the
+           reference only introduces them as abbreviations. -/
         ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype, ``BC.Forgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,

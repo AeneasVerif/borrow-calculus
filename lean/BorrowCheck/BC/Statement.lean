@@ -48,7 +48,7 @@ inductive Statement where
       a constructor by its *index*; the branches are a finite partial map from
       constructor indices to blocks, so no two branches share an index. Unlike a
       `switch`, a `match` has **no** fallback branch: it must cover every
-      constructor of the type it analyses, which `Eval-Match` enforces. -/
+      constructor of the type it analyses, which `Eval-Match-Adt` enforces. -/
   | «match» : Place → PartialMap Nat (List Statement) → Statement
   /-- `loop { b }` -/
   | loop : List Statement → Statement

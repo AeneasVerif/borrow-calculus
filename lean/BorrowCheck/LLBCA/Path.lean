@@ -80,9 +80,9 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = [] →
       v' = v →
       Read v projs v'
-  | var : ∀ {v v' v_inner : Value} {name : String}
+  | var : ∀ {v v' v_inner : Value} {a : String}
       {projs Pi : PathElems},
-      v = .var name v_inner →
+      v = .var a v_inner →
       projs = .var :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
@@ -102,8 +102,8 @@ inductive Read : Value → PathElems → Value → Prop where
       counterpart for a cyclic mutable *loan*: like an ordinary mutable loan it
       stores no value, so paths do not dive into it. -/
   | cyclicMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
-      v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c →
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       projs = .cycle :: Pi →
       Read v_c Pi v' →
       Read v projs v'
@@ -187,11 +187,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = [] →
       out = v_n →
       Write v projs v_n out
-  | var : ∀ {v v_n out v_inner out' : Value} {name : String}
+  | var : ∀ {v v_n out v_inner out' : Value} {a : String}
       {projs Pi : PathElems},
-      v = .var name v_inner →
+      v = .var a v_inner →
       projs = .var :: Pi →
-      out = .var name out' →
+      out = .var a out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | derefBox : ∀ {v v_n out v₀ out' : Value} {projs Pi : PathElems},
@@ -210,10 +210,10 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs v_n out
   /-- Write-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {v v_n out v_c v'_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
-      {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
-      v = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c →
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {projs Pi : PathElems},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       projs = .cycle :: Pi →
-      out = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v'_c →
+      out = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v'_c →
       Write v_c Pi v_n v'_c →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
@@ -305,9 +305,10 @@ inductive EnvWrite (Ω : Env) (π : Path) (v_n : Value) (Ω' : Env) : Prop where
 
 /-! ### Place evaluation
 
-The judgement `jplaceval(Ω, π, v, P, k, v', π')` evaluates the place projections `P` over the
-value `v` under capability `k`, starting from the value located at path prefix `π` in the
-environment `Ω`. It yields the accessed value `v'` and the final path `π'`.
+The judgement `jplaceval(Γ, Ω, π, v, P, k, v', π')` evaluates the place projections `P` over
+the value `v` under capability `k` in the lifetime context `Γ`, starting from the value located
+at path prefix `π` in the environment `Ω`. It yields the accessed value `v'` and the final path
+`π'`. The lifetime context is needed by the capability checks of the dereference rules.
 
 The environment `Ω` and prefix path `π` are threaded because, when dereferencing a shared
 borrow, evaluation jumps to a shared loan located elsewhere in the environment (via `EnvRead`)
@@ -351,14 +352,14 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
       continues from its value. -/
-  | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value}
+  | derefShrBorrow : ∀ {π π_l π'' : Path} {v v_l v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α β : Option Lifetime} {τ : BC.Value} {vis : Bool}
       {P' : Projs} {k : Capa},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
-      EnvRead Ω π' (.shrLoan vis ℓ β vl) →
+      EnvRead Ω π_l (.shrLoan vis ℓ β v_l) →
       (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
-      PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P' k v' π'' →
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l P' k v' π'' →
       PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
@@ -447,7 +448,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
 
-/-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
+/-- Place evaluation `Γ, Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path. -/
 @[rules_ext PlaceEval "Place", typst "jplaceg" [true, true, true, true, true, true]]
 inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)

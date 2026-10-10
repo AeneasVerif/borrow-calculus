@@ -26,16 +26,16 @@ private theorem support_of_mem {α : Type} {P : String → Prop}
 
 theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
     (ht : ∀ a ∈ τ.typeVars,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    ((τ.subst σ).subst δ).subst eraseLifetimes =
-      (τ.subst ρ).subst eraseLifetimes := by
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    ((τ.subst σ).subst δ).eraseLifetimes =
+      (τ.subst ρ).eraseLifetimes := by
   cases τ with
-  | lit l => simp only [BC.Value.subst]
+  | lit l => simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes]
   | symbolic s τ =>
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes]
   | ifThenElse s τ₀ τ₁ =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes]
       congr 1
       · exact observe_value δ σ ρ τ₀ (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ τ₁ (fun a ha => (ht a).2 ha)
@@ -44,43 +44,43 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       exact ht a (by simp [BC.Value.typeVars])
   | tuple ts =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, List.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def]
       congr 1
       apply List.map_congr_left
       intro τ hτ
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | mutBorrow α tp tc =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
       congr 1
       · exact observe_value δ σ ρ tp (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ tc (fun a ha => (ht a).2 ha)
   | resBorrow α p β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | resLoan α p c β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1.1 ha)
       · exact observe_value δ σ ρ c (fun a ha => (ht a).1.2 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | shrBorrow α τ | mutLoan α τ | shrLoan α τ =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
       congr 1
       exact observe_value δ σ ρ τ ht
   | box τ | bot τ =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes]
       congr 1
       exact observe_value δ σ ρ τ ht
   | fnPtr ts τ =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, List.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def]
       congr 1
       · apply List.map_congr_left
         intro τ' hτ'
@@ -88,14 +88,15 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       · exact observe_value δ σ ρ τ (fun a ha => (ht a).2 ha)
   | adt T αs ts =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, List.map_map, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map,
+        Option.map_map, Function.comp_def]
       congr 1
       apply List.map_congr_left
       intro τ hτ
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | cons T tag ts vs =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, List.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def]
       congr 1
       · apply List.map_congr_left
         intro τ hτ
@@ -107,21 +108,21 @@ termination_by sizeOf τ
 
 theorem observe_operand (δ σ ρ : BC.Subst) (op : BC.Operand)
     (ht : ∀ a ∈ op.typeVars,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    ((op.subst σ).subst δ).subst eraseLifetimes =
-      (op.subst ρ).subst eraseLifetimes := by
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseOp ((op.subst σ).subst δ) =
+      eraseOp (op.subst ρ) := by
   cases op with
-  | move p | copy p | lit lv => simp only [BC.Operand.subst]
+  | move p | copy p | lit lv => simp only [BC.Operand.subst, eraseOp]
   | tuple ops =>
       simp only [BC.Operand.typeVars] at ht
-      simp only [BC.Operand.subst, List.map_map, Function.comp_def]
+      simp only [BC.Operand.subst, eraseOp, List.map_map, Function.comp_def]
       congr 1
       apply List.map_congr_left
       intro op hop
       exact observe_operand δ σ ρ op (support_of_mem ht hop)
   | cons T tag αs ts ops =>
       simp only [BC.Operand.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Operand.subst, List.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Operand.subst, eraseOp, List.map_map, Function.comp_def]
       congr 1
       · apply List.map_congr_left
         intro τ hτ
@@ -133,26 +134,26 @@ termination_by sizeOf op
 
 theorem observe_rvalue (δ σ ρ : BC.Subst) (rv : BC.Rvalue)
     (ht : ∀ a ∈ rv.typeVars,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    ((rv.subst σ).subst δ).subst eraseLifetimes =
-      (rv.subst ρ).subst eraseLifetimes := by
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseRv ((rv.subst σ).subst δ) =
+      eraseRv (rv.subst ρ) := by
   cases rv with
   | op op | unOp u op | new op =>
       simp only [BC.Rvalue.typeVars] at ht
-      simp only [BC.Rvalue.subst]
+      simp only [BC.Rvalue.subst, eraseRv]
       congr 1
       exact observe_operand δ σ ρ op ht
   | mutBorrow p | resBorrow p | shrBorrow p => rfl
   | fnPtr f αs ts =>
       simp only [BC.Rvalue.typeVars] at ht
-      simp only [BC.Rvalue.subst, List.map_map, Function.comp_def]
+      simp only [BC.Rvalue.subst, eraseRv, List.map_map, Function.comp_def]
       congr 1
       apply List.map_congr_left
       intro τ hτ
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | binOp b op₀ op₁ =>
       simp only [BC.Rvalue.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Rvalue.subst]
+      simp only [BC.Rvalue.subst, eraseRv]
       congr 1
       · exact observe_operand δ σ ρ op₀ (fun a ha => (ht a).1 ha)
       · exact observe_operand δ σ ρ op₁ (fun a ha => (ht a).2 ha)
@@ -161,20 +162,20 @@ mutual
 
 theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
     (ht : ∀ a ∈ s.typeVars,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    ((s.subst σ).subst δ).subst eraseLifetimes =
-      (s.subst ρ).subst eraseLifetimes := by
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseStmt ((s.subst σ).subst δ) =
+      eraseStmt (s.subst ρ) := by
   cases s with
   | abort | nop | «return» | «break» n | «continue» n | free p =>
-      simp only [BC.Statement.subst]
+      simp only [BC.Statement.subst, eraseStmt]
   | assign p rv =>
       simp only [BC.Statement.typeVars] at ht
-      simp only [BC.Statement.subst]
+      simp only [BC.Statement.subst, eraseStmt]
       congr 1
       exact observe_rvalue δ σ ρ rv ht
   | call p f αs ts ops =>
       simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Statement.subst, List.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Statement.subst, eraseStmt, List.map_map, Function.comp_def]
       congr 1
       · apply List.map_congr_left
         intro τ hτ
@@ -184,7 +185,7 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
         exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
   | callPtr p op ops =>
       simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Statement.subst, List.map_map, Function.comp_def]
+      simp only [BC.Statement.subst, eraseStmt, List.map_map, Function.comp_def]
       congr 1
       · exact observe_operand δ σ ρ op (fun a ha => (ht a).1 ha)
       · apply List.map_congr_left
@@ -192,18 +193,18 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
         exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
   | switch p branches fallback =>
       simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Statement.subst]
+      simp only [BC.Statement.subst, eraseStmt]
       congr 1
       · exact observe_litBranches δ σ ρ branches (fun a ha => (ht a).1 ha)
       · exact observe_fallback δ σ ρ fallback (fun a ha => (ht a).2 ha)
   | «match» p branches =>
       simp only [BC.Statement.typeVars] at ht
-      simp only [BC.Statement.subst]
+      simp only [BC.Statement.subst, eraseStmt]
       congr 1
       exact observe_ctorBranches δ σ ρ branches ht
   | loop b =>
       simp only [BC.Statement.typeVars] at ht
-      simp only [BC.Statement.subst]
+      simp only [BC.Statement.subst, eraseStmt]
       congr 1
       exact observe_block δ σ ρ b ht
 termination_by BC.Statement.rank s
@@ -212,14 +213,14 @@ decreasing_by
 
 theorem observe_block (δ σ ρ : BC.Subst) (b : BC.Block)
     (ht : ∀ a ∈ BC.Block.typeVars b,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    BC.Block.subst eraseLifetimes (BC.Block.subst δ (BC.Block.subst σ b)) =
-      BC.Block.subst eraseLifetimes (BC.Block.subst ρ b) := by
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseBlock (BC.Block.subst δ (BC.Block.subst σ b)) =
+      eraseBlock (BC.Block.subst ρ b) := by
   cases b with
   | nil => rfl
   | cons s b =>
       simp only [BC.Block.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Block.subst]
+      simp only [BC.Block.subst, eraseBlock]
       congr 1
       · exact observe_statement δ σ ρ s (fun a ha => (ht a).1 ha)
       · exact observe_block δ σ ρ b (fun a ha => (ht a).2 ha)
@@ -229,13 +230,13 @@ decreasing_by
 
 theorem observe_litBranches (δ σ ρ : BC.Subst) (bs : BC.PartialMap BC.Literal.Val BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsLitBranches bs,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    BC.Statement.substLitBranches eraseLifetimes
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseLitBranches
         (BC.Statement.substLitBranches δ (BC.Statement.substLitBranches σ bs)) =
-      BC.Statement.substLitBranches eraseLifetimes (BC.Statement.substLitBranches ρ bs) := by
+      eraseLitBranches (BC.Statement.substLitBranches ρ bs) := by
   cases bs with
   | mk dom get =>
-      simp only [BC.Statement.substLitBranches]
+      simp only [BC.Statement.substLitBranches, eraseLitBranches]
       congr 1
       funext k h
       apply observe_block δ σ ρ (get k h)
@@ -248,13 +249,13 @@ decreasing_by statement_rank_decreasing
 
 theorem observe_ctorBranches (δ σ ρ : BC.Subst) (bs : BC.PartialMap Nat BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsCtorBranches bs,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    BC.Statement.substCtorBranches eraseLifetimes
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseCtorBranches
         (BC.Statement.substCtorBranches δ (BC.Statement.substCtorBranches σ bs)) =
-      BC.Statement.substCtorBranches eraseLifetimes (BC.Statement.substCtorBranches ρ bs) := by
+      eraseCtorBranches (BC.Statement.substCtorBranches ρ bs) := by
   cases bs with
   | mk dom get =>
-      simp only [BC.Statement.substCtorBranches]
+      simp only [BC.Statement.substCtorBranches, eraseCtorBranches]
       congr 1
       funext k h
       apply observe_block δ σ ρ (get k h)
@@ -267,15 +268,15 @@ decreasing_by statement_rank_decreasing
 
 theorem observe_fallback (δ σ ρ : BC.Subst) (b : Option BC.Block)
     (ht : ∀ a ∈ BC.Statement.typeVarsFallback b,
-      ((σ.ty a).subst δ).subst eraseLifetimes = (ρ.ty a).subst eraseLifetimes) :
-    BC.Statement.substFallback eraseLifetimes
+      ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    eraseFallback
         (BC.Statement.substFallback δ (BC.Statement.substFallback σ b)) =
-      BC.Statement.substFallback eraseLifetimes (BC.Statement.substFallback ρ b) := by
+      eraseFallback (BC.Statement.substFallback ρ b) := by
   cases b with
   | none => rfl
   | some b =>
       simp only [BC.Statement.typeVarsFallback] at ht
-      simp only [BC.Statement.substFallback]
+      simp only [BC.Statement.substFallback, eraseFallback]
       congr 1
       exact observe_block δ σ ρ b ht
 termination_by BC.Statement.fallbackRank b

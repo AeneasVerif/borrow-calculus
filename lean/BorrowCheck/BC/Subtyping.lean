@@ -97,8 +97,10 @@ def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). Apart from `SharedSubtype-FnPtr`, which compares the
-types manipulated by a function pointer with the regular subtyping judgement, it only
-depends on `Compat`, not on `Subtype`. Note that
+types manipulated by a function pointer with the regular subtyping judgement, and
+`SharedSubtype-Adt`, which compares the type arguments of the parameters marked as
+callable with the (variance-indexed) regular subtyping judgement, it only depends on
+`Compat`, not on `Subtype`. Note that
 the lifetimes of shared loans are unconstrained: in exchange, we forbid creating shared
 reborrows out of shared loans hidden behind a shared borrow. It is mutually defined with
 its variance-indexed version, used by the ADT rules. -/
@@ -344,7 +346,10 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ v₀ v₁
 
 /-- `shared_subtype(𝒟, Δ, Γ, variance, τ, τ')`: shared subtyping indexed by a
-    variance. Invariance is shared *equivalence*. -/
+    variance. Invariance is shared *equivalence*.
+
+    Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
+    reference only introduces it as an abbreviation, not as a rule figure. -/
 @[rules "Variance-indexed shared subtyping", "SharedSubtypeV", typst "vssubtype" [true, true, true, true, true, true]]
 inductive SharedSubtypeV :
     DeclCtx → TyVarCtx → LftCtx → Variance → Value → Value → Prop where
@@ -365,7 +370,8 @@ inductive SharedSubtypeV :
 -- Subtyping `D, Δ, Γ, Α ⊢ τ ≤ τ'` and forgettability
 -- `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. They are mutually defined with shared
 -- subtyping because `SharedSubtype-FnPtr` compares the inputs and the output
--- of function pointers with the *regular* subtyping judgement.
+-- of function pointers, and `SharedSubtype-Adt` the type arguments of the
+-- parameters marked as callable, with the *regular* subtyping judgement.
 
 @[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true, true]]
 inductive Subtype :
@@ -624,7 +630,10 @@ inductive Subtype :
       Subtype D Δ Γ Α v₀ v₁
 
 /-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
-    Invariance is type *equivalence*. -/
+    Invariance is type *equivalence*.
+
+    Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
+    reference only introduces it as an abbreviation, not as a rule figure. -/
 @[rules "Variance-indexed subtyping", "SubtypeV", typst "vsubtype" [true, true, true, true, true, true]]
 inductive SubtypeV :
     DeclCtx → TyVarCtx → LftCtx → Variance → Value → Value → Prop where

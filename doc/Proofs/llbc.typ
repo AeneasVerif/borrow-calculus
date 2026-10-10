@@ -872,10 +872,8 @@ results in anonymous bindings.
         quad #ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad cal(D) tack.r #layout($v_k$) ~
-        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
+      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)
+        quad forall k. quad cal(D) tack.r #layout($v_k$) ~ tau_k^"f"$,
       $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,
     ) $,

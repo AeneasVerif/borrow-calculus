@@ -386,10 +386,7 @@ theorem callee_sourceTransport
   have hcallHook : ∀ (Ξ : BC.LftCtx) (a : BC.Value), a.Callable D f_d.tyVarCtx Ξ →
       (a.subst σ).Callable D Δ.toBC (liftContext Γ Ξ σ.applyLft) := by
     intro Ξ a ha
-    have hallSubst : ∀ τ : BC.Value, τ.AllLiveLifetimes Ξ →
-        (τ.subst σ).AllLiveLifetimes (liftContext Γ Ξ σ.applyLft) :=
-      fun τ hτ => callee_allLive_subst hσty hfallback hlLive hτ
-    exact callee_callable_subst hσty hcallτ hallSubst
+    exact callee_callable_subst hσty hcallτ
       (fun α hα => (liftContext_live _ _ _ _).mpr (Or.inl hα))
       (fun α hα => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, hα, rfl⟩)) ha
   have hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),

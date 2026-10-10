@@ -23,9 +23,8 @@ namespace BorrowCheck.BC
 
 /-- Callability is monotone in the liveness predicates. -/
 theorem Value.CallableAt.mono {D : DeclCtx} {Δ : TyVarCtx}
-    {live live' : Option Lifetime → Prop} {allLive allLive' : Value → Prop}
-    (hl : ∀ α, live α → live' α) (ha : ∀ τ, allLive τ → allLive' τ) :
-    ∀ (τ : Value), τ.CallableAt D Δ live allLive → τ.CallableAt D Δ live' allLive' := by
+    {live live' : Option Lifetime → Prop} (hl : ∀ α, live α → live' α) :
+    ∀ (τ : Value), τ.CallableAt D Δ live → τ.CallableAt D Δ live' := by
   intro τ
   induction τ using Value.induct with
   | lit => intro _; simp only [Value.CallableAt]
@@ -49,9 +48,8 @@ theorem Value.CallableAt.mono {D : DeclCtx} {Δ : TyVarCtx}
   | adt T αs τs ih =>
       intro h
       simp only [Value.CallableAt] at h ⊢
-      obtain ⟨T_d, hT, hC, hα, hall, hτ⟩ := h
-      exact ⟨T_d, hT, hC, fun α hα' => hl _ (hα α hα'), fun τ hτ' => ha _ (hall τ hτ'),
-        fun j hj hc => ih _ (List.getElem_mem hj) (hτ j hj hc)⟩
+      obtain ⟨T_d, hT, hC, hα, hτ⟩ := h
+      exact ⟨T_d, hT, hC, fun α hα' => hl _ (hα α hα'), fun τ hτ' => ih τ hτ' (hτ τ hτ')⟩
   | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [Value.CallableAt] at h ⊢
@@ -844,9 +842,8 @@ theorem Values.AllLiveLifetimes.endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 /-- Callability implies callability where `∅` is considered live. -/
 theorem Value.Callable.callableAtValid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
     (h : τ.Callable D Δ Γ) :
-    τ.CallableAt D Δ (LftLiveOpt Γ) (Value.AllValidLifetimes Γ) :=
-  Value.CallableAt.mono (fun _ hα => LftLiveNonempty.liveOpt hα)
-    (fun τ hτ => Value.AllLiveLifetimes.allValid τ hτ) τ h
+    τ.CallableAt D Δ (LftLiveOpt Γ) :=
+  Value.CallableAt.mono (fun _ hα => LftLiveNonempty.liveOpt hα) τ h
 
 /-- The instantiated signature of a declared function at well-formed type
     arguments is well formed. -/
@@ -1420,12 +1417,11 @@ theorem Value.isMoveable.mapOptNoLayout {D : DeclCtx} {Δ : TyVarCtx}
 /-- Callability is transported along a lifetime map that transports both
     liveness predicates. -/
 theorem Value.CallableAt.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
-    {live live' : Option Lifetime → Prop} {allLive allLive' : Value → Prop}
+    {live live' : Option Lifetime → Prop}
     {g : Option Lifetime → Option Lifetime}
-    (hlive : ∀ α, live α → live' (g α))
-    (hall : ∀ τ, allLive τ → allLive' (τ.mapOptLifetimes g)) :
-    ∀ τ : Value, τ.CallableAt D Δ live allLive →
-      (τ.mapOptLifetimes g).CallableAt D Δ live' allLive' := by
+    (hlive : ∀ α, live α → live' (g α)) :
+    ∀ τ : Value, τ.CallableAt D Δ live →
+      (τ.mapOptLifetimes g).CallableAt D Δ live' := by
   intro τ
   induction τ using Value.induct with
   | lit => intro _; simp only [Value.mapOptLifetimes, Value.CallableAt]
@@ -1451,17 +1447,14 @@ theorem Value.CallableAt.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
   | adt T αs τs ih =>
       intro h
       simp only [Value.mapOptLifetimes, Value.CallableAt] at h ⊢
-      obtain ⟨T_d, hd, hc, hα, hτ, hsel⟩ := h
-      refine ⟨T_d, hd, hc, ?_, ?_, ?_⟩
+      obtain ⟨T_d, hd, hc, hα, hτ⟩ := h
+      refine ⟨T_d, hd, hc, ?_, ?_⟩
       · intro α' hα'
         obtain ⟨α, hαm, rfl⟩ := List.mem_map.mp hα'
         exact hlive α (hα α hαm)
       · intro τ' hτ'
         obtain ⟨τ, hτm, rfl⟩ := List.mem_map.mp hτ'
-        exact hall τ (hτ τ hτm)
-      · intro j hj hcl
-        have hj' : j < τs.length := by simpa using hj
-        simpa only [List.getElem_map] using ih _ (List.getElem_mem hj') (hsel j hj' hcl)
+        exact ih τ hτm (hτ τ hτm)
   | cons T n τs υs _ ihυ =>
       intro h
       simp only [Value.mapOptLifetimes, Value.CallableAt] at h ⊢
@@ -2146,8 +2139,8 @@ theorem Value.AllValidLifetimes.endLifetimes {D : DeclCtx} {Γ Γ' Ξ : LftCtx}
 theorem Value.CallableAt.endLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx}
     (hlive : ∀ α, LftLiveOpt Γ α → LftLiveOpt Γ' α) {τ τ' : Value}
     (he : τ.EndLifetimes D Ξ τ') :
-    τ.CallableAt D Δ (LftLiveOpt Γ) (Value.AllValidLifetimes Γ) →
-      τ'.CallableAt D Δ (LftLiveOpt Γ') (Value.AllValidLifetimes Γ') := by
+    τ.CallableAt D Δ (LftLiveOpt Γ) →
+      τ'.CallableAt D Δ (LftLiveOpt Γ') := by
   have hite : ∀ α, LftLiveOpt Γ α → LftLiveOpt Γ' (if LftDead Ξ α then none else α) := by
     intro α hα
     by_cases hd : LftDead Ξ α
@@ -2173,17 +2166,13 @@ theorem Value.CallableAt.endLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ :
       intro h
       subst he he'
       simp only [Value.CallableAt] at h ⊢
-      obtain ⟨T_d, hd, hc, hα, hτ, hsel⟩ := h
-      refine ⟨T_d, hd, hc, ?_, ?_, ?_⟩
+      obtain ⟨T_d, hd, hc, hα, hτ⟩ := h
+      refine ⟨T_d, hd, hc, ?_, ?_⟩
       · intro α hαm
         simp only [endLftArgs, List.mem_map] at hαm
         obtain ⟨α₀, hα₀, rfl⟩ := hαm
         exact hite α₀ (hα α₀ hα₀)
-      · exact List.forall_mem_of_getElem_rel hlen
-          (fun i hi hv => Value.AllValidLifetimes.endLifetimes hlive (hτs i hi) hv) hτ
-      · intro j hj hcl
-        have hj' : j < _ := hlen ▸ hj
-        exact ih j hj' (hsel j hj' hcl)
+      · exact List.forall_mem_of_getElem_rel hlen ih hτ
   | cons he he' _ _ hlenυ _ ih =>
       intro h
       subst he he'
@@ -2425,12 +2414,11 @@ theorem Value.AllValidLifetimes.lftMapRel {Γ Γ' : LftCtx} {g : Option Lifetime
 
 /-- Callability is transported along a lifetime map. -/
 theorem Value.CallableAt.lftMapRel {D : DeclCtx} {Δ : TyVarCtx}
-    {live live' : Option Lifetime → Prop} {allLive allLive' : Value → Prop}
+    {live live' : Option Lifetime → Prop}
     {g : Option Lifetime → Option Lifetime}
-    (hlive : ∀ α, live α → live' (g α))
-    (hall : ∀ τ τ', Value.LftMapRel g τ τ' → allLive τ → allLive' τ') {τ τ' : Value}
+    (hlive : ∀ α, live α → live' (g α)) {τ τ' : Value}
     (h : Value.LftMapRel g τ τ') :
-    τ.CallableAt D Δ live allLive → τ'.CallableAt D Δ live' allLive' := by
+    τ.CallableAt D Δ live → τ'.CallableAt D Δ live' := by
   induction h with
   | lit => intro _; simp only [Value.CallableAt]
   | var => intro hc; simpa only [Value.CallableAt] using hc
@@ -2444,15 +2432,12 @@ theorem Value.CallableAt.lftMapRel {D : DeclCtx} {Δ : TyVarCtx}
   | adt hlen hrel ih =>
       intro hc
       simp only [Value.CallableAt] at hc ⊢
-      obtain ⟨T_d, hd, hcl, hα, hτ, hsel⟩ := hc
-      refine ⟨T_d, hd, hcl, ?_, ?_, ?_⟩
+      obtain ⟨T_d, hd, hcl, hα, hτ⟩ := hc
+      refine ⟨T_d, hd, hcl, ?_, ?_⟩
       · intro α hαm
         obtain ⟨α₀, hα₀, rfl⟩ := List.mem_map.mp hαm
         exact hlive α₀ (hα α₀ hα₀)
-      · exact List.forall_mem_of_getElem_rel hlen (fun i hi => hall _ _ (hrel i hi)) hτ
-      · intro j hj hcj
-        have hj' : j < _ := hlen ▸ hj
-        exact ih j hj' (hsel j hj' hcj)
+      · exact List.forall_mem_of_getElem_rel hlen ih hτ
   | cons hlen _ ih =>
       intro hc
       simp only [Value.CallableAt] at hc ⊢

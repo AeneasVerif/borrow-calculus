@@ -58,7 +58,7 @@ theorem call_simulation
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
     intro q hq P name w hr
     exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
-  obtain ⟨out, he, ho, hnamespace, hf⟩ :=
+  obtain ⟨out, he, ho, -⟩ :=
     call_frozen_induction_step hD hbchk (n := n) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf

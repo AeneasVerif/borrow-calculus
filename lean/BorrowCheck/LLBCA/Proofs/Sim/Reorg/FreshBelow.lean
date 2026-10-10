@@ -19,32 +19,6 @@ namespace BorrowCheck.BC
 
 open scoped Classical
 
-/-- `Γ` extended with a fresh live lifetime `γ` placed below every live
-    lifetime of `Γ`. -/
-noncomputable def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) : LftCtx where
-  live := insert γ Γ.live
-  frozen := Γ.frozen
-  constraints := Γ.constraints ∪ Γ.live.image (fun l => (⟨γ, l⟩ : LftConstraint))
-  frozenLive := fun _ hα => Finset.mem_insert_of_mem (Γ.frozenLive hα)
-  liveValid := by
-    intro c hc
-    rcases Finset.mem_union.mp hc with hc | hc
-    · exact ⟨Finset.mem_insert_of_mem (Γ.liveValid c hc).1,
-        Finset.mem_insert_of_mem (Γ.liveValid c hc).2⟩
-    · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
-      exact ⟨Finset.mem_insert_self _ _, Finset.mem_insert_of_mem hl⟩
-
-/-- Every lifetime context has a fresh lifetime. -/
-theorem LftCtx.exists_fresh (Γ : LftCtx) : ∃ γ, Γ.fresh γ := by
-  obtain ⟨γ, hγ⟩ : ∃ γ : Lifetime, γ ∉ Γ.live := by
-    refine ⟨⟨String.ofList (List.replicate (Γ.live.sup (fun α => α.name.length) + 1) '#')⟩, ?_⟩
-    intro h
-    have hb := Finset.le_sup (f := fun α : Lifetime => α.name.length) h
-    simp only [String.length_ofList, List.length_replicate] at hb
-    omega
-  exact ⟨γ, hγ, fun h => hγ (Γ.frozenLive h), fun c hc =>
-    ⟨fun he => hγ (he ▸ (Γ.liveValid c hc).1), fun he => hγ (he ▸ (Γ.liveValid c hc).2)⟩⟩
-
 /-- Only `γ` itself (or a dead lifetime) is below the fresh lifetime. -/
 theorem LftLe.freshBelow_to_fresh {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
     {a b : Option Lifetime} (hle : LftLe (Γ.freshBelow γ) a b) (hb : b = some γ) :

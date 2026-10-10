@@ -1,0 +1,638 @@
+/-
+  BorrowCheck.BC.Proofs.DeepTF.Defs — a *deep* trans-free normal form of BC regular
+  and shared subtyping.
+
+  `SubtypeTF` (`TransFree.lean`) removes `Subtype-Trans` but keeps the premises of
+  `Subtype-FnPtr` and `Subtype-SharedBorrow` as core derivations, which may again
+  use `Subtype-Trans` / `SharedSubtype-Trans` through arbitrary intermediate types.
+  `SubtypeDTF` / `SharedDTF` are trans-free all the way down: every type compared
+  anywhere in a derivation is reached by structural rules from the two endpoints
+  (or is an instantiated field of an ADT of an endpoint).
+
+  This is what the `∅ ↦ γ` instantiation lemma for function pointers needs
+  (`DeepTF/SubstEmpty.lean`): between a source that is callable when `∅` is
+  considered live and a callable target, no intermediate type contains a loan, so
+  the substitution can be pushed through the derivation polarity by polarity.
+
+  Soundness (`SubtypeDTF.toSubtype`, `SharedDTF.toShared`) is proved here;
+  completeness is `DTF.complete` (`DeepTF/Completeness.lean`), by the cut
+  elimination of `DeepTF/Cut.lean`.
+-/
+module
+
+public import BorrowCheck.BC.Proofs.TransFree
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+mutual
+
+/-- `SubtypeTF` made *deep*: the premises of `Subtype-FnPtr` and of
+    `Subtype-SharedBorrow` are themselves trans-free (`SubtypeDTF`, `SharedDTF`),
+    so that every type compared anywhere in a derivation is reached by structural
+    rules only. -/
+inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → LftSet → Value → Value → Prop where
+  /-- Subtype-Refl -/
+  | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
+      v₀ = τ →
+      SubtypeDTF D Δ Γ Α v₀ τ
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) → v₁ = lit.toType →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
+      SubtypeDTF D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value}
+      {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SubtypeDTF D Δ Γ Α τ₀ τ'₀ → SubtypeDTF D Δ Γ Α τ₁ τ'₁ →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Focus symbolic elimination at the literal annotation of the source. -/
+  | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}
+      {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      SubtypeDTF D Δ Γ Α (.lit τ_lit) w →
+      SubtypeDTF D Δ Γ Α v w
+  /-- Subtype-MutableBorrow -/
+  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
+      v₀ = .mutBorrow α τ_p τ_c →
+      v₁ = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
+      SubtypeDTF D Δ Γ ∅ τ'_p τ_p →
+      SubtypeDTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedBorrow -/
+  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrBorrow α τ →
+      v₁ = .shrBorrow β τ' →
+      LftGe Γ α β →
+      SharedDTF D Δ Γ τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan -/
+  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ →
+      v₁ = .mutLoan β τ' →
+      LftLe Γ α β →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan -/
+  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = .shrLoan β τ' →
+      LftLe Γ α β →
+      SubtypeDTF D Δ Γ (insert β Α) τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
+      LftGe Γ α α' → LftLe Γ β β' →
+      SubtypeDTF D Δ Γ ∅ τ'_p τ_p →
+      SubtypeDTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeDTF D Δ Γ Α τ_f τ'_f →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      v₁ = .resBorrow α' τ'_p β' τ'_f →
+      LftLe Γ α α' → LftGe Γ β β' →
+      SubtypeDTF D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
+      SubtypeDTF D Δ Γ ∅ τ'_f τ_f →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Focused activation after shortening the reservation to none. The current
+      is first relaxed (core `Subtype`, at the reservation's filter) to an
+      intermediate `e`, which carries the activation guard. -/
+  | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      Compat D τ_p τ_c → Compat D τ_c τ_f →
+      Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
+      Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) →
+      SubtypeDTF D Δ Γ Α (.mutLoan β τ_f) v₁ →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      LftDead Γ α →
+      SubtypeDTF D Δ Γ Α (.mutBorrow β τ_f τ_p) v₁ →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  | resLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      v₁ = .resLoan α τ_p τ_c β τ_f →
+      LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
+      SubtypeDTF D Δ Γ Α v₀ (.mutLoan β τ_f) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Reverse at none, followed by the permitted increase of reservation α. -/
+  | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₁ = .resBorrow α τ_p β τ_f →
+      SubtypeDTF D Δ Γ Α v₀ (.mutBorrow β τ_f τ_p) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Subsumed -/
+  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      β ∈ Α →
+      LftLe Γ α β →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Box -/
+  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
+      v₀ = .box τ →
+      v₁ = .box τ' →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Tuple -/
+  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs →
+      v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        SubtypeDTF D Δ Γ Α τs[i] τs'[i]) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Bot -/
+  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
+      v₀ = τ →
+      v₁ = .bot τ_b →
+      Forgettable D Δ Γ Α false τ →
+      Compat D τ_b τ →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Dead-Left -/
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ →
+      v₁ = τ' →
+      LftDead Γ α →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Dead-Left -/
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      LftDead Γ α →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Right -/
+  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      SubtypeDTF D Δ (Γ.kill α) Α τ τ' →
+      Forgettable D Δ Γ Α true τ →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableLoan-Same -/
+  | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      SubtypeDTF D Δ Γ Α τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Right -/
+  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .shrLoan α τ' →
+      SubtypeDTF D Δ Γ (insert α Α) τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Adt -/
+  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T αs τs →
+      v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length),
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length),
+        SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Cons -/
+  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {n : Nat}
+      {τs τs' υs υs' : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), SubtypeDTF D Δ Γ Α υs[k] υs'[k]) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Cons-Adt -/
+  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl} {n : Nat}
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      n < T_d.constructors.length →
+      T_d.fieldTypes n αs' τs' = τf →
+      (hlenυ : υs.length = τf.length) →
+      (∀ k (hk : k < υs.length), SubtypeDTF D Δ Γ Α υs[k] τf[k]) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-Adt-Struct -/
+  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T αs τs →
+      v₁ = .cons T 0 τs' υs →
+      D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
+      T_d.constructors.length = 1 →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      T_d.fieldTypes 0 αs τs = τf →
+      (hlenυ : τf.length = υs.length) →
+      (∀ k (hk : k < τf.length), SubtypeDTF D Δ Γ Α τf[k] υs[k]) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Proof-only folded comparison via a structure's unfold/refold round trip.
+      Metadata is compatible; instantiated fields carry the recursive comparison. -/
+  | adtStructAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T αs τs →
+      v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      αs.length = T_d.lifetimes.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        SubtypeDTF D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k]
+          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+  /-- Subtype-FnPtr, with deep premises. -/
+  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr τs τ → v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), SubtypeDTF D Δ Γ ∅ τs'[k] τs[k]) →
+      SubtypeDTF D Δ Γ ∅ τ τ' →
+      SubtypeDTF D Δ Γ Α v₀ v₁
+
+/-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
+    three constructors call `SubtypeDTF` at `∅`. -/
+inductive SubtypeVDTF (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Variance → Value → Value → Prop where
+  /-- SubtypeV-Covariant -/
+  | covariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SubtypeDTF D Δ Γ ∅ τ τ' →
+      SubtypeVDTF D Δ Γ .covariant τ τ'
+  /-- SubtypeV-Contravariant -/
+  | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SubtypeDTF D Δ Γ ∅ τ' τ →
+      SubtypeVDTF D Δ Γ .contravariant τ τ'
+  /-- SubtypeV-Invariant -/
+  | invariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SubtypeDTF D Δ Γ ∅ τ τ' →
+      SubtypeDTF D Δ Γ ∅ τ' τ →
+      SubtypeVDTF D Δ Γ .invariant τ τ'
+
+/-- Trans-free shared subtyping: the rules of `SharedSubtype` without
+    `SharedSubtype-Trans`, with deep premises, enriched with the folded structure
+    comparison `adtStructAdt` and with focused forms of symbolic elimination and of
+    the reserved conversions (each followed or preceded by a continuation). The
+    unfocused reserved conversions are the focused ones with a reflexive
+    continuation, so they are not repeated. -/
+inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value → Prop where
+  /-- SharedSubtype-Refl -/
+  | refl : ∀ {Γ : LftCtx} {v₀ τ : Value},
+      v₀ = τ → SharedDTF D Δ Γ v₀ τ
+  | literalValue : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {lit : Literal.Val},
+      v₀ = .lit (.val lit) → v₁ = lit.toType → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-MutableBorrow -/
+  | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
+      v₀ = .mutBorrow α τ_p τ_c → v₁ = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
+      SharedDTF D Δ Γ τ'_p τ_p →
+      SharedDTF D Δ Γ τ_c τ'_c →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-SharedBorrow -/
+  | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrBorrow α τ → v₁ = .shrBorrow β τ' →
+      LftGe Γ α β → SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-MutableLoan -/
+  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ → v₁ = .mutLoan β τ' →
+      LftLe Γ α β → SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-SharedLoan -/
+  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ → v₁ = .shrLoan β τ' →
+      SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-ReservedBorrow -/
+  | resBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f → v₁ = .resBorrow α' τ'_p β' τ'_f →
+      LftLe Γ α α' → LftGe Γ β β' →
+      SharedDTF D Δ Γ τ_p τ'_p → SharedDTF D Δ Γ τ'_f τ_f →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-ReservedLoan -/
+  | resLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f → v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
+      LftGe Γ α α' → LftLe Γ β β' →
+      Compat D τ_p τ'_p →
+      SharedDTF D Δ Γ τ_c τ'_c → SharedDTF D Δ Γ τ_f τ'_f →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- Focused symbolic elimination, continued from the literal annotation. -/
+  | symbolicLeft : ∀ {Γ : LftCtx} {v w : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v = .symbolic s τ_lit →
+      SharedDTF D Δ Γ (.lit τ_lit) w → SharedDTF D Δ Γ v w
+  /-- Focused activation of a reserved borrow, followed by a continuation. -/
+  | resBorrowLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f → LftDead Γ α →
+      SharedDTF D Δ Γ (.mutBorrow β τ_f τ_p) v₁ → SharedDTF D Δ Γ v₀ v₁
+  /-- Focused reversal to a reserved borrow, preceded by a continuation. -/
+  | resBorrowRightF : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_f : Value},
+      v₁ = .resBorrow α τ_p β τ_f →
+      SharedDTF D Δ Γ v₀ (.mutBorrow β τ_f τ_p) → SharedDTF D Δ Γ v₀ v₁
+  /-- Focused activation of a reserved loan (after shortening its reservation to
+      `∅`), followed by a continuation. -/
+  | resLoanLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f → Compat D τ_p τ_c → Compat D τ_c τ_f →
+      SharedDTF D Δ Γ (.mutLoan β τ_f) v₁ → SharedDTF D Δ Γ v₀ v₁
+  /-- Focused `SharedSubtype-ReservedLoan-Dead-Right`, preceded by a continuation. -/
+  | resLoanRightF : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      v₁ = .resLoan α τ_p τ_c β τ_f → LftDead Γ α →
+      Compat D τ_p τ_c → Compat D τ_c τ_f →
+      SharedDTF D Δ Γ v₀ (.mutLoan β τ_f) → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Box -/
+  | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : Value},
+      v₀ = .box τ → v₁ = .box τ' → SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Tuple -/
+  | tuple : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs → v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), SharedDTF D Δ Γ τs[i] τs'[i]) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Bot -/
+  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
+      v₀ = τ → v₁ = .bot τ_p → Compat D τ τ_p → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-MutableLoan-Dead-Left -/
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
+      SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-SharedLoan-Left -/
+  | shrLoanLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ → v₁ = τ' →
+      SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-MutableLoan-Right -/
+  | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ → v₁ = .mutLoan α τ' →
+      SharedDTF D Δ (Γ.kill α) τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-SharedLoan-Right -/
+  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ → v₁ = .shrLoan α τ' →
+      SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Adt, with deep premises. -/
+  | adt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), T_d.callableClause j = true →
+        SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), T_d.callableClause j = false →
+        SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Cons -/
+  | cons : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {n : Nat}
+      {τs τs' υs υs' : List Value},
+      v₀ = .cons T n τs υs → v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), SharedDTF D Δ Γ υs[k] υs'[k]) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Cons-Adt -/
+  | consAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs → v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      n < T_d.constructors.length →
+      T_d.fieldTypes n αs' τs' = τf →
+      (hlenυ : υs.length = τf.length) →
+      (∀ k (hk : k < υs.length), SharedDTF D Δ Γ υs[k] τf[k]) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-Adt-Struct -/
+  | adtStruct : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T αs τs → v₁ = .cons T 0 τs' υs →
+      D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
+      T_d.constructors.length = 1 →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      T_d.fieldTypes 0 αs τs = τf →
+      (hlenυ : τf.length = υs.length) →
+      (∀ k (hk : k < τf.length), SharedDTF D Δ Γ τf[k] υs[k]) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- Proof-only folded comparison via a structure's unfold/refold round trip. -/
+  | adtStructAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      αs.length = T_d.lifetimes.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        SharedDTF D Δ Γ (T_d.fieldTypes 0 αs τs)[k]
+          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
+      SharedDTF D Δ Γ v₀ v₁
+  /-- SharedSubtype-FnPtr, with deep (regular) premises. -/
+  | fnPtr : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr τs τ → v₁ = .fnPtr τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), SubtypeDTF D Δ Γ ∅ τs'[k] τs[k]) →
+      SubtypeDTF D Δ Γ ∅ τ τ' →
+      SharedDTF D Δ Γ v₀ v₁
+  | symbolicElim : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit → SharedDTF D Δ Γ v₀ v₁
+  | symbolicSubtype : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {s : SymbolId}
+      {τ_lit τ'_lit : Literal.Ty},
+      v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
+      SharedDTF D Δ Γ (.lit τ_lit) (.lit τ'_lit) → SharedDTF D Δ Γ v₀ v₁
+  | ifThenElse : ∀ {Γ : LftCtx} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value} {s : SymbolId},
+      v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
+      SharedDTF D Δ Γ τ₀ τ'₀ → SharedDTF D Δ Γ τ₁ τ'₁ → SharedDTF D Δ Γ v₀ v₁
+
+/-- Trans-free mirror of `SharedSubtypeV`. -/
+inductive SharedVDTF (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Variance → Value → Value → Prop where
+  | covariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SharedDTF D Δ Γ τ τ' → SharedVDTF D Δ Γ .covariant τ τ'
+  | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SharedDTF D Δ Γ τ' τ → SharedVDTF D Δ Γ .contravariant τ τ'
+  | invariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+      SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ τ' τ → SharedVDTF D Δ Γ .invariant τ τ'
+
+end
+
+/-! ### Soundness -/
+
+mutual
+
+/-- A deep trans-free derivation is a derivation. -/
+theorem SubtypeDTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {a b : Value} : SubtypeDTF D Δ Γ Α a b → Subtype D Δ Γ Α a b
+  | .refl he => .refl he
+  | .literalValue he₀ he₁ => .literalValue he₀ he₁
+  | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
+  | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.toSubtype
+  | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.toSubtype h₁.toSubtype
+  | .symbolicLeft he h => .transRule (.symbolicElim he rfl) h.toSubtype
+  | .mutBorrow he₀ he₁ hl hp hc => .mutBorrow he₀ he₁ hl hp.toSubtype hc.toSubtype
+  | .shrBorrow he₀ he₁ hl h => .shrBorrow he₀ he₁ hl h.toShared
+  | .mutLoan he₀ he₁ hl h => .mutLoan he₀ he₁ hl h.toSubtype
+  | .shrLoan he₀ he₁ hl h => .shrLoan he₀ he₁ hl h.toSubtype
+  | .resLoan he₀ he₁ hα hβ hp hc hf =>
+      .resLoan he₀ he₁ hα hβ hp.toSubtype hc.toSubtype hf.toSubtype
+  | .resBorrow he₀ he₁ hα hβ hp hf => .resBorrow he₀ he₁ hα hβ hp.toSubtype hf.toSubtype
+  | .resLoanLeft he _ hcf hs hce hguard h => by
+      subst he
+      exact .transRule
+        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hs (.refl rfl))
+        (.transRule (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hguard)
+          h.toSubtype)
+  | .resBorrowLeft he hd h => .transRule (.resBorrowActivate he rfl hd) h.toSubtype
+  | .resLoanRight he hd hpc hcf h => .transRule h.toSubtype (.resLoanDeadRight rfl he hd hpc hcf)
+  | .resBorrowRight he h =>
+      .transRule h.toSubtype
+        (.transRule (.resBorrowRight (α := none) rfl rfl)
+          (.resBorrow rfl he (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+  | .shrLoanSubsumed he₀ he₁ hm hl h => .shrLoanSubsumed he₀ he₁ hm hl h.toSubtype
+  | .box he₀ he₁ h => .box he₀ he₁ h.toSubtype
+  | .tuple he₀ he₁ hlen h => .tuple he₀ he₁ hlen (fun i hi => (h i hi).toSubtype)
+  | .bot he₀ he₁ hf hc => .bot he₀ he₁ hf hc
+  | .mutLoanDeadLeft he₀ he₁ hd h => .mutLoanDeadLeft he₀ he₁ hd h.toSubtype
+  | .shrLoanDeadLeft he₀ he₁ hd h => .shrLoanDeadLeft he₀ he₁ hd h.toSubtype
+  | .mutLoanRight he₀ he₁ h hf => .mutLoanRight he₀ he₁ h.toSubtype hf
+  | .mutLoanSame he₀ he₁ h => .mutLoanSame he₀ he₁ h.toSubtype
+  | .shrLoanRight he₀ he₁ h => .shrLoanRight he₀ he₁ h.toSubtype
+  | .adt he₀ he₁ hd hlenα hα hlenτ h =>
+      .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => (h j hj).toSubtypeV)
+  | .cons he₀ he₁ hlenτ hc hlenυ h =>
+      .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => (h k hk).toSubtype)
+  | .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h =>
+      .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ (fun k hk => (h k hk).toSubtype)
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
+      .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => (h k hk).toSubtype)
+  | .adtStructAdt (T := T) (T_d := T_d) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
+      he₀ he₁ hd hone hlenα hlenα' hlenτ hc h => by
+      have hu : Subtype D Δ Γ Α a (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
+        .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl)
+          rfl rfl (fun _ _ => .refl rfl)
+      have hn : 0 < T_d.constructors.length := by omega
+      have hlenf : (T_d.fieldTypes 0 αs τs).length =
+          (T_d.fieldTypes 0 αs' τs').length := by
+        simp only [TypeDecl.fieldTypes, List.length_map]
+      exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf
+        (fun k hk => (h k hk).toSubtype))
+  | .fnPtr he₀ he₁ hlen hs h =>
+      .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toSubtype) h.toSubtype
+
+/-- The variance-indexed companion of `SubtypeDTF.toSubtype`. -/
+theorem SubtypeVDTF.toSubtypeV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {q : Variance} {a b : Value} : SubtypeVDTF D Δ Γ q a b → SubtypeV D Δ Γ q a b
+  | .covariant h => .covariant h.toSubtype
+  | .contravariant h => .contravariant h.toSubtype
+  | .invariant h h' => .invariant h.toSubtype h'.toSubtype
+
+/-- A deep trans-free shared derivation is a shared derivation. -/
+theorem SharedDTF.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} : SharedDTF D Δ Γ a b → SharedSubtype D Δ Γ a b
+  | .refl he => .refl he
+  | .literalValue he₀ he₁ => .literalValue he₀ he₁
+  | .mutBorrow he₀ he₁ hl hp hc => .mutBorrow he₀ he₁ hl hp.toShared hc.toShared
+  | .shrBorrow he₀ he₁ hl h => .shrBorrow he₀ he₁ hl h.toShared
+  | .mutLoan he₀ he₁ hl h => .mutLoan he₀ he₁ hl h.toShared
+  | .shrLoan he₀ he₁ h => .shrLoan he₀ he₁ h.toShared
+  | .resBorrow he₀ he₁ hα hβ hp hf => .resBorrow he₀ he₁ hα hβ hp.toShared hf.toShared
+  | .resLoan he₀ he₁ hα hβ hp hc hf => .resLoan he₀ he₁ hα hβ hp hc.toShared hf.toShared
+  | .symbolicLeft he h => .transRule (.symbolicElim he rfl) h.toShared
+  | .resBorrowLeft he hd h => .transRule (.resBorrowActivate he rfl hd) h.toShared
+  | .resBorrowRightF he h => .transRule h.toShared (.resBorrowRight rfl he)
+  | .resLoanLeft he hpc hcf h => by
+      subst he
+      exact .transRule
+        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
+        (.transRule (.resLoanActivate rfl rfl .empty hpc hcf) h.toShared)
+  | .resLoanRightF he hd hpc hcf h => .transRule h.toShared (.resLoanDeadRight rfl he hd hpc hcf)
+  | .box he₀ he₁ h => .box he₀ he₁ h.toShared
+  | .tuple he₀ he₁ hlen h => .tuple he₀ he₁ hlen (fun i hi => (h i hi).toShared)
+  | .bot he₀ he₁ hc => .bot he₀ he₁ hc
+  | .mutLoanDeadLeft he₀ he₁ hd h => .mutLoanDeadLeft he₀ he₁ hd h.toShared
+  | .shrLoanLeft he₀ he₁ h => .shrLoanLeft he₀ he₁ h.toShared
+  | .mutLoanRight he₀ he₁ h => .mutLoanRight he₀ he₁ h.toShared
+  | .shrLoanRight he₀ he₁ h => .shrLoanRight he₀ he₁ h.toShared
+  | .adt he₀ he₁ hd hlenα hα hlenτ hcal hsh =>
+      .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj hc => (hcal j hj hc).toSubtypeV)
+        (fun j hj hc => (hsh j hj hc).toSharedV)
+  | .cons he₀ he₁ hlenτ hc hlenυ h =>
+      .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => (h k hk).toShared)
+  | .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h =>
+      .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ (fun k hk => (h k hk).toShared)
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
+      .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => (h k hk).toShared)
+  | .adtStructAdt (T := T) (T_d := T_d) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
+      he₀ he₁ hd hone hlenα hlenα' hlenτ hc h => by
+      have hu : SharedSubtype D Δ Γ a (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
+        .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl)
+          rfl rfl (fun _ _ => .refl rfl)
+      have hn : 0 < T_d.constructors.length := by omega
+      have hlenf : (T_d.fieldTypes 0 αs τs).length =
+          (T_d.fieldTypes 0 αs' τs').length := by
+        simp only [TypeDecl.fieldTypes, List.length_map]
+      exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf
+        (fun k hk => (h k hk).toShared))
+  | .fnPtr he₀ he₁ hlen hs h =>
+      .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toSubtype) h.toSubtype
+  | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
+  | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.toShared
+  | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.toShared h₁.toShared
+
+/-- The variance-indexed companion of `SharedDTF.toShared`. -/
+theorem SharedVDTF.toSharedV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {q : Variance} {a b : Value} : SharedVDTF D Δ Γ q a b → SharedSubtypeV D Δ Γ q a b
+  | .covariant h => .covariant h.toShared
+  | .contravariant h => .contravariant h.toShared
+  | .invariant h h' => .invariant h.toShared h'.toShared
+
+end
+
+end BorrowCheck.BC
+
+end

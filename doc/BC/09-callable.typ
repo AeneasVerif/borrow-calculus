@@ -41,8 +41,8 @@ As ADTs use type variables in an opaque manner, we have to add special clauses f
 - an ADT declaration must declare all type variables that are used in function pointer
   types as `Callable`
 - an ADT may itself have an (optional) `Callable` clause
-- for an ADT to be `Callable`, it must have the clause, and all the type parameters
-  marked as `Callable` must be `Callable`
+- for an ADT to be `Callable`, it must have the clause, and all its type arguments
+  must be `Callable`
 
 #todo[
 For now we actually also forbid loans in `Callable`, we need to update that.
@@ -74,9 +74,7 @@ $
 &quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and
   #dfield($T_d$, "hasCallable") and \
 &quad quad (forall i. thin #jlftlive($Gamma$, $alpha^?_i$)) and
-  (forall j. thin #jalllive($Gamma$, $tau_j$)) and \
-&quad quad (forall j. thin #dat($T_d$, "callable", $j$) arrow.r.double
-  #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)) \
+  (forall j. thin #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)) \
 &#pcallable($cal(D)$, $Delta$, $Gamma$,
   tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)) =
   forall k. #pcallable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \

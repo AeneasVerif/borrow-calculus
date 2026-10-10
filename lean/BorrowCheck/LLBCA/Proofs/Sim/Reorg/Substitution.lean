@@ -2469,7 +2469,7 @@ private theorem BC.Value.Endable.substLifetimes {Δ : TyVarCtx}
 /-- Lifetime renaming preserves the well-formedness of a function pointer: the
     renaming commutes with the instantiation of the signature, and every
     component is renamed (callability via `BC.Value.CallableAt.mapOpt`). -/
-private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
+private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.WellFormed)
     (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx}
     (hcompat : LftSubstCompat σ Γ)
@@ -2480,9 +2480,15 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
       (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ)) allowDead := by
   obtain ⟨f_d, hf, -⟩ := id h
   have hstar := Value.WellFormed.fnPtr_star hf h
-  obtain ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hsub, -, -, hwfs, hsym, -, hmove, hforget, -⟩ := h
+  have hwEnd := Value.WellFormed.fnPtr_args_wellFormed hD h Γ
+  obtain ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hsub, -, -, hwfs, hsym, -, hmove, hforget, -, -⟩ := h
   have he : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
   subst he
+  have hw₀ : ∀ τ ∈ (if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs),
+      τ.WellFormed D Δ.toBC := by
+    cases allowDead with
+    | false => exact hwfs
+    | true => exact hwEnd
   let Γ' := BC.LftCtx.substLifetimesTight σ Γ
   have hsig : ∀ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
       (f_d'.sig αs₀ τs₀).type.substLifetimes σ =
@@ -2499,12 +2505,11 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
       (τ.mapOptLifetimes (Option.map σ)).AllValidLifetimes Γ' :=
     fun τ hτ => BC.Value.AllValidLifetimes.mapOpt hliveOpt τ hτ
   have hcallMap : ∀ τ : BC.Value,
-      τ.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) (BC.Value.AllValidLifetimes Γ) →
-      (τ.substLifetimes σ).CallableAt D Δ.toBC (BC.LftLiveOpt Γ')
-        (BC.Value.AllValidLifetimes Γ') := by
+      τ.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) →
+      (τ.substLifetimes σ).CallableAt D Δ.toBC (BC.LftLiveOpt Γ') := by
     intro τ hτ
     rw [BC.Value.substLifetimes_eq_mapOpt]
-    exact BC.Value.CallableAt.mapOpt hliveOpt hvalidMap τ hτ
+    exact BC.Value.CallableAt.mapOpt hliveOpt τ hτ
   have hmapGet : ∀ (τs₀ : List BC.Value) (j : Nat) (τ_j : BC.Value),
       (τs₀.map (BC.Value.substLifetimes σ))[j]? = some τ_j →
       ∃ τ₀ : BC.Value, τs₀[j]? = some τ₀ ∧ τ_j = τ₀.substLifetimes σ := by
@@ -2516,11 +2521,14 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
         simp only [hτ₀, Option.map_some, Option.some.injEq] at hj
         exact ⟨τ₀, rfl, hj.symm⟩
   have hstarMap : ∀ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value),
+      (∀ τ ∈ τs₀, τ.WellFormed D Δ.toBC) →
       FnPtrStar D Δ Γ f_d' αs₀ τs₀ →
       FnPtrStar D Δ Γ' f_d' (αs₀.map (fun α => α.map σ)) (τs₀.map (BC.Value.substLifetimes σ)) := by
-    intro αs₀ τs₀ hs
-    obtain ⟨hcall, hcons, hvalid, hcallc⟩ := hs
-    refine ⟨?_, ?_, ?_, ?_⟩
+    intro αs₀ τs₀ hw₀ hs
+    obtain ⟨hcall, hcons, hvalid, hcallc, hfr⟩ := hs
+    refine ⟨?_, ?_, ?_, ?_, FnPtrFresh.substLifetimes hD σ
+      (fun _ ha => BC.LftLive.substLifetimesTight hcompat ha)
+      (fun c hc => BC.LftLe.substLifetimesTight σ (hc := hcompat) (.assum hc)) hw₀ hvalid hfr⟩
     · rw [← hsig]
       exact hcallMap _ hcall
     · intro c hc
@@ -2532,9 +2540,9 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
       obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
       rw [BC.Value.substLifetimes_eq_mapOpt]
       exact hvalidMap τ₀ (hvalid τ₀ hτ₀)
-    · intro j τ_j hj hm
-      obtain ⟨τ₀, hτ₀, rfl⟩ := hmapGet τs₀ j τ_j hj
-      exact hcallMap τ₀ (hcallc j τ₀ hτ₀ hm)
+    · intro j τ hj hc
+      obtain ⟨τ₀, hτ₀, rfl⟩ := hmapGet τs₀ j τ hj
+      exact hcallMap τ₀ (hcallc j τ₀ hτ₀ hc)
   have hcommute : ∀ α : Option Lifetime,
       (if BC.LftDead Γ' (Option.map σ α) then none else Option.map σ α) =
         Option.map σ (if BC.LftDead Γ α then none else α) := by
@@ -2548,7 +2556,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
         else αs.map (fun α => α.map σ))
       (if allowDead then (τs.map (BC.Value.substLifetimes σ)).map (BC.Value.endDeadLifetimes Γ')
         else τs.map (BC.Value.substLifetimes σ)) := by
-    have hm := hstarMap _ _ hstar
+    have hm := hstarMap _ _ hw₀ hstar
     cases allowDead with
     | false => simpa only [Bool.false_eq_true, if_false] using hm
     | true =>
@@ -2570,7 +2578,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx}
   refine ⟨f_d', hf', by simpa using hlα, by simpa using hlτ, ?_,
     BC.Value.WellFormed.substLifetimes σ hwτ, ?_, htarget.1,
     BC.FunDecl.satisfies_sig_iff.mpr htarget.2.1, ?_, ?_, htarget.2.2.1,
-    ?_, ?_, htarget.2.2.2⟩
+    ?_, ?_, htarget.2.2.2.1, htarget.2.2.2.2⟩
   · obtain ⟨τs', τ', rfl⟩ := hshape
     simp only [BC.Value.substLifetimes]
     exact ⟨_, _, rfl⟩
@@ -2711,7 +2719,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         | lit =>
             simp only [Value.substLifetimes, Value.WellFormed]
         | fnPtr f αs τs τ_fn =>
-            exact Value.WellFormed.fnPtr_substLifetimes σ hcompat h
+            exact Value.WellFormed.fnPtr_substLifetimes hD σ hcompat h
         | var name inner =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := h
             have hfrozenSub :=
@@ -5536,7 +5544,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΓ' hfrozen (fun _ => hDeadBack)
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hfrozen (fun _ => hDeadBack)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread

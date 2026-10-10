@@ -1,7 +1,9 @@
 /-
   BorrowCheck.BC.Declarations — Type declarations and the declaration context
 
-  See `doc/BC/01-grammar.typ` (§ Type declarations) for the canonical definitions.
+  See `doc/BC/14-adt.typ` (§ Type declarations) and `doc/BC/15-functions.typ`
+  (§ Function declarations) for the canonical definitions; the grammar of the
+  declaration context is in `doc/BC/01-grammar.typ`.
 -/
 module
 
@@ -98,7 +100,7 @@ structure TypeDecl where
       (`doc/BC/14-adt.typ`). -/
   callable : List Bool
   /-- The optional `has Callable` marker: when present, the type is callable
-      if its lifetimes are live and the marked type parameters are callable;
+      if its lifetimes are live and all its type arguments are callable;
       its absence means the type is *not* callable (`doc/BC/09-callable.typ`). -/
   hasCallable : Bool
 

@@ -2674,7 +2674,8 @@ private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
     BC.EndCtx.refl _
   obtain ⟨f_d, hf, -⟩ := id hwf
   have hstar := Value.WellFormed.fnPtr_star hf hwf
-  obtain ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hsub, -, -, hwfs, hsym, -, hmove, hforget, -⟩ := hwf
+  obtain ⟨f_d', hf', hlα, hlτ, hshape, hwτ, hsub, -, -, hwfs, hsym, -, hmove, hforget, -, -⟩ :=
+    hwf
   have he : f_d' = f_d := Option.some.inj (hf'.symm.trans hf)
   subst he
   have hwsig : (f_d'.sig αs τs).type.WellFormed D Δ.toBC :=
@@ -2717,7 +2718,11 @@ private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
     cases allowDead with
     | false =>
         simp only [Bool.false_eq_true, if_false] at hstar
-        exact FnPtrStar.endDead hlive (fun hab => BC.LftLe.endLifetime hab) hstar
+        have hfresh : FnPtrFresh D Δ.toBC (Γ.killSet Alpha) f_d'
+            (τs.map (BC.Value.endDeadLifetimes (Γ.killSet Alpha))) := by
+          rw [fnPtrArgs_endDead_self hstar.2.2.1]
+          exact hstar.2.2.2.2
+        exact FnPtrStar.endDead hlive (fun hab => BC.LftLe.endLifetime hab) hstar hfresh
     | true =>
         simp only [if_true] at hstar
         exact hstar
@@ -2750,7 +2755,7 @@ private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
   refine ⟨f_d', hf', by simpa [BC.endLftArgs] using hlα, by simpa using hlτ, ?_,
     (hτ.wellFormed_iff hD).mp hwτ, BC.Subtype.endLifetimesCtx hD hctxk hsub hwsig hsigEnd hτ,
     htarget.1, BC.FunDecl.satisfies_sig_iff.mpr htarget.2.1, hwτs', ?_, htarget.2.2.1, ?_, ?_,
-    htarget.2.2.2⟩
+    htarget.2.2.2.1, htarget.2.2.2.2⟩
   · obtain ⟨τs', τ', rfl⟩ := hshape
     obtain ⟨τe, τ'', rfl, -⟩ := hτ.fnPtr_inv
     exact ⟨_, _, rfl⟩

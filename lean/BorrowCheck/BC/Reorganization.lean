@@ -629,11 +629,30 @@ def EnvSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop
 def Env.AllValidLifetimes (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
 
+/-- `α` is fresh for `Γ`: neither live nor frozen, and absent from every
+    constraint (the side condition on the fresh `γ` in `doc/Proofs/llbca.typ`,
+    § Function pointers). -/
 @[typst "pfresh"]
 def LftCtx.fresh (Γ : LftCtx) (α : Lifetime) : Prop :=
   α ∉ Γ.live ∧ α ∉ Γ.frozen ∧
   ∀ c ∈ Γ.constraints,
     c.shorter ≠ α ∧ c.longer ≠ α
+
+/-- `Γ` extended with a fresh live lifetime `γ` placed below every live
+    lifetime of `Γ` (`doc/Proofs/llbca.typ`, § Function pointers and
+    `Eval-CallPtr-Body-Return`). -/
+def LftCtx.freshBelow (Γ : LftCtx) (γ : Lifetime) : LftCtx where
+  live := insert γ Γ.live
+  frozen := Γ.frozen
+  constraints := Γ.constraints ∪ Γ.live.image (fun l => (⟨γ, l⟩ : LftConstraint))
+  frozenLive := fun _ hα => Finset.mem_insert_of_mem (Γ.frozenLive hα)
+  liveValid := by
+    intro c hc
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact ⟨Finset.mem_insert_of_mem (Γ.liveValid c hc).1,
+        Finset.mem_insert_of_mem (Γ.liveValid c hc).2⟩
+    · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
+      exact ⟨Finset.mem_insert_self _ _, Finset.mem_insert_of_mem hl⟩
 
 @[typst "laddlive" [true, true] false]
 def LftCtx.addLive (Γ : LftCtx) (α : Lifetime) : LftCtx :=

@@ -59,14 +59,16 @@ inductive Value where
       the content of the cycle is checked under `Α_c` rather than under `∅`. -/
   | cyclicMutLoan :
       Bool → LoanId → BC.LftSet → Option Lifetime → BC.Value → List BC.Value → Value
-  /-- Cyclic mutable borrow `CMB ℓ Α_c β? τ_(p,0) τ_(c,0) (τ_p | τ_c) v_cur`: the
+  /-- Cyclic mutable borrow `CMB ℓ Α_c α? τ_(p,0) τ_(c,0) (τ_p | τ_c) v_cur`: the
       borrow half of a cyclic pair. It is exactly a dead mutable borrow that
       still holds its value: it stores an optional (always dead) lifetime, its
       pinned initial promise/current views `τ_(p,0)` and `τ_(c,0)`, and its exact BC
       promise/current types, and **BC sees only the latter** — the retained LLBCα
       value `v_cur` is hidden from BC. The path judgements enter `v_cur` through
-      the dedicated `PathElem.cycle` projection, while place evaluation may not
-      (the borrow has ended). `Α_c` is the set of lifetimes stored in the pair
+      the dedicated `PathElem.cycle` projection. Place evaluation never
+      dereferences the cyclic borrow itself (the borrow has ended), but it can
+      reach `v_cur` by jumping from the matching cyclic mutable loan
+      (`PlaceProj-CyclicMutableLoan`). `Α_c` is the set of lifetimes stored in the pair
       (see `cyclicMutLoan`). -/
   | cyclicMutBorrow :
       LoanId → BC.LftSet → Option Lifetime → BC.Value → BC.Value → BC.Value → BC.Value →

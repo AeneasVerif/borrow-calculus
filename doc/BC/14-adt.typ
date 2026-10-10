@@ -76,9 +76,12 @@ forgettable.
 
 The callability clause is a mandatory list of markers on the type parameters:
 it must mark as callable every type parameter used inside a function pointer
-(see below). The optional #kw("has") #kw("Callable") marker states that the type is
-callable if the marked type parameters are callable (its absence means that the type
-is not callable).
+(see below). This has an influence on subtyping: when using shared subtyping,
+we have to switch to regular subtyping when comparing types that may be used
+inside a function pointer.
+The optional #kw("has") #kw("Callable") marker additionally states whether the whole
+ADT itself can eventually be callable: if present, it is callable if all its lifetime
+arguments are live and all its type arguments are callable.
 
 The moveability, forgettability and callability clauses are used, respectively, by the
 moveability predicate (@sec-operand), the forgettable judgement
@@ -410,7 +413,7 @@ forall n, k, j. quad #dat($T_d$, "typeVars", $j$) in
 $
 
 If moreover $#dfield($T_d$, "hasCallable")$ holds then, posing
-$Delta := #dfield($T_d$, "typeVars") union C$ and
+$Delta := #dfield($T_d$, "typeVars")$, all considered callable, and
 $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$ (all the lifetimes of $T_d$ are live in $Gamma$ with
   the proper constraints),
@@ -419,8 +422,9 @@ $tau_k$ of that constructor:
 $
 #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_k$)
 $
-(all the fields of all the constructors are callable, assuming that the variables
-marked as callable are callable).
+(all the fields of all the constructors are callable, assuming that _all_ the type
+variables are callable - for an ADT to be callable, all types used inside it must
+be callable).
 
 == Well-formed type declaration
 

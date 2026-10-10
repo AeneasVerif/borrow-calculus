@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc

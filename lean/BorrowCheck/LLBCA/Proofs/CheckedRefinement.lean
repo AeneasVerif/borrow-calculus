@@ -7,7 +7,7 @@
 module
 
 public import BorrowCheck.LLBCA.WellFormed
-public import BorrowCheck.LLBCA.Linkage
+public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
 
 @[expose] public section

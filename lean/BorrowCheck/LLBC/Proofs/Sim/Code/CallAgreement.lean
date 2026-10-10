@@ -12,11 +12,11 @@ theorem call_type_images {fd : BC.FunDecl} {σ δ : BC.Subst}
     {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hlen : τs.length = fd.typeVars.length)
     (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hcode : (τs.map (BC.Value.subst δ)).map (BC.Value.subst eraseLifetimes) =
-      τs_l.map (BC.Value.subst eraseLifetimes))
+    (hcode : (τs.map (BC.Value.subst δ)).map BC.Value.eraseLifetimes =
+      τs_l.map BC.Value.eraseLifetimes)
     (a : String) (ha : a ∈ fd.typeVars) :
-    ((σ.ty a).subst δ).subst eraseLifetimes =
-      ((LLBC.FunDecl.callSubst fd αs_l τs_l).ty a).subst eraseLifetimes := by
+    ((σ.ty a).subst δ).eraseLifetimes =
+      ((LLBC.FunDecl.callSubst fd αs_l τs_l).ty a).eraseLifetimes := by
   have hrel := erased_list_relation hcode
   cases hf : fd.typeVars.findIdx? (fun b => b == a) with
   | none =>
@@ -41,10 +41,10 @@ theorem call_body_code_agreement {D : BC.DeclCtx} {Δ : TyVarCtx}
     {fd : BC.FunDecl} {σ : BC.Subst} {αs_l : List Lifetime} {τs τs_l : List BC.Value}
     (hwf : fd.WellFormed D) (hlen : τs.length = fd.typeVars.length)
     (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hcode : (τs.map (BC.Value.subst Δ.layoutSubst)).map (BC.Value.subst eraseLifetimes) =
-      τs_l.map (BC.Value.subst eraseLifetimes)) :
-    BC.Block.subst eraseLifetimes (BC.Block.subst Δ.layoutSubst (BC.Block.subst σ fd.body)) =
-      BC.Block.subst eraseLifetimes (BC.Block.subst (LLBC.FunDecl.callSubst fd αs_l τs_l) fd.body) := by
+    (hcode : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.eraseLifetimes =
+      τs_l.map BC.Value.eraseLifetimes) :
+    eraseBlock (BC.Block.subst Δ.layoutSubst (BC.Block.subst σ fd.body)) =
+      eraseBlock (BC.Block.subst (LLBC.FunDecl.callSubst fd αs_l τs_l) fd.body) := by
   apply observe_block
   intro a ha
   have hscope : BC.Block.typeVars fd.body ⊆ fd.typeVars.toFinset :=
@@ -68,8 +68,8 @@ theorem call_declared_types_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hlen : τs.length = fd.typeVars.length)
     (hσ : ∀ (j : Nat) a, fd.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
-    (hcode : (τs.map (BC.Value.subst Δ.layoutSubst)).map (BC.Value.subst eraseLifetimes) =
-      τs_l.map (BC.Value.subst eraseLifetimes)) :
+    (hcode : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.eraseLifetimes =
+      τs_l.map BC.Value.eraseLifetimes) :
     ∀ τ ∈ (fd.inputs ++ fd.locals).map Prod.snd ++ [fd.output],
       BC.Compat D ((τ.subst σ).subst Δ.layoutSubst)
         (τ.subst (LLBC.FunDecl.callSubst fd αs_l τs_l)) := by

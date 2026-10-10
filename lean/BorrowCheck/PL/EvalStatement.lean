@@ -30,7 +30,9 @@ def Outcome.lift : Outcome → Option Outcome
 
 /-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
     function pointer. The reference allows any lifetime for an erased lifetime;
-    `Call-Init` takes concrete lifetimes, so we pick a fixed one. -/
+    `Call-Init` takes concrete lifetimes, so we pick a fixed one. Duplicate of
+    `LLBC.erasedLifetimeArg`; see also the layout
+    lifetime `LLBC.erasedLifetime`, which also renders as `'_`. -/
 @[typst "lerased"]
 def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
 

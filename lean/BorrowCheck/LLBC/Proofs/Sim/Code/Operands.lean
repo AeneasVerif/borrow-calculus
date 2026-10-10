@@ -20,14 +20,13 @@ namespace OperandSimulation
 theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {ops ops_l : List BC.Operand} {vs : List Value} {Ωs : List Env} {Ω_l : LLBC.Env}
     (henvs : Ωs.length = ops.length + 1) (hvalues : vs.length = ops.length)
-    (hcode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map (BC.Operand.subst Program.eraseLifetimes) =
-      ops_l.map (BC.Operand.subst Program.eraseLifetimes))
+    (hcode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map Program.eraseOp =
+      ops_l.map Program.eraseOp)
     (hpreserve : ∀ i (hi : i < ops.length),
       LLBC.SimInv D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) →
       LLBC.SimInv D Δ Γ (Env.consAnon vs[i] (Env.consAnonList (vs.take i).reverse Ωs[i + 1])))
     (hsim : ∀ i (hi : i < ops.length), ∀ op_l,
-      (ops[i].subst Δ.layoutSubst).subst Program.eraseLifetimes =
-        op_l.subst Program.eraseLifetimes →
+      Program.eraseOp (ops[i].subst Δ.layoutSubst) = Program.eraseOp op_l →
       ∀ {Λ : LLBC.Env},
         LLBC.SimInv D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) →
         EnvToLLBC D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ →
@@ -39,8 +38,7 @@ theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       EnvEvolution Ωs[0] Ω_l Ωs[ops.length] Λ ∧
       LLBC.SimInv D Δ Γ (Env.consAnonList vs.reverse Ωs[ops.length]) := by
   have hrel : List.Forall₂ (fun op op_l =>
-      (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
-        op_l.subst Program.eraseLifetimes) ops ops_l :=
+      Program.eraseOp (op.subst Δ.layoutSubst) = Program.eraseOp op_l) ops ops_l :=
     Program.map_eq_relation (by simpa only [List.map_map, Function.comp_def] using hcode)
   have hlen := hrel.length_eq
   have he := henvs.trans (congrArg (· + 1) hlen)
@@ -57,8 +55,7 @@ theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
-    ∀ op_l, (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
-      op_l.subst Program.eraseLifetimes →
+    ∀ op_l, Program.eraseOp (op.subst Δ.layoutSubst) = Program.eraseOp op_l →
       ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω → EnvToLLBC D Δ Ω Ω_l →
         CodeOpTransfer D Δ Ω Ω_l op_l v Ω' := by
   induction h with
@@ -162,9 +159,11 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         · simpa using hrelτ.length_eq
         · intro i hi hi'
           simp only [List.getElem_map]
-          have he := hrelτ.get (by simpa only [List.length_map] using hi)
-            (by simpa only [List.length_map] using hi')
-          simpa only [List.get_eq_getElem, List.getElem_map] using Program.value_shape_of_erasure he
+          have hi₀ : i < (τs.map (BC.Value.subst Δ.layoutSubst)).length := by
+            simpa only [List.length_map] using hi
+          have he := hrelτ.get hi₀ (by simpa only [List.length_map] using hi')
+          simpa only [List.get_eq_getElem, List.getElem_map] using
+            Program.value_shape_of_erasure hs.1.declsWf (hsourceArgs _ (List.getElem_mem hi₀)) he
       have hfieldEq : Td.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
           (τs.map (BC.Value.subst Δ.layoutSubst)) = τf.map (BC.Value.subst Δ.layoutSubst) := by
         rw [← fieldTypes_operand_subst hs.1.declsWf hd (by omega), heq]
@@ -214,8 +213,7 @@ end OperandSimulation
 theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : BC.Literal.Val}
     (h : EvalOp D Δ Γ Ω op (.lit none ⟨false, lv⟩) Ω')
-    (hcode : (op.subst Δ.layoutSubst).subst Program.eraseLifetimes =
-      op_l.subst Program.eraseLifetimes)
+    (hcode : Program.eraseOp (op.subst Δ.layoutSubst) = Program.eraseOp op_l)
     (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l op_l (.lit lv) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ LLBC.SimInv D Δ Γ Ω' := by

@@ -380,7 +380,8 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-FnPtr: creating a function pointer requires the same conditions as
       calling the function (`Eval-Call`), except for the conditions on the
-      arguments; the resulting function pointer type must be callable. The
+      arguments; only the type arguments marked by the callable clause of `f`,
+      plus the resulting function pointer type, must be callable. The
       reference names the resulting type `τ_fn`; it is bound here through the
       result-type index `τ`. -/
   | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω'} {f : String} {f_d : FunDecl}

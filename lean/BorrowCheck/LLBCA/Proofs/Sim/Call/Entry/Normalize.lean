@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.EvalStatement
@@ -134,7 +135,7 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro p hp
     exact Value.endableDying_of_noLifetimeFor p.2 (hnone p hp)
   apply Relation.ReflTransGen.single
-  refine .endLifetimes (Alpha := ∅) (Ωe := Ω) (endable_empty Γ)
+  refine .endLifetimes (Α := ∅) (Ω_e := Ω) (endable_empty Γ)
     hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
   · exact Relation.ReflTransGen.refl
   · simpa only [killSet_empty] using hnone

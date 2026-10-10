@@ -30,10 +30,10 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
     (ih : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b →
       BlockCodeSimulation D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
-    (htypesCode : (τs.map (BC.Value.subst Δ.layoutSubst)).map (BC.Value.subst Program.eraseLifetimes) =
-      τs_l.map (BC.Value.subst Program.eraseLifetimes))
-    (hopsCode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map (BC.Operand.subst Program.eraseLifetimes) =
-      ops_l.map (BC.Operand.subst Program.eraseLifetimes))
+    (htypesCode : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.eraseLifetimes =
+      τs_l.map BC.Value.eraseLifetimes)
+    (hopsCode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map Program.eraseOp =
+      ops_l.map Program.eraseOp)
     (hs : ExecutionState D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ b_l Ω_e_l o_b_l,
       LLBC.CallInit D Ω_l f αs_l τs_l ops_l b_l Ω_e_l ∧
@@ -86,6 +86,71 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
   have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode
   obtain ⟨o_l, hbody_l, hrel, hstate⟩ := ih hbody b_l hbodyCode hbodyState Ω_body_l hEnv_body
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
+
+/-- `Call.initialized_body` for `Eval-CallPtr-Body-*`: the callee is instantiated
+    with `σ(a_j) = τ_j[∅ ↦ γ]` on the LLBCα side, and with the type arguments
+    `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
+    `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
+    observation is up to lifetimes, so both instantiations agree. -/
+theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
+    {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
+    {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
+    {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
+    (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
+    (hτ : τs.length = f_d.typeVars.length)
+    (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
+      σ.applyTy a = BC.Value.substEmpty γ τ)
+    (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
+      EvalOp D Δ Γ₀
+        (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
+        op_k (υs k)
+        (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2))))
+    (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ))
+    (hwfσ : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a))
+    (hΓ : Γ₁ = Γ₀.freeze)
+    (hsub : EnvSubtype D Δ Γ₁
+      ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1))) Ω_e)
+    (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
+    (ih : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b →
+      BlockCodeSimulation D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
+    (hτs_l : τs_l.map BC.Value.eraseLifetimes =
+      τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes))
+    (hopsCode : (ops.map (BC.Operand.subst Δ.layoutSubst)).map Program.eraseOp =
+      ops_l.map Program.eraseOp)
+    (hs : ExecutionState D Δ Γ₀ (Ωs 1)) (hEnv : EnvToLLBC D Δ (Ωs 1) Ω_l) :
+    ∃ b_l Ω_e_l o_b_l,
+      LLBC.CallInit D Ω_l f (LLBC.FunDecl.erasedArgs f_d) τs_l ops_l b_l Ω_e_l ∧
+      LLBC.EvalBlock D Ω_e_l n b_l o_b_l ∧ OutcomeToLLBC D Δ o_b o_b_l ∧
+      o_b.ExecutionState D Δ := by
+  have hlenσ : (f_d.typeVars.map σ.applyTy).length = f_d.typeVars.length := List.length_map _
+  have hst : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      (f_d.typeVars.map σ.applyTy)[j]? = some (σ.applyTy a) := by
+    intro j a hj
+    simp only [List.getElem?_map, hj, Option.map_some]
+  have hwargs : ∀ τ ∈ f_d.typeVars.map σ.applyTy, BC.Value.WellFormed D Δ.toBC τ := by
+    intro τ hτ'
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hτ'
+    exact hwfσ a ha
+  have hlen_l : τs_l.length = τs.length := by
+    simpa only [List.length_map] using congrArg List.length hτs_l
+  have htypesCode : ((f_d.typeVars.map σ.applyTy).map (BC.Value.subst Δ.layoutSubst)).map
+      BC.Value.eraseLifetimes = τs_l.map BC.Value.eraseLifetimes := by
+    rw [hτs_l]
+    apply List.ext_getElem
+    · simp only [List.length_map]
+      exact hτ.symm
+    · intro j hj hj'
+      simp only [List.length_map] at hj hj'
+      simp only [List.getElem_map]
+      have hσj := hσt j f_d.typeVars[j] τs[j] (List.getElem?_eq_getElem hj)
+        (List.getElem?_eq_getElem hj')
+      rw [hσj]
+      exact BC.Value.eraseLifetimes_subst_mapOpt _ _ _
+  exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
+    (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl
+    hops hinputs hΓ hsub hbody ih htypesCode hopsCode hs hEnv
 
 end BorrowCheck.LLBCA.Call
 
