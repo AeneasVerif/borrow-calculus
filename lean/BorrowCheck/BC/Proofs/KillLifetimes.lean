@@ -1114,9 +1114,8 @@ private def KillRel.DiagT (D : DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (a : V
   ∀ {a' b' : Value}, a'.WellFormed D Δ → b'.WellFormed D Δ →
     KillRel Γ' a a' → KillRel Γ' a b' → Subtype D Δ Γ ∅ a' b'
 
-/-- Both diagonals at once: `SharedSubtype-FnPtr` compares the components of a
-    function pointer with the regular subtyping judgement, and
-    `Subtype-SharedBorrow` compares the pointee with the shared one. -/
+/-- Both diagonals at once: `Subtype-SharedBorrow` compares the pointee with
+    the shared subtyping judgement. -/
 private theorem KillRel.diag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
     ∀ a : Value, KillRel.DiagS D Δ Γ Γ' a ∧ KillRel.DiagT D Δ Γ Γ' a := by
   intro a
@@ -1387,8 +1386,7 @@ private theorem KillRel.diag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
             exact .box rfl rfl (ih hwa hwb hra hrb)
   | adt T _ τs ih =>
       refine ⟨?_, ?_⟩
-      · have ihR := fun τ hτ => @And.right _ _ (ih τ hτ)
-        have ih := fun τ hτ => @And.left _ _ (ih τ hτ)
+      · have ih := fun τ hτ => @And.left _ _ (ih τ hτ)
         intro a' b' hwa hwb hra hrb
         match a', b' with
         | .adt _ _ σs, .adt _ _ σs' =>
@@ -1400,18 +1398,8 @@ private theorem KillRel.diag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
             obtain ⟨_, hd, _, _⟩ := hwa.1
             have hl₁ := hs₁.length
             have hl₂ := hs₂.length
-            refine .adt rfl rfl hd rfl (fun _ _ => LftComp.rfl') (by omega) ?_ ?_
-            · intro j hj _
-              have hj₀ : j < τs.length := by omega
-              have hj' : j < σs'.length := by omega
-              exact SubtypeV.ofDiag
-                (ihR τs[j] (List.getElem_mem hj₀)
-                  (hwa.2 _ (List.getElem_mem hj)) (hwb.2 _ (List.getElem_mem hj'))
-                  (hs₁.get j hj₀ hj) (hs₂.get j hj₀ hj'))
-                (ihR τs[j] (List.getElem_mem hj₀)
-                  (hwb.2 _ (List.getElem_mem hj')) (hwa.2 _ (List.getElem_mem hj))
-                  (hs₂.get j hj₀ hj') (hs₁.get j hj₀ hj))
-            intro j hj _
+            refine .adt rfl rfl hd rfl (fun _ _ => LftComp.rfl') (by omega) ?_
+            intro j hj
             have hj₀ : j < τs.length := by omega
             have hj' : j < σs'.length := by omega
             exact SharedSubtypeV.of_both
@@ -1522,10 +1510,10 @@ private theorem KillRel.diag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
             rw [Value.WellFormed.fnPtr_iff] at hwa hwb
             have hl₁ := hra.1.length
             have hl₂ := hrb.1.length
-            refine .fnPtr rfl rfl (by omega) (fun k hk => ?_) (ih.2 hwa.2 hwb.2 hra.2 hrb.2)
+            refine .fnPtr rfl rfl (by omega) (fun k hk => ?_) (ih.1 hwa.2 hwb.2 hra.2 hrb.2)
             have hk₀ : k < τs.length := by omega
             have hk' : k < σs'.length := by omega
-            exact (ihs τs[k] (List.getElem_mem hk₀)).2
+            exact (ihs τs[k] (List.getElem_mem hk₀)).1
               (hwb.1 _ (List.getElem_mem hk')) (hwa.1 _ (List.getElem_mem hk))
               (hrb.1.get k hk₀ hk') (hra.1.get k hk₀ hk)
       · intro a' b' hwa hwb hra hrb
@@ -2640,7 +2628,7 @@ private theorem subtypeBlock_killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           rw [Value.WellFormed.shrLoan_iff] at hwb hwb'
           exact .shrLoanRight rfl rfl (ih hclosed hlive hwa hwb hwa' hwb' hra h₁)
   case sAdt =>
-      intro _ _ _ _ _ αs αs' τs τs' he₀ he₁ hd hlenα hα _ _ _ ihC ih hclosed hlive a' b'
+      intro _ _ _ _ _ αs αs' τs τs' he₀ he₁ hd hlenα hα _ _ ih hclosed hlive a' b'
         hwa hwb hwa' hwb' hra hrb
       subst he₀; subst he₁
       match a', b' with
@@ -2653,24 +2641,16 @@ private theorem subtypeBlock_killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           have hl₁ := hs₁.length
           have hl₂ := hs₂.length
           refine .adt rfl rfl hd (by simp only [List.length_map]; exact hlenα) ?_
-            (by omega) ?_ ?_
+            (by omega) ?_
           · intro i hi
             simp only [List.length_map] at hi
             simp only [List.getElem_map]
             exact LftComp.killOutside hclosed (hα i hi)
-          · intro j hj hc
+          · intro j hj
             have hj₀ : j < τs.length := by omega
             have hj₁ : j < τs'.length := by omega
             have hj' : j < σs'.length := by omega
-            exact ihC j hj₀ hc hclosed hlive
-              (hwa.2 _ (List.getElem_mem hj₀)) (hwb.2 _ (List.getElem_mem hj₁))
-              (hwa'.2 _ (List.getElem_mem hj)) (hwb'.2 _ (List.getElem_mem hj'))
-              (hs₁.get j hj₀ hj) (hs₂.get j hj₁ hj')
-          · intro j hj hc
-            have hj₀ : j < τs.length := by omega
-            have hj₁ : j < τs'.length := by omega
-            have hj' : j < σs'.length := by omega
-            exact ih j hj₀ hc hclosed hlive
+            exact ih j hj₀ hclosed hlive
               (hwa.2 _ (List.getElem_mem hj₀)) (hwb.2 _ (List.getElem_mem hj₁))
               (hwa'.2 _ (List.getElem_mem hj)) (hwb'.2 _ (List.getElem_mem hj'))
               (hs₁.get j hj₀ hj) (hs₂.get j hj₁ hj')
@@ -2778,7 +2758,6 @@ private theorem subtypeBlock_killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           have hl₁ := hra.1.length
           have hl₂ := hrb.1.length
           have hout := ih hclosed hlive hwa.2 hwb.2 hwa'.2 hwb'.2 hra.2 hrb.2
-          rw [Finset.image_empty] at hout
           refine .fnPtr rfl rfl (by omega) (fun k hk => ?_) hout
           have hk₀ : k < τs.length := by omega
           have hk₁ : k < τs'.length := by omega
@@ -2786,7 +2765,6 @@ private theorem subtypeBlock_killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           have hin := ihs k hk₀ hclosed hlive (hwb.1 _ (List.getElem_mem hk₁))
             (hwa.1 _ (List.getElem_mem hk₀)) (hwb'.1 _ (List.getElem_mem hk'))
             (hwa'.1 _ (List.getElem_mem hk)) (hrb.1.get k hk₁ hk') (hra.1.get k hk₀ hk)
-          rw [Finset.image_empty] at hin
           exact hin
   case refl =>
       intro _ _ _ _ he₀ _ _ a' b' _ _ hwa' hwb' hra hrb

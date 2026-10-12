@@ -326,7 +326,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #dcallableclause($T_(d)$, $j$) arrow.r.double #vsubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$, $forall j < #kw("len")\(tau s\), not (#dcallableclause($T_(d)$, $j$)) arrow.r.double #vssubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #vssubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
@@ -348,16 +348,15 @@
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
     ) $)
   #v(1.4em)
-  #align(center, $ #nrule(
-      name: [SharedSubtype-FnPtr],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall k < #kw("len")\(tau s\), #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau s'_(k)$, $tau s_(k)$)$, $#jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$),
-      $#jssubtype($D$, $Delta$, $Gamma$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s'$, $tau'$)$)$,
-    ) $)
-  #v(1.4em)
   #grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedSubtype-FnPtr],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall k < #kw("len")\(tau s\), #jssubtype($D$, $Delta$, $Gamma$, $tau s'_(k)$, $tau s_(k)$)$, $#jssubtype($D$, $Delta$, $Gamma$, $tau$, $tau'$)$),
+      $#jssubtype($D$, $Delta$, $Gamma$, $#tfnptr($tau s$, $tau$)$, $#tfnptr($tau s'$, $tau'$)$)$,
+    ) $,
     $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
       $$,
@@ -1780,7 +1779,7 @@
   #align(center, text(size: 8pt, $ #nrule(
       name: [WfVariance-Adt],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $U$, $U_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(U_(d)."lifetimes"\)$, $& forall i < #kw("len")\(#ov($alpha^?$)\), exists l, exists "hl", #ov($alpha^?$)_(i) = T_(d)."lifetimes"_(l)."name" \
-  & quad and #vcompose($p$, $#dlftvariance($U_(d)$, $i$)$) <= T_(d)."lifetimes"_(l)."variance"$, $#kw("len")\(tau s\) = #kw("len")\(U_(d)."typeVars"\)$, $forall j < #kw("len")\(tau s\), #pwfvariance($D$, $#bandalso($"shared"$, $not #dcallableclause($U_(d)$, $j$)$)$, $#vcompose($p$, $#dtyvariance($U_(d)$, $j$)$)$, $T_(d)$, $tau s_(j)$)$),
+  & quad and #vcompose($p$, $#dlftvariance($U_(d)$, $i$)$) <= T_(d)."lifetimes"_(l)."variance"$, $#kw("len")\(tau s\) = #kw("len")\(U_(d)."typeVars"\)$, $forall j < #kw("len")\(tau s\), #pwfvariance($D$, $"shared"$, $#vcompose($p$, $#dtyvariance($U_(d)$, $j$)$)$, $T_(d)$, $tau s_(j)$)$),
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tadt($U$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $))
   #v(1.4em)
@@ -1792,7 +1791,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [WfVariance-FnPtr],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < #kw("len")\(tau s\), #pwfvariance($D$, $#llfalse$, $#vreverse($p$)$, $T_(d)$, $tau s_(k)$)$, $#pwfvariance($D$, $#llfalse$, $p$, $T_(d)$, $tau_(0)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < #kw("len")\(tau s\), #pwfvariance($D$, $"shared"$, $#vreverse($p$)$, $T_(d)$, $tau s_(k)$)$, $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $tau_(0)$)$),
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tfnptr($tau s$, $tau_(0)$)$)$,
     ) $)
   #v(1.4em)
@@ -4339,7 +4338,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Copy-FnPtr],
-      $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#fnsigtype($#tfnsig($D$, $f$, $#ov($alpha^?$)$, $tau s$)$)$, $#tfnptr($tau s'$, $tau'$)$) quad #jallvalid($Gamma$, $#tfnptr($tau s'$, $tau'$)$)$,
+      $#jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $#fnsigtype($#tfnsig($D$, $f$, $#ov($alpha^?$)$, $tau s$)$)$, $#tfnptr($tau s'$, $tau'$)$) quad #jallvalid($Gamma$, $#tfnptr($tau s'$, $tau'$)$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $tau_("fn")$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $tau s$, $#tfnptr($tau s'$, $tau'$)$)$)$,
     ) $)
 ],

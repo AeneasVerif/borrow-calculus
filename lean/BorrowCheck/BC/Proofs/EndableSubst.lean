@@ -24,7 +24,7 @@ theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
     {a : String} (hb : TyVarForget T_d.tyVarCtx a) :
     Forgettable D Δ Γ Α false ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩ | ⟨i, hi, _, _, _⟩
+  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, and_true] at heq
     have hname := heq
@@ -42,7 +42,7 @@ theorem Values.EndableSel.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (ha : TyVarForget T_d.tyVarCtx a) :
     Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩ | ⟨i, hi, _, _, _⟩
+  rcases ha with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, and_true] at heq
     subst a

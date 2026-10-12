@@ -695,7 +695,7 @@ private theorem SharedSubtype.accessReady_back
     (motive_1 := fun Γ v w _ => accessReady kind Γ w → accessReady kind Γ v)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hs ht hh
+    intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hs ht ihs iht hh
     subst hw
     exact hh.elim
   case literalValue =>

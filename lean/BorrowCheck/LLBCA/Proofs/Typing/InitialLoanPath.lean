@@ -146,9 +146,9 @@ private theorem FutureObservation.backward
       subst ht
       intro ho
       exact ho.elim
-  | adt hs ht hT hlenα hα hlenτ hτc hτ _ =>
+  | adt hs ht hT hlenα hα hlenτ hτ _ =>
       subst hs; subst ht
-      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτc hτ) ho
+      exact fun ho => .transRule (.adt rfl rfl hT hlenα hα hlenτ hτ) ho
   | cons hs ht hlenτ hτ hlenf hf ih =>
       subst hs; subst ht
       exact fun ho => .transRule (.cons rfl rfl hlenτ hτ hlenf hf) ho

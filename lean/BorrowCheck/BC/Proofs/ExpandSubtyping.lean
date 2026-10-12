@@ -194,7 +194,7 @@ theorem TypeDecl.fieldTypes_expand_layoutEquivalent
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   obtain ⟨hconsistent, hctors, hvariance, hmove, hcallable, hforget⟩ := hok.decls.1 T T_d hd
   have hw := hctors _ hctor k hk'
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hcallLen, hforgetLen, hs⟩ :=
+  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hs⟩ :=
     hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using
@@ -476,19 +476,15 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     simp only [Value.expand]
     exact .shrLoanRight rfl rfl (ih hw hw')
   case sAdt =>
-    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen htc ht ihc ih hw hw'
+    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw'
     subst he₀; subst he₁
     simp only [Value.WellFormed] at hw hw'
     simp only [Value.expand]
-    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_ ?_
-    · intro i hi hc
-      simp only [List.length_map] at hi
-      simpa only [List.getElem_map] using
-        ihc i hi hc (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
-    · intro i hi hc
-      simp only [List.length_map] at hi
-      simpa only [List.getElem_map] using
-        ih i hi hc (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
+    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
   case sCons =>
     intro Γ v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw'
     subst he₀; subst he₁

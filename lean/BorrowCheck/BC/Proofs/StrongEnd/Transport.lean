@@ -288,13 +288,11 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
             SubtypeV.of_both (key j (by omega)).2.1 (key j (by omega)).1),
         .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega)
-          (fun j hj _ => SubtypeV.of_both (key j (by omega)).1 (key j (by omega)).2.1)
-          (fun j hj _ =>
+          (fun j hj =>
             SharedSubtypeV.of_both (key j (by omega)).2.2.1 (key j (by omega)).2.2.2),
         .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega)
-          (fun j hj _ => SubtypeV.of_both (key j (by omega)).2.1 (key j (by omega)).1)
-          (fun j hj _ =>
+          (fun j hj =>
             SharedSubtypeV.of_both (key j (by omega)).2.2.2
               (key j (by omega)).2.2.1)⟩
   | cons he₀ he₁ hlenτ hcompat hlenυ _ ihυ =>
@@ -328,11 +326,11 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
           have hwf := Value.WellFormed.fnPtr_iff.mp hw
           have key : ∀ k (hk : k < _), _ := fun k hk =>
             ihs k hk (hwf.1 _ (List.getElem_mem hk)) (hends₁ k hk)
-          obtain ⟨s₀, s₁, -, -⟩ := ih hwf.2 hend₁
+          obtain ⟨s₀, s₁, s₂, s₃⟩ := ih hwf.2 hend₁
           exact ⟨.fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).2.1) s₀,
             .fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).1) s₁,
-            .fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).2.1) s₀,
-            .fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).1) s₁⟩
+            .fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).2.2.2) s₂,
+            .fnPtr rfl rfl (by omega) (fun k hk => (key k (by omega)).2.2.1) s₃⟩
       | _ => simp only [reduceCtorEq] at *
 
 /-- Every value has *some* ending: `Value.EndLifetimes` is total. This is what
@@ -429,8 +427,8 @@ longer rely on determinism. They need the source to be well formed: the
 application whose fields match its declaration. **Do not use
 `BC.Value.WellFormed` outside the strong-ending development.**
 
-    Proven together with `Subtype.endTransport`: the shared `FnPtr` rule
-    compares components with regular subtyping. -/
+    Proven together with `Subtype.endTransport`, as `SharedSubtype` and `Subtype`
+    are defined in the same mutual block. -/
 private theorem subtypeBlock_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Ξ : LftCtx} :
     (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
       (fun Γ τ₀ τ₁ _ =>
@@ -766,7 +764,7 @@ private theorem subtypeBlock_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ 
       exact .shrLoanRight rfl rfl (ih hctx hw h₀ hb)
   case sAdt =>
       intros
-      rename_i he₀ he₁ hd hlenα hlfts hlenτ hargsC hargs ihC ih Γ' τ'₀ τ'₁ hctx hw h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlfts hlenτ hargs ih Γ' τ'₀ τ'₁ hctx hw h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -776,14 +774,11 @@ private theorem subtypeBlock_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ 
       subst hout₀
       subst hout₁
       refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (fun i hi => ?_) (by omega) (fun j hj hc => ?_) (fun j hj hc => ?_)
+        (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
           hctx.lftComp hlft
-      · exact ihC j (by omega) hc hctx
-          ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
-          (hend₀ j (by omega)) (hend₁ j (by omega))
-      · exact ih j (by omega) hc hctx
+      · exact ih j (by omega) hctx
           ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
           (hend₀ j (by omega)) (hend₁ j (by omega))
   case sCons =>
@@ -897,15 +892,12 @@ private theorem subtypeBlock_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ 
       subst hout₀; subst hout₁
       have hwf := Value.WellFormed.fnPtr_iff.mp hw
       have hcomp : ∀ k (hk : k < a.length),
-          Subtype D Δ Γ' ∅ (b[k]'(by omega)) a[k] := fun k hk => by
+          SharedSubtype D Δ Γ' (b[k]'(by omega)) a[k] := fun k hk => by
         have hk' : k < τs.length := by omega
-        have hsk := ihs k hk' hctx
+        exact ihs k hk' hctx
           (((hs k hk').wellFormed_iff hD).mpr (hwf.1 _ (List.getElem_mem hk')))
           (hb k (by omega)) (ha k hk')
-        rwa [Finset.image_empty] at hsk
-      have hres := ih hctx hwf.2 ha' hb'
-      rw [Finset.image_empty] at hres
-      exact .fnPtr rfl rfl (by omega) hcomp hres
+      exact .fnPtr rfl rfl (by omega) hcomp (ih hctx hwf.2 ha' hb')
   case literalValue =>
       intros; rename_i he₀ he₁ Γ' σ₀ σ₁ hctx hw h₀ h₁
       subst he₀; subst he₁

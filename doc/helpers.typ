@@ -394,9 +394,6 @@
 /// Copyable predicate: copyable(Δ, τ)
 #let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
 
-/// fn_vars(𝒟, τ): the type variables used inside a function pointer in τ
-#let pfnvars(dctx, t) = $#box[#raw("fn_vars")$(#dctx, #t)$]$
-
 /// Callable predicate: callable(𝒟, Δ, Γ, τ)
 #let pcallable(dctx, delta, gamma, t) = $#box[#raw("callable")$(#dctx, #delta, #gamma, #t)$]$
 

@@ -34,24 +34,41 @@ are still callable.
 A type is callable essentially
 if the combination of lifetime ending and subtyping can not change it
 (or rather weaken it) too much. More specifically, we forbid the
-use of $bot$ (example above), reserved borrows, reserved loans (the problem ),
+use of $bot$ (example above), loans, reserved borrows and loans,
 symbolic values, and conditional types. We also require all lifetimes to be live.
 
-As ADTs use type variables in an opaque manner, we have to add special clauses for them:
-- an ADT declaration must declare all type variables that are used in function pointer
-  types as `Callable`
-- an ADT may itself have an (optional) `Callable` clause
-- for an ADT to be `Callable`, it must have the clause, and all its type arguments
-  must be `Callable`
+As ADTs use type variables in an opaque manner, an ADT may have an (optional)
+`Callable` marker: an ADT is `Callable` if and only if it has the marker, all its
+lifetime arguments are live, and all its type arguments are `Callable`.
 
-#todo[
-For now we actually also forbid loans in `Callable`, we need to update that.
+#info[
+Loans can not be callable without restrictions.
+Counter-example:
+```rust
+// Allocates a box, mutably borrows the content, then calls
+// continuation f on it (below, we use `f = Box::free`).
+fn g<'a>(f: fn(Box<mut_loan 'a u32>)) {
+    let mut b: Box<u32> = Box::new(0);
+    let r = &'a mut *b;
+    // b -> Box<mut_loan 'a u32>
+    // r -> &'a mut u32
 
-To support loans, we will need to pay attention to the fact that
-SharedSubtype-MutableLoan-Right, unlike Subtype-MutableLoan-Right, does not require
-the type to be forgettable.
+    // f is not allowed to deallocate b as it contains a loan
+    f(move b);
 
-Also, I think we can allow reserved borrows.
+    // we can still use r here
+    *r = 1;
+}
+
+let g = g::<'a>;
+// g -> fn(fn(Box<mut_loan 'a u32))
+end('a);
+// g -> fn(fn(Box<u32))
+
+// We can now call g with Box::free (!)
+let f: fn(Box<u32>) = free<u32>;
+g(move f) // use after free
+```
 ]
 
 *Definition ($#box[#raw("callable")]$):*

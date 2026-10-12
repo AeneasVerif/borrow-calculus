@@ -96,11 +96,9 @@ def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
         (T_d.lftArg αs' c.longer)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
-seen through a shared borrow). Apart from `SharedSubtype-FnPtr`, which compares the
-types manipulated by a function pointer with the regular subtyping judgement, and
-`SharedSubtype-Adt`, which compares the type arguments of the parameters marked as
-callable with the (variance-indexed) regular subtyping judgement, it only depends on
-`Compat`, not on `Subtype`. Note that
+seen through a shared borrow). It only depends on `Compat`, not on `Subtype`: it stays
+shared inside function pointers, whose callable (hence loan-free) types are the only
+ones that can be called. Note that
 the lifetimes of shared loans are unconstrained: in exchange, we forbid creating shared
 reborrows out of shared loans hidden behind a shared borrow. It is mutually defined with
 its variance-indexed version, used by the ADT rules. -/
@@ -267,11 +265,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (∀ i (hi : i < αs.length),
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
-      -- the type arguments of the parameters marked as callable are compared
-      -- with the *regular* subtyping judgement, the others with shared subtyping
-      (∀ j (hj : j < τs.length), T_d.callableClause j = true →
-        SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callableClause j = false →
+      (∀ j (hj : j < τs.length),
         SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
@@ -317,14 +311,14 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-FnPtr: inputs are compared contravariantly and the output
-      covariantly, with the *regular* subtyping judgement at `Α = ∅`. -/
+      covariantly, with the shared subtyping judgement. -/
   | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {τs τs' : List Value} {τ τ' : Value},
       v₀ = .fnPtr τs τ →
       v₁ = .fnPtr τs' τ' →
       (hlen : τs.length = τs'.length) →
-      (∀ k (hk : k < τs.length), Subtype D Δ Γ ∅ τs'[k] τs[k]) →
-      Subtype D Δ Γ ∅ τ τ' →
+      (∀ k (hk : k < τs.length), SharedSubtype D Δ Γ τs'[k] τs[k]) →
+      SharedSubtype D Δ Γ τ τ' →
       SharedSubtype D Δ Γ v₀ v₁
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
@@ -368,10 +362,8 @@ inductive SharedSubtypeV :
       SharedSubtypeV D Δ Γ .invariant τ τ'
 
 -- Subtyping `D, Δ, Γ, Α ⊢ τ ≤ τ'` and forgettability
--- `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. They are mutually defined with shared
--- subtyping because `SharedSubtype-FnPtr` compares the inputs and the output
--- of function pointers, and `SharedSubtype-Adt` the type arguments of the
--- parameters marked as callable, with the *regular* subtyping judgement.
+-- `D, Δ, Γ, Α ⊢_inside τ ≤ ⊥`. They are kept in the same mutual block as shared
+-- subtyping.
 
 @[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true, true]]
 inductive Subtype :

@@ -198,16 +198,14 @@ gives us).
     ) $,
     [],
 
-        grid.cell(colspan: 2,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#ov($alpha^?_i$).#kw("length") = #ov($alpha'^?_i$).#kw("length")
         quad #ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
-      $forall j. quad #dat($T_d$, "callable", $j$) arrow.r.double
-        vsubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
-      $forall j. quad not #dat($T_d$, "callable", $j$) arrow.r.double
+      $forall j. quad
         vssubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
         ssubtype #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
@@ -262,8 +260,8 @@ gives us).
     $ #nrule(
       name: [SharedSubtype-FnPtr],
       $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
-      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_k$, $tau_k$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$,
+      $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau'_k$, $tau_k$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tfnptr($#ov($tau_k$)$, $tau$)$, $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
@@ -289,32 +287,6 @@ gives us).
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
-
-#info[
-SharedSubtype-Adt compares the type arguments for the parameters that the type
-declaration marks as callable (@sec-type-declarations) with the _regular_
-subtyping judgement: these parameters may be used inside function pointers.
-]
-
-#info[
-We need to switch from shared subtyping to regular subtyping when diving into function
-pointers (see SharedSubtype-FnPtr), otherwise we might forget some shared loans that are
-otherwise necessary.
-
-Example:
-```rust
-// This subtyping is not valid:
-fn() -> &'a mut (shared_loan 'b u32) <=^& fn() -> &'a mut u32
-```
-
-Because ADTs can hide function pointers, we need to be careful when diving
-into type parameters. By default, we could use regular subtyping for all the
-parameters. We decided to be more precise than that: ADT declarations must
-declare as `Callable` all the type parameters that may be used inside function
-pointers; we use regular subtyping for these and shared subtyping for the others
-(see `SharedSubtype-Adt`). Note that in Rust, we can consider that all type parameters are
-declared as `Callable`.
-]
 
 #info[I considered adding subtyping rules that would allow:
 1. converting a mutable borrow to a shared borrow

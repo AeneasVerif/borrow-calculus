@@ -249,15 +249,16 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
   /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
-      above the instantiated signature (BC may copy a function pointer through a
-      shared borrow, at the type given by the shared view). -/
+      above the instantiated signature by shared subtyping (BC may copy a
+      function pointer through a shared borrow, at the type given by the shared
+      view). -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value} {f : String}
       {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ'_fn τ' : BC.Value}
       {τs' : List BC.Value},
       v = .fnPtr f αs τs τ_fn →
       v' = .fnPtr f αs τs τ'_fn →
       τ'_fn = .fnPtr τs' τ' →
-      BC.Subtype D Δ.toBC Γ ∅ (D.fnSig f αs τs).type τ'_fn →
+      BC.SharedSubtype D Δ.toBC Γ (D.fnSig f αs τs).type τ'_fn →
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 

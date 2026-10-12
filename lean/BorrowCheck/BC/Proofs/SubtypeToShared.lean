@@ -4,8 +4,7 @@
 
   `Subtype-Trans` maps to `SharedSubtype-Trans`, so the bridge does not depend
   on the transitivity theory and can be used by the variance soundness lemmas
-  (`BC.Proofs.Variance`): the type arguments of the parameters an ADT marks as
-  callable are related by regular subtyping (`SharedSubtype-Adt`).
+  (`BC.Proofs.Variance`).
 -/
 module
 
@@ -165,11 +164,11 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       exact .shrLoanRight rfl rfl (ih hw₀ hw₁)
   case adt =>
       intros
-      rename_i he0 he1 hd hlenα hlft hlenτ hτ ih hw₀ hw₁
+      rename_i he0 he1 hd hlenα hlft hlenτ _ ih hw₀ hw₁
       subst he0; subst he1
       rw [Value.WellFormed.adt_iff] at hw₀ hw₁
-      exact .adt rfl rfl hd hlenα hlft hlenτ (fun j hj _ => hτ j hj)
-        (fun j hj _ => ih j hj (hw₀.2 _ (List.getElem_mem hj))
+      exact .adt rfl rfl hd hlenα hlft hlenτ
+        (fun j hj => ih j hj (hw₀.2 _ (List.getElem_mem hj))
           (hw₁.2 _ (List.getElem_mem (by omega))))
   case cons =>
       intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ hw₀ hw₁
@@ -212,8 +211,13 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
   case fBot => intros; trivial
   case fFnPtr => intros; trivial
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen hs h _ _ _ _
-      exact .fnPtr he₀ he₁ hlen hs h
+      intros; rename_i he₀ he₁ hlen _ _ ihs ih hw₀ hw₁
+      subst he₀; subst he₁
+      rw [Value.WellFormed.fnPtr_iff] at hw₀ hw₁
+      exact .fnPtr rfl rfl hlen
+        (fun k hk => ihs k hk (hw₁.1 _ (List.getElem_mem (by omega)))
+          (hw₀.1 _ (List.getElem_mem hk)))
+        (ih hw₀.2 hw₁.2)
 
 theorem SubtypeV.toShared {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {τ τ' : Value}

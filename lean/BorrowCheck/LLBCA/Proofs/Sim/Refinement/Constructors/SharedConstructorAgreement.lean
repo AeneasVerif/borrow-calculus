@@ -45,7 +45,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ v₀ v₁ τs τs' τ τ' h₀ h₁ hlen hins hout hD hw n hn
+    intro Γ v₀ v₁ τs τs' τ τ' h₀ h₁ hlen hins hout _ _ hD hw n hn
     subst h₁
     simp [constructorTag] at hn
   case refl =>
@@ -104,7 +104,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     rw [constructorTag] at hn
     exact ih hD hsrc n hn
   case adt =>
-    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt htc ht ih hD hsrc n hn
+    intro Γ v w T td as as' ts ts' hv hw hd hla hl hlt ht ih hD hsrc n hn
     subst_vars
     rw [constructorTag] at hn ⊢
     exact hn

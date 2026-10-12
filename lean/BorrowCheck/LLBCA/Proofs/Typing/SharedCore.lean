@@ -13,10 +13,10 @@ theorem Value.sharedCore_toBC
     BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) v.toBC := by
   cases v with
   | fnPtr f αs τs τ_fn =>
-      obtain ⟨f_d, hf, _, _, _, hwfτ, hsub, _⟩ := hw
+      obtain ⟨f_d, hf, _, _, _, _, hsub, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
       rw [hf.fnSig_eq]
-      exact BC.Subtype.toShared hD hsub ((hsub.wellFormed_iff hD).mpr hwfτ)
+      exact hsub
   | lit q lv =>
       have hscalar : BC.SharedSubtype D Δ.toBC Γ
           (.lit (.val lv.lit)) (.lit lv.toBC) := by

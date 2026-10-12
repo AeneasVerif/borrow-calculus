@@ -1921,7 +1921,7 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hstar := Value.WellFormed.fnPtr_star hf h
   rw [FnPtrStar.ofValid hαs hτv'] at hstar
   refine Value.WellFormed.fnPtr_of_star hf h
-    (fun hs => BC.Subtype.addLive hD hfresh hemp hwsig
+    (fun hs => BC.SharedSubtype.addLive hD hwsig hfresh
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hsigv)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hτfn) hs)
     (fun j τ hj hfg => BC.Forgettable.addLive hD hfresh hemp

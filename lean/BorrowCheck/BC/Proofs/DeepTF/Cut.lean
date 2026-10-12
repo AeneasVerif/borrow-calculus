@@ -35,16 +35,11 @@ private theorem SharedDTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ 
 /-- The arguments of a `SharedSubtype-Adt` comparison are compatible. -/
 private theorem SharedDTF.adtArgCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {T_d : TypeDecl} {τs τs' : List Value} (hlenτ : τs.length = τs'.length)
-    (hτc : ∀ j (hj : j < τs.length), T_d.callableClause j = true →
-      SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hτ : ∀ j (hj : j < τs.length), T_d.callableClause j = false →
+    (hτ : ∀ j (hj : j < τs.length),
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (hw : ∀ v ∈ τs, v.WellFormed D Δ) :
-    ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j] := by
-  intro j hj
-  cases hc : T_d.callableClause j with
-  | true => exact (hτc j hj hc).compat hD (hw _ (List.getElem_mem hj))
-  | false => exact (hτ j hj hc).compat hD (hw _ (List.getElem_mem hj))
+    ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j] :=
+  fun j hj => (hτ j hj).compat hD (hw _ (List.getElem_mem hj))
 
 set_option maxHeartbeats 4000000 in
 mutual
@@ -1954,7 +1949,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2007,7 +2002,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2063,7 +2058,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (h.transport (Nat.le_refl _) (Ctx.Le.kill_self Γ _))
               hw focus)
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2115,7 +2110,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           cases he
           subst he₀
           exact .shrLoanRight rfl he₁ (SharedDTFH.cut hD g h hw focus)
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2166,7 +2161,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2218,7 +2213,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2264,7 +2259,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2275,9 +2270,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           have hwa := Value.WellFormed.fnPtr_iff.mp hw
           have hwc' := Value.WellFormed.fnPtr_iff.mp hwc
           exact .fnPtr rfl rfl (hlen'.trans hlen)
-            (fun k hk => SubtypeDTFH.cut hD (hs k (by omega)) (hs' k hk)
+            (fun k hk => SharedDTFH.cut hD (hs k (by omega)) (hs' k hk)
               (hwc'.1 _ (List.getElem_mem _)) !focus)
-            (SubtypeDTFH.cut hD h' h hwa.2 focus)
+            (SharedDTFH.cut hD h' h hwa.2 focus)
   | bot he₀ he₁ hc =>
       subst he₀
       exact .bot rfl he₁ ((h₀.erase.toCompat hD hw).trans hc)
@@ -2328,7 +2323,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           exact SharedDTFH.cut hD
             (g.transport (Nat.le_refl _) (Ctx.Le.kill_dead hd)) h hw focus
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2380,7 +2375,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           cases he
           subst he₀; subst he₁
           exact SharedDTFH.cut hD g h hw focus
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
@@ -2394,14 +2389,14 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       subst he₀
       exact .shrLoanRight rfl he₁
         (SharedDTFH.cut hD h₀ h hw focus)
-  | adt he₀ he₁ hd hnα hl hnτ hτc hτs =>
+  | adt he₀ he₁ hd hnα hl hnτ hτs =>
       have hmid := (h₀.erase.wellFormed_iff hD).mp hw
       subst he₀; subst he₁
       cases focus with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte] at small
           have hc := SharedDTF.adt_comp_of_smaller hD small (by omega)
-            hd hmid hnα hl hnτ hτc hτs
+            hd hmid hnα hl hnτ hτs
           exact hc.2.1 Variance.le_refl (Ctx.Le.refl Γ) h₀.erase
       | true =>
           simp only [↓reduceIte] at small
@@ -2444,11 +2439,11 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) true)
           | mutLoanRight _ he _ => cases he
           | shrLoanRight _ he _ => cases he
-          | adt he₀ he hd' hnα' hl' hnσ gc gs =>
+          | adt he₀ he hd' hnα' hl' hnσ gs =>
               cases he
               subst he₀
               have hc := SharedDTF.adt_comp_of_smaller hD small (by omega)
-                hd' hw hnα' hl' hnσ gc gs
+                hd' hw hnα' hl' hnσ gs
               exact hc.1 Variance.le_refl (Ctx.Le.refl Γ) hright.erase
           | cons _ he _ _ _ _ => cases he
           | consAdt he₀ he hd' hnα' hnσ hc hi hf hnυ g =>
@@ -2457,14 +2452,13 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               subst he₀; subst hf
               refine .consAdt rfl rfl hd (by omega) (hnσ.trans hnτ) ?_ hi rfl ?_ ?_
               · intro j hj
-                exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj hc => (hτc j hj hc).erase)
-                  (fun j hj hc => (hτs j hj hc).erase) hargs j (by omega))
+                exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
               · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
               · intro k hk
                 exact ((small _ (by omega)).2 (g k hk)).1
                   ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
                   (SharedDTF.adt_fields hD hd hmid hnα hl hnτ
-                    (fun j hj hc => (hτc j hj hc).erase) (fun j hj hc => (hτs j hj hc).erase) _ k (by omega))
+                    (fun j hj => (hτs j hj).erase) _ k (by omega))
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
               cases he
@@ -2472,13 +2466,12 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               subst he₀
               refine .adtStructAdt rfl rfl hd hone hnα₀ (by omega) (hnσ.trans hnτ) ?_ ?_
               · intro j hj
-                exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj hc => (hτc j hj hc).erase)
-                  (fun j hj hc => (hτs j hj hc).erase) hargs j (by omega))
+                exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
               · intro k hk
                 exact ((small _ (by omega)).2 (g k hk)).1
                   (TypeDecl.fieldTypes_wellFormed hD hd hw k hk)
                   (SharedDTF.adt_fields hD hd hmid hnα hl hnτ
-                    (fun j hj hc => (hτc j hj hc).erase) (fun j hj hc => (hτs j hj hc).erase) 0 k (by
+                    (fun j hj => (hτs j hj).erase) 0 k (by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
@@ -2519,7 +2512,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons he₀ he hnσ hg hnᵥ g =>
           cases he
           subst he₀
@@ -2576,7 +2569,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt _ he _ _ _ _ _ _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
       | cons he₀ he hnσ hg hnᵥ g =>
           cases he
           subst he₀
@@ -2636,7 +2629,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt he₀ he hd' hnα' hl hnσ gc gs =>
+      | adt he₀ he hd' hnα' hl hnσ gs =>
           cases he
           obtain rfl := hd'.unique hd
           subst he₀
@@ -2644,14 +2637,13 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           | true =>
               simp only [↓reduceIte] at small
               exact (SharedDTF.adt_comp_of_smaller hD small (by omega)
-                hd hw hnα' hl hnσ gc gs).1 Variance.le_refl (Ctx.Le.refl Γ) hright.erase
+                hd hw hnα' hl hnσ gs).1 Variance.le_refl (Ctx.Le.refl Γ) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
               refine .adtStruct rfl he₁ hd (by omega) hone (hnσ.trans hnτ) ?_ rfl ?_ ?_
               · intro j hj
-                exact (SharedDTF.adtArgCompat hD hnσ (fun j hj hc => (gc j hj hc).erase)
-                  (fun j hj hc => (gs j hj hc).erase) (Value.WellFormed.adt_iff.mp hw).2 j hj).trans
-                  (hc j (by omega))
+                exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
+                  (Value.WellFormed.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
               · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
               · intro k hk
                 have hfield := hυ k (by
@@ -2661,7 +2653,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
                 exact ((small _ (by omega)).2 hfield).2 hwt
                   (SharedDTF.adt_fields hD hd hw hnα' hl hnσ
-                    (fun j hj hc => (gc j hj hc).erase) (fun j hj hc => (gs j hj hc).erase) 0 k hk)
+                    (fun j hj => (gs j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα' hnσ hg hi htf hnᵥ g =>
           cases he
@@ -2726,7 +2718,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormed.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt he₀ he hd' hnα₀ hl hnσ gc gs =>
+      | adt he₀ he hd' hnα₀ hl hnσ gs =>
           cases he
           obtain rfl := hd'.unique hd
           subst he₀
@@ -2734,14 +2726,13 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           | true =>
               simp only [↓reduceIte] at small
               exact (SharedDTF.adt_comp_of_smaller hD small (by omega)
-                hd hw hnα₀ hl hnσ gc gs).1 Variance.le_refl (Ctx.Le.refl Γ) hright.erase
+                hd hw hnα₀ hl hnσ gs).1 Variance.le_refl (Ctx.Le.refl Γ) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
               refine .adtStructAdt rfl he₁ hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ ?_
               · intro j hj
-                exact (SharedDTF.adtArgCompat hD hnσ (fun j hj hc => (gc j hj hc).erase)
-                  (fun j hj hc => (gs j hj hc).erase) (Value.WellFormed.adt_iff.mp hw).2 j hj).trans
-                  (hc j (by omega))
+                exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
+                  (Value.WellFormed.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
               · intro k hk
                 have hfield := hυ k (by
                   simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
@@ -2750,7 +2741,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
                 exact ((small _ (by omega)).2 hfield).2 hwt
                   (SharedDTF.adt_fields hD hd hw hnα₀ hl hnσ
-                    (fun j hj hc => (gc j hj hc).erase) (fun j hj hc => (gs j hj hc).erase) 0 k hk)
+                    (fun j hj => (gs j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
           cases he

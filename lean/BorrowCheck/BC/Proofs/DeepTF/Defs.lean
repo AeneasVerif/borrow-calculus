@@ -417,9 +417,7 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), T_d.callableClause j = true →
-        SubtypeVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callableClause j = false →
+      (∀ j (hj : j < τs.length),
         SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
@@ -472,12 +470,12 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       SharedDTF D Δ Γ v₀ v₁
-  /-- SharedSubtype-FnPtr, with deep (regular) premises. -/
+  /-- SharedSubtype-FnPtr, with deep (shared) premises. -/
   | fnPtr : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value} {τ τ' : Value},
       v₀ = .fnPtr τs τ → v₁ = .fnPtr τs' τ' →
       (hlen : τs.length = τs'.length) →
-      (∀ k (hk : k < τs.length), SubtypeDTF D Δ Γ ∅ τs'[k] τs[k]) →
-      SubtypeDTF D Δ Γ ∅ τ τ' →
+      (∀ k (hk : k < τs.length), SharedDTF D Δ Γ τs'[k] τs[k]) →
+      SharedDTF D Δ Γ τ τ' →
       SharedDTF D Δ Γ v₀ v₁
   | symbolicElim : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit → SharedDTF D Δ Γ v₀ v₁
@@ -598,9 +596,8 @@ theorem SharedDTF.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .shrLoanLeft he₀ he₁ h => .shrLoanLeft he₀ he₁ h.toShared
   | .mutLoanRight he₀ he₁ h => .mutLoanRight he₀ he₁ h.toShared
   | .shrLoanRight he₀ he₁ h => .shrLoanRight he₀ he₁ h.toShared
-  | .adt he₀ he₁ hd hlenα hα hlenτ hcal hsh =>
-      .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj hc => (hcal j hj hc).toSubtypeV)
-        (fun j hj hc => (hsh j hj hc).toSharedV)
+  | .adt he₀ he₁ hd hlenα hα hlenτ hsh =>
+      .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => (hsh j hj).toSharedV)
   | .cons he₀ he₁ hlenτ hc hlenυ h =>
       .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => (h k hk).toShared)
   | .consAdt he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h =>
@@ -619,7 +616,7 @@ theorem SharedDTF.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf
         (fun k hk => (h k hk).toShared))
   | .fnPtr he₀ he₁ hlen hs h =>
-      .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toSubtype) h.toSubtype
+      .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toShared) h.toShared
   | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
   | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.toShared
   | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.toShared h₁.toShared

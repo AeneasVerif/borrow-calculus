@@ -2,11 +2,11 @@
   BorrowCheck.BC.Callable — the callability predicate on BC types
 
   See `doc/BC/09-callable.typ` for the canonical definition, and
-  `doc/BC/14-adt.typ` for the callability clause of a type declaration.
+  `doc/BC/14-adt.typ` for the `has Callable` marker of a type declaration.
 
   This lives in its own module, like `Moveable.lean`, because
-  `DeclWellFormed.lean` needs callability to state the well-formedness of a
-  callability clause, and must not depend on the evaluation judgements.
+  `DeclWellFormed.lean` needs callability to state the well-formedness of the
+  `has Callable` marker, and must not depend on the evaluation judgements.
 -/
 module
 

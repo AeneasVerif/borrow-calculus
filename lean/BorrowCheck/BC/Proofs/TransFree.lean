@@ -1873,10 +1873,10 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       rw [Value.WellFormed.fnPtr_iff] at hw
       simp only [Value.substDecl]
       refine SubtypeVTF.fnPtrV (by simp) (fun k hk => ?_)
-        (ih hs hα hτ hτsh rfl hok hw.2 ha.2)
+        (ih hs hα hτ hτsh hsh hok hw.2 ha.2)
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
-      exact ihs k hk hs hα hτ hτsh rfl hok (hw.1 _ (List.getElem_mem hk)) (ha.1.get k hk)
+      exact ihs k hk hs hα hτ hτsh hsh hok (hw.1 _ (List.getElem_mem hk)) (ha.1.get k hk)
   | @resBorrow _ _ _ _ α β τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
       subst heq; subst hαname; subst hβname
       intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha
@@ -1930,11 +1930,11 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         (ihc hs hα hτ hτsh hsh hok hwfτ.2.2 haτ.2)
   | @shrBorrow _ _ _ _ α τ₀ i hi heq hname hle hwf _ =>
       subst heq; subst hname
-      intro _ _ _ _ hs hα hτ hτsh _ hok hwfτ haτ
+      intro _ _ _ _ hs hα _ hτsh _ hok hwfτ haτ
       simp only [Value.substDecl, Option.bind_some]
       rw [Value.WellFormed.shrBorrow_iff] at hwfτ
       exact SubtypeVTF.shrBorrowV (LftComp.of_le hle (hα i hi))
-        (hwf.substDeclShared hs hα hτsh (fun j hj _ => (hτ j hj).toSubtypeV) hok hwfτ haτ)
+        (hwf.substDeclShared hs hα hτsh hok hwfτ haτ)
   | @mutLoan _ _ _ _ α τ₀ i hi heq hname hle _ ih =>
       subst heq; subst hname
       intro _ _ _ _ hs hα hτ hτsh hsh hok hwfτ haτ
@@ -2441,8 +2441,8 @@ theorem WfVariance.staticHead {D : DeclCtx} {shared : Bool} {p : Variance}
 theorem WfVariance.fnPtr_invTF {D : DeclCtx} {shared : Bool} {p : Variance}
     {T_d : TypeDecl} {fs : List Value} {f₀ : Value}
     (h : WfVariance D shared p T_d (.fnPtr fs f₀)) :
-    (∀ k (hk : k < fs.length), WfVariance D false p.reverse T_d fs[k]) ∧
-      WfVariance D false p T_d f₀ := by
+    (∀ k (hk : k < fs.length), WfVariance D shared p.reverse T_d fs[k]) ∧
+      WfVariance D shared p T_d f₀ := by
   cases h with
   | fnPtr he hs h₀ =>
       injection he
@@ -2968,7 +2968,6 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (T_d.lftArg αs' (T_d.lifetimes[i]).name) :=
             fun hp => hdr.lftAt hΓ hi (Variance.le_trans hp hq)
           have hst := SharedSubtype.substDeclTrans hD hdr.shared hss hΓ hg
-            (fun j hj _ => (hdr.tyV j hj).toSubtypeV)
           simp only [Value.substDecl, Option.bind_some]
           refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
           · injection he with hβ hge

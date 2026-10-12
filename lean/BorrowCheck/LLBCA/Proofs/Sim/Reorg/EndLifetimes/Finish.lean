@@ -2753,7 +2753,7 @@ private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
     | false => simpa only [Bool.false_eq_true, if_false] using hstarEnd
     | true => simpa only [if_true, hαidem, hτidem] using hstarEnd
   refine ⟨f_d', hf', by simpa [BC.endLftArgs] using hlα, by simpa using hlτ, ?_,
-    (hτ.wellFormed_iff hD).mp hwτ, BC.Subtype.endLifetimesCtx hD hctxk hsub hwsig hsigEnd hτ,
+    (hτ.wellFormed_iff hD).mp hwτ, BC.SharedSubtype.endLifetimes hD hctxk hsub hwsig hsigEnd hτ,
     htarget.1, BC.FunDecl.satisfies_sig_iff.mpr htarget.2.1, hwτs', ?_, htarget.2.2.1, ?_, ?_,
     htarget.2.2.2.1, htarget.2.2.2.2⟩
   · obtain ⟨τs', τ', rfl⟩ := hshape

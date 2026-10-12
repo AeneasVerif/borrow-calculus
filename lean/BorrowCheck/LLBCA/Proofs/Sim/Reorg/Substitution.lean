@@ -539,7 +539,7 @@ private theorem BC.LftSet.filterLe_image_subst_retarget (σ : Lifetime → Lifet
 
 /-- Lifetime renaming transports shared subtyping, subtyping and
     forgettability; proven together since the judgements are mutually
-    defined (`SharedSubtype-FnPtr` has regular subtyping premises). -/
+    defined (`Subtype-SharedBorrow` has a shared subtyping premise). -/
 private theorem BC.substLifetimesBlock {Δ : TyVarCtx} (σ : Lifetime → Lifetime) :
     (∀ {Γ : BC.LftCtx} {τ τ' : BC.Value} (h : BC.SharedSubtype D Δ.toBC Γ τ τ'),
       (fun Γ τ τ' _ =>
@@ -772,17 +772,15 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} (σ : Lifetime → Lifeti
       exact .shrLoanRight rfl rfl ih
   case sAdt =>
       intros
-      rename_i h₀ h₁ hd hlenα hlfts hlenτ _ _ ihC ih _
+      rename_i h₀ h₁ hd hlenα hlfts hlenτ _ ih _
       subst_vars
       simp only [BC.Value.substLifetimes]
       refine .adt rfl rfl hd (by simpa)
-        (fun i hi => ?_) (by simpa) (fun j hj hc => ?_) (fun j hj hc => ?_)
+        (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
           BC.LftComp.substLifetimesTight σ hlft
-      · have harg := ihC j (by simpa using hj) hc
-        simpa only [List.getElem_map] using harg
-      · have harg := ih j (by simpa using hj) hc
+      · have harg := ih j (by simpa using hj)
         simpa only [List.getElem_map] using harg
   case sCons =>
       intros
@@ -1207,10 +1205,8 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} (σ : Lifetime → Lifeti
       subst h₀ h₁
       simp only [BC.Value.substLifetimes]
       have hout' := ihout (hcompat := hcompat)
-      simp only [Finset.image_empty] at hout'
       exact .fnPtr rfl rfl (by simpa using hlen) (fun k hk => by
         have hk' := ihcomps k (by simpa using hk) (hcompat := hcompat)
-        simp only [Finset.image_empty] at hk'
         simpa only [List.getElem_map] using hk') hout'
   case fnPtr =>
       intros
@@ -2137,8 +2133,9 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       exact ⟨.fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i (by simpa using hi)).2.1) ho.1,
         .fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i hi).1) ho.2.1,
-        .fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i (by simpa using hi)).2.1) ho.1,
-        .fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i hi).1) ho.2.1⟩
+        .fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i (by simpa using hi)).2.2.2)
+          ho.2.2.1,
+        .fnPtr rfl rfl (by simp) (fun i hi => by simpa using (hc i hi).2.2.1) ho.2.2.2⟩
   | var =>
       simp only [BC.Value.substLifetimes]
       exact ⟨.refl rfl, .refl rfl, .refl rfl, .refl rfl⟩
@@ -2268,22 +2265,17 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
         .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
           hlen.symm (fun j hj => ?_),
         .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
-          hlen (fun j hj _ => ?_) (fun j hj _ => ?_),
+          hlen (fun j hj => ?_),
         .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
-          hlen.symm (fun j hj _ => ?_) (fun j hj _ => ?_)⟩
+          hlen.symm (fun j hj => ?_)⟩
       · have hj' : j < τs.length := by simpa using hj
         simpa only [List.getElem_map] using
           BC.SubtypeV.of_both (harg j hj').1 (harg j hj').2.1
       · simpa only [List.getElem_map] using
           BC.SubtypeV.of_both (harg j hj).2.1 (harg j hj).1
-      · have hj' : j < τs.length := by simpa using hj
-        simpa only [List.getElem_map] using
-          BC.SubtypeV.of_both (harg j hj').1 (harg j hj').2.1
       · have hj' : j < τs.length := by simpa using hj
         simpa only [List.getElem_map] using
           BC.SharedSubtypeV.of_both (harg j hj').2.2.1 (harg j hj').2.2.2
-      · simpa only [List.getElem_map] using
-          BC.SubtypeV.of_both (harg j hj).2.1 (harg j hj).1
       · simpa only [List.getElem_map] using
           BC.SharedSubtypeV.of_both (harg j hj).2.2.2 (harg j hj).2.2.1
   | cons T n τs υs ihτ ihυ =>
@@ -2582,9 +2574,9 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
   · obtain ⟨τs', τ', rfl⟩ := hshape
     simp only [BC.Value.substLifetimes]
     exact ⟨_, _, rfl⟩
-  · have hs := BC.Subtype.substLifetimes (Δ := Δ) σ (hcompat := hcompat) hsub
+  · have hs := BC.SharedSubtype.substLifetimes (Δ := Δ) σ (hcompat := hcompat) hsub
     rw [hsig] at hs
-    simpa only [Finset.image_empty] using hs
+    exact hs
   · intro τ hτ
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
     exact BC.Value.WellFormed.substLifetimes σ (hwfs τ₀ hτ₀)

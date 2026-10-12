@@ -30,8 +30,7 @@ private theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
     (h : TyVarMove T_d.tyVarCtx a) :
     ∃ i, ∃ _ : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, _, heq⟩ | ⟨i, hi, _, heq⟩
-  · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
+  rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, _, heq⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
 
@@ -802,22 +801,19 @@ macro_rules
           simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
           exact .shrLoanRight rfl rfl (ih Γ hΓ h₀ h₁)
       case sAdt =>
-          intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ _ ihC ih Γ hΓ h₀ h₁
+          intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           obtain ⟨_, _, _, h₀⟩ := h₀
           obtain ⟨_, _, _, h₁⟩ := h₁
           refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
-            (by simpa using hlenτ) (fun j hj hc => ?_) (fun j hj hc => ?_)
+            (by simpa using hlenτ) (fun j hj => ?_)
           · simp only [List.length_map] at hi
             simp only [List.getElem_map]
             exact LftComp.substDecl hΓ.lft (hcomp i hi)
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            exact ihC j hj hc Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
-          · simp only [List.length_map] at hj
-            simp only [List.getElem_map]
-            exact ih j hj hc Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
+            exact ih j hj Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
       case sCons =>
           intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -894,16 +890,15 @@ macro_rules
           refine .fnPtr rfl rfl (by simpa using hlen) (fun k hk => ?_) ?_
           · simp only [List.length_map] at hk
             simp only [List.getElem_map]
-            simpa only [Finset.image_empty] using
-              ihs k hk Γ hΓ (h₁.1.get k (hlen ▸ hk)) (h₀.1.get k hk)
-          · simpa only [Finset.image_empty] using ih Γ hΓ h₀.2 h₁.2))
+            exact ihs k hk Γ hΓ (h₁.1.get k (hlen ▸ hk)) (h₀.1.get k hk)
+          · exact ih Γ hΓ h₀.2 h₁.2))
 end
 
 /-- **Shared subtyping is preserved by instantiating a declaration's binders.**
 
-    The shared `FnPtr` rule compares components with regular subtyping, which
-    reads the type-variable context, so the full simulation `SubstOk` is needed
-    and the conclusion lives at the target context `Δ`. -/
+    The proof shares its case analysis (`substDeclCases`) with the regular
+    theorem below, so it takes the same simulation `SubstOk`, and the
+    conclusion lives at the target context `Δ`. -/
 theorem SharedSubtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
@@ -1145,7 +1140,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     (hD.ctor_arityOk hd n hf)
   intro a hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩ | ⟨i, hi, _, heq⟩
+  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩
   · exact absurd heq (by simp)
   · injection heq with hname hcap
     subst hname
@@ -1153,7 +1148,6 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi,
       List.getElem?_eq_getElem hiρ, Option.getD_some]
     exact hvars i hiρ hvi
-  · exact absurd heq (by simp)
 
 end BorrowCheck.BC
 

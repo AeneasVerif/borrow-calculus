@@ -212,14 +212,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ ∧ CompatType D v τ ∧
       BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ ∧ BC.Value.WellFormed D Δ.toBC τ_i_0
-  /- Function pointers: see `doc/Proofs/llbca.typ`, § Function pointers, which
-     lists these conditions and marks some of them with (*). In the
-     intermediate states of the lifetime-ending reorganization (`allowDead`),
-     the (*) conditions are required for the instantiation in which the dead
-     lifetimes are replaced with `∅` (as computed by `EndValue-FnPtr`). The
-     last (*) condition is what lets `Eval-CallPtr-Body-Return` and
-     `Eval-CallPtr-Body-Stop` be simulated by BC `Eval-Call`, which checks the
-     clauses after the `∅` lifetimes are instantiated with a fresh `γ`. -/
+  /- Function pointers. The conditions marked with (*) are stated on the
+     instantiation `αs'`, `τs'`: in the intermediate states of the
+     lifetime-ending reorganization (`allowDead`), it is the instantiation in which
+     the dead lifetimes are replaced with `∅` (as computed by `EndValue-FnPtr`);
+     otherwise it is the stored instantiation. The last (*) condition is what lets
+     `Eval-CallPtr-Body-Return` and `Eval-CallPtr-Body-Stop` be simulated by BC
+     `Eval-Call`, which checks the clauses after the `∅` lifetimes are
+     instantiated with a fresh `γ`. -/
   | .fnPtr f αs τs τ_fn =>
       let αs' := if allowDead then BC.endLftArgs Γ αs else αs
       let τs' := if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs
@@ -230,8 +230,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         -- the visible type is a well-formed function pointer type
         (∃ τs' τ', τ_fn = .fnPtr τs' τ') ∧
         BC.Value.WellFormed D Δ.toBC τ_fn ∧
-        -- the instantiated signature is a subtype of the visible type
-        BC.Subtype D Δ.toBC Γ ∅ (f_d.sig αs τs).type τ_fn ∧
+        -- the instantiated signature is a shared subtype of the visible type
+        BC.SharedSubtype D Δ.toBC Γ (f_d.sig αs τs).type τ_fn ∧
         -- (*) the instantiated signature is callable, considering `∅` as live
         (f_d.sig αs' τs').type.CallableAt D Δ.toBC (BC.LftLiveOpt Γ) ∧
         -- (*) the lifetime constraints of `f_d` hold for the instantiation

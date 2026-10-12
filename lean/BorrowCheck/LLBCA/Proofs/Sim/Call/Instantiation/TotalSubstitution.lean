@@ -12,7 +12,6 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     typeVars := B.toList.map (fun a => ⟨a, .invariant⟩)
     constructors := []
     move := none
-    callable := B.toList.map (fun _ => false)
     hasCallable := false
     forget := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
@@ -181,9 +180,8 @@ theorem compat_subst {D : BC.DeclCtx} {σ : BC.Subst} {a b : BC.Value}
   rw [he₀, he₁]
   exact BC.Compat.substDecl hD h ha
 
-/-- Shared subtyping transports along a total substitution. The shared
-`FnPtr` rule compares components with regular subtyping, so the selected type
-arguments must be forgettable, as for `subtype_subst`. -/
+/-- Shared subtyping transports along a total substitution. It is stated with
+the same hypotheses as `subtype_subst`. -/
 theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {σ : BC.Subst} {a b : BC.Value}
     (hD : D.WellFormed) (B : Finset String)

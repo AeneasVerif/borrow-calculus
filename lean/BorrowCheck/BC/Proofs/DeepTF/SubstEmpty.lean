@@ -236,8 +236,7 @@ private theorem TypeDecl.tyVarCallable_allCallable {T_d : TypeDecl} {a : String}
     ∃ i, ∃ hi : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
   simp only [TyVarCallable, TypeDecl.tyVarCtxAllCallable, TypeDecl.tyVarCtx,
     Set.mem_union, Set.mem_ofPred_eq] at h
-  rcases h with ((⟨i, hi, -, -, -, he⟩ | ⟨i, hi, -, he⟩ | ⟨i, hi, -, he⟩) | ⟨i, hi, he⟩)
-  · exact ⟨i, hi, (congrArg TyVarConstraint.name he).symm⟩
+  rcases h with ((⟨i, hi, -, -, -, he⟩ | ⟨i, hi, -, he⟩) | ⟨i, hi, he⟩)
   · exact ⟨i, hi, (congrArg TyVarConstraint.name he).symm⟩
   · exact ⟨i, hi, (congrArg TyVarConstraint.name he).symm⟩
   · exact ⟨i, hi, (congrArg TyVarConstraint.name he).symm⟩
@@ -336,7 +335,7 @@ private theorem TypeDecl.fieldTypes_callable {D : DeclCtx} (hD : D.WellFormed) {
     (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : T_d.typeVars.length = τs.length)
     (hα : ∀ α ∈ αs, P α) (hτ : ∀ τ ∈ τs, τ.CallableAt D Δ P) :
     ∀ τ ∈ T_d.fieldTypes n αs τs, τ.CallableAt D Δ P := by
-  obtain ⟨hcons, -, -, -, ⟨-, hwfc⟩, -⟩ := hD.1 T T_d hT
+  obtain ⟨hcons, -, -, -, hwfc, -⟩ := hD.1 T T_d hT
   intro τ hτ
   simp only [TypeDecl.fieldTypes, List.mem_map] at hτ
   obtain ⟨t, ht, rfl⟩ := hτ
@@ -541,23 +540,16 @@ private theorem Value.substEmpty_equiv {D : DeclCtx} (hD : D.WellFormed) {Δ : T
       refine ⟨fun Α => ⟨.adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp)
           (fun j hj => ?_),
         .adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp) (fun j hj => ?_)⟩,
-        .adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp) (fun j hj _ => ?_)
-          (fun j hj _ => ?_),
-        .adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp) (fun j hj _ => ?_)
-          (fun j hj _ => ?_)⟩
+        .adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp) (fun j hj => ?_),
+        .adt rfl rfl hT rfl (fun i hi => hl i hi _) (by simp) (fun j hj => ?_)⟩
       · have hj' : j < ts.length := by simpa using hj
         have h := hi _ (List.getElem_mem hj')
         simpa only [List.getElem_map] using hV (h.1 ∅).1 (h.1 ∅).2
       · have h := hi _ (List.getElem_mem hj)
         simpa only [List.getElem_map] using hV (h.1 ∅).2 (h.1 ∅).1
-      · have hj' : j < ts.length := by simpa using hj
-        have h := hi _ (List.getElem_mem hj')
-        simpa only [List.getElem_map] using hV (h.1 ∅).1 (h.1 ∅).2
       · have hj' : j < ts.length := by simpa using hj
         have h := hi _ (List.getElem_mem hj')
         simpa only [List.getElem_map] using hVs h.2.1 h.2.2
-      · have h := hi _ (List.getElem_mem hj)
-        simpa only [List.getElem_map] using hV (h.1 ∅).2 (h.1 ∅).1
       · have h := hi _ (List.getElem_mem hj)
         simpa only [List.getElem_map] using hVs h.2.2 h.2.1
   | cons T n ms us _ ihu =>
@@ -593,14 +585,14 @@ private theorem Value.substEmpty_equiv {D : DeclCtx} (hD : D.WellFormed) {Δ : T
       rw [Value.substEmpty_fnPtr]
       refine ⟨fun _ => ⟨.fnPtr rfl rfl (by simp) (fun k hk => ?_) (ht.1 ∅).1,
         .fnPtr rfl rfl (by simp) (fun k hk => ?_) (ht.1 ∅).2⟩,
-        .fnPtr rfl rfl (by simp) (fun k hk => ?_) (ht.1 ∅).1,
-        .fnPtr rfl rfl (by simp) (fun k hk => ?_) (ht.1 ∅).2⟩
+        .fnPtr rfl rfl (by simp) (fun k hk => ?_) ht.2.1,
+        .fnPtr rfl rfl (by simp) (fun k hk => ?_) ht.2.2⟩
       · have hk' : k < ts.length := by simpa using hk
         simpa only [List.getElem_map] using ((hi _ (List.getElem_mem hk')).1 ∅).2
       · simpa only [List.getElem_map] using ((hi _ (List.getElem_mem hk)).1 ∅).1
       · have hk' : k < ts.length := by simpa using hk
-        simpa only [List.getElem_map] using ((hi _ (List.getElem_mem hk')).1 ∅).2
-      · simpa only [List.getElem_map] using ((hi _ (List.getElem_mem hk)).1 ∅).1
+        simpa only [List.getElem_map] using (hi _ (List.getElem_mem hk')).2.2
+      · simpa only [List.getElem_map] using (hi _ (List.getElem_mem hk)).2.1
 
 /-! ### Callable and well-formed endpoints -/
 
@@ -1150,37 +1142,30 @@ private theorem SharedDTF.substEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           (SharedDTF.substEmpty hD hS (h i hi)).2 (ht.tuple _ (List.getElem_mem hi))
             (hs.tuple _ (List.getElem_mem (hlen ▸ hi)))
   | .adt (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-      he₀ he₁ hd hlenα hα hlenτ hcal hsh => by
+      he₀ he₁ hd hlenα hα hlenτ hsh => by
       subst he₀ he₁
       refine ⟨fun hs ht => ?_, fun ht hs => ?_⟩
       · obtain ⟨-, -, -, -, hsτ, -, -⟩ := hs.adt
         obtain ⟨-, -, -, htα, htτ, -, -⟩ := ht.adt
         rw [Value.substEmpty_adt]
         refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_) (by simpa using hlenτ)
-          (fun j hj hc => ?_) (fun j hj hc => ?_)
+          (fun j hj => ?_)
         · have hi' : i < αs.length := by simpa using hi
           simpa only [List.getElem_map] using
             hS.comp_src (htα _ (List.getElem_mem (hlenα ▸ hi'))) (hα i hi')
         · have hj' : j < τs.length := by simpa using hj
           simpa only [List.getElem_map] using
-            (SubtypeVDTF.substEmpty hD hS (hcal j hj' hc)).1 (hsτ _ (List.getElem_mem hj'))
-              (htτ _ (List.getElem_mem (hlenτ ▸ hj')))
-        · have hj' : j < τs.length := by simpa using hj
-          simpa only [List.getElem_map] using
-            (SharedVDTF.substEmpty hD hS (hsh j hj' hc)).1 (hsτ _ (List.getElem_mem hj'))
+            (SharedVDTF.substEmpty hD hS (hsh j hj')).1 (hsτ _ (List.getElem_mem hj'))
               (htτ _ (List.getElem_mem (hlenτ ▸ hj')))
       · obtain ⟨-, -, -, htα, htτ, -, -⟩ := ht.adt
         obtain ⟨-, -, -, -, hsτ, -, -⟩ := hs.adt
         rw [Value.substEmpty_adt]
         refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_) (by simpa using hlenτ)
-          (fun j hj hc => ?_) (fun j hj hc => ?_)
+          (fun j hj => ?_)
         · simpa only [List.getElem_map] using
             hS.comp_tgt (htα _ (List.getElem_mem hi)) (hα i hi)
         · simpa only [List.getElem_map] using
-            (SubtypeVDTF.substEmpty hD hS (hcal j hj hc)).2 (htτ _ (List.getElem_mem hj))
-              (hsτ _ (List.getElem_mem (hlenτ ▸ hj)))
-        · simpa only [List.getElem_map] using
-            (SharedVDTF.substEmpty hD hS (hsh j hj hc)).2 (htτ _ (List.getElem_mem hj))
+            (SharedVDTF.substEmpty hD hS (hsh j hj)).2 (htτ _ (List.getElem_mem hj))
               (hsτ _ (List.getElem_mem (hlenτ ▸ hj)))
   | .cons (τs := ms) (τs' := ms') (υs := υs) (υs' := υs') he₀ he₁ hlenτ hc hlenυ h => by
       subst he₀ he₁
@@ -1299,7 +1284,7 @@ private theorem SharedDTF.substEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
           exact (SharedDTF.substEmpty hD hS (h k hk)).2 (htf k hk) (hsf k _)
   | .fnPtr (τs := τs) (τs' := τs') he₀ he₁ hlen hs' h => by
       subst he₀ he₁
-      have ih := SubtypeDTF.substEmpty hD hS h
+      have ih := SharedDTF.substEmpty hD hS h
       refine ⟨fun hs ht => ?_, fun ht hs => ?_⟩
       · obtain ⟨hsi, hso⟩ := hs.fnPtr
         obtain ⟨hti, hto⟩ := ht.fnPtr
@@ -1307,14 +1292,14 @@ private theorem SharedDTF.substEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
         refine .fnPtr rfl rfl (by simpa using hlen) (fun k hk => ?_) (ih.1 hso hto)
         have hk' : k < τs.length := by simpa using hk
         simpa only [List.getElem_map] using
-          (SubtypeDTF.substEmpty hD hS (hs' k hk')).2 (hti _ (List.getElem_mem (hlen ▸ hk')))
+          (SharedDTF.substEmpty hD hS (hs' k hk')).2 (hti _ (List.getElem_mem (hlen ▸ hk')))
             (hsi _ (List.getElem_mem hk'))
       · obtain ⟨hti, hto⟩ := ht.fnPtr
         obtain ⟨hsi, hso⟩ := hs.fnPtr
         rw [Value.substEmpty_fnPtr]
         refine .fnPtr rfl rfl (by simpa using hlen) (fun k hk => ?_) (ih.2 hto hso)
         simpa only [List.getElem_map] using
-          (SubtypeDTF.substEmpty hD hS (hs' k hk)).1 (hsi _ (List.getElem_mem (hlen ▸ hk)))
+          (SharedDTF.substEmpty hD hS (hs' k hk)).1 (hsi _ (List.getElem_mem (hlen ▸ hk)))
             (hti _ (List.getElem_mem hk))
 
 /-- **Polarity lemma**, variance-indexed shared subtyping. -/
@@ -1334,6 +1319,145 @@ private theorem SharedVDTF.substEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
         fun ht hs => .invariant ((SharedDTF.substEmpty hD hS h).2 ht hs)
           ((SharedDTF.substEmpty hD hS h').1 hs ht)⟩
 
+
+end
+
+/-! ### Shared subtyping between callable types is regular subtyping -/
+
+mutual
+
+/-- **Lemma (R).** Between callable endpoints, a deep trans-free shared
+    derivation is a deep trans-free regular derivation, at every enclosing-loan
+    set. Every shared rule without an exact regular counterpart has a loan, a
+    reservation, `⊥`, a symbolic value or a conditional at one of its endpoints,
+    and none of these is callable; the remaining rules are mirrored, and their
+    premises relate callable components. -/
+theorem SharedDTF.toSubtypeDTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {a b : Value} :
+    SharedDTF D Δ Γ a b → ∀ {P P' : Option Lifetime → Prop},
+      CallWF D Δ P a → CallWF D Δ P' b → ∀ Α, SubtypeDTF D Δ Γ Α a b
+  | .refl he => fun _ _ _ => .refl he
+  | .literalValue he₀ he₁ => fun _ _ _ => .literalValue he₀ he₁
+  | .mutBorrow he₀ he₁ hl hp hc => by
+      intro hs ht Α
+      subst he₀ he₁
+      obtain ⟨-, hsp, hsc⟩ := hs.mutBorrow
+      obtain ⟨-, htp, htc⟩ := ht.mutBorrow
+      exact .mutBorrow rfl rfl hl (SharedDTF.toSubtypeDTF hD hp htp hsp ∅)
+        (SharedDTF.toSubtypeDTF hD hc hsc htc _)
+  | .shrBorrow he₀ he₁ hl h => fun _ _ _ => .shrBorrow he₀ he₁ hl h
+  | .mutLoan he₀ _ _ _ | .mutLoanDeadLeft he₀ _ _ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_mutLoan
+  | .shrLoan he₀ _ _ | .shrLoanLeft he₀ _ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_shrLoan
+  | .resLoan he₀ _ _ _ _ _ _ | .resLoanLeft he₀ _ _ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_resLoan
+  | .resBorrow he₀ _ _ _ _ _ | .resBorrowLeft he₀ _ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_resBorrow
+  | .symbolicElim he₀ _ | .symbolicSubtype he₀ _ _ | .symbolicLeft he₀ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_symbolic
+  | .ifThenElse he₀ _ _ _ => by
+      intro hs _ _
+      subst he₀
+      exact absurd hs CallWF.not_ifThenElse
+  | .resBorrowRightF he₁ _ => by
+      intro _ ht _
+      subst he₁
+      exact absurd ht CallWF.not_resBorrow
+  | .resLoanRightF he₁ _ _ _ _ => by
+      intro _ ht _
+      subst he₁
+      exact absurd ht CallWF.not_resLoan
+  | .bot _ he₁ _ => by
+      intro _ ht _
+      subst he₁
+      exact absurd ht CallWF.not_bot
+  | .mutLoanRight _ he₁ _ => by
+      intro _ ht _
+      subst he₁
+      exact absurd ht CallWF.not_mutLoan
+  | .shrLoanRight _ he₁ _ => by
+      intro _ ht _
+      subst he₁
+      exact absurd ht CallWF.not_shrLoan
+  | .box he₀ he₁ h => by
+      intro hs ht Α
+      subst he₀ he₁
+      exact .box rfl rfl (SharedDTF.toSubtypeDTF hD h hs.box ht.box Α)
+  | .tuple (τs := τs) he₀ he₁ hlen h => by
+      intro hs ht Α
+      subst he₀ he₁
+      exact .tuple rfl rfl hlen (fun i hi =>
+        SharedDTF.toSubtypeDTF hD (h i hi) (hs.tuple _ (List.getElem_mem hi))
+          (ht.tuple _ (List.getElem_mem (hlen ▸ hi))) Α)
+  | .adt he₀ he₁ hd hlenα hα hlenτ hsh => by
+      intro hs ht _
+      subst he₀ he₁
+      obtain ⟨-, -, -, -, hsτ, -, -⟩ := hs.adt
+      obtain ⟨-, -, -, -, htτ, -, -⟩ := ht.adt
+      exact .adt rfl rfl hd hlenα hα hlenτ (fun j hj =>
+        SharedVDTF.toSubtypeVDTF hD (hsh j hj) (hsτ _ (List.getElem_mem hj))
+          (htτ _ (List.getElem_mem (hlenτ ▸ hj))))
+  | .cons he₀ he₁ hlenτ hc hlenυ h => by
+      intro hs ht Α
+      subst he₀ he₁
+      obtain ⟨hsυ, -⟩ := hs.cons
+      obtain ⟨htυ, -⟩ := ht.cons
+      exact .cons rfl rfl hlenτ hc hlenυ (fun k hk =>
+        SharedDTF.toSubtypeDTF hD (h k hk) (hsυ _ (List.getElem_mem hk))
+          (htυ _ (List.getElem_mem (hlenυ ▸ hk))) Α)
+  | .consAdt (n := n) he₀ he₁ hd hlenα hlenτ hc hn hτf hlenυ h => by
+      have ih := fun k hk => @SharedDTF.toSubtypeDTF D hD Δ Γ _ _ (h k hk)
+      intro hs ht Α
+      subst he₀ he₁ hτf
+      obtain ⟨hsυ, -⟩ := hs.cons
+      have htf := CallWF.fields hD (n := n) hd ht
+      exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ (fun k hk =>
+        ih k hk (hsυ _ (List.getElem_mem hk)) (htf k (hlenυ ▸ hk)) Α)
+  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h => by
+      have ih := fun k hk => @SharedDTF.toSubtypeDTF D hD Δ Γ _ _ (h k hk)
+      intro hs ht Α
+      subst he₀ he₁ hτf
+      have hsf := CallWF.fields hD (n := 0) hd hs
+      obtain ⟨htυ, -⟩ := ht.cons
+      exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ (fun k hk =>
+        ih k hk (hsf k hk) (htυ _ (List.getElem_mem (hlenυ ▸ hk))) Α)
+  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h => by
+      intro hs ht Α
+      subst he₀ he₁
+      have hsf := CallWF.fields hD (n := 0) hd hs
+      have htf := CallWF.fields hD (n := 0) hd ht
+      exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc (fun k hk =>
+        SharedDTF.toSubtypeDTF hD (h k hk) (hsf k hk) (htf k _) Α)
+  | .fnPtr he₀ he₁ hlen hs' h => by
+      intro hs ht _
+      subst he₀ he₁
+      obtain ⟨hsi, hso⟩ := hs.fnPtr
+      obtain ⟨hti, hto⟩ := ht.fnPtr
+      exact .fnPtr rfl rfl hlen (fun k hk =>
+        SharedDTF.toSubtypeDTF hD (hs' k hk) (hti _ (List.getElem_mem (hlen ▸ hk)))
+          (hsi _ (List.getElem_mem hk)) ∅)
+        (SharedDTF.toSubtypeDTF hD h hso hto ∅)
+
+/-- The variance-indexed companion of `SharedDTF.toSubtypeDTF`. -/
+theorem SharedVDTF.toSubtypeVDTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {q : Variance} {a b : Value} :
+    SharedVDTF D Δ Γ q a b → ∀ {P P' : Option Lifetime → Prop},
+      CallWF D Δ P a → CallWF D Δ P' b → SubtypeVDTF D Δ Γ q a b
+  | .covariant h => fun hs ht => .covariant (SharedDTF.toSubtypeDTF hD h hs ht ∅)
+  | .contravariant h => fun hs ht => .contravariant (SharedDTF.toSubtypeDTF hD h ht hs ∅)
+  | .invariant h h' => fun hs ht =>
+      .invariant (SharedDTF.toSubtypeDTF hD h hs ht ∅) (SharedDTF.toSubtypeDTF hD h' ht hs ∅)
 
 end
 

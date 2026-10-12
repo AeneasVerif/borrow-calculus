@@ -5,16 +5,11 @@ A type declaration binds a list of lifetimes and a list of type variables, each
 annotated with a _variance_, and consists in a list of constructors, where
 every constructor has a list of fields.
 A #kw("where") block gathers the constraints that the lifetime and type
-variables must satisfy (the lifetime constraints, and the _forgettability_ and _callability_ clauses).
+variables must satisfy (the lifetime constraints, and the _forgettability_ clauses).
 It also has an optional moveability clause (if it is present, it means the type is
 moveable under some conditions over its type parameters), and an optional
-callability clause.
-Note that the callability clause differs from the moveability clause in that
-the callability conditions about the type parameters are in the #kw("where") clause.
-The reason is that when using shared subtyping, the type parameters eventually
-used in a function pointer must always be subtyped by using regular subtyping (because
-function pointers must always be subtyped with regular subtyping): the consequence
-is that the callability constraints must always be present.
+#kw("Callable") marker (if present, it means the ADT is callable
+if all its lifetime parameters are live and all its type parameters are callable).
 We unify structures and enumerations: a structure is an enumeration with a single
 constructor.
 
@@ -29,7 +24,6 @@ $
     align: left,
     kw("where"), $#ov($#kw("lifetime_constraint")$),$,
     [], $#ov($#kw("forget_clause")$)$,
-    [], $#ov($#kw("callable_clause")$)$,
     grid.cell(colspan: 2,
       $( #kw("has") thin #kw("Move") thin #kw("if") thin
         #ov($#kw("move_clause")$) )^?$),
@@ -55,8 +49,6 @@ $
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
   #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
-  #kw("callable_clause") ::=& a : #kw("Callable") | a : emptyset
-    && "callability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
 $
 
@@ -74,18 +66,14 @@ The clauses list conditions about the input types: which ones must be moveable f
 the type to be moveable, and which ones must be forgettable for the type to be
 forgettable.
 
-The callability clause is a mandatory list of markers on the type parameters:
-it must mark as callable every type parameter used inside a function pointer
-(see below). This has an influence on subtyping: when using shared subtyping,
-we have to switch to regular subtyping when comparing types that may be used
-inside a function pointer.
-The optional #kw("has") #kw("Callable") marker additionally states whether the whole
+The optional #kw("Callable") marker states whether the whole
 ADT itself can eventually be callable: if present, it is callable if all its lifetime
 arguments are live and all its type arguments are callable.
 
-The moveability, forgettability and callability clauses are used, respectively, by the
+The moveability and forgettability clauses and the #kw("Callable") marker
+are used, respectively, by the
 moveability predicate (@sec-operand), the forgettable judgement
-(@sec-subtyping) and the callability predicate (@sec-callable). What it means for the clauses
+(@sec-subtyping), and the callability predicate (@sec-callable). What it means for the clauses
 themselves to be well formed is defined in the rest of this section.
 
 
@@ -108,11 +96,8 @@ Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
   $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
   index $i$ must be moveable.
-- $#dfield($T_d$, "callable")$: the (mandatory) callable clause of $T_d$;
-  $#dat($T_d$, "callable", $i$)$ is the boolean stating whether the type variable of
-  index $i$ is marked as callable.
 - $#dfield($T_d$, "hasCallable")$: the boolean stating whether $T_d$ has the
-  #kw("has") #kw("Callable") marker.
+  #kw("Callable") marker.
 - $#dfield($T_d$, "forget")$: the (mandatory) forget clause of $T_d$;
   $#dat($T_d$, "forget", $i$)$ is the boolean stating whether the type variable
   of index $i$ must satisfy #kw("Forget").
@@ -156,7 +141,7 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;
-- the forgettability and callability clauses, and the moveability
+- the forgettability clause, and the moveability
   clause when present, have a length equal to the number of type parameters
   (recall that we model these clauses as lists).
 
@@ -283,7 +268,7 @@ a shared borrow, and the variance $p$ is the current *polarity*.
         quad #dfield($U_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
       $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
         and #vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$) <= #kw("variance")$,
-      $forall j. quad #pwfvariance($cal(D)$, $#kw("shared") and not #dat($U_d$, "callable", $j$)$,
+      $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
         $#vcompose($p$, $#dvariance($U_d$, "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
         $#tadt[$Upsilon$][$#ov($alpha_i$)$][$#ov($tau_j$)$]$)$,
@@ -296,8 +281,8 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-FnPtr],
-      $forall k. quad #pwfvariance($cal(D)$, $#kw("false")$, $#vreverse($p$)$, $T_d$, $tau_k$)
-        quad #pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $tau$)$,
+      $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_k$)
+        quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
     ) $,
     $ #nrule(
@@ -319,11 +304,6 @@ $
 $
 (i.e., every constructor uses the lifetimes and type variables consistently with
 the declared variance).
-
-Note that _WfVariance-FnPtr_ resets the $#kw("shared")$ flag: function pointers
-are always compared with the regular subtyping judgement.
-For the same reason, _WfVariance-Adt_ resets it for the
-type arguments of the parameters marked as callable (_SharedSubtype-Adt_).
 
 == Well-formed moveability conditions
 
@@ -399,20 +379,7 @@ but we prefer not to, especially as we should never need a contravariant type to
 
 == Well-formed callability conditions
 
-We write $#pfnvars($cal(D)$, $tau$)$ for the type variables that are used inside a
-function pointer in $tau$, that is: the type variables occurring inside a function
-pointer type, or inside a type argument of an ADT for a parameter that this ADT marks
-as callable.
-
-Let $C = #dfield($T_d$, "callable")$. We require every type variable used
-inside a function pointer in a field be marked as callable:
-$
-forall n, k, j. quad #dat($T_d$, "typeVars", $j$) in
-  #pfnvars($cal(D)$, $#dconsfield($T_d$, $n$, $k$)$)
-  arrow.r.double C[j]
-$
-
-If moreover $#dfield($T_d$, "hasCallable")$ holds then, posing
+If $#dfield($T_d$, "hasCallable")$ holds then, posing
 $Delta := #dfield($T_d$, "typeVars")$, all considered callable, and
 $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$ (all the lifetimes of $T_d$ are live in $Gamma$ with

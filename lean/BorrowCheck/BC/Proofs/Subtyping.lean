@@ -544,7 +544,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     simp [Value.adtArity] at hx
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ he₁ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case refl =>
@@ -605,7 +605,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     exact ih x hx
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ x hx
     subst he₀
     subst he₁
     simpa only [Value.adtArity, hlenα, hlenτ] using hx
@@ -1077,17 +1077,13 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
       intro _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.shape] using ih
   case sAdt =>
-      intro _ _ _ _ T_d _ _ _ _ he0 he1 _ _ _ hlenτ _ _ ihc ihs
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ hlenτ _ ihs
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
       · simpa using hlenτ
       · intro j hj hj'
-        cases hcl : T_d.callableClause j
-        case true =>
-          simpa only [List.getElem_map] using ihc j (by simpa using hj) hcl
-        case false =>
-          simpa only [List.getElem_map] using ihs j (by simpa using hj) hcl
+        simpa only [List.getElem_map] using ihs j (by simpa using hj)
   case sCons =>
       intros; rename_i he0 he1 hlenτ hargs _ _ _
       subst he0; subst he1
@@ -1966,10 +1962,10 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       exact SharedSubtype.shrLoanRight he0 he1 (ih _ hΓ)
   case sAdt =>
       intros
-      rename_i he0 he1 hd hlenα hlft hlenτ _ _ ihc ihs _ hΓ
+      rename_i he0 he1 hd hlenα hlft hlenτ _ ihs _ hΓ
       exact SharedSubtype.adt he0 he1 hd hlenα
         (fun i hi => LftComp.mono hΓ (hlft i hi))
-        hlenτ (fun j hj hcl => ihc j hj hcl _ hΓ) (fun j hj hcl => ihs j hj hcl _ hΓ)
+        hlenτ (fun j hj => ihs j hj _ hΓ)
   case sCons =>
       intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ _ hΓ
       exact SharedSubtype.cons he0 he1 hlenτ hargs hlenυ (fun k hk => ihυ k hk _ hΓ)

@@ -432,7 +432,7 @@ private theorem shared_constructorFields
       simpa using fieldsBelow_map (f := id) (g := BC.Value.shrLoan α)
         (fun x y hxy => BC.SharedSubtype.shrLoanRight rfl rfl hxy) hxy
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih T Td c hD hT hc hw hsource xs hx
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih T Td c hD hT hc hw hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
       · subst U
@@ -440,20 +440,20 @@ private theorem shared_constructorFields
         simp only [constructorFields, ↓reduceIte, Option.some.injEq] at hx
         subst xs
         have hsub : BC.SharedSubtype D Δ Γ (.adt T as ts) (.adt T bs us) :=
-          .adt rfl rfl hd hnα hl hnτ htc ht
+          .adt rfl rfl hd hnα hl hnτ ht
         have hw' := (hsub.wellFormed_iff hD).mp hw
         obtain ⟨⟨Td₀, hd₀, _, hnt₀⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hw
         obtain rfl := hd.unique hd₀
         obtain ⟨⟨Td₁, hd₁, _, hnt₁⟩, hargs'⟩ := BC.Value.WellFormed.adt_iff.mp hw'
         obtain rfl := hd.unique hd₁
         have hok : BC.SubstWfOk D Ud Δ ts us :=
-          ⟨hD, hnt₀, hnt₁, hargs, hargs', BC.TypeDecl.splitArgs_shape hnτ htc ht⟩
+          ⟨hD, hnt₀, hnt₁, hargs, hargs', BC.TypeDecl.sharedArgs_shape hnτ ht⟩
         refine ⟨some (Ud.fieldTypes c bs us), by simp only [constructorFields, ↓reduceIte], ?_⟩
         intro fs hf
         cases Option.some.inj hf
         refine ⟨_, rfl, sharedList_of_get (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_⟩
         exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
-          (hD.wellFormedCtors hd) (hD.fnVars_callable hd) hok hnα hl hnτ htc ht
+          (hD.wellFormedCtors hd) hok hnα hl hnτ ht
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih T Td c hD hT hc hw hsource xs hx
@@ -772,7 +772,7 @@ theorem sharedAdtHead_back
       subst he₀; subst he₁
       exact ih hh
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih hh
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih hh
       simp only [he₀, sharedAdtHead]
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih hh

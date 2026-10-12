@@ -454,7 +454,6 @@ private noncomputable def lftDecl (F : Finset Lifetime) : TypeDecl :=
     typeVars := []
     constructors := []
     move := none
-    callable := []
     hasCallable := false
     forget := []
     lifetimeConstraints := ∅ }

@@ -73,9 +73,9 @@ structure Constructor where
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability, forgettability and
-    callability clauses as sets of constraints on named parameters (`a : Move`,
-    `a : Forget`, `a : Callable`, `a : ∅`); here each clause is a *list* with one boolean entry
+    content. The reference writes the moveability and forgettability
+    clauses as sets of constraints on named parameters (`a : Move`,
+    `a : Forget`, `a : ∅`); here each clause is a *list* with one boolean entry
     per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
     `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
@@ -95,10 +95,6 @@ structure TypeDecl where
   forget : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
-  /-- The mandatory callability clause: one boolean per type parameter,
-      marking the type parameters that may be used inside a function pointer
-      (`doc/BC/14-adt.typ`). -/
-  callable : List Bool
   /-- The optional `has Callable` marker: when present, the type is callable
       if its lifetimes are live and all its type arguments are callable;
       its absence means the type is *not* callable (`doc/BC/09-callable.typ`). -/
@@ -112,13 +108,6 @@ structure TypeDecl where
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
   (T_d.constructors[n]?).getD ⟨[]⟩
-
-/-- `T_d.callable[j]`: whether the `j`-th type parameter is marked as callable
-    by the callability clause. Total, as `TypeDecl.ctor`: an out-of-range index
-    is not marked. -/
-@[typst "dcallableclause" [true, true] false]
-def TypeDecl.callableClause (T_d : TypeDecl) (j : Nat) : Bool :=
-  (T_d.callable[j]?).getD false
 
 /-! ### Function declarations
 
@@ -208,7 +197,6 @@ def TypeDecl.default : TypeDecl where
   move := none
   forget := []
   lifetimeConstraints := ∅
-  callable := []
   hasCallable := false
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩

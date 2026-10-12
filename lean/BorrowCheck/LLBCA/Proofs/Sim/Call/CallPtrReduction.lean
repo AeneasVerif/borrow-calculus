@@ -872,8 +872,10 @@ theorem callPtr_substEmpty_clauses {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     function pointer are replaced by the fresh `γ`, the instantiated signature is
     still a subtype of the (callable) visible type, in `Γ₀ = Γ.freshBelow γ`.
 
-    The subtyping between the signature and the visible type is normalized into a
-    deep trans-free derivation (`Subtype.toDeepTF`), in which, between a source
+    The shared subtyping between the signature and the visible type is normalized
+    into a deep trans-free derivation (`SharedSubtype.toDeepTF`), which, between a
+    callable source and a callable target, is also a regular one
+    (`SharedDTF.toSubtypeDTF`). In it, between a source
     callable when `∅` is considered live and a callable target, no type contains a
     loan; `∅` is then only ever compared with a target lifetime from below, and
     `γ`, below every live lifetime of `Γ₀`, can replace it
@@ -897,7 +899,7 @@ theorem callPtr_substEmpty_signature {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     BC.FunDecl.sig_wellFormed hD hdecl hlenτ hwτs
   have hsymA : (f_d.sig αs τs_v).type.symbols = ∅ :=
     BC.FunDecl.sig_symbols (hD.2 f f_d hdecl) hsym
-  have hsubν := BC.Subtype.substSymbols_of_compat (ρ := ν) hD
+  have hsubν := BC.SharedSubtype.substSymbols_of_compat (ρ := ν) hD
     (fun hw => hw.compat_substSymbols ν) hsub hwA
   rw [BC.Value.substSymbols_eq_self_of_symbols _ hsymA, hτfn] at hsubν
   have hwB : (BC.Value.fnPtr τs τ_out).WellFormed D Δ.toBC :=
@@ -915,7 +917,10 @@ theorem callPtr_substEmpty_signature {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
           | mem hn => exact hn (Finset.mem_insert_of_mem hβ)
   have hsrc : BC.CallWF D Δ.toBC (fun _ => True) (f_d.sig αs τs_v).type :=
     ⟨BC.Value.CallableAt.mono (fun _ _ => trivial) _ hcall, hwA⟩
-  have hres := ((hsubν.toDeepTF hD hwA).substEmpty hD hS).1 hsrc ⟨hcallable, hwB⟩
+  have hdtf : BC.SubtypeDTF D Δ.toBC (Γ.freshBelow γ) ∅ (f_d.sig αs τs_v).type
+      (.fnPtr τs τ_out) :=
+    (hsubν.toDeepTF hD hwA).toSubtypeDTF hD hsrc ⟨hcallable, hwB⟩ ∅
+  have hres := (hdtf.substEmpty hD hS).1 hsrc ⟨hcallable, hwB⟩
   rw [BC.FunDecl.sig_substEmpty hD hdecl hlenα] at hres
   simpa only [List.map_map, Function.comp_def] using hres
 

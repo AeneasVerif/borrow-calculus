@@ -1446,7 +1446,7 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G)
     {Γ₀ : LftCtx} {v₀ w₀ : Value} :
     SharedDTF D Δ Γ₀ v₀ w₀ →
-    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D G p T_d f →
+    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
          SharedDTF D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
@@ -1779,14 +1779,9 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_inv
             have hw := Value.WellFormed.resBorrow_iff.mp hf.ty.wf
-            have hmb : WfDeclTyS D G p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
+            have hmb : WfDeclTyS D p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
               ⟨⟨.mutBorrow hj rfl rfl hqβ hgf.ty.variance hgp.ty.variance,
-                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.ty.wf, hgp.ty.wf⟩⟩,
-                fun j' hj' hm => by
-                  simp only [Value.fnVars, Finset.mem_union] at hm
-                  rcases hm with hm | hm
-                  · exact hgf.guard j' hj' hm
-                  · exact hgp.guard j' hj' hm⟩
+                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.ty.wf, hgp.ty.wf⟩⟩⟩
             constructor
             · intro hp he
               simp only [Value.substDecl, Option.bind_some] at he ⊢
@@ -1823,14 +1818,9 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_inv
             have hw := Value.WellFormed.resBorrow_iff.mp hf.ty.wf
-            have hmb : WfDeclTyS D G p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
+            have hmb : WfDeclTyS D p T_d (.mutBorrow (some (T_d.lifetimes[j]).name) gf gp) :=
               ⟨⟨.mutBorrow hj rfl rfl hqβ hgf.ty.variance hgp.ty.variance,
-                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.ty.wf, hgp.ty.wf⟩⟩,
-                fun j' hj' hm => by
-                  simp only [Value.fnVars, Finset.mem_union] at hm
-                  rcases hm with hm | hm
-                  · exact hgf.guard j' hj' hm
-                  · exact hgp.guard j' hj' hm⟩
+                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.ty.wf, hgp.ty.wf⟩⟩⟩
             constructor
             · intro hp he
               simp only [Value.substDecl, Option.bind_some] at he ⊢
@@ -1865,10 +1855,9 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_inv
-            have hml : WfDeclTyS D G p T_d (.mutLoan (some (T_d.lifetimes[j]).name) gf) :=
+            have hml : WfDeclTyS D p T_d (.mutLoan (some (T_d.lifetimes[j]).name) gf) :=
               ⟨⟨.mutLoan hj rfl rfl hqβ hgf.ty.variance,
-                  Value.WellFormed.mutLoan_iff.mpr hgf.ty.wf⟩,
-                fun j' hj' hm => hgf.guard j' hj' (by simpa only [Value.fnVars] using hm)⟩
+                  Value.WellFormed.mutLoan_iff.mpr hgf.ty.wf⟩⟩
             have hpc := (Value.WellFormed.resLoan_iff.mp hf.ty.wf).1
             have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.ty.wf).2.1
             constructor
@@ -1908,9 +1897,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_inv
-            have hml : WfDeclTyS D G p T_d (.mutLoan (some (T_d.lifetimes[j]).name) gf) :=
-              ⟨⟨.mutLoan hj rfl rfl hqβ hgf.ty.variance, Value.WellFormed.mutLoan_iff.mpr hgf.ty.wf⟩,
-                fun j' hj' hm => hgf.guard j' hj' (by simpa only [Value.fnVars] using hm)⟩
+            have hml : WfDeclTyS D p T_d (.mutLoan (some (T_d.lifetimes[j]).name) gf) :=
+              ⟨⟨.mutLoan hj rfl rfl hqβ hgf.ty.variance, Value.WellFormed.mutLoan_iff.mpr hgf.ty.wf⟩⟩
             have hw := Value.WellFormed.resLoan_iff.mp hf.ty.wf
             constructor
             · intro hp he
@@ -2148,16 +2136,15 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             exact .shrLoanRight rfl rfl ((ih hΓ hf.shrLoan_inv).2.1 hp hτ')
         | var a => exact (hdr.svarTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
-  | @SharedDTF.adt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hcal hsh => by
-      have ihc := fun j hj hc => SubtypeVDTF.substDeclTrans hD hdr (hcal j hj hc)
-      have ihs := fun j hj hc => SharedVDTF.substDeclTrans hD hdr (hsh j hj hc)
+  | @SharedDTF.adt _ _ Γ' v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsh => by
+      have ihs := fun j hj => SharedVDTF.substDeclTrans hD hdr (hsh j hj)
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .adt he0 he1 hd hlenb hlft hlenσ hcal hsh
+      have d : SharedDTF D Δ Γ' v w := .adt he0 he1 hd hlenb hlft hlenσ hsh
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
           obtain ⟨⟨U'_d, hdU', _, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hf.ty.wf
-          obtain ⟨_, hcl, _, hglc, hgls⟩ := hf.adt_inv hdU'
+          obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hdU'
           have hlfwd : Variance.covariant ≤ p → ∀ i (hi : i < cs.length),
               LftComp Γ' (U'_d.lftVariance i)
                 (cs[i].bind (T_d.lftArg αs)) (cs[i].bind (T_d.lftArg αs')) := by
@@ -2181,18 +2168,14 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_ ?_
+              (by simp only [List.length_map]; omega) ?_
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
               exact LftComp.trans hprev (hlfwd hp i (by omega))
-            · intro j hj hc
+            · intro j hj
               simp only [List.getElem_map]
-              exact (ihc j hj hc hΓ (hglc j (by omega) hc)).1 (Variance.le_compose hp)
-                (by simp only [List.getElem_map])
-            · intro j hj hc
-              simp only [List.getElem_map]
-              exact (ihs j hj hc hΓ (hgls j (by omega) hc)).1 (Variance.le_compose hp)
+              exact (ihs j hj hΓ (hgl j (by omega))).1 (Variance.le_compose hp)
                 (by simp only [List.getElem_map])
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
@@ -2201,18 +2184,14 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_ ?_
+              (by simp only [List.length_map]; omega) ?_
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
               exact LftComp.trans hprev (hlbwd hp i (by omega))
-            · intro j hj hc
+            · intro j hj
               simp only [List.getElem_map]
-              exact (ihc j hj hc hΓ (hglc j (by omega) hc)).2.1 (Variance.reverse_le_compose hp)
-                (by simp only [List.getElem_map])
-            · intro j hj hc
-              simp only [List.getElem_map]
-              exact (ihs j hj hc hΓ (hgls j (by omega) hc)).2.1 (Variance.reverse_le_compose hp)
+              exact (ihs j hj hΓ (hgl j (by omega))).2.1 (Variance.reverse_le_compose hp)
                 (by simp only [List.getElem_map])
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
@@ -2221,21 +2200,16 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_ ?_
+              (by simp only [List.length_map]; omega) ?_
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
               simp only [List.getElem_map] at hprev ⊢
               exact LftComp.trans (hlfwd hp i hi) hprev
-            · intro j hj hc
+            · intro j hj
               simp only [List.length_map] at hj
               simp only [List.getElem_map]
-              exact (ihc j (by simpa only [List.length_map] using hj) hc hΓ (hglc j hj hc)).2.2.1
-                (Variance.le_compose hp) (by simp only [List.getElem_map])
-            · intro j hj hc
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ihs j (by simpa only [List.length_map] using hj) hc hΓ (hgls j hj hc)).2.2.1
+              exact (ihs j (by simpa only [List.length_map] using hj) hΓ (hgl j hj)).2.2.1
                 (Variance.le_compose hp) (by simp only [List.getElem_map])
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
@@ -2244,21 +2218,16 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_ ?_
+              (by simp only [List.length_map]; omega) ?_
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
               simp only [List.getElem_map] at hprev ⊢
               exact LftComp.trans (hlbwd hp i hi) hprev
-            · intro j hj hc
+            · intro j hj
               simp only [List.length_map] at hj
               simp only [List.getElem_map]
-              exact (ihc j (by simpa only [List.length_map] using hj) hc hΓ (hglc j hj hc)).2.2.2
-                (Variance.reverse_le_compose hp) (by simp only [List.getElem_map])
-            · intro j hj hc
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ihs j (by simpa only [List.length_map] using hj) hc hΓ (hgls j hj hc)).2.2.2
+              exact (ihs j (by simpa only [List.length_map] using hj) hΓ (hgl j hj)).2.2.2
                 (Variance.reverse_le_compose hp) (by simp only [List.getElem_map])
       | var a => exact hdr.svarTrans hΓ hf d
       | _ =>
@@ -2674,8 +2643,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he⟩
 
   | @SharedDTF.fnPtr _ _ Γ' v w τs₁ τs'₁ τ τ' he₀ he₁ hlen hs h => by
-      have ihq0 := fun i hi => SubtypeDTF.substDeclTrans hD hdr (hs i hi)
-      have ihq1 := SubtypeDTF.substDeclTrans hD hdr h
+      have ihq0 := fun i hi => SharedDTF.substDeclTrans hD hdr (hs i hi)
+      have ihq1 := SharedDTF.substDeclTrans hD hdr h
       intro hΓ p f hf
       have d : SharedDTF D Δ Γ' v w := .fnPtr he₀ he₁ hlen hs h
       subst he₀; subst he₁
@@ -2732,7 +2701,7 @@ private theorem SharedVDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.
     (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G)
     {Γ₀ : LftCtx} {q : Variance} {a b : Value} :
     SharedVDTF D Δ Γ₀ q a b →
-    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D G p T_d f →
+    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D p T_d f →
       (q ≤ p → b = f.substDecl T_d αs τs →
          SharedVDTF D Δ Γ₀ q a (f.substDecl T_d αs' τs')) ∧
       (q.reverse ≤ p → b = f.substDecl T_d αs' τs' →

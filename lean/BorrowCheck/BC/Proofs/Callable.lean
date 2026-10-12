@@ -302,38 +302,17 @@ theorem DeclCtx.fnSig_allValidLifetimes {D : DeclCtx} {Γ : LftCtx} {f : String}
     rw [hdef]
     trivial
 
-/-- The type arguments related by the premises of `SharedSubtype-Adt` (regular
-    subtyping for the arguments marked as callable, shared subtyping for the
-    others) have the same shapes. -/
-theorem TypeDecl.splitArgs_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+/-- The type arguments related by the premises of `SharedSubtype-Adt` have the
+    same shapes. -/
+theorem TypeDecl.sharedArgs_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {τs τs' : List Value} (hlen : τs.length = τs'.length)
-    (hτc : ∀ j (hj : j < τs.length), T_d.callableClause j = true →
-      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
-    (hτ : ∀ j (hj : j < τs.length), T_d.callableClause j = false →
+    (hτ : ∀ j (hj : j < τs.length),
       SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
     τs.map Value.shape = τs'.map Value.shape := by
   refine List.ext_getElem (by simpa using hlen) fun j hj _ => ?_
   simp only [List.length_map] at hj
   simp only [List.getElem_map]
-  cases hc : T_d.callableClause j with
-  | true => exact (hτc j hj hc).toShape
-  | false => exact (hτ j hj hc).toShape
-
-/-- The premises of `SharedSubtype-Adt` give shared subtyping for every type
-    argument (from a well-formed source). -/
-theorem TypeDecl.splitArgs_shared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {T_d : TypeDecl} {τs τs' : List Value} (hlen : τs.length = τs'.length)
-    (hwf : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hτc : ∀ j (hj : j < τs.length), T_d.callableClause j = true →
-      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
-    (hτ : ∀ j (hj : j < τs.length), T_d.callableClause j = false →
-      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
-    ∀ j (hj : j < τs.length),
-      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)) := by
-  intro j hj
-  cases hc : T_d.callableClause j with
-  | true => exact (hτc j hj hc).toShared hD (hwf _ (List.getElem_mem hj))
-  | false => exact hτ j hj hc
+  exact (hτ j hj).toShape
 
 /-- Valid lifetimes survive a lifetime map that sends valid lifetimes to valid
     lifetimes (`⊥` annotations and constructor layout arguments are not
@@ -1126,10 +1105,10 @@ theorem SharedSubtype.fnView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     trivial
 
 /-- The shared views of a function-pointer type `φ` that keep track of the
-    regular subtyping relation: as `Value.FnView`, where every reachable
-    function-pointer head is a regular supertype of `φ` (at `Α = ∅`). -/
+    shared subtyping relation: as `Value.FnView`, where every reachable
+    function-pointer head is a shared supertype of `φ`. -/
 def Value.FnSubView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (φ : Value) : Value → Prop
-  | .fnPtr τs τ => Subtype D Δ Γ ∅ φ (.fnPtr τs τ)
+  | .fnPtr τs τ => SharedSubtype D Δ Γ φ (.fnPtr τs τ)
   | .bot _ => True
   | .mutLoan α τ => LftDead Γ α → Value.FnSubView D Δ Γ φ τ
   | .shrLoan _ τ => Value.FnSubView D Δ Γ φ τ
@@ -1137,7 +1116,7 @@ def Value.FnSubView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (φ : Value) : V
   | _ => False
 
 /-- Shared subtyping out of a function-pointer view stays a function-pointer
-    view, and the reachable function-pointer heads stay regular supertypes. -/
+    view, and the reachable function-pointer heads stay shared supertypes. -/
 theorem SharedSubtype.fnSubView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τ τ' : Value} (h : SharedSubtype D Δ Γ τ τ') :
     ∀ φ, Value.FnSubView D Δ Γ φ τ → Value.FnSubView D Δ Γ φ τ' := by
@@ -1231,10 +1210,10 @@ theorem SharedSubtype.fnSubView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     trivial
 
 /-- Copying a function-pointer view yields a function-pointer type that is a
-    regular supertype of the viewed function-pointer type. -/
+    shared supertype of the viewed function-pointer type. -/
 theorem Copy.fnSubView {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ τ' : Value}
     (hc : Copy Δ' τ τ') (hv : Value.FnSubView D Δ Γ φ τ) :
-    (∃ τs τ_o, τ' = .fnPtr τs τ_o) ∧ Subtype D Δ Γ ∅ φ τ' := by
+    (∃ τs τ_o, τ' = .fnPtr τs τ_o) ∧ SharedSubtype D Δ Γ φ τ' := by
   induction hc with
   | lit hs ht | var hs ht | shrBorrow hs ht | tuple hs ht | symbolic hs ht | ifThenElse hs ht =>
       subst hs

@@ -1413,8 +1413,7 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
       subst he0; subst he1; simpa only [Value.ArityOk] using ih
   case sAdt =>
       intros
-      rename_i he0 he1 hd _ _ hlenτ _ _ ihc ihs
-      have ih := forall_of_callableSplit ihc ihs
+      rename_i he0 he1 hd _ _ hlenτ _ ih
       subst he0; subst he1
       simp only [Value.ArityOk]
       constructor
@@ -2162,8 +2161,7 @@ private theorem subtypeBlock_wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
         fun hw => (Compat.shrLoan rfl (ih.2 hw).symm).symm⟩
   case sAdt =>
       intros
-      rename_i he0 he1 hd hlenα _ hlenτ _ _ ihc ihs
-      have ih := forall_of_callableSplit ihc ihs
+      rename_i he0 he1 hd hlenα _ hlenτ _ ih
       subst he0; subst he1
       refine ⟨?_, fun hw => .adt rfl rfl hlenα hlenτ (fun j hj =>
         (ih j hj).2 ((Value.WellFormed.adt_iff.mp hw).2 _

@@ -81,7 +81,7 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v₀ v₁ s τ_lit hv hw kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case fnPtr =>
-      intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hins hout kind
+      intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hins hout _ _ kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case symbolicSubtype =>
       intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
@@ -185,7 +185,7 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, accessFields] using ih kind
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih kind
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih kind

@@ -213,7 +213,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
   case adt =>
-      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ htc ht ih
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih

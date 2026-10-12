@@ -60,50 +60,6 @@ def Value.tyvars : Value → Finset String
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.tyvars ∪ τ₁.tyvars
 
-mutual
-/-- `fn_vars(𝒟, τ)`: the type variables used inside a function pointer in `τ`,
-    that is, occurring inside a function pointer type, or inside a type
-    argument of an ADT for a parameter that this ADT marks as callable. Layout
-    annotations (the type of a `⊥` and the type arguments of a constructor
-    application) are ignored. See `doc/BC/14-adt.typ`
-    (§ Well-formed callability conditions).
-
-    The reference only defines the ADT case for a declared ADT. For an
-    undeclared one, every parameter is treated as marked (the conservative
-    choice); well-formed types only mention declared ADTs. -/
-@[typst "pfnvars" [true, true] false]
-def Value.fnVars (D : DeclCtx) : Value → Finset String
-  | .lit _ => ∅
-  | .var _ => ∅
-  | .tuple τs => Values.fnVars D τs
-  | .mutBorrow _ τ_p τ_c => τ_p.fnVars D ∪ τ_c.fnVars D
-  | .shrBorrow _ τ => τ.fnVars D
-  | .mutLoan _ τ => τ.fnVars D
-  | .shrLoan _ τ => τ.fnVars D
-  | .resBorrow _ τ_p _ τ_f => τ_p.fnVars D ∪ τ_f.fnVars D
-  | .resLoan _ τ_p τ_c _ τ_f => τ_p.fnVars D ∪ τ_c.fnVars D ∪ τ_f.fnVars D
-  | .box τ => τ.fnVars D
-  | .adt U _ τs =>
-      Values.fnVarsAdt D ((D.types U).map TypeDecl.callable |>.getD (τs.map fun _ => true)) τs
-  | .cons _ _ _ υs => Values.fnVars D υs
-  | .bot _ => ∅
-  | τ@(.fnPtr _ _) => τ.tyvars
-  | .symbolic _ _ => ∅
-  | .ifThenElse _ τ₀ τ₁ => τ₀.fnVars D ∪ τ₁.fnVars D
-
-/-- The union of the `fn_vars` of a list of types. -/
-def Values.fnVars (D : DeclCtx) : List Value → Finset String
-  | [] => ∅
-  | τ :: τs => τ.fnVars D ∪ Values.fnVars D τs
-
-/-- The `fn_vars` of the type arguments of an ADT whose callability clause is
-    `C`: `⋃_j (if C[j] then tyvars(τ_j) else fn_vars(τ_j))`. -/
-def Values.fnVarsAdt (D : DeclCtx) : List Bool → List Value → Finset String
-  | _, [] => ∅
-  | C, τ :: τs =>
-      (if C.headD false then τ.tyvars else τ.fnVars D) ∪ Values.fnVarsAdt D C.tail τs
-end
-
 /-- Type variables in constructor type arguments and nested operands. -/
 def Operand.typeVars : Operand → Finset String
   | .move _ | .copy _ | .lit _ => ∅
@@ -234,7 +190,6 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
-  T_d.callable.length = T_d.typeVars.length ∧
   T_d.forget.length = T_d.typeVars.length ∧
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.symbols = ∅)
 
@@ -356,7 +311,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
             (T_d.lifetimes[l]).variance) →
       (hlenτ : τs.length = U_d.typeVars.length) →
       (∀ j (hj : j < τs.length),
-        WfVariance D (shared && !U_d.callableClause j)
+        WfVariance D shared
           (p.compose (U_d.tyVarVariance j)) T_d τs[j]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Cons -/
@@ -366,12 +321,12 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (∀ k (hk : k < υs.length), WfVariance D shared p T_d υs[k]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-FnPtr: the inputs are checked at the reversed polarity, the
-      output at the current one, both outside any shared borrow (function
-      pointers are compared with the regular subtyping judgement). -/
+      output at the current one (function pointers are compared with the
+      shared subtyping judgement under a shared borrow). -/
   | fnPtr : ∀ {D shared p T_d} {τ : Value} {τs : List Value} {τ₀ : Value},
       τ = .fnPtr τs τ₀ →
-      (∀ k (hk : k < τs.length), WfVariance D false p.reverse T_d τs[k]) →
-      WfVariance D false p T_d τ₀ →
+      (∀ k (hk : k < τs.length), WfVariance D shared p.reverse T_d τs[k]) →
+      WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-Bottom -/
   | bot : ∀ {D shared p T_d} {τ τ₀ : Value},
@@ -387,13 +342,13 @@ def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 /-! ### The type-variable context induced by the clauses -/
 
 /-- The type-variable context of a declaration: its bound type variables, with
-    the `Move` constraints of its move clause, the `Forget` constraints of its
-    forget clause and the `Callable` constraints of its callable clause.
+    the `Move` constraints of its move clause and the `Forget` constraints of its
+    forget clause.
 
     The reference builds a separate context for the moveability condition
     (carrying the move clause) and for the forgettability condition (carrying
-    the forget clause). Here a single context carries both, together with the
-    callable clause, and is used for both conditions. This is equivalent:
+    the forget clause). Here a single context carries both, and is used for
+    both conditions. This is equivalent:
     moveability only ever reads `Move` constraints and the forgettable
     judgement only ever reads `Forget` constraints, so no clause is observable
     by another condition. The `has Callable` condition does not use this
@@ -407,10 +362,7 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
             C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩) ∨
         (∃ i, ∃ _ : i < T_d.typeVars.length,
             T_d.forget[i]? = some true ∧
-            c = ⟨(T_d.typeVars[i]).name, .forget⟩) ∨
-        (∃ i, ∃ _ : i < T_d.typeVars.length,
-            T_d.callable[i]? = some true ∧
-            c = ⟨(T_d.typeVars[i]).name, .callable⟩) } }
+            c = ⟨(T_d.typeVars[i]).name, .forget⟩) } }
 
 /-- `T_d.tyVarCtx` with all type variables considered callable, for the
     `has Callable` condition (`doc/BC/14-adt.typ`). -/
@@ -450,9 +402,7 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       C[j]? = some true →
       (T_d.typeVars[j]).variance ≠ .contravariant)
 
-/-- *Well-formed callability conditions*: every type variable used inside a
-    function pointer in a field (`fn_vars`) is marked as callable by the
-    callability clause `C`; and, if the declaration has the `has Callable`
+/-- *Well-formed callability conditions*: if the declaration has the `has Callable`
     marker, all its declared field types must be callable assuming all type
     variables are callable (`Δ := T_d.typeVars`, all considered callable;
     `TypeDecl.tyVarCtxAllCallable`), in the lifetime context of the declaration, in
@@ -460,12 +410,9 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     T_d.lifetimeConstraints`). See `doc/BC/14-adt.typ`. -/
 def TypeDecl.WfCallable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  (∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-    ∀ j (hj : j < T_d.typeVars.length),
-      (T_d.typeVars[j]).name ∈ τ.fnVars D → T_d.callableClause j = true) ∧
-  (T_d.hasCallable = true →
+  T_d.hasCallable = true →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      τ.Callable D T_d.tyVarCtxAllCallable (T_d.lftCtx hconsistent))
+      τ.Callable D T_d.tyVarCtxAllCallable (T_d.lftCtx hconsistent)
 
 /-- All declared field types must be forgettable outside an indirection
     under the mandatory forget constraints, and every type
@@ -488,7 +435,7 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
 
 /-- The bare type-variable context of a declaration: only the type variables it
     binds, with no constraint. `Value.WellFormed` only ever looks at the names,
-    so the moveability, forgettability and callability clauses that `TypeDecl.tyVarCtx` adds
+    so the moveability and forgettability clauses that `TypeDecl.tyVarCtx` adds
     are not needed here. -/
 def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }, constraints := ∅ }

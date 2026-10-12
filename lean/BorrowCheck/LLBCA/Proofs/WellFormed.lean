@@ -353,8 +353,8 @@ theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value} {f_d : BC.FunDecl}
     (hf : D.HasFunDecl f f_d)
     (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ (f_d.sig αs τs).type τ_fn →
-      BC.Subtype D Δ.toBC Γ' ∅ (f_d.sig αs τs).type τ_fn)
+    (hsub : BC.SharedSubtype D Δ.toBC Γ (f_d.sig αs τs).type τ_fn →
+      BC.SharedSubtype D Δ.toBC Γ' (f_d.sig αs τs).type τ_fn)
     (hforget : ∀ (j : Nat) (τ_j : BC.Value), τs[j]? = some τ_j →
       BC.Forgettable D Δ.toBC Γ ∅ false τ_j →
       BC.Forgettable D Δ.toBC Γ' ∅ false τ_j)
@@ -369,13 +369,14 @@ theorem Value.WellFormed.fnPtr_of_star {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     fun j τ hj hc => hforget j τ hj (hf'' j τ hj hc), hstar.2.2.2.1, hstar.2.2.2.2⟩
 
 /-- A well-formed function pointer may be re-annotated with any well-formed
-    function-pointer type above its instantiated signature. -/
+    function-pointer type above its instantiated signature by shared
+    subtyping. -/
 theorem Value.WellFormed.fnPtr_retype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ'_fn : BC.Value}
     (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α allowDead)
     (hshape : ∃ τs' τ', τ'_fn = .fnPtr τs' τ') (hwτ : BC.Value.WellFormed D Δ.toBC τ'_fn)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ (D.fnSig f αs τs).type τ'_fn) :
+    (hsub : BC.SharedSubtype D Δ.toBC Γ (D.fnSig f αs τs).type τ'_fn) :
     (Value.fnPtr f αs τs τ'_fn).WellFormed D Δ Γ Α allowDead := by
   obtain ⟨f_d, hf, hlα, hlτ, -, -, -, hcall, hcons, hwfs, hsym, hvalid, hmove, hforget,
     hcallc, hfresh⟩ := h

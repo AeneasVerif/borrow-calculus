@@ -2287,7 +2287,7 @@ BC types with #llbca values. A value is copyable exactly when the `Copy`
 judgement below has a result. In particular, `Copy-SharedBorrow` requires a
 shared borrow with any optional current lifetime. `Copy-FnPtr` may change the
 visible type of the copied function pointer to any function pointer type above
-the type of its instantiated signature: BC may copy a function pointer through a shared
+the type of its instantiated signature by shared subtyping: BC may copy a function pointer through a shared
 borrow, in which case the copy has the type given by the shared view.
 
 The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
@@ -2376,8 +2376,8 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     $ #nrule(
       name: [Copy-FnPtr],
       $tau'_"fn" = #tfnptr($#ov($tau'$)$, $tau'$)
-        quad cal(D), #tobc($Delta$), Gamma, emptyset tack.r
-          #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?$)$, $#ov($tau$)$)$, "type") <= tau'_"fn"
+        quad cal(D), #tobc($Delta$), Gamma tack.r
+          #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?$)$, $#ov($tau$)$)$, "type") ssubtype tau'_"fn"
         quad #jallvalid($Gamma$, $tau'_"fn"$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau'_"fn"$)$)$,
     ) $),

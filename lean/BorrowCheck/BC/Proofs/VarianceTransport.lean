@@ -97,19 +97,9 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
   | shrLoanRegular _ heq _ _ _ ih => exact .shrLoanShared heq ih
   | shrLoanShared heq _ ih => exact .shrLoanShared heq ih
   | box heq _ ih => exact .box heq ih
-  | @adt _ _ _ _ _ U_d _ _ heq hd hlenα hl hlenτ hargs ih =>
-      refine .adt heq hd hlenα hl hlenτ (fun j hj => ?_)
-      cases hc : U_d.callableClause j with
-      | true =>
-          have h := hargs j hj
-          simp only [hc, Bool.not_true, Bool.and_false] at h ⊢
-          exact h
-      | false =>
-          have h := ih j hj
-          simp only [Bool.not_false, Bool.and_true]
-          exact h
+  | adt heq hd hlenα hl hlenτ _ ih => exact .adt heq hd hlenα hl hlenτ ih
   | cons heq _ ihw => exact .cons heq ihw
-  | fnPtr heq hs h _ _ => exact .fnPtr heq hs h
+  | fnPtr heq _ _ ihs ih => exact .fnPtr heq ihs ih
   | bot heq => exact .bot heq
 
 /-- A `shared = false` derivation is available at any flag. -/
@@ -241,13 +231,11 @@ theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
 theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
-    {p : Variance} {f : Value} (hf : WfDeclTy D true p T_d f)
-    (hsub : VarSubHyp D Δ Γ T_d τs τs' (f.fnVars D)) :
+    {p : Variance} {f : Value} (hf : WfDeclTy D true p T_d f) :
     SharedSubtypeV D Δ Γ' p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
   hf.variance.substDeclShared hdr.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
-    (fun j hj hm => (hsub j hj hm).mono hΓ)
     hdr.wf hf.wf hf.arity
 
 /-! ### Inverting `WfVariance` at a known head
@@ -353,8 +341,7 @@ private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
           p.compose (U_d.lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
       gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
-        WfVariance D (shared && !U_d.callableClause j)
-          (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
+        WfVariance D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
   cases h with
   | adt heq hd' hlα hl hlτ hg =>
       injection heq with hU hcs hgs
@@ -454,8 +441,7 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
           p.compose (U_d.lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
       gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
-        WfDeclTy D (shared && !U_d.callableClause j)
-          (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
+        WfDeclTy D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.variance.adt_inv hd
   exact ⟨hlα, hcl, hlτ, fun j hj =>
     ⟨hgl j hj, (Value.WellFormed.adt_iff.mp h.wf).2 gs[j] (List.getElem_mem hj)⟩⟩
@@ -482,36 +468,23 @@ private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {�
   obtain ⟨i, hi, hbi⟩ := List.getElem_of_mem hb
   exact ⟨i, hi, by rw [hbi]; exact hbname⟩
 
-/-- The side conditions under which instantiating a declared type `g` of `U_d`
+/-- The side condition under which instantiating a declared type `g` of `U_d`
     keeps the `shared` flag `sh` of its variance derivation, when the type
-    arguments of `U_d` are well varianced at the flags demanded by an ADT
-    derivation at flag `sh₀`: the type variables used inside a function pointer
-    in `g` are marked as callable (the well-formed callability condition of
-    `U_d`), and, at `sh = false`, every type variable of `g` is instantiated by
-    an argument well varianced at `false` (`sh₀ = false`, or the variable is
-    marked as callable, see `WfVariance-Adt`). -/
-private def SubstFlagCond (D : DeclCtx) (U_d : TypeDecl) (sh₀ sh : Bool) (g : Value) :
-    Prop :=
-  (∀ j (hj : j < U_d.typeVars.length),
-    (U_d.typeVars[j]).name ∈ g.fnVars D → U_d.callableClause j = true) ∧
-  (sh = false → ∀ j (hj : j < U_d.typeVars.length),
-    (U_d.typeVars[j]).name ∈ g.tyvars → sh₀ = false ∨ U_d.callableClause j = true)
+    arguments of `U_d` are well varianced at the flag `sh₀` of an ADT
+    derivation (`WfVariance-Adt`): at `sh = false`, every type variable of `g`
+    is instantiated by an argument well varianced at `false` (`sh₀ = false`). -/
+private def SubstFlagCond (U_d : TypeDecl) (sh₀ sh : Bool) (g : Value) : Prop :=
+  sh = false → ∀ j (hj : j < U_d.typeVars.length),
+    (U_d.typeVars[j]).name ∈ g.tyvars → sh₀ = false
 
 private theorem SubstFlagCond.child {U_d : TypeDecl} {sh₀ sh : Bool} {g c : Value}
-    (h : SubstFlagCond D U_d sh₀ sh g) (hF : c.fnVars D ⊆ g.fnVars D)
-    (hT : c.tyvars ⊆ g.tyvars) : SubstFlagCond D U_d sh₀ sh c :=
-  ⟨fun j hj hm => h.1 j hj (hF hm), fun hs j hj hm => h.2 hs j hj (hT hm)⟩
+    (h : SubstFlagCond U_d sh₀ sh g) (hT : c.tyvars ⊆ g.tyvars) :
+    SubstFlagCond U_d sh₀ sh c :=
+  fun hs j hj hm => h hs j hj (hT hm)
 
-private theorem SubstFlagCond.toTrue {U_d : TypeDecl} {sh₀ sh : Bool} {g c : Value}
-    (h : SubstFlagCond D U_d sh₀ sh g) (hF : c.fnVars D ⊆ g.fnVars D) :
-    SubstFlagCond D U_d sh₀ true c :=
-  ⟨fun j hj hm => h.1 j hj (hF hm), fun hs => Bool.noConfusion hs⟩
-
-private theorem SubstFlagCond.toFalse {U_d : TypeDecl} {sh₀ sh : Bool} {g c : Value}
-    (h : SubstFlagCond D U_d sh₀ sh g) (hT : c.tyvars ⊆ g.fnVars D) :
-    SubstFlagCond D U_d sh₀ false c :=
-  ⟨fun j hj hm => h.1 j hj (hT (Value.fnVars_sub_tyvars c hm)),
-    fun _ j hj hm => .inr (h.1 j hj (hT hm))⟩
+private theorem SubstFlagCond.ofTrue {U_d : TypeDecl} {sh₀ : Bool} {c : Value} :
+    SubstFlagCond U_d sh₀ true c :=
+  fun hs => Bool.noConfusion hs
 
 /-- **Variance composition.**  A declared type of `U` that is well-varianced for
     `U`'s own binders becomes well-varianced for `T_d`'s binders once `U`'s binders
@@ -529,7 +502,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
     (hadt : WfVariance D sh₀ p T_d (.adt U βs υs)) :
     ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
       (∀ a ∈ g.allLifetimes, a ∈ U_d.boundLifetimes) →
-      SubstFlagCond D U_d sh₀ sh g →
+      SubstFlagCond U_d sh₀ sh g →
       WfVariance D sh (p.compose q) T_d (g.substDecl U_d βs υs) := by
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv hU
   clear hU hadt
@@ -555,16 +528,13 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
         rw [Variance.compose_reverse]
         exact ihp hs hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm]))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm]))
       · exact ihc hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm]))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm]))
       · exact ihf hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm]))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm]))
   | @resBorrow _ _ _ _ _ _ τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
       subst heq; subst hαname; subst hβname
       intro hb hc
@@ -583,13 +553,11 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
         simpa only [TypeDecl.lftVariance_getElem hj] using hβle
       · exact ihp hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm]))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm]))
       · rw [Variance.compose_reverse]
         exact ihf hnd hndt hlα hcl hlτ hgl
           (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm]))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm]))
   | lit heq =>
       subst heq
       intro _ _
@@ -607,11 +575,8 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
       cases sh with
       | true => exact harg.shared_mono
       | false =>
-          rcases hc.2 rfl i hi (by simp [Value.tyvars]) with h | h
-          · simp only [h, Bool.false_and] at harg
-            exact harg
-          · simp only [h, Bool.not_true, Bool.and_false] at harg
-            exact harg
+          rw [hc rfl i hi (by simp [Value.tyvars])] at harg
+          exact harg
   | @tuple _ _ _ _ τs heq _ ih =>
       subst heq
       intro hb hc
@@ -622,10 +587,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
         ih i hi' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using
             Values.mem_foldl_allLifetimes (List.getElem_mem hi') ha))
-          (hc.child (by
-            simp only [Value.fnVars]
-            exact Values.fnVars_sub (List.getElem_mem hi'))
-            (Value.tyvars_tuple_sub (List.getElem_mem hi')))
+          (hc.child (Value.tyvars_tuple_sub (List.getElem_mem hi')))
   | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ ihp ihc =>
       subst heq; subst hname
       intro hb hc
@@ -639,12 +601,10 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
           exact ihp hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
             simpa only [Value.allLifetimes] using
               Finset.mem_union_left _ (Finset.mem_union_right _ ha)))
-            (hc.child (fun x hm => by simp [Value.fnVars, hm])
-              (fun x hm => by simp [Value.tyvars, hm])))
+            (hc.child (fun x hm => by simp [Value.tyvars, hm])))
         (ihc hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.child (fun x hm => by simp [Value.fnVars, hm])
-            (fun x hm => by simp [Value.tyvars, hm])))
+          (hc.child (fun x hm => by simp [Value.tyvars, hm])))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
@@ -658,7 +618,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
       refine .shrBorrow hl rfl rfl ?_
         (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.toTrue (fun x hm => by simpa [Value.fnVars] using hm)))
+          SubstFlagCond.ofTrue)
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
@@ -672,8 +632,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
       refine .mutLoan hl rfl rfl ?_
         (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.child (fun x hm => by simpa [Value.fnVars] using hm)
-            (fun x hm => by simpa [Value.tyvars] using hm)))
+          (hc.child (fun x hm => by simpa [Value.tyvars] using hm)))
       rw [Variance.compose_reverse]
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
@@ -688,8 +647,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
       refine .shrLoanRegular hl rfl rfl ?_
         (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.child (fun x hm => by simpa [Value.fnVars] using hm)
-            (fun x hm => by simpa [Value.tyvars] using hm)))
+          (hc.child (fun x hm => by simpa [Value.tyvars] using hm)))
       rw [Variance.compose_reverse]
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
@@ -710,16 +668,14 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
       exact .shrLoanShared rfl
         (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.child (fun x hm => by simpa [Value.fnVars] using hm)
-            (fun x hm => by simpa [Value.tyvars] using hm)))
+          (hc.child (fun x hm => by simpa [Value.tyvars] using hm)))
   | box heq _ ih =>
       subst heq
       intro hb hc
       simp only [Value.substDecl]
       exact .box rfl (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
         simpa only [Value.allLifetimes] using ha))
-        (hc.child (fun x hm => by simpa [Value.fnVars] using hm)
-          (fun x hm => by simpa [Value.tyvars] using hm)))
+        (hc.child (fun x hm => by simpa [Value.tyvars] using hm)))
   | @adt sh _ Ud _ U' U'_d cs gs heq hd' hlenα hl hlenτ _ ih =>
       subst heq
       intro hb hc
@@ -743,16 +699,8 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
         simp only [List.length_map] at hj
         simp only [List.getElem_map]
         rw [Variance.compose_assoc]
-        have hcj : SubstFlagCond D Ud sh₀ (sh && !U'_d.callableClause j) gs[j] := by
-          cases hc' : U'_d.callableClause j with
-          | true =>
-              have hT := Value.tyvars_sub_fnVars_adt (αs := cs) hd' hj hc'
-              simp only [Bool.not_true, Bool.and_false]
-              exact hc.toFalse hT
-          | false =>
-              simp only [Bool.not_false, Bool.and_true]
-              exact hc.child (Value.fnVars_sub_fnVars_adt hd' hj hc')
-                (Value.tyvars_adt_sub (List.getElem_mem hj))
+        have hcj : SubstFlagCond Ud sh₀ sh gs[j] :=
+          hc.child (Value.tyvars_adt_sub (List.getElem_mem hj))
         exact ih j hj hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using
             Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
@@ -768,10 +716,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
           simpa only [Value.allLifetimes] using
             Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
               (List.getElem_mem hk') ha)))
-          (hc.child (by
-            simp only [Value.fnVars]
-            exact Values.fnVars_sub (List.getElem_mem hk'))
-            (Value.tyvars_cons_sub (List.getElem_mem hk')))
+          (hc.child (Value.tyvars_cons_sub (List.getElem_mem hk')))
   | bot heq =>
       subst heq
       intro _ _
@@ -780,13 +725,11 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
   | @fnPtr _ _ _ _ gs g₀ heq _ _ ihs ih =>
       subst heq
       intro hb hc
-      have hF : (Value.fnPtr gs g₀).fnVars D = (Value.fnPtr gs g₀).tyvars := by
-        simp only [Value.fnVars]
       simp only [Value.substDecl]
       refine .fnPtr rfl (fun k hk => ?_)
         (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.toFalse (hF ▸ Value.tyvars_fnPtr_out_sub)))
+          (hc.child Value.tyvars_fnPtr_out_sub))
       have hk' : k < gs.length := by simpa only [List.length_map] using hk
       simp only [List.getElem_map]
       rw [Variance.compose_reverse]
@@ -794,7 +737,7 @@ private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U
         simpa only [Value.allLifetimes] using
           Finset.mem_union_left _ (Values.mem_foldl_allLifetimes
             (List.getElem_mem hk') ha)))
-        (hc.toFalse (hF ▸ Value.tyvars_fnPtr_in_sub (List.getElem_mem hk')))
+        (hc.child (Value.tyvars_fnPtr_in_sub (List.getElem_mem hk')))
 
 /-- The declared field types of any constructor index are well-varianced. -/
 theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed)
@@ -828,20 +771,6 @@ private theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed)
     | some C => simpa using List.mem_of_getElem? hn
   exact fun a ha => ((hD.1 U U_d hd).1.1 _ hC τ hτ).1 ha
 
-/-- The type variables used inside a function pointer in a declared field type
-    are marked as callable: the well-formed callability condition. -/
-private theorem DeclCtx.WellFormed.ctor_field_fnVars (hD : D.WellFormed)
-    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
-    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
-    ∀ j (hj : j < U_d.typeVars.length),
-      (U_d.typeVars[j]).name ∈ τ.fnVars D → U_d.callableClause j = true := by
-  have hC : U_d.ctor n ∈ U_d.constructors := by
-    simp only [TypeDecl.ctor] at hτ ⊢
-    cases hn : U_d.constructors[n]? with
-    | none => rw [hn] at hτ; simp at hτ
-    | some C => simpa using List.mem_of_getElem? hn
-  exact hD.fnVars_callable hd _ hC τ hτ
-
 /-- **An instantiated field type inherits the variance of the ADT it comes from.**
     This applies `WfVariance.substDecl_flag` to declared fields using the supplied
     folded-ADT variance derivation. -/
@@ -857,7 +786,7 @@ private theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p 
   have hg := (hD.ctor_wfVariance hd n (List.getElem_mem hk)).shared_mono
   have hres := WfVariance.substDecl_flag hd hnd hndt hadt hg
     (hD.ctor_field_bound hd n (List.getElem_mem hk))
-    ⟨hD.ctor_field_fnVars hd n (List.getElem_mem hk), fun hs => Bool.noConfusion hs⟩
+    SubstFlagCond.ofTrue
   rwa [Variance.compose_covariant] at hres
 
 /-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
@@ -875,7 +804,7 @@ private theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDec
   have hg := hD.ctor_wfVariance hd n (List.getElem_mem hk)
   have hres := WfVariance.substDecl_flag hd hnd hndt hadt hg
     (hD.ctor_field_bound hd n (List.getElem_mem hk))
-    ⟨hD.ctor_field_fnVars hd n (List.getElem_mem hk), fun _ _ _ _ => .inl rfl⟩
+    (fun _ _ _ _ => rfl)
   rwa [Variance.compose_covariant] at hres
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
@@ -1056,7 +985,6 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
     {Γ₀ : LftCtx} {v₀ w₀ : Value} (d : SharedSubtype D Δ Γ₀ v₀ w₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D true p T_d f →
-      VarSubHyp D Δ Γ T_d τs τs' (f.fnVars D) →
       (.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
          SharedSubtype D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
@@ -1066,8 +994,8 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
       (.contravariant ≤ p → v₀ = f.substDecl T_d αs τs →
          SharedSubtype D Δ Γ₀ (f.substDecl T_d αs' τs') w₀) := by
   let hdr := { hdr with wf := { hdr.wf with decls := hD } }
-  intro hΓ p f hf hsub
-  have ht := hdr.transport hΓ hf hsub
+  intro hΓ p f hf
+  have ht := hdr.transport hΓ hf
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hp he
     rw [he] at d

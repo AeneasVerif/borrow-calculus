@@ -169,15 +169,13 @@ private theorem SharedSubtype.toDeepTFAux {D : DeclCtx} (hD : D.WellFormed) {Δ 
       exact .mutLoanRight he₀ he₁ (h.toDeepTFAux hD (he₀ ▸ hw))
   | .shrLoanRight he₀ he₁ h, hw => by
       exact .shrLoanRight he₀ he₁ (h.toDeepTFAux hD (he₀ ▸ hw))
-  | .adt he₀ he₁ hd hlenα hα hlenτ hτc hτ, hw => by
+  | .adt he₀ he₁ hd hlenα hα hlenτ hτ, hw => by
       have hwb := ((SharedSubtype.adt (D := D) (Δ := Δ) rfl rfl hd hlenα hα hlenτ
-        hτc hτ).wellFormed_iff hD).mp (he₀ ▸ hw)
+        hτ).wellFormed_iff hD).mp (he₀ ▸ hw)
       have hwτs := (Value.WellFormed.adt_iff.mp (he₀ ▸ hw)).2
       have hwτs' := (Value.WellFormed.adt_iff.mp hwb).2
       exact .adt he₀ he₁ hd hlenα hα hlenτ
-        (fun j hj hc => (hτc j hj hc).toDeepTFAux hD (hwτs _ (List.getElem_mem hj))
-          (hwτs' _ (List.getElem_mem (by omega))))
-        (fun j hj hc => (hτ j hj hc).toDeepTFAux hD (hwτs _ (List.getElem_mem hj))
+        (fun j hj => (hτ j hj).toDeepTFAux hD (hwτs _ (List.getElem_mem hj))
           (hwτs' _ (List.getElem_mem (by omega))))
   | .cons he₀ he₁ hlenτ hc hlenυ h, hw => by
       exact .cons he₀ he₁ hlenτ hc hlenυ (fun k hk =>
@@ -225,7 +223,7 @@ theorem Subtype.toDeepTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ :
   (DTF.complete hD).1 hw h
 
 /-- `DTF.complete` for shared subtyping. -/
-private theorem SharedSubtype.toDeepTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem SharedSubtype.toDeepTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} (hw : a.WellFormed D Δ) (h : SharedSubtype D Δ Γ a b) :
     SharedDTF D Δ Γ a b :=
   (DTF.complete hD).2 hw h
